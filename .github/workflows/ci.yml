@@ -118,11 +118,34 @@ jobs:
           path: parity
           retention-days: 7
 
+  review:
+    name: Review
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read # to fetch the commits
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          # The record names the commits' own content, not the merge GitHub makes of them.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      # The script from before the change, so a change cannot loosen its own check.
+      - name: The change was attacked and every finding is closed
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "$GITHUB_REF" = refs/heads/main ]; then echo "reviewed before it was merged"; exit 0; fi
+          BASE=${BASE:-origin/main} # Started by hand on a branch.
+          git show "$BASE:scripts/review.py" >"$RUNNER_TEMP/review.py" || cp scripts/review.py "$RUNNER_TEMP/review.py"
+          python3 "$RUNNER_TEMP/review.py" verify --base "$BASE"
+
   # The one check `main` requires, so a job added above needs no change in the repository's settings.
   gate:
     name: gate
     if: always()
-    needs: [leaks, lint, apple, parity]
+    needs: [leaks, lint, apple, parity, review]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}

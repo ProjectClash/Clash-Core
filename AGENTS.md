@@ -20,6 +20,8 @@ This repository is public and is developed in the open. What is pushed cannot be
 
 - Work on a branch and open a pull request. Nobody pushes to `main`, and only the maintainers merge, once CI is green.
 - Write the failing test first. Run `scripts/check.sh` before pushing.
+- Every change is attacked by reviewers who did not write it, as `docs/review.md` says. Hand them the task the script
+  writes and nothing else: no summary, no reasons, no hints. Never write their answers or edit the record by hand.
 - This is a core of its own, compatible with mihomo profiles. What `parity/` compares has to agree; where this core
   differs on purpose, list it with the reason.
 - Other projects may be read for ideas. Their code is not copied without its license and notice.
