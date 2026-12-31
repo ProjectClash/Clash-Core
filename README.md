@@ -5,8 +5,10 @@
 Clash Core is the proxy core for Clash: independently developed, written from scratch in Rust, and made for Apple
 platforms. iOS, macOS and tvOS come first in its design, above all the little memory a network extension gets.
 
-It follows its own roadmap and holds no code of another core. It is compatible with Clash profiles as
-[mihomo](https://github.com/MetaCubeX/mihomo) reads them, so that existing ones keep working.
+It follows its own roadmap and holds no code of another core.
+
+**Profiles are those of mihomo: what [its `config.yaml`](https://github.com/MetaCubeX/mihomo/blob/Meta/docs/config.yaml) lists, this core reads.**
+The table below says which parts already work.
 
 **Status: early. It passes connections on directly or refuses them, as the rules say. It speaks no proxy protocol yet.**
 

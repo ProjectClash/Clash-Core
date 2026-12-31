@@ -4,7 +4,9 @@
 
 Clash Core 是为 Clash 打造的代理内核：独立研发，用 Rust 从零编写，专为 Apple 平台设计。iOS、macOS 和 tvOS 优先，首先考虑的是网络扩展里有限的内存。
 
-它有自己的路线，不含其他内核的代码；同时兼容 [mihomo](https://github.com/MetaCubeX/mihomo) 的 Clash 配置，让现有配置能继续使用。
+它有自己的路线，不含其他内核的代码。
+
+**配置格式与 mihomo 相同：[mihomo 的 `config.yaml`](https://github.com/MetaCubeX/mihomo/blob/Meta/docs/config.yaml) 里列出的字段，本内核都能读取。** 哪些功能已经可用，见下表。
 
 **状态：早期开发。能按规则直连或拒绝连接，还不会任何代理协议。**
 
