@@ -32,7 +32,14 @@ fn steady(key: &str, value: Value) -> Value {
                 .map(|(key, value)| (key.clone(), steady(&key, value)))
                 .collect()
         }
-        Value::Array(all) => all.into_iter().map(|one| steady(key, one)).collect(),
+        Value::Array(all) => {
+            let mut all: Vec<_> = all.into_iter().map(|one| steady(key, one)).collect();
+            if key == "connections" {
+                // They are on the list in no order.
+                all.sort_by_key(Value::to_string);
+            }
+            all.into()
+        }
         Value::String(text) => {
             let is_moment = text
                 .get(..19)

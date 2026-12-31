@@ -37,6 +37,14 @@ func steady(key string, value any) any {
 		for index, inner := range value {
 			value[index] = steady(key, inner)
 		}
+		if key == "connections" {
+			// They are on the list in no order.
+			slices.SortFunc(value, func(one, other any) int {
+				first, _ := json.Marshal(one)
+				second, _ := json.Marshal(other)
+				return bytes.Compare(first, second)
+			})
+		}
 	case string:
 		switch {
 		case isID.MatchString(value):

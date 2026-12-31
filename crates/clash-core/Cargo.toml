@@ -12,7 +12,17 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-chacha20poly1305 = { version = "0.11.0", default-features = false, features = ["alloc"] }
+aegis = { version = "0.9.23", default-features = false, features = ["pure-rust", "rustcrypto-traits-06"] }
+aes = { version = "0.9.4", default-features = false }
+aes-gcm = { version = "0.11.1", default-features = false, features = ["aes"] }
+aes-gcm-siv = { version = "0.12.1", default-features = false, features = ["aes"] }
+blake3 = { version = "1.8.9", default-features = false, features = ["pure"] }
+ccm = { version = "0.6.1", default-features = false }
+cfb-mode = { version = "0.9.1", default-features = false }
+chacha20 = { version = "0.10.2", default-features = false, features = ["legacy", "xchacha"] }
+chacha20poly1305 = { version = "0.11.0", default-features = false, features = ["alloc", "reduced-round"] }
+ctr = { version = "0.10.1", default-features = false }
+deoxys = { version = "0.2.1", default-features = false }
 fancy-regex = { version = "0.22", default-features = false, features = ["std", "unicode", "variable-lookbehinds"] }
 hkdf = { version = "0.13.0", default-features = false }
 hmac = { version = "0.13.0", default-features = false }
@@ -20,7 +30,9 @@ md-5 = { version = "0.11", default-features = false }
 memory-stats = "1.2"
 miniz_oxide = { version = "0.9", default-features = false, features = ["with-alloc"] }
 ml-kem = { version = "0.3.8", default-features = false }
+rc4 = { version = "0.2.0", default-features = false }
 regex-automata = { version = "0.4", default-features = false, features = ["std", "syntax", "meta", "perf", "unicode", "nfa-backtrack", "dfa-onepass"] }
+ring = "0.17.14"
 ruzstd = { version = "0.9", default-features = false, features = ["std"] }
 serde_json = { version = "1.0.158", default-features = false, features = ["std"] }
 sha1 = { version = "0.11", default-features = false }

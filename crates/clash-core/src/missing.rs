@@ -42,7 +42,9 @@ fn parts(config: &Config) -> Vec<String> {
     let proxies: BTreeSet<_> = (config.outbounds.by_name.values())
         .filter_map(|outbound| match &**outbound {
             Outbound::Proxy(proxy)
-                if outbound::is_way(proxy.kind) && !outbound::is_direct(proxy.kind) =>
+                if outbound::is_way(proxy.kind)
+                    && !outbound::is_direct(proxy.kind)
+                    && !outbound::is_spoken(proxy.kind) =>
             {
                 Some(format!("proxies of type {}", proxy.kind.name()))
             }

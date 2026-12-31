@@ -222,6 +222,9 @@ func newWorld() (*world, error) {
 			_, _ = packets.WriteTo(append([]byte("re: "), buffer[:count]...), from)
 		}
 	}()
+	if err := world.serveShadow(); err != nil {
+		return nil, err
+	}
 	if err := world.serveNames(); err != nil {
 		return nil, err
 	}

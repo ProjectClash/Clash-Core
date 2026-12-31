@@ -26,6 +26,12 @@ be the same.
   addresses; `$web:` for the six bytes of one.
 - `traffic/cases/api.json` is played in the same way, with requests to the API between those of clients. What changes from
   one run to the next, such as times, ids and the memory in use, is put as `<some>` or left out on both sides.
+- `traffic/cases/proxies.json` sends clients through proxies: which server is asked for what, by which name or address, with
+  which lookups, and what groups and the API make of a server that is not there. The server of these scripts speaks
+  Shadowsocks without encryption.
+- `shadowsocks/` holds what client and server of the reference say with each cipher, byte by byte, with random numbers and a
+  clock that are given. `go test` in `oracle/` also opens a server of the reference for each cipher and has this core speak
+  to it.
 - `records/` holds DNS records of many kinds as bytes. The answers are how the API writes them.
 - `oracle/` asks the reference. Its `go.mod` says which version that is.
 
@@ -71,9 +77,17 @@ The API differs in this:
 - A folder of `external-ui` without `index.html` is not listed.
 - Rare kinds of DNS records are written as bytes, as RFC 3597 has it.
 
+Shadowsocks differs in this:
+
+- An unknown `plugin` is refused; the reference leaves it out and connects without it.
+- A stream cipher whose keystream is used up ends the connection. The reference starts the keystream again, which gives
+  away what is encrypted.
+- Padding is zeros, and not what the buffers held before.
+- A connection that ends right behind the length of a chunk is an error, not a usual end.
+
 ## Not compared yet
 
-- What a protocol itself refuses, such as a cipher that is none. That comes with each protocol.
+- What a protocol itself refuses. That comes with each protocol.
 - DNS over IPv6 and made-up addresses of IPv6: the reference goes by whether the machine it runs on has such an address.
 - Timing: how long a dead server is tried, and how the bytes of one answer are cut into pieces.
 - The text of the log.

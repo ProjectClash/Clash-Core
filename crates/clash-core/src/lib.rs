@@ -28,6 +28,7 @@ mod process;
 pub mod providers;
 mod renewal;
 pub mod rules;
+mod shadowsocks;
 mod socket;
 pub mod stations;
 mod store;

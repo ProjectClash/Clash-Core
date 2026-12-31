@@ -11,6 +11,7 @@ use super::raw::Profile;
 use super::{Map, Surroundings, Value};
 use crate::Error;
 use crate::error::error;
+use crate::shadowsocks;
 
 macro_rules! proxy_kinds {
     ($($(#[$meta:meta])* $kind:ident = $shown:literal $(, $name:literal)?;)+) => {
@@ -114,6 +115,9 @@ impl Proxy {
             return error(format!("unsupport proxy type: {kind}"));
         };
         let options = ProxyOptions::read(kind, fields).map_err(Error)?;
+        if let ProxyOptions::Shadowsocks(options) = &options {
+            shadowsocks::check(options)?;
+        }
         let name = options.common().map(|(name, _)| name.to_owned());
         let mut smux = None;
         if let Some(Value::Map(fields)) = fields.get("smux") {

@@ -1,0 +1,1040 @@
+{
+  "cases": {
+    "ciphers/none": {
+      "cipher": "none",
+      "keys": 0,
+      "target": "example.com:443",
+      "says": [
+        5,
+        300
+      ],
+      "hears": [
+        7,
+        200
+      ],
+      "packets": [
+        {
+          "to": "192.0.2.1:53",
+          "length": 40
+        },
+        {
+          "to": "192.0.2.1:443",
+          "length": 300
+        },
+        {
+          "to": "[2001:db8::1]:53",
+          "length": 901
+        }
+      ]
+    },
+    "ciphers/aes-128-gcm": {
+      "cipher": "aes-128-gcm",
+      "keys": 0,
+      "target": "example.com:443",
+      "says": [
+        5,
+        300
+      ],
+      "hears": [
+        7,
+        200
+      ],
+      "packets": [
+        {
+          "to": "192.0.2.1:53",
+          "length": 40
+        },
+        {
+          "to": "192.0.2.1:443",
+          "length": 300
+        },
+        {
+          "to": "[2001:db8::1]:53",
+          "length": 901
+        }
+      ]
+    },
+    "ciphers/aes-192-gcm": {
+      "cipher": "aes-192-gcm",
+      "keys": 0,
+      "target": "example.com:443",
+      "says": [
+        5,
+        300
+      ],
+      "hears": [
+        7,
+        200
+      ],
+      "packets": [
+        {
+          "to": "192.0.2.1:53",
+          "length": 40
+        },
+        {
+          "to": "192.0.2.1:443",
+          "length": 300
+        },
+        {
+          "to": "[2001:db8::1]:53",
+          "length": 901
+        }
+      ]
+    },
+    "ciphers/aes-256-gcm": {
+      "cipher": "aes-256-gcm",
+      "keys": 0,
+      "target": "example.com:443",
+      "says": [
+        5,
+        300
+      ],
+      "hears": [
+        7,
+        200
+      ],
+      "packets": [
+        {
+          "to": "192.0.2.1:53",
+          "length": 40
+        },
+        {
+          "to": "192.0.2.1:443",
+          "length": 300
+        },
+        {
+          "to": "[2001:db8::1]:53",
+          "length": 901
+        }
+      ]
+    },
+    "ciphers/chacha20-ietf-poly1305": {
+      "cipher": "chacha20-ietf-poly1305",
+      "keys": 0,
+      "target": "example.com:443",
+      "says": [
+        5,
+        300
+      ],
+      "hears": [
+        7,
+        200
+      ],
+      "packets": [
+        {
+          "to": "192.0.2.1:53",
+          "length": 40
+        },
+        {
+          "to": "192.0.2.1:443",
+          "length": 300
+        },
+        {
+          "to": "[2001:db8::1]:53",
+          "length": 901
+        }
+      ]
+    },
+    "ciphers/xchacha20-ietf-poly1305": {
+      "cipher": "xchacha20-ietf-poly1305",
+      "keys": 0,
+      "target": "example.com:443",
+      "says": [
+        5,
+        300
+      ],
+      "hears": [
+        7,
+        200
+      ],
+      "packets": [
+        {
+          "to": "192.0.2.1:53",
+          "length": 40
+        },
+        {
+          "to": "192.0.2.1:443",
+          "length": 300
+        },
+        {
+          "to": "[2001:db8::1]:53",
+          "length": 901
+        }
+      ]
+    },
+    "ciphers/chacha8-ietf-poly1305": {
+      "cipher": "chacha8-ietf-poly1305",
+      "keys": 0,
+      "target": "example.com:443",
+      "says": [
+        5,
+        300
+      ],
+      "hears": [
+        7,
+        200
+      ],
+      "packets": [
+        {
+          "to": "192.0.2.1:53",
+          "length": 40
+        },
+        {
+          "to": "192.0.2.1:443",
+          "length": 300
+        },
+        {
+          "to": "[2001:db8::1]:53",
+          "length": 901
+        }
+      ]
+    },
+    "ciphers/xchacha8-ietf-poly1305": {
+      "cipher": "xchacha8-ietf-poly1305",
+      "keys": 0,
+      "target": "example.com:443",
+      "says": [
+        5,
+        300
+      ],
+      "hears": [
+        7,
+        200
+      ],
+      "packets": [
+        {
+          "to": "192.0.2.1:53",
+          "length": 40
+        },
+        {
+          "to": "192.0.2.1:443",
+          "length": 300
+        },
+        {
+          "to": "[2001:db8::1]:53",
+          "length": 901
+        }
+      ]
+    },
+    "ciphers/aes-128-ccm": {
+      "cipher": "aes-128-ccm",
+      "keys": 0,
+      "target": "example.com:443",
+      "says": [
+        5,
+        300
+      ],
+      "hears": [
+        7,
+        200
+      ],
+      "packets": [
+        {
+          "to": "192.0.2.1:53",
+          "length": 40
+        },
+        {
+          "to": "192.0.2.1:443",
+          "length": 300
+        },
+        {
+          "to": "[2001:db8::1]:53",
+          "length": 901
+        }
+      ]
+    },
+    "ciphers/aes-192-ccm": {
+      "cipher": "aes-192-ccm",
+      "keys": 0,
+      "target": "example.com:443",
+      "says": [
+        5,
+        300
+      ],
+      "hears": [
+        7,
+        200
+      ],
+      "packets": [
+        {
+          "to": "192.0.2.1:53",
+          "length": 40
+        },
+        {
+          "to": "192.0.2.1:443",
+          "length": 300
+        },
+        {
+          "to": "[2001:db8::1]:53",
+          "length": 901
+        }
+      ]
+    },
+    "ciphers/aes-256-ccm": {
+      "cipher": "aes-256-ccm",
+      "keys": 0,
+      "target": "example.com:443",
+      "says": [
+        5,
+        300
+      ],
+      "hears": [
+        7,
+        200
+      ],
+      "packets": [
+        {
+          "to": "192.0.2.1:53",
+          "length": 40
+        },
+        {
+          "to": "192.0.2.1:443",
+          "length": 300
+        },
+        {
+          "to": "[2001:db8::1]:53",
+          "length": 901
+        }
+      ]
+    },
+    "ciphers/aes-128-gcm-siv": {
+      "cipher": "aes-128-gcm-siv",
+      "keys": 0,
+      "target": "example.com:443",
+      "says": [
+        5,
+        300
+      ],
+      "hears": [
+        7,
+        200
+      ],
+      "packets": [
+        {
+          "to": "192.0.2.1:53",
+          "length": 40
+        },
+        {
+          "to": "192.0.2.1:443",
+          "length": 300
+        },
+        {
+          "to": "[2001:db8::1]:53",
+          "length": 901
+        }
+      ]
+    },
+    "ciphers/aes-256-gcm-siv": {
+      "cipher": "aes-256-gcm-siv",
+      "keys": 0,
+      "target": "example.com:443",
+      "says": [
+        5,
+        300
+      ],
+      "hears": [
+        7,
+        200
+      ],
+      "packets": [
+        {
+          "to": "192.0.2.1:53",
+          "length": 40
+        },
+        {
+          "to": "192.0.2.1:443",
+          "length": 300
+        },
+        {
+          "to": "[2001:db8::1]:53",
+          "length": 901
+        }
+      ]
+    },
+    "ciphers/aegis-128l": {
+      "cipher": "aegis-128l",
+      "keys": 0,
+      "target": "example.com:443",
+      "says": [
+        5,
+        300
+      ],
+      "hears": [
+        7,
+        200
+      ],
+      "packets": [
+        {
+          "to": "192.0.2.1:53",
+          "length": 40
+        },
+        {
+          "to": "192.0.2.1:443",
+          "length": 300
+        },
+        {
+          "to": "[2001:db8::1]:53",
+          "length": 901
+        }
+      ]
+    },
+    "ciphers/aegis-256": {
+      "cipher": "aegis-256",
+      "keys": 0,
+      "target": "example.com:443",
+      "says": [
+        5,
+        300
+      ],
+      "hears": [
+        7,
+        200
+      ],
+      "packets": [
+        {
+          "to": "192.0.2.1:53",
+          "length": 40
+        },
+        {
+          "to": "192.0.2.1:443",
+          "length": 300
+        },
+        {
+          "to": "[2001:db8::1]:53",
+          "length": 901
+        }
+      ]
+    },
+    "ciphers/deoxys-ii-256-128": {
+      "cipher": "deoxys-ii-256-128",
+      "keys": 0,
+      "target": "example.com:443",
+      "says": [
+        5,
+        300
+      ],
+      "hears": [
+        7,
+        200
+      ],
+      "packets": [
+        {
+          "to": "192.0.2.1:53",
+          "length": 40
+        },
+        {
+          "to": "192.0.2.1:443",
+          "length": 300
+        },
+        {
+          "to": "[2001:db8::1]:53",
+          "length": 901
+        }
+      ]
+    },
+    "ciphers/aes-128-ctr": {
+      "cipher": "aes-128-ctr",
+      "keys": 0,
+      "target": "example.com:443",
+      "says": [
+        5,
+        300
+      ],
+      "hears": [
+        7,
+        200
+      ],
+      "packets": [
+        {
+          "to": "192.0.2.1:53",
+          "length": 40
+        },
+        {
+          "to": "192.0.2.1:443",
+          "length": 300
+        },
+        {
+          "to": "[2001:db8::1]:53",
+          "length": 901
+        }
+      ]
+    },
+    "ciphers/aes-192-ctr": {
+      "cipher": "aes-192-ctr",
+      "keys": 0,
+      "target": "example.com:443",
+      "says": [
+        5,
+        300
+      ],
+      "hears": [
+        7,
+        200
+      ],
+      "packets": [
+        {
+          "to": "192.0.2.1:53",
+          "length": 40
+        },
+        {
+          "to": "192.0.2.1:443",
+          "length": 300
+        },
+        {
+          "to": "[2001:db8::1]:53",
+          "length": 901
+        }
+      ]
+    },
+    "ciphers/aes-256-ctr": {
+      "cipher": "aes-256-ctr",
+      "keys": 0,
+      "target": "example.com:443",
+      "says": [
+        5,
+        300
+      ],
+      "hears": [
+        7,
+        200
+      ],
+      "packets": [
+        {
+          "to": "192.0.2.1:53",
+          "length": 40
+        },
+        {
+          "to": "192.0.2.1:443",
+          "length": 300
+        },
+        {
+          "to": "[2001:db8::1]:53",
+          "length": 901
+        }
+      ]
+    },
+    "ciphers/aes-128-cfb": {
+      "cipher": "aes-128-cfb",
+      "keys": 0,
+      "target": "example.com:443",
+      "says": [
+        5,
+        300
+      ],
+      "hears": [
+        7,
+        200
+      ],
+      "packets": [
+        {
+          "to": "192.0.2.1:53",
+          "length": 40
+        },
+        {
+          "to": "192.0.2.1:443",
+          "length": 300
+        },
+        {
+          "to": "[2001:db8::1]:53",
+          "length": 901
+        }
+      ]
+    },
+    "ciphers/aes-192-cfb": {
+      "cipher": "aes-192-cfb",
+      "keys": 0,
+      "target": "example.com:443",
+      "says": [
+        5,
+        300
+      ],
+      "hears": [
+        7,
+        200
+      ],
+      "packets": [
+        {
+          "to": "192.0.2.1:53",
+          "length": 40
+        },
+        {
+          "to": "192.0.2.1:443",
+          "length": 300
+        },
+        {
+          "to": "[2001:db8::1]:53",
+          "length": 901
+        }
+      ]
+    },
+    "ciphers/aes-256-cfb": {
+      "cipher": "aes-256-cfb",
+      "keys": 0,
+      "target": "example.com:443",
+      "says": [
+        5,
+        300
+      ],
+      "hears": [
+        7,
+        200
+      ],
+      "packets": [
+        {
+          "to": "192.0.2.1:53",
+          "length": 40
+        },
+        {
+          "to": "192.0.2.1:443",
+          "length": 300
+        },
+        {
+          "to": "[2001:db8::1]:53",
+          "length": 901
+        }
+      ]
+    },
+    "ciphers/rc4-md5": {
+      "cipher": "rc4-md5",
+      "keys": 0,
+      "target": "example.com:443",
+      "says": [
+        5,
+        300
+      ],
+      "hears": [
+        7,
+        200
+      ],
+      "packets": [
+        {
+          "to": "192.0.2.1:53",
+          "length": 40
+        },
+        {
+          "to": "192.0.2.1:443",
+          "length": 300
+        },
+        {
+          "to": "[2001:db8::1]:53",
+          "length": 901
+        }
+      ]
+    },
+    "ciphers/chacha20-ietf": {
+      "cipher": "chacha20-ietf",
+      "keys": 0,
+      "target": "example.com:443",
+      "says": [
+        5,
+        300
+      ],
+      "hears": [
+        7,
+        200
+      ],
+      "packets": [
+        {
+          "to": "192.0.2.1:53",
+          "length": 40
+        },
+        {
+          "to": "192.0.2.1:443",
+          "length": 300
+        },
+        {
+          "to": "[2001:db8::1]:53",
+          "length": 901
+        }
+      ]
+    },
+    "ciphers/xchacha20": {
+      "cipher": "xchacha20",
+      "keys": 0,
+      "target": "example.com:443",
+      "says": [
+        5,
+        300
+      ],
+      "hears": [
+        7,
+        200
+      ],
+      "packets": [
+        {
+          "to": "192.0.2.1:53",
+          "length": 40
+        },
+        {
+          "to": "192.0.2.1:443",
+          "length": 300
+        },
+        {
+          "to": "[2001:db8::1]:53",
+          "length": 901
+        }
+      ]
+    },
+    "ciphers/chacha20": {
+      "cipher": "chacha20",
+      "keys": 0,
+      "target": "example.com:443",
+      "says": [
+        5,
+        300
+      ],
+      "hears": [
+        7,
+        200
+      ],
+      "packets": [
+        {
+          "to": "192.0.2.1:53",
+          "length": 40
+        },
+        {
+          "to": "192.0.2.1:443",
+          "length": 300
+        },
+        {
+          "to": "[2001:db8::1]:53",
+          "length": 901
+        }
+      ]
+    },
+    "ciphers/2022-blake3-aes-128-gcm": {
+      "cipher": "2022-blake3-aes-128-gcm",
+      "keys": 1,
+      "target": "example.com:443",
+      "says": [
+        5,
+        300
+      ],
+      "hears": [
+        7,
+        200
+      ],
+      "packets": [
+        {
+          "to": "192.0.2.1:53",
+          "length": 40
+        },
+        {
+          "to": "192.0.2.1:443",
+          "length": 300
+        },
+        {
+          "to": "[2001:db8::1]:53",
+          "length": 901
+        }
+      ]
+    },
+    "ciphers/2022-blake3-aes-256-gcm": {
+      "cipher": "2022-blake3-aes-256-gcm",
+      "keys": 1,
+      "target": "example.com:443",
+      "says": [
+        5,
+        300
+      ],
+      "hears": [
+        7,
+        200
+      ],
+      "packets": [
+        {
+          "to": "192.0.2.1:53",
+          "length": 40
+        },
+        {
+          "to": "192.0.2.1:443",
+          "length": 300
+        },
+        {
+          "to": "[2001:db8::1]:53",
+          "length": 901
+        }
+      ]
+    },
+    "ciphers/2022-blake3-chacha20-poly1305": {
+      "cipher": "2022-blake3-chacha20-poly1305",
+      "keys": 1,
+      "target": "example.com:443",
+      "says": [
+        5,
+        300
+      ],
+      "hears": [
+        7,
+        200
+      ],
+      "packets": [
+        {
+          "to": "192.0.2.1:53",
+          "length": 40
+        },
+        {
+          "to": "192.0.2.1:443",
+          "length": 300
+        },
+        {
+          "to": "[2001:db8::1]:53",
+          "length": 901
+        }
+      ]
+    },
+    "ciphers/2022-blake3-chacha8-poly1305": {
+      "cipher": "2022-blake3-chacha8-poly1305",
+      "keys": 1,
+      "target": "example.com:443",
+      "says": [
+        5,
+        300
+      ],
+      "hears": [
+        7,
+        200
+      ],
+      "packets": [
+        {
+          "to": "192.0.2.1:53",
+          "length": 40
+        },
+        {
+          "to": "192.0.2.1:443",
+          "length": 300
+        },
+        {
+          "to": "[2001:db8::1]:53",
+          "length": 901
+        }
+      ]
+    },
+    "ciphers/2022-blake3-aes-128-ccm": {
+      "cipher": "2022-blake3-aes-128-ccm",
+      "keys": 1,
+      "target": "example.com:443",
+      "says": [
+        5,
+        300
+      ],
+      "hears": [
+        7,
+        200
+      ],
+      "packets": [
+        {
+          "to": "192.0.2.1:53",
+          "length": 40
+        },
+        {
+          "to": "192.0.2.1:443",
+          "length": 300
+        },
+        {
+          "to": "[2001:db8::1]:53",
+          "length": 901
+        }
+      ]
+    },
+    "ciphers/2022-blake3-aes-256-ccm": {
+      "cipher": "2022-blake3-aes-256-ccm",
+      "keys": 1,
+      "target": "example.com:443",
+      "says": [
+        5,
+        300
+      ],
+      "hears": [
+        7,
+        200
+      ],
+      "packets": [
+        {
+          "to": "192.0.2.1:53",
+          "length": 40
+        },
+        {
+          "to": "192.0.2.1:443",
+          "length": 300
+        },
+        {
+          "to": "[2001:db8::1]:53",
+          "length": 901
+        }
+      ]
+    },
+    "targets/ipv4": {
+      "cipher": "aes-128-gcm",
+      "keys": 0,
+      "target": "192.0.2.1:80",
+      "says": [
+        5,
+        300
+      ],
+      "hears": [
+        7,
+        200
+      ],
+      "packets": []
+    },
+    "targets/ipv6": {
+      "cipher": "2022-blake3-aes-128-gcm",
+      "keys": 1,
+      "target": "[2001:db8::1]:80",
+      "says": [
+        5,
+        300
+      ],
+      "hears": [
+        7,
+        200
+      ],
+      "packets": []
+    },
+    "keys/two-aes-128-gcm": {
+      "cipher": "2022-blake3-aes-128-gcm",
+      "keys": 2,
+      "target": "example.com:443",
+      "says": [
+        5,
+        300
+      ],
+      "hears": [
+        7,
+        200
+      ],
+      "packets": [
+        {
+          "to": "192.0.2.1:53",
+          "length": 40
+        },
+        {
+          "to": "192.0.2.1:443",
+          "length": 300
+        },
+        {
+          "to": "[2001:db8::1]:53",
+          "length": 901
+        }
+      ]
+    },
+    "keys/two-aes-256-gcm": {
+      "cipher": "2022-blake3-aes-256-gcm",
+      "keys": 2,
+      "target": "example.com:443",
+      "says": [
+        5,
+        300
+      ],
+      "hears": [
+        7,
+        200
+      ],
+      "packets": [
+        {
+          "to": "192.0.2.1:53",
+          "length": 40
+        },
+        {
+          "to": "192.0.2.1:443",
+          "length": 300
+        },
+        {
+          "to": "[2001:db8::1]:53",
+          "length": 901
+        }
+      ]
+    },
+    "keys/two-aes-128-ccm": {
+      "cipher": "2022-blake3-aes-128-ccm",
+      "keys": 2,
+      "target": "example.com:443",
+      "says": [
+        5,
+        300
+      ],
+      "hears": [
+        7,
+        200
+      ],
+      "packets": [
+        {
+          "to": "192.0.2.1:53",
+          "length": 40
+        },
+        {
+          "to": "192.0.2.1:443",
+          "length": 300
+        },
+        {
+          "to": "[2001:db8::1]:53",
+          "length": 901
+        }
+      ]
+    },
+    "keys/three": {
+      "cipher": "2022-blake3-aes-256-gcm",
+      "keys": 3,
+      "target": "example.com:443",
+      "says": [
+        5,
+        300
+      ],
+      "hears": [
+        7,
+        200
+      ],
+      "packets": [
+        {
+          "to": "192.0.2.1:53",
+          "length": 40
+        },
+        {
+          "to": "192.0.2.1:443",
+          "length": 300
+        },
+        {
+          "to": "[2001:db8::1]:53",
+          "length": 901
+        }
+      ]
+    },
+    "long/sealed": {
+      "cipher": "aes-128-gcm",
+      "keys": 0,
+      "target": "example.com:443",
+      "says": [
+        16384
+      ],
+      "hears": [
+        16384
+      ],
+      "packets": []
+    },
+    "long/2022": {
+      "cipher": "2022-blake3-aes-128-gcm",
+      "keys": 1,
+      "target": "example.com:443",
+      "says": [
+        32735
+      ],
+      "hears": [
+        20000
+      ],
+      "packets": []
+    },
+    "long/unchecked": {
+      "cipher": "aes-256-cfb",
+      "keys": 0,
+      "target": "example.com:443",
+      "says": [
+        17000
+      ],
+      "hears": [
+        17000
+      ],
+      "packets": []
+    }
+  }
+}

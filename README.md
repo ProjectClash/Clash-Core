@@ -10,7 +10,7 @@ It follows its own roadmap and holds no code of another core.
 **Profiles are those of mihomo: what [its `config.yaml`](https://github.com/MetaCubeX/mihomo/blob/Meta/docs/config.yaml) lists, this core reads.**
 The table below says which parts already work.
 
-**Status: early. It passes connections on directly or refuses them, as the rules say. It speaks no proxy protocol yet.**
+**Status: early. Of the proxy protocols it speaks Shadowsocks.**
 
 | Part | State |
 | --- | --- |
@@ -24,7 +24,8 @@ The table below says which parts already work.
 | Groups: `select`, `url-test`, `fallback`, `load-balance` | Which member is used, tests of delays, and what is remembered with `store-selected` and `store-fake-ip` are as in mihomo v1.19.36 |
 | Providers of proxies and of rules | Fetched, kept and renewed as in mihomo v1.19.36, with their health checks |
 | API: over TCP, TLS and a Unix socket, with `secret`, CORS and `external-ui` | Answers are as with mihomo v1.19.36. `/upgrade`, `/debug` and named pipes are left out |
-| Proxy protocols, `listeners`, sniffing, TUN | Not yet. The log says so if a profile asks for them |
+| Shadowsocks, with `dialer-proxy` | 32 ciphers, each tried against a server of mihomo v1.19.36, over TCP and UDP. `plugin`, `udp-over-tcp`, `smux` and the ciphers `aez-384`, `lea-*`, `rabbit128-poly1305` and `ascon128*` are refused when a connection wants them |
+| Other proxy protocols, `listeners`, sniffing, TUN | Not yet. The log says so if a profile asks for them |
 | `PROCESS-NAME`, `PROCESS-PATH`, `UID` | On Linux. Not yet elsewhere |
 
 ## Compatibility

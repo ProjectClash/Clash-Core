@@ -8,10 +8,11 @@ use std::time::Duration;
 use tokio::io::ReadBuf;
 use tokio::sync::mpsc;
 
-use crate::config::{Proxy, ProxyKind, ProxyOptions};
+use crate::config::{IpVersion, Proxy, ProxyKind, ProxyOptions};
 use crate::dns::{Whose, serve};
 use crate::packets::{BoxPackets, Direct, Packets};
 use crate::rules::Network;
+use crate::shadowsocks::{self, Address};
 use crate::socket::Setup;
 use crate::stream::{BoxStream, Holding, Nothing, Silent};
 use crate::tunnel::{Session, Tunnel};
@@ -52,10 +53,18 @@ impl Failure {
 /// Whether packets can go out through a proxy.
 pub fn takes_udp(proxy: &Proxy) -> bool {
     use ProxyKind as K;
-    matches!(
-        proxy.kind,
-        K::Direct | K::Compatible | K::Reject | K::RejectDrop | K::Dns | K::Rematch
-    )
+    match &proxy.options {
+        ProxyOptions::Shadowsocks(options) => options.udp,
+        _ => matches!(
+            proxy.kind,
+            K::Direct | K::Compatible | K::Reject | K::RejectDrop | K::Dns | K::Rematch
+        ),
+    }
+}
+
+/// Whether this core can speak to the servers of such a proxy.
+pub fn is_spoken(kind: ProxyKind) -> bool {
+    kind == ProxyKind::Shadowsocks
 }
 
 /// Whether what goes to such a proxy goes straight on to its target.
@@ -137,8 +146,12 @@ fn setup(tunnel: &Tunnel, proxy: &Proxy) -> Setup {
 }
 
 fn not_yet(kind: ProxyKind) -> Failure {
+    not_supported(kind.name())
+}
+
+fn not_supported(what: &str) -> Failure {
     Failure {
-        why: format!("{} is not supported yet", kind.name()),
+        why: format!("{what} is not supported yet"),
         is_final: true,
         is_unsupported: true,
     }
@@ -186,8 +199,115 @@ pub async fn connect(
             tokio::spawn(async move { serve::answer_stream(&tunnel, far, None).await });
             Ok((Box::new(near), None))
         }
-        kind => Err(not_yet(kind)),
+        kind => through(tunnel, proxy, session)
+            .await
+            .unwrap_or_else(|| Err(not_yet(kind))),
     }
+}
+
+/// What is wrong with a proxy says so in the name of this core. In the log all of it is of this core.
+fn said(why: impl Into<std::io::Error>) -> Failure {
+    let why: std::io::Error = why.into();
+    let own = (why.get_ref()).and_then(|inner| inner.downcast_ref::<crate::Error>());
+    match own {
+        Some(own) => own.0.as_str().into(),
+        None => why.to_string().into(),
+    }
+}
+
+/// Opens a connection to a target through the server of a proxy. Gives nothing for protocols that are not spoken yet.
+async fn through(
+    tunnel: &Arc<Tunnel>,
+    proxy: &Proxy,
+    session: &Session,
+) -> Option<Result<Connected, Failure>> {
+    let ProxyOptions::Shadowsocks(options) = &proxy.options else {
+        return None;
+    };
+    let opened = async {
+        let server = shadowsocks(proxy, options)?;
+        let place = format!("{}:{}", options.server, options.port);
+        let connection = &session.connection;
+        let to = match (&*connection.host, connection.dst_ip) {
+            ("", Some(ip)) => Address::Ip(SocketAddr::new(ip, connection.dst_port)),
+            (host, _) => Address::Name(host, connection.dst_port),
+        };
+        let reached = reach(tunnel, proxy, &options.server, port(options.port)?).await;
+        let (stream, remote) = reached.map_err(|why| why.of(&format!("{place} connect error")))?;
+        let stream = shadowsocks::connect(&server, stream, to).await;
+        Ok((stream.map_err(said)?, remote))
+    };
+    Some(opened.await)
+}
+
+/// Reads what a proxy says about its server.
+fn shadowsocks(
+    proxy: &Proxy,
+    options: &crate::config::proxy_options::Shadowsocks,
+) -> Result<shadowsocks::Server, Failure> {
+    if proxy.smux.as_ref().is_some_and(|smux| smux.enabled) {
+        return Err(not_supported("smux"));
+    }
+    shadowsocks::Server::new(options).map_err(|why| Failure {
+        is_final: true,
+        ..why.0.into()
+    })
+}
+
+fn port(port: isize) -> Result<u16, Failure> {
+    u16::try_from(port).map_err(|_| "invalid port".into())
+}
+
+/// Finds the addresses of the server of a proxy.
+async fn addresses(
+    tunnel: &Arc<Tunnel>,
+    host: &str,
+    setup: &Setup,
+) -> Result<Vec<IpAddr>, Failure> {
+    let names = &tunnel.names;
+    let host = host.trim_start_matches('[').trim_end_matches(']');
+    names.find(tunnel, Whose::Proxy, host, setup.version).await
+}
+
+/// Opens a connection to the server of a proxy, by way of another proxy if this one names it.
+async fn reach(
+    tunnel: &Arc<Tunnel>,
+    proxy: &Proxy,
+    host: &str,
+    port: u16,
+) -> Result<Connected, Failure> {
+    if let Some(name) = proxy.dialer() {
+        return tunnel.connect_by(name, host, port).await;
+    }
+    let setup = setup(tunnel, proxy);
+    let all = addresses(tunnel, host, &setup).await;
+    let all = all.map_err(|why| why.of("dns resolve failed"))?;
+    let stream = setup.dial(&all, port).await?;
+    let other = stream.peer_addr().map_err(|why| why.to_string())?;
+    Ok((Box::new(stream), Some(other.ip().to_canonical())))
+}
+
+/// Opens a way for packets to the server of a proxy, by way of another proxy if this one names it. Gives the address of
+/// the server, too.
+async fn reach_by_packets(
+    tunnel: &Arc<Tunnel>,
+    proxy: &Proxy,
+    host: &str,
+    port: u16,
+) -> Result<(BoxPackets, SocketAddr), Failure> {
+    let setup = setup(tunnel, proxy);
+    let all = addresses(tunnel, host, &setup).await?;
+    let ip = crate::dns::pick(&all, setup.version == IpVersion::V6First);
+    let ip = ip.ok_or("no ip address")?;
+    let to = SocketAddr::new(ip, port);
+    let packets = match proxy.dialer() {
+        Some(name) => tunnel.packets_by(name, to).await?,
+        None => {
+            let socket = setup.packets(ip).map_err(|why| why.to_string())?;
+            Box::new(Direct(socket, ()))
+        }
+    };
+    Ok((packets, to))
 }
 
 async fn direct(
@@ -237,7 +357,15 @@ pub async fn packets(
         | ProxyKind::Pass
         | ProxyKind::Rematch => Ok(Box::new(Nowhere)),
         ProxyKind::Dns => Ok(Box::new(ToDns::new(tunnel))),
-        kind => Err(not_yet(kind)),
+        kind => {
+            let ProxyOptions::Shadowsocks(options) = &proxy.options else {
+                return Err(not_yet(kind));
+            };
+            let server = shadowsocks(proxy, options)?;
+            let port = port(options.port)?;
+            let (packets, at) = reach_by_packets(tunnel, proxy, &options.server, port).await?;
+            shadowsocks::packets(&server, packets, at).map_err(said)
+        }
     }
 }
 

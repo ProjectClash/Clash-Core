@@ -8,7 +8,7 @@ Clash Core 是为 Clash 打造的代理内核：独立研发，用 Rust 从零�
 
 **配置格式与 mihomo 相同：[mihomo 的 `config.yaml`](https://github.com/MetaCubeX/mihomo/blob/Meta/docs/config.yaml) 里列出的字段，本内核都能读取。** 哪些功能已经可用，见下表。
 
-**状态：早期开发。能按规则直连或拒绝连接，还不会任何代理协议。**
+**状态：早期开发。代理协议目前只支持 Shadowsocks。**
 
 | 部分 | 状态 |
 | --- | --- |
@@ -22,7 +22,8 @@ Clash Core 是为 Clash 打造的代理内核：独立研发，用 Rust 从零�
 | 策略组：`select`、`url-test`、`fallback`、`load-balance` | 选哪个成员、怎样测延迟，以及 `store-selected`、`store-fake-ip` 记住的内容，与 mihomo v1.19.36 一致 |
 | 代理集合和规则集合 | 下载、保存、更新和健康检查与 mihomo v1.19.36 一致 |
 | API：TCP、TLS、Unix 套接字，支持 `secret`、跨域设置和 `external-ui` | 返回内容与 mihomo v1.19.36 一致。没有 `/upgrade`、`/debug` 和命名管道 |
-| 代理协议、`listeners`、域名嗅探、TUN | 尚未支持。配置里用到时，日志会提示 |
+| Shadowsocks，支持 `dialer-proxy` | 32 种加密方式，每一种都和 mihomo v1.19.36 的服务端互通过，包括 TCP 和 UDP。`plugin`、`udp-over-tcp`、`smux`，以及 `aez-384`、`lea-*`、`rabbit128-poly1305`、`ascon128*` 这几种加密方式暂不支持，连接时会报错 |
+| 其他代理协议、`listeners`、域名嗅探、TUN | 尚未支持。配置里用到时，日志会提示 |
 | `PROCESS-NAME`、`PROCESS-PATH`、`UID` | 支持 Linux，其他系统尚未支持 |
 
 ## 兼容性

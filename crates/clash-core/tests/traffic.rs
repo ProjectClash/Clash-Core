@@ -19,7 +19,7 @@ use tokio::time::timeout;
 
 mod common;
 
-use common::{api, names, read};
+use common::{api, names, read, shadow};
 
 const PATIENCE: Duration = Duration::from_secs(7);
 /// How long the core may take for what it does once a client has its answer.
@@ -316,6 +316,8 @@ async fn build() -> io::Result<Arc<World>> {
     for (name, port) in names::serve(&world.looked).await? {
         world.name(name, port);
     }
+    let (shadow_packets, shadow_streams) = names::both().await?;
+    world.name("shadow", shadow_streams.local_addr()?.port());
     for name in ["nobody", "MIXED", "HTTP", "SOCKS", "OTHER", "DNS", "API"] {
         world.name(name, free_port());
     }
@@ -328,6 +330,12 @@ async fn build() -> io::Result<Arc<World>> {
             });
         }
     });
+    let own = Arc::clone(&world);
+    let note: shadow::Note = Arc::new(move |network, target| {
+        let line = own.hide(&format!("shadow/{network} {target}"));
+        own.asked.lock().expect("no panic").push(line);
+    });
+    shadow::serve(shadow_packets, shadow_streams, &note);
     let own = Arc::clone(&world);
     tokio::spawn(async move {
         while let Ok((stream, _)) = web_server.accept().await {
