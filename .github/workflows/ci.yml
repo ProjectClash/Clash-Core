@@ -86,11 +86,43 @@ jobs:
       - name: Build and check Clash.xcframework
         run: scripts/build-apple.sh
 
+  parity:
+    name: Parity
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read # to check out
+    defaults:
+      run:
+        working-directory: parity/oracle
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Ask the reference
+        run: |
+          go vet ./...
+          go test ./...
+          go run .
+      - name: Show the answers it gives
+        if: failure()
+        run: |
+          go mod tidy
+          go run . -write
+          git add --intent-to-add ..
+          git diff -- ..
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: parity-answers
+          path: parity
+          retention-days: 7
+
   # The one check `main` requires, so a job added above needs no change in the repository's settings.
   gate:
     name: gate
     if: always()
-    needs: [leaks, lint, apple]
+    needs: [leaks, lint, apple, parity]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}

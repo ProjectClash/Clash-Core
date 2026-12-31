@@ -1,0 +1,96 @@
+{
+  "connections": {
+    "apex": {
+      "network": "tcp",
+      "host": "example.com"
+    },
+    "www": {
+      "network": "tcp",
+      "host": "www.example.com"
+    },
+    "upper": {
+      "network": "tcp",
+      "host": "WWW.Example.COM"
+    },
+    "lookalike": {
+      "network": "tcp",
+      "host": "notexample.com"
+    },
+    "trailing-dot": {
+      "network": "tcp",
+      "host": "example.com."
+    },
+    "sniffed": {
+      "network": "tcp",
+      "host": "front.example.net",
+      "sniff-host": "www.example.com"
+    },
+    "unicode": {
+      "network": "tcp",
+      "host": "BÜCHER.example"
+    },
+    "dotted-capital-i": {
+      "network": "tcp",
+      "host": "İ.example"
+    },
+    "kelvin": {
+      "network": "tcp",
+      "host": "K.example"
+    },
+    "digits": {
+      "network": "tcp",
+      "host": "ad12.cdn.example.org"
+    },
+    "address-as-host": {
+      "network": "tcp",
+      "host": "192.0.2.1"
+    },
+    "no-host": {
+      "network": "tcp",
+      "dst-ip": "192.0.2.1"
+    }
+  },
+  "rules": [
+    "DOMAIN,example.com,A",
+    "DOMAIN,Example.COM,A",
+    "domain,example.com,A",
+    "DOMAIN,example.com.,A",
+    "DOMAIN,bücher.example,A",
+    "DOMAIN,i.example,A",
+    "DOMAIN,i̇.example,A",
+    "DOMAIN,İ.example,A",
+    "DOMAIN,k.example,A",
+    "DOMAIN-SUFFIX,example.com,A",
+    "DOMAIN-SUFFIX,.example.com,A",
+    "DOMAIN-SUFFIX,COM,A",
+    "DOMAIN-SUFFIX,.,A",
+    "DOMAIN-KEYWORD,example,A",
+    "DOMAIN-KEYWORD,EXAMPLE.C,A",
+    "DOMAIN-KEYWORD,2.0,A",
+    "DOMAIN-WILDCARD,*.example.com,A",
+    "DOMAIN-WILDCARD,*example.com,A",
+    "DOMAIN-WILDCARD,*,A",
+    "DOMAIN-WILDCARD,ad??.*.example.org,A",
+    "DOMAIN-WILDCARD,?.example,A",
+    "DOMAIN-WILDCARD,??.example,A",
+    "DOMAIN-WILDCARD,b?cher.example,A",
+    "DOMAIN-WILDCARD,b??cher.example,A",
+    "DOMAIN-WILDCARD,**.com,A",
+    "DOMAIN-WILDCARD,www.example.com*,A",
+    "DOMAIN-WILDCARD,www.example.com?,A",
+    "DOMAIN-REGEX,^www\\.,A",
+    "DOMAIN-REGEX,^WWW\\.EXAMPLE\\.COM$,A",
+    "DOMAIN-REGEX,^(?!www)\\w+\\.com$,A",
+    "DOMAIN-REGEX,(?<=ad)\\d{2}\\.,A",
+    "DOMAIN-REGEX,(e).*\\1,A",
+    "DOMAIN-REGEX,^ad\\d{1,3}\\.cdn,A",
+    "DOMAIN-REGEX,^\\w+\\.example$,A",
+    "DOMAIN-REGEX,example\\.com$,A",
+    "DOMAIN-REGEX,^$,A",
+    "DOMAIN-REGEX,(unclosed,A",
+    "DOMAIN-REGEX,[z-a],A",
+    "DOMAIN-REGEX,*,A",
+    "DOMAIN-REGEX,(?P<n>w)ww,A",
+    "DOMAIN-REGEX,(?<n>w)ww,A"
+  ]
+}

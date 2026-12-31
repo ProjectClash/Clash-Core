@@ -1,0 +1,79 @@
+{
+  "connections": {
+    "web": {
+      "network": "tcp",
+      "src-port": 50000,
+      "dst-port": 443,
+      "in-port": 7890,
+      "uid": 501
+    },
+    "dns": {
+      "network": "udp",
+      "src-port": 53,
+      "dst-port": 53,
+      "in-port": 7891,
+      "dscp": 46
+    },
+    "zero": {
+      "network": "tcp"
+    },
+    "high": {
+      "network": "tcp",
+      "src-port": 65535,
+      "dst-port": 65535,
+      "in-port": 65535,
+      "uid": 4294967295,
+      "dscp": 63
+    }
+  },
+  "rules": [
+    "DST-PORT,443,A",
+    "DST-PORT,80/443,A",
+    "DST-PORT,400-500,A",
+    "DST-PORT,500-400,A",
+    "DST-PORT,53/400-500,A",
+    "DST-PORT,443-443,A",
+    "DST-PORT,0,A",
+    "DST-PORT,65535,A",
+    "DST-PORT,65536,A",
+    "DST-PORT,-1,A",
+    "DST-PORT,+443,A",
+    "DST-PORT,0443,A",
+    "DST-PORT,0x1bb,A",
+    "DST-PORT,443-,A",
+    "DST-PORT,-443,A",
+    "DST-PORT,400-450-500,A",
+    "DST-PORT,400 - 500,A",
+    "DST-PORT,443/,A",
+    "DST-PORT,/443,A",
+    "DST-PORT,/,A",
+    "DST-PORT,*,A",
+    "DST-PORT,http,A",
+    "DST-PORT,1/2/3/4/5/6/7/8/9/10/11/12/13/14/15/16/17/18/19/20/21/22/23/24/25/26/27/28,A",
+    "DST-PORT,1/2/3/4/5/6/7/8/9/10/11/12/13/14/15/16/17/18/19/20/21/22/23/24/25/26/27/28/29,A",
+    "SRC-PORT,50000,A",
+    "SRC-PORT,53,A",
+    "IN-PORT,7890-7891,A",
+    "IN-PORT,,A",
+    "DSCP,46,A",
+    "DSCP,0,A",
+    "DSCP,0-63,A",
+    "DSCP,63,A",
+    "DSCP,64,A",
+    "DSCP,256,A",
+    "DSCP,*,A",
+    "DSCP,x,A",
+    "UID,501,A",
+    "UID,0,A",
+    "UID,500-600,A",
+    "UID,4294967295,A",
+    "UID,4294967296,A",
+    "UID,*,A",
+    "UID,root,A",
+    "NETWORK,tcp,A",
+    "NETWORK,UDP,A",
+    "NETWORK,Tcp,A",
+    "NETWORK,icmp,A",
+    "NETWORK,tcp/udp,A"
+  ]
+}

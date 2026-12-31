@@ -1,0 +1,403 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "rules": [
+    {
+      "rule": "DOMAIN,example.com,A",
+      "type": "Domain",
+      "payload": "example.com",
+      "target": "A",
+      "matches": {
+        "apex": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN,Example.COM,A",
+      "type": "Domain",
+      "payload": "example.com",
+      "target": "A",
+      "matches": {
+        "apex": "A"
+      }
+    },
+    {
+      "rule": "domain,example.com,A",
+      "type": "Domain",
+      "payload": "example.com",
+      "target": "A",
+      "matches": {
+        "apex": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN,example.com.,A",
+      "type": "Domain",
+      "payload": "example.com.",
+      "target": "A",
+      "matches": {
+        "trailing-dot": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN,bücher.example,A",
+      "type": "Domain",
+      "payload": "bücher.example",
+      "target": "A",
+      "matches": {
+        "unicode": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN,i.example,A",
+      "type": "Domain",
+      "payload": "i.example",
+      "target": "A",
+      "matches": {
+        "dotted-capital-i": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN,i̇.example,A",
+      "type": "Domain",
+      "payload": "i̇.example",
+      "target": "A"
+    },
+    {
+      "rule": "DOMAIN,İ.example,A",
+      "type": "Domain",
+      "payload": "i.example",
+      "target": "A",
+      "matches": {
+        "dotted-capital-i": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN,k.example,A",
+      "type": "Domain",
+      "payload": "k.example",
+      "target": "A",
+      "matches": {
+        "kelvin": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-SUFFIX,example.com,A",
+      "type": "DomainSuffix",
+      "payload": "example.com",
+      "target": "A",
+      "matches": {
+        "apex": "A",
+        "sniffed": "A",
+        "upper": "A",
+        "www": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-SUFFIX,.example.com,A",
+      "type": "DomainSuffix",
+      "payload": ".example.com",
+      "target": "A"
+    },
+    {
+      "rule": "DOMAIN-SUFFIX,COM,A",
+      "type": "DomainSuffix",
+      "payload": "com",
+      "target": "A",
+      "matches": {
+        "apex": "A",
+        "lookalike": "A",
+        "sniffed": "A",
+        "upper": "A",
+        "www": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-SUFFIX,.,A",
+      "type": "DomainSuffix",
+      "payload": ".",
+      "target": "A"
+    },
+    {
+      "rule": "DOMAIN-KEYWORD,example,A",
+      "type": "DomainKeyword",
+      "payload": "example",
+      "target": "A",
+      "matches": {
+        "apex": "A",
+        "digits": "A",
+        "dotted-capital-i": "A",
+        "kelvin": "A",
+        "lookalike": "A",
+        "sniffed": "A",
+        "trailing-dot": "A",
+        "unicode": "A",
+        "upper": "A",
+        "www": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-KEYWORD,EXAMPLE.C,A",
+      "type": "DomainKeyword",
+      "payload": "example.c",
+      "target": "A",
+      "matches": {
+        "apex": "A",
+        "lookalike": "A",
+        "sniffed": "A",
+        "trailing-dot": "A",
+        "upper": "A",
+        "www": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-KEYWORD,2.0,A",
+      "type": "DomainKeyword",
+      "payload": "2.0",
+      "target": "A",
+      "matches": {
+        "address-as-host": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-WILDCARD,*.example.com,A",
+      "type": "DomainWildcard",
+      "payload": "*.example.com",
+      "target": "A",
+      "matches": {
+        "sniffed": "A",
+        "upper": "A",
+        "www": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-WILDCARD,*example.com,A",
+      "type": "DomainWildcard",
+      "payload": "*example.com",
+      "target": "A",
+      "matches": {
+        "apex": "A",
+        "lookalike": "A",
+        "sniffed": "A",
+        "upper": "A",
+        "www": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-WILDCARD,*,A",
+      "type": "DomainWildcard",
+      "payload": "*",
+      "target": "A",
+      "matches": {
+        "address-as-host": "A",
+        "apex": "A",
+        "digits": "A",
+        "dotted-capital-i": "A",
+        "kelvin": "A",
+        "lookalike": "A",
+        "no-host": "A",
+        "sniffed": "A",
+        "trailing-dot": "A",
+        "unicode": "A",
+        "upper": "A",
+        "www": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-WILDCARD,ad??.*.example.org,A",
+      "type": "DomainWildcard",
+      "payload": "ad??.*.example.org",
+      "target": "A",
+      "matches": {
+        "digits": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-WILDCARD,?.example,A",
+      "type": "DomainWildcard",
+      "payload": "?.example",
+      "target": "A",
+      "matches": {
+        "dotted-capital-i": "A",
+        "kelvin": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-WILDCARD,??.example,A",
+      "type": "DomainWildcard",
+      "payload": "??.example",
+      "target": "A"
+    },
+    {
+      "rule": "DOMAIN-WILDCARD,b?cher.example,A",
+      "type": "DomainWildcard",
+      "payload": "b?cher.example",
+      "target": "A"
+    },
+    {
+      "rule": "DOMAIN-WILDCARD,b??cher.example,A",
+      "type": "DomainWildcard",
+      "payload": "b??cher.example",
+      "target": "A",
+      "matches": {
+        "unicode": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-WILDCARD,**.com,A",
+      "type": "DomainWildcard",
+      "payload": "**.com",
+      "target": "A",
+      "matches": {
+        "apex": "A",
+        "lookalike": "A",
+        "sniffed": "A",
+        "upper": "A",
+        "www": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-WILDCARD,www.example.com*,A",
+      "type": "DomainWildcard",
+      "payload": "www.example.com*",
+      "target": "A",
+      "matches": {
+        "sniffed": "A",
+        "upper": "A",
+        "www": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-WILDCARD,www.example.com?,A",
+      "type": "DomainWildcard",
+      "payload": "www.example.com?",
+      "target": "A"
+    },
+    {
+      "rule": "DOMAIN-REGEX,^www\\.,A",
+      "type": "DomainRegex",
+      "payload": "^www\\.",
+      "target": "A",
+      "matches": {
+        "sniffed": "A",
+        "upper": "A",
+        "www": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,^WWW\\.EXAMPLE\\.COM$,A",
+      "type": "DomainRegex",
+      "payload": "^WWW\\.EXAMPLE\\.COM$",
+      "target": "A",
+      "matches": {
+        "sniffed": "A",
+        "upper": "A",
+        "www": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,^(?!www)\\w+\\.com$,A",
+      "type": "DomainRegex",
+      "payload": "^(?!www)\\w+\\.com$",
+      "target": "A",
+      "matches": {
+        "apex": "A",
+        "lookalike": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,(?<=ad)\\d{2}\\.,A",
+      "type": "DomainRegex",
+      "payload": "(?<=ad)\\d{2}\\.",
+      "target": "A",
+      "matches": {
+        "digits": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,(e).*\\1,A",
+      "type": "DomainRegex",
+      "payload": "(e).*\\1",
+      "target": "A",
+      "matches": {
+        "apex": "A",
+        "digits": "A",
+        "dotted-capital-i": "A",
+        "kelvin": "A",
+        "lookalike": "A",
+        "sniffed": "A",
+        "trailing-dot": "A",
+        "unicode": "A",
+        "upper": "A",
+        "www": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,^ad\\d{1,3}\\.cdn,A",
+      "type": "DomainRegex",
+      "payload": "^ad\\d{1,3}\\.cdn",
+      "target": "A",
+      "matches": {
+        "digits": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,^\\w+\\.example$,A",
+      "type": "DomainRegex",
+      "payload": "^\\w+\\.example$",
+      "target": "A",
+      "matches": {
+        "dotted-capital-i": "A",
+        "kelvin": "A",
+        "unicode": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,example\\.com$,A",
+      "type": "DomainRegex",
+      "payload": "example\\.com$",
+      "target": "A",
+      "matches": {
+        "apex": "A",
+        "lookalike": "A",
+        "sniffed": "A",
+        "upper": "A",
+        "www": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,^$,A",
+      "type": "DomainRegex",
+      "payload": "^$",
+      "target": "A",
+      "matches": {
+        "no-host": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,(unclosed,A",
+      "error": "error parsing regexp: missing closing ) in `(unclosed`"
+    },
+    {
+      "rule": "DOMAIN-REGEX,[z-a],A",
+      "error": "error parsing regexp: [z-a] range in reverse order in `[z-a]`"
+    },
+    {
+      "rule": "DOMAIN-REGEX,*,A",
+      "error": "error parsing regexp: missing argument to repetition operator in `*`"
+    },
+    {
+      "rule": "DOMAIN-REGEX,(?P<n>w)ww,A",
+      "error": "error parsing regexp: unrecognized grouping construct: (?P in `(?P<n>w)ww`"
+    },
+    {
+      "rule": "DOMAIN-REGEX,(?<n>w)ww,A",
+      "type": "DomainRegex",
+      "payload": "(?<n>w)ww",
+      "target": "A",
+      "matches": {
+        "sniffed": "A",
+        "upper": "A",
+        "www": "A"
+      }
+    }
+  ]
+}

@@ -1,0 +1,563 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "rules": [
+    {
+      "rule": "IP-CIDR,192.0.2.0/24,A",
+      "type": "IPCIDR",
+      "payload": "192.0.2.0/24",
+      "target": "A",
+      "matches": {
+        "v4": "A"
+      },
+      "resolves": [
+        "host-only",
+        "loopback",
+        "multicast",
+        "nothing",
+        "shared",
+        "unspecified",
+        "v4",
+        "v4-mapped",
+        "v6",
+        "v6-zone"
+      ]
+    },
+    {
+      "rule": "IP-CIDR,192.0.2.77/24,A",
+      "type": "IPCIDR",
+      "payload": "192.0.2.77/24",
+      "target": "A",
+      "matches": {
+        "v4": "A"
+      },
+      "resolves": [
+        "host-only",
+        "loopback",
+        "multicast",
+        "nothing",
+        "shared",
+        "unspecified",
+        "v4",
+        "v4-mapped",
+        "v6",
+        "v6-zone"
+      ]
+    },
+    {
+      "rule": "IP-CIDR,192.0.2.77/32,A,no-resolve",
+      "type": "IPCIDR",
+      "payload": "192.0.2.77/32",
+      "target": "A",
+      "matches": {
+        "v4": "A"
+      }
+    },
+    {
+      "rule": "IP-CIDR,192.0.2.0/24,A,NO-RESOLVE",
+      "type": "IPCIDR",
+      "payload": "192.0.2.0/24",
+      "target": "A",
+      "matches": {
+        "v4": "A"
+      },
+      "resolves": [
+        "host-only",
+        "loopback",
+        "multicast",
+        "nothing",
+        "shared",
+        "unspecified",
+        "v4",
+        "v4-mapped",
+        "v6",
+        "v6-zone"
+      ]
+    },
+    {
+      "rule": "IP-CIDR,10.0.0.0/8,A,src",
+      "type": "SrcIPCIDR",
+      "payload": "10.0.0.0/8",
+      "target": "A",
+      "matches": {
+        "host-only": "A",
+        "multicast": "A",
+        "shared": "A",
+        "v4": "A"
+      }
+    },
+    {
+      "rule": "IP-CIDR,10.0.0.0/8,A,src,no-resolve",
+      "type": "SrcIPCIDR",
+      "payload": "10.0.0.0/8",
+      "target": "A",
+      "matches": {
+        "host-only": "A",
+        "multicast": "A",
+        "shared": "A",
+        "v4": "A"
+      }
+    },
+    {
+      "rule": "IP-CIDR,10.0.0.0/8,A,other,src",
+      "type": "SrcIPCIDR",
+      "payload": "10.0.0.0/8",
+      "target": "A",
+      "matches": {
+        "host-only": "A",
+        "multicast": "A",
+        "shared": "A",
+        "v4": "A"
+      }
+    },
+    {
+      "rule": "IP-CIDR,0.0.0.0/0,A",
+      "type": "IPCIDR",
+      "payload": "0.0.0.0/0",
+      "target": "A",
+      "matches": {
+        "loopback": "A",
+        "multicast": "A",
+        "shared": "A",
+        "v4": "A"
+      },
+      "resolves": [
+        "host-only",
+        "loopback",
+        "multicast",
+        "nothing",
+        "shared",
+        "unspecified",
+        "v4",
+        "v4-mapped",
+        "v6",
+        "v6-zone"
+      ]
+    },
+    {
+      "rule": "IP-CIDR,::/0,A",
+      "type": "IPCIDR",
+      "payload": "::/0",
+      "target": "A",
+      "matches": {
+        "unspecified": "A",
+        "v4-mapped": "A",
+        "v6": "A",
+        "v6-zone": "A"
+      },
+      "resolves": [
+        "host-only",
+        "loopback",
+        "multicast",
+        "nothing",
+        "shared",
+        "unspecified",
+        "v4",
+        "v4-mapped",
+        "v6",
+        "v6-zone"
+      ]
+    },
+    {
+      "rule": "IP-CIDR6,2001:db8::/32,A",
+      "type": "IPCIDR",
+      "payload": "2001:db8::/32",
+      "target": "A",
+      "matches": {
+        "v6": "A"
+      },
+      "resolves": [
+        "host-only",
+        "loopback",
+        "multicast",
+        "nothing",
+        "shared",
+        "unspecified",
+        "v4",
+        "v4-mapped",
+        "v6",
+        "v6-zone"
+      ]
+    },
+    {
+      "rule": "IP-CIDR6,192.0.2.0/24,A",
+      "type": "IPCIDR",
+      "payload": "192.0.2.0/24",
+      "target": "A",
+      "matches": {
+        "v4": "A"
+      },
+      "resolves": [
+        "host-only",
+        "loopback",
+        "multicast",
+        "nothing",
+        "shared",
+        "unspecified",
+        "v4",
+        "v4-mapped",
+        "v6",
+        "v6-zone"
+      ]
+    },
+    {
+      "rule": "IP-CIDR,2001:DB8::/32,A",
+      "type": "IPCIDR",
+      "payload": "2001:db8::/32",
+      "target": "A",
+      "matches": {
+        "v6": "A"
+      },
+      "resolves": [
+        "host-only",
+        "loopback",
+        "multicast",
+        "nothing",
+        "shared",
+        "unspecified",
+        "v4",
+        "v4-mapped",
+        "v6",
+        "v6-zone"
+      ]
+    },
+    {
+      "rule": "IP-CIDR,::ffff:192.0.2.0/120,A",
+      "type": "IPCIDR",
+      "payload": "::ffff:192.0.2.0/120",
+      "target": "A",
+      "matches": {
+        "v4-mapped": "A"
+      },
+      "resolves": [
+        "host-only",
+        "loopback",
+        "multicast",
+        "nothing",
+        "shared",
+        "unspecified",
+        "v4",
+        "v4-mapped",
+        "v6",
+        "v6-zone"
+      ]
+    },
+    {
+      "rule": "IP-CIDR,fe80::/10,A",
+      "type": "IPCIDR",
+      "payload": "fe80::/10",
+      "target": "A",
+      "matches": {
+        "v6-zone": "A"
+      },
+      "resolves": [
+        "host-only",
+        "loopback",
+        "multicast",
+        "nothing",
+        "shared",
+        "unspecified",
+        "v4",
+        "v4-mapped",
+        "v6",
+        "v6-zone"
+      ]
+    },
+    {
+      "rule": "IP-CIDR,fe80::1%en0/64,A",
+      "error": "payloadRule error"
+    },
+    {
+      "rule": "IP-CIDR,192.0.2.1,A",
+      "error": "payloadRule error"
+    },
+    {
+      "rule": "IP-CIDR,192.0.2.0/33,A",
+      "error": "payloadRule error"
+    },
+    {
+      "rule": "IP-CIDR,192.0.2.0/024,A",
+      "error": "payloadRule error"
+    },
+    {
+      "rule": "IP-CIDR,192.000.2.0/24,A",
+      "error": "payloadRule error"
+    },
+    {
+      "rule": "IP-CIDR,192.0.2.0/+24,A",
+      "error": "payloadRule error"
+    },
+    {
+      "rule": "IP-CIDR,192.0.2/24,A",
+      "error": "payloadRule error"
+    },
+    {
+      "rule": "IP-CIDR,2001:db8::/129,A",
+      "error": "payloadRule error"
+    },
+    {
+      "rule": "IP-CIDR,example.com/24,A",
+      "error": "payloadRule error"
+    },
+    {
+      "rule": "SRC-IP-CIDR,10.0.0.0/8,A",
+      "type": "SrcIPCIDR",
+      "payload": "10.0.0.0/8",
+      "target": "A",
+      "matches": {
+        "host-only": "A",
+        "multicast": "A",
+        "shared": "A",
+        "v4": "A"
+      }
+    },
+    {
+      "rule": "SRC-IP-CIDR,fd00::/8,A",
+      "type": "SrcIPCIDR",
+      "payload": "fd00::/8",
+      "target": "A",
+      "matches": {
+        "v6": "A"
+      }
+    },
+    {
+      "rule": "SRC-IP-CIDR,10.0.0.0,A",
+      "error": "payloadRule error"
+    },
+    {
+      "rule": "IP-SUFFIX,0.0.0.77/8,A",
+      "type": "IPSuffix",
+      "payload": "0.0.0.77/8",
+      "target": "A",
+      "matches": {
+        "v4": "A"
+      },
+      "resolves": [
+        "host-only",
+        "loopback",
+        "multicast",
+        "nothing",
+        "shared",
+        "unspecified",
+        "v4",
+        "v4-mapped",
+        "v6",
+        "v6-zone"
+      ]
+    },
+    {
+      "rule": "IP-SUFFIX,0.0.2.77/12,A",
+      "type": "IPSuffix",
+      "payload": "0.0.2.77/12",
+      "target": "A",
+      "matches": {
+        "v4": "A"
+      },
+      "resolves": [
+        "host-only",
+        "loopback",
+        "multicast",
+        "nothing",
+        "shared",
+        "unspecified",
+        "v4",
+        "v4-mapped",
+        "v6",
+        "v6-zone"
+      ]
+    },
+    {
+      "rule": "IP-SUFFIX,0.0.0.77/3,A",
+      "type": "IPSuffix",
+      "payload": "0.0.0.77/3",
+      "target": "A",
+      "matches": {
+        "v4": "A"
+      },
+      "resolves": [
+        "host-only",
+        "loopback",
+        "multicast",
+        "nothing",
+        "shared",
+        "unspecified",
+        "v4",
+        "v4-mapped",
+        "v6",
+        "v6-zone"
+      ]
+    },
+    {
+      "rule": "IP-SUFFIX,192.0.2.77/32,A",
+      "type": "IPSuffix",
+      "payload": "192.0.2.77/32",
+      "target": "A",
+      "matches": {
+        "v4": "A"
+      },
+      "resolves": [
+        "host-only",
+        "loopback",
+        "multicast",
+        "nothing",
+        "shared",
+        "unspecified",
+        "v4",
+        "v4-mapped",
+        "v6",
+        "v6-zone"
+      ]
+    },
+    {
+      "rule": "IP-SUFFIX,0.0.0.0/0,A",
+      "type": "IPSuffix",
+      "payload": "0.0.0.0/0",
+      "target": "A",
+      "matches": {
+        "loopback": "A",
+        "multicast": "A",
+        "shared": "A",
+        "v4": "A"
+      },
+      "resolves": [
+        "host-only",
+        "loopback",
+        "multicast",
+        "nothing",
+        "shared",
+        "unspecified",
+        "v4",
+        "v4-mapped",
+        "v6",
+        "v6-zone"
+      ]
+    },
+    {
+      "rule": "IP-SUFFIX,::4d/16,A",
+      "type": "IPSuffix",
+      "payload": "::4d/16",
+      "target": "A",
+      "matches": {
+        "v6": "A"
+      },
+      "resolves": [
+        "host-only",
+        "loopback",
+        "multicast",
+        "nothing",
+        "shared",
+        "unspecified",
+        "v4",
+        "v4-mapped",
+        "v6",
+        "v6-zone"
+      ]
+    },
+    {
+      "rule": "IP-SUFFIX,0.0.0.77,A",
+      "error": "payloadRule error"
+    },
+    {
+      "rule": "IP-SUFFIX,0.0.0.2/8,A,src",
+      "type": "SrcIPSuffix",
+      "payload": "0.0.0.2/8",
+      "target": "A",
+      "matches": {
+        "host-only": "A",
+        "multicast": "A",
+        "shared": "A",
+        "v4": "A"
+      }
+    },
+    {
+      "rule": "SRC-IP-SUFFIX,0.0.0.2/8,A",
+      "type": "SrcIPSuffix",
+      "payload": "0.0.0.2/8",
+      "target": "A",
+      "matches": {
+        "host-only": "A",
+        "multicast": "A",
+        "shared": "A",
+        "v4": "A"
+      }
+    },
+    {
+      "rule": "SRC-IP-SUFFIX,::2/64,A",
+      "type": "SrcIPSuffix",
+      "payload": "::2/64",
+      "target": "A",
+      "matches": {
+        "v6": "A"
+      }
+    },
+    {
+      "rule": "GEOIP,LAN,A",
+      "type": "GeoIP",
+      "payload": "lan",
+      "target": "A",
+      "matches": {
+        "loopback": "A",
+        "multicast": "A",
+        "unspecified": "A",
+        "v6-zone": "A"
+      },
+      "resolves": [
+        "host-only",
+        "loopback",
+        "multicast",
+        "nothing",
+        "shared",
+        "unspecified",
+        "v4",
+        "v4-mapped",
+        "v6",
+        "v6-zone"
+      ]
+    },
+    {
+      "rule": "GEOIP,lan,A,no-resolve",
+      "type": "GeoIP",
+      "payload": "lan",
+      "target": "A",
+      "matches": {
+        "loopback": "A",
+        "multicast": "A",
+        "unspecified": "A",
+        "v6-zone": "A"
+      }
+    },
+    {
+      "rule": "GEOIP,LAN,A,src",
+      "type": "SrcGeoIP",
+      "payload": "lan",
+      "target": "A",
+      "matches": {
+        "host-only": "A",
+        "loopback": "A",
+        "multicast": "A",
+        "shared": "A",
+        "unspecified": "A",
+        "v4": "A",
+        "v4-mapped": "A",
+        "v6": "A",
+        "v6-zone": "A"
+      }
+    },
+    {
+      "rule": "SRC-GEOIP,LAN,A",
+      "type": "SrcGeoIP",
+      "payload": "lan",
+      "target": "A",
+      "matches": {
+        "host-only": "A",
+        "loopback": "A",
+        "multicast": "A",
+        "shared": "A",
+        "unspecified": "A",
+        "v4": "A",
+        "v4-mapped": "A",
+        "v6": "A",
+        "v6-zone": "A"
+      }
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "connections": {
+    "any": {
+      "network": "tcp",
+      "host": "example.com",
+      "dst-ip": "192.0.2.1"
+    }
+  },
+  "rules": [
+    "MATCH,A",
+    "match,A",
+    "MATCH",
+    "MATCH,",
+    "MATCH,A,B",
+    "MATCH, A ",
+    "FINAL,A",
+    "DOMAIN,example.com",
+    "DOMAIN,example.com,",
+    "DOMAIN,,A",
+    "DOMAIN",
+    "",
+    ",",
+    ",,A",
+    " DOMAIN , example.com , A ",
+    "\tDOMAIN,example.com,A",
+    "DOMAIN,example.com\t,A",
+    "DOMAIN,example.com,A,no-resolve",
+    "DOMAIN,example.com,A # note",
+    "IP-CIDR,192.0.2.0/24,A, no-resolve ",
+    "IP-CIDR,192.0.2.0/24,A,",
+    "DOMAIN,example.com,代理 🚀",
+    "DOMAIN-SUFFIX,example.com,A,B,C",
+    "DOMAIN_SUFFIX,example.com,A",
+    "IP-CIDR"
+  ]
+}

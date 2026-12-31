@@ -1,0 +1,144 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "rules": [
+    {
+      "rule": "IN-TYPE,HTTP,A",
+      "type": "InType",
+      "payload": "HTTP",
+      "target": "A",
+      "matches": {
+        "http": "A",
+        "plain": "A"
+      }
+    },
+    {
+      "rule": "IN-TYPE,http/socks,A",
+      "type": "InType",
+      "payload": "HTTP/SOCKS",
+      "target": "A",
+      "matches": {
+        "http": "A",
+        "plain": "A",
+        "socks4": "A",
+        "socks5": "A"
+      }
+    },
+    {
+      "rule": "IN-TYPE,SOCKS5,A",
+      "type": "InType",
+      "payload": "SOCKS5",
+      "target": "A",
+      "matches": {
+        "socks5": "A"
+      }
+    },
+    {
+      "rule": "IN-TYPE, tun / inner ,A",
+      "type": "InType",
+      "payload": "TUN / INNER",
+      "target": "A",
+      "matches": {
+        "inner": "A",
+        "tun": "A"
+      }
+    },
+    {
+      "rule": "IN-TYPE,TUN/,A",
+      "error": "in type couldn't be empty"
+    },
+    {
+      "rule": "IN-TYPE,MIXED,A",
+      "error": "unknown type: MIXED"
+    },
+    {
+      "rule": "IN-TYPE,hysteria2/tuic,A",
+      "type": "InType",
+      "payload": "HYSTERIA2/TUIC",
+      "target": "A"
+    },
+    {
+      "rule": "IN-NAME,local,A",
+      "type": "InName",
+      "payload": "local",
+      "target": "A",
+      "matches": {
+        "http": "A"
+      }
+    },
+    {
+      "rule": "IN-NAME,local/tun,A",
+      "type": "InName",
+      "payload": "local/tun",
+      "target": "A",
+      "matches": {
+        "http": "A",
+        "tun": "A"
+      }
+    },
+    {
+      "rule": "IN-NAME,socks in,A",
+      "type": "InName",
+      "payload": "socks in",
+      "target": "A",
+      "matches": {
+        "socks4": "A"
+      }
+    },
+    {
+      "rule": "IN-NAME, local / tun ,A",
+      "type": "InName",
+      "payload": "local / tun",
+      "target": "A",
+      "matches": {
+        "http": "A",
+        "tun": "A"
+      }
+    },
+    {
+      "rule": "IN-NAME,local//tun,A",
+      "error": "in name couldn't be empty"
+    },
+    {
+      "rule": "IN-USER,alice,A",
+      "type": "InUser",
+      "payload": "alice",
+      "target": "A",
+      "matches": {
+        "http": "A"
+      }
+    },
+    {
+      "rule": "IN-USER,alice/bob,A",
+      "type": "InUser",
+      "payload": "alice/bob",
+      "target": "A",
+      "matches": {
+        "http": "A",
+        "socks5": "A"
+      }
+    },
+    {
+      "rule": "IN-USER,/,A",
+      "error": "in user couldn't be empty"
+    },
+    {
+      "rule": "REMATCH-NAME,again,A",
+      "type": "RematchName",
+      "payload": "again",
+      "target": "A",
+      "matches": {
+        "socks4": "A"
+      }
+    },
+    {
+      "rule": "REMATCH-NAME,Again/other,A",
+      "type": "RematchName",
+      "payload": "Again/other",
+      "target": "A"
+    },
+    {
+      "rule": "REMATCH-NAME,a/,A",
+      "error": "rematch name couldn't be empty"
+    }
+  ]
+}

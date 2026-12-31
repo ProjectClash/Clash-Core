@@ -1,0 +1,79 @@
+{
+  "connections": {
+    "web": {
+      "network": "tcp",
+      "host": "www.example.com",
+      "dst-port": 443,
+      "src-ip": "10.0.0.2"
+    },
+    "quic": {
+      "network": "udp",
+      "host": "www.example.com",
+      "dst-port": 443,
+      "process": "curl"
+    },
+    "other": {
+      "network": "tcp",
+      "host": "example.org",
+      "dst-port": 80,
+      "dst-ip": "192.0.2.1"
+    }
+  },
+  "sub-rules": {
+    "tcp": [
+      "DST-PORT,443,TLS",
+      "DOMAIN,example.org,ORG"
+    ],
+    "nested": [
+      "SUB-RULE,(DST-PORT,80),tcp",
+      "MATCH,NESTED"
+    ],
+    "pass": [
+      "DST-PORT,443,PASS-RULE",
+      "MATCH,AFTER"
+    ],
+    "empty": []
+  },
+  "rules": [
+    "AND,((DOMAIN-SUFFIX,example.com),(NETWORK,UDP)),A",
+    "AND,((NETWORK,UDP),(IP-CIDR,192.0.2.0/24)),A",
+    "AND,((IP-CIDR,192.0.2.0/24),(NETWORK,UDP)),A",
+    "AND,((IP-CIDR,192.0.2.0/24,no-resolve),(DST-PORT,80)),A",
+    "OR,((DST-PORT,80),(NETWORK,UDP)),A",
+    "OR,((NETWORK,UDP),(PROCESS-NAME,curl)),A",
+    "NOT,((DOMAIN,example.org)),A",
+    "AND,((OR,((DST-PORT,80),(DST-PORT,443))),(NOT,((NETWORK,UDP)))),A",
+    "NOT,((AND,((DST-PORT,443),(NOT,((NETWORK,TCP)))))),A",
+    "and,((domain-suffix,example.com),(network,udp)),A",
+    "AND, ( ( DOMAIN-SUFFIX , example.com ) , ( NETWORK , UDP ) ) ,A",
+    "AND,((DOMAIN-SUFFIX,example.com) (NETWORK,UDP)),A",
+    "AND,((DOMAIN-REGEX,^(www|api)\\.example\\.com$),(NETWORK,TCP)),A",
+    "OR,((DOMAIN-REGEX,^[a-z]{3,5}\\.)),A",
+    "AND,((DOMAIN,example.org)),A",
+    "AND,(),A",
+    "OR,(),A",
+    "NOT,(),A",
+    "AND,(()),A",
+    "NOT,((DOMAIN,a),(DOMAIN,b)),A",
+    "AND,DOMAIN,example.com,A",
+    "AND,(DOMAIN,example.org),A",
+    "NOT,(DOMAIN,example.org),A",
+    "AND,((DOMAIN,example.com),A",
+    "AND,(DOMAIN,example.com)),A",
+    "AND,((MATCH)),A",
+    "AND,((MATCH),(NETWORK,TCP)),A",
+    "AND,((SUB-RULE,(NETWORK,TCP),tcp)),A",
+    "AND,((NOPE,x)),A",
+    "AND,((IP-CIDR,nope)),A",
+    "AND,((DOMAIN)),A",
+    "SUB-RULE,(NETWORK,TCP),tcp",
+    "SUB-RULE,(NETWORK,UDP),tcp",
+    "SUB-RULE,(NETWORK,TCP),nested",
+    "SUB-RULE,(NETWORK,TCP),pass",
+    "SUB-RULE,(NETWORK,TCP),empty",
+    "SUB-RULE,(NETWORK,TCP),missing",
+    "SUB-RULE,((NETWORK,TCP)),tcp",
+    "SUB-RULE,NETWORK,TCP,tcp",
+    "SUB-RULE,(OR,((NETWORK,TCP),(DST-PORT,443))),tcp"
+  ]
+}
