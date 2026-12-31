@@ -1,5 +1,8 @@
 //! What the tests that ask the answers of the reference core share.
 
+#[allow(dead_code, reason = "only one test asks for names")]
+pub mod names;
+
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;

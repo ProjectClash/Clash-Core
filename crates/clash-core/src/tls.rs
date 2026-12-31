@@ -1,0 +1,181 @@
+//! TLS to servers.
+
+use std::io;
+use std::sync::{Arc, LazyLock};
+
+use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
+use rustls::crypto::{CryptoProvider, verify_tls12_signature, verify_tls13_signature};
+use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
+use rustls::{ClientConfig, DigitallySignedStruct, SignatureScheme};
+use tokio_rustls::TlsConnector;
+use tokio_rustls::client::TlsStream;
+
+use crate::stream::Stream;
+
+/// How the certificate of a server is looked at.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+pub struct Trust {
+    /// Takes any.
+    pub anyone: bool,
+    /// The name it has to be for, if that is not the name of the server.
+    pub name: String,
+}
+
+#[allow(
+    deprecated,
+    reason = "it is the one that builds for every Apple system"
+)]
+static CRYPTO: LazyLock<Arc<CryptoProvider>> =
+    LazyLock::new(|| Arc::new(rustls::crypto::ring::default_provider()));
+
+/// Asks the system whether a certificate is good. It knows what its owner added or took away, and its roots take no
+/// memory here.
+#[cfg(target_vendor = "apple")]
+fn check(
+    chain: &[&CertificateDer<'_>],
+    name: &ServerName<'_>,
+    _: &[u8],
+    _: UnixTime,
+) -> Result<(), rustls::Error> {
+    use security_framework::certificate::SecCertificate;
+    use security_framework::policy::SecPolicy;
+    use security_framework::secure_transport::SslProtocolSide;
+    use security_framework::trust::SecTrust;
+
+    let refused = |why: &dyn ToString| rustls::Error::General(why.to_string());
+    let chain: Result<Vec<_>, _> = chain
+        .iter()
+        .map(|one| SecCertificate::from_der(one))
+        .collect();
+    let chain = chain.map_err(|_| rustls::CertificateError::BadEncoding)?;
+    let policy = SecPolicy::create_ssl(SslProtocolSide::SERVER, Some(&name.to_str()));
+    let mut trust =
+        SecTrust::create_with_certificates(&chain, &[policy]).map_err(|why| refused(&why))?;
+    // It would go out by itself, around the rules of the profile.
+    trust
+        .set_network_fetch_allowed(false)
+        .map_err(|why| refused(&why))?;
+    trust.evaluate_with_error().map_err(|why| refused(&why))
+}
+
+/// Looks for one of the roots of the system behind a certificate.
+#[cfg(not(target_vendor = "apple"))]
+fn check(
+    chain: &[&CertificateDer<'_>],
+    name: &ServerName<'_>,
+    ocsp: &[u8],
+    now: UnixTime,
+) -> Result<(), rustls::Error> {
+    use rustls::client::WebPkiServerVerifier;
+
+    static KNOWN: LazyLock<Option<Arc<WebPkiServerVerifier>>> = LazyLock::new(|| {
+        let mut roots = rustls::RootCertStore::empty();
+        roots.add_parsable_certificates(rustls_native_certs::load_native_certs().certs);
+        let known =
+            WebPkiServerVerifier::builder_with_provider(Arc::new(roots), Arc::clone(&CRYPTO));
+        // It fails if the system has no root at all.
+        known.build().ok()
+    });
+    let known = KNOWN
+        .as_ref()
+        .ok_or(rustls::CertificateError::UnknownIssuer)?;
+    let Some((own, between)) = chain.split_first() else {
+        return Err(rustls::Error::NoCertificatesPresented);
+    };
+    let between: Vec<_> = between
+        .iter()
+        .map(|one| CertificateDer::clone(one))
+        .collect();
+    known
+        .verify_server_cert(own, &between, name, ocsp, now)
+        .map(drop)
+}
+
+/// Looks at certificates as [`Trust`] says.
+#[derive(Debug)]
+struct Verifier(Trust);
+
+impl ServerCertVerifier for Verifier {
+    fn verify_server_cert(
+        &self,
+        own: &CertificateDer<'_>,
+        between: &[CertificateDer<'_>],
+        name: &ServerName<'_>,
+        ocsp: &[u8],
+        now: UnixTime,
+    ) -> Result<ServerCertVerified, rustls::Error> {
+        if self.0.anyone {
+            return Ok(ServerCertVerified::assertion());
+        }
+        let other = ServerName::try_from(self.0.name.as_str())
+            .map_err(|_| rustls::Error::General("the name to verify is no name".to_owned()));
+        let name = if self.0.name.is_empty() {
+            name
+        } else {
+            &other?
+        };
+        let chain: Vec<_> = std::iter::once(own).chain(between).collect();
+        check(&chain, name, ocsp, now)?;
+        Ok(ServerCertVerified::assertion())
+    }
+
+    fn verify_tls12_signature(
+        &self,
+        message: &[u8],
+        own: &CertificateDer<'_>,
+        signature: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
+        verify_tls12_signature(
+            message,
+            own,
+            signature,
+            &CRYPTO.signature_verification_algorithms,
+        )
+    }
+
+    fn verify_tls13_signature(
+        &self,
+        message: &[u8],
+        own: &CertificateDer<'_>,
+        signature: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
+        verify_tls13_signature(
+            message,
+            own,
+            signature,
+            &CRYPTO.signature_verification_algorithms,
+        )
+    }
+
+    fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
+        CRYPTO.signature_verification_algorithms.supported_schemes()
+    }
+}
+
+/// What connections to a server have in common.
+#[derive(Clone)]
+pub struct Client(TlsConnector);
+
+impl Client {
+    /// Prepares connections that offer `protocols`, the best first.
+    pub fn new(trust: Trust, protocols: &[&[u8]]) -> Result<Self, String> {
+        let mut config = ClientConfig::builder_with_provider(Arc::clone(&CRYPTO))
+            .with_safe_default_protocol_versions()
+            .map_err(|why| why.to_string())?
+            .dangerous()
+            .with_custom_certificate_verifier(Arc::new(Verifier(trust)))
+            .with_no_client_auth();
+        config.alpn_protocols = protocols.iter().map(|name| name.to_vec()).collect();
+        Ok(Self(TlsConnector::from(Arc::new(config))))
+    }
+
+    /// Greets a server.
+    pub async fn connect<S: Stream>(&self, name: &str, stream: S) -> io::Result<TlsStream<S>> {
+        let name = name
+            .trim_start_matches('[')
+            .trim_end_matches(']')
+            .to_owned();
+        let name = ServerName::try_from(name).map_err(io::Error::other)?;
+        self.0.connect(name, stream).await
+    }
+}

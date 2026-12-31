@@ -9,25 +9,35 @@ mod base64;
 #[macro_use]
 pub mod config;
 mod core;
+mod dns;
 mod domains;
 mod error;
 pub mod geo;
 mod http1;
 mod inbound;
 pub mod log;
+mod lru;
+mod missing;
 mod net;
 mod outbound;
+mod packets;
+mod ports;
+mod process;
 pub mod rules;
+mod socket;
 pub mod stream;
 pub mod time;
+mod tls;
 pub mod tunnel;
 mod udp;
 mod url;
+mod web;
 mod yaml;
 
 pub use core::Core;
 pub use error::Error;
-pub use inbound::Speaks;
+pub use ports::Speaks;
+pub use web::DirectWeb;
 
 /// Reads base64 as it is usually written, with `=` at its end.
 ///

@@ -3,52 +3,26 @@
 mod http;
 mod socks;
 
+pub use socks::serve_packets;
+
 use std::collections::HashMap;
-use std::io;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 use std::time::Duration;
 
 use tokio::io::{AsyncWriteExt, copy_bidirectional_with_sizes};
-use tokio::net::{TcpListener, TcpStream, UdpSocket};
+use tokio::net::{TcpListener, TcpStream};
 use tokio::task::JoinSet;
 
-use crate::config::raw::Prefix;
+use crate::config::raw::{Prefix, Profile};
+use crate::ports::Speaks;
 use crate::rules::{Connection, Inbound};
+use crate::socket::Setup;
 use crate::stream::{Peekable, Stream};
-use crate::tunnel::{Session, Tunnel};
+use crate::tunnel::{Hub, Session, Tunnel};
 
 /// How much of a connection is held on its way through, for each direction.
 const BUFFER: usize = 16 * 1024;
-
-/// What a port speaks.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Speaks {
-    /// HTTP.
-    Http,
-    /// SOCKS4 and SOCKS5.
-    Socks,
-    /// All of them.
-    Mixed,
-}
-
-impl Speaks {
-    fn name(self) -> &'static str {
-        match self {
-            Self::Http => "DEFAULT-HTTP",
-            Self::Socks => "DEFAULT-SOCKS",
-            Self::Mixed => "DEFAULT-MIXED",
-        }
-    }
-
-    fn shown(self) -> &'static str {
-        match self {
-            Self::Http => "HTTP proxy",
-            Self::Socks => "SOCKS proxy",
-            Self::Mixed => "Mixed(http+socks) proxy",
-        }
-    }
-}
 
 /// The names and passwords that may log in. Nobody has to if there are none.
 #[derive(Debug, Default)]
@@ -100,62 +74,8 @@ impl Client {
     }
 }
 
-/// Opens the ports of a profile. One that cannot be opened is told of and left out, as in mihomo.
-pub async fn open(tunnel: &Arc<Tunnel>, tasks: &mut JoinSet<()>) -> Vec<(Speaks, SocketAddr)> {
-    let config = tunnel.config();
-    let profile = &config.profile;
-    let mut opened = Vec::new();
-    for (speaks, port) in [
-        (Speaks::Http, profile.port),
-        (Speaks::Socks, profile.socks_port),
-        (Speaks::Mixed, profile.mixed_port),
-    ] {
-        if port == 0 {
-            continue;
-        }
-        let what = speaks.shown();
-        let host = match (profile.allow_lan, &*profile.bind_address) {
-            (false, _) => "127.0.0.1",
-            (true, "*") => "[::]",
-            (true, host) => host,
-        };
-        let address = format!("{host}:{port}");
-        match listen(&address, speaks).await {
-            Ok((tcp, udp)) => {
-                if let Ok(local) = tcp.local_addr() {
-                    tunnel.log.info(|| format!("{what} listening at: {local}"));
-                    opened.push((speaks, local));
-                }
-                if let Some(udp) = udp {
-                    tasks.spawn(socks::serve_packets(Arc::clone(tunnel), udp, speaks));
-                }
-                tasks.spawn(serve(Arc::clone(tunnel), tcp, speaks));
-            }
-            Err(why) => tunnel
-                .log
-                .error(|| format!("Start {what} server error: listen tcp {address}: {why}")),
-        }
-    }
-    opened
-}
-
-async fn listen(address: &str, speaks: Speaks) -> io::Result<(TcpListener, Option<UdpSocket>)> {
-    let tcp = match TcpListener::bind(address).await {
-        // A system without IPv6 still has all addresses of IPv4.
-        Err(why) => match address.strip_prefix("[::]") {
-            Some(port) => TcpListener::bind(format!("0.0.0.0{port}")).await?,
-            None => return Err(why),
-        },
-        Ok(tcp) => tcp,
-    };
-    let udp = match speaks {
-        Speaks::Http => None,
-        Speaks::Socks | Speaks::Mixed => Some(UdpSocket::bind(tcp.local_addr()?).await?),
-    };
-    Ok((tcp, udp))
-}
-
-async fn serve(tunnel: Arc<Tunnel>, listener: TcpListener, speaks: Speaks) {
+/// Takes connections on a port.
+pub async fn serve(hub: Arc<Hub>, listener: TcpListener, speaks: Speaks) {
     let mut clients = JoinSet::new();
     loop {
         let accepted = tokio::select! {
@@ -164,7 +84,7 @@ async fn serve(tunnel: Arc<Tunnel>, listener: TcpListener, speaks: Speaks) {
         };
         match accepted {
             Ok((stream, from)) => {
-                clients.spawn(welcome(Arc::clone(&tunnel), stream, from, speaks));
+                clients.spawn(welcome(hub.now(), stream, from, speaks));
             }
             // No more files, for one. It passes, but not at once.
             Err(_) => tokio::time::sleep(Duration::from_millis(50)).await,
@@ -174,20 +94,17 @@ async fn serve(tunnel: Arc<Tunnel>, listener: TcpListener, speaks: Speaks) {
 
 async fn welcome(tunnel: Arc<Tunnel>, stream: TcpStream, from: SocketAddr, speaks: Speaks) {
     let Ok(to) = stream.local_addr() else { return };
-    // Without it small answers wait for each other. It does no harm where it fails.
-    let _ = stream.set_nodelay(true);
     let config = tunnel.config();
+    Setup::new(&config.profile, None).tend(&stream);
     let profile = &config.profile;
-    let is_in = |all: &[Prefix]| all.iter().any(|prefix| holds(prefix, from.ip()));
-    if !is_in(&profile.lan_allowed_ips) || is_in(&profile.lan_disallowed_ips) {
+    if !is_welcome(profile, from.ip()) {
         return;
     }
-    let users = if is_in(&profile.skip_auth_prefixes) {
+    let users = if is_in(&profile.skip_auth_prefixes, from.ip()) {
         Users::default()
     } else {
         Users::new(&config.users)
     };
-    drop(config);
     let client = Client {
         tunnel,
         users,
@@ -203,9 +120,18 @@ async fn welcome(tunnel: Arc<Tunnel>, stream: TcpStream, from: SocketAddr, speak
     let _ = match (speaks, stream.held().first()) {
         (Speaks::Socks | Speaks::Mixed, Some(4)) => socks::serve_v4(&client, stream).await,
         (Speaks::Socks | Speaks::Mixed, Some(5)) => socks::serve_v5(&client, stream).await,
-        (Speaks::Socks, _) => Ok(()),
+        (Speaks::Socks | Speaks::Dns, _) => Ok(()),
         _ => http::serve(&client, stream).await,
     };
+}
+
+fn is_in(all: &[Prefix], ip: IpAddr) -> bool {
+    all.iter().any(|prefix| holds(prefix, ip))
+}
+
+/// Whether the profile lets clients from an address in.
+fn is_welcome(profile: &Profile, ip: IpAddr) -> bool {
+    is_in(&profile.lan_allowed_ips, ip) && !is_in(&profile.lan_disallowed_ips, ip)
 }
 
 fn holds(prefix: &Prefix, ip: IpAddr) -> bool {

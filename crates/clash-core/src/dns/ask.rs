@@ -1,0 +1,606 @@
+//! Asks servers.
+
+use std::collections::VecDeque;
+use std::fmt;
+use std::net::IpAddr;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
+
+use bytes::Bytes;
+use h2::client::SendRequest;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::time::{Instant, timeout};
+use tokio_rustls::client::TlsStream;
+
+use super::message::{A, AAAA, Message, OPT, Piece, Record};
+use super::system::Servers;
+use super::{Asking, Resolver, first_of};
+use crate::base64;
+use crate::config::{NameServer, Transport};
+use crate::stream::BoxStream;
+use crate::tls::{Client, Trust};
+use crate::tunnel::Tunnel;
+use crate::url::Url;
+use crate::web::{Link, Request};
+
+/// How long a server may take.
+const PATIENCE: Duration = Duration::from_secs(5);
+/// How many connections with nothing to do are kept.
+const SPARE: usize = 8;
+/// How long they are kept.
+const SPARE_TIME: Duration = Duration::from_secs(300);
+/// Asked where the system names no server.
+const USUAL: [&str; 2] = ["114.114.114.114:53", "8.8.8.8:53"];
+
+/// Connections that have nothing to do, the last one used at the end.
+type Spare<T> = Mutex<VecDeque<(T, Instant)>>;
+
+fn take<T>(spare: &Spare<T>) -> Option<T> {
+    let mut spare = spare.lock().unwrap_or_else(PoisonError::into_inner);
+    spare.retain(|(_, since)| since.elapsed() < SPARE_TIME);
+    Some(spare.pop_back()?.0)
+}
+
+fn keep<T>(spare: &Spare<T>, one: T) {
+    let mut spare = spare.lock().unwrap_or_else(PoisonError::into_inner);
+    if spare.len() >= SPARE {
+        spare.pop_front();
+    }
+    spare.push_back((one, Instant::now()));
+}
+
+/// Connections to a server that speaks HTTP.
+struct Links {
+    /// There is none for `http:`.
+    client: Option<Client>,
+    /// The one that takes many requests at a time.
+    many: tokio::sync::Mutex<Option<SendRequest<Bytes>>>,
+    /// Those that take one after the other.
+    spare: Spare<Link>,
+}
+
+/// How a server is reached. Servers that differ only in what is asked share one.
+enum Way {
+    Udp,
+    Tcp,
+    Tls {
+        client: Client,
+        spare: Option<Spare<TlsStream<BoxStream>>>,
+    },
+    Https(Box<(Url, Links)>),
+    System {
+        servers: Servers,
+        /// Whether others are asked if it has none.
+        has_usual: bool,
+    },
+    Code(u8),
+    Missing(&'static str),
+}
+
+/// A server, with where it is found.
+pub struct Connector {
+    server: NameServer,
+    way: Way,
+    /// Finds the address of the server itself.
+    finder: Option<Arc<Resolver>>,
+}
+
+impl fmt::Debug for Connector {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.shown())
+    }
+}
+
+/// Splits `host:port`, which was checked when the profile was read.
+fn host_and_port(address: &str) -> (&str, u16) {
+    let (host, port) = crate::net::split_host_port(address).unwrap_or((address, "0"));
+    (host, port.parse().unwrap_or(0))
+}
+
+impl Connector {
+    /// Prepares the way to a server.
+    pub fn new(server: NameServer, finder: Option<Arc<Resolver>>) -> Result<Self, String> {
+        let is_true = |name: &str| server.params.get(name).is_some_and(|value| value == "true");
+        let trust = Trust {
+            anyone: is_true("skip-cert-verify"),
+            name: server
+                .params
+                .get("name-cert-verify")
+                .cloned()
+                .unwrap_or_default(),
+        };
+        let way = match server.transport {
+            Transport::Udp => Way::Udp,
+            Transport::Tcp => Way::Tcp,
+            Transport::Tls => Way::Tls {
+                client: Client::new(trust, &[])?,
+                spare: (!is_true("disable-reuse")).then(Spare::default),
+            },
+            Transport::Https if is_true("h3") => Way::Missing("HTTP/3"),
+            Transport::Https => {
+                let url = Url::parse(&server.address)?;
+                let is_plain = url.scheme == "http";
+                let client = (!is_plain).then(|| Client::new(trust, &[b"h2", b"http/1.1"]));
+                let links = Links {
+                    client: client.transpose()?,
+                    many: tokio::sync::Mutex::default(),
+                    spare: Spare::default(),
+                };
+                Way::Https(Box::new((url, links)))
+            }
+            Transport::System => Way::System {
+                servers: Servers::default(),
+                has_usual: false,
+            },
+            Transport::Rcode => Way::Code(match &*server.address {
+                "success" => 0,
+                "format_error" => 1,
+                "server_failure" => 2,
+                "name_error" => 3,
+                "not_implemented" => 4,
+                _ => 5,
+            }),
+            Transport::Quic => Way::Missing("DNS over QUIC"),
+            Transport::Dhcp => Way::Missing("DNS by DHCP"),
+            Transport::Tailscale => Way::Missing("DNS of Tailscale"),
+            Transport::EasyTier => Way::Missing("DNS of EasyTier"),
+        };
+        Ok(Self {
+            server,
+            way,
+            finder,
+        })
+    }
+
+    /// The servers of the system, or others if it has none.
+    pub fn system() -> Self {
+        Self {
+            server: NameServer {
+                transport: Transport::System,
+                address: String::new(),
+                proxy: String::new(),
+                params: std::collections::BTreeMap::new(),
+                prefer_h3: false,
+            },
+            way: Way::System {
+                servers: Servers::default(),
+                has_usual: true,
+            },
+            finder: None,
+        }
+    }
+
+    /// The server as logs show it.
+    pub fn shown(&self) -> String {
+        let address = &self.server.address;
+        match &self.way {
+            Way::Udp => format!("udp://{address}"),
+            Way::Tcp => format!("tcp://{address}"),
+            Way::Tls { .. } => format!("tls://{address}"),
+            Way::Https(_) => address.clone(),
+            Way::System { servers, .. } => {
+                let all = servers.all().into_iter().map(|ip| plain(ip).shown());
+                format!("system({})", all.collect::<Vec<_>>().join(","))
+            }
+            Way::Code(_) => format!("rcode://{address}"),
+            Way::Missing(what) => format!("{what} {address}"),
+        }
+    }
+
+    /// The answer it always gives, if it asks nobody.
+    pub fn fixed(&self, question: &Message) -> Option<Message> {
+        let Way::Code(code) = self.way else {
+            return None;
+        };
+        Some(Message {
+            is_response: true,
+            code,
+            ..question.clone()
+        })
+    }
+
+    /// Drops connections, which may lead through a network that is gone.
+    pub fn reset(&self) {
+        match &self.way {
+            Way::Tls {
+                spare: Some(spare), ..
+            } => {
+                spare.lock().unwrap_or_else(PoisonError::into_inner).clear();
+            }
+            Way::Https(way) => {
+                way.1
+                    .spare
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .clear();
+                // Whoever holds it is opening a new one.
+                if let Ok(mut many) = way.1.many.try_lock() {
+                    *many = None;
+                }
+            }
+            Way::System { servers, .. } => servers.forget(),
+            _ => {}
+        }
+    }
+
+    /// Asks. Waits no longer than a server may take.
+    pub fn ask<'a>(
+        &'a self,
+        tunnel: &'a Arc<Tunnel>,
+        question: &'a Message,
+    ) -> Asking<'a, Message> {
+        let asked = async move {
+            match &self.way {
+                Way::Udp => self.over_udp(tunnel, question).await,
+                Way::Tcp => self.over_tcp(tunnel, question).await,
+                Way::Tls { client, spare } => {
+                    self.over_tls(tunnel, client, spare.as_ref(), question)
+                        .await
+                }
+                Way::Https(way) => self.over_https(tunnel, &way.0, &way.1, question).await,
+                Way::System { servers, has_usual } => {
+                    let mut all: Vec<_> = servers.all().into_iter().map(plain).collect();
+                    if all.is_empty() && *has_usual {
+                        all = USUAL.iter().map(|address| plain_at(address)).collect();
+                    }
+                    let asked = all.into_iter().map(|one| {
+                        let (tunnel, question) = (Arc::clone(tunnel), question.clone());
+                        async move { one.ask(&tunnel, &question).await }
+                    });
+                    first_of(asked).await
+                }
+                Way::Code(_) => Ok(question.clone()),
+                Way::Missing(what) => Err(format!("{what} is not supported yet")),
+            }
+        };
+        // To find a server may take another one, so that this comes back here.
+        Box::pin(async move {
+            let answer = timeout(PATIENCE, asked).await;
+            answer.unwrap_or_else(|_| Err("context deadline exceeded".to_owned()))
+        })
+    }
+
+    async fn stream(&self, tunnel: &Arc<Tunnel>, address: &str) -> Result<BoxStream, String> {
+        let (host, port) = host_and_port(address);
+        let finder = self.finder.as_ref();
+        let opened = tunnel.open_for_dns(host, port, &self.server.proxy, finder);
+        opened.await.map_err(|why| why.why)
+    }
+
+    async fn over_udp(&self, tunnel: &Arc<Tunnel>, question: &Message) -> Result<Message, String> {
+        let (host, port) = host_and_port(&self.server.address);
+        let finder = self.finder.as_ref();
+        let opened = tunnel.packets_for_dns(host, port, &self.server.proxy, finder);
+        let (packets, to) = opened.await.map_err(|why| why.why)?;
+        let asked = question.write().map_err(|why| why.0.to_owned())?;
+        let shown = |why: std::io::Error| crate::socket::say(&why);
+        packets.send(&asked, to).await.map_err(shown)?;
+        let mut room = vec![0; 4096];
+        let answer = loop {
+            let (length, from) = packets.receive(&mut room).await.map_err(shown)?;
+            // Someone else, or an answer to an older question.
+            if from != to || length < 2 || room[..2] != asked[..2] {
+                continue;
+            }
+            break Message::read(&room[..length]).map_err(|why| why.0.to_owned())?;
+        };
+        if answer.is_cut_short {
+            tunnel.log.debug(|| {
+                let (to, name) = (&self.server.address, question.host());
+                format!("[DNS] Truncated reply from {to} for {name} over UDP, retrying over TCP")
+            });
+            return self.over_tcp(tunnel, question).await;
+        }
+        Ok(answer)
+    }
+
+    async fn over_tcp(&self, tunnel: &Arc<Tunnel>, question: &Message) -> Result<Message, String> {
+        let mut stream = self.stream(tunnel, &self.server.address).await?;
+        exchange(&mut stream, question).await
+    }
+
+    async fn over_tls(
+        &self,
+        tunnel: &Arc<Tunnel>,
+        client: &Client,
+        spare: Option<&Spare<TlsStream<BoxStream>>>,
+        question: &Message,
+    ) -> Result<Message, String> {
+        loop {
+            let old = spare.and_then(take);
+            let is_old = old.is_some();
+            let mut stream = match old {
+                Some(stream) => stream,
+                None => {
+                    let stream = self.stream(tunnel, &self.server.address).await?;
+                    let (host, _) = host_and_port(&self.server.address);
+                    let greeted = client.connect(host, stream).await;
+                    greeted.map_err(|why| why.to_string())?
+                }
+            };
+            match exchange(&mut stream, question).await {
+                Ok(answer) => {
+                    if let Some(spare) = spare {
+                        keep(spare, stream);
+                    }
+                    return Ok(answer);
+                }
+                // The server may have closed it long ago.
+                Err(_) if is_old => {}
+                Err(why) => return Err(why),
+            }
+        }
+    }
+
+    async fn over_https(
+        &self,
+        tunnel: &Arc<Tunnel>,
+        url: &Url,
+        links: &Links,
+        question: &Message,
+    ) -> Result<Message, String> {
+        // The same question is then the same request, which others may keep the answer to.
+        let asked = Message {
+            id: 0,
+            ..question.clone()
+        };
+        let asked = asked.write().map_err(|why| why.0.to_owned())?;
+        let mut url = url.clone();
+        url.query = format!("dns={}", base64::encode_for_url(&asked));
+        let request = Request {
+            method: "GET",
+            url: &url,
+            fields: vec![("Accept".to_owned(), b"application/dns-message".to_vec())],
+        };
+        loop {
+            let (link, is_old) = self.any_link(tunnel, &url, links).await?;
+            match self.answer(link, &request, links).await {
+                Ok(answer) => {
+                    return Ok(Message {
+                        id: question.id,
+                        ..answer
+                    });
+                }
+                // The server may have closed it long ago.
+                Err(_) if is_old => {}
+                Err(why) => return Err(why),
+            }
+        }
+    }
+
+    /// Finds a connection for a request, or opens one. Tells whether it was there before.
+    async fn any_link(
+        &self,
+        tunnel: &Arc<Tunnel>,
+        url: &Url,
+        links: &Links,
+    ) -> Result<(Link, bool), String> {
+        if let Some(link) = take(&links.spare) {
+            return Ok((link, true));
+        }
+        let shown = |why: std::io::Error| format!("requesting {}: {why}", self.server.address);
+        let Some(client) = &links.client else {
+            let stream = self.stream(tunnel, &url.host).await?;
+            return Ok((Link::new(stream, false).await.map_err(shown)?, false));
+        };
+        // Others wait here, as they may all share the one that is opened.
+        let mut many = links.many.lock().await;
+        if let Some(sender) = &*many {
+            return Ok((Link::Many(sender.clone()), true));
+        }
+        let stream = self.stream(tunnel, &url.host).await?;
+        let stream = client.connect(url.name(), stream).await.map_err(shown)?;
+        let speaks_h2 = stream.get_ref().1.alpn_protocol() == Some(b"h2");
+        let link = Link::new(Box::new(stream), speaks_h2)
+            .await
+            .map_err(shown)?;
+        if let Link::Many(sender) = &link {
+            *many = Some(sender.clone());
+        }
+        Ok((link, false))
+    }
+
+    async fn answer(
+        &self,
+        mut link: Link,
+        request: &Request<'_>,
+        links: &Links,
+    ) -> Result<Message, String> {
+        let url = &self.server.address;
+        let asked = link.ask(request, 1 << 20).await;
+        let (answer, stays) = match asked {
+            Ok(answer) => answer,
+            Err(why) => {
+                if matches!(link, Link::Many(_)) {
+                    *links.many.lock().await = None;
+                }
+                return Err(format!("requesting {url}: {why}"));
+            }
+        };
+        if stays && matches!(link, Link::One(_)) {
+            keep(&links.spare, link);
+        }
+        if answer.status != 200 {
+            let status = answer.status;
+            return Err(format!("expected status 200, got {status} from {url}"));
+        }
+        Message::read(&answer.body)
+            .map_err(|why| format!("unpacking response from {url}: {}", why.0))
+    }
+}
+
+/// The way to a server of the system.
+fn plain(ip: IpAddr) -> Connector {
+    plain_at(&std::net::SocketAddr::new(ip, 53).to_string())
+}
+
+fn plain_at(address: &str) -> Connector {
+    Connector {
+        server: NameServer {
+            transport: Transport::Udp,
+            address: address.to_owned(),
+            proxy: String::new(),
+            params: std::collections::BTreeMap::new(),
+            prefer_h3: false,
+        },
+        way: Way::Udp,
+        finder: None,
+    }
+}
+
+/// Asks over a stream, where every message has its length in front.
+async fn exchange<S>(stream: &mut S, question: &Message) -> Result<Message, String>
+where
+    S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin,
+{
+    let asked = question.write().map_err(|why| why.0.to_owned())?;
+    let length = u16::try_from(asked.len()).map_err(|_| "message too large".to_owned())?;
+    let shown = |why: std::io::Error| why.to_string();
+    stream
+        .write_all(&[&length.to_be_bytes()[..], &asked].concat())
+        .await
+        .map_err(shown)?;
+    stream.flush().await.map_err(shown)?;
+    let length = stream.read_u16().await.map_err(shown)?;
+    let mut answer = vec![0; usize::from(length)];
+    stream.read_exact(&mut answer).await.map_err(shown)?;
+    let answer = Message::read(&answer).map_err(|why| why.0.to_owned())?;
+    if answer.id != question.id {
+        return Err("dns: id mismatch".to_owned());
+    }
+    Ok(answer)
+}
+
+/// A server as one line of a profile has it: how it is reached, and what is changed in questions and answers.
+#[derive(Debug)]
+pub struct Server {
+    pub connector: Arc<Connector>,
+    /// The kinds of records that it is not asked for.
+    left_out: Vec<u16>,
+    /// The network it is told that the question comes from, and whether that goes before what the client says.
+    subnet: Option<(IpAddr, u8, bool)>,
+}
+
+impl Server {
+    pub fn new(connector: Arc<Connector>, server: &NameServer) -> Self {
+        let get = |name: &str| server.params.get(name).map_or("", String::as_str);
+        let mut left_out: Vec<u16> = (server.params.iter())
+            .filter(|(_, value)| *value == "true")
+            .filter_map(|(name, _)| match &**name {
+                "disable-ipv4" => Some(A),
+                "disable-ipv6" => Some(AAAA),
+                name => name.strip_prefix("disable-qtype-")?.parse().ok(),
+            })
+            .collect();
+        left_out.retain(|kind| super::shown::is_known(*kind));
+        let ecs = get("ecs");
+        let network = crate::net::prefix(ecs).ok().or_else(|| {
+            let ip = crate::net::address(ecs).ok()?.ip;
+            Some((ip, if ip.is_ipv4() { 32 } else { 128 }))
+        });
+        Self {
+            connector,
+            left_out,
+            subnet: network.map(|(ip, bits)| (ip, bits, get("ecs-override") == "true")),
+        }
+    }
+
+    /// Asks.
+    pub async fn ask(&self, tunnel: &Arc<Tunnel>, question: &Message) -> Result<Message, String> {
+        let is_left_out = |kind: u16| self.left_out.contains(&kind);
+        if question
+            .questions
+            .iter()
+            .any(|asked| is_left_out(asked.kind))
+        {
+            return Ok(Message::nothing_for(question));
+        }
+        let with_subnet = self.subnet.map(|(ip, bits, always)| {
+            let mut question = question.clone();
+            tell_subnet(&mut question, (ip, bits), always);
+            question
+        });
+        let question = with_subnet.as_ref().unwrap_or(question);
+        let mut answer = self.connector.ask(tunnel, question).await?;
+        if !self.left_out.is_empty() {
+            for records in answer.sections() {
+                records.retain(|record| !is_left_out(record.kind));
+            }
+        }
+        Ok(answer)
+    }
+}
+
+/// Says in a question which network it comes from.
+fn tell_subnet(question: &mut Message, (ip, bits): (IpAddr, u8), always: bool) {
+    const SUBNET: u16 = 8;
+    let own = question.extras.iter().position(|record| record.kind == OPT);
+    let at = own.unwrap_or_else(|| {
+        question.extras.push(Record {
+            name: ".".to_owned(),
+            kind: OPT,
+            class: 0,
+            ttl: 0,
+            data: Vec::new(),
+        });
+        question.extras.len() - 1
+    });
+    let record = &mut question.extras[at];
+    let bytes: Vec<u8> = (record.data.iter())
+        .flat_map(|piece| match piece {
+            Piece::Bytes(bytes) => bytes.clone(),
+            Piece::Name(_) => Vec::new(),
+        })
+        .collect();
+    // The options that are there, each with its number and length in front.
+    let (mut out, mut rest) = (Vec::new(), bytes.as_slice());
+    while let [n1, n0, l1, l0, more @ ..] = rest {
+        let length = usize::from(u16::from_be_bytes([*l1, *l0])).min(more.len());
+        if u16::from_be_bytes([*n1, *n0]) == SUBNET {
+            if !always {
+                return;
+            }
+        } else {
+            out.extend(&rest[..4 + length]);
+        }
+        rest = &more[length..];
+    }
+    let (family, octets) = match ip {
+        IpAddr::V4(ip) => (1_u16, ip.octets().to_vec()),
+        IpAddr::V6(ip) => (2, ip.octets().to_vec()),
+    };
+    // Only the bytes of the network are said, and the rest of the last one is zero.
+    let mut octets = octets[..usize::from(bits).div_ceil(8)].to_vec();
+    if let (Some(last), left @ 1..) = (octets.last_mut(), bits % 8) {
+        *last &= 0xff << (8 - left);
+    }
+    let length = (4 + octets.len()) as u16;
+    for value in [SUBNET, length, family] {
+        out.extend(value.to_be_bytes());
+    }
+    out.extend([bits, 0]);
+    out.extend(octets);
+    record.data = vec![Piece::Bytes(out)];
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Message, Piece, tell_subnet};
+    use crate::dns::message::A;
+
+    #[test]
+    fn a_question_tells_its_network() {
+        let mut question = Message::question("example.com", A);
+        tell_subnet(&mut question, ([192, 0, 2, 255].into(), 25), false);
+        let told = |question: &Message| match &question.extras[0].data[..] {
+            [Piece::Bytes(bytes)] => bytes.clone(),
+            _ => panic!("no bytes"),
+        };
+        assert_eq!(told(&question), [0, 8, 0, 8, 0, 1, 25, 0, 192, 0, 2, 128]);
+        tell_subnet(&mut question, ([198, 51, 100, 0].into(), 24), false);
+        assert_eq!(told(&question)[8], 192);
+        tell_subnet(&mut question, ([198, 51, 100, 0].into(), 24), true);
+        assert_eq!(told(&question), [0, 8, 0, 7, 0, 1, 24, 0, 198, 51, 100]);
+        assert_eq!(question.extras.len(), 1);
+    }
+}

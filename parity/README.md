@@ -21,8 +21,8 @@ be the same.
 - `downloads/` holds profiles whose geodata is missing or broken. The oracle runs a small web server and reads each in a
   process of its own. The answers tell what the server was asked for and which files are there in the end.
 - `traffic/` holds scripts: what a client sends, and in which order. Each is played against both cores at work, with the same
-  servers of echo, web pages and packets behind them. The answers tell what the client read, whether the connection then
-  ended or waited, and what the web server was asked. Ports differ each time, so `$MIXED`, `$web` and others stand for
+  servers of echo, web pages, packets and DNS behind them. The answers tell what the client read, whether the connection
+  then ended or waited, and what the servers were asked, by which way and how often. Ports differ each time, so `$MIXED`, `$web` and others stand for
   addresses; `$web:` for the six bytes of one.
 - `oracle/` asks the reference. Its `go.mod` says which version that is.
 
@@ -46,6 +46,10 @@ A data file that is missing or broken is fetched, and once more if what came is 
 takes even a broken database, and exits when the first connection asks it; this core refuses the profile. It also leaves
 no half of a file behind, and finds a file again whose name was not written as usual.
 
+Where a client asks a server whether it wants the body of a request, with `Expect: 100-continue`, the reference keeps the
+answer to itself, and a client that waits for it waits for ever. Here the client gets it, and after a second without one
+it is told to go on. `lan-allowed-ips` and `lan-disallowed-ips` count for packets here as well.
+
 Three things of `override-expr` are not taken over either. An assignment such as `.servers[] = .` gives every place the
 value from before it, not what has become of it halfway through. An operator without a value, as in
 `. | .name += select(false)`, is an error, never a value that is none. And one statement may only do so much work, as one
@@ -54,6 +58,7 @@ pattern may only take so much memory.
 ## Not compared yet
 
 - What a protocol itself refuses, such as a cipher that is none. That comes with each protocol.
+- DNS over IPv6 and made-up addresses of IPv6: the reference goes by whether the machine it runs on has such an address.
 - Timing: how long a dead server is tried, and how the bytes of one answer are cut into pieces.
 - The text of the log.
 - What is fetched while the core runs: the files of providers, and newer data files.

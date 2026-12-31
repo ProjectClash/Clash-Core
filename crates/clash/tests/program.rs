@@ -124,6 +124,59 @@ fn connections_go_through() {
     core.wait_for("using DIRECT");
 }
 
+#[test]
+fn files_outside_are_refused() {
+    let home = Folder::new("files_outside_are_refused");
+    let outside = Folder::new("files_outside");
+    let file = outside.0.join("list.yaml");
+    fs::write(&file, "payload: [example.com]").unwrap();
+    let file = file.display();
+    let provider =
+        format!("rule-providers: {{a: {{type: file, behavior: domain, path: '{file}'}}}}");
+    fs::write(home.0.join("config.yaml"), provider).unwrap();
+    let test = |name: &str, value: &str| {
+        let mut command = program(&home, &["-t"]);
+        command
+            .env_remove("SAFE_PATHS")
+            .env_remove("SKIP_SAFE_PATH_CHECK")
+            .env(name, value);
+        command.output().unwrap()
+    };
+    let refused = test("OTHER", "");
+    assert!(!refused.status.success());
+    assert!(text(&refused).contains("path is not subpath of home directory or SAFE_PATHS"));
+    assert!(!test("SKIP_SAFE_PATH_CHECK", "0").status.success());
+    assert!(test("SKIP_SAFE_PATH_CHECK", "1").status.success());
+    assert!(
+        test("SAFE_PATHS", outside.0.to_str().unwrap())
+            .status
+            .success()
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_changed_profile_is_read_again() {
+    let home = Folder::new("a_changed_profile_is_read_again");
+    let (first, second) = (free_port(), free_port());
+    let mut core = Running::start(&home, &format!("socks-port: {first}"));
+    core.wait_for("SOCKS proxy listening at: ");
+    let again = |core: &Running, profile: &str| {
+        fs::write(home.0.join("config.yaml"), profile).unwrap();
+        let asked = Command::new("kill")
+            .args(["-HUP", &core.child.id().to_string()])
+            .status();
+        assert!(asked.unwrap().success());
+    };
+    again(&core, "port: x");
+    core.wait_for("Parse config error: ");
+    assert!(TcpStream::connect(("127.0.0.1", first)).is_ok());
+    again(&core, &format!("port: {second}"));
+    core.wait_for("The profile was read again");
+    assert!(TcpStream::connect(("127.0.0.1", second)).is_ok());
+    assert!(TcpStream::connect(("127.0.0.1", first)).is_err());
+}
+
 #[cfg(unix)]
 #[test]
 fn it_ends_when_it_is_asked_to() {
@@ -144,12 +197,31 @@ fn the_web_is_there() {
     if env::var_os("CI").is_none() {
         return;
     }
-    let home = Folder::new("the_web_is_there");
-    let port = free_port();
-    let mut core = Running::start(&home, &format!("mixed-port: {port}"));
-    core.wait_for("Mixed(http+socks) proxy listening at: ");
-    for proxy in ["http", "socks4a", "socks5", "socks5h"] {
-        for page in ["http://example.com/", "https://example.com/"] {
+    let dns = |servers: &str| {
+        format!(
+            "dns: {{enable: true, default-nameserver: [1.1.1.1, 8.8.8.8], nameserver: [{servers}]}}"
+        )
+    };
+    for (name, dns) in [
+        ("system", String::new()),
+        ("udp", dns("1.1.1.1, 8.8.8.8")),
+        ("tcp", dns("'tcp://1.1.1.1', 'tcp://8.8.8.8'")),
+        ("tls", dns("'tls://one.one.one.one', 'tls://dns.google'")),
+        (
+            "https",
+            dns("'https://cloudflare-dns.com/dns-query', 'https://dns.google/dns-query'"),
+        ),
+    ] {
+        let home = Folder::new(&format!("the_web_is_there_{name}"));
+        let port = free_port();
+        let mut core = Running::start(&home, &format!("mixed-port: {port}\n{dns}"));
+        core.wait_for("Mixed(http+socks) proxy listening at: ");
+        for (proxy, page) in [
+            ("http", "http://example.com/"),
+            ("http", "https://example.com/"),
+            ("socks4a", "https://example.com/"),
+            ("socks5h", "https://example.com/"),
+        ] {
             let output = Command::new("curl")
                 .args(["--silent", "--show-error", "--fail", "--noproxy", ""])
                 .args(["--max-time", "20", "--retry", "3", "--retry-all-errors"])
@@ -157,8 +229,11 @@ fn the_web_is_there() {
                 .output()
                 .unwrap();
             let why = String::from_utf8_lossy(&output.stderr).into_owned();
-            assert!(output.status.success(), "{proxy} {page}: {why}");
-            assert!(text(&output).contains("Example Domain"), "{proxy} {page}");
+            assert!(output.status.success(), "{name} {proxy} {page}: {why}");
+            assert!(
+                text(&output).contains("Example Domain"),
+                "{name} {proxy} {page}"
+            );
             core.wait_for("using DIRECT");
         }
     }

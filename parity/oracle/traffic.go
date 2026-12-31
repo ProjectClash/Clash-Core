@@ -41,10 +41,12 @@ type TrafficAnswers struct {
 	Cases     map[string]TrafficAnswer `json:"cases"`
 }
 
-// TrafficAnswer is what the client read at each step that reads, and what the web server was asked.
+// TrafficAnswer is what the client read at each step that reads, and what the servers were asked.
 type TrafficAnswer struct {
 	Read []string `json:"read"`
 	Web  []string `json:"web,omitempty"`
+	// What the servers of DNS were asked, in the order of the alphabet.
+	Names []string `json:"names,omitempty"`
 }
 
 const patience = 7 * time.Second
@@ -138,11 +140,15 @@ func answerScript(held TrafficCase) (answer TrafficAnswer, err error) {
 		}
 	}
 	go func() { _, _ = io.Copy(io.Discard, lines) }()
+	if strings.Contains(held.Profile, "$DNS") {
+		waitForNames(world.fill("$DNS"))
+	}
 	answer.Read, err = world.play(held.Script)
 	time.Sleep(50 * time.Millisecond)
 	world.mutex.Lock()
 	defer world.mutex.Unlock()
 	answer.Web = slices.Clone(world.asked)
+	answer.Names = slices.Sorted(slices.Values(world.lookups))
 	return answer, err
 }
 
@@ -153,6 +159,8 @@ type world struct {
 	mutex     sync.Mutex
 	asked     []string
 	count     int
+	// What the servers of DNS were asked.
+	lookups []string
 }
 
 var nextPort atomic.Uint32
@@ -206,7 +214,10 @@ func newWorld() (*world, error) {
 			_, _ = packets.WriteTo(append([]byte("re: "), buffer[:count]...), from)
 		}
 	}()
-	for _, name := range []string{"nobody", "MIXED", "HTTP", "SOCKS", "OTHER"} {
+	if err := world.serveNames(); err != nil {
+		return nil, err
+	}
+	for _, name := range []string{"nobody", "MIXED", "HTTP", "SOCKS", "OTHER", "DNS"} {
 		port := freePort()
 		if name == "nobody" {
 			world.name(name, port)
@@ -339,6 +350,12 @@ func (world *world) web(conn net.Conn) {
 		if err != nil {
 			return
 		}
+		if strings.Contains(head.line, "/eager ") {
+			// It has enough of it before the body is there.
+			_, _ = io.WriteString(conn, "HTTP/1.1 413 Too Much\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+			time.Sleep(200 * time.Millisecond)
+			return
+		}
 		body := ""
 		if length, err := strconv.Atoi(head.get("content-length")); err == nil {
 			bytes := make([]byte, length)
@@ -359,17 +376,18 @@ func (world *world) web(conn net.Conn) {
 		path, _, _ = strings.Cut(strings.TrimPrefix(path, "/"), "?")
 		ends := false
 		answer := map[string]string{
-			"":         "200 OK\r\nContent-Length: 5\r\nX-One: 1\r\nConnection: X-One\r\n\r\nhello",
-			"empty":    "200 OK\r\nContent-Length: 0\r\n\r\n",
-			"nothing":  "204 No Content\r\n\r\n",
-			"chunks":   "200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n6;x=y\r\n world\r\n0\r\n\r\n",
-			"head":     "200 OK\r\nContent-Length: 5\r\n\r\n",
-			"moved":    "302 Found\r\nLocation: http://server.example/\r\nContent-Length: 0\r\n\r\n",
-			"early":    "103 Early Hints\r\nLink: x\r\n\r\nHTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok",
-			"switch":   "101 Switching Protocols\r\nUpgrade: echo\r\nConnection: Upgrade\r\n\r\n",
-			"refuse":   "403 Forbidden\r\nContent-Length: 2\r\n\r\nno",
-			"broken":   "2x0 what\r\n\r\n",
-			"nonsense": "",
+			"":           "200 OK\r\nContent-Length: 5\r\nX-One: 1\r\nConnection: X-One\r\n\r\nhello",
+			"empty":      "200 OK\r\nContent-Length: 0\r\n\r\n",
+			"nothing":    "204 No Content\r\n\r\n",
+			"chunks":     "200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n6;x=y\r\n world\r\n0\r\n\r\n",
+			"head":       "200 OK\r\nContent-Length: 5\r\n\r\n",
+			"moved":      "302 Found\r\nLocation: http://server.example/\r\nContent-Length: 0\r\n\r\n",
+			"early":      "103 Early Hints\r\nLink: x\r\n\r\nHTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok",
+			"switch":     "101 Switching Protocols\r\nUpgrade: echo\r\nConnection: Upgrade\r\n\r\n",
+			"refuse":     "403 Forbidden\r\nContent-Length: 2\r\n\r\nno",
+			"broken":     "2x0 what\r\n\r\n",
+			"nonsense":   "",
+			"bad-length": "200 OK\r\nContent-Length: x\r\n\r\n",
 		}
 		text, found := answer[path]
 		switch path {
@@ -465,6 +483,12 @@ func (world *world) play(script [][]string) ([]string, error) {
 				err = io.EOF
 			}
 			say(fromBytes(bytes), err)
+		case "ask", "ask-tcp":
+			network := "udp"
+			if step[0] == "ask-tcp" {
+				network = "tcp"
+			}
+			read = append(read, world.ask(network, argument, step[2:]))
 		case "packet":
 			if packets == nil {
 				if packets, err = net.ListenPacket("udp4", "127.0.0.1:0"); err != nil {

@@ -1,0 +1,973 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "cases": {
+    "cache/again": {
+      "read": [
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000201",
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 59 c0000201",
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 59 c0000201"
+      ],
+      "names": [
+        "names/udp: A which.example."
+      ]
+    },
+    "cache/arc": {
+      "read": [
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000201",
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 59 c0000201"
+      ],
+      "names": [
+        "names/udp: A which.example."
+      ]
+    },
+    "cache/both-again": {
+      "read": [
+        "code 0 qr aa rd ra ? both.example. 1 = both.example. 1 1 60 c000020b = both.example. 1 1 30 c000020c",
+        "code 0 qr aa rd ra ? both.example. 1 = both.example. 1 1 59 c000020b = both.example. 1 1 29 c000020c"
+      ],
+      "names": [
+        "names/udp: A both.example."
+      ]
+    },
+    "cache/empty-again": {
+      "read": [
+        "code 0 qr aa rd ra ? empty.example. 1",
+        "code 0 qr aa rd ra ? empty.example. 1"
+      ],
+      "names": [
+        "names/udp: A empty.example.",
+        "names/udp: A empty.example."
+      ]
+    },
+    "cache/none-again": {
+      "read": [
+        "code 3 qr aa rd ra ? none.example. 1 ^ example. 6 1 90 026e73076578616d706c6500026d65076578616d706c65000000000100000002000000030000000400000005",
+        "code 3 qr aa rd ra ? none.example. 1 ^ example. 6 1 89 026e73076578616d706c6500026d65076578616d706c65000000000100000002000000030000000400000005"
+      ],
+      "names": [
+        "names/udp: A none.example."
+      ]
+    },
+    "cache/old": {
+      "read": [
+        "code 0 qr aa rd ra ? short.example. 1 = short.example. 1 1 1 c0000215",
+        "code 0 qr aa rd ra ? short.example. 1 = short.example. 1 1 1 c0000215"
+      ],
+      "names": [
+        "names/udp: A short.example.",
+        "names/udp: A short.example."
+      ]
+    },
+    "cache/zero-again": {
+      "read": [
+        "code 0 qr aa rd ra ? zero.example. 1 = zero.example. 1 1 0 c0000216",
+        "code 0 qr aa rd ra ? zero.example. 1 = zero.example. 1 1 0 c0000216"
+      ],
+      "names": [
+        "names/udp: A zero.example.",
+        "names/udp: A zero.example."
+      ]
+    },
+    "connect/address-rule": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>"
+      ],
+      "names": [
+        "names/udp: A local.example.",
+        "names/udp: AAAA local.example."
+      ]
+    },
+    "connect/alias": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: alias.example:%web | user-agent: test <>"
+      ],
+      "names": [
+        "names/udp: A alias.example.",
+        "names/udp: AAAA alias.example."
+      ]
+    },
+    "connect/name": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: local.example:%web | user-agent: test <>"
+      ],
+      "names": [
+        "names/udp: A local.example.",
+        "names/udp: AAAA local.example."
+      ]
+    },
+    "connect/no-v6": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: local.example:%web | user-agent: test <>"
+      ],
+      "names": [
+        "names/udp: A local.example."
+      ]
+    },
+    "connect/none": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>"
+      ],
+      "names": [
+        "names/udp: A none.example.",
+        "names/udp: AAAA none.example."
+      ]
+    },
+    "direct/own": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: local.example:%web | user-agent: test <>"
+      ],
+      "names": [
+        "names/udp: A local.example.",
+        "names/udp: AAAA local.example."
+      ]
+    },
+    "direct/own-and-rules": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: local.example:%web | user-agent: test <>"
+      ],
+      "names": [
+        "names/udp: A local.example.",
+        "names/udp: AAAA local.example.",
+        "others/udp: A local.example.",
+        "others/udp: AAAA local.example."
+      ]
+    },
+    "direct/policy": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: local.example:%web | user-agent: test <>"
+      ],
+      "names": [
+        "names/udp: A local.example.",
+        "names/udp: AAAA local.example."
+      ]
+    },
+    "fake/ask": {
+      "read": [
+        "code 0 qr aa rd ra ? local.example. 1 = local.example. 1 1 1 c6120004",
+        "code 0 qr aa rd ra ? other.example. 1 = other.example. 1 1 1 c6120005",
+        "code 0 qr aa rd ra ? LOCAL.example. 1 = LOCAL.example. 1 1 1 c6120004",
+        "code 0 qr aa rd ra ? local.example. 28",
+        "code 0 qr aa rd ra ? records.example. 65",
+        "code 0 qr aa rd ra ? records.example. 16 = records.example. 16 1 60 0568656c6c6f09796f75207468657265",
+        "code 0 qr aa rd ra ? local.example. 5",
+        "code 0 qr aa rd ra ? local.example. 1 = local.example. 1 1 1 c6120004 + . 41 4096 0 "
+      ],
+      "names": [
+        "names/udp: CNAME local.example.",
+        "names/udp: TXT records.example."
+      ]
+    },
+    "fake/connect": {
+      "read": [
+        "code 0 qr aa rd ra ? local.example. 1 = local.example. 1 1 1 c6120004",
+        "\u0005\u0000",
+        "\u0005\u0000\u0000\u0001$MIXED:",
+        "HTTP/1.1 200 OK | connection: close | content-length: 4",
+        "last<ends>"
+      ],
+      "web": [
+        "#1 GET /last HTTP/1.1 | host: x <>"
+      ],
+      "names": [
+        "names/udp: A local.example.",
+        "names/udp: AAAA local.example."
+      ]
+    },
+    "fake/connect-rule": {
+      "read": [
+        "code 0 qr aa rd ra ? local.example. 1 = local.example. 1 1 1 c6120004",
+        "\u0005\u0000",
+        "\u0005\u0000\u0000\u0001$MIXED:",
+        "<ends>",
+        "<ends>"
+      ]
+    },
+    "fake/filter": {
+      "read": [
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000201",
+        "code 0 qr aa rd ra ? which.other. 1 = which.other. 1 1 1 c6120004"
+      ],
+      "names": [
+        "names/udp: A which.example."
+      ]
+    },
+    "fake/filter-rules": {
+      "read": [
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000201",
+        "code 0 qr aa rd ra ? which.other. 1 = which.other. 1 1 1 c6120004"
+      ],
+      "names": [
+        "names/udp: A which.example."
+      ]
+    },
+    "fake/filter-white": {
+      "read": [
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 1 c6120004",
+        "code 0 qr aa rd ra ? which.other. 1 = which.other. 1 1 60 c0000201"
+      ],
+      "names": [
+        "names/udp: A which.other."
+      ]
+    },
+    "fake/hosts": {
+      "read": [
+        "code 0 qr aa rd ra ? one.example. 1 = one.example. 1 1 10 c0000233",
+        "code 0 qr aa rd ra ? name.example. 1 = name.example. 5 1 10 056c6f63616c076578616d706c6500 = local.example. 1 1 1 c6120004"
+      ]
+    },
+    "fake/missing": {
+      "read": [
+        "\u0005\u0000",
+        "\u0005\u0000\u0000\u0001$MIXED:",
+        "<ends>",
+        "<ends>"
+      ]
+    },
+    "fake/ttl": {
+      "read": [
+        "code 0 qr aa rd ra ? local.example. 1 = local.example. 1 1 7 c6120004"
+      ]
+    },
+    "fallback/both-wrong": {
+      "read": [
+        "code 0 qr aa rd ra ? both.example. 1 = both.example. 1 1 60 c000020b = both.example. 1 1 30 c000020c"
+      ],
+      "names": [
+        "names/udp: A both.example.",
+        "others/udp: A both.example."
+      ]
+    },
+    "fallback/domain": {
+      "read": [
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000202",
+        "code 0 qr aa rd ra ? which.other. 1 = which.other. 1 1 60 c0000201"
+      ],
+      "names": [
+        "names/udp: A which.other.",
+        "others/udp: A which.example.",
+        "others/udp: A which.other."
+      ]
+    },
+    "fallback/empty": {
+      "read": [
+        "code 0 qr aa rd ra ? six.example. 1",
+        "code 0 qr aa rd ra ? six.example. 28 = six.example. 28 1 60 20010db8000000000000000000000006"
+      ],
+      "names": [
+        "names/udp: A six.example.",
+        "names/udp: AAAA six.example.",
+        "others/udp: A six.example.",
+        "others/udp: AAAA six.example."
+      ]
+    },
+    "fallback/fails": {
+      "read": [
+        "code 2 qr rd ? fails.example. 1"
+      ],
+      "names": [
+        "names/udp: A fails.example.",
+        "names/udp: A fails.example.",
+        "others/udp: A fails.example.",
+        "others/udp: A fails.example."
+      ]
+    },
+    "fallback/lazy": {
+      "read": [
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000201",
+        "code 0 qr aa rd ra ? abroad.example. 1 = abroad.example. 1 1 60 c000021f"
+      ],
+      "names": [
+        "names/udp: A abroad.example.",
+        "names/udp: A which.example.",
+        "others/udp: A abroad.example."
+      ]
+    },
+    "fallback/not-used": {
+      "read": [
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000201"
+      ],
+      "names": [
+        "names/udp: A which.example.",
+        "others/udp: A which.example."
+      ]
+    },
+    "fallback/other-kind": {
+      "read": [
+        "code 0 qr aa rd ra ? records.example. 16 = records.example. 16 1 60 0568656c6c6f09796f75207468657265"
+      ],
+      "names": [
+        "names/udp: TXT records.example."
+      ]
+    },
+    "fallback/used": {
+      "read": [
+        "code 0 qr aa rd ra ? abroad.example. 1 = abroad.example. 1 1 60 c000021f"
+      ],
+      "names": [
+        "names/udp: A abroad.example.",
+        "others/udp: A abroad.example."
+      ]
+    },
+    "hijack/tcp": {
+      "read": [
+        "\u0005\u0000",
+        "\u0005\u0000\u0000\u0001$MIXED:",
+        "\u0000/\u0010\u0000\u0001\u0000\u0001\u0000\u0000\u0000\u0000\u0005which\u0007example\u0000\u0000\u0001\u0000\u0001À\f\u0000\u0001\u0000\u0001\u0000\u0000\u0000<\u0000\u0004À\u0000\u0002\u0001"
+      ],
+      "names": [
+        "names/udp: A which.example."
+      ]
+    },
+    "hijack/udp": {
+      "read": [
+        "\u0000\u0000\u0000\u0001\b\b\b\b\u00005\u0010\u0000\u0001\u0000\u0001\u0000\u0000\u0000\u0000\u0005which\u0007example\u0000\u0000\u0001\u0000\u0001À\f\u0000\u0001\u0000\u0001\u0000\u0000\u0000<\u0000\u0004À\u0000\u0002\u0001",
+        "\u0000\u0000\u0000\u0001\b\b\b\b\u00005\u0010\u0000\u0001\u0000\u0001\u0000\u0000\u0000\u0000\u0003one\u0007example\u0000\u0000\u0001\u0000\u0001À\f\u0000\u0001\u0000\u0001\u0000\u0000\u0000\n\u0000\u0004À\u0000\u00023"
+      ],
+      "names": [
+        "names/udp: A which.example."
+      ]
+    },
+    "hosts/ask": {
+      "read": [
+        "code 0 qr aa rd ra ? one.example. 1 = one.example. 1 1 10 c0000233",
+        "code 0 qr aa rd ra ? one.example. 28",
+        "code 0 qr aa rd ra ? one.example. 16",
+        "code 0 qr aa rd ra ? one.example. 5",
+        "code 0 qr aa rd ra ? two.example. 1 = two.example. 1 1 10 c0000234",
+        "code 0 qr aa rd ra ? two.example. 28 = two.example. 28 1 10 20010db8000000000000000000000052",
+        "code 0 qr aa rd ra ? a.wild.example. 1 = a.wild.example. 1 1 10 c0000235"
+      ],
+      "names": [
+        "names/udp: CNAME one.example.",
+        "names/udp: TXT one.example."
+      ]
+    },
+    "hosts/localhost": {
+      "read": [
+        "code 0 qr aa rd ra ? localhost. 1 = localhost. 1 1 10 7f000001",
+        "code 0 qr aa rd ra ? localhost. 28"
+      ]
+    },
+    "hosts/names": {
+      "read": [
+        "code 0 qr aa rd ra ? name.example. 1 = name.example. 5 1 10 056c6f63616c076578616d706c6500 = local.example. 1 1 60 7f000001",
+        "code 0 qr aa rd ra ? name.example. 5 = name.example. 5 1 10 056c6f63616c076578616d706c6500",
+        "code 0 qr aa rd ra ? name.example. 28 = name.example. 5 1 10 056c6f63616c076578616d706c6500",
+        "code 0 qr aa rd ra ? far.example. 1 = far.example. 5 1 10 056c6f63616c076578616d706c6500 = local.example. 1 1 59 7f000001",
+        "code 0 qr aa rd ra ? far.example. 5 = far.example. 5 1 10 046e616d65076578616d706c6500",
+        "code 0 qr aa rd ra ? home.example. 1 = home.example. 1 1 10 c0000233",
+        "code 0 qr aa rd ra ? home.example. 5 = home.example. 5 1 10 036f6e65076578616d706c6500",
+        "code 0 qr aa rd ra ? home.example. 28",
+        "code 0 qr aa rd ra ? name.example. 1 = name.example. 5 1 10 056c6f63616c076578616d706c6500 = local.example. 1 1 59 7f000001 + . 41 1232 0 "
+      ],
+      "names": [
+        "names/udp: A local.example.",
+        "names/udp: AAAA local.example."
+      ]
+    },
+    "hosts/off": {
+      "read": [
+        "code 0 qr aa rd ra ? one.example. 1",
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000201"
+      ],
+      "names": [
+        "names/udp: A one.example.",
+        "names/udp: A which.example."
+      ]
+    },
+    "mapped/connect": {
+      "read": [
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000201",
+        "\u0005\u0000",
+        "\u0005\u0000\u0000\u0001$MIXED:",
+        "<ends>",
+        "<ends>"
+      ],
+      "names": [
+        "names/udp: A which.example."
+      ]
+    },
+    "mapped/not": {
+      "read": [
+        "code 0 qr aa rd ra ? local.example. 1 = local.example. 1 1 60 7f000001",
+        "\u0005\u0000",
+        "\u0005\u0000\u0000\u0001$MIXED:",
+        "HTTP/1.1 200 OK | connection: close | content-length: 4",
+        "last<ends>"
+      ],
+      "web": [
+        "#1 GET /last HTTP/1.1 | host: x <>"
+      ],
+      "names": [
+        "names/udp: A local.example."
+      ]
+    },
+    "normal/not-mapped": {
+      "read": [
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000201",
+        "\u0005\u0000",
+        "\u0005\u0000\u0000\u0001$MIXED:",
+        "HTTP/1.1 200 OK | connection: close | content-length: 4",
+        "last<ends>"
+      ],
+      "web": [
+        "#1 GET /last HTTP/1.1 | host: x <>"
+      ],
+      "names": [
+        "names/udp: A which.example."
+      ]
+    },
+    "off/hijack": {
+      "read": [
+        "\u0000\u0000\u0000\u0001\b\b\b\b\u00005\u0010\u0002\u0000\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0005which\u0007example\u0000\u0000\u0001\u0000\u0001"
+      ]
+    },
+    "off/system-hosts": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: a.example:%web | user-agent: test <>"
+      ]
+    },
+    "params/interface": {
+      "read": [
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000201"
+      ],
+      "names": [
+        "names/udp: A which.example."
+      ]
+    },
+    "params/no-kind": {
+      "read": [
+        "code 0 qr aa rd ra ? records.example. 16",
+        "code 0 qr aa rd ra ? records.example. 15 = records.example. 15 1 60 000a046d61696c076578616d706c6500"
+      ],
+      "names": [
+        "names/udp: MX records.example."
+      ]
+    },
+    "params/no-v4": {
+      "read": [
+        "code 0 qr aa rd ra ? both.example. 1",
+        "code 0 qr aa rd ra ? both.example. 28 = both.example. 28 1 60 20010db8000000000000000000000011"
+      ],
+      "names": [
+        "names/udp: AAAA both.example."
+      ]
+    },
+    "params/no-v6": {
+      "read": [
+        "code 0 qr aa rd ra ? both.example. 1 = both.example. 1 1 60 c000020b = both.example. 1 1 30 c000020c",
+        "code 0 qr aa rd ra ? both.example. 28"
+      ],
+      "names": [
+        "names/udp: A both.example."
+      ]
+    },
+    "params/proxy": {
+      "read": [
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000201"
+      ],
+      "names": [
+        "names/udp: A which.example."
+      ]
+    },
+    "params/proxy-tcp": {
+      "read": [
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000201"
+      ],
+      "names": [
+        "names/tcp: A which.example."
+      ]
+    },
+    "params/refused": {
+      "read": [
+        "code 2 qr rd ? which.example. 1"
+      ]
+    },
+    "params/rules": {
+      "read": [
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000201"
+      ],
+      "names": [
+        "names/udp: A which.example."
+      ]
+    },
+    "params/rules-refuse": {
+      "read": [
+        "code 2 qr rd ? which.example. 1"
+      ]
+    },
+    "params/subnet": {
+      "read": [
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000201",
+        "code 0 qr aa rd ra ? both.example. 1 = both.example. 1 1 60 c000020b = both.example. 1 1 30 c000020c + . 41 1232 0 "
+      ],
+      "names": [
+        "names/udp: A both.example. own=0008000700011400c00000",
+        "names/udp: A which.example. own=0008000700011400c00000"
+      ]
+    },
+    "params/subnet-v6": {
+      "read": [
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000201"
+      ],
+      "names": [
+        "names/udp: A which.example. own=000800140002800020010db8000000000000000000000001"
+      ]
+    },
+    "policy/before-fallback": {
+      "read": [
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000201"
+      ],
+      "names": [
+        "names/udp: A which.example."
+      ]
+    },
+    "policy/best": {
+      "read": [
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000202"
+      ],
+      "names": [
+        "others/udp: A which.example."
+      ]
+    },
+    "policy/code": {
+      "read": [
+        "code 3 qr aa rd ? which.example. 1",
+        "code 3 qr aa rd ? which.example. 1"
+      ]
+    },
+    "policy/name": {
+      "read": [
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000202",
+        "code 0 qr aa rd ra ? which.other. 1 = which.other. 1 1 60 c0000201"
+      ],
+      "names": [
+        "names/udp: A which.other.",
+        "others/udp: A which.example."
+      ]
+    },
+    "policy/other-kind": {
+      "read": [
+        "code 0 qr aa rd ra ? records.example. 16 = records.example. 16 1 60 0568656c6c6f09796f75207468657265"
+      ],
+      "names": [
+        "others/udp: TXT records.example."
+      ]
+    },
+    "policy/set": {
+      "read": [
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000202",
+        "code 0 qr aa rd ra ? which.other. 1 = which.other. 1 1 60 c0000201"
+      ],
+      "names": [
+        "names/udp: A which.other.",
+        "others/udp: A which.example."
+      ]
+    },
+    "policy/two": {
+      "read": [
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000202",
+        "code 0 qr aa rd ra ? which.other. 1 = which.other. 1 1 60 c0000202"
+      ],
+      "names": [
+        "others/udp: A which.example.",
+        "others/udp: A which.other."
+      ]
+    },
+    "policy/wild": {
+      "read": [
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000202",
+        "code 0 qr aa rd ra ? which.a.example. 1 = which.a.example. 1 1 60 c0000202",
+        "code 0 qr aa rd ra ? which.other. 1 = which.other. 1 1 60 c0000201"
+      ],
+      "names": [
+        "names/udp: A which.other.",
+        "others/udp: A which.a.example.",
+        "others/udp: A which.example."
+      ]
+    },
+    "server/by-hosts": {
+      "read": [
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000202"
+      ],
+      "names": [
+        "others/udp: A which.example."
+      ]
+    },
+    "server/by-name": {
+      "read": [
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000202"
+      ],
+      "names": [
+        "names/udp: A local.example.",
+        "names/udp: AAAA local.example.",
+        "others/udp: A which.example."
+      ]
+    },
+    "server/by-name-tcp": {
+      "read": [
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000202"
+      ],
+      "names": [
+        "names/udp: A local.example.",
+        "names/udp: AAAA local.example.",
+        "others/tcp: A which.example."
+      ]
+    },
+    "server/unknown": {
+      "read": [
+        "code 2 qr rd ? which.example. 1"
+      ],
+      "names": [
+        "names/udp: A none.example.",
+        "names/udp: AAAA none.example."
+      ]
+    },
+    "udp/alias": {
+      "read": [
+        "code 0 qr aa rd ra ? alias.example. 1 = alias.example. 5 1 300 056c6f63616c076578616d706c6500 = local.example. 1 1 60 7f000001"
+      ],
+      "names": [
+        "names/udp: A alias.example."
+      ]
+    },
+    "udp/both": {
+      "read": [
+        "code 0 qr aa rd ra ? both.example. 1 = both.example. 1 1 60 c000020b = both.example. 1 1 30 c000020c"
+      ],
+      "names": [
+        "names/udp: A both.example."
+      ]
+    },
+    "udp/empty": {
+      "read": [
+        "code 0 qr aa rd ra ? empty.example. 1"
+      ],
+      "names": [
+        "names/udp: A empty.example."
+      ]
+    },
+    "udp/fails": {
+      "read": [
+        "code 2 qr rd ? fails.example. 1"
+      ],
+      "names": [
+        "names/udp: A fails.example.",
+        "names/udp: A fails.example."
+      ]
+    },
+    "udp/letters": {
+      "read": [
+        "code 0 qr aa rd ra ? Which.Example. 1 = Which.Example. 1 1 60 c0000201",
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000201"
+      ],
+      "names": [
+        "names/udp: A Which.Example.",
+        "names/udp: A which.example."
+      ]
+    },
+    "udp/many": {
+      "read": [
+        "code 0 qr aa tc rd ra ? many.example. 1 = many.example. 1 1 60 c6336400 = many.example. 1 1 60 c6336401 = many.example. 1 1 60 c6336402 = many.example. 1 1 60 c6336403 = many.example. 1 1 60 c6336404 = many.example. 1 1 60 c6336405 = many.example. 1 1 60 c6336406 = many.example. 1 1 60 c6336407 = many.example. 1 1 60 c6336408 = many.example. 1 1 60 c6336409 = many.example. 1 1 60 c633640a = many.example. 1 1 60 c633640b = many.example. 1 1 60 c633640c = many.example. 1 1 60 c633640d = many.example. 1 1 60 c633640e = many.example. 1 1 60 c633640f = many.example. 1 1 60 c6336410 = many.example. 1 1 60 c6336411 = many.example. 1 1 60 c6336412 = many.example. 1 1 60 c6336413 = many.example. 1 1 60 c6336414 = many.example. 1 1 60 c6336415 = many.example. 1 1 60 c6336416 = many.example. 1 1 60 c6336417 = many.example. 1 1 60 c6336418 = many.example. 1 1 60 c6336419 = many.example. 1 1 60 c633641a = many.example. 1 1 60 c633641b = many.example. 1 1 60 c633641c = many.example. 1 1 60 c633641d"
+      ],
+      "names": [
+        "names/tcp: A many.example.",
+        "names/udp: A many.example."
+      ]
+    },
+    "udp/none": {
+      "read": [
+        "code 3 qr aa rd ra ? none.example. 1 ^ example. 6 1 90 026e73076578616d706c6500026d65076578616d706c65000000000100000002000000030000000400000005"
+      ],
+      "names": [
+        "names/udp: A none.example."
+      ]
+    },
+    "udp/odd-name": {
+      "read": [
+        "code 0 qr aa rd ra ? a\\.b.example. 1",
+        "code 0 qr aa rd ra ? \\195\\164.example. 1"
+      ],
+      "names": [
+        "names/udp: A \\195\\164.example.",
+        "names/udp: A a\\.b.example."
+      ]
+    },
+    "udp/own": {
+      "read": [
+        "code 0 qr aa rd ra ? many.example. 1 = many.example. 1 1 60 c6336400 = many.example. 1 1 60 c6336401 = many.example. 1 1 60 c6336402 = many.example. 1 1 60 c6336403 = many.example. 1 1 60 c6336404 = many.example. 1 1 60 c6336405 = many.example. 1 1 60 c6336406 = many.example. 1 1 60 c6336407 = many.example. 1 1 60 c6336408 = many.example. 1 1 60 c6336409 = many.example. 1 1 60 c633640a = many.example. 1 1 60 c633640b = many.example. 1 1 60 c633640c = many.example. 1 1 60 c633640d = many.example. 1 1 60 c633640e = many.example. 1 1 60 c633640f = many.example. 1 1 60 c6336410 = many.example. 1 1 60 c6336411 = many.example. 1 1 60 c6336412 = many.example. 1 1 60 c6336413 = many.example. 1 1 60 c6336414 = many.example. 1 1 60 c6336415 = many.example. 1 1 60 c6336416 = many.example. 1 1 60 c6336417 = many.example. 1 1 60 c6336418 = many.example. 1 1 60 c6336419 = many.example. 1 1 60 c633641a = many.example. 1 1 60 c633641b = many.example. 1 1 60 c633641c = many.example. 1 1 60 c633641d = many.example. 1 1 60 c633641e = many.example. 1 1 60 c633641f = many.example. 1 1 60 c6336420 = many.example. 1 1 60 c6336421 = many.example. 1 1 60 c6336422 = many.example. 1 1 60 c6336423 = many.example. 1 1 60 c6336424 = many.example. 1 1 60 c6336425 = many.example. 1 1 60 c6336426 = many.example. 1 1 60 c6336427 = many.example. 1 1 60 c6336428 = many.example. 1 1 60 c6336429 = many.example. 1 1 60 c633642a = many.example. 1 1 60 c633642b = many.example. 1 1 60 c633642c = many.example. 1 1 60 c633642d = many.example. 1 1 60 c633642e = many.example. 1 1 60 c633642f = many.example. 1 1 60 c6336430 = many.example. 1 1 60 c6336431 = many.example. 1 1 60 c6336432 = many.example. 1 1 60 c6336433 = many.example. 1 1 60 c6336434 = many.example. 1 1 60 c6336435 = many.example. 1 1 60 c6336436 = many.example. 1 1 60 c6336437 = many.example. 1 1 60 c6336438 = many.example. 1 1 60 c6336439 = many.example. 1 1 60 c633643a = many.example. 1 1 60 c633643b + . 41 1232 0 ",
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000201 + . 41 1232 32768 ",
+        "code 0 qr aa ra ? which.example. 1 = which.example. 1 1 59 c0000201"
+      ],
+      "names": [
+        "names/tcp: A many.example. own=",
+        "names/udp: A many.example. own=",
+        "names/udp: A which.example. own="
+      ]
+    },
+    "udp/records": {
+      "read": [
+        "code 0 qr aa rd ra ? records.example. 16 = records.example. 16 1 60 0568656c6c6f09796f75207468657265",
+        "code 0 qr aa rd ra ? records.example. 15 = records.example. 15 1 60 000a046d61696c076578616d706c6500",
+        "code 0 qr aa rd ra ? records.example. 65 = records.example. 65 1 60 0001000001000602683202683300040004c00002290006001020010db8000000000000000000000041",
+        "code 0 qr aa rd ra ? records.example. 1"
+      ],
+      "names": [
+        "names/udp: A records.example.",
+        "names/udp: HTTPS records.example.",
+        "names/udp: MX records.example.",
+        "names/udp: TXT records.example."
+      ]
+    },
+    "udp/root": {
+      "read": [
+        "code 0 qr aa rd ra ? . 2"
+      ],
+      "names": [
+        "names/udp: NS ."
+      ]
+    },
+    "udp/silent": {
+      "read": [
+        "code 2 qr rd ? silent.example. 1"
+      ],
+      "names": [
+        "names/udp: A silent.example.",
+        "names/udp: A silent.example."
+      ]
+    },
+    "udp/six": {
+      "read": [
+        "code 0 qr aa rd ra ? six.example. 1"
+      ],
+      "names": [
+        "names/udp: A six.example."
+      ]
+    },
+    "udp/six-kind": {
+      "read": [
+        "code 0 qr aa rd ra ? both.example. 28 = both.example. 28 1 60 20010db8000000000000000000000011",
+        "code 0 qr aa rd ra ? six.example. 28 = six.example. 28 1 60 20010db8000000000000000000000006",
+        "code 0 qr aa rd ra ? alias.example. 28 = alias.example. 5 1 300 056c6f63616c076578616d706c6500",
+        "code 0 qr aa rd ra ? alias.example. 5"
+      ],
+      "names": [
+        "names/udp: AAAA alias.example.",
+        "names/udp: AAAA both.example.",
+        "names/udp: AAAA six.example.",
+        "names/udp: CNAME alias.example."
+      ]
+    },
+    "udp/tcp-client": {
+      "read": [
+        "code 0 qr aa rd ra ? many.example. 1 = many.example. 1 1 60 c6336400 = many.example. 1 1 60 c6336401 = many.example. 1 1 60 c6336402 = many.example. 1 1 60 c6336403 = many.example. 1 1 60 c6336404 = many.example. 1 1 60 c6336405 = many.example. 1 1 60 c6336406 = many.example. 1 1 60 c6336407 = many.example. 1 1 60 c6336408 = many.example. 1 1 60 c6336409 = many.example. 1 1 60 c633640a = many.example. 1 1 60 c633640b = many.example. 1 1 60 c633640c = many.example. 1 1 60 c633640d = many.example. 1 1 60 c633640e = many.example. 1 1 60 c633640f = many.example. 1 1 60 c6336410 = many.example. 1 1 60 c6336411 = many.example. 1 1 60 c6336412 = many.example. 1 1 60 c6336413 = many.example. 1 1 60 c6336414 = many.example. 1 1 60 c6336415 = many.example. 1 1 60 c6336416 = many.example. 1 1 60 c6336417 = many.example. 1 1 60 c6336418 = many.example. 1 1 60 c6336419 = many.example. 1 1 60 c633641a = many.example. 1 1 60 c633641b = many.example. 1 1 60 c633641c = many.example. 1 1 60 c633641d = many.example. 1 1 60 c633641e = many.example. 1 1 60 c633641f = many.example. 1 1 60 c6336420 = many.example. 1 1 60 c6336421 = many.example. 1 1 60 c6336422 = many.example. 1 1 60 c6336423 = many.example. 1 1 60 c6336424 = many.example. 1 1 60 c6336425 = many.example. 1 1 60 c6336426 = many.example. 1 1 60 c6336427 = many.example. 1 1 60 c6336428 = many.example. 1 1 60 c6336429 = many.example. 1 1 60 c633642a = many.example. 1 1 60 c633642b = many.example. 1 1 60 c633642c = many.example. 1 1 60 c633642d = many.example. 1 1 60 c633642e = many.example. 1 1 60 c633642f = many.example. 1 1 60 c6336430 = many.example. 1 1 60 c6336431 = many.example. 1 1 60 c6336432 = many.example. 1 1 60 c6336433 = many.example. 1 1 60 c6336434 = many.example. 1 1 60 c6336435 = many.example. 1 1 60 c6336436 = many.example. 1 1 60 c6336437 = many.example. 1 1 60 c6336438 = many.example. 1 1 60 c6336439 = many.example. 1 1 60 c633643a = many.example. 1 1 60 c633643b",
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000201"
+      ],
+      "names": [
+        "names/tcp: A many.example.",
+        "names/udp: A many.example.",
+        "names/udp: A which.example."
+      ]
+    },
+    "udp/unwanted": {
+      "read": [
+        "code 2 qr rd ? unwanted.example. 1"
+      ],
+      "names": [
+        "names/udp: A unwanted.example.",
+        "names/udp: A unwanted.example."
+      ]
+    },
+    "udp/which": {
+      "read": [
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000201"
+      ],
+      "names": [
+        "names/udp: A which.example."
+      ]
+    },
+    "udp/zero": {
+      "read": [
+        "code 0 qr aa rd ra ? zero.example. 1 = zero.example. 1 1 0 c0000216"
+      ],
+      "names": [
+        "names/udp: A zero.example."
+      ]
+    },
+    "v6/hosts": {
+      "read": [
+        "code 0 qr aa rd ra ? two.example. 28 = two.example. 28 1 10 20010db8000000000000000000000052"
+      ]
+    },
+    "v6/off": {
+      "read": [
+        "code 0 qr aa rd ra ? both.example. 28",
+        "code 0 qr aa rd ra ? both.example. 1 = both.example. 1 1 60 c000020b = both.example. 1 1 30 c000020c"
+      ],
+      "names": [
+        "names/udp: A both.example."
+      ]
+    },
+    "v6/off-everywhere": {
+      "read": [
+        "code 0 qr aa rd ra ? both.example. 28"
+      ]
+    },
+    "ways/format_error": {
+      "read": [
+        "code 1 qr aa rd ? which.example. 1",
+        "code 1 qr aa rd ? which.example. 16"
+      ]
+    },
+    "ways/https": {
+      "read": [
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000204",
+        "code 0 qr aa rd ra ? many.example. 1 = many.example. 1 1 60 c6336400 = many.example. 1 1 60 c6336401 = many.example. 1 1 60 c6336402 = many.example. 1 1 60 c6336403 = many.example. 1 1 60 c6336404 = many.example. 1 1 60 c6336405 = many.example. 1 1 60 c6336406 = many.example. 1 1 60 c6336407 = many.example. 1 1 60 c6336408 = many.example. 1 1 60 c6336409 = many.example. 1 1 60 c633640a = many.example. 1 1 60 c633640b = many.example. 1 1 60 c633640c = many.example. 1 1 60 c633640d = many.example. 1 1 60 c633640e = many.example. 1 1 60 c633640f = many.example. 1 1 60 c6336410 = many.example. 1 1 60 c6336411 = many.example. 1 1 60 c6336412 = many.example. 1 1 60 c6336413 = many.example. 1 1 60 c6336414 = many.example. 1 1 60 c6336415 = many.example. 1 1 60 c6336416 = many.example. 1 1 60 c6336417 = many.example. 1 1 60 c6336418 = many.example. 1 1 60 c6336419 = many.example. 1 1 60 c633641a = many.example. 1 1 60 c633641b = many.example. 1 1 60 c633641c = many.example. 1 1 60 c633641d = many.example. 1 1 60 c633641e = many.example. 1 1 60 c633641f = many.example. 1 1 60 c6336420 = many.example. 1 1 60 c6336421 = many.example. 1 1 60 c6336422 = many.example. 1 1 60 c6336423 = many.example. 1 1 60 c6336424 = many.example. 1 1 60 c6336425 = many.example. 1 1 60 c6336426 = many.example. 1 1 60 c6336427 = many.example. 1 1 60 c6336428 = many.example. 1 1 60 c6336429 = many.example. 1 1 60 c633642a = many.example. 1 1 60 c633642b = many.example. 1 1 60 c633642c = many.example. 1 1 60 c633642d = many.example. 1 1 60 c633642e = many.example. 1 1 60 c633642f = many.example. 1 1 60 c6336430 = many.example. 1 1 60 c6336431 = many.example. 1 1 60 c6336432 = many.example. 1 1 60 c6336433 = many.example. 1 1 60 c6336434 = many.example. 1 1 60 c6336435 = many.example. 1 1 60 c6336436 = many.example. 1 1 60 c6336437 = many.example. 1 1 60 c6336438 = many.example. 1 1 60 c6336439 = many.example. 1 1 60 c633643a = many.example. 1 1 60 c633643b + . 41 1232 0 ",
+        "code 0 qr aa rd ra ? records.example. 16 = records.example. 16 1 60 0568656c6c6f09796f75207468657265"
+      ],
+      "names": [
+        "https/2 GET application/dns-message id=0: A many.example. own=",
+        "https/2 GET application/dns-message id=0: A which.example.",
+        "https/2 GET application/dns-message id=0: TXT records.example."
+      ]
+    },
+    "ways/https-404": {
+      "read": [
+        "code 2 qr rd ? which.example. 1",
+        "code 2 qr rd ? many.example. 1",
+        "code 2 qr rd ? records.example. 16"
+      ]
+    },
+    "ways/https-unknown": {
+      "read": [
+        "code 2 qr rd ? which.example. 1"
+      ]
+    },
+    "ways/name_error": {
+      "read": [
+        "code 3 qr aa rd ? which.example. 1",
+        "code 3 qr aa rd ? which.example. 16"
+      ]
+    },
+    "ways/nobody": {
+      "read": [
+        "code 2 qr rd ? which.example. 1"
+      ]
+    },
+    "ways/not_implemented": {
+      "read": [
+        "code 4 qr aa rd ? which.example. 1",
+        "code 4 qr aa rd ? which.example. 16"
+      ]
+    },
+    "ways/plain": {
+      "read": [
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000205",
+        "code 0 qr aa rd ra ? many.example. 1 = many.example. 1 1 60 c6336400 = many.example. 1 1 60 c6336401 = many.example. 1 1 60 c6336402 = many.example. 1 1 60 c6336403 = many.example. 1 1 60 c6336404 = many.example. 1 1 60 c6336405 = many.example. 1 1 60 c6336406 = many.example. 1 1 60 c6336407 = many.example. 1 1 60 c6336408 = many.example. 1 1 60 c6336409 = many.example. 1 1 60 c633640a = many.example. 1 1 60 c633640b = many.example. 1 1 60 c633640c = many.example. 1 1 60 c633640d = many.example. 1 1 60 c633640e = many.example. 1 1 60 c633640f = many.example. 1 1 60 c6336410 = many.example. 1 1 60 c6336411 = many.example. 1 1 60 c6336412 = many.example. 1 1 60 c6336413 = many.example. 1 1 60 c6336414 = many.example. 1 1 60 c6336415 = many.example. 1 1 60 c6336416 = many.example. 1 1 60 c6336417 = many.example. 1 1 60 c6336418 = many.example. 1 1 60 c6336419 = many.example. 1 1 60 c633641a = many.example. 1 1 60 c633641b = many.example. 1 1 60 c633641c = many.example. 1 1 60 c633641d = many.example. 1 1 60 c633641e = many.example. 1 1 60 c633641f = many.example. 1 1 60 c6336420 = many.example. 1 1 60 c6336421 = many.example. 1 1 60 c6336422 = many.example. 1 1 60 c6336423 = many.example. 1 1 60 c6336424 = many.example. 1 1 60 c6336425 = many.example. 1 1 60 c6336426 = many.example. 1 1 60 c6336427 = many.example. 1 1 60 c6336428 = many.example. 1 1 60 c6336429 = many.example. 1 1 60 c633642a = many.example. 1 1 60 c633642b = many.example. 1 1 60 c633642c = many.example. 1 1 60 c633642d = many.example. 1 1 60 c633642e = many.example. 1 1 60 c633642f = many.example. 1 1 60 c6336430 = many.example. 1 1 60 c6336431 = many.example. 1 1 60 c6336432 = many.example. 1 1 60 c6336433 = many.example. 1 1 60 c6336434 = many.example. 1 1 60 c6336435 = many.example. 1 1 60 c6336436 = many.example. 1 1 60 c6336437 = many.example. 1 1 60 c6336438 = many.example. 1 1 60 c6336439 = many.example. 1 1 60 c633643a = many.example. 1 1 60 c633643b + . 41 1232 0 ",
+        "code 0 qr aa rd ra ? records.example. 16 = records.example. 16 1 60 0568656c6c6f09796f75207468657265"
+      ],
+      "names": [
+        "plain/1 GET application/dns-message id=0: A many.example. own=",
+        "plain/1 GET application/dns-message id=0: A which.example.",
+        "plain/1 GET application/dns-message id=0: TXT records.example."
+      ]
+    },
+    "ways/refused": {
+      "read": [
+        "code 5 qr aa rd ? which.example. 1",
+        "code 5 qr aa rd ? which.example. 16"
+      ]
+    },
+    "ways/server_failure": {
+      "read": [
+        "code 2 qr aa rd ? which.example. 1",
+        "code 2 qr aa rd ? which.example. 16"
+      ]
+    },
+    "ways/silent-and-other": {
+      "read": [
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000202"
+      ],
+      "names": [
+        "others/udp: A which.example."
+      ]
+    },
+    "ways/success": {
+      "read": [
+        "code 0 qr aa rd ? which.example. 1",
+        "code 0 qr aa rd ? which.example. 16"
+      ]
+    },
+    "ways/tcp": {
+      "read": [
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000201",
+        "code 0 qr aa rd ra ? many.example. 1 = many.example. 1 1 60 c6336400 = many.example. 1 1 60 c6336401 = many.example. 1 1 60 c6336402 = many.example. 1 1 60 c6336403 = many.example. 1 1 60 c6336404 = many.example. 1 1 60 c6336405 = many.example. 1 1 60 c6336406 = many.example. 1 1 60 c6336407 = many.example. 1 1 60 c6336408 = many.example. 1 1 60 c6336409 = many.example. 1 1 60 c633640a = many.example. 1 1 60 c633640b = many.example. 1 1 60 c633640c = many.example. 1 1 60 c633640d = many.example. 1 1 60 c633640e = many.example. 1 1 60 c633640f = many.example. 1 1 60 c6336410 = many.example. 1 1 60 c6336411 = many.example. 1 1 60 c6336412 = many.example. 1 1 60 c6336413 = many.example. 1 1 60 c6336414 = many.example. 1 1 60 c6336415 = many.example. 1 1 60 c6336416 = many.example. 1 1 60 c6336417 = many.example. 1 1 60 c6336418 = many.example. 1 1 60 c6336419 = many.example. 1 1 60 c633641a = many.example. 1 1 60 c633641b = many.example. 1 1 60 c633641c = many.example. 1 1 60 c633641d = many.example. 1 1 60 c633641e = many.example. 1 1 60 c633641f = many.example. 1 1 60 c6336420 = many.example. 1 1 60 c6336421 = many.example. 1 1 60 c6336422 = many.example. 1 1 60 c6336423 = many.example. 1 1 60 c6336424 = many.example. 1 1 60 c6336425 = many.example. 1 1 60 c6336426 = many.example. 1 1 60 c6336427 = many.example. 1 1 60 c6336428 = many.example. 1 1 60 c6336429 = many.example. 1 1 60 c633642a = many.example. 1 1 60 c633642b = many.example. 1 1 60 c633642c = many.example. 1 1 60 c633642d = many.example. 1 1 60 c633642e = many.example. 1 1 60 c633642f = many.example. 1 1 60 c6336430 = many.example. 1 1 60 c6336431 = many.example. 1 1 60 c6336432 = many.example. 1 1 60 c6336433 = many.example. 1 1 60 c6336434 = many.example. 1 1 60 c6336435 = many.example. 1 1 60 c6336436 = many.example. 1 1 60 c6336437 = many.example. 1 1 60 c6336438 = many.example. 1 1 60 c6336439 = many.example. 1 1 60 c633643a = many.example. 1 1 60 c633643b + . 41 1232 0 ",
+        "code 0 qr aa rd ra ? records.example. 16 = records.example. 16 1 60 0568656c6c6f09796f75207468657265"
+      ],
+      "names": [
+        "names/tcp: A many.example. own=",
+        "names/tcp: A which.example.",
+        "names/tcp: TXT records.example."
+      ]
+    },
+    "ways/tls": {
+      "read": [
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000203",
+        "code 0 qr aa rd ra ? many.example. 1 = many.example. 1 1 60 c6336400 = many.example. 1 1 60 c6336401 = many.example. 1 1 60 c6336402 = many.example. 1 1 60 c6336403 = many.example. 1 1 60 c6336404 = many.example. 1 1 60 c6336405 = many.example. 1 1 60 c6336406 = many.example. 1 1 60 c6336407 = many.example. 1 1 60 c6336408 = many.example. 1 1 60 c6336409 = many.example. 1 1 60 c633640a = many.example. 1 1 60 c633640b = many.example. 1 1 60 c633640c = many.example. 1 1 60 c633640d = many.example. 1 1 60 c633640e = many.example. 1 1 60 c633640f = many.example. 1 1 60 c6336410 = many.example. 1 1 60 c6336411 = many.example. 1 1 60 c6336412 = many.example. 1 1 60 c6336413 = many.example. 1 1 60 c6336414 = many.example. 1 1 60 c6336415 = many.example. 1 1 60 c6336416 = many.example. 1 1 60 c6336417 = many.example. 1 1 60 c6336418 = many.example. 1 1 60 c6336419 = many.example. 1 1 60 c633641a = many.example. 1 1 60 c633641b = many.example. 1 1 60 c633641c = many.example. 1 1 60 c633641d = many.example. 1 1 60 c633641e = many.example. 1 1 60 c633641f = many.example. 1 1 60 c6336420 = many.example. 1 1 60 c6336421 = many.example. 1 1 60 c6336422 = many.example. 1 1 60 c6336423 = many.example. 1 1 60 c6336424 = many.example. 1 1 60 c6336425 = many.example. 1 1 60 c6336426 = many.example. 1 1 60 c6336427 = many.example. 1 1 60 c6336428 = many.example. 1 1 60 c6336429 = many.example. 1 1 60 c633642a = many.example. 1 1 60 c633642b = many.example. 1 1 60 c633642c = many.example. 1 1 60 c633642d = many.example. 1 1 60 c633642e = many.example. 1 1 60 c633642f = many.example. 1 1 60 c6336430 = many.example. 1 1 60 c6336431 = many.example. 1 1 60 c6336432 = many.example. 1 1 60 c6336433 = many.example. 1 1 60 c6336434 = many.example. 1 1 60 c6336435 = many.example. 1 1 60 c6336436 = many.example. 1 1 60 c6336437 = many.example. 1 1 60 c6336438 = many.example. 1 1 60 c6336439 = many.example. 1 1 60 c633643a = many.example. 1 1 60 c633643b + . 41 1232 0 ",
+        "code 0 qr aa rd ra ? records.example. 16 = records.example. 16 1 60 0568656c6c6f09796f75207468657265"
+      ],
+      "names": [
+        "tls: A many.example. own=",
+        "tls: A which.example.",
+        "tls: TXT records.example."
+      ]
+    },
+    "ways/tls-new": {
+      "read": [
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000203",
+        "code 0 qr aa rd ra ? many.example. 1 = many.example. 1 1 60 c6336400 = many.example. 1 1 60 c6336401 = many.example. 1 1 60 c6336402 = many.example. 1 1 60 c6336403 = many.example. 1 1 60 c6336404 = many.example. 1 1 60 c6336405 = many.example. 1 1 60 c6336406 = many.example. 1 1 60 c6336407 = many.example. 1 1 60 c6336408 = many.example. 1 1 60 c6336409 = many.example. 1 1 60 c633640a = many.example. 1 1 60 c633640b = many.example. 1 1 60 c633640c = many.example. 1 1 60 c633640d = many.example. 1 1 60 c633640e = many.example. 1 1 60 c633640f = many.example. 1 1 60 c6336410 = many.example. 1 1 60 c6336411 = many.example. 1 1 60 c6336412 = many.example. 1 1 60 c6336413 = many.example. 1 1 60 c6336414 = many.example. 1 1 60 c6336415 = many.example. 1 1 60 c6336416 = many.example. 1 1 60 c6336417 = many.example. 1 1 60 c6336418 = many.example. 1 1 60 c6336419 = many.example. 1 1 60 c633641a = many.example. 1 1 60 c633641b = many.example. 1 1 60 c633641c = many.example. 1 1 60 c633641d = many.example. 1 1 60 c633641e = many.example. 1 1 60 c633641f = many.example. 1 1 60 c6336420 = many.example. 1 1 60 c6336421 = many.example. 1 1 60 c6336422 = many.example. 1 1 60 c6336423 = many.example. 1 1 60 c6336424 = many.example. 1 1 60 c6336425 = many.example. 1 1 60 c6336426 = many.example. 1 1 60 c6336427 = many.example. 1 1 60 c6336428 = many.example. 1 1 60 c6336429 = many.example. 1 1 60 c633642a = many.example. 1 1 60 c633642b = many.example. 1 1 60 c633642c = many.example. 1 1 60 c633642d = many.example. 1 1 60 c633642e = many.example. 1 1 60 c633642f = many.example. 1 1 60 c6336430 = many.example. 1 1 60 c6336431 = many.example. 1 1 60 c6336432 = many.example. 1 1 60 c6336433 = many.example. 1 1 60 c6336434 = many.example. 1 1 60 c6336435 = many.example. 1 1 60 c6336436 = many.example. 1 1 60 c6336437 = many.example. 1 1 60 c6336438 = many.example. 1 1 60 c6336439 = many.example. 1 1 60 c633643a = many.example. 1 1 60 c633643b + . 41 1232 0 ",
+        "code 0 qr aa rd ra ? records.example. 16 = records.example. 16 1 60 0568656c6c6f09796f75207468657265"
+      ],
+      "names": [
+        "tls: A many.example. own=",
+        "tls: A which.example.",
+        "tls: TXT records.example."
+      ]
+    },
+    "ways/tls-unknown": {
+      "read": [
+        "code 2 qr rd ? which.example. 1"
+      ]
+    }
+  }
+}

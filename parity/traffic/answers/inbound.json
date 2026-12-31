@@ -55,6 +55,12 @@
         "#1 DELETE / HTTP/1.1 | content-length: 3 | host: $web | user-agent: test <abc>"
       ]
     },
+    "body/early": {
+      "read": [
+        "HTTP/1.1 413 Too Much | connection: close | content-length: 0",
+        "<ends>"
+      ]
+    },
     "body/get": {
       "read": [
         "HTTP/1.1 200 OK | connection: close | content-length: 5",
@@ -180,6 +186,19 @@
         "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
       ]
     },
+    "body/twice": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: keep-alive | content-length: 0 | keep-alive: timeout=4 | proxy-connection: keep-alive",
+        "HTTP/1.1 200 OK | connection: keep-alive | content-length: 5 | keep-alive: timeout=4 | proxy-connection: keep-alive",
+        "hello",
+        "HTTP/1.1 200 OK | connection: keep-alive | content-length: 0 | keep-alive: timeout=4 | proxy-connection: keep-alive"
+      ],
+      "web": [
+        "#1 GET /empty HTTP/1.1 | host: $web | user-agent: test <>",
+        "#1 POST / HTTP/1.1 | content-length: 0 | host: $web | user-agent: test <>",
+        "#1 GET /empty HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
     "body/two-lengths": {
       "read": [
         "<ends>"
@@ -216,6 +235,12 @@
     },
     "connect/bad-host": {
       "read": [
+        "<ends>"
+      ]
+    },
+    "connect/big-port": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
         "<ends>"
       ]
     },
@@ -260,6 +285,11 @@
         "<ends>"
       ]
     },
+    "connect/odd-port": {
+      "read": [
+        "<ends>"
+      ]
+    },
     "connect/old": {
       "read": [
         "HTTP/1.0 200 Connection established",
@@ -278,12 +308,29 @@
         "<ends>"
       ]
     },
+    "connect/zero-port": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "<ends>"
+      ]
+    },
     "get-stays/_41_20b": {
       "read": [
         "HTTP/1.1 404 Not Found | connection: keep-alive | content-length: 0 | keep-alive: timeout=4 | proxy-connection: keep-alive"
       ],
       "web": [
         "#1 GET /%41%20b HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get-stays/bad-length": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: keep-alive | content-length: 0 | keep-alive: timeout=4 | proxy-connection: keep-alive",
+        "HTTP/1.1 200 OK | connection: close | content-length: 4",
+        "last<ends>"
+      ],
+      "web": [
+        "#1 GET /bad-length HTTP/1.1 | host: $web | user-agent: test <>",
+        "#2 GET /last HTTP/1.1 | host: $web | user-agent: test <>"
       ]
     },
     "get-stays/broken": {
@@ -454,6 +501,15 @@
     "get/bad-field": {
       "read": [
         "<ends>"
+      ]
+    },
+    "get/bad-length": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>"
+      ],
+      "web": [
+        "#1 GET /bad-length HTTP/1.1 | host: $web | user-agent: test <>"
       ]
     },
     "get/bad-line": {
@@ -787,6 +843,21 @@
         "#1 GET /x?a=b HTTP/1.1 | host: $web | user-agent: test <>"
       ]
     },
+    "group/disable-udp-false": {
+      "read": [
+        "\u0000\u0000\u0000\u0001$packets:re: x"
+      ]
+    },
+    "group/disable-udp-next": {
+      "read": [
+        "<waits>"
+      ]
+    },
+    "group/disable-udp-true": {
+      "read": [
+        "\u0000\u0000\u0000\u0001$packets:re: x"
+      ]
+    },
     "group/select": {
       "read": [
         "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
@@ -802,6 +873,30 @@
       "web": [
         "#1 HEAD /head HTTP/1.1 | host: $web | user-agent: test <>",
         "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "hosts/step-first": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 4",
+        "last<ends>"
+      ],
+      "web": [
+        "#1 GET /last HTTP/1.1 | host: far.example:%web | user-agent: test <>"
+      ]
+    },
+    "hosts/step-last": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 4",
+        "last<ends>"
+      ],
+      "web": [
+        "#1 GET /last HTTP/1.1 | host: far.example:%web | user-agent: test <>"
+      ]
+    },
+    "hosts/step-middle": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>"
       ]
     },
     "login/connect-empty": {
@@ -1141,6 +1236,12 @@
         "<ends>"
       ]
     },
+    "socks4/long-name": {
+      "read": [
+        "\u0000Z$echo::\u0000\u0000\u0000\u0001",
+        "<ends>"
+      ]
+    },
     "socks4/name": {
       "read": [
         "\u0000Z$echo::\u0000\u0000\u0000\u0001",
@@ -1150,6 +1251,16 @@
     "socks4/refused": {
       "read": [
         "\u0000Z\u0000P\u0000\u0000\u0000\u0001",
+        "<ends>"
+      ]
+    },
+    "socks4/too-long-name": {
+      "read": [
+        "<ends>"
+      ]
+    },
+    "socks4/too-long-user": {
+      "read": [
         "<ends>"
       ]
     },

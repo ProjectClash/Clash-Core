@@ -3802,6 +3802,306 @@
      "rest"
     ]
    ]
+  },
+  "hosts/step-first": {
+   "profile": "mixed-port: $MIXED\nhosts: {far.example: middle.example, middle.example: web.example, web.example: 127.0.0.1}\nrules: [\"DOMAIN,far.example,REJECT\",\"MATCH,DIRECT\"]\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://far.example:%web/last HTTP/1.1\r\nHost: far.example:%web\r\nUser-Agent: test\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "hosts/step-middle": {
+   "profile": "mixed-port: $MIXED\nhosts: {far.example: middle.example, middle.example: web.example, web.example: 127.0.0.1}\nrules: [\"DOMAIN,middle.example,REJECT\",\"MATCH,DIRECT\"]\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://far.example:%web/last HTTP/1.1\r\nHost: far.example:%web\r\nUser-Agent: test\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "hosts/step-last": {
+   "profile": "mixed-port: $MIXED\nhosts: {far.example: middle.example, middle.example: web.example, web.example: 127.0.0.1}\nrules: [\"DOMAIN,web.example,REJECT\",\"MATCH,DIRECT\"]\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://far.example:%web/last HTTP/1.1\r\nHost: far.example:%web\r\nUser-Agent: test\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "connect/big-port": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "CONNECT 127.0.0.1:70000 HTTP/1.1\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "connect/odd-port": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "CONNECT 127.0.0.1:x HTTP/1.1\r\n\r\n"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "connect/zero-port": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "CONNECT 127.0.0.1:0 HTTP/1.1\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "socks4/long-name": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "\u0004\u0001$echo::\u0000\u0000\u0000\u0001me\u0000aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0000"
+    ],
+    [
+     "read",
+     "8"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "socks4/too-long-name": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "\u0004\u0001$echo::\u0000\u0000\u0000\u0001me\u0000aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0000"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "socks4/too-long-user": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "\u0004\u0001$echo::\u007f\u0000\u0000\u0001aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0000"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "get/bad-length": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://$web/bad-length HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "get-stays/bad-length": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://$web/bad-length HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\nProxy-Connection: keep-alive\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "send",
+     "GET http://$web/last HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "body/early": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "POST http://$web/eager HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\nContent-Length: 6\r\n\r\nabc"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "body/twice": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://$web/empty HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\nProxy-Connection: keep-alive\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "send",
+     "POST http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\nProxy-Connection: keep-alive\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "read",
+     "5"
+    ],
+    [
+     "send",
+     "GET http://$web/empty HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\nProxy-Connection: keep-alive\r\n\r\n"
+    ],
+    [
+     "head"
+    ]
+   ]
+  },
+  "group/disable-udp-true": {
+   "profile": "mixed-port: $MIXED\nproxy-groups: [{name: a, type: select, disable-udp: true, proxies: [DIRECT]}, {name: b, type: select, proxies: [a]}]\nrules: [\"MATCH,b\"]\n",
+   "script": [
+    [
+     "packet",
+     "$MIXED",
+     "\u0000\u0000\u0000\u0001$packets:x"
+    ],
+    [
+     "answer"
+    ]
+   ]
+  },
+  "group/disable-udp-false": {
+   "profile": "mixed-port: $MIXED\nproxy-groups: [{name: a, type: select, disable-udp: false, proxies: [DIRECT]}, {name: b, type: select, proxies: [a]}]\nrules: [\"MATCH,b\"]\n",
+   "script": [
+    [
+     "packet",
+     "$MIXED",
+     "\u0000\u0000\u0000\u0001$packets:x"
+    ],
+    [
+     "answer"
+    ]
+   ]
+  },
+  "group/disable-udp-next": {
+   "profile": "mixed-port: $MIXED\nproxy-groups: [{name: a, type: select, disable-udp: true, proxies: [DIRECT]}, {name: b, type: select, proxies: [a]}]\nrules: [\"NETWORK,udp,a\",\"MATCH,REJECT\"]\n",
+   "script": [
+    [
+     "packet",
+     "$MIXED",
+     "\u0000\u0000\u0000\u0001$packets:x"
+    ],
+    [
+     "answer"
+    ]
+   ]
   }
  }
 }

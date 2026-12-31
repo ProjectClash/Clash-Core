@@ -5,13 +5,14 @@ use std::net::{IpAddr, SocketAddr};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use tokio::net::UdpSocket;
 use tokio::sync::mpsc;
+use tokio::task::JoinSet;
 use tokio::time::{Instant, sleep_until, timeout};
 
-use crate::config::{Outbound, ProxyKind};
-use crate::outbound::resolve;
-use crate::tunnel::{DIAL_TIMEOUT, Session, Tunnel, any_of_kind, chain};
+use crate::config::{IpVersion, Outbound, ProxyKind};
+use crate::dns::Whose;
+use crate::outbound;
+use crate::tunnel::{DIAL_TIMEOUT, Hub, Session, Tunnel, chain};
 
 /// How long nothing may happen before a way out is given up.
 const IDLE: Duration = Duration::from_secs(60);
@@ -26,7 +27,7 @@ struct Packet {
 /// The clients that sent packets lately.
 #[derive(Clone)]
 pub struct Table {
-    tunnel: Arc<Tunnel>,
+    hub: Arc<Hub>,
     clients: Arc<Mutex<HashMap<SocketAddr, mpsc::Sender<Packet>>>>,
 }
 
@@ -56,17 +57,18 @@ impl Drop for Entry {
 }
 
 impl Table {
-    pub fn new(tunnel: Arc<Tunnel>) -> Self {
+    pub fn new(hub: Arc<Hub>) -> Self {
         Self {
-            tunnel,
+            hub,
             clients: Arc::default(),
         }
     }
 
-    /// Sends a packet on. `back` gets the answers, with where they come from. Never waits: a packet that has no room is
+    /// Sends a packet on, by one of `tasks` if it is the first of its client. `back` gets the answers, with where they come from. Never waits: a packet that has no room is
     /// lost.
     pub fn send(
         &self,
+        tasks: &mut JoinSet<()>,
         session: Session,
         payload: Vec<u8>,
         back: impl Fn(&[u8], SocketAddr) + Send + Sync + 'static,
@@ -94,28 +96,57 @@ impl Table {
         let _ = sender.try_send(packet);
         clients.insert(from, sender);
         drop(clients);
-        tokio::spawn(async move {
-            serve(&entry.table.tunnel, packets, back).await;
+        tasks.spawn(async move {
+            serve(&entry.table.hub.now(), packets, back).await;
             drop(entry);
         });
     }
 }
 
+/// Finds where a packet goes. What was found once is `known` for as long as the way out lasts.
+async fn find(
+    tunnel: &Arc<Tunnel>,
+    known: &mut HashMap<String, IpAddr>,
+    is_direct: bool,
+    session: &Session,
+) -> Result<Option<IpAddr>, String> {
+    let connection = &session.connection;
+    let has_own = is_direct && tunnel.names.has_own_for_direct();
+    if connection.host.is_empty() || connection.dst_ip.is_some() && !has_own {
+        return Ok(connection.dst_ip);
+    }
+    if let Some(ip) = known.get(&connection.host) {
+        return Ok(Some(*ip));
+    }
+    let whose = if is_direct { Whose::Direct } else { Whose::Any };
+    let found = tunnel
+        .names
+        .find_one(tunnel, whose, &connection.host, IpVersion::Dual);
+    let found = timeout(DIAL_TIMEOUT, found).await;
+    let found = found.map_err(|_| "context deadline exceeded".to_owned())?;
+    let ip = found.map_err(|why| format!("can't resolve ip: {}", why.why))?;
+    known.insert(connection.host.clone(), ip);
+    Ok(Some(ip))
+}
+
 async fn serve(
-    tunnel: &Tunnel,
-    mut packets: mpsc::Receiver<Packet>,
+    tunnel: &Arc<Tunnel>,
+    mut waiting: mpsc::Receiver<Packet>,
     back: impl Fn(&[u8], SocketAddr),
 ) {
-    let Some(first) = packets.recv().await else {
+    let Some(first) = waiting.recv().await else {
         return;
     };
-    let config = tunnel.config();
     let mut session = first.session.clone();
-    tunnel.prepare(&config, &mut session);
-    if session.connection.host.is_empty() && session.connection.dst_ip.is_none() {
-        return;
+    if let Err(why) = tunnel.prepare(&mut session) {
+        return tunnel
+            .log
+            .debug(|| format!("[Metadata PreHandle] error: {why}"));
     }
-    let route = match tunnel.route(&config, &mut session).await {
+    if session.connection.host.is_empty() && session.connection.dst_ip.is_none() {
+        return tunnel.log.warn(|| "[Metadata] not valid".to_owned());
+    }
+    let route = match tunnel.route(&mut session).await {
         Ok(route) => route,
         Err(why) => {
             return tunnel
@@ -123,46 +154,29 @@ async fn serve(
                 .warn(|| format!("[UDP] Parse metadata failed: {why}"));
         }
     };
-    let chain = chain(&config, &route.outbound);
-    let last = chain
+    let config = tunnel.config();
+    let chain = chain(config, &route.outbound);
+    let Some(last) = chain
         .first()
-        .and_then(|name| config.outbounds.by_name.get(name));
-    let is_direct = |outbound: &Outbound| match outbound {
+        .and_then(|name| config.outbounds.by_name.get(name))
+    else {
+        return;
+    };
+    let is_direct = match last {
         Outbound::Proxy(proxy) => matches!(proxy.kind, ProxyKind::Direct | ProxyKind::Compatible),
         Outbound::Group(_) => false,
     };
-    if !last.is_some_and(is_direct) {
-        // It is refused. The next packet asks again.
-        return tunnel.tell(&session, &route, &chain);
-    }
-    // Which address stands for which name, for as long as this way out lasts.
-    let mut known: HashMap<String, IpAddr> = HashMap::new();
-    let find = async |known: &mut HashMap<String, IpAddr>, session: &Session| {
-        let connection = &session.connection;
-        if connection.host.is_empty() {
-            return Ok(connection.dst_ip);
-        }
-        if let Some(ip) = known.get(&connection.host) {
-            return Ok(Some(*ip));
-        }
-        let found = timeout(DIAL_TIMEOUT, resolve(&config, &connection.host)).await;
-        let found = found.map_err(|_| "context deadline exceeded".to_owned())?;
-        let ip = found.map_err(|why| why.why)?.first().copied();
-        known.extend(ip.map(|ip| (connection.host.clone(), ip)));
-        Ok::<_, String>(ip)
-    };
-    let ip = match find(&mut known, &session).await {
+    // Which address stands for which name.
+    let mut known = HashMap::new();
+    let ip = match find(tunnel, &mut known, is_direct, &session).await {
         Ok(Some(ip)) => ip,
         Ok(None) => return,
-        Err(why) => {
-            let (name, to) = (&route.outbound, session.target());
-            return tunnel
-                .log
-                .warn(|| format!("[UDP] dial {name} --> {to} error: can't resolve ip: {why}"));
-        }
+        Err(why) => return tunnel.tell_failure(&session, &route, &why.into()),
     };
-    let Ok(socket) = UdpSocket::bind(any_of_kind(ip)).await else {
-        return;
+    let opened = timeout(DIAL_TIMEOUT, outbound::packets(tunnel, last, &session, ip)).await;
+    let packets = match opened.unwrap_or_else(|_| Err("context deadline exceeded".into())) {
+        Ok(packets) => packets,
+        Err(why) => return tunnel.tell_failure(&session, &route, &why),
     };
     tunnel.tell(&session, &route, &chain);
     let guard = tunnel.add(session, &route, chain);
@@ -175,13 +189,13 @@ async fn serve(
             mut session,
             payload,
         }) = next.take()
+            && tunnel.prepare(&mut session).is_ok()
         {
-            tunnel.prepare(&config, &mut session);
-            match find(&mut known, &session).await {
+            match find(tunnel, &mut known, is_direct, &session).await {
                 Ok(Some(ip)) => {
                     let to = SocketAddr::new(ip, session.connection.dst_port);
-                    if let Ok(count) = socket.send_to(&payload, to).await {
-                        guard.count_up(count);
+                    if packets.send(&payload, to).await.is_ok() {
+                        guard.count_up(payload.len());
                         end = Instant::now() + IDLE;
                     }
                 }
@@ -190,16 +204,16 @@ async fn serve(
             }
         }
         tokio::select! {
-            packet = packets.recv() => match packet {
+            packet = waiting.recv() => match packet {
                 Some(packet) => next = Some(packet),
                 None => return,
             },
-            received = socket.recv_from(&mut buffer) => {
+            received = packets.receive(&mut buffer) => {
                 // An error here is about a packet sent before, which nobody took.
                 if let Ok((count, from)) = received {
                     guard.count_down(count);
                     end = Instant::now() + IDLE;
-                    back(&buffer[..count], SocketAddr::new(from.ip().to_canonical(), from.port()));
+                    back(&buffer[..count], from);
                 }
             }
             () = sleep_until(end) => return,

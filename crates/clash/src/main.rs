@@ -12,8 +12,8 @@ use std::{env, fs, io};
 use clash_core::age::Keys;
 use clash_core::config::raw::{LogLevel, Profile};
 use clash_core::config::{Config, Surroundings};
-use clash_core::geo::{FetchError, Geo, Host, Request};
-use clash_core::{Core, Error, log};
+use clash_core::geo::Geo;
+use clash_core::{Core, DirectWeb, Error, log};
 
 use flags::{Flags, Stop};
 
@@ -65,6 +65,7 @@ fn run(flags: &Flags) -> Result<(), (LogLevel, String)> {
         "" => Keys::default(),
         keys => Keys::read(keys).map_err(|why| fatal("Parse age-secret-key error")(&why))?,
     };
+    let mut place = None;
     let (text, shown) = match (flags.value("config"), flags.value("f")) {
         ("", "-") => {
             let mut text = Vec::new();
@@ -80,6 +81,7 @@ fn run(flags: &Flags) -> Result<(), (LogLevel, String)> {
             first_start(&home, &file)
                 .map_err(|why| fatal("Initial configuration directory error")(&why))?;
             let text = fs::read(&file).map_err(|why| fatal("Parse config error")(&why))?;
+            place = Some(file.clone());
             (text, file)
         }
         (text, _) => {
@@ -88,7 +90,11 @@ fn run(flags: &Flags) -> Result<(), (LogLevel, String)> {
             (text, home.join("config.yaml"))
         }
     };
-    let config = read(&text, home, keys);
+    let read_again = |file: &Path| {
+        let text = fs::read(file).map_err(|why| why.to_string())?;
+        read(&text, home.clone(), keys.clone()).map_err(|why| why.to_string())
+    };
+    let config = read(&text, home.clone(), keys.clone());
     if flags.has("t") {
         let shown = shown.display();
         return match config {
@@ -108,17 +114,19 @@ fn run(flags: &Flags) -> Result<(), (LogLevel, String)> {
         .enable_all()
         .build()
         .map_err(|why| fatal("Start error")(&why))?;
-    runtime.block_on(serve(config));
-    Ok(())
+    runtime.block_on(serve(config, || place.as_deref().map(read_again)))
 }
 
-/// Runs a core until the system asks it to stop.
-async fn serve(config: Config) {
+/// Runs a core until the system asks it to stop. `again` reads the profile once more, if it is in a file.
+async fn serve(
+    config: Config,
+    again: impl Fn() -> Option<Result<Config, String>>,
+) -> Result<(), (LogLevel, String)> {
     for why in &config.warnings {
         say(LogLevel::Warning, why);
     }
-    let mut core = Core::new(config);
-    let tunnel = Arc::clone(&core.tunnel);
+    let core = Core::new(config).map_err(|why| (LogLevel::Error, why.to_string()))?;
+    let tunnel = core.hub.now();
     let mut lines = tunnel.log.listen();
     let writer = tokio::spawn(async move {
         use tokio::sync::broadcast::error::RecvError;
@@ -133,33 +141,78 @@ async fn serve(config: Config) {
             }
         }
     });
+    let mut signals = Signals::new();
     core.open().await;
-    asked_to_stop().await;
-    drop(core);
+    while signals.next().await == Asked::ToReadAgain {
+        // It may have to fetch a file, for which this thread cannot wait.
+        let changed = match tokio::task::block_in_place(&again) {
+            None => continue,
+            Some(Ok(config)) => core.change(config).await.map_err(|why| why.to_string()),
+            Some(Err(why)) => Err(why),
+        };
+        match changed {
+            Ok(()) => say(LogLevel::Info, "The profile was read again"),
+            Err(why) => say(LogLevel::Error, &format!("Parse config error: {why}")),
+        }
+    }
+    core.close().await;
     writer.abort();
+    Ok(())
 }
 
+/// What the system asks for.
+#[derive(PartialEq, Eq)]
+#[cfg_attr(not(unix), allow(dead_code, reason = "nobody can ask for it"))]
+enum Asked {
+    ToStop,
+    ToReadAgain,
+}
+
+/// Without them the system ends the program by itself, which is as good.
 #[cfg(unix)]
-async fn asked_to_stop() {
-    use tokio::signal::unix::{SignalKind, signal};
-    // Without a handler the system ends the program by itself, which is as good.
-    if let (Ok(mut one), Ok(mut other)) = (
-        signal(SignalKind::terminate()),
-        signal(SignalKind::interrupt()),
-    ) {
+struct Signals(Option<[tokio::signal::unix::Signal; 3]>);
+
+#[cfg(unix)]
+impl Signals {
+    fn new() -> Self {
+        use tokio::signal::unix::{SignalKind, signal};
+        let kinds = [
+            SignalKind::terminate(),
+            SignalKind::interrupt(),
+            SignalKind::hangup(),
+        ];
+        let [Ok(end), Ok(stop), Ok(again)] = kinds.map(signal) else {
+            return Self(None);
+        };
+        Self(Some([end, stop, again]))
+    }
+
+    async fn next(&mut self) -> Asked {
+        let Some([end, stop, again]) = &mut self.0 else {
+            return std::future::pending().await;
+        };
         tokio::select! {
-            _ = one.recv() => {}
-            _ = other.recv() => {}
+            _ = end.recv() => Asked::ToStop,
+            _ = stop.recv() => Asked::ToStop,
+            _ = again.recv() => Asked::ToReadAgain,
         }
-    } else {
-        std::future::pending::<()>().await;
     }
 }
 
 #[cfg(not(unix))]
-async fn asked_to_stop() {
-    if tokio::signal::ctrl_c().await.is_err() {
-        std::future::pending::<()>().await;
+struct Signals;
+
+#[cfg(not(unix))]
+impl Signals {
+    fn new() -> Self {
+        Self
+    }
+
+    async fn next(&mut self) -> Asked {
+        if tokio::signal::ctrl_c().await.is_err() {
+            std::future::pending::<()>().await;
+        }
+        Asked::ToStop
     }
 }
 
@@ -173,7 +226,7 @@ fn read(text: &[u8], home: PathBuf, keys: Keys) -> Result<Config, Error> {
         safe_paths.push(PathBuf::from("/"));
     }
     let surroundings = Surroundings {
-        geo: Geo::in_folder(home.clone(), Arc::new(Web)),
+        geo: Geo::in_folder(home.clone(), Arc::new(DirectWeb)),
         home,
         safe_paths,
         keys,
@@ -182,17 +235,6 @@ fn read(text: &[u8], home: PathBuf, keys: Keys) -> Result<Config, Error> {
             .map(|all| all.iter().map(if_addrs::Interface::ip).collect()),
     };
     Config::new(profile, &surroundings)
-}
-
-/// The way to files on the web.
-struct Web;
-
-impl Host for Web {
-    fn fetch(&self, _: &Request, _: &mut dyn Write) -> Result<(), FetchError> {
-        Err(FetchError::NoAnswer(
-            "downloads are not supported yet".to_owned(),
-        ))
-    }
 }
 
 /// Where the core keeps its files if nobody says otherwise.

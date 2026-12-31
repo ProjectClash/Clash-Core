@@ -1,9 +1,12 @@
 //! HTTP: `CONNECT`, and requests for whole addresses.
 
 use std::io;
+use std::pin::pin;
+use std::time::Duration;
 
-use tokio::io::{AsyncWriteExt, copy_bidirectional};
+use tokio::io::{AsyncRead, AsyncWriteExt, copy_bidirectional};
 use tokio::net::TcpStream;
+use tokio::time::timeout;
 
 use super::{Client, relay};
 use crate::base64::{Letters, decode};
@@ -15,16 +18,28 @@ use crate::tunnel::Guard;
 use crate::url::Url;
 
 /// A connection to a server that may take more requests.
-struct Server<'a> {
+struct Server {
     address: (String, u16),
     user: String,
     stream: Peekable<BoxStream>,
-    guard: Guard<'a>,
+    guard: Guard,
+}
+
+impl Server {
+    /// Whether the server still waits for a request, as far as is known without asking it.
+    async fn is_open(&mut self) -> bool {
+        tokio::select! {
+            biased;
+            // It ended the connection, or says what nobody asked for.
+            _ = self.stream.more() => false,
+            () = std::future::ready(()) => true,
+        }
+    }
 }
 
 pub async fn serve(client: &Client, mut stream: Peekable<TcpStream>) -> io::Result<()> {
     let mut is_trusted = client.users.is_empty();
-    let mut server: Option<Server<'_>> = None;
+    let mut server: Option<Server> = None;
     loop {
         let Some(mut request) = Head::read(&mut stream).await? else {
             return Ok(());
@@ -54,11 +69,16 @@ pub async fn serve(client: &Client, mut stream: Peekable<TcpStream>) -> io::Resu
 
         if method == "CONNECT" {
             let url = Url::of_request(&format!("http://{address}")).map_err(io::Error::other)?;
-            let port = url.port().parse().unwrap_or(80);
+            let port = match url.port() {
+                "" => Ok(80),
+                port => port.parse::<u16>(),
+            };
             stream
                 .write_all(format!("{version} 200 Connection established\r\n\r\n").as_bytes())
                 .await?;
-            let session = client.session(Inbound::Https, url.name(), port, &user);
+            let Ok(port) = port else { return Ok(()) };
+            let name = url.name().trim_end_matches('.');
+            let session = client.session(Inbound::Https, name, port, &user);
             relay(client, session, stream).await;
             return Ok(());
         }
@@ -104,45 +124,47 @@ pub async fn serve(client: &Client, mut stream: Peekable<TcpStream>) -> io::Resu
         }
         request.line = [method.clone(), url.path_and_query(), "HTTP/1.1".to_owned()];
 
-        let kept = server
+        let mut kept = server
             .take()
             .filter(|server| server.address == target && server.user == user);
-        let sent = match kept {
-            // The server may have closed it in the meantime. Only a request without a body can be sent again.
-            Some(mut kept) if body == Body::None => {
-                match ask(&mut stream, &mut kept, &request, body).await {
-                    Ok(head) => Some((kept, head)),
+        if let Some(server) = &mut kept
+            && !server.is_open().await
+        {
+            kept = None;
+        }
+        // The server may close it at this very moment. Only what changes nothing can be sent again.
+        let is_repeatable = body == Body::None && REPEATABLE.contains(&&*method);
+        let (mut sent, mut is_new) = (None, kept.is_none());
+        if let Some(mut kept) = kept {
+            match ask(&mut stream, &mut kept, &request, body).await {
+                Ok(answered) => sent = Some((kept, answered)),
+                Err(Broken::Client(why)) => return Err(why),
+                Err(Broken::Server) => is_new = is_repeatable,
+            }
+        }
+        // A field with an odd name could be read in two ways. `https:` is not spoken yet.
+        if is_new && url.scheme == "http" && request.has_plain_names() {
+            let session = client.session(Inbound::Http, &target.0, target.1, &user);
+            if let Some((guard, opened)) = client.tunnel.open(session).await {
+                let mut opened = Server {
+                    address: target,
+                    user,
+                    stream: Peekable::new(opened),
+                    guard,
+                };
+                match ask(&mut stream, &mut opened, &request, body).await {
+                    Ok(answered) => sent = Some((opened, answered)),
                     Err(Broken::Client(why)) => return Err(why),
-                    Err(Broken::Server) => None,
+                    Err(Broken::Server) => {}
                 }
             }
-            _ => None,
-        };
-        let sent = match sent {
-            Some(sent) => Some(sent),
-            // A field with an odd name could be read in two ways. `https:` is not spoken yet.
-            None if url.scheme == "http" && request.has_plain_names() => {
-                let session = client.session(Inbound::Http, &target.0, target.1, &user);
-                match client.tunnel.open(session).await {
-                    None => None,
-                    Some((guard, opened)) => {
-                        let mut opened = Server {
-                            address: target,
-                            user,
-                            stream: Peekable::new(opened),
-                            guard,
-                        };
-                        match ask(&mut stream, &mut opened, &request, body).await {
-                            Ok(head) => Some((opened, head)),
-                            Err(Broken::Client(why)) => return Err(why),
-                            Err(Broken::Server) => None,
-                        }
-                    }
-                }
-            }
-            None => None,
-        };
-        let Some((mut opened, mut head)) = sent else {
+        }
+        // An answer without a clear end is none.
+        let sent = sent.and_then(|(opened, (head, is_all))| {
+            let body = head.answer_body(&method).ok()?;
+            Some((opened, head, body, is_all))
+        });
+        let Some((mut opened, mut head, answer_body, is_all)) = sent else {
             if is_upgrade {
                 return Ok(());
             }
@@ -157,11 +179,12 @@ pub async fn serve(client: &Client, mut stream: Peekable<TcpStream>) -> io::Resu
             return upgrade(stream, opened, head).await;
         }
 
-        let body = head.answer_body(&method)?;
+        let body = answer_body;
         let server_closes = head.closes(&head.line[0]) || body == Body::UntilClose;
         head.remove_hop_fields();
         let has_length = matches!(body, Body::Length(length) if length > 0);
-        let is_end = !(stays && has_length) && (server_closes || !stays);
+        // What the server did not wait for is in the way of the next request.
+        let is_end = !is_all || !(stays && has_length) && (server_closes || !stays);
         if body == Body::Chunked {
             head.set("Transfer-Encoding", "chunked");
         }
@@ -172,11 +195,16 @@ pub async fn serve(client: &Client, mut stream: Peekable<TcpStream>) -> io::Resu
             head.set("Connection", "keep-alive");
             head.set("Keep-Alive", "timeout=4");
         }
-        stream.write_all(&head.write()).await?;
+        let (mut reader, mut writer) = stream.split();
+        writer.write_all(&head.write()).await?;
         tokio::select! {
-            copied = copy_body(&mut opened.stream, &mut stream, body) => copied?,
+            copied = copy_body(&mut opened.stream, &mut writer, body) => copied?,
+            () = gone(&mut reader), if is_all => return Ok(()),
             () = opened.guard.open.closed() => return Ok(()),
         }
+        let ahead = reader.take_held(usize::MAX);
+        drop((reader, writer));
+        stream.rejoin(ahead);
         if is_end {
             return Ok(());
         }
@@ -191,55 +219,99 @@ enum Broken {
     Server,
 }
 
-/// Sends a request and waits for the head of the answer, unless the client leaves.
-async fn ask(
-    client: &mut Peekable<TcpStream>,
-    server: &mut Server<'_>,
-    request: &Head,
-    body: Body,
-) -> Result<Head, Broken> {
-    let server = &mut server.stream;
-    server
-        .write_all(&request.write())
-        .await
-        .map_err(|_| Broken::Server)?;
-    if request.lists("Expect", "100-continue") {
-        // The server decides whether it wants the body.
+/// Requests that change nothing, so that they do no harm if they come twice.
+const REPEATABLE: [&str; 4] = ["GET", "HEAD", "OPTIONS", "TRACE"];
+/// How long a server may take to say that it wants the body.
+const WANTS_BODY: Duration = Duration::from_secs(1);
+/// How much a client may send ahead before it is not listened to.
+const AHEAD: usize = 1 << 16;
+
+/// Waits until a client leaves. Holds what it sends ahead.
+async fn gone<S: AsyncRead + Unpin>(client: &mut Peekable<S>) {
+    while matches!(client.more().await, Ok(count) if count > 0) {
+        if client.held().len() > AHEAD {
+            return std::future::pending().await;
+        }
+    }
+}
+
+/// Reads the head of an answer. Those that only say that it takes a while are left out.
+async fn last_answer<S: AsyncRead + Unpin>(server: &mut Peekable<S>) -> Result<Head, Broken> {
+    loop {
         let head = Head::read_answer(server)
             .await
             .map_err(|_| Broken::Server)?;
-        if head.line[1] != "100" {
-            return Ok(head);
-        }
-        client
-            .write_all(&head.write())
-            .await
-            .map_err(Broken::Client)?;
-    }
-    // An error may be on either side. If it is the server's, there may be an answer all the same.
-    let _ = copy_body(client, server, body).await;
-    loop {
-        let head = tokio::select! {
-            head = Head::read_answer(server) => head,
-            left = client.more() => match left {
-                Ok(0) => return Err(Broken::Client(io::ErrorKind::UnexpectedEof.into())),
-                Err(why) => return Err(Broken::Client(why)),
-                // It is ahead with its next request.
-                Ok(_) => Head::read_answer(server).await,
-            },
-        };
-        let head = head.map_err(|_| Broken::Server)?;
-        // These only say that the answer takes a while.
         if !head.line[1].starts_with('1') || head.line[1] == "101" {
             return Ok(head);
         }
     }
 }
 
+/// Sends a request and waits for the head of the answer, unless the client leaves. Tells whether all of the body was
+/// sent: a server may answer before that.
+async fn ask(
+    client: &mut Peekable<TcpStream>,
+    server: &mut Server,
+    request: &Head,
+    body: Body,
+) -> Result<(Head, bool), Broken> {
+    let server = &mut server.stream;
+    let sent = async {
+        server.write_all(&request.write()).await?;
+        server.flush().await
+    };
+    sent.await.map_err(|_: io::Error| Broken::Server)?;
+    if request.lists("Expect", "100-continue") && body != Body::None {
+        // The server decides whether it wants the body. One that says nothing may not know of this.
+        if let Ok(head) = timeout(WANTS_BODY, Head::read_answer(server)).await {
+            let head = head.map_err(|_| Broken::Server)?;
+            if !head.line[1].starts_with('1') {
+                return Ok((head, false));
+            }
+        }
+        client
+            .write_all(b"HTTP/1.1 100 Continue\r\n\r\n")
+            .await
+            .map_err(Broken::Client)?;
+    }
+    if body != Body::None {
+        let (mut reader, mut writer) = server.split();
+        let answered = {
+            let mut sent = pin!(copy_body(client, &mut writer, body));
+            tokio::select! {
+                biased;
+                sent = &mut sent => Err(sent.is_ok()),
+                head = last_answer(&mut reader) => Ok(head?),
+            }
+        };
+        let is_all = match answered {
+            Ok(head) => {
+                let held = reader.take_held(usize::MAX);
+                drop((reader, writer));
+                server.rejoin(held);
+                return Ok((head, false));
+            }
+            Err(is_all) => is_all && writer.flush().await.is_ok(),
+        };
+        let held = reader.take_held(usize::MAX);
+        drop((reader, writer));
+        server.rejoin(held);
+        if !is_all {
+            // An error may be on either side. If it is the server's, there may be an answer all the same.
+            return Ok((last_answer(server).await?, false));
+        }
+    }
+    let head = tokio::select! {
+        head = last_answer(server) => head?,
+        () = gone(client) => return Err(Broken::Client(io::ErrorKind::UnexpectedEof.into())),
+    };
+    Ok((head, true))
+}
+
 /// Passes on the answer to an upgrade, and after that whatever both sides say.
 async fn upgrade(
     mut client: Peekable<TcpStream>,
-    mut server: Server<'_>,
+    mut server: Server,
     mut head: Head,
 ) -> io::Result<()> {
     head.remove_proxy_fields();

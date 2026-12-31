@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::task::{Context, Poll, ready};
 
-use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, ReadBuf};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, ReadBuf, ReadHalf, WriteHalf};
 
 /// Anything that bytes can be read from and written to.
 pub trait Stream: AsyncRead + AsyncWrite + Send + Unpin {}
@@ -41,7 +41,7 @@ impl<S: AsyncRead + Unpin> Peekable<S> {
 
     /// Takes bytes that are held.
     pub fn take_held(&mut self, count: usize) -> Vec<u8> {
-        let end = (self.taken + count).min(self.held.len());
+        let end = self.taken.saturating_add(count).min(self.held.len());
         let bytes = self.held[self.taken..end].to_vec();
         self.taken = end;
         if self.taken == self.held.len() {
@@ -67,6 +67,27 @@ impl<S: AsyncRead + Unpin> Peekable<S> {
         let mut bytes = [0; N];
         self.read_exact(&mut bytes).await?;
         Ok(bytes)
+    }
+}
+
+impl<S: AsyncRead + AsyncWrite + Unpin> Peekable<S> {
+    /// Parts it into two ends that can be used at the same time. [`rejoin`](Self::rejoin) has to get back what the one
+    /// for reading holds in the end.
+    pub fn split(&mut self) -> (Peekable<ReadHalf<&mut S>>, WriteHalf<&mut S>) {
+        let held = self.take_held(usize::MAX);
+        let (reader, writer) = tokio::io::split(&mut self.inner);
+        let reader = Peekable {
+            inner: reader,
+            held,
+            taken: 0,
+        };
+        (reader, writer)
+    }
+
+    /// Takes back what the end for reading held.
+    pub fn rejoin(&mut self, held: Vec<u8>) {
+        self.held = held;
+        self.taken = 0;
     }
 }
 

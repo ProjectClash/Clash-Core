@@ -19,7 +19,7 @@ use tokio::time::timeout;
 
 mod common;
 
-use common::read;
+use common::{names, read};
 
 const PATIENCE: Duration = Duration::from_secs(7);
 
@@ -44,6 +44,8 @@ struct Answer {
     read: Vec<String>,
     #[serde(default)]
     web: Vec<String>,
+    #[serde(default)]
+    names: Vec<String>,
 }
 
 fn to_bytes(text: &str) -> Vec<u8> {
@@ -61,6 +63,8 @@ fn from_bytes(bytes: &[u8]) -> String {
 struct World {
     names: Vec<(String, String)>,
     asked: Mutex<Vec<String>>,
+    /// What the servers of DNS were asked.
+    looked: names::Notes,
     count: Mutex<usize>,
 }
 
@@ -188,6 +192,13 @@ async fn web(world: Arc<World>, stream: TcpStream) -> io::Result<()> {
             fields: Vec::new(),
         };
         read_head(&mut reader, &mut head).await?;
+        if head.line.contains("/eager ") {
+            // It has enough of it before the body is there.
+            let answer = b"HTTP/1.1 413 Too Much\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+            writer.write_all(answer).await?;
+            tokio::time::sleep(Duration::from_millis(200)).await;
+            return Ok(());
+        }
         let mut body = String::new();
         if let Ok(length) = head.get("content-length").parse() {
             let mut bytes = vec![0; length];
@@ -241,6 +252,7 @@ async fn web(world: Arc<World>, stream: TcpStream) -> io::Result<()> {
             ),
             "old" => ("HTTP/1.0 200 OK\r\nContent-Length: 3\r\n\r\nold", true),
             "short" => ("HTTP/1.1 200 OK\r\nContent-Length: 50\r\n\r\nnot all", true),
+            "bad-length" => ("HTTP/1.1 200 OK\r\nContent-Length: x\r\n\r\n", false),
             "hangup" => return Ok(()),
             _ => ("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n", false),
         };
@@ -278,7 +290,10 @@ async fn build() -> io::Result<Arc<World>> {
     world.name("echo", echo.local_addr()?.port());
     world.name("web", web_server.local_addr()?.port());
     world.name("packets", packets.local_addr()?.port());
-    for name in ["nobody", "MIXED", "HTTP", "SOCKS", "OTHER"] {
+    for (name, port) in names::serve(&world.looked).await? {
+        world.name(name, port);
+    }
+    for name in ["nobody", "MIXED", "HTTP", "SOCKS", "OTHER", "DNS"] {
         world.name(name, free_port());
     }
     let world = Arc::new(world);
@@ -374,6 +389,28 @@ async fn play(world: &World, script: &[Vec<String>]) -> io::Result<Vec<String>> 
                 let result = result.map(|_| Err(io::ErrorKind::UnexpectedEof.into()));
                 read.push(world.hide(&ended(from_bytes(&bytes), result)));
             }
+            "ask" => {
+                let socket = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).await?;
+                let to = SocketAddr::from((Ipv4Addr::LOCALHOST, port(&argument)?));
+                socket.send_to(&names::question(&step[2..]), to).await?;
+                let mut answer = vec![0; 65535];
+                let received = timeout(PATIENCE, socket.recv(&mut answer)).await;
+                read.push(match received {
+                    Ok(Ok(count)) => names::show(&answer[..count]),
+                    _ => "<no answer>".to_owned(),
+                });
+            }
+            "ask-tcp" => {
+                let to = (Ipv4Addr::LOCALHOST, port(&argument)?);
+                let mut stream = TcpStream::connect(to).await?;
+                let asked = names::question(&step[2..]);
+                let length = u16::try_from(asked.len()).map_err(io::Error::other)?;
+                stream.write_u16(length).await?;
+                stream.write_all(&asked).await?;
+                let mut answer = vec![0; usize::from(stream.read_u16().await?)];
+                stream.read_exact(&mut answer).await?;
+                read.push(names::show(&answer));
+            }
             "packet" => {
                 let to = SocketAddr::from((Ipv4Addr::LOCALHOST, port(&argument)?));
                 packets
@@ -400,12 +437,14 @@ async fn answer(case: Case) -> io::Result<Answer> {
     let world = build().await?;
     let profile = Profile::read(world.fill(&case.profile).as_bytes()).map_err(io::Error::other)?;
     let config = Config::new(profile, &Surroundings::default()).map_err(io::Error::other)?;
-    let mut core = Core::new(config);
+    let core = Core::new(config).map_err(io::Error::other)?;
     core.open().await;
     let read = play(&world, &case.script).await?;
     tokio::time::sleep(Duration::from_millis(50)).await;
     let web = world.asked.lock().expect("no panic").clone();
-    Ok(Answer { read, web })
+    let mut names = world.looked.lock().expect("no panic").clone();
+    names.sort_unstable();
+    Ok(Answer { read, web, names })
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -432,8 +471,8 @@ async fn clients_read_what_the_reference_answers() {
             }
         }
     }
-    assert!(count > 150, "only {count}");
-    let shown = wrong.iter().take(30).cloned().collect::<Vec<_>>();
+    assert!(count > 250, "only {count}");
+    let shown = wrong.iter().take(40).cloned().collect::<Vec<_>>();
     assert!(
         wrong.is_empty(),
         "{} of {count}:\n{}",

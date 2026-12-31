@@ -58,6 +58,10 @@ impl Log {
         level as u8 >= self.level.load(Ordering::Relaxed)
     }
 
+    pub(crate) fn set_level(&self, level: LogLevel) {
+        self.level.store(level as u8, Ordering::Relaxed);
+    }
+
     fn say(&self, level: LogLevel, text: impl FnOnce() -> String) {
         if self.lines.receiver_count() > 0 {
             // It fails only if the last listener just left.

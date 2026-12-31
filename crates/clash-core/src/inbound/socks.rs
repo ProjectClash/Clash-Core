@@ -6,17 +6,18 @@ use std::sync::Arc;
 
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpStream, UdpSocket};
+use tokio::task::JoinSet;
 
-use super::{Client, Speaks, Users, relay};
+use super::{Client, Speaks, Users, is_welcome, relay};
 use crate::rules::{Inbound, Network};
 use crate::stream::Peekable;
-use crate::tunnel::Tunnel;
+use crate::tunnel::Hub;
 use crate::udp;
 
 const CONNECT: u8 = 1;
 const ASSOCIATE: u8 = 3;
 /// How long a name in SOCKS4 may be. The protocol sets no limit.
-const MAX_NAME: usize = 1024;
+const MAX_NAME: usize = 256;
 
 /// A target: a name or an address, and a port.
 pub struct Target {
@@ -179,22 +180,33 @@ fn write_address(out: &mut Vec<u8>, address: SocketAddr) {
 }
 
 /// Takes the packets of SOCKS5 clients, each of which names its target.
-pub async fn serve_packets(tunnel: Arc<Tunnel>, socket: UdpSocket, speaks: Speaks) {
+pub async fn serve_packets(hub: Arc<Hub>, socket: UdpSocket, speaks: Speaks) {
     let socket = Arc::new(socket);
     let Ok(to) = socket.local_addr() else { return };
-    let table = udp::Table::new(Arc::clone(&tunnel));
+    let table = udp::Table::new(Arc::clone(&hub));
     let mut buffer = vec![0; usize::from(u16::MAX)];
+    // These end with this one, and with them all that the packets went out through.
+    let mut tasks = JoinSet::new();
     loop {
-        let Ok((count, from)) = socket.recv_from(&mut buffer).await else {
+        let received = tokio::select! {
+            received = socket.recv_from(&mut buffer) => received,
+            Some(_) = tasks.join_next() => continue,
+        };
+        let tunnel = hub.now();
+        let Ok((count, from)) = received else {
             // Windows and macOS tell here of a client that is gone.
             tokio::task::yield_now().await;
             continue;
         };
+        // Nobody logs in to send packets. So the address is all there is to go by.
+        if !is_welcome(&tunnel.config().profile, from.ip()) {
+            continue;
+        }
         let Some((target, payload)) = split_packet(&buffer[..count]) else {
             continue;
         };
         let client = Client {
-            tunnel: Arc::clone(&tunnel),
+            tunnel,
             users: Users::default(),
             from,
             to,
@@ -202,13 +214,20 @@ pub async fn serve_packets(tunnel: Arc<Tunnel>, socket: UdpSocket, speaks: Speak
         };
         let mut session = client.session(Inbound::Socks5, &target.host, target.port, "");
         session.connection.network = Network::Udp;
-        let back = Arc::clone(&socket);
-        table.send(session, payload.to_vec(), move |payload, source| {
-            let mut packet = vec![0, 0, 0];
-            write_address(&mut packet, source);
-            packet.extend(payload);
-            // If there is no room the packet is lost, as packets are.
-            let _ = back.try_send_to(&packet, from);
-        });
+        let back = Arc::downgrade(&socket);
+        table.send(
+            &mut tasks,
+            session,
+            payload.to_vec(),
+            move |payload, source| {
+                let mut packet = vec![0, 0, 0];
+                write_address(&mut packet, source);
+                packet.extend(payload);
+                // If there is no room the packet is lost, as packets are.
+                if let Some(back) = back.upgrade() {
+                    let _ = back.try_send_to(&packet, from);
+                }
+            },
+        );
     }
 }

@@ -4,6 +4,8 @@
 //! level, and two bits per node are all that is kept of its shape: in `shape`, each node has a 0 for every edge to a
 //! child and then a 1. Counting zeros and ones leads from a node to its children.
 
+use std::collections::HashMap;
+
 use crate::rules::text;
 
 /// Stands at the end of a pattern for any number of labels.
@@ -48,6 +50,65 @@ pub fn split(pattern: &str) -> Result<Vec<String>, String> {
         }
     }
     Ok(labels)
+}
+
+/// Patterns of domains, each with something that belongs to it.
+///
+/// Of all that match a name, one written in full goes before `*`, which stands for one label, and that before a leading
+/// `+` or dot, which stand for any number of them. The label at the end is compared first.
+#[derive(Clone, Debug)]
+pub struct Tree<T> {
+    value: Option<T>,
+    below: HashMap<Box<str>, Self>,
+}
+
+impl<T> Default for Tree<T> {
+    fn default() -> Self {
+        Self {
+            value: None,
+            below: HashMap::new(),
+        }
+    }
+}
+
+impl<T: Clone> Tree<T> {
+    /// Adds a pattern, in the place of one that is the same.
+    pub fn insert(&mut self, pattern: &str, value: T) -> Result<(), String> {
+        let mut labels = split(pattern)?;
+        if labels[0] == "+" {
+            self.put(&labels[1..], value.clone());
+            labels[0].clear();
+        }
+        self.put(&labels, value);
+        Ok(())
+    }
+
+    fn put(&mut self, labels: &[String], value: T) {
+        let mut node = self;
+        for label in labels.iter().rev() {
+            node = node.below.entry(label.as_str().into()).or_default();
+        }
+        node.value = Some(value);
+    }
+
+    /// What belongs to the pattern that matches a name.
+    pub fn find(&self, name: &str) -> Option<&T> {
+        let labels = split(name).ok()?;
+        if labels[0].is_empty() {
+            return None;
+        }
+        self.find_below(&labels)
+    }
+
+    fn find_below(&self, labels: &[String]) -> Option<&T> {
+        let Some((last, rest)) = labels.split_last() else {
+            return self.value.as_ref();
+        };
+        let through = |label: &str| self.below.get(label)?.find_below(rest);
+        // An empty label stands for the rest of the name, however long.
+        (through(last).or_else(|| through("*")))
+            .or_else(|| self.below.get("").and_then(|node| node.value.as_ref()))
+    }
 }
 
 /// Collects patterns for a [`DomainSet`]: `example.com`, `*.example.com`, `.example.com` and `+.example.com`.

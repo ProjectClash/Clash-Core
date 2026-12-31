@@ -14,9 +14,11 @@ Clash Core 是为 Clash 打造的代理内核：独立研发，用 Rust 从零�
 | 规则集：domain、ipcidr、classical，YAML、文本和 MRS 格式 | 同上 |
 | GEOSITE、GEOIP、IP-ASN | 同上。缺少的数据文件会下载，目前由使用内核的 App 负责联网 |
 | 配置 | 字段、默认值和报错与 mihomo v1.19.36 一致，包括所有类型的代理和监听器。策略组、代理集合、规则、`hosts`、`dns` 和 `sniffer` 已解析成可用的内容。配置和订阅文件可用 age 加密 |
-| 入站：HTTP、SOCKS4、SOCKS4a、SOCKS5（含 UDP），可共用一个端口，支持登录和 `lan-allowed-ips` | 客户端和服务器收发的内容与 mihomo v1.19.36 一致。以普通请求访问 `https:` 地址会被拒绝 |
-| 出站：`DIRECT`、`REJECT`、`REJECT-DROP` | 域名由系统解析；策略组固定用第一个成员 |
-| 代理协议、DNS、切换策略组、API、TUN | 尚未支持 |
+| 入站：HTTP、SOCKS4、SOCKS4a、SOCKS5（含 UDP），可共用一个端口，支持登录和 `lan-allowed-ips` | 客户端和服务器收发的内容与 mihomo v1.19.36 一致。以普通请求访问 `https:` 地址会被拒绝。UDP 不需要登录，但同样受 `lan-allowed-ips` 限制，这一点比 mihomo 严格 |
+| DNS：UDP、TCP、TLS、HTTPS，支持 `fallback`、分流策略、`hosts`、`fake-ip` 和独立端口 | 查询和应答与 mihomo v1.19.36 一致。HTTP/3、QUIC、DHCP、Tailscale、EasyTier 会被拒绝 |
+| 出站：`DIRECT`、`REJECT`、`REJECT-DROP` | 与 mihomo v1.19.36 一致；策略组固定用第一个成员 |
+| 代理协议、切换策略组、代理集合更新、API、`listeners`、域名嗅探、TUN | 尚未支持。配置里用到时，日志会提示 |
+| `PROCESS-NAME`、`PROCESS-PATH`、`UID` | 支持 Linux，其他系统尚未支持 |
 
 ## 兼容性
 
@@ -28,7 +30,7 @@ Clash Core 是为 Clash 打造的代理内核：独立研发，用 Rust 从零�
 cargo run --release -p clash -- -d 文件夹   # 读取该文件夹里的 config.yaml
 ```
 
-`-t` 只检查配置，`-h` 列出其余参数。
+`-t` 只检查配置，`-h` 列出其余参数。收到 `HUP` 信号会重新读取配置。
 
 ## 构建
 

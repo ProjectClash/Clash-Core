@@ -2,14 +2,19 @@
 
 use std::collections::HashSet;
 use std::net::{IpAddr, SocketAddr};
-use std::sync::{LazyLock, Mutex, PoisonError};
+use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 use std::time::Duration;
 
-use tokio::net::TcpStream;
+use tokio::io::ReadBuf;
+use tokio::sync::mpsc;
 
-use crate::config::{Config, Group, Outbound, ProxyKind};
+use crate::config::{Config, Group, Outbound, Proxy, ProxyKind};
+use crate::dns::{Whose, serve};
+use crate::packets::{BoxPackets, Direct, Packets};
+use crate::rules::Network;
+use crate::socket::Setup;
 use crate::stream::{BoxStream, Holding, Nothing, Silent};
-use crate::tunnel::{Session, address_in_hosts};
+use crate::tunnel::{Session, Tunnel};
 
 /// How long `REJECT-DROP` keeps a client waiting.
 const DROP_TIME: Duration = Duration::from_secs(60);
@@ -31,75 +36,111 @@ impl<T: Into<String>> From<T> for Failure {
     }
 }
 
+impl Failure {
+    /// Says what failed in front of why.
+    pub fn of(self, what: &str) -> Self {
+        Self {
+            why: format!("{what}: {}", self.why),
+            ..self
+        }
+    }
+}
+
 /// The member of a group that is in use.
 pub fn selected<'a>(config: &'a Config, group: &'a Group) -> Option<&'a Outbound> {
     config.outbounds.members(group).into_iter().next()
 }
 
-/// Whether packets can go out this way.
-pub fn takes_udp(outbound: &Outbound) -> bool {
+/// Whether packets can go out this way. A group may forbid it, and else its member in use decides.
+pub fn takes_udp(config: &Config, outbound: &Outbound) -> bool {
+    use ProxyKind as K;
     match outbound {
-        Outbound::Proxy(proxy) => matches!(
-            proxy.kind,
-            ProxyKind::Direct | ProxyKind::Compatible | ProxyKind::Reject | ProxyKind::RejectDrop
-        ),
-        Outbound::Group(_) => false,
+        Outbound::Proxy(proxy) => {
+            matches!(
+                proxy.kind,
+                K::Direct | K::Compatible | K::Reject | K::RejectDrop | K::Dns
+            )
+        }
+        Outbound::Group(group) => {
+            !group.disable_udp
+                && selected(config, group).is_some_and(|member| takes_udp(config, member))
+        }
     }
 }
 
-/// Finds the addresses of a name.
-pub async fn resolve(config: &Config, name: &str) -> Result<Vec<IpAddr>, Failure> {
-    if let Ok(address) = crate::net::address(name) {
-        return Ok(vec![address.ip]);
-    }
-    if let Some(ip) = address_in_hosts(config, name) {
-        return Ok(vec![ip]);
-    }
-    let failed = |why: String| Failure::from(format!("dns resolve failed: {why}"));
-    let found = tokio::net::lookup_host((name, 0))
-        .await
-        .map_err(|why| failed(why.to_string()))?;
-    let mut seen = HashSet::new();
-    let all: Vec<_> = found
-        .map(|address| address.ip().to_canonical())
-        .filter(|ip| (config.profile.ipv6 || ip.is_ipv4()) && seen.insert(*ip))
-        .collect();
-    if all.is_empty() {
-        return Err(Failure {
-            is_final: true,
-            ..failed("couldn't find ip".to_owned())
-        });
-    }
-    Ok(all)
+/// The two ends of a connection that went out directly: ours, and the other. Packets have no other end.
+type Ends = (SocketAddr, Option<SocketAddr>);
+
+/// What went out directly. If it comes in again it would go round forever.
+static OWN: LazyLock<Mutex<HashSet<Ends>>> = LazyLock::new(Mutex::default);
+
+fn own() -> std::sync::MutexGuard<'static, HashSet<Ends>> {
+    OWN.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// The local ends of connections that went out directly. One that comes in again from there would go round forever.
-static OWN: LazyLock<Mutex<HashSet<SocketAddr>>> = LazyLock::new(Mutex::default);
-
-/// Notes a local end for as long as it is there.
-struct Own(SocketAddr);
+/// Notes the ends of a connection for as long as it is there.
+pub struct Own(Ends);
 
 impl Own {
-    fn new(local: SocketAddr) -> Self {
-        let local = SocketAddr::new(local.ip().to_canonical(), local.port());
-        OWN.lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(local);
-        Self(local)
+    fn new(local: SocketAddr, other: Option<SocketAddr>) -> Self {
+        let plain = |end: SocketAddr| SocketAddr::new(end.ip().to_canonical(), end.port());
+        let ends = (plain(local), other.map(plain));
+        own().insert(ends);
+        Self(ends)
+    }
+
+    /// Refuses a session that is one of them. A client may well have the same port as we have for another target, so
+    /// that our end alone says nothing.
+    fn check(session: &Session) -> Result<(), Failure> {
+        let connection = &session.connection;
+        let Some(ip) = connection.src_ip.map(|ip| ip.to_canonical()) else {
+            return Ok(());
+        };
+        let from = SocketAddr::new(ip, connection.src_port);
+        let is_own = if connection.network == Network::Udp {
+            let any: IpAddr = match ip {
+                IpAddr::V4(_) => std::net::Ipv4Addr::UNSPECIFIED.into(),
+                IpAddr::V6(_) => std::net::Ipv6Addr::UNSPECIFIED.into(),
+            };
+            ip.is_loopback() && own().contains(&(SocketAddr::new(any, from.port()), None))
+        } else {
+            let came_in = session.in_ip.map(|ip| (ip, connection.in_port));
+            let goes_to = connection.dst_ip.map(|ip| (ip, connection.dst_port));
+            [came_in, goes_to].into_iter().flatten().any(|(ip, port)| {
+                own().contains(&(from, Some(SocketAddr::new(ip.to_canonical(), port))))
+            })
+        };
+        if is_own {
+            return Err(Failure {
+                why: format!("reject loopback connection to: {}", session.target()),
+                is_final: true,
+            });
+        }
+        Ok(())
     }
 }
 
 impl Drop for Own {
     fn drop(&mut self) {
-        OWN.lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .remove(&self.0);
+        own().remove(&self.0);
+    }
+}
+
+fn setup(tunnel: &Tunnel, proxy: &Proxy) -> Setup {
+    let own = proxy.options.common().map(|(_, common)| common);
+    Setup::new(&tunnel.config().profile, own)
+}
+
+fn not_yet(kind: ProxyKind) -> Failure {
+    Failure {
+        why: format!("{} is not supported yet", kind.name()),
+        is_final: true,
     }
 }
 
 /// Opens a connection through an outbound.
 pub async fn connect(
-    config: &Config,
+    tunnel: &Arc<Tunnel>,
     outbound: &Outbound,
     session: &Session,
 ) -> Result<BoxStream, Failure> {
@@ -107,84 +148,159 @@ pub async fn connect(
         return Err(format!("{} has no member", outbound.name()).into());
     };
     match proxy.kind {
-        ProxyKind::Direct | ProxyKind::Compatible => direct(config, session).await,
+        ProxyKind::Direct | ProxyKind::Compatible => {
+            Own::check(session)?;
+            direct(tunnel, session, &setup(tunnel, proxy)).await
+        }
         ProxyKind::Reject | ProxyKind::PassRule | ProxyKind::Pass => Ok(Box::new(Nothing)),
         ProxyKind::RejectDrop => {
             // A client that is kept waiting does not ask again at once.
             Ok(Box::new(Silent(Box::pin(tokio::time::sleep(DROP_TIME)))))
         }
-        kind => Err(Failure {
-            why: format!("{} is not supported yet", kind.name()),
-            is_final: true,
-        }),
+        ProxyKind::Dns => {
+            let (near, far) = tokio::io::duplex(1 << 14);
+            let tunnel = Arc::clone(tunnel);
+            tokio::spawn(async move { serve::answer_stream(&tunnel, far, None).await });
+            Ok(Box::new(near))
+        }
+        kind => Err(not_yet(kind)),
     }
 }
 
-async fn direct(config: &Config, session: &Session) -> Result<BoxStream, Failure> {
+async fn direct(
+    tunnel: &Arc<Tunnel>,
+    session: &Session,
+    setup: &Setup,
+) -> Result<BoxStream, Failure> {
     let connection = &session.connection;
-    if let Some(ip) = connection.src_ip {
-        let source = SocketAddr::new(ip.to_canonical(), connection.src_port);
-        if OWN
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .contains(&source)
-        {
-            return Err(Failure {
-                why: format!("reject loopback connection to: {}", session.target()),
-                is_final: true,
-            });
-        }
-    }
-    let all = match (&*connection.host, connection.dst_ip) {
-        ("", Some(ip)) => vec![ip],
-        (host, _) => resolve(config, host).await?,
+    let host = match (&*connection.host, connection.dst_ip) {
+        ("", Some(ip)) => ip.to_string(),
+        (host, _) => host.to_owned(),
     };
-    let stream = dial(&all, connection.dst_port).await?;
-    // It does not matter where this fails: then it is only not known as our own.
-    let _ = stream.set_nodelay(true);
+    let all = tunnel
+        .names
+        .find(tunnel, Whose::Direct, &host, setup.version)
+        .await;
+    let all = all.map_err(|why| why.of("dns resolve failed"))?;
+    let stream = setup.dial(&all, connection.dst_port).await?;
     let local = stream.local_addr().map_err(|why| why.to_string())?;
-    Ok(Box::new(Holding(stream, Own::new(local))))
+    let other = stream.peer_addr().map_err(|why| why.to_string())?;
+    Ok(Box::new(Holding(stream, Own::new(local, Some(other)))))
 }
 
-/// Tries IPv4 and IPv6 at once, and the addresses of each in their order. The first that answers wins.
-pub async fn dial(all: &[IpAddr], port: u16) -> Result<TcpStream, Failure> {
-    let one_kind = async |is_v4: bool| {
-        let mut errors = Vec::new();
-        for ip in all.iter().filter(|ip| ip.is_ipv4() == is_v4) {
-            let address = SocketAddr::new(*ip, port);
-            match TcpStream::connect(address).await {
-                Ok(stream) => return Ok(stream),
-                Err(why) => errors.push(format!("dial tcp {address}: {}", say(&why))),
+/// Opens a way out for packets. The first of them goes to `to`.
+pub async fn packets(
+    tunnel: &Arc<Tunnel>,
+    outbound: &Outbound,
+    session: &Session,
+    to: IpAddr,
+) -> Result<BoxPackets, Failure> {
+    let Outbound::Proxy(proxy) = outbound else {
+        return Err(format!("{} has no member", outbound.name()).into());
+    };
+    match proxy.kind {
+        ProxyKind::Direct | ProxyKind::Compatible => {
+            Own::check(session)?;
+            let setup = setup(tunnel, proxy);
+            let mut socket = setup.packets(to).map_err(|why| why.to_string())?;
+            let port = |socket: &tokio::net::UdpSocket| {
+                socket.local_addr().map_or(0, |local| local.port())
+            };
+            if port(&socket) == session.connection.src_port {
+                // Its own answers would come back to it as those of the client. The old one is kept until there is a
+                // new one, so that they differ.
+                let other = setup.packets(to).map_err(|why| why.to_string())?;
+                socket = other;
             }
+            let local = socket.local_addr().map_err(|why| why.to_string())?;
+            Ok(Box::new(Direct(socket, Own::new(local, None))))
         }
-        Err(errors)
-    };
-    let (v4, v6) = (one_kind(true), one_kind(false));
-    tokio::pin!(v4, v6);
-    let (first, is_v4) = tokio::select! {
-        done = &mut v4 => (done, true),
-        done = &mut v6 => (done, false),
-    };
-    let mut errors = match first {
-        Ok(stream) => return Ok(stream),
-        Err(errors) => errors,
-    };
-    let second = if is_v4 { v6.await } else { v4.await };
-    match second {
-        Ok(stream) => Ok(stream),
-        Err(more) => {
-            errors.extend(more);
-            Err(errors.join("\n").into())
+        ProxyKind::Reject | ProxyKind::RejectDrop | ProxyKind::PassRule | ProxyKind::Pass => {
+            Ok(Box::new(Nowhere))
+        }
+        ProxyKind::Dns => Ok(Box::new(ToDns::new(tunnel))),
+        kind => Err(not_yet(kind)),
+    }
+}
+
+/// Loses every packet.
+struct Nowhere;
+
+impl Packets for Nowhere {
+    fn poll_send(
+        &self,
+        _: &mut std::task::Context<'_>,
+        _: &[u8],
+        _: SocketAddr,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        std::task::Poll::Ready(Ok(()))
+    }
+
+    fn poll_receive(
+        &self,
+        _: &mut std::task::Context<'_>,
+        _: &mut ReadBuf<'_>,
+    ) -> std::task::Poll<std::io::Result<SocketAddr>> {
+        std::task::Poll::Pending
+    }
+}
+
+/// An answer, and who seems to give it.
+type Answer = (Vec<u8>, SocketAddr);
+
+/// Answers every packet as a question of DNS, whoever it is for.
+struct ToDns {
+    tunnel: Arc<Tunnel>,
+    sender: mpsc::Sender<Answer>,
+    answers: Mutex<mpsc::Receiver<Answer>>,
+}
+
+impl ToDns {
+    /// How long an answer may be.
+    const LONGEST: usize = 2048;
+
+    fn new(tunnel: &Arc<Tunnel>) -> Self {
+        let (sender, answers) = mpsc::channel(16);
+        Self {
+            tunnel: Arc::clone(tunnel),
+            sender,
+            answers: Mutex::new(answers),
         }
     }
 }
 
-/// What the system says, in few words.
-fn say(why: &std::io::Error) -> String {
-    match why.kind() {
-        std::io::ErrorKind::ConnectionRefused => "connect: connection refused".to_owned(),
-        std::io::ErrorKind::NetworkUnreachable => "connect: network is unreachable".to_owned(),
-        std::io::ErrorKind::HostUnreachable => "connect: no route to host".to_owned(),
-        _ => why.to_string(),
+impl Packets for ToDns {
+    fn poll_send(
+        &self,
+        _: &mut std::task::Context<'_>,
+        packet: &[u8],
+        to: SocketAddr,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        let (tunnel, sender, packet) = (
+            Arc::clone(&self.tunnel),
+            self.sender.clone(),
+            packet.to_vec(),
+        );
+        tokio::spawn(async move {
+            if let Some(answer) = serve::answer_packet(&tunnel, &packet, Self::LONGEST).await {
+                // The client may be gone.
+                let _ = sender.send((answer, to)).await;
+            }
+        });
+        std::task::Poll::Ready(Ok(()))
+    }
+
+    fn poll_receive(
+        &self,
+        cx: &mut std::task::Context<'_>,
+        room: &mut ReadBuf<'_>,
+    ) -> std::task::Poll<std::io::Result<SocketAddr>> {
+        let mut answers = self.answers.lock().unwrap_or_else(PoisonError::into_inner);
+        let Some((answer, from)) = std::task::ready!(answers.poll_recv(cx)) else {
+            return std::task::Poll::Pending;
+        };
+        let length = answer.len().min(room.remaining());
+        room.put_slice(&answer[..length]);
+        std::task::Poll::Ready(Ok(from))
     }
 }
