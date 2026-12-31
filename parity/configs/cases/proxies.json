@@ -1,0 +1,44 @@
+{
+  "names": [
+    "a.example"
+  ],
+  "addresses": [
+    "192.0.2.1"
+  ],
+  "profiles": {
+    "proxies/none": "{}\n",
+    "proxies/five": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\n",
+    "proxies/no-type": "proxies: [{name: a}]\n",
+    "proxies/type-null": "proxies: [{name: a, type: ~}]\n",
+    "proxies/type-number": "proxies: [{name: a, type: 5}]\n",
+    "proxies/type-unknown": "proxies: [{name: a, type: what}]\n",
+    "proxies/type-case": "proxies: [{name: a, type: Direct}]\n",
+    "proxies/type-empty": "proxies: [{name: a, type: ''}]\n",
+    "proxies/name-number": "proxies: [{name: 5, type: direct}]\n",
+    "proxies/name-float": "proxies: [{name: 1.5, type: direct}]\n",
+    "proxies/name-large": "proxies: [{name: 1e30, type: direct}]\n",
+    "proxies/name-small": "proxies: [{name: 1.25e-7, type: direct}]\n",
+    "proxies/name-uint": "proxies: [{name: 18446744073709551615, type: direct}]\n",
+    "proxies/name-null": "proxies: [{name: ~, type: direct}]\n",
+    "proxies/name-case": "proxies: [{NAME: x, type: direct}]\n",
+    "proxies/name-empty": "proxies: [{name: '', type: direct}]\n",
+    "proxies/built-in": "proxies: [{name: DIRECT, type: direct}]\n",
+    "proxies/built-in-pass": "proxies: [{name: PASS-RULE, type: direct}]\n",
+    "proxies/global": "proxies: [{name: GLOBAL, type: direct}]\n",
+    "proxies/default": "proxies: [{name: default, type: direct}]\n",
+    "proxies/reject": "proxies: [{name: r, type: reject}]\n",
+    "proxies/dns": "proxies: [{name: d, type: dns}]\n",
+    "proxies/twice": "proxies: [{name: a, type: direct}, {name: a, type: dns}]\n",
+    "proxies/second-bad": "proxies: [{name: a, type: direct}, {name: b}]\n",
+    "proxies/dialer": "proxies: [{name: a, type: socks5, server: 192.0.2.1, port: 1, dialer-proxy: b},{name: b, type: socks5, server: 192.0.2.1, port: 1, dialer-proxy: g}]\nproxy-groups: [{name: g, type: select, proxies: [a]}]\n",
+    "proxies/dialer-of-direct": "proxies: [{name: a, type: direct, dialer-proxy: x}, {name: b, type: reject, dialer-proxy: b}, {name: c, type: dns, dialer-proxy: x}, {name: d, type: rematch, target-rematch-name: y, dialer-proxy: x}]\n",
+    "proxies/dialer-unknown": "proxies: [{name: a, type: socks5, server: 192.0.2.1, port: 1, dialer-proxy: b}]\n",
+    "proxies/dialer-itself": "proxies: [{name: a, type: socks5, server: 192.0.2.1, port: 1, dialer-proxy: a}]\n",
+    "proxies/dialer-circle": "proxies: [{name: a, type: socks5, server: 192.0.2.1, port: 1, dialer-proxy: b},{name: b, type: socks5, server: 192.0.2.1, port: 1, dialer-proxy: c},{name: c, type: socks5, server: 192.0.2.1, port: 1, dialer-proxy: a}]\n",
+    "proxies/dialer-into-circle": "proxies: [{name: a, type: socks5, server: 192.0.2.1, port: 1, dialer-proxy: b},{name: b, type: socks5, server: 192.0.2.1, port: 1, dialer-proxy: c},{name: c, type: socks5, server: 192.0.2.1, port: 1, dialer-proxy: b}]\n",
+    "proxies/dialer-tree": "proxies: [{name: a, type: socks5, server: 192.0.2.1, port: 1, dialer-proxy: c},{name: b, type: socks5, server: 192.0.2.1, port: 1, dialer-proxy: c},{name: c, type: socks5, server: 192.0.2.1, port: 1, dialer-proxy: DIRECT}]\n",
+    "proxies/dialer-underscore": "proxies: [{name: a, type: socks5, server: 192.0.2.1, port: 1, dialer_proxy: x}]\n",
+    "proxies/dialer-case": "proxies: [{name: a, type: socks5, server: 192.0.2.1, port: 1, Dialer-Proxy: x}]\n",
+    "proxies/dialer-number": "proxies: [{name: a, type: socks5, server: 192.0.2.1, port: 1, dialer-proxy: 5}, {name: '5', type: direct}]\n"
+  }
+}

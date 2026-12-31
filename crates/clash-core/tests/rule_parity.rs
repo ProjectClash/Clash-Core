@@ -1,17 +1,19 @@
 //! Holds the rules to the answers of the reference core in `parity/rules`.
 
+mod common;
+
 use std::collections::BTreeMap;
 use std::fs;
 use std::net::IpAddr;
 use std::path::Path;
 use std::sync::Arc;
 
-use clash_core::geo::{Data, Geo};
+use clash_core::geo::Geo;
 use clash_core::rules::{
     Behavior, Connection, Format, Inbound, Lists, Looked, Need, Network, Rule, RuleList, RuleSet,
 };
+use common::{bytes, geo, read, said};
 use serde::Deserialize;
-use serde::de::DeserializeOwned;
 
 /// Rules this core is known to answer differently, and why that is accepted.
 const DIFFERENT: &[&str] = &[
@@ -93,11 +95,6 @@ struct Answer {
     finds_process: Vec<String>,
 }
 
-fn read<T: DeserializeOwned>(path: &Path) -> T {
-    let text = fs::read_to_string(path).unwrap_or_else(|why| panic!("{}: {why}", path.display()));
-    serde_json::from_str(&text).unwrap_or_else(|why| panic!("{}: {why}", path.display()))
-}
-
 fn connection(input: &Input) -> Connection {
     // The zone of an address plays no part in any rule, and Rust's addresses have none.
     let ip = |text: &str| -> Option<IpAddr> {
@@ -129,44 +126,6 @@ fn connection(input: &Input) -> Connection {
         process_path: input.process_path.clone(),
         dscp: input.dscp,
     }
-}
-
-/// What an error says behind the name of this core.
-fn said(why: &clash_core::Error) -> String {
-    let text = why.to_string();
-    text.strip_prefix("Clash Core: ")
-        .expect("our name")
-        .to_owned()
-}
-
-fn bytes(base64: &str) -> Vec<u8> {
-    let digits = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let (mut bytes, mut value, mut bits) = (Vec::new(), 0_u32, 0);
-    for byte in base64.trim_end_matches('=').bytes() {
-        let digit = digits.iter().position(|&digit| digit == byte);
-        value = value << 6 | u32::try_from(digit.expect("base64")).expect("a digit");
-        bits += 6;
-        if bits >= 8 {
-            bits -= 8;
-            bytes.push((value >> bits & 0xff) as u8);
-        }
-    }
-    bytes
-}
-
-fn geo(files: &BTreeMap<String, String>) -> Geo {
-    let mut geo = Geo::default();
-    for (name, base64) in files {
-        let file: Data = Arc::new(bytes(base64));
-        geo = match name.as_str() {
-            "GeoSite.dat" => geo.with_sites(file),
-            "GeoIP.dat" => geo.with_address_lists(file),
-            "geoip.metadb" => geo.with_countries(file).expect(name),
-            "ASN.mmdb" => geo.with_asn(file).expect(name),
-            _ => panic!("{name}"),
-        };
-    }
-    geo
 }
 
 /// Reads a rule set from its text, or from the bytes the oracle made of it.

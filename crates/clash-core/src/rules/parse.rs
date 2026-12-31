@@ -3,8 +3,8 @@ use std::ops::RangeInclusive;
 
 use fancy_regex::Regex;
 
-use super::matcher::{Matcher, Port, Process, Ranges, Side};
-use super::{Inbound, Network, Rule, RuleType, pattern, text};
+use super::matcher::{Matcher, Port, Process, Side};
+use super::{Inbound, Network, Ranges, Rule, RuleType, pattern, text};
 use crate::Error;
 use crate::error::error;
 use crate::geo::{Countries, Geo};
@@ -25,19 +25,35 @@ impl Rule {
         if fields.target.is_empty() {
             return error("format invalid");
         }
-        parse(fields, geo, 0)
+        fields.rule(geo)
     }
 }
 
-pub(super) struct Fields<'a> {
-    pub(super) kind: String,
-    payload: String,
-    target: &'a str,
-    params: Vec<&'a str>,
+/// The parts of a line, before a rule is made of them.
+pub(crate) struct Fields<'a> {
+    pub(crate) kind: String,
+    pub(crate) payload: String,
+    pub(crate) target: &'a str,
+    pub(crate) params: Vec<&'a str>,
 }
 
 impl<'a> Fields<'a> {
-    pub(super) fn split(line: &'a str, with_target: bool) -> Self {
+    /// Makes the rule that stands behind an entry like `geosite:name`. It looks up nothing.
+    pub(crate) fn condition(kind: &str, payload: &str, geo: &Geo) -> Result<Rule, Error> {
+        let fields = Fields {
+            kind: kind.to_owned(),
+            payload: payload.to_owned(),
+            target: "",
+            params: vec!["no-resolve"],
+        };
+        make(fields, geo, 0)
+    }
+
+    pub(crate) fn rule(self, geo: &Geo) -> Result<Rule, Error> {
+        parse(self, geo, 0)
+    }
+
+    pub(crate) fn split(line: &'a str, with_target: bool) -> Self {
         let mut items: Vec<_> = line.split(',').map(|item| item.trim_matches(' ')).collect();
         let kind = text::upper(items[0]);
         let (mut payload, mut target, mut params) = (String::new(), "", Vec::new());
@@ -74,15 +90,20 @@ impl<'a> Fields<'a> {
 }
 
 pub(super) fn parse(fields: Fields<'_>, geo: &Geo, depth: usize) -> Result<Rule, Error> {
+    let kind = &fields.kind;
+    if kind != "MATCH" && fields.payload.is_empty() {
+        return error(format!("missing subsequent parameters: {kind}"));
+    }
+    make(fields, geo, depth)
+}
+
+fn make(fields: Fields<'_>, geo: &Geo, depth: usize) -> Result<Rule, Error> {
     let Fields {
         kind,
         payload,
         target,
         params,
     } = fields;
-    if kind != "MATCH" && payload.is_empty() {
-        return error(format!("missing subsequent parameters: {kind}"));
-    }
     let side = if params.contains(&"src") {
         Side::Source
     } else {
@@ -374,7 +395,7 @@ fn some_ranges<T: TryFrom<u64> + PartialOrd + Copy + Default>(
 }
 
 /// Reads `80/443/8000-9000`. Nothing and `*` give no ranges.
-fn ranges<T: TryFrom<u64> + PartialOrd + Copy + Default>(
+pub(crate) fn ranges<T: TryFrom<u64> + PartialOrd + Copy + Default>(
     payload: &str,
 ) -> Result<Ranges<T>, Error> {
     let payload = payload.trim();
@@ -386,10 +407,14 @@ fn ranges<T: TryFrom<u64> + PartialOrd + Copy + Default>(
             "intRanges error, too many ranges to use, maximum support {MAX_RANGES} ranges"
         ));
     }
-    payload
-        .split(['/', ','])
-        .filter(|item| !item.is_empty())
-        .map(range)
+    ranges_of(payload.split(['/', ',']))
+}
+
+/// Reads ranges that are parted already.
+pub(crate) fn ranges_of<'a, T: TryFrom<u64> + PartialOrd + Copy + Default>(
+    items: impl Iterator<Item = &'a str>,
+) -> Result<Ranges<T>, Error> {
+    (items.filter(|item| !item.is_empty()).map(range))
         .collect::<Result<_, _>>()
         .map(Ranges)
 }
@@ -419,5 +444,5 @@ fn range<T: TryFrom<u64> + PartialOrd + Copy + Default>(
 }
 
 fn regex(pattern: &str) -> Result<Box<Regex>, Error> {
-    pattern::compile(pattern).map(Box::new).map_err(Error)
+    pattern::compile(pattern, true).map(Box::new).map_err(Error)
 }

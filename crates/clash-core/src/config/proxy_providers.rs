@@ -1,0 +1,178 @@
+//! `proxy-providers`: files that list more proxies.
+
+use std::collections::HashSet;
+
+use fancy_regex::Regex;
+
+use super::fields::{self, Names};
+use super::outbounds::{Outbound, Proxy};
+use super::sources::Web;
+use super::{Map, Source, Surroundings, Value};
+use crate::Error;
+use crate::error::error;
+use crate::rules::{Ranges, pattern, ranges, text};
+
+fields! {
+    /// `health-check` of a provider.
+    HealthCheck as "provider.healthCheckSchema" {
+        enable: bool = must "enable",
+        url: String = "url",
+        interval: isize = "interval",
+        timeout: isize = "timeout",
+        lazy: bool = "lazy" or true,
+        expected_status: String = "expected-status",
+    }
+
+    ProviderFields as "provider.proxyProviderSchema" {
+        kind: String = must "type",
+        path: String = "path",
+        url: String = "url",
+        proxy: String = "proxy",
+        interval: isize = "interval",
+        filter: String = "filter",
+        exclude_filter: String = "exclude-filter",
+        exclude_type: String = "exclude-type",
+        dialer_proxy: String = "dialer-proxy",
+        size_limit: i64 = "size-limit",
+        payload: Vec<Map<Value>> = "payload",
+        age_secret_key: String = "age-secret-key",
+        health_check: HealthCheck = "health-check",
+        overrides: Map<Value> = "override",
+        header: Map<Vec<String>> = "header",
+    }
+}
+
+/// One of `proxy-providers`: a file that lists proxies.
+#[derive(Debug)]
+pub struct ProxyProvider {
+    /// Its name.
+    pub name: String,
+    /// Where the file is.
+    pub source: Source,
+    /// How often the file is read again, in seconds. 0 for never.
+    pub interval: isize,
+    /// How its proxies are tested.
+    pub health_check: HealthCheck,
+    /// The answers that count as working.
+    pub expected_status: Ranges<u16>,
+    /// The proxies of an `inline` provider, or those of `payload`, which stand in until the file is there.
+    pub proxies: Vec<Outbound>,
+    /// What to change in each proxy.
+    pub overrides: Map<Value>,
+    filters: Vec<Regex>,
+    exclude_filters: Vec<Regex>,
+    exclude_types: Vec<String>,
+    dialer_proxy: String,
+}
+
+impl ProxyProvider {
+    pub(super) fn read(
+        name: &str,
+        map: &Map<Value>,
+        surroundings: &Surroundings,
+    ) -> Result<Self, Error> {
+        let mut fields = ProviderFields::default();
+        fields::read(map, Names::AnyCase, &mut fields).map_err(Error)?;
+        let mut health_check = fields.health_check;
+        let expected_status = ranges(&health_check.expected_status)?;
+        if !health_check.enable {
+            health_check.interval = 0;
+        } else if health_check.interval == 0 {
+            health_check.interval = 300;
+        }
+        let exclude_filters = filters(&fields.exclude_filter, "excludeFilter")?;
+        let filters = filters(&fields.filter, "filter")?;
+        let web = Web {
+            url: fields.url,
+            proxy: fields.proxy,
+            header: fields.header,
+            size_limit: fields.size_limit,
+        };
+        let Some(source) = Source::read(&fields.kind, &fields.path, web, surroundings)? else {
+            return error(format!("unsupport vehicle type: {}", fields.kind));
+        };
+        let mut provider = Self {
+            name: name.to_owned(),
+            source,
+            interval: fields.interval,
+            health_check,
+            expected_status,
+            proxies: Vec::new(),
+            overrides: fields.overrides,
+            filters,
+            exclude_filters,
+            exclude_types: types(&fields.exclude_type),
+            dialer_proxy: fields.dialer_proxy,
+        };
+        if !fields.payload.is_empty() || provider.source == Source::Inline {
+            provider.proxies = provider.take(&fields.payload)?;
+        }
+        Ok(provider)
+    }
+
+    /// Picks from a list of proxies those that the provider lets through.
+    ///
+    /// # Errors
+    /// Returns what is wrong with one of them, or that none is left.
+    pub fn take(&self, list: &[Map<Value>]) -> Result<Vec<Outbound>, Error> {
+        let mut seen = HashSet::new();
+        let mut proxies = Vec::new();
+        for turn in 0..self.filters.len().max(1) {
+            for (at, fields) in list.iter().enumerate() {
+                let is_kind = |kind| match fields.get("type") {
+                    Some(Value::Text(own)) => text::equal_fold(own, kind),
+                    _ => true,
+                };
+                let Some(Value::Text(name)) = fields.get("name") else {
+                    continue;
+                };
+                let excluded = |filter: &Regex| matches(filter, name);
+                if self.exclude_types.iter().any(|kind| is_kind(kind))
+                    || self.exclude_filters.iter().any(excluded)
+                    || (self.filters.get(turn)).is_some_and(|filter| !matches(filter, name))
+                    || !seen.insert(name)
+                {
+                    continue;
+                }
+                let mut fields = fields.clone();
+                if !self.dialer_proxy.is_empty() {
+                    let through = Value::Text(self.dialer_proxy.as_str().into());
+                    fields.insert("dialer-proxy", through);
+                }
+                let proxy = Proxy::read(&fields)
+                    .map_err(|why| Error(format!("proxy {at} error: {}", why.0)))?;
+                proxies.push(Outbound::Proxy(proxy));
+            }
+        }
+        match proxies.is_empty() {
+            true if !self.filters.is_empty() => {
+                error("doesn't match any proxy, please check your filter")
+            }
+            true => error("file doesn't have any proxy"),
+            false => Ok(proxies),
+        }
+    }
+}
+
+pub fn matches(filter: &Regex, name: &str) -> bool {
+    filter.is_match(name).unwrap_or(false)
+}
+
+/// Reads filters: patterns parted by a backtick.
+pub fn filters(patterns: &str, what: &str) -> Result<Vec<Regex>, Error> {
+    let compile = |filter| {
+        pattern::compile(filter, false).map_err(|why| Error(format!("invalid {what} regex: {why}")))
+    };
+    if patterns.is_empty() {
+        return Ok(Vec::new());
+    }
+    patterns.split('`').map(compile).collect()
+}
+
+/// Reads names of types.
+pub fn types(names: &str) -> Vec<String> {
+    match names {
+        "" => Vec::new(),
+        names => names.split('|').map(str::to_owned).collect(),
+    }
+}

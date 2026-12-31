@@ -1,0 +1,266 @@
+//! URLs as Go's `net/url` reads them, and refuses them: servers of a profile are written as URLs.
+
+use crate::net;
+use crate::rules::text::quote;
+
+/// The parts of a URL. What was escaped is not any more.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Url {
+    pub scheme: String,
+    /// A name, and a password if there is a colon.
+    pub user: Option<(String, Option<String>)>,
+    /// With the port.
+    pub host: String,
+    pub path: String,
+    pub fragment: String,
+}
+
+/// The part of a URL that a text belongs to: each has letters of its own that mean something.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Part {
+    User,
+    Host,
+    Zone,
+    Path,
+    Fragment,
+}
+
+impl Part {
+    /// Whether a byte may stand in this part as it is.
+    fn has(self, byte: u8) -> bool {
+        let in_host = matches!(self, Self::Host | Self::Zone);
+        match byte {
+            b'-' | b'_' | b'.' | b'~' => true,
+            _ if byte.is_ascii_alphanumeric() => true,
+            b'!' | b'$' | b'&' | b'\'' | b'(' | b')' | b'*' | b'+' | b',' | b';' | b'=' | b':'
+            | b'[' | b']' | b'<' | b'>' | b'"'
+                if in_host =>
+            {
+                true
+            }
+            b'$' | b'&' | b'+' | b',' | b'/' | b':' | b';' | b'=' | b'?' | b'@' => match self {
+                Self::User => !b"@/?:".contains(&byte),
+                Self::Path => byte != b'?',
+                Self::Fragment => true,
+                Self::Host | Self::Zone => false,
+            },
+            b'!' | b'(' | b')' | b'*' => self == Self::Fragment,
+            _ => false,
+        }
+    }
+}
+
+impl Url {
+    /// Reads a URL.
+    pub fn parse(text: &str) -> Result<Self, String> {
+        let (url, fragment) = text.split_once('#').unwrap_or((text, ""));
+        let mut read =
+            Self::without_fragment(url).map_err(|why| format!("parse {}: {why}", quote(url)))?;
+        read.fragment = unescape(fragment, Part::Fragment)
+            .map_err(|why| format!("parse {}: {why}", quote(text)))?;
+        Ok(read)
+    }
+
+    fn without_fragment(text: &str) -> Result<Self, String> {
+        if text.bytes().any(|byte| byte < b' ' || byte == 0x7f) {
+            return Err("net/url: invalid control character in URL".to_owned());
+        }
+        let mut url = Self::default();
+        if text == "*" {
+            text.clone_into(&mut url.path);
+            return Ok(url);
+        }
+        let (scheme, rest) = scheme(text)?;
+        url.scheme = scheme.to_ascii_lowercase();
+        let rest = rest.split_once('?').map_or(rest, |(rest, _)| rest);
+        if !rest.starts_with('/') {
+            if !scheme.is_empty() {
+                return Ok(url);
+            }
+            if rest
+                .split('/')
+                .next()
+                .is_some_and(|first| first.contains(':'))
+            {
+                return Err("first path segment in URL cannot contain colon".to_owned());
+            }
+        }
+        let has_authority = !scheme.is_empty() || !rest.starts_with("///");
+        let path = match rest.strip_prefix("//") {
+            Some(rest) if has_authority => {
+                let (authority, path) = rest.split_at(rest.find('/').unwrap_or(rest.len()));
+                (url.user, url.host) = read_authority(&url.scheme, authority)?;
+                path
+            }
+            _ => rest,
+        };
+        url.path = unescape(path, Part::Path)?;
+        Ok(url)
+    }
+}
+
+/// Writes scheme, user, host and path. The path starts with a slash, as there is a host.
+impl std::fmt::Display for Url {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}://", self.scheme)?;
+        if let Some((name, password)) = &self.user {
+            f.write_str(&escape(name, Part::User))?;
+            if let Some(password) = password {
+                write!(f, ":{}", escape(password, Part::User))?;
+            }
+            f.write_str("@")?;
+        }
+        f.write_str(&escape(&self.host, Part::Host))?;
+        f.write_str(&escape(&self.path, Part::Path))
+    }
+}
+
+fn scheme(text: &str) -> Result<(&str, &str), String> {
+    for (at, byte) in text.bytes().enumerate() {
+        match byte {
+            b'a'..=b'z' | b'A'..=b'Z' => {}
+            b'0'..=b'9' | b'+' | b'-' | b'.' if at > 0 => {}
+            b':' if at == 0 => return Err("missing protocol scheme".to_owned()),
+            b':' => return Ok((&text[..at], &text[at + 1..])),
+            _ => break,
+        }
+    }
+    Ok(("", text))
+}
+
+type Authority = (Option<(String, Option<String>)>, String);
+
+fn read_authority(scheme: &str, text: &str) -> Result<Authority, String> {
+    let Some((user, host)) = text.rsplit_once('@') else {
+        return Ok((None, read_host(scheme, text)?));
+    };
+    let host = read_host(scheme, host)?;
+    let is_allowed = |c: char| c.is_ascii_alphanumeric() || "-._:~!$&'()*+,;=%@".contains(c);
+    if !user.chars().all(is_allowed) {
+        return Err("net/url: invalid userinfo".to_owned());
+    }
+    let user = match user.split_once(':') {
+        Some((name, password)) => (
+            unescape(name, Part::User)?,
+            Some(unescape(password, Part::User)?),
+        ),
+        None => (unescape(user, Part::User)?, None),
+    };
+    Ok((Some(user), host))
+}
+
+fn read_host(scheme: &str, text: &str) -> Result<String, String> {
+    let check_port = |port: &str| {
+        let digits = port.strip_prefix(':').unwrap_or(port);
+        let right = port.is_empty() || port.starts_with(':');
+        if right && digits.bytes().all(|byte| byte.is_ascii_digit()) {
+            return Ok(());
+        }
+        Err(format!("invalid port {} after host", quote(port)))
+    };
+    match text.rfind('[') {
+        Some(0) => {}
+        Some(_) => return Err("invalid IP-literal".to_owned()),
+        None => {
+            if let (Some(first), Some(last)) = (text.find(':'), text.rfind(':')) {
+                let strict = scheme == "http" || scheme == "https";
+                check_port(&text[if strict { first } else { last }..])?;
+            }
+            return unescape(text, Part::Host);
+        }
+    }
+    let Some(end) = text.rfind(']') else {
+        return Err("missing ']' in host".to_owned());
+    };
+    let (address, port) = (&text[1..end], &text[end + 1..]);
+    check_port(port)?;
+    let address = match address.find("%25") {
+        Some(zone) => {
+            unescape(&address[..zone], Part::Host)? + &unescape(&address[zone..], Part::Zone)?
+        }
+        None => unescape(address, Part::Host)?,
+    };
+    let read = net::address(&address).map_err(|why| format!("invalid host: {why}"))?;
+    if read.ip.is_ipv4() {
+        return Err("invalid IP-literal".to_owned());
+    }
+    Ok(format!("[{address}]{port}"))
+}
+
+fn unescape(text: &str, part: Part) -> Result<String, String> {
+    let in_host = matches!(part, Part::Host | Part::Zone);
+    let bytes = text.as_bytes();
+    let (mut out, mut at) = (Vec::with_capacity(bytes.len()), 0);
+    while let Some(&byte) = bytes.get(at) {
+        if byte != b'%' {
+            if in_host && byte.is_ascii() && !part.has(byte) {
+                let shown = quote(&char::from(byte).to_string());
+                return Err(format!("invalid character {shown} in host name"));
+            }
+            out.push(byte);
+            at += 1;
+            continue;
+        }
+        let digit = |at: usize| (bytes.get(at)).and_then(|&byte| char::from(byte).to_digit(16));
+        let rest = &bytes[at..bytes.len().min(at + 3)];
+        let wrong = || {
+            let shown = quote(&String::from_utf8_lossy(rest));
+            Err(format!("invalid URL escape {shown}"))
+        };
+        let (Some(high), Some(low)) = (digit(at + 1), digit(at + 2)) else {
+            return wrong();
+        };
+        let value = (high * 16 + low) as u8;
+        // A name may hold escaped letters, but none of those that part a URL.
+        let refused = match part {
+            Part::Host => high < 8 && rest != b"%25",
+            Part::Zone => rest != b"%25" && value != b' ' && !Part::Host.has(value),
+            _ => false,
+        };
+        if refused {
+            return wrong();
+        }
+        out.push(value);
+        at += 3;
+    }
+    Ok(String::from_utf8(out)
+        .unwrap_or_else(|why| String::from_utf8_lossy(why.as_bytes()).into_owned()))
+}
+
+fn escape(text: &str, part: Part) -> String {
+    let mut out = String::with_capacity(text.len());
+    for byte in text.bytes() {
+        if part.has(byte) {
+            out.push(char::from(byte));
+        } else {
+            out.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Url;
+
+    /// Only made here, as no file may hold what looks like a login.
+    #[test]
+    fn a_login_is_kept_and_written_again() {
+        let read = |login: &str| Url::parse(&format!("https://{login}@dns.example/q"));
+        let user = |login: &str| read(login).expect("a URL").user;
+        let name = |text: &str| Some((text.to_owned(), None));
+        let both = |name: &str, password: &str| Some((name.to_owned(), Some(password.to_owned())));
+        assert_eq!(user("me"), name("me"));
+        assert_eq!(user(""), name(""));
+        assert_eq!(user("me:"), both("me", ""));
+        assert_eq!(user("me:a:b"), both("me", "a:b"));
+        assert_eq!(user("m%40e:a%20b"), both("m@e", "a b"));
+        let why = "net/url: invalid userinfo";
+        assert!(read("m e").is_err_and(|said| said.ends_with(why)));
+
+        for (login, written) in [("me:a:b", "me:a%3Ab"), ("m%40e:%C3%A9", "m%40e:%C3%A9")] {
+            let url = read(login).expect("a URL").to_string();
+            assert_eq!(url, format!("https://{written}@dns.example/q"));
+        }
+    }
+}

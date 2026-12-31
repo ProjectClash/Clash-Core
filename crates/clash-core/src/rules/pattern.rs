@@ -11,13 +11,13 @@ use std::fmt::Write as _;
 
 use fancy_regex::{Regex, RegexBuilder};
 
-/// Compiles a pattern that ignores case. The error is mihomo's.
-pub fn compile(pattern: &str) -> Result<Regex, String> {
+/// Compiles a pattern. The error is mihomo's.
+pub fn compile(pattern: &str, ignore_case: bool) -> Result<Regex, String> {
     let refused = |why: String| format!("error parsing regexp: {why} in `{pattern}`");
     let translated = translate(pattern).map_err(refused)?;
     // The library gives up on a text after a number of steps, where regexp2 on its own would try for ever.
     RegexBuilder::new(&translated)
-        .case_insensitive(true)
+        .case_insensitive(ignore_case)
         .build()
         .map_err(|why| refused(why.to_string()))
 }
@@ -630,7 +630,7 @@ mod tests {
     use super::*;
 
     fn finds(pattern: &str, text: &str) -> bool {
-        let regex = compile(pattern).unwrap_or_else(|why| panic!("{why}"));
+        let regex = compile(pattern, true).unwrap_or_else(|why| panic!("{why}"));
         regex.is_match(text).expect("an answer")
     }
 
@@ -660,7 +660,7 @@ mod tests {
 
     #[test]
     fn a_pattern_cannot_hold_up_the_core() {
-        let regex = compile("(a+)+$").expect("a pattern");
+        let regex = compile("(a+)+$", true).expect("a pattern");
         let start = Instant::now();
         assert!(
             !regex

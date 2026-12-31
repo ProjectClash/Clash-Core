@@ -96,12 +96,19 @@ pub enum Process {
     Path,
 }
 
-/// An empty list holds everything.
-#[derive(Debug)]
+/// Ranges of numbers, such as ports. An empty list holds everything.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Ranges<T>(pub Box<[RangeInclusive<T>]>);
 
+impl<T> Default for Ranges<T> {
+    fn default() -> Self {
+        Self(Box::default())
+    }
+}
+
 impl<T: PartialOrd> Ranges<T> {
-    fn holds(&self, value: &T) -> bool {
+    /// Whether one of them has the number.
+    pub fn holds(&self, value: &T) -> bool {
         self.0.is_empty() || self.0.iter().any(|range| range.contains(value))
     }
 }
@@ -145,6 +152,15 @@ pub enum Matcher {
 }
 
 impl Matcher {
+    /// The rules a logic rule is made of.
+    pub fn parts(&self) -> &[Rule] {
+        match self {
+            Self::And(rules) | Self::Or(rules) => rules,
+            Self::Not(rule) | Self::When(rule) => std::slice::from_ref(rule),
+            _ => &[],
+        }
+    }
+
     pub fn matches(&self, payload: &str, query: Query<'_, '_>) -> Result<bool, Need> {
         #[cfg(test)]
         tests::TRIED.with(|tried| tried.set(tried.get() + 1));
@@ -235,7 +251,8 @@ fn finds(regex: &Regex, text: &str) -> bool {
     regex.is_match(text).unwrap_or(false)
 }
 
-fn is_lan(ip: IpAddr) -> bool {
+/// Whether an address belongs to a home network, or to none.
+pub fn is_lan(ip: IpAddr) -> bool {
     // An IPv4 address written as an IPv6 one counts as what it is, except that `::ffff:0.0.0.0` is not unspecified.
     if ip.is_unspecified() {
         return true;

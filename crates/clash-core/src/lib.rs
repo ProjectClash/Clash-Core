@@ -1,5 +1,8 @@
 //! Clash core, written in Rust.
 
+#[macro_use]
+mod names;
+
 mod addresses;
 #[macro_use]
 pub mod config;
@@ -8,6 +11,7 @@ mod error;
 pub mod geo;
 mod net;
 pub mod rules;
+mod url;
 mod yaml;
 
 pub use error::Error;

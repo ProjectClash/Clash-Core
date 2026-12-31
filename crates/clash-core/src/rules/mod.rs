@@ -5,7 +5,7 @@
 mod index;
 mod matcher;
 mod parse;
-mod pattern;
+pub(crate) mod pattern;
 mod rule_set;
 pub(crate) mod text;
 
@@ -16,7 +16,10 @@ use std::net::IpAddr;
 use std::sync::Arc;
 
 pub use index::RuleList;
+pub use matcher::Ranges;
+pub(crate) use matcher::is_lan;
 use matcher::{Matcher, Query};
+pub(crate) use parse::{Fields, ranges, ranges_of};
 pub use rule_set::{Behavior, Format, RuleSet};
 
 /// The transport of a connection.
@@ -26,28 +29,6 @@ pub enum Network {
     #[default]
     Tcp,
     Udp,
-}
-
-macro_rules! names {
-    ($(#[$meta:meta])* $name:ident { $($(#[$variant_meta:meta])* $variant:ident = $text:literal,)+ }) => {
-        $(#[$meta])*
-        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-        pub enum $name { $($(#[$variant_meta])* $variant,)+ }
-
-        impl $name {
-            /// Finds one by the name mihomo gives it.
-            #[must_use]
-            pub fn from_name(name: &str) -> Option<Self> {
-                match name { $($text => Some(Self::$variant),)+ _ => None }
-            }
-
-            /// The name mihomo gives it.
-            #[must_use]
-            pub fn name(self) -> &'static str {
-                match self { $(Self::$variant => $text,)+ }
-            }
-        }
-    };
 }
 
 names! {
@@ -272,6 +253,14 @@ impl Rule {
     ) -> Result<Option<&'a str>, Need> {
         let host = connection.rule_host();
         self.target_of(Query::new(connection, &host, looked, lists))
+    }
+
+    /// Finds a rule set that it asks, or a part of it, and that is not known.
+    pub(crate) fn unknown_rule_set(&self, known: impl Fn(&str) -> bool + Copy) -> Option<&str> {
+        if self.kind == RuleType::RuleSet {
+            return Some(&*self.payload).filter(|name| !known(name));
+        }
+        (self.matcher.parts().iter()).find_map(|rule| rule.unknown_rule_set(known))
     }
 
     /// Tells whether what the rule compares is the same. For `SUB-RULE` that is its condition alone.

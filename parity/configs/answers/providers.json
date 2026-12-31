@@ -1,0 +1,810 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "usual": {
+    "dns": {
+      "default-nameserver": [
+        " 114.114.114.114:53 via ",
+        " 223.5.5.5:53 via ",
+        " 8.8.8.8:53 via ",
+        " 1.0.0.1:53 via "
+      ],
+      "fake-ip-ranges": [
+        "198.18.0.1/16"
+      ],
+      "nameserver": [
+        "https https://doh.pub:443/dns-query via ",
+        "tls 223.5.5.5:853 via "
+      ]
+    },
+    "groups": {
+      "GLOBAL": {
+        "all": [
+          "DIRECT",
+          "REJECT"
+        ],
+        "emptyFallback": "COMPATIBLE",
+        "hidden": false,
+        "icon": "",
+        "testUrl": "",
+        "type": "Selector"
+      }
+    },
+    "proxies": {
+      "COMPATIBLE": "Compatible",
+      "DIRECT": "Direct",
+      "PASS": "Pass",
+      "PASS-RULE": "PassRule",
+      "REJECT": "Reject",
+      "REJECT-DROP": "RejectDrop"
+    },
+    "sniffer": {},
+    "tun-addresses": [
+      "198.18.0.1/30",
+      "fdfe:dcba:9876::1/126"
+    ]
+  },
+  "profiles": {
+    "providers/check": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "Inline",
+            "proxies": 2,
+            "test-url": "https://check.example/"
+          }
+        }
+      }
+    },
+    "providers/check-date": {
+      "error": "parse proxy provider one error: 'health-check' expected a map, got 'struct'"
+    },
+    "providers/check-interval": {
+      "error": "parse proxy provider one error: cannot parse 'health-check.interval' as int: strconv.ParseInt: parsing \"x\": invalid syntax,'health-check.timeout' expected type 'int', got unconvertible type '[]interface {}'"
+    },
+    "providers/check-list": {
+      "error": "parse proxy provider one error: 'health-check' expected a map, got 'slice'"
+    },
+    "providers/check-no-enable": {
+      "error": "parse proxy provider one error: 'health-check' has unset fields: enable"
+    },
+    "providers/check-null": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "Inline",
+            "proxies": 2,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/check-numbers-as-keys": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "Inline",
+            "proxies": 2,
+            "test-url": "u"
+          }
+        }
+      }
+    },
+    "providers/check-only-numbers": {
+      "error": "parse proxy provider one error: 'health-check' has unset fields: enable"
+    },
+    "providers/check-status": {
+      "error": "parse proxy provider one error: invalid range: x"
+    },
+    "providers/check-word": {
+      "error": "parse proxy provider one error: 'health-check' expected a map, got 'string'"
+    },
+    "providers/dialer": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "Inline",
+            "proxies": 2,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/exclude-filter-00": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "Inline",
+            "proxies": 1,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/exclude-filter-01": {
+      "error": "parse proxy provider one error: file doesn't have any proxy"
+    },
+    "providers/exclude-filter-02": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "Inline",
+            "proxies": 1,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/exclude-filter-03": {
+      "error": "parse proxy provider one error: file doesn't have any proxy"
+    },
+    "providers/exclude-filter-04": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "Inline",
+            "proxies": 1,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/exclude-filter-05": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "Inline",
+            "proxies": 2,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/exclude-filter-06": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "Inline",
+            "proxies": 2,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/exclude-filter-07": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "Inline",
+            "proxies": 2,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/exclude-filter-08": {
+      "error": "parse proxy provider one error: file doesn't have any proxy"
+    },
+    "providers/exclude-filter-09": {
+      "error": "parse proxy provider one error: file doesn't have any proxy"
+    },
+    "providers/exclude-filter-10": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "Inline",
+            "proxies": 1,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/exclude-filter-11": {
+      "error": "parse proxy provider one error: invalid excludeFilter regex: error parsing regexp: missing closing ) in `(`"
+    },
+    "providers/exclude-filter-12": {
+      "error": "parse proxy provider one error: invalid excludeFilter regex: error parsing regexp: missing closing ) in `(`"
+    },
+    "providers/exclude-filter-13": {
+      "error": "parse proxy provider one error: invalid excludeFilter regex: error parsing regexp: unterminated [] set in `[`"
+    },
+    "providers/exclude-filter-14": {
+      "error": "parse proxy provider one error: file doesn't have any proxy"
+    },
+    "providers/exclude-filter-15": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "Inline",
+            "proxies": 1,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/exclude-filter-16": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "Inline",
+            "proxies": 1,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/exclude-type-0": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "Inline",
+            "proxies": 1,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/exclude-type-1": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "Inline",
+            "proxies": 1,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/exclude-type-2": {
+      "error": "parse proxy provider one error: file doesn't have any proxy"
+    },
+    "providers/exclude-type-3": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "Inline",
+            "proxies": 1,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/exclude-type-4": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "Inline",
+            "proxies": 2,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/exclude-type-5": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "Inline",
+            "proxies": 2,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/exclude-type-6": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "Inline",
+            "proxies": 2,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/file": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "File",
+            "proxies": 0,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/file-absolute": {
+      "error": "parse proxy provider one error: path is not subpath of home directory or SAFE_PATHS: /etc/a.yaml \n allowed paths: [$HOME]"
+    },
+    "providers/file-no-path": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "File",
+            "proxies": 0,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/file-outside": {
+      "error": "parse proxy provider one error: path is not subpath of home directory or SAFE_PATHS: /tmp/a.yaml \n allowed paths: [$HOME]"
+    },
+    "providers/file-payload": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "File",
+            "proxies": 2,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/file-round": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "File",
+            "proxies": 0,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/file-round-outside": {
+      "error": "parse proxy provider one error: path is not subpath of home directory or SAFE_PATHS: /tmp/a.yaml \n allowed paths: [$HOME]"
+    },
+    "providers/filter-00": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "Inline",
+            "proxies": 1,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/filter-01": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "Inline",
+            "proxies": 2,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/filter-02": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "Inline",
+            "proxies": 2,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/filter-03": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "Inline",
+            "proxies": 2,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/filter-04": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "Inline",
+            "proxies": 1,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/filter-05": {
+      "error": "parse proxy provider one error: doesn't match any proxy, please check your filter"
+    },
+    "providers/filter-06": {
+      "error": "parse proxy provider one error: doesn't match any proxy, please check your filter"
+    },
+    "providers/filter-07": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "Inline",
+            "proxies": 3,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/filter-08": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "Inline",
+            "proxies": 3,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/filter-09": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "Inline",
+            "proxies": 3,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/filter-10": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "Inline",
+            "proxies": 1,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/filter-11": {
+      "error": "parse proxy provider one error: invalid filter regex: error parsing regexp: missing closing ) in `(`"
+    },
+    "providers/filter-12": {
+      "error": "parse proxy provider one error: invalid filter regex: error parsing regexp: missing closing ) in `(`"
+    },
+    "providers/filter-13": {
+      "error": "parse proxy provider one error: invalid filter regex: error parsing regexp: unterminated [] set in `[`"
+    },
+    "providers/filter-14": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "Inline",
+            "proxies": 2,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/filter-15": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "Inline",
+            "proxies": 1,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/filter-16": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "Inline",
+            "proxies": 2,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/http": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "HTTP",
+            "proxies": 0,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/http-header-null": {
+      "error": "parse proxy provider one error: filed header[A] invalid"
+    },
+    "providers/http-header-numbers": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "HTTP",
+            "proxies": 0,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/http-header-word": {
+      "error": "parse proxy provider one error: 'header[A]' is not a slice"
+    },
+    "providers/http-outside": {
+      "error": "parse proxy provider one error: path is not subpath of home directory or SAFE_PATHS: /a.yaml \n allowed paths: [$HOME]"
+    },
+    "providers/http-path": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "HTTP",
+            "proxies": 0,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/http-payload": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "HTTP",
+            "proxies": 2,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/inline": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "Inline",
+            "proxies": 2,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/inline-empty": {
+      "error": "parse proxy provider one error: file doesn't have any proxy"
+    },
+    "providers/inline-no-proxy": {
+      "error": "parse proxy provider one error: file doesn't have any proxy"
+    },
+    "providers/inline-null": {
+      "error": "parse proxy provider one error: file doesn't have any proxy"
+    },
+    "providers/interval": {
+      "error": "parse proxy provider one error: cannot parse 'interval' as int: strconv.ParseInt: parsing \"x\": invalid syntax"
+    },
+    "providers/interval-and-size": {
+      "error": "parse proxy provider one error: 'proxy' expected type 'string', got unconvertible type '[]interface {}',cannot parse 'interval' as int: strconv.ParseInt: parsing \"x\": invalid syntax"
+    },
+    "providers/keys-any-case": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "Inline",
+            "proxies": 1,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/many-errors": {
+      "error": "parse proxy provider one error: 'path' expected type 'string', got unconvertible type '[]interface {}',cannot parse 'interval' as int: strconv.ParseInt: parsing \"x\": invalid syntax,cannot parse 'health-check.interval' as int: strconv.ParseInt: parsing \"x\": invalid syntax,'health-check' has unset fields: enable"
+    },
+    "providers/no-type": {
+      "error": "parse proxy provider one error: '' has unset fields: type"
+    },
+    "providers/null": {
+      "error": "parse proxy provider one error: '' has unset fields: type"
+    },
+    "providers/payload-bad-proxy": {
+      "error": "parse proxy provider one error: proxy 1 error: unsupport proxy type: what"
+    },
+    "providers/payload-bool-key": {
+      "error": "parse proxy provider one error: 'payload[0][%!!(MISSING)!(MISSING)s(bool=true)]' expected type 'string', got unconvertible type 'bool'"
+    },
+    "providers/payload-float-key": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "Inline",
+            "proxies": 1,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/payload-keys": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "Inline",
+            "proxies": 1,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/payload-no-name": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "Inline",
+            "proxies": 1,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/payload-no-type": {
+      "error": "parse proxy provider one error: proxy 0 error: missing type"
+    },
+    "providers/payload-null-field": {
+      "error": "parse proxy provider one error: filed payload[0][x] invalid"
+    },
+    "providers/payload-number-name": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "Inline",
+            "proxies": 1,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/payload-of-nulls": {
+      "error": "parse proxy provider one error: file doesn't have any proxy"
+    },
+    "providers/payload-of-words": {
+      "error": "parse proxy provider one error: 'payload[0]' expected a map, got 'string'"
+    },
+    "providers/payload-same-name": {
+      "parts": {
+        "providers": {
+          "one": {
+            "from": "Inline",
+            "proxies": 1,
+            "test-url": ""
+          }
+        }
+      }
+    },
+    "providers/payload-word": {
+      "error": "parse proxy provider one error: 'payload' is not a slice"
+    },
+    "providers/reserved": {
+      "error": "can not defined a provider called `default`"
+    },
+    "providers/rule-and-group": {
+      "error": "rules[0] [MATCH,a] error: proxy [a] not found"
+    },
+    "providers/rules-behavior-Domain": {
+      "error": "unsupported behavior type: Domain"
+    },
+    "providers/rules-behavior-classical": {
+      "parts": {
+        "rule-providers": {
+          "one": "Inline,Classical"
+        }
+      }
+    },
+    "providers/rules-behavior-domain": {
+      "parts": {
+        "rule-providers": {
+          "one": "Inline,Domain"
+        }
+      }
+    },
+    "providers/rules-behavior-empty": {
+      "error": "unsupported behavior type: "
+    },
+    "providers/rules-behavior-ipcidr": {
+      "parts": {
+        "rule-providers": {
+          "one": "Inline,IPCIDR"
+        }
+      }
+    },
+    "providers/rules-behavior-what": {
+      "error": "unsupported behavior type: what"
+    },
+    "providers/rules-file": {
+      "parts": {
+        "rule-providers": {
+          "one": "File,Domain"
+        }
+      }
+    },
+    "providers/rules-file-outside": {
+      "error": "path is not subpath of home directory or SAFE_PATHS: /tmp/a.yaml \n allowed paths: [$HOME]"
+    },
+    "providers/rules-format-empty": {
+      "parts": {
+        "rule-providers": {
+          "one": "HTTP,Domain"
+        }
+      }
+    },
+    "providers/rules-format-mrs": {
+      "parts": {
+        "rule-providers": {
+          "one": "HTTP,Domain"
+        }
+      }
+    },
+    "providers/rules-format-text": {
+      "parts": {
+        "rule-providers": {
+          "one": "HTTP,Domain"
+        }
+      }
+    },
+    "providers/rules-format-what": {
+      "error": "unsupported format type: what"
+    },
+    "providers/rules-format-yaml": {
+      "parts": {
+        "rule-providers": {
+          "one": "HTTP,Domain"
+        }
+      }
+    },
+    "providers/rules-http-outside": {
+      "error": "path is not subpath of home directory or SAFE_PATHS: /a.yaml \n allowed paths: [$HOME]"
+    },
+    "providers/rules-inline-empty": {
+      "parts": {
+        "rule-providers": {
+          "one": "Inline,Domain"
+        }
+      }
+    },
+    "providers/rules-interval": {
+      "error": "cannot parse 'interval' as int: strconv.ParseInt: parsing \"x\": invalid syntax"
+    },
+    "providers/rules-no-behavior": {
+      "error": "'' has unset fields: behavior"
+    },
+    "providers/rules-no-type": {
+      "error": "'' has unset fields: type"
+    },
+    "providers/rules-nothing": {
+      "error": "'' has unset fields: behavior, type"
+    },
+    "providers/rules-null": {
+      "error": "'' has unset fields: behavior, type"
+    },
+    "providers/rules-payload-numbers": {
+      "parts": {
+        "rule-providers": {
+          "one": "Inline,Domain"
+        }
+      }
+    },
+    "providers/rules-payload-word": {
+      "error": "'payload' is not a slice"
+    },
+    "providers/rules-type-unknown": {
+      "error": "unsupported vehicle type: what"
+    },
+    "providers/size-limit": {
+      "error": "parse proxy provider one error: cannot parse 'size-limit' as int: strconv.ParseInt: parsing \"x\": invalid syntax"
+    },
+    "providers/type-case": {
+      "error": "parse proxy provider one error: unsupport vehicle type: Inline"
+    },
+    "providers/type-empty": {
+      "error": "parse proxy provider one error: unsupport vehicle type: "
+    },
+    "providers/type-number": {
+      "error": "parse proxy provider one error: unsupport vehicle type: 5"
+    },
+    "providers/type-unknown": {
+      "error": "parse proxy provider one error: unsupport vehicle type: what"
+    }
+  }
+}

@@ -121,6 +121,9 @@ impl Geo {
                 None => Err(Error("there is no database of countries".to_owned())),
             };
         };
+        if name.is_empty() {
+            return Err(Error("[GeoIP] country code could not be empty".to_owned()));
+        }
         let (name, not) = negated(name);
         let mut lists = self
             .address_lists

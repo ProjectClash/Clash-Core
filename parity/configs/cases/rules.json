@@ -1,0 +1,529 @@
+{
+  "geosite": [
+    {
+      "name": "CN",
+      "domains": [
+        {
+          "type": "domain",
+          "value": "china.example"
+        },
+        {
+          "type": "full",
+          "value": "only.example"
+        },
+        {
+          "type": "plain",
+          "value": "keyword"
+        },
+        {
+          "type": "regex",
+          "value": "^re[0-9]+\\.example$"
+        },
+        {
+          "type": "domain",
+          "value": "Mixed.Example"
+        }
+      ]
+    },
+    {
+      "name": "category-ads",
+      "domains": [
+        {
+          "type": "domain",
+          "value": "ads.example",
+          "attributes": [
+            "ads"
+          ]
+        },
+        {
+          "type": "domain",
+          "value": "both.example",
+          "attributes": [
+            "ads",
+            "CN"
+          ]
+        },
+        {
+          "type": "full",
+          "value": "cn.example",
+          "attributes": [
+            "cn"
+          ]
+        },
+        {
+          "type": "plain",
+          "value": "track",
+          "attributes": [
+            "ads"
+          ]
+        },
+        {
+          "type": "domain",
+          "value": "none.example"
+        }
+      ]
+    },
+    {
+      "name": "geolocation-!cn",
+      "domains": [
+        {
+          "type": "domain",
+          "value": "abroad.example",
+          "attributes": [
+            "!cn"
+          ]
+        },
+        {
+          "type": "domain",
+          "value": "again.example"
+        }
+      ]
+    },
+    {
+      "name": "EMPTY",
+      "domains": []
+    },
+    {
+      "name": "cn",
+      "domains": [
+        {
+          "type": "domain",
+          "value": "second.example"
+        }
+      ]
+    },
+    {
+      "name": "star",
+      "domains": [
+        {
+          "type": "full",
+          "value": "*.star.example"
+        },
+        {
+          "type": "domain",
+          "value": "*.wide.example"
+        }
+      ]
+    },
+    {
+      "name": "bad-domain",
+      "domains": [
+        {
+          "type": "domain",
+          "value": "a..b"
+        }
+      ]
+    },
+    {
+      "name": "bad-full",
+      "domains": [
+        {
+          "type": "full",
+          "value": "trailing.example."
+        }
+      ]
+    },
+    {
+      "name": "slash",
+      "domains": [
+        {
+          "type": "full",
+          "value": "a.example/x"
+        }
+      ]
+    },
+    {
+      "name": "bad-regex",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "("
+        }
+      ]
+    },
+    {
+      "name": "rx-digits",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^ad\\d+\\.regex\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-word",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^\\w+\\.word\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-space",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^a\\sb$"
+        }
+      ]
+    },
+    {
+      "name": "rx-not-digit",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^\\D+\\.nd\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-not-word",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^x\\Wy\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-not-space",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^\\S+\\.ns\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-boundary",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "\\bbound\\b"
+        }
+      ]
+    },
+    {
+      "name": "rx-no-boundary",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "in\\Bside"
+        }
+      ]
+    },
+    {
+      "name": "rx-class",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^[a-c\\d]+\\.class\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-class-not",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^[^a-c]\\.cn\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-class-posix",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^[[:alpha:]]+\\.posix\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-class-bracket",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^[[a]+\\.br\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-class-and",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^[a&&b]+\\.and\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-class-tilde",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^[a~~b]+\\.tilde\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-class-minus",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^[a--b]+\\.minus\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-literal",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^\\Qa.b\\E\\.lit\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-unicode",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^\\p{Han}+\\.uni\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-any",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^.\\.any\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-fold",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "(?i)^FOLD\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-lazy",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^a+?\\.lazy\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-alternatives",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^(one|two)\\.alt\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-named",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^(?P<n>a)\\.named\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-end",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "end\\.example\\z"
+        }
+      ]
+    },
+    {
+      "name": "rx-start",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "\\Astart\\.example"
+        }
+      ]
+    },
+    {
+      "name": "rx-upper",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^UPPER\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-not-class",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^[\\D]\\.x\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-hex",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^\\x61\\.hex\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-brace",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^a{,2}\\.brace\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-caret-dollar",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^multi$"
+        }
+      ]
+    }
+  ],
+  "country": {
+    "type": "GeoLite2-Country",
+    "ip-version": 6,
+    "record-size": 24,
+    "records": {
+      "192.0.2.0/24": {
+        "country": {
+          "iso_code": "CN"
+        }
+      },
+      "198.51.100.0/24": {
+        "country": {
+          "iso_code": "US"
+        }
+      },
+      "2001:db8::/33": {
+        "country": {
+          "iso_code": "CN"
+        }
+      }
+    }
+  },
+  "names": [
+    "a.example",
+    "A.Example",
+    "b.example",
+    "x.a.example",
+    "y.x.a.example",
+    "set.example",
+    "x.set.example",
+    "mixed.example",
+    "spare.example",
+    "china.example",
+    "x.china.example",
+    "ads.example",
+    "none.example",
+    "keyword.test",
+    "dns.example",
+    "plus.example",
+    "x.plus.example",
+    "dot.example",
+    "x.dot.example",
+    "c.b.example",
+    "b.x.example",
+    "localhost",
+    "x.localhost",
+    "test",
+    "x.example",
+    "www.msftncsi.com",
+    "dns.example:53"
+  ],
+  "addresses": [
+    "192.0.2.1",
+    "198.51.100.7",
+    "203.0.113.5",
+    "10.1.2.3",
+    "127.0.0.1",
+    "2001:db8::1",
+    "2001:db8:5::1",
+    "2001:db8:8000::1",
+    "::ffff:192.0.2.1",
+    "::1",
+    "fd00::1"
+  ],
+  "profiles": {
+    "rules/line-00": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nrules: [\"MATCH,a\"]\n",
+    "rules/line-01": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nrules: [\"MATCH\"]\n",
+    "rules/line-02": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nrules: [\"\"]\n",
+    "rules/line-03": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nrules: [\"DOMAIN,a.example\"]\n",
+    "rules/line-04": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nrules: [\"DOMAIN,a.example,a\"]\n",
+    "rules/line-05": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nrules: [\"domain,A.example,a\"]\n",
+    "rules/line-06": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nrules: [\" DOMAIN , a.example , a \"]\n",
+    "rules/line-07": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nrules: [\"DOMAIN,a.example,x\"]\n",
+    "rules/line-08": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nrules: [\"DOMAIN,,a\"]\n",
+    "rules/line-09": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nrules: [\"WHAT,x,a\"]\n",
+    "rules/line-10": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nrules: [\"WHAT,x,y\"]\n",
+    "rules/line-11": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nrules: [\"DOMAIN,a.example,GLOBAL\"]\n",
+    "rules/line-12": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nrules: [\"DOMAIN,a.example,PASS-RULE\"]\n",
+    "rules/line-13": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nrules: [\"RULE-SET,names,a\"]\n",
+    "rules/line-14": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nrules: [\"RULE-SET,x,a\"]\n",
+    "rules/line-15": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nrules: [\"RULE-SET,later,a\"]\n",
+    "rules/line-16": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nrules: [\"rule-set,names,a\"]\n",
+    "rules/line-17": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nrules: [\"RULE-SET,NAMES,a\"]\n",
+    "rules/line-18": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nrules: [\"AND,((RULE-SET,names),(RULE-SET,x)),a\"]\n",
+    "rules/line-19": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nrules: [\"NOT,((RULE-SET,y)),a\"]\n",
+    "rules/line-20": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nrules: [\"OR,((NOT,((RULE-SET,y))),(DOMAIN,a)),a\"]\n",
+    "rules/line-21": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nrules: [\"GEOSITE,cn,a\"]\n",
+    "rules/line-22": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nrules: [\"GEOSITE,nope,a\"]\n",
+    "rules/line-23": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nrules: [\"GEOIP,cn,a,no-resolve\"]\n",
+    "rules/line-24": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nrules: [\"GEOIP,lan,a\"]\n",
+    "rules/line-25": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nrules: [\"IP-CIDR,x,a\"]\n",
+    "rules/line-26": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nrules: [\"IP-CIDR,192.0.2.0/24,a,no-resolve\"]\n",
+    "rules/line-27": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nrules: [\"SUB-RULE,(DOMAIN,a.example),x\"]\n",
+    "rules/line-28": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nrules: [\"SUB-RULE,(DOMAIN,a.example),a\"]\n",
+    "rules/line-29": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nrules: [\"DOMAIN,a.example,a%\"]\n",
+    "rules/line-30": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nrules: [\"DOMAIN,a.example,%s\"]\n",
+    "rules/line-31": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nrules: [\"MATCH,a,b\"]\n",
+    "rules/line-32": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nrules: [\"DOMAIN-REGEX,(,a\"]\n",
+    "rules/line-33": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nrules: [\"AND,(DOMAIN,a),a\"]\n",
+    "rules/several": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nrules: [\"DOMAIN,a.example,a\", \"IP-CIDR,192.0.2.0/24,b\", \"MATCH,DIRECT\"]\n",
+    "rules/third-bad": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nrules: [\"MATCH,a\", \"MATCH,b\", \"MATCH,x\"]\n",
+    "rules/number": "rules: [5]\n",
+    "rules/map": "rules: [{a: b}]\n",
+    "rules/sub-one": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsub-rules: {\"x\": [\"DOMAIN,a.example,a\", \"MATCH,b\"]}\nrules: [\"SUB-RULE,(NETWORK,tcp),x\", \"MATCH,a\"]\n",
+    "rules/sub-unknown": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsub-rules: {\"x\": [\"MATCH,a\"]}\nrules: [\"SUB-RULE,(NETWORK,tcp),y\"]\n",
+    "rules/sub-empty-name": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsub-rules: {\"\": [\"MATCH,a\"]}\nrules: [\"MATCH,a\"]\n",
+    "rules/sub-empty": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsub-rules: {\"x\": []}\nrules: [\"SUB-RULE,(NETWORK,tcp),x\"]\n",
+    "rules/sub-null": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsub-rules: {\"x\": null}\nrules: [\"SUB-RULE,(NETWORK,tcp),x\"]\n",
+    "rules/sub-nested": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsub-rules: {\"x\": [\"SUB-RULE,(NETWORK,tcp),y\"], \"y\": [\"MATCH,a\"]}\nrules: [\"MATCH,a\"]\n",
+    "rules/sub-itself": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsub-rules: {\"x\": [\"MATCH,a\", \"SUB-RULE,(NETWORK,tcp),x\"]}\nrules: [\"MATCH,a\"]\n",
+    "rules/sub-circle": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsub-rules: {\"x\": [\"SUB-RULE,(NETWORK,tcp),y\"], \"y\": [\"SUB-RULE,(NETWORK,udp),x\"]}\nrules: [\"MATCH,a\"]\n",
+    "rules/sub-into-circle": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsub-rules: {\"x\": [\"SUB-RULE,(NETWORK,tcp),y\"], \"y\": [\"SUB-RULE,(NETWORK,udp),y\"]}\nrules: [\"MATCH,a\"]\n",
+    "rules/sub-diamond": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsub-rules: {\"x\": [\"SUB-RULE,(NETWORK,tcp),y\", \"SUB-RULE,(NETWORK,tcp),z\"], \"y\": [\"SUB-RULE,(NETWORK,tcp),w\"], \"z\": [\"SUB-RULE,(NETWORK,tcp),w\"], \"w\": [\"MATCH,a\"]}\nrules: [\"MATCH,a\"]\n",
+    "rules/sub-three-ways": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsub-rules: {\"x\": [\"SUB-RULE,(NETWORK,tcp),w\", \"SUB-RULE,(NETWORK,tcp),w\", \"SUB-RULE,(NETWORK,tcp),w\"], \"y\": [\"SUB-RULE,(NETWORK,tcp),w\"], \"w\": [\"MATCH,a\"]}\nrules: [\"MATCH,a\"]\n",
+    "rules/sub-bad-line": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsub-rules: {\"x\": [\"MATCH,a\", \"DOMAIN,b\"]}\nrules: [\"MATCH,a\"]\n",
+    "rules/sub-unknown-proxy": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsub-rules: {\"x\": [\"MATCH,nope\"]}\nrules: [\"MATCH,a\"]\n",
+    "rules/sub-unknown-list": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsub-rules: {\"x\": [\"SUB-RULE,(NETWORK,tcp),nope\"]}\nrules: [\"MATCH,a\"]\n",
+    "rules/sub-unknown-set": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsub-rules: {\"x\": [\"RULE-SET,nope,a\"]}\nrules: [\"MATCH,a\"]\n",
+    "rules/sub-named-as-proxy": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsub-rules: {\"a\": [\"MATCH,b\"]}\nrules: [\"SUB-RULE,(NETWORK,tcp),a\"]\n",
+    "rules/sub-to-proxy": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsub-rules: {\"x\": [\"MATCH,b\", \"SUB-RULE,(NETWORK,tcp),a\"]}\nrules: [\"MATCH,a\"]\n",
+    "rules/sub-target-is-list": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsub-rules: {\"x\": [\"MATCH,b\"]}\nrules: [\"MATCH,x\"]\n",
+    "rules/sub-circle-of-three": "proxies:\n- {name: a, type: direct}\n- {name: b, type: socks5, server: 192.0.2.1, port: 1080}\n- {name: HK 1, type: http, server: proxy.example, port: 80}\n- {name: HK 2, type: direct}\n- {name: US 1, type: socks5, server: proxy.example, port: 1080}\nrule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsub-rules: {\"x\": [\"SUB-RULE,(NETWORK,tcp),y\"], \"y\": [\"SUB-RULE,(NETWORK,udp),z\"], \"z\": [\"SUB-RULE,(NETWORK,udp),x\"]}\nrules: [\"MATCH,a\"]\n"
+  }
+}

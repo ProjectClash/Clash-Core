@@ -1,0 +1,414 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "usual": {
+    "dns": {
+      "default-nameserver": [
+        " 114.114.114.114:53 via ",
+        " 223.5.5.5:53 via ",
+        " 8.8.8.8:53 via ",
+        " 1.0.0.1:53 via "
+      ],
+      "fake-ip-ranges": [
+        "198.18.0.1/16"
+      ],
+      "nameserver": [
+        "https https://doh.pub:443/dns-query via ",
+        "tls 223.5.5.5:853 via "
+      ]
+    },
+    "groups": {
+      "GLOBAL": {
+        "all": [
+          "DIRECT",
+          "REJECT"
+        ],
+        "emptyFallback": "COMPATIBLE",
+        "hidden": false,
+        "icon": "",
+        "testUrl": "",
+        "type": "Selector"
+      }
+    },
+    "hosts": {
+      "localhost": [
+        "127.0.0.1"
+      ]
+    },
+    "proxies": {
+      "COMPATIBLE": "Compatible",
+      "DIRECT": "Direct",
+      "PASS": "Pass",
+      "PASS-RULE": "PassRule",
+      "REJECT": "Reject",
+      "REJECT-DROP": "RejectDrop"
+    },
+    "sniffer": {},
+    "tun-addresses": [
+      "198.18.0.1/30",
+      "fdfe:dcba:9876::1/126"
+    ]
+  },
+  "profiles": {
+    "hosts/bad-names": {},
+    "hosts/case": {
+      "parts": {
+        "hosts": {
+          "A.Example": [
+            "192.0.2.1"
+          ],
+          "a.example": [
+            "192.0.2.1"
+          ],
+          "localhost": [
+            "127.0.0.1"
+          ]
+        }
+      }
+    },
+    "hosts/chain": {
+      "parts": {
+        "hosts": {
+          "A.Example": "b.example",
+          "a.example": "b.example",
+          "b.example": "c.example",
+          "localhost": [
+            "127.0.0.1"
+          ]
+        }
+      }
+    },
+    "hosts/circle": {
+      "one-of-errors": [
+        "a.example, there is a cycle in domain name mapping",
+        "b.example, there is a cycle in domain name mapping"
+      ]
+    },
+    "hosts/circle-of-three": {
+      "one-of-errors": [
+        "a.example, there is a cycle in domain name mapping",
+        "b.example, there is a cycle in domain name mapping",
+        "c.example, there is a cycle in domain name mapping"
+      ]
+    },
+    "hosts/empty-list": {
+      "error": "[] is not a valid value"
+    },
+    "hosts/empty-text": {
+      "error": " is not a valid value"
+    },
+    "hosts/float": {
+      "error": "value format error, must be string or array"
+    },
+    "hosts/integer-name": {},
+    "hosts/itself": {
+      "parts": {
+        "hosts": {
+          "A.Example": "a.example",
+          "a.example": "a.example",
+          "localhost": [
+            "127.0.0.1"
+          ]
+        }
+      }
+    },
+    "hosts/lan-and-more": {
+      "error": "[lan x] is not a valid value"
+    },
+    "hosts/large-in-list": {
+      "error": "[%!s(float64=1e+21) %!s(float64=1e+20) %!s(float64=1e-05) %!s(float64=0.0001) %!s(uint64=18446744073709551615) %!s(float64=+Inf) %!s(float64=-Inf) %!s(float64=NaN) %!s(float64=1e+06) %!s(float64=999999.5) %!s(float64=1.2345675e+06)] is not a valid value"
+    },
+    "hosts/localhost": {
+      "parts": {
+        "hosts": {
+          "localhost": [
+            "192.0.2.1"
+          ]
+        }
+      }
+    },
+    "hosts/map": {
+      "error": "value format error, must be string or array"
+    },
+    "hosts/map-in-list": {
+      "error": "[map[a:[%!s(int=1) d] b:c] %!s(int=5)] is not a valid value"
+    },
+    "hosts/mapped": {
+      "parts": {
+        "hosts": {
+          "A.Example": [
+            "192.0.2.1"
+          ],
+          "a.example": [
+            "192.0.2.1"
+          ],
+          "localhost": [
+            "127.0.0.1"
+          ]
+        }
+      }
+    },
+    "hosts/mixed-list": {
+      "error": "[192.0.2.1 x] is not a valid value"
+    },
+    "hosts/name": {
+      "parts": {
+        "hosts": {
+          "A.Example": "b.example",
+          "a.example": "b.example",
+          "localhost": [
+            "127.0.0.1"
+          ]
+        }
+      }
+    },
+    "hosts/name-dots": {
+      "parts": {
+        "hosts": {
+          "A.Example": "b.example",
+          "a.example": "b.example",
+          "localhost": [
+            "127.0.0.1"
+          ]
+        }
+      }
+    },
+    "hosts/name-one-label": {
+      "error": "b is not a valid value"
+    },
+    "hosts/null": {
+      "error": "the reference crashes: runtime error: invalid memory address or nil pointer dereference"
+    },
+    "hosts/number": {
+      "error": "value format error, must be string or array"
+    },
+    "hosts/number-in-list": {
+      "error": "[%!s(int=5)] is not a valid value"
+    },
+    "hosts/numbers-in-list": {
+      "error": "[%!s(int=5) %!s(float64=1.5) %!s(bool=true) <nil> x] is not a valid value"
+    },
+    "hosts/one": {
+      "parts": {
+        "hosts": {
+          "A.Example": [
+            "192.0.2.1"
+          ],
+          "a.example": [
+            "192.0.2.1"
+          ],
+          "localhost": [
+            "127.0.0.1"
+          ]
+        }
+      }
+    },
+    "hosts/one-in-list": {
+      "parts": {
+        "hosts": {
+          "A.Example": "b.example",
+          "a.example": "b.example",
+          "localhost": [
+            "127.0.0.1"
+          ]
+        }
+      }
+    },
+    "hosts/plus-one-label": {
+      "parts": {
+        "hosts": {
+          "A.Example": [
+            "192.0.2.1"
+          ],
+          "a.example": [
+            "192.0.2.1"
+          ],
+          "ads.example": [
+            "192.0.2.1"
+          ],
+          "b.example": [
+            "192.0.2.1"
+          ],
+          "b.x.example": [
+            "192.0.2.1"
+          ],
+          "c.b.example": [
+            "192.0.2.1"
+          ],
+          "china.example": [
+            "192.0.2.1"
+          ],
+          "dns.example": [
+            "192.0.2.1"
+          ],
+          "dot.example": [
+            "192.0.2.1"
+          ],
+          "localhost": [
+            "127.0.0.1"
+          ],
+          "mixed.example": [
+            "192.0.2.1"
+          ],
+          "none.example": [
+            "192.0.2.1"
+          ],
+          "plus.example": [
+            "192.0.2.1"
+          ],
+          "set.example": [
+            "192.0.2.1"
+          ],
+          "spare.example": [
+            "192.0.2.1"
+          ],
+          "x.a.example": [
+            "192.0.2.1"
+          ],
+          "x.china.example": [
+            "192.0.2.1"
+          ],
+          "x.dot.example": [
+            "192.0.2.1"
+          ],
+          "x.example": [
+            "192.0.2.1"
+          ],
+          "x.plus.example": [
+            "192.0.2.1"
+          ],
+          "x.set.example": [
+            "192.0.2.1"
+          ],
+          "y.x.a.example": [
+            "192.0.2.1"
+          ]
+        }
+      }
+    },
+    "hosts/several": {
+      "parts": {
+        "hosts": {
+          "A.Example": [
+            "192.0.2.1",
+            "2001:db8::1"
+          ],
+          "a.example": [
+            "192.0.2.1",
+            "2001:db8::1"
+          ],
+          "localhost": [
+            "127.0.0.1"
+          ]
+        }
+      }
+    },
+    "hosts/star": {
+      "parts": {
+        "hosts": {
+          "localhost": [
+            "127.0.0.1"
+          ],
+          "test": [
+            "192.0.2.1"
+          ]
+        }
+      }
+    },
+    "hosts/texts-in-error": {
+      "error": "[a b c] is not a valid value"
+    },
+    "hosts/true": {
+      "error": "value format error, must be string or array"
+    },
+    "hosts/two-names": {
+      "error": "[b.example c.example] is not a valid value"
+    },
+    "hosts/wildcards": {
+      "parts": {
+        "hosts": {
+          "A.Example": [
+            "192.0.2.4"
+          ],
+          "a.example": [
+            "192.0.2.4"
+          ],
+          "ads.example": [
+            "192.0.2.1"
+          ],
+          "b.example": [
+            "192.0.2.1"
+          ],
+          "b.x.example": [
+            "192.0.2.6"
+          ],
+          "c.b.example": [
+            "192.0.2.5"
+          ],
+          "china.example": [
+            "192.0.2.1"
+          ],
+          "dns.example": [
+            "192.0.2.1"
+          ],
+          "dot.example": [
+            "192.0.2.1"
+          ],
+          "localhost": [
+            "127.0.0.1"
+          ],
+          "mixed.example": [
+            "192.0.2.1"
+          ],
+          "none.example": [
+            "192.0.2.1"
+          ],
+          "plus.example": [
+            "192.0.2.2"
+          ],
+          "set.example": [
+            "192.0.2.1"
+          ],
+          "spare.example": [
+            "192.0.2.1"
+          ],
+          "x.a.example": [
+            "192.0.2.5"
+          ],
+          "x.china.example": [
+            "192.0.2.5"
+          ],
+          "x.dot.example": [
+            "192.0.2.3"
+          ],
+          "x.example": [
+            "192.0.2.1"
+          ],
+          "x.plus.example": [
+            "192.0.2.2"
+          ],
+          "x.set.example": [
+            "192.0.2.5"
+          ]
+        }
+      }
+    },
+    "hosts/word": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!int `5` into map[string]interface {}"
+    },
+    "hosts/zone": {
+      "parts": {
+        "hosts": {
+          "A.Example": [
+            "fe80::1%en0"
+          ],
+          "a.example": [
+            "fe80::1%en0"
+          ],
+          "localhost": [
+            "127.0.0.1"
+          ]
+        }
+      }
+    }
+  }
+}

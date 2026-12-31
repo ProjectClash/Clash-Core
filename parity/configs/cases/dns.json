@@ -1,0 +1,812 @@
+{
+  "geosite": [
+    {
+      "name": "CN",
+      "domains": [
+        {
+          "type": "domain",
+          "value": "china.example"
+        },
+        {
+          "type": "full",
+          "value": "only.example"
+        },
+        {
+          "type": "plain",
+          "value": "keyword"
+        },
+        {
+          "type": "regex",
+          "value": "^re[0-9]+\\.example$"
+        },
+        {
+          "type": "domain",
+          "value": "Mixed.Example"
+        }
+      ]
+    },
+    {
+      "name": "category-ads",
+      "domains": [
+        {
+          "type": "domain",
+          "value": "ads.example",
+          "attributes": [
+            "ads"
+          ]
+        },
+        {
+          "type": "domain",
+          "value": "both.example",
+          "attributes": [
+            "ads",
+            "CN"
+          ]
+        },
+        {
+          "type": "full",
+          "value": "cn.example",
+          "attributes": [
+            "cn"
+          ]
+        },
+        {
+          "type": "plain",
+          "value": "track",
+          "attributes": [
+            "ads"
+          ]
+        },
+        {
+          "type": "domain",
+          "value": "none.example"
+        }
+      ]
+    },
+    {
+      "name": "geolocation-!cn",
+      "domains": [
+        {
+          "type": "domain",
+          "value": "abroad.example",
+          "attributes": [
+            "!cn"
+          ]
+        },
+        {
+          "type": "domain",
+          "value": "again.example"
+        }
+      ]
+    },
+    {
+      "name": "EMPTY",
+      "domains": []
+    },
+    {
+      "name": "cn",
+      "domains": [
+        {
+          "type": "domain",
+          "value": "second.example"
+        }
+      ]
+    },
+    {
+      "name": "star",
+      "domains": [
+        {
+          "type": "full",
+          "value": "*.star.example"
+        },
+        {
+          "type": "domain",
+          "value": "*.wide.example"
+        }
+      ]
+    },
+    {
+      "name": "bad-domain",
+      "domains": [
+        {
+          "type": "domain",
+          "value": "a..b"
+        }
+      ]
+    },
+    {
+      "name": "bad-full",
+      "domains": [
+        {
+          "type": "full",
+          "value": "trailing.example."
+        }
+      ]
+    },
+    {
+      "name": "slash",
+      "domains": [
+        {
+          "type": "full",
+          "value": "a.example/x"
+        }
+      ]
+    },
+    {
+      "name": "bad-regex",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "("
+        }
+      ]
+    },
+    {
+      "name": "rx-digits",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^ad\\d+\\.regex\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-word",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^\\w+\\.word\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-space",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^a\\sb$"
+        }
+      ]
+    },
+    {
+      "name": "rx-not-digit",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^\\D+\\.nd\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-not-word",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^x\\Wy\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-not-space",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^\\S+\\.ns\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-boundary",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "\\bbound\\b"
+        }
+      ]
+    },
+    {
+      "name": "rx-no-boundary",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "in\\Bside"
+        }
+      ]
+    },
+    {
+      "name": "rx-class",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^[a-c\\d]+\\.class\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-class-not",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^[^a-c]\\.cn\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-class-posix",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^[[:alpha:]]+\\.posix\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-class-bracket",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^[[a]+\\.br\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-class-and",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^[a&&b]+\\.and\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-class-tilde",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^[a~~b]+\\.tilde\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-class-minus",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^[a--b]+\\.minus\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-literal",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^\\Qa.b\\E\\.lit\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-unicode",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^\\p{Han}+\\.uni\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-any",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^.\\.any\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-fold",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "(?i)^FOLD\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-lazy",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^a+?\\.lazy\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-alternatives",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^(one|two)\\.alt\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-named",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^(?P<n>a)\\.named\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-end",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "end\\.example\\z"
+        }
+      ]
+    },
+    {
+      "name": "rx-start",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "\\Astart\\.example"
+        }
+      ]
+    },
+    {
+      "name": "rx-upper",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^UPPER\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-not-class",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^[\\D]\\.x\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-hex",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^\\x61\\.hex\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-brace",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^a{,2}\\.brace\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-caret-dollar",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^multi$"
+        }
+      ]
+    }
+  ],
+  "country": {
+    "type": "GeoLite2-Country",
+    "ip-version": 6,
+    "record-size": 24,
+    "records": {
+      "192.0.2.0/24": {
+        "country": {
+          "iso_code": "CN"
+        }
+      },
+      "198.51.100.0/24": {
+        "country": {
+          "iso_code": "US"
+        }
+      },
+      "2001:db8::/33": {
+        "country": {
+          "iso_code": "CN"
+        }
+      }
+    }
+  },
+  "names": [
+    "a.example",
+    "A.Example",
+    "b.example",
+    "x.a.example",
+    "y.x.a.example",
+    "set.example",
+    "x.set.example",
+    "mixed.example",
+    "spare.example",
+    "china.example",
+    "x.china.example",
+    "ads.example",
+    "none.example",
+    "keyword.test",
+    "dns.example",
+    "plus.example",
+    "x.plus.example",
+    "dot.example",
+    "x.dot.example",
+    "c.b.example",
+    "b.x.example",
+    "localhost",
+    "x.localhost",
+    "test",
+    "x.example",
+    "www.msftncsi.com",
+    "dns.example:53"
+  ],
+  "addresses": [
+    "192.0.2.1",
+    "198.51.100.7",
+    "203.0.113.5",
+    "10.1.2.3",
+    "127.0.0.1",
+    "2001:db8::1",
+    "2001:db8:5::1",
+    "2001:db8:8000::1",
+    "::ffff:192.0.2.1",
+    "::1",
+    "fd00::1"
+  ],
+  "profiles": {
+    "dns/server-00": "dns: {nameserver: [\"192.0.2.1\"]}\n",
+    "dns/default-00": "dns: {default-nameserver: [\"192.0.2.1\"]}\n",
+    "dns/server-01": "dns: {nameserver: [\"192.0.2.1:54\"]}\n",
+    "dns/default-01": "dns: {default-nameserver: [\"192.0.2.1:54\"]}\n",
+    "dns/server-02": "dns: {nameserver: [\"2001:db8::1\"]}\n",
+    "dns/default-02": "dns: {default-nameserver: [\"2001:db8::1\"]}\n",
+    "dns/server-03": "dns: {nameserver: [\"[2001:db8::1]\"]}\n",
+    "dns/default-03": "dns: {default-nameserver: [\"[2001:db8::1]\"]}\n",
+    "dns/server-04": "dns: {nameserver: [\"[2001:db8::1]:54\"]}\n",
+    "dns/default-04": "dns: {default-nameserver: [\"[2001:db8::1]:54\"]}\n",
+    "dns/server-05": "dns: {nameserver: [\"fe80::1%en0\"]}\n",
+    "dns/default-05": "dns: {default-nameserver: [\"fe80::1%en0\"]}\n",
+    "dns/server-06": "dns: {nameserver: [\"[fe80::1%25en0]:54\"]}\n",
+    "dns/default-06": "dns: {default-nameserver: [\"[fe80::1%25en0]:54\"]}\n",
+    "dns/server-07": "dns: {nameserver: [\"dns.example\"]}\n",
+    "dns/default-07": "dns: {default-nameserver: [\"dns.example\"]}\n",
+    "dns/server-08": "dns: {nameserver: [\"dns.example:54\"]}\n",
+    "dns/default-08": "dns: {default-nameserver: [\"dns.example:54\"]}\n",
+    "dns/server-09": "dns: {nameserver: [\"dns.example:x\"]}\n",
+    "dns/default-09": "dns: {default-nameserver: [\"dns.example:x\"]}\n",
+    "dns/server-10": "dns: {nameserver: [\"dns.example:1:2\"]}\n",
+    "dns/default-10": "dns: {default-nameserver: [\"dns.example:1:2\"]}\n",
+    "dns/server-11": "dns: {nameserver: [\"udp://192.0.2.1\"]}\n",
+    "dns/default-11": "dns: {default-nameserver: [\"udp://192.0.2.1\"]}\n",
+    "dns/server-12": "dns: {nameserver: [\"udp://192.0.2.1:54/path\"]}\n",
+    "dns/default-12": "dns: {default-nameserver: [\"udp://192.0.2.1:54/path\"]}\n",
+    "dns/server-13": "dns: {nameserver: [\"tcp://dns.example\"]}\n",
+    "dns/default-13": "dns: {default-nameserver: [\"tcp://dns.example\"]}\n",
+    "dns/server-14": "dns: {nameserver: [\"TCP://dns.example\"]}\n",
+    "dns/default-14": "dns: {default-nameserver: [\"TCP://dns.example\"]}\n",
+    "dns/server-15": "dns: {nameserver: [\"tls://dns.example\"]}\n",
+    "dns/default-15": "dns: {default-nameserver: [\"tls://dns.example\"]}\n",
+    "dns/server-16": "dns: {nameserver: [\"tls://dns.example:1853#DIRECT\"]}\n",
+    "dns/default-16": "dns: {default-nameserver: [\"tls://dns.example:1853#DIRECT\"]}\n",
+    "dns/server-17": "dns: {nameserver: [\"https://dns.example/dns-query\"]}\n",
+    "dns/default-17": "dns: {default-nameserver: [\"https://dns.example/dns-query\"]}\n",
+    "dns/server-18": "dns: {nameserver: [\"https://dns.example\"]}\n",
+    "dns/default-18": "dns: {default-nameserver: [\"https://dns.example\"]}\n",
+    "dns/server-19": "dns: {nameserver: [\"https://dns.example:8443/q?x=1#a&b=c&d\"]}\n",
+    "dns/default-19": "dns: {default-nameserver: [\"https://dns.example:8443/q?x=1#a&b=c&d\"]}\n",
+    "dns/server-20": "dns: {nameserver: [\"http://dns.example/q\"]}\n",
+    "dns/default-20": "dns: {default-nameserver: [\"http://dns.example/q\"]}\n",
+    "dns/server-21": "dns: {nameserver: [\"http://dns.example:1:2/q\"]}\n",
+    "dns/default-21": "dns: {default-nameserver: [\"http://dns.example:1:2/q\"]}\n",
+    "dns/server-22": "dns: {nameserver: [\"https://us%20er@dns.example/q\"]}\n",
+    "dns/default-22": "dns: {default-nameserver: [\"https://us%20er@dns.example/q\"]}\n",
+    "dns/server-23": "dns: {nameserver: [\"https://user@dns.example/q\"]}\n",
+    "dns/default-23": "dns: {default-nameserver: [\"https://user@dns.example/q\"]}\n",
+    "dns/server-24": "dns: {nameserver: [\"https://@dns.example/\"]}\n",
+    "dns/default-24": "dns: {default-nameserver: [\"https://@dns.example/\"]}\n",
+    "dns/server-25": "dns: {nameserver: [\"https://dns.example/a%2Fb%20c\"]}\n",
+    "dns/default-25": "dns: {default-nameserver: [\"https://dns.example/a%2Fb%20c\"]}\n",
+    "dns/server-26": "dns: {nameserver: [\"https://dns.example/a b(c)'!*\"]}\n",
+    "dns/default-26": "dns: {default-nameserver: [\"https://dns.example/a b(c)'!*\"]}\n",
+    "dns/server-27": "dns: {nameserver: [\"https://[2001:db8::1]/q\"]}\n",
+    "dns/default-27": "dns: {default-nameserver: [\"https://[2001:db8::1]/q\"]}\n",
+    "dns/server-28": "dns: {nameserver: [\"https://[2001:db8::1%25en0]/q\"]}\n",
+    "dns/default-28": "dns: {default-nameserver: [\"https://[2001:db8::1%25en0]/q\"]}\n",
+    "dns/server-29": "dns: {nameserver: [\"https://[192.0.2.1]/q\"]}\n",
+    "dns/default-29": "dns: {default-nameserver: [\"https://[192.0.2.1]/q\"]}\n",
+    "dns/server-30": "dns: {nameserver: [\"https://dns.exa%6Dple/\"]}\n",
+    "dns/default-30": "dns: {default-nameserver: [\"https://dns.exa%6Dple/\"]}\n",
+    "dns/server-31": "dns: {nameserver: [\"https://dns%2eexample/\"]}\n",
+    "dns/default-31": "dns: {default-nameserver: [\"https://dns%2eexample/\"]}\n",
+    "dns/server-32": "dns: {nameserver: [\"https://dns%zz/\"]}\n",
+    "dns/default-32": "dns: {default-nameserver: [\"https://dns%zz/\"]}\n",
+    "dns/server-33": "dns: {nameserver: [\"https://dns.example/%zz\"]}\n",
+    "dns/default-33": "dns: {default-nameserver: [\"https://dns.example/%zz\"]}\n",
+    "dns/server-34": "dns: {nameserver: [\"https://dns.example/#%zz\"]}\n",
+    "dns/default-34": "dns: {default-nameserver: [\"https://dns.example/#%zz\"]}\n",
+    "dns/server-35": "dns: {nameserver: [\"https://exa mple/\"]}\n",
+    "dns/default-35": "dns: {default-nameserver: [\"https://exa mple/\"]}\n",
+    "dns/server-36": "dns: {nameserver: [\"https://dné.example/é\"]}\n",
+    "dns/default-36": "dns: {default-nameserver: [\"https://dné.example/é\"]}\n",
+    "dns/server-37": "dns: {nameserver: [\"https:///q\"]}\n",
+    "dns/default-37": "dns: {default-nameserver: [\"https:///q\"]}\n",
+    "dns/server-38": "dns: {nameserver: [\"https:/q\"]}\n",
+    "dns/default-38": "dns: {default-nameserver: [\"https:/q\"]}\n",
+    "dns/server-39": "dns: {nameserver: [\"https:q://\"]}\n",
+    "dns/default-39": "dns: {default-nameserver: [\"https:q://\"]}\n",
+    "dns/server-40": "dns: {nameserver: [\"quic://dns.example\"]}\n",
+    "dns/default-40": "dns: {default-nameserver: [\"quic://dns.example\"]}\n",
+    "dns/server-41": "dns: {nameserver: [\"quic://dns.example:1\"]}\n",
+    "dns/default-41": "dns: {default-nameserver: [\"quic://dns.example:1\"]}\n",
+    "dns/server-42": "dns: {nameserver: [\"system\"]}\n",
+    "dns/default-42": "dns: {default-nameserver: [\"system\"]}\n",
+    "dns/server-43": "dns: {nameserver: [\"system://\"]}\n",
+    "dns/default-43": "dns: {default-nameserver: [\"system://\"]}\n",
+    "dns/server-44": "dns: {nameserver: [\"system://x\"]}\n",
+    "dns/default-44": "dns: {default-nameserver: [\"system://x\"]}\n",
+    "dns/server-45": "dns: {nameserver: [\"dhcp://en0\"]}\n",
+    "dns/default-45": "dns: {default-nameserver: [\"dhcp://en0\"]}\n",
+    "dns/server-46": "dns: {nameserver: [\"dhcp://system\"]}\n",
+    "dns/default-46": "dns: {default-nameserver: [\"dhcp://system\"]}\n",
+    "dns/server-47": "dns: {nameserver: [\"DHCP://en0\"]}\n",
+    "dns/default-47": "dns: {default-nameserver: [\"DHCP://en0\"]}\n",
+    "dns/server-48": "dns: {nameserver: [\"dhcp://some name\"]}\n",
+    "dns/default-48": "dns: {default-nameserver: [\"dhcp://some name\"]}\n",
+    "dns/server-49": "dns: {nameserver: [\"dhcp:x://\"]}\n",
+    "dns/default-49": "dns: {default-nameserver: [\"dhcp:x://\"]}\n",
+    "dns/server-50": "dns: {nameserver: [\"rcode://success\"]}\n",
+    "dns/default-50": "dns: {default-nameserver: [\"rcode://success\"]}\n",
+    "dns/server-51": "dns: {nameserver: [\"rcode://refused\"]}\n",
+    "dns/default-51": "dns: {default-nameserver: [\"rcode://refused\"]}\n",
+    "dns/server-52": "dns: {nameserver: [\"rcode://what\"]}\n",
+    "dns/default-52": "dns: {default-nameserver: [\"rcode://what\"]}\n",
+    "dns/server-53": "dns: {nameserver: [\"rcode://\"]}\n",
+    "dns/default-53": "dns: {default-nameserver: [\"rcode://\"]}\n",
+    "dns/server-54": "dns: {nameserver: [\"ts://node\"]}\n",
+    "dns/default-54": "dns: {default-nameserver: [\"ts://node\"]}\n",
+    "dns/server-55": "dns: {nameserver: [\"tailscale://node#x\"]}\n",
+    "dns/default-55": "dns: {default-nameserver: [\"tailscale://node#x\"]}\n",
+    "dns/server-56": "dns: {nameserver: [\"ts://\"]}\n",
+    "dns/default-56": "dns: {default-nameserver: [\"ts://\"]}\n",
+    "dns/server-57": "dns: {nameserver: [\"et://node\"]}\n",
+    "dns/default-57": "dns: {default-nameserver: [\"et://node\"]}\n",
+    "dns/server-58": "dns: {nameserver: [\"easytier://\"]}\n",
+    "dns/default-58": "dns: {default-nameserver: [\"easytier://\"]}\n",
+    "dns/server-59": "dns: {nameserver: [\"what://x\"]}\n",
+    "dns/default-59": "dns: {default-nameserver: [\"what://x\"]}\n",
+    "dns/server-60": "dns: {nameserver: [\"://x\"]}\n",
+    "dns/default-60": "dns: {default-nameserver: [\"://x\"]}\n",
+    "dns/server-61": "dns: {nameserver: [\"\"]}\n",
+    "dns/default-61": "dns: {default-nameserver: [\"\"]}\n",
+    "dns/server-62": "dns: {nameserver: [\"#a\"]}\n",
+    "dns/default-62": "dns: {default-nameserver: [\"#a\"]}\n",
+    "dns/server-63": "dns: {nameserver: [\"192.0.2.1#DIRECT\"]}\n",
+    "dns/default-63": "dns: {default-nameserver: [\"192.0.2.1#DIRECT\"]}\n",
+    "dns/server-64": "dns: {nameserver: [\"192.0.2.1#a=b&c=d\"]}\n",
+    "dns/default-64": "dns: {default-nameserver: [\"192.0.2.1#a=b&c=d\"]}\n",
+    "dns/server-65": "dns: {nameserver: [\"192.0.2.1#a=b=c&&x\"]}\n",
+    "dns/default-65": "dns: {default-nameserver: [\"192.0.2.1#a=b=c&&x\"]}\n",
+    "dns/server-66": "dns: {nameserver: [\"tls://dns.example#h3=true&skip-cert-verify=true&\"]}\n",
+    "dns/default-66": "dns: {default-nameserver: [\"tls://dns.example#h3=true&skip-cert-verify=true&\"]}\n",
+    "dns/server-67": "dns: {nameserver: [\"192.0.2.1#\"]}\n",
+    "dns/default-67": "dns: {default-nameserver: [\"192.0.2.1#\"]}\n",
+    "dns/server-68": "dns: {nameserver: [\"dns.example#a\"]}\n",
+    "dns/default-68": "dns: {default-nameserver: [\"dns.example#a\"]}\n",
+    "dns/server-69": "dns: {nameserver: [\"https://dns.example/q#a#b\"]}\n",
+    "dns/default-69": "dns: {default-nameserver: [\"https://dns.example/q#a#b\"]}\n",
+    "dns/server-70": "dns: {nameserver: [\"1host:53\"]}\n",
+    "dns/default-70": "dns: {default-nameserver: [\"1host:53\"]}\n",
+    "dns/server-71": "dns: {nameserver: [\"*\"]}\n",
+    "dns/default-71": "dns: {default-nameserver: [\"*\"]}\n",
+    "dns/server-72": "dns: {nameserver: [\"https://us er@dns.example/\"]}\n",
+    "dns/default-72": "dns: {default-nameserver: [\"https://us er@dns.example/\"]}\n",
+    "dns/server-73": "dns: {nameserver: [\"https://dns.example:/q\"]}\n",
+    "dns/default-73": "dns: {default-nameserver: [\"https://dns.example:/q\"]}\n",
+    "dns/server-74": "dns: {nameserver: [\"udp://dns.example:\"]}\n",
+    "dns/default-74": "dns: {default-nameserver: [\"udp://dns.example:\"]}\n",
+    "dns/server-75": "dns: {nameserver: [\"tls://[::1\"]}\n",
+    "dns/default-75": "dns: {default-nameserver: [\"tls://[::1\"]}\n",
+    "dns/server-76": "dns: {nameserver: [\"tls://a[::1]\"]}\n",
+    "dns/default-76": "dns: {default-nameserver: [\"tls://a[::1]\"]}\n",
+    "dns/server-77": "dns: {nameserver: [\"https://dns.example/?\"]}\n",
+    "dns/default-77": "dns: {default-nameserver: [\"https://dns.example/?\"]}\n",
+    "dns/server-78": "dns: {nameserver: [\"https://<dns>/\"]}\n",
+    "dns/default-78": "dns: {default-nameserver: [\"https://<dns>/\"]}\n",
+    "dns/server-79": "dns: {nameserver: [\"udp://a<b\"]}\n",
+    "dns/default-79": "dns: {default-nameserver: [\"udp://a<b\"]}\n",
+    "dns/server-80": "dns: {nameserver: [\"https://dns.example//x\"]}\n",
+    "dns/default-80": "dns: {default-nameserver: [\"https://dns.example//x\"]}\n",
+    "dns/server-81": "dns: {nameserver: [\"\\u0001\"]}\n",
+    "dns/default-81": "dns: {default-nameserver: [\"\\u0001\"]}\n",
+    "dns/server-82": "dns: {nameserver: [\"udp://fe80::1\"]}\n",
+    "dns/default-82": "dns: {default-nameserver: [\"udp://fe80::1\"]}\n",
+    "dns/server-83": "dns: {nameserver: [\"udp://dns.example:99999\"]}\n",
+    "dns/default-83": "dns: {default-nameserver: [\"udp://dns.example:99999\"]}\n",
+    "dns/server-84": "dns: {nameserver: [\"https://%25/\"]}\n",
+    "dns/default-84": "dns: {default-nameserver: [\"https://%25/\"]}\n",
+    "dns/server-85": "dns: {nameserver: [\"TLS://DNS.Example\"]}\n",
+    "dns/default-85": "dns: {default-nameserver: [\"TLS://DNS.Example\"]}\n",
+    "dns/server-86": "dns: {nameserver: [\"https://dns.example/;,/?:@&=+$\"]}\n",
+    "dns/default-86": "dns: {default-nameserver: [\"https://dns.example/;,/?:@&=+$\"]}\n",
+    "dns/server-87": "dns: {nameserver: [\"https://dns.example/a%3Fb%23c%25\"]}\n",
+    "dns/default-87": "dns: {default-nameserver: [\"https://dns.example/a%3Fb%23c%25\"]}\n",
+    "dns/servers": "dns: {nameserver: [192.0.2.1, 192.0.2.1:53, 192.0.2.2, 'udp://192.0.2.1', '192.0.2.1#a', 'tcp://192.0.2.1']}\n",
+    "dns/second-bad": "dns: {nameserver: [192.0.2.1, 'what://x']}\n",
+    "dns/on-and-empty": "dns: {enable: true, nameserver: []}\n",
+    "dns/off-and-empty": "dns: {nameserver: []}\n",
+    "dns/no-default": "dns: {default-nameserver: []}\n",
+    "dns/respect": "dns: {respect-rules: true}\n",
+    "dns/respect-ok": "dns: {respect-rules: true, proxy-server-nameserver: [192.0.2.1], nameserver: [192.0.2.1, '192.0.2.2#a'], direct-nameserver: [192.0.2.3]}\n",
+    "dns/h3": "dns: {prefer-h3: true, nameserver: ['https://dns.example/'], direct-nameserver: [system]}\n",
+    "dns/fallback": "dns: {fallback: [192.0.2.1], fallback-filter: {geoip: false}}\n",
+    "dns/fallback-cn": "dns: {fallback: [192.0.2.1]}\n",
+    "dns/fallback-us": "dns: {fallback: [192.0.2.1], fallback-filter: {geoip-code: US}}\n",
+    "dns/fallback-lan": "dns: {fallback: [192.0.2.1], fallback-filter: {geoip-code: LAN}}\n",
+    "dns/fallback-no-code": "dns: {fallback: [192.0.2.1], fallback-filter: {geoip-code: ''}}\n",
+    "dns/fallback-not-cn": "dns: {fallback: [192.0.2.1], fallback-filter: {geoip-code: '!cn'}}\n",
+    "dns/fallback-all": "dns: {fallback: [192.0.2.1], fallback-filter: {ipcidr: [192.0.2.0/24, '2001:db8::/32'], domain: [+.a.example, b.example], geosite: [cn, 'category-ads@ads']}}\n",
+    "dns/fallback-bad-net": "dns: {fallback: [192.0.2.1], fallback-filter: {ipcidr: [192.0.2.0/24, 192.0.2.1]}}\n",
+    "dns/fallback-bad-name": "dns: {fallback: [192.0.2.1], fallback-filter: {domain: [a, 'a..b']}}\n",
+    "dns/fallback-bad-site": "dns: {fallback: [192.0.2.1], fallback-filter: {geosite: [cn, nope]}}\n",
+    "dns/fallback-off": "dns: {fallback-filter: {ipcidr: [x], domain: ['a..b'], geosite: [nope]}}\n",
+    "dns/policy-00": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {nameserver-policy: {\"a.example\": 192.0.2.7}}\n",
+    "dns/policy-01": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {nameserver-policy: {\"+.a.example\": 192.0.2.7}}\n",
+    "dns/policy-02": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {nameserver-policy: {\"*.example\": 192.0.2.7}}\n",
+    "dns/policy-03": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {nameserver-policy: {\"a.example,b.example\": 192.0.2.7}}\n",
+    "dns/policy-04": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {nameserver-policy: {\"a.example, b.example\": 192.0.2.7}}\n",
+    "dns/policy-05": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {nameserver-policy: {\"a..b\": 192.0.2.7}}\n",
+    "dns/policy-06": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {nameserver-policy: {\"a.example,\": 192.0.2.7}}\n",
+    "dns/policy-07": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {nameserver-policy: {\"geosite:cn\": 192.0.2.7}}\n",
+    "dns/policy-08": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {nameserver-policy: {\"GeoSite:CN\": 192.0.2.7}}\n",
+    "dns/policy-09": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {nameserver-policy: {\"geosite:nope\": 192.0.2.7}}\n",
+    "dns/policy-10": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {nameserver-policy: {\"geosite:\": 192.0.2.7}}\n",
+    "dns/policy-11": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {nameserver-policy: {\"geosite:cn,category-ads@ads\": 192.0.2.7}}\n",
+    "dns/policy-12": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {nameserver-policy: {\"geosite:cn,\": 192.0.2.7}}\n",
+    "dns/policy-13": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {nameserver-policy: {\"geosite:cn:x\": 192.0.2.7}}\n",
+    "dns/policy-14": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {nameserver-policy: {\"geosite:cn,x:y\": 192.0.2.7}}\n",
+    "dns/policy-15": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {nameserver-policy: {\"GEOSITE:cn,Category-Ads\": 192.0.2.7}}\n",
+    "dns/policy-16": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {nameserver-policy: {\"rule-set:names\": 192.0.2.7}}\n",
+    "dns/policy-17": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {nameserver-policy: {\"rule-set:nets\": 192.0.2.7}}\n",
+    "dns/policy-18": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {nameserver-policy: {\"rule-set:mixed\": 192.0.2.7}}\n",
+    "dns/policy-19": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {nameserver-policy: {\"rule-set:nope\": 192.0.2.7}}\n",
+    "dns/policy-20": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {nameserver-policy: {\"RULE-SET:names,mixed\": 192.0.2.7}}\n",
+    "dns/policy-21": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {nameserver-policy: {\"rule-set:Names\": 192.0.2.7}}\n",
+    "dns/policy-22": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {nameserver-policy: {\"rule-set:\": 192.0.2.7}}\n",
+    "dns/policy-23": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {nameserver-policy: {\"rule-set:names,\": 192.0.2.7}}\n",
+    "dns/policy-24": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {nameserver-policy: {\"a.example,geosite:cn\": 192.0.2.7}}\n",
+    "dns/policy-25": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {nameserver-policy: {\"a.example,rule-set:names\": 192.0.2.7}}\n",
+    "dns/policy-26": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {nameserver-policy: {\"a.example,GEOSITE:cn\": 192.0.2.7}}\n",
+    "dns/policy-27": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {nameserver-policy: {\"\": 192.0.2.7}}\n",
+    "dns/policy-28": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {nameserver-policy: {\"geosite:!cn\": 192.0.2.7}}\n",
+    "dns/policy-29": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {nameserver-policy: {\"rule-set:later\": 192.0.2.7}}\n",
+    "dns/policy-30": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {nameserver-policy: {\"rule-set:spare\": 192.0.2.7}}\n",
+    "dns/policy-servers": "dns: {nameserver-policy: {a.example: [192.0.2.1, 'tls://dns.example', 192.0.2.1], b.example: system}}\n",
+    "dns/policy-null": "dns: {nameserver-policy: {a.example: ~}}\n",
+    "dns/policy-number": "dns: {nameserver-policy: {a.example: 5}}\n",
+    "dns/policy-numbers": "dns: {nameserver-policy: {a.example: [5, 1.5]}}\n",
+    "dns/policy-bad-server": "dns: {nameserver-policy: {a.example: 'what://x'}}\n",
+    "dns/policy-empty-list": "dns: {nameserver-policy: {a.example: []}}\n",
+    "dns/policy-order": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {nameserver-policy: {'geosite:cn': 192.0.2.1, a.example: 192.0.2.2, 'rule-set:names': 192.0.2.3}}\n",
+    "dns/policy-respect": "dns: {respect-rules: true, proxy-server-nameserver: [192.0.2.1], nameserver-policy: {a.example: 192.0.2.2}, proxy-server-nameserver-policy: {b.example: 192.0.2.3}}\n",
+    "dns/policy-second-bad": "dns: {nameserver-policy: {'a.example,b..example': 192.0.2.1}}\n",
+    "dns/policy-server-before-name": "dns: {nameserver-policy: {'a..b': 192.0.2.1, b.example: 'what://x'}}\n",
+    "dns/proxy-policy": "dns: {proxy-server-nameserver: [192.0.2.1], proxy-server-nameserver-policy: {a.example: 192.0.2.2}}\n",
+    "dns/proxy-policy-alone": "dns: {proxy-server-nameserver-policy: {a.example: 192.0.2.2}}\n",
+    "dns/proxy-policy-bad": "dns: {proxy-server-nameserver-policy: {'a..b': 192.0.2.2}}\n",
+    "dns/proxy-server": "dns: {proxy-server-nameserver: ['x://']}\n",
+    "dns/direct-server": "dns: {direct-nameserver: ['x://']}\n",
+    "dns/range-00": "dns: {enhanced-mode: fake-ip, fake-ip-range: \"198.18.0.1/16\"}\n",
+    "dns/range-off-00": "dns: {fake-ip-range: \"198.18.0.1/16\"}\n",
+    "dns/range-01": "dns: {enhanced-mode: fake-ip, fake-ip-range: \"198.18.0.1\"}\n",
+    "dns/range-off-01": "dns: {fake-ip-range: \"198.18.0.1\"}\n",
+    "dns/range-02": "dns: {enhanced-mode: fake-ip, fake-ip-range: \"\"}\n",
+    "dns/range-off-02": "dns: {fake-ip-range: \"\"}\n",
+    "dns/range-03": "dns: {enhanced-mode: fake-ip, fake-ip-range: \"x\"}\n",
+    "dns/range-off-03": "dns: {fake-ip-range: \"x\"}\n",
+    "dns/range-04": "dns: {enhanced-mode: fake-ip, fake-ip-range: \"2001:db8::/32\"}\n",
+    "dns/range-off-04": "dns: {fake-ip-range: \"2001:db8::/32\"}\n",
+    "dns/range-05": "dns: {enhanced-mode: fake-ip, fake-ip-range: \"198.18.0.5/29\"}\n",
+    "dns/range-off-05": "dns: {fake-ip-range: \"198.18.0.5/29\"}\n",
+    "dns/range-06": "dns: {enhanced-mode: fake-ip, fake-ip-range: \"198.18.0.5/30\"}\n",
+    "dns/range-off-06": "dns: {fake-ip-range: \"198.18.0.5/30\"}\n",
+    "dns/range-07": "dns: {enhanced-mode: fake-ip, fake-ip-range: \"198.18.0.5/32\"}\n",
+    "dns/range-off-07": "dns: {fake-ip-range: \"198.18.0.5/32\"}\n",
+    "dns/range-08": "dns: {enhanced-mode: fake-ip, fake-ip-range: \"0.0.0.0/0\"}\n",
+    "dns/range-off-08": "dns: {fake-ip-range: \"0.0.0.0/0\"}\n",
+    "dns/range-09": "dns: {enhanced-mode: fake-ip, fake-ip-range: \"255.255.255.248/29\"}\n",
+    "dns/range-off-09": "dns: {fake-ip-range: \"255.255.255.248/29\"}\n",
+    "dns/range-10": "dns: {enhanced-mode: fake-ip, fake-ip-range: \"198.18.0.1/33\"}\n",
+    "dns/range-off-10": "dns: {fake-ip-range: \"198.18.0.1/33\"}\n",
+    "dns/range6-0": "dns: {enhanced-mode: fake-ip, fake-ip-range: '', fake-ip-range6: \"2001:db8::1/64\"}\n",
+    "dns/range6-1": "dns: {enhanced-mode: fake-ip, fake-ip-range: '', fake-ip-range6: \"198.18.0.1/16\"}\n",
+    "dns/range6-2": "dns: {enhanced-mode: fake-ip, fake-ip-range: '', fake-ip-range6: \"x\"}\n",
+    "dns/range6-3": "dns: {enhanced-mode: fake-ip, fake-ip-range: '', fake-ip-range6: \"2001:db8::/125\"}\n",
+    "dns/range6-4": "dns: {enhanced-mode: fake-ip, fake-ip-range: '', fake-ip-range6: \"2001:db8::/126\"}\n",
+    "dns/range6-5": "dns: {enhanced-mode: fake-ip, fake-ip-range: '', fake-ip-range6: \"2001:db8::/128\"}\n",
+    "dns/range6-6": "dns: {enhanced-mode: fake-ip, fake-ip-range: '', fake-ip-range6: \"::ffff:192.0.2.0/120\"}\n",
+    "dns/range6-7": "dns: {enhanced-mode: fake-ip, fake-ip-range: '', fake-ip-range6: \"::/0\"}\n",
+    "dns/range6-no-ipv6": "ipv6: false\ndns: {enhanced-mode: fake-ip, fake-ip-range: '', fake-ip-range6: '2001:db8::/64'}\n",
+    "dns/range6-bad-no-ipv6": "ipv6: false\ndns: {fake-ip-range6: x}\n",
+    "dns/ranges": "dns: {enhanced-mode: fake-ip, fake-ip-range6: '2001:db8::/64'}\n",
+    "dns/fake": "dns: {enhanced-mode: fake-ip}\n",
+    "dns/fake-fallback": "dns: {enhanced-mode: fake-ip, fallback: ['https://dns.example/q', dns.example, 'tls://a.example:1', 192.0.2.1], fallback-filter: {geoip: false}}\n",
+    "dns/filter-blacklist-00": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: blacklist, fake-ip-filter: [\"a.example\", \"+.b.example\"]}\n",
+    "dns/filter-whitelist-00": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: whitelist, fake-ip-filter: [\"a.example\", \"+.b.example\"]}\n",
+    "dns/filter-blacklist-01": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: blacklist, fake-ip-filter: [\"*\"]}\n",
+    "dns/filter-whitelist-01": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: whitelist, fake-ip-filter: [\"*\"]}\n",
+    "dns/filter-blacklist-02": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: blacklist, fake-ip-filter: [\"*.*\"]}\n",
+    "dns/filter-whitelist-02": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: whitelist, fake-ip-filter: [\"*.*\"]}\n",
+    "dns/filter-blacklist-03": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: blacklist, fake-ip-filter: [\"geosite:cn\", \"a.example\"]}\n",
+    "dns/filter-whitelist-03": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: whitelist, fake-ip-filter: [\"geosite:cn\", \"a.example\"]}\n",
+    "dns/filter-blacklist-04": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: blacklist, fake-ip-filter: [\"GeoSite:cn,category-ads\"]}\n",
+    "dns/filter-whitelist-04": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: whitelist, fake-ip-filter: [\"GeoSite:cn,category-ads\"]}\n",
+    "dns/filter-blacklist-05": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: blacklist, fake-ip-filter: [\"geosite:nope\"]}\n",
+    "dns/filter-whitelist-05": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: whitelist, fake-ip-filter: [\"geosite:nope\"]}\n",
+    "dns/filter-blacklist-06": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: blacklist, fake-ip-filter: [\"geosite:\"]}\n",
+    "dns/filter-whitelist-06": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: whitelist, fake-ip-filter: [\"geosite:\"]}\n",
+    "dns/filter-blacklist-07": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: blacklist, fake-ip-filter: [\"rule-set:names\"]}\n",
+    "dns/filter-whitelist-07": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: whitelist, fake-ip-filter: [\"rule-set:names\"]}\n",
+    "dns/filter-blacklist-08": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: blacklist, fake-ip-filter: [\"rule-set:nets\"]}\n",
+    "dns/filter-whitelist-08": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: whitelist, fake-ip-filter: [\"rule-set:nets\"]}\n",
+    "dns/filter-blacklist-09": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: blacklist, fake-ip-filter: [\"rule-set:mixed\"]}\n",
+    "dns/filter-whitelist-09": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: whitelist, fake-ip-filter: [\"rule-set:mixed\"]}\n",
+    "dns/filter-blacklist-10": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: blacklist, fake-ip-filter: [\"rule-set:nope\"]}\n",
+    "dns/filter-whitelist-10": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: whitelist, fake-ip-filter: [\"rule-set:nope\"]}\n",
+    "dns/filter-blacklist-11": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: blacklist, fake-ip-filter: [\"Rule-Set:names,mixed\", \"x.example\"]}\n",
+    "dns/filter-whitelist-11": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: whitelist, fake-ip-filter: [\"Rule-Set:names,mixed\", \"x.example\"]}\n",
+    "dns/filter-blacklist-12": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: blacklist, fake-ip-filter: [\"a..b\"]}\n",
+    "dns/filter-whitelist-12": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: whitelist, fake-ip-filter: [\"a..b\"]}\n",
+    "dns/filter-blacklist-13": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: blacklist, fake-ip-filter: [\"a.example\", \"a..b\"]}\n",
+    "dns/filter-whitelist-13": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: whitelist, fake-ip-filter: [\"a.example\", \"a..b\"]}\n",
+    "dns/filter-blacklist-14": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: blacklist, fake-ip-filter: [\"geosite:cn:x\"]}\n",
+    "dns/filter-whitelist-14": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: whitelist, fake-ip-filter: [\"geosite:cn:x\"]}\n",
+    "dns/filter-blacklist-15": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: blacklist, fake-ip-filter: [\"\"]}\n",
+    "dns/filter-whitelist-15": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: whitelist, fake-ip-filter: [\"\"]}\n",
+    "dns/filter-blacklist-16": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: blacklist, fake-ip-filter: [\"rule-set:spare,later\"]}\n",
+    "dns/filter-whitelist-16": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: whitelist, fake-ip-filter: [\"rule-set:spare,later\"]}\n",
+    "dns/filter-blacklist-17": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: blacklist, fake-ip-filter: []}\n",
+    "dns/filter-whitelist-17": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: whitelist, fake-ip-filter: []}\n",
+    "dns/filter-rule-00": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: rule, fake-ip-filter: [\"MATCH,fake-ip\"]}\n",
+    "dns/filter-rule-01": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: rule, fake-ip-filter: [\"MATCH,real-ip\"]}\n",
+    "dns/filter-rule-02": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: rule, fake-ip-filter: [\"DOMAIN,a.example,real-ip\", \"MATCH,fake-ip\"]}\n",
+    "dns/filter-rule-03": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: rule, fake-ip-filter: [\"DOMAIN-SUFFIX,example,fake-ip\", \"MATCH,real-ip\"]}\n",
+    "dns/filter-rule-04": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: rule, fake-ip-filter: [\"DOMAIN,a.example,Real-IP\"]}\n",
+    "dns/filter-rule-05": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: rule, fake-ip-filter: [\"DOMAIN,a.example\"]}\n",
+    "dns/filter-rule-06": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: rule, fake-ip-filter: [\"DOMAIN,a.example,DIRECT\"]}\n",
+    "dns/filter-rule-07": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: rule, fake-ip-filter: [\"a.example\"]}\n",
+    "dns/filter-rule-08": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: rule, fake-ip-filter: [\"RULE-SET,names,real-ip\"]}\n",
+    "dns/filter-rule-09": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: rule, fake-ip-filter: [\"RULE-SET,nets,real-ip\"]}\n",
+    "dns/filter-rule-10": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: rule, fake-ip-filter: [\"RULE-SET,mixed,real-ip\"]}\n",
+    "dns/filter-rule-11": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: rule, fake-ip-filter: [\"RULE-SET,nope,real-ip\"]}\n",
+    "dns/filter-rule-12": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: rule, fake-ip-filter: [\"GEOSITE,cn,real-ip\"]}\n",
+    "dns/filter-rule-13": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: rule, fake-ip-filter: [\"GEOSITE,nope,real-ip\"]}\n",
+    "dns/filter-rule-14": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: rule, fake-ip-filter: [\"IP-CIDR,192.0.2.0/24,real-ip\"]}\n",
+    "dns/filter-rule-15": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: rule, fake-ip-filter: [\"DST-PORT,80,real-ip\"]}\n",
+    "dns/filter-rule-16": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: rule, fake-ip-filter: [\"WHAT,x,real-ip\"]}\n",
+    "dns/filter-rule-17": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: rule, fake-ip-filter: [\"DOMAIN-REGEX,^a,real-ip\"]}\n",
+    "dns/filter-rule-18": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: rule, fake-ip-filter: [\"DOMAIN-WILDCARD,*.example,real-ip\"]}\n",
+    "dns/filter-rule-19": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: rule, fake-ip-filter: [\"DOMAIN-KEYWORD,exam,real-ip\", \"DOMAIN,x,fake-ip\"]}\n",
+    "dns/filter-rule-20": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: rule, fake-ip-filter: [\"AND,((DOMAIN,a)),real-ip\"]}\n",
+    "dns/filter-rule-21": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: rule, fake-ip-filter: [\"DOMAIN,,real-ip\"]}\n",
+    "dns/filter-rule-22": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: rule, fake-ip-filter: []}\n",
+    "dns/filter-rule-23": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: rule, fake-ip-filter: [\"SUB-RULE,(DOMAIN,a.example),real-ip\"]}\n",
+    "dns/filter-rule-24": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: rule, fake-ip-filter: [\"MATCH,fake-ip\", \"WHAT,x,real-ip\"]}\n",
+    "dns/filter-rule-25": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: rule, fake-ip-filter: [\"match,real-ip\"]}\n",
+    "dns/filter-rule-26": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\ndns: {enhanced-mode: fake-ip, fake-ip-filter-mode: rule, fake-ip-filter: [\"IP-CIDR,x,real-ip\"]}\n",
+    "dns/filter-off": "dns: {fake-ip-filter: ['a..b']}\n"
+  }
+}

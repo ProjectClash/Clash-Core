@@ -1,0 +1,36 @@
+{
+  "names": [
+    "a.example"
+  ],
+  "addresses": [
+    "192.0.2.1"
+  ],
+  "profiles": {
+    "general/ui": "external-ui: ui\n",
+    "general/ui-round": "external-ui: a/../b\n",
+    "general/ui-outside": "external-ui: ../ui\n",
+    "general/ui-absolute": "external-ui: /ui\n",
+    "general/ui-dot": "external-ui: .\n",
+    "general/ui-name": "external-ui-name: a/b\n",
+    "general/ui-name-outside": "external-ui-name: ../b\n",
+    "general/ui-name-round": "external-ui-name: a/../../b\n",
+    "general/ui-name-absolute": "external-ui-name: /b\n",
+    "general/ui-name-dot": "external-ui-name: a/..\n",
+    "general/ui-dots": "external-ui: ..ui\n",
+    "general/ui-name-dots": "external-ui-name: ..b\n",
+    "general/ui-deep": "external-ui: a/b/c/../../../..\n",
+    "general/users": "authentication: ['a:b', 'c', 'd:e:f', ':', '']\n",
+    "general/tunnel": "tunnels: ['tcp,127.0.0.1:1,192.0.2.1:2,DIRECT']\n",
+    "general/tunnel-unknown": "tunnels: ['tcp,127.0.0.1:1,192.0.2.1:2,x']\n",
+    "general/tunnel-none": "tunnels: ['tcp,127.0.0.1:1,192.0.2.1:2']\n",
+    "general/ipv6-off": "ipv6: false\n",
+    "general/ipv6-on": "tun: {inet6-address: ['2001:db8::1/126']}\n",
+    "general/order-1": "external-ui: ../x\nproxies: [{}]\nrules: [x]\n",
+    "general/order-2": "proxies: [{}]\nrules: [x]\n",
+    "general/order-3": "rule-providers: {a: {}}\nrules: [x]\n",
+    "general/order-4": "rules: [x]\nhosts: {a: 5}\n",
+    "general/order-5": "hosts: {a: 5}\ndns: {enable: true, nameserver: []}\n",
+    "general/order-6": "dns: {enable: true, nameserver: []}\ntunnels: ['tcp,127.0.0.1:1,192.0.2.1:2,x']\n",
+    "general/order-7": "tunnels: ['tcp,127.0.0.1:1,192.0.2.1:2,x']\nsniffer: {sniffing: [x]}\n"
+  }
+}
