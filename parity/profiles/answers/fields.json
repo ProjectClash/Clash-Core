@@ -1,0 +1,797 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "profiles": {
+    "comment": {},
+    "dns": {
+      "fields": {
+        "dns": {
+          "cache-algorithm": "arc",
+          "cache-max-size": 10,
+          "default-nameserver": [
+            "192.0.2.55"
+          ],
+          "direct-nameserver": [
+            "system"
+          ],
+          "direct-nameserver-follow-policy": true,
+          "enable": true,
+          "enhanced-mode": "fake-ip",
+          "fake-ip-disable-mapping": true,
+          "fake-ip-filter": [
+            "*.lan"
+          ],
+          "fake-ip-filter-mode": "whitelist",
+          "fake-ip-range": "198.18.0.1/15",
+          "fake-ip-range6": "fdfe:dcba:9877::1/64",
+          "fake-ip-ttl": 7,
+          "fallback": [
+            "tls://192.0.2.54"
+          ],
+          "fallback-filter": {
+            "domain": [
+              "+.example"
+            ],
+            "geoip": null,
+            "geoip-code": "JP",
+            "geosite": [
+              "gfw"
+            ],
+            "ipcidr": [
+              "240.0.0.0/4"
+            ]
+          },
+          "fallback-lazy-query": true,
+          "ipv6": true,
+          "ipv6-timeout": 300,
+          "listen": "0.0.0.0:1053",
+          "listen-routing-mark": 5,
+          "nameserver": [
+            "192.0.2.53",
+            "https://dns.example/dns-query"
+          ],
+          "nameserver-policy": {
+            "+.a.example": [
+              "192.0.2.57",
+              "192.0.2.58"
+            ],
+            "+.b.example": "192.0.2.56"
+          },
+          "prefer-h3": true,
+          "proxy-server-nameserver": [
+            "192.0.2.59"
+          ],
+          "proxy-server-nameserver-policy": {
+            "c.example": "192.0.2.60"
+          },
+          "respect-rules": true,
+          "use-hosts": null,
+          "use-system-hosts": null
+        }
+      }
+    },
+    "empty": {
+      "fields": {
+        "bind-address": "*",
+        "dns": {
+          "default-nameserver": [
+            "114.114.114.114",
+            "223.5.5.5",
+            "8.8.8.8",
+            "1.0.0.1"
+          ],
+          "enhanced-mode": "redir-host",
+          "fake-ip-filter": [
+            "dns.msftncsi.com",
+            "www.msftncsi.com",
+            "www.msftconnecttest.com"
+          ],
+          "fake-ip-filter-mode": "blacklist",
+          "fake-ip-range": "198.18.0.1/16",
+          "fake-ip-ttl": 1,
+          "fallback-filter": {
+            "geoip": true,
+            "geoip-code": "CN"
+          },
+          "ipv6-timeout": 100,
+          "nameserver": [
+            "https://doh.pub/dns-query",
+            "tls://223.5.5.5:853"
+          ],
+          "use-hosts": true,
+          "use-system-hosts": true
+        },
+        "etag-support": true,
+        "experimental": {
+          "quic-go-disable-ecn": true
+        },
+        "external-controller-cors": {
+          "allow-origins": [
+            "*"
+          ],
+          "allow-private-network": true
+        },
+        "external-ui-url": "https://github.com/MetaCubeX/metacubexd/archive/refs/heads/gh-pages.zip",
+        "find-process-mode": "strict",
+        "geo-update-interval": 24,
+        "geodata-loader": "memconservative",
+        "geox-url": {
+          "asn": "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/GeoLite2-ASN.mmdb",
+          "geoip": "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.dat",
+          "geosite": "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat",
+          "mmdb": "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.metadb"
+        },
+        "global-ua": "clash.meta/1.10.0",
+        "iptables": {
+          "dns-redirect": true,
+          "inbound-interface": "lo"
+        },
+        "ipv6": true,
+        "lan-allowed-ips": [
+          "0.0.0.0/0",
+          "::/0"
+        ],
+        "log-level": "info",
+        "mode": "rule",
+        "ntp": {
+          "interval": 30,
+          "port": 123,
+          "server": "time.apple.com"
+        },
+        "profile": {
+          "store-selected": true
+        },
+        "sniffer": {
+          "force-dns-mapping": true,
+          "override-destination": true,
+          "parse-pure-ip": true
+        },
+        "tuic-server": {
+          "alpn": [
+            "h3"
+          ],
+          "authentication-timeout": 1000,
+          "max-idle-time": 15000,
+          "max-udp-relay-packet-size": 1500
+        },
+        "tun": {
+          "auto-detect-interface": true,
+          "auto-route": true,
+          "dns-hijack": [
+            "0.0.0.0:53"
+          ],
+          "inet6-address": [
+            "fdfe:dcba:9876::1/126"
+          ],
+          "processors-per-channel": 1,
+          "recvmsgx": true,
+          "stack": "Mips"
+        }
+      }
+    },
+    "empty-map": {},
+    "enhanced-mode/0": {
+      "fields": {
+        "dns": {
+          "enhanced-mode": "normal"
+        }
+      }
+    },
+    "enhanced-mode/1": {},
+    "enhanced-mode/2": {
+      "error": "invalid mode"
+    },
+    "enhanced-mode/3": {
+      "fields": {
+        "dns": {
+          "enhanced-mode": "fake-ip"
+        }
+      }
+    },
+    "enhanced-mode/4": {
+      "error": "invalid mode"
+    },
+    "errors/and-a-fatal-one": {
+      "error": "invalid mode"
+    },
+    "errors/keys-quoted": {
+      "error": "yaml: unmarshal errors:\n  line 2: mapping key \"port\" already defined at line 1"
+    },
+    "errors/keys-thrice": {
+      "error": "yaml: unmarshal errors:\n  line 1: mapping key \"enable\" already defined at line 1\n  line 1: mapping key \"enable\" already defined at line 1\n  line 1: mapping key \"enable\" already defined at line 1\n  line 2: cannot unmarshal !!str `x` into int"
+    },
+    "errors/keys-twice": {
+      "error": "yaml: unmarshal errors:\n  line 3: mapping key \"port\" already defined at line 1"
+    },
+    "errors/keys-twice-in-list": {
+      "error": "yaml: unmarshal errors:\n  line 3: mapping key \"x\\ty\" already defined at line 3"
+    },
+    "errors/keys-twice-in-proxy": {
+      "error": "yaml: unmarshal errors:\n  line 3: mapping key \"name\" already defined at line 2"
+    },
+    "errors/several": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `x` into int\n  line 2: cannot unmarshal !!int `5` into bool\n  line 4: cannot unmarshal !!str `maybe` into bool\n  line 5: cannot unmarshal !!int `-1` into uint\n  line 6: cannot unmarshal !!seq into string\n  line 7: cannot unmarshal !!int `5` into []string"
+    },
+    "fake-ip-filter-mode/0": {
+      "fields": {
+        "dns": {
+          "fake-ip-filter-mode": "rule"
+        }
+      }
+    },
+    "fake-ip-filter-mode/1": {},
+    "fake-ip-filter-mode/2": {
+      "error": "invalid mode"
+    },
+    "find-process-mode/0": {},
+    "find-process-mode/1": {
+      "fields": {
+        "find-process-mode": "off"
+      }
+    },
+    "find-process-mode/2": {
+      "error": "invalid find process mode"
+    },
+    "general": {
+      "error": "yaml: line 10: did not find expected node content"
+    },
+    "log-level/0": {
+      "fields": {
+        "log-level": "silent"
+      }
+    },
+    "log-level/1": {
+      "fields": {
+        "log-level": "warning"
+      }
+    },
+    "log-level/2": {
+      "error": "invalid log-level"
+    },
+    "log-level/3": {},
+    "log-level/4": {
+      "error": "invalid log-level"
+    },
+    "mode/0": {},
+    "mode/1": {
+      "fields": {
+        "mode": "direct"
+      }
+    },
+    "mode/2": {
+      "error": "invalid mode"
+    },
+    "mode/3": {},
+    "mode/4": {},
+    "mode/5": {
+      "error": "invalid mode"
+    },
+    "mode/6": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!seq into tunnel.TunnelMode"
+    },
+    "null": {},
+    "proxies": {
+      "fields": {
+        "listeners": [
+          {
+            "name": "l",
+            "port": 1080,
+            "type": "socks"
+          }
+        ],
+        "proxies": [
+          {
+            "cipher": "aes-128-gcm",
+            "deep": {
+              "x": [
+                1,
+                {
+                  "y": "z"
+                }
+              ]
+            },
+            "f": 1.5,
+            "name": "a",
+            "password": 1234,
+            "port": 443,
+            "server": "example.com",
+            "type": "ss",
+            "udp": true
+          },
+          null,
+          null
+        ],
+        "proxy-groups": [
+          {
+            "name": "g",
+            "proxies": [
+              "a",
+              "DIRECT"
+            ],
+            "type": "select"
+          }
+        ],
+        "proxy-providers": {
+          "p": {
+            "interval": 3600,
+            "type": "http",
+            "url": "https://example.com"
+          }
+        },
+        "rule-providers": {
+          "s": {
+            "behavior": "domain",
+            "payload": [
+              "a.example"
+            ],
+            "type": "inline"
+          }
+        }
+      }
+    },
+    "root/list": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!seq into config.RawConfig"
+    },
+    "root/marked": {
+      "fields": {
+        "port": 1
+      }
+    },
+    "root/number": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!int `12` into config.RawConfig"
+    },
+    "root/two-documents": {
+      "fields": {
+        "port": 1
+      }
+    },
+    "root/unknown-keys": {
+      "error": "yaml: unmarshal errors:\n  line 4: cannot unmarshal !!seq into string\n  line 5: cannot unmarshal !!map into string"
+    },
+    "root/word": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `abc` into config.RawConfig"
+    },
+    "sections": {
+      "fields": {
+        "clash-for-android": {
+          "append-system-dns": true,
+          "ui-subtitle-pattern": "x"
+        },
+        "experimental": {
+          "dialer-ip4p-convert": true,
+          "fingerprints": [
+            "a"
+          ],
+          "quic-go-disable-ecn": null,
+          "quic-go-disable-gso": true
+        },
+        "geox-url": {
+          "asn": "c",
+          "geoip": "a",
+          "geosite": "d",
+          "mmdb": "b"
+        },
+        "hosts": {
+          "a.example": "192.0.2.1",
+          "b.example": [
+            "192.0.2.1",
+            "192.0.2.2"
+          ],
+          "c.example": 1
+        },
+        "iptables": {
+          "bypass": [
+            "192.0.2.0/24"
+          ],
+          "dns-redirect": null,
+          "enable": true,
+          "inbound-interface": "eth0"
+        },
+        "ntp": {
+          "dialer-proxy": "p",
+          "enable": true,
+          "interval": 31,
+          "port": 124,
+          "server": "time.example",
+          "write-to-system": true
+        },
+        "profile": {
+          "store-fake-ip": true,
+          "store-selected": null
+        },
+        "sub-rules": {
+          "one": [
+            "MATCH",
+            "DIRECT"
+          ]
+        },
+        "tls": {
+          "certificate": "a",
+          "client-auth-cert": "d",
+          "client-auth-type": "c",
+          "custom-certifactes": [
+            "f"
+          ],
+          "ech-key": "e",
+          "private-key": "b"
+        },
+        "tuic-server": {
+          "alpn": [
+            "h2"
+          ],
+          "authentication-timeout": 2,
+          "certificate": "c",
+          "congestion-controller": "bbr",
+          "cwnd": 4,
+          "enable": true,
+          "listen": ":1",
+          "max-idle-time": 1,
+          "max-udp-relay-packet-size": 3,
+          "private-key": "k",
+          "token": [
+            "a"
+          ],
+          "users": {
+            "u": "p"
+          }
+        },
+        "tunnels": [
+          {
+            "address": "127.0.0.1:6553",
+            "network": [
+              "tcp",
+              "udp"
+            ],
+            "proxy": "proxy",
+            "target": "192.0.2.1:53"
+          },
+          {
+            "address": "127.0.0.1:1",
+            "network": [
+              "tcp"
+            ],
+            "proxy": "x",
+            "target": "example.com:80"
+          },
+          {
+            "address": "127.0.0.1:6553",
+            "network": [
+              "udp"
+            ],
+            "proxy": "",
+            "target": "192.0.2.1:53"
+          }
+        ]
+      }
+    },
+    "shape/00-dns": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!int `5` into config.RawDNS"
+    },
+    "shape/01-dns": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!seq into config.RawDNS"
+    },
+    "shape/02-dns": {},
+    "shape/03-dns": {},
+    "shape/04-proxies": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!int `5` into []map[string]interface {}"
+    },
+    "shape/05-proxies": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!map into []map[string]interface {}"
+    },
+    "shape/06-proxies": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!int `5` into map[string]interface {}\n  line 1: cannot unmarshal !!str `a` into map[string]interface {}"
+    },
+    "shape/07-proxies": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!seq into map[string]interface {}"
+    },
+    "shape/08-proxies": {
+      "fields": {
+        "proxies": [
+          {
+            "1": "a",
+            "1.5": "d",
+            "true": "b"
+          }
+        ]
+      }
+    },
+    "shape/09-proxy-providers": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!seq into map[string]map[string]interface {}"
+    },
+    "shape/10-proxy-providers": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!int `5` into map[string]interface {}"
+    },
+    "shape/11-rules": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `MATCH` into []string"
+    },
+    "shape/12-rules": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!map into []string"
+    },
+    "shape/13-rules": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!map into string"
+    },
+    "shape/14-rules": {
+      "fields": {
+        "rule": [
+          "1",
+          "true",
+          "x"
+        ]
+      }
+    },
+    "shape/15-sub-rules": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!seq into map[string][]string"
+    },
+    "shape/16-sub-rules": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `b` into []string"
+    },
+    "shape/17-sub-rules": {
+      "fields": {
+        "sub-rules": {
+          "c": [
+            "d"
+          ]
+        }
+      }
+    },
+    "shape/18-sub-rules": {
+      "fields": {
+        "sub-rules": {
+          "1": [
+            "d"
+          ]
+        }
+      }
+    },
+    "shape/19-hosts": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!seq into map[string]interface {}"
+    },
+    "shape/20-hosts": {
+      "fields": {
+        "hosts": {
+          "5": "d",
+          "b": 1.5,
+          "c": true
+        }
+      }
+    },
+    "shape/21-tuic-server": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!seq into map[string]string"
+    },
+    "shape/22-tuic-server": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!seq into string"
+    },
+    "shape/23-tuic-server": {
+      "fields": {
+        "tuic-server": {
+          "alpn": null
+        }
+      }
+    },
+    "shape/24-external-controller-cors": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `a` into []string"
+    },
+    "shape/25-sniffer": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!int `80` into []string"
+    },
+    "shape/26-sniffer": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!int `80` into config.RawSniffingConfig"
+    },
+    "shape/27-sniffer": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `x` into bool"
+    },
+    "shape/28-sniffer": {},
+    "shape/29-sniffer": {},
+    "shape/30-dns": {
+      "fields": {
+        "dns": {
+          "default-nameserver": null,
+          "nameserver": null
+        }
+      }
+    },
+    "shape/31-dns": {
+      "error": "pipeline must contain YAML mapping, has 8"
+    },
+    "shape/32-dns": {
+      "error": "pipeline must contain YAML mapping, has 2"
+    },
+    "shape/33-dns": {},
+    "shape/34-dns": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!seq into string"
+    },
+    "shape/35-dns": {
+      "fields": {
+        "dns": {
+          "nameserver-policy": {
+            "5": "b",
+            "x": {
+              "y": "z"
+            }
+          }
+        }
+      }
+    },
+    "shape/36-listeners": {
+      "fields": {
+        "listeners": [
+          {
+            "a": {
+              "1": "b"
+            }
+          }
+        ]
+      }
+    },
+    "sniffer": {
+      "fields": {
+        "sniffer": {
+          "enable": true,
+          "force-domain": [
+            "+.a.example"
+          ],
+          "port-whitelist": [
+            "80",
+            "443",
+            "8000-9000"
+          ],
+          "skip-domain": [
+            "b.example"
+          ],
+          "skip-dst-address": [
+            "192.0.2.0/25"
+          ],
+          "skip-src-address": [
+            "192.0.2.0/24"
+          ],
+          "sniff": {
+            "HTTP": {
+              "override-destination": false,
+              "ports": [
+                "80",
+                "8080-8880"
+              ]
+            },
+            "TLS": {
+              "ports": [
+                "443"
+              ]
+            }
+          },
+          "sniffing": [
+            "tls"
+          ]
+        }
+      }
+    },
+    "stack/0": {
+      "fields": {
+        "tun": {
+          "stack": "System"
+        }
+      }
+    },
+    "stack/1": {
+      "fields": {
+        "tun": {
+          "stack": "Mixed"
+        }
+      }
+    },
+    "stack/2": {},
+    "stack/3": {
+      "error": "invalid tun stack"
+    },
+    "tun": {
+      "fields": {
+        "tun": {
+          "auto-detect-interface": null,
+          "auto-redirect": true,
+          "auto-redirect-input-mark": 3,
+          "auto-redirect-iproute2-fallback-rule-index": 5,
+          "auto-redirect-output-mark": 4,
+          "auto-route": null,
+          "congestion-controller": "cubic",
+          "device": "utun7",
+          "disable-icmp-forwarding": true,
+          "dns-hijack": [
+            "any:53"
+          ],
+          "dns-mode": "x",
+          "enable": true,
+          "endpoint-independent-nat": true,
+          "exclude-dst-port": [
+            7
+          ],
+          "exclude-dst-port-range": [
+            "7:8"
+          ],
+          "exclude-interface": [
+            "en1"
+          ],
+          "exclude-mac-address": [
+            "f"
+          ],
+          "exclude-package": [
+            "d"
+          ],
+          "exclude-src-port": [
+            5
+          ],
+          "exclude-src-port-range": [
+            "5:6"
+          ],
+          "exclude-uid": [
+            2
+          ],
+          "exclude-uid-range": [
+            "3:4"
+          ],
+          "file-descriptor": 9,
+          "gso": true,
+          "gso-max-size": 65536,
+          "icmp-timeout": 61,
+          "include-android-user": [
+            0,
+            10
+          ],
+          "include-interface": [
+            "en0"
+          ],
+          "include-mac-address": [
+            "e"
+          ],
+          "include-package": [
+            "c"
+          ],
+          "include-uid": [
+            1
+          ],
+          "include-uid-range": [
+            "1:2"
+          ],
+          "inet4-route-address": [
+            "192.0.2.0/25"
+          ],
+          "inet4-route-exclude-address": [
+            "192.0.2.0/26"
+          ],
+          "inet6-address": [
+            "fdfe:dcba:9878::1/126"
+          ],
+          "inet6-route-address": [
+            "2001:db8::/33"
+          ],
+          "inet6-route-exclude-address": [
+            "2001:db8::/34"
+          ],
+          "iproute2-rule-index": 2,
+          "iproute2-table-index": 1,
+          "loopback-address": [
+            "192.0.2.1",
+            "::1",
+            "2001:db8::1%en0"
+          ],
+          "mtu": 1400,
+          "processors-per-channel": 2,
+          "recvmsgx": null,
+          "route-address": [
+            "192.0.2.0/24"
+          ],
+          "route-address-set": [
+            "a"
+          ],
+          "route-exclude-address": [
+            "198.51.100.0/24"
+          ],
+          "route-exclude-address-set": [
+            "b"
+          ],
+          "sendmsgx": true,
+          "stack": "gVisor",
+          "strict-route": true,
+          "udp-timeout": 60
+        }
+      }
+    }
+  }
+}

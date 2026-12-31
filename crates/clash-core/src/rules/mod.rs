@@ -17,8 +17,7 @@ use std::sync::Arc;
 
 pub use index::RuleList;
 use matcher::{Matcher, Query};
-pub use parse::RuleError;
-pub use rule_set::{Behavior, Format, RuleSet, RuleSetError};
+pub use rule_set::{Behavior, Format, RuleSet};
 
 /// The transport of a connection.
 #[allow(missing_docs, reason = "the names say it")]

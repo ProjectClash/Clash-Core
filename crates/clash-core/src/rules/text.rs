@@ -56,7 +56,7 @@ pub fn quote(text: &str) -> String {
             '\x0b' => out.push_str("\\v"),
             _ if c.is_ascii_control() => out.push_str(&format!("\\x{:02x}", u32::from(c))),
             // Those Rust would not show either, except the marks that only join the letter before them.
-            _ if c.escape_debug().len() > 1 && !c.is_alphanumeric() => {
+            _ if c != '\'' && c.escape_debug().len() > 1 && !c.is_alphanumeric() => {
                 let code = u32::from(c);
                 out.push_str(&if code < 0x1_0000 {
                     format!("\\u{code:04x}")
@@ -115,7 +115,7 @@ mod tests {
 
     #[test]
     fn quotes_as_go_does() {
-        assert_eq!(quote("a\t\"b\\ 例"), r#""a\t\"b\\ 例""#);
+        assert_eq!(quote("a\t\"b'\\ 例"), r#""a\t\"b'\\ 例""#);
         assert_eq!(quote("\u{1}\u{a0}\u{feff}"), r#""\x01\u00a0\ufeff""#);
     }
 

@@ -1,0 +1,317 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "profiles": {
+    "address/0": {
+      "fields": {
+        "tun": {
+          "loopback-address": [
+            "192.0.2.1"
+          ]
+        }
+      }
+    },
+    "address/1": {
+      "error": "ParseAddr(\"x\"): unable to parse IP"
+    },
+    "address/2": {
+      "fields": {
+        "tun": {
+          "loopback-address": [
+            ""
+          ]
+        }
+      }
+    },
+    "address/3": {
+      "fields": {
+        "tun": {
+          "loopback-address": [
+            "::1"
+          ]
+        }
+      }
+    },
+    "address/4": {
+      "fields": {
+        "tun": {
+          "loopback-address": [
+            "fe80::1%en0"
+          ]
+        }
+      }
+    },
+    "address/5": {
+      "error": "ParseAddr(\"192.0.2.1/24\"): unexpected character (at \"/24\")"
+    },
+    "address/6": {
+      "error": "ParseAddr(\"1\"): unable to parse IP"
+    },
+    "prefix/00": {
+      "fields": {
+        "lan-allowed-ips": [
+          "192.0.2.1/24"
+        ]
+      }
+    },
+    "prefix/01": {
+      "error": "netip.ParsePrefix(\"192.0.2.1\"): no '/'"
+    },
+    "prefix/02": {
+      "error": "netip.ParsePrefix(\"x\"): no '/'"
+    },
+    "prefix/03": {
+      "fields": {
+        "lan-allowed-ips": [
+          ""
+        ]
+      }
+    },
+    "prefix/04": {
+      "error": "netip.ParsePrefix(\"192.0.2.1/33\"): prefix length out of range"
+    },
+    "prefix/05": {
+      "error": "netip.ParsePrefix(\"192.0.2.1/\"): bad bits after slash: \"\""
+    },
+    "prefix/06": {
+      "error": "netip.ParsePrefix(\"192.0.2.1/024\"): bad bits after slash: \"024\""
+    },
+    "prefix/07": {
+      "error": "netip.ParsePrefix(\"192.0.2.1/-1\"): bad bits after slash: \"-1\""
+    },
+    "prefix/08": {
+      "error": "netip.ParsePrefix(\"192.0.2.1/+1\"): bad bits after slash: \"+1\""
+    },
+    "prefix/09": {
+      "error": "netip.ParsePrefix(\"192.0.2.1/x\"): bad bits after slash: \"x\""
+    },
+    "prefix/10": {
+      "error": "netip.ParsePrefix(\"192.0.2/24\"): ParseAddr(\"192.0.2\"): IPv4 address too short"
+    },
+    "prefix/11": {
+      "error": "netip.ParsePrefix(\"192.0.2.1.1/24\"): ParseAddr(\"192.0.2.1.1\"): IPv4 address too long"
+    },
+    "prefix/12": {
+      "error": "netip.ParsePrefix(\"192.0.02.1/24\"): ParseAddr(\"192.0.02.1\"): IPv4 field has octet with leading zero"
+    },
+    "prefix/13": {
+      "error": "netip.ParsePrefix(\"192.0.2.999/24\"): ParseAddr(\"192.0.2.999\"): IPv4 field has value >255"
+    },
+    "prefix/14": {
+      "error": "netip.ParsePrefix(\"192..2.1/24\"): ParseAddr(\"192..2.1\"): IPv4 field must have at least one digit (at \".2.1\")"
+    },
+    "prefix/15": {
+      "error": "netip.ParsePrefix(\".192.0.2/24\"): ParseAddr(\".192.0.2\"): IPv4 field must have at least one digit (at \".192.0.2\")"
+    },
+    "prefix/16": {
+      "error": "netip.ParsePrefix(\"192.0.2.1x/24\"): ParseAddr(\"192.0.2.1x\"): unexpected character (at \"x\")"
+    },
+    "prefix/17": {
+      "fields": {
+        "lan-allowed-ips": [
+          "2001:db8::1/64"
+        ]
+      }
+    },
+    "prefix/18": {
+      "error": "netip.ParsePrefix(\"2001:db8::1/129\"): prefix length out of range"
+    },
+    "prefix/19": {
+      "error": "netip.ParsePrefix(\"2001:db8::1%en0/64\"): IPv6 zones cannot be present in a prefix"
+    },
+    "prefix/20": {
+      "error": "netip.ParsePrefix(\"2001:db8:/64\"): ParseAddr(\"2001:db8:\"): colon must be followed by more characters (at \":\")"
+    },
+    "prefix/21": {
+      "error": "netip.ParsePrefix(\"2001:db8:::1/64\"): ParseAddr(\"2001:db8:::1\"): each colon-separated field must have at least one digit (at \":1\")"
+    },
+    "prefix/22": {
+      "error": "netip.ParsePrefix(\"2001:db8::1::1/64\"): ParseAddr(\"2001:db8::1::1\"): multiple :: in address (at \":1\")"
+    },
+    "prefix/23": {
+      "error": "netip.ParsePrefix(\"12345::/16\"): ParseAddr(\"12345::\"): each group must have 4 or less digits (at \"12345::\")"
+    },
+    "prefix/24": {
+      "error": "netip.ParsePrefix(\"1:2:3:4:5:6:7/16\"): ParseAddr(\"1:2:3:4:5:6:7\"): address string too short"
+    },
+    "prefix/25": {
+      "error": "netip.ParsePrefix(\"1:2:3:4:5:6:7:8:9/16\"): ParseAddr(\"1:2:3:4:5:6:7:8:9\"): trailing garbage after address (at \"9\")"
+    },
+    "prefix/26": {
+      "error": "netip.ParsePrefix(\"1:2:3:4:5:6:7::8/16\"): ParseAddr(\"1:2:3:4:5:6:7::8\"): the :: must expand to at least one field of zeros"
+    },
+    "prefix/27": {
+      "fields": {
+        "lan-allowed-ips": [
+          "::ffff:192.0.2.1/120"
+        ]
+      }
+    },
+    "prefix/28": {
+      "error": "netip.ParsePrefix(\"1:192.0.2.1/120\"): ParseAddr(\"1:192.0.2.1\"): embedded IPv4 address must replace the final 2 fields of the address (at \"192.0.2.1\")"
+    },
+    "prefix/29": {
+      "error": "netip.ParsePrefix(\"1:2:3:4:5:6:7:192.0.2.1/120\"): ParseAddr(\"1:2:3:4:5:6:7:192.0.2.1\"): embedded IPv4 address must replace the final 2 fields of the address (at \"192.0.2.1\")"
+    },
+    "prefix/30": {
+      "error": "netip.ParsePrefix(\"::192.0.2/120\"): ParseAddr(\"::192.0.2\"): IPv4 address too short"
+    },
+    "prefix/31": {
+      "error": "netip.ParsePrefix(\"g::/16\"): ParseAddr(\"g::\"): each colon-separated field must have at least one digit (at \"g::\")"
+    },
+    "prefix/32": {
+      "error": "netip.ParsePrefix(\"2001 ::/16\"): ParseAddr(\"2001 ::\"): unexpected character, want colon (at \" ::\")"
+    },
+    "prefix/33": {
+      "error": "netip.ParsePrefix(\"%en0/64\"): ParseAddr(\"%en0\"): missing IPv6 address"
+    },
+    "prefix/34": {
+      "error": "netip.ParsePrefix(\"::%/64\"): ParseAddr(\"::%\"): zone must be a non-empty string"
+    },
+    "prefix/35": {
+      "error": "netip.ParsePrefix(\"/24\"): ParseAddr(\"\"): unable to parse IP"
+    },
+    "prefix/36": {
+      "error": "netip.ParsePrefix(\"a/b/24\"): ParseAddr(\"a/b\"): unable to parse IP"
+    },
+    "prefix/37": {
+      "fields": {
+        "lan-allowed-ips": [
+          "::/0"
+        ]
+      }
+    },
+    "prefix/38": {
+      "error": "netip.ParsePrefix(\"::1:/64\"): ParseAddr(\"::1:\"): colon must be followed by more characters (at \":\")"
+    },
+    "prefix/39": {
+      "error": "netip.ParsePrefix(\":1/64\"): ParseAddr(\":1\"): each colon-separated field must have at least one digit (at \":1\")"
+    },
+    "prefix/40": {
+      "error": "netip.ParsePrefix(\"1:2/64\"): ParseAddr(\"1:2\"): address string too short"
+    },
+    "prefix/bare": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `192.0.2...` into []netip.Prefix"
+    },
+    "prefix/none": {
+      "fields": {
+        "lan-allowed-ips": null
+      }
+    },
+    "prefix/null": {
+      "fields": {
+        "lan-allowed-ips": [
+          "192.0.2.0/24"
+        ]
+      }
+    },
+    "prefix/number": {
+      "error": "netip.ParsePrefix(\"12\"): no '/'"
+    },
+    "tunnel/00": {
+      "fields": {
+        "tunnels": [
+          {
+            "address": "127.0.0.1:1",
+            "network": [
+              "tcp"
+            ],
+            "proxy": "",
+            "target": "192.0.2.1:2"
+          }
+        ]
+      }
+    },
+    "tunnel/01": {
+      "fields": {
+        "tunnels": [
+          {
+            "address": ":1",
+            "network": [
+              "tcp",
+              "udp"
+            ],
+            "proxy": "p",
+            "target": ":2"
+          }
+        ]
+      }
+    },
+    "tunnel/02": {
+      "error": "invalid tunnel network icmp"
+    },
+    "tunnel/03": {
+      "error": "invalid tunnel network TCP"
+    },
+    "tunnel/04": {
+      "error": "invalid tunnel target or address 127.0.0.1"
+    },
+    "tunnel/05": {
+      "error": "invalid tunnel target or address ::1:2"
+    },
+    "tunnel/06": {
+      "fields": {
+        "tunnels": [
+          {
+            "address": "127.0.0.1:1",
+            "network": [
+              "tcp"
+            ],
+            "proxy": "",
+            "target": "[::1]:2"
+          }
+        ]
+      }
+    },
+    "tunnel/07": {
+      "error": "invalid tunnel config tcp,127.0.0.1:1"
+    },
+    "tunnel/08": {
+      "error": "invalid tunnel config tcp,127.0.0.1:1,a:2,p,q"
+    },
+    "tunnel/09": {
+      "error": "invalid tunnel config "
+    },
+    "tunnel/10": {
+      "error": "invalid tunnel target or address [::1:2"
+    },
+    "tunnel/11": {
+      "error": "invalid tunnel target or address a]:2"
+    },
+    "tunnel/12": {
+      "error": "invalid tunnel target or address [::1]2"
+    },
+    "tunnel/13": {
+      "fields": {
+        "tunnels": [
+          {
+            "address": "127.0.0.1:1",
+            "network": [
+              "tcp"
+            ],
+            "proxy": "p",
+            "target": "a:2"
+          }
+        ]
+      }
+    },
+    "tunnel/list": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!seq into config.tunnel"
+    },
+    "tunnel/map": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `tcp` into []string"
+    },
+    "tunnel/map-bad": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!seq into string\n  line 1: cannot unmarshal !!map into string"
+    },
+    "tunnel/not-a-list": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `a` into []config.Tunnel"
+    },
+    "tunnel/null": {},
+    "tunnel/number": {
+      "error": "invalid tunnel config 12"
+    },
+    "tunnel/two-bad": {
+      "error": "invalid tunnel target or address x"
+    }
+  }
+}

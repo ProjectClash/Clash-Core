@@ -1,12 +1,17 @@
-//! YAML as Go's `yaml.v3` reads it.
+//! YAML as Go's `yaml.v3` reads it, down to the words of its errors: apps show them as they are.
 //!
-//! The scanner is a port of libyaml, which that library is one of too, so both see the same tokens in the same text.
-//! What a plain word stands for is decided here, by its rules.
+//! No library here agrees with that one on what is refused and why, and a profile comes from anywhere, so nothing in it
+//! may end the process.
 
+mod parse;
+mod scan;
+
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use libyaml_safer::{Event, EventData, Parser, ScalarStyle};
+use parse::{Event, Parser, Properties};
+use scan::Style;
 
 /// How deep lists and maps may nest. The reference stops at 10,000, and has a stack that grows on demand.
 const MAX_DEPTH: usize = 1_000;
@@ -14,16 +19,24 @@ const MAX_DEPTH: usize = 1_000;
 /// One value in a document.
 #[derive(Debug)]
 pub struct Node {
-    /// Short, as in `!!str`. For a plain word without one, what the word resolves to.
-    pub tag: String,
+    /// Counted from 1.
+    pub line: usize,
+    /// Short, as in `!!str`. For a plain word without one, that of what the word stands for.
+    pub tag: Cow<'static, str>,
     pub kind: Kind,
 }
 
 #[derive(Debug)]
 pub enum Kind {
     Scalar(String),
-    List(Vec<Rc<Node>>),
-    Map(Vec<(Rc<Node>, Rc<Node>)>),
+    /// A scalar in quotes, or a block of text: a string, unless its tag says otherwise.
+    Quoted(String),
+    List(Vec<Node>),
+    Map(Vec<(Node, Node)>),
+    /// Another name for a value further up.
+    Alias(String, Rc<Node>),
+    /// Another name for a value that it stands in itself. Nothing can be made of that.
+    Loop(String),
 }
 
 /// What a scalar stands for.
@@ -36,10 +49,12 @@ pub enum Value {
     Timestamp,
     Merge,
     Text,
+    /// What a word tagged `!!binary` was decoded to.
+    Binary(String),
 }
 
 impl Value {
-    fn tag(&self) -> &'static str {
+    pub fn tag(&self) -> &'static str {
         match self {
             Self::Null => "!!null",
             Self::Bool(_) => "!!bool",
@@ -48,65 +63,73 @@ impl Value {
             Self::Timestamp => "!!timestamp",
             Self::Merge => "!!merge",
             Self::Text => "!!str",
+            Self::Binary(_) => "!!binary",
         }
     }
 }
 
-/// A list or map that is still open: its anchor and what it holds so far. The keys and values of a map alternate.
-type Open = (Option<String>, Node, Vec<Rc<Node>>);
+/// A list or map that is still open, and what it holds so far. The keys and values of a map alternate.
+struct Open {
+    anchor: Option<String>,
+    node: Node,
+    children: Vec<Node>,
+}
 
 /// Reads the first document of `text`. An empty one holds nothing.
-pub fn read(text: &[u8]) -> Result<Option<Rc<Node>>, String> {
-    let mut parser = Parser::new();
-    parser.set_input(text);
+pub fn read(text: &[u8]) -> Result<Option<Node>, String> {
+    let text = parse::decode(text)?;
+    let mut parser = Parser::new(&text);
     let mut anchors: HashMap<String, Option<Rc<Node>>> = HashMap::new();
     let mut open: Vec<Open> = Vec::new();
     loop {
-        let event: Event = parser.parse().map_err(|why| format!("yaml: {why}"))?;
-        let (anchor, node) = match event.data {
-            EventData::StreamStart { .. } | EventData::DocumentStart { .. } => continue,
-            EventData::StreamEnd | EventData::DocumentEnd { .. } => return Ok(None),
-            EventData::Alias { anchor } => {
-                let node = match anchors.get(&anchor) {
-                    Some(Some(node)) => Rc::clone(node),
-                    Some(None) => {
-                        return Err(format!("yaml: anchor '{anchor}' value contains itself"));
+        let (line, event) = parser.next()?;
+        let line = line + 1;
+        let (anchor, node) = match event {
+            Event::DocumentStart => continue,
+            Event::End => return Ok(None),
+            Event::Alias(anchor) => {
+                let (tag, kind) = match anchors.get(&anchor) {
+                    Some(Some(target)) => {
+                        let target = Rc::clone(target);
+                        (target.tag.clone(), Kind::Alias(anchor, target))
                     }
+                    Some(None) => ("".into(), Kind::Loop(anchor)),
                     None => return Err(format!("yaml: unknown anchor '{anchor}' referenced")),
                 };
-                (None, node)
+                (None, Node { line, tag, kind })
             }
-            EventData::Scalar {
-                anchor,
-                tag,
-                value,
-                style,
-                ..
-            } => {
+            Event::Scalar(Properties { anchor, tag }, value, style) => {
                 let tag = match tag.as_deref() {
                     Some(tag) if tag != "!" => short(tag),
-                    _ if style == ScalarStyle::Plain => plain(&value).tag().to_owned(),
-                    _ => "!!str".to_owned(),
+                    _ if style == Style::Plain => plain(&value).tag().into(),
+                    _ => "!!str".into(),
                 };
-                let kind = Kind::Scalar(value);
-                (anchor, Rc::new(Node { tag, kind }))
+                let kind = match style {
+                    Style::Plain => Kind::Scalar(value),
+                    Style::Quoted => Kind::Quoted(value),
+                };
+                (anchor, Node { line, tag, kind })
             }
-            EventData::SequenceStart { anchor, tag, .. } => {
+            Event::ListStart(properties) => {
                 let kind = Kind::List(Vec::new());
-                start(&mut open, &mut anchors, anchor, tag, "!!seq", kind)?;
+                start(&mut open, &mut anchors, properties, line, kind);
                 continue;
             }
-            EventData::MappingStart { anchor, tag, .. } => {
+            Event::MapStart(properties) => {
                 let kind = Kind::Map(Vec::new());
-                start(&mut open, &mut anchors, anchor, tag, "!!map", kind)?;
+                start(&mut open, &mut anchors, properties, line, kind);
                 continue;
             }
-            EventData::SequenceEnd | EventData::MappingEnd => {
-                let Some((anchor, mut node, children)) = open.pop() else {
+            Event::Close => {
+                let Some(Open {
+                    anchor,
+                    mut node,
+                    children,
+                }) = open.pop()
+                else {
                     return Ok(None);
                 };
                 match &mut node.kind {
-                    Kind::Scalar(_) => {}
                     Kind::List(items) => *items = children,
                     Kind::Map(pairs) => {
                         let mut children = children.into_iter();
@@ -114,16 +137,28 @@ pub fn read(text: &[u8]) -> Result<Option<Rc<Node>>, String> {
                             pairs.push((key, value));
                         }
                     }
+                    _ => {}
                 }
-                (anchor, Rc::new(node))
+                (anchor, node)
             }
         };
-        if let Some(anchor) = anchor {
-            anchors.insert(anchor, Some(Rc::clone(&node)));
-        }
+        let node = match anchor {
+            // The value itself becomes the first of its aliases.
+            Some(anchor) => {
+                let (line, tag, node) = (node.line, node.tag.clone(), Rc::new(node));
+                anchors.insert(anchor, Some(Rc::clone(&node)));
+                let kind = Kind::Alias(String::new(), node);
+                Node { line, tag, kind }
+            }
+            None => node,
+        };
         match open.last_mut() {
-            Some((.., children)) => children.push(node),
-            None => return Ok(Some(node)),
+            Some(open) => open.children.push(node),
+            None => {
+                // What follows may show that the document is broken after all.
+                parser.next()?;
+                return Ok(Some(node));
+            }
         }
     }
 }
@@ -131,48 +166,73 @@ pub fn read(text: &[u8]) -> Result<Option<Rc<Node>>, String> {
 fn start(
     open: &mut Vec<Open>,
     anchors: &mut HashMap<String, Option<Rc<Node>>>,
-    anchor: Option<String>,
-    tag: Option<String>,
-    default: &str,
+    Properties { anchor, tag }: Properties,
+    line: usize,
     kind: Kind,
-) -> Result<(), String> {
-    if open.len() == MAX_DEPTH {
-        return Err(format!("yaml: exceeded max depth of {MAX_DEPTH}"));
-    }
+) {
     if let Some(anchor) = &anchor {
         anchors.insert(anchor.clone(), None);
     }
     let tag = match tag.as_deref() {
         Some(tag) if tag != "!" => short(tag),
-        _ => default.to_owned(),
+        _ if matches!(kind, Kind::List(_)) => "!!seq".into(),
+        _ => "!!map".into(),
     };
-    open.push((anchor, Node { tag, kind }, Vec::new()));
-    Ok(())
+    open.push(Open {
+        anchor,
+        node: Node { line, tag, kind },
+        children: Vec::new(),
+    });
 }
 
-fn short(tag: &str) -> String {
+fn short(tag: &str) -> Cow<'static, str> {
     match tag.strip_prefix("tag:yaml.org,2002:") {
-        Some(name) => format!("!!{name}"),
-        None => tag.to_owned(),
+        Some(name) => format!("!!{name}").into(),
+        None => tag.to_owned().into(),
     }
 }
 
 impl Node {
-    /// What a scalar is as a string: any scalar is one, as it is written, and null is the empty one.
-    pub fn text(&self) -> Option<String> {
-        let Kind::Scalar(text) = &self.kind else {
-            return None;
-        };
-        match self.tag.as_str() {
-            "!!null" => (plain(text) == Value::Null).then(String::new),
-            "!!binary" => String::from_utf8(base64(text)?).ok(),
-            tag @ ("!!bool" | "!!int" | "!!float" | "!!timestamp") => {
-                let value = plain(text);
-                let fits = value.tag() == tag || (tag == "!!float" && value.tag() == "!!int");
-                fits.then(|| text.clone())
-            }
-            _ => Some(text.clone()),
+    /// What the node is, or what it is another name for.
+    pub fn target(&self) -> &Self {
+        let mut node = self;
+        while let Kind::Alias(_, target) = &node.kind {
+            node = target;
         }
+        node
+    }
+
+    /// Resolves a scalar: what it stands for, and as what. Gives `None` for a list or a map.
+    pub fn scalar(&self) -> Result<Option<(Value, &str)>, String> {
+        let text = match &self.kind {
+            Kind::Quoted(text) if self.tag == "!!str" => return Ok(Some((Value::Text, text))),
+            Kind::Scalar(text) | Kind::Quoted(text) => text,
+            Kind::Loop(name) => return Err(format!("yaml: anchor '{name}' value contains itself")),
+            _ => return Ok(None),
+        };
+        let value = match &*self.tag {
+            "!!binary" => {
+                let bytes =
+                    base64(text).ok_or("yaml: !!binary value contains invalid base64 data")?;
+                Value::Binary(String::from_utf8_lossy(&bytes).into_owned())
+            }
+            "!!bool" | "!!int" | "!!float" | "!!null" | "!!timestamp" => {
+                let value = match plain(text) {
+                    // Only a word without a tag, or with this one, is taken for a time, and none with one for `<<`.
+                    Value::Timestamp if self.tag != "!!timestamp" => Value::Text,
+                    Value::Merge => Value::Text,
+                    Value::Int(number) if self.tag == "!!float" => Value::Float(number as f64),
+                    value => value,
+                };
+                if value.tag() != self.tag {
+                    let (is, not) = (value.tag(), &self.tag);
+                    return Err(format!("yaml: cannot decode {is} `{text}` as a {not}"));
+                }
+                value
+            }
+            _ => Value::Text,
+        };
+        Ok(Some((value, text)))
     }
 }
 
@@ -221,6 +281,7 @@ fn integer(digits: &str) -> Option<i128> {
             .strip_prefix(lower)
             .or_else(|| number.strip_prefix(upper))
     };
+    let prefixed = digits.starts_with("0b") || digits.starts_with("0o");
     let (base, number) = if let Some(rest) = prefix("0x", "0X") {
         (16, rest)
     } else if let Some(rest) = prefix("0b", "0B") {
@@ -232,12 +293,23 @@ fn integer(digits: &str) -> Option<i128> {
     } else {
         (10, number)
     };
-    if !number.bytes().all(|b| b.is_ascii_alphanumeric()) {
+    // Behind `0b` and `0o` the reference reads a number of its own, which may have a sign.
+    let (negative, digits_alone) = match number.strip_prefix('-') {
+        Some(rest) if prefixed => (true, rest),
+        _ => (
+            negative,
+            number
+                .strip_prefix('+')
+                .filter(|_| prefixed)
+                .unwrap_or(number),
+        ),
+    };
+    if !digits_alone.bytes().all(|b| b.is_ascii_alphanumeric()) {
         return None;
     }
-    let value = i128::from(u64::from_str_radix(number, base).ok()?);
+    let value = i128::from(u64::from_str_radix(digits_alone, base).ok()?);
     let value = if negative { -value } else { value };
-    let signed = digits.starts_with(['-', '+']);
+    let signed = digits.starts_with(['-', '+']) || number.starts_with(['-', '+']);
     (value >= i128::from(i64::MIN) && (!signed || value <= i128::from(i64::MAX))).then_some(value)
 }
 
@@ -362,10 +434,6 @@ fn base64(text: &str) -> Option<Vec<u8>> {
 mod tests {
     use super::*;
 
-    fn first(text: &str) -> Rc<Node> {
-        read(text.as_bytes()).expect(text).expect(text)
-    }
-
     #[test]
     fn words_resolve_as_in_yaml_v3() {
         for (word, want) in [
@@ -382,6 +450,9 @@ mod tests {
             ("017", Value::Int(15)),
             ("0b11", Value::Int(3)),
             ("-0b11", Value::Int(-3)),
+            ("0o-17", Value::Int(-15)),
+            ("-0o-17", Value::Text),
+            ("0x-1", Value::Text),
             ("089", Value::Float(89.0)),
             ("18446744073709551615", Value::Int(u64::MAX.into())),
             (
@@ -408,26 +479,6 @@ mod tests {
         ] {
             assert_eq!(plain(word), want, "{word}");
         }
-    }
-
-    #[test]
-    fn a_document_becomes_nodes() {
-        let node = first("a: &x [1, 'b', !!binary aGk=]\nb: *x\n");
-        let Kind::Map(pairs) = &node.kind else {
-            panic!("{node:?}")
-        };
-        assert!(Rc::ptr_eq(&pairs[0].1, &pairs[1].1));
-        let Kind::List(items) = &pairs[0].1.kind else {
-            panic!("{node:?}")
-        };
-        let texts: Vec<_> = items.iter().map(|item| item.text()).collect();
-        assert_eq!(
-            texts,
-            [Some("1".into()), Some("b".into()), Some("hi".into())]
-        );
-        assert!(read(b"").expect("empty").is_none());
-        assert!(read(b"a: *x").is_err());
-        assert!(read(b"a: &x [*x]").is_err());
     }
 
     #[test]

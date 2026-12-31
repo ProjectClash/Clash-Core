@@ -20,9 +20,10 @@ func TestAWrongAnswerIsNoticed(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	ruleFile := func(path string) (any, int, error) { return answerRuleFile(path, "test") }
 	check := func(want string) {
 		t.Helper()
-		_, err := run(root, "test", false)
+		_, err := run(root, false, ruleFile)
 		if want == "" && err != nil || want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
 			t.Fatalf("got %v, want %q", err, want)
 		}
@@ -31,7 +32,7 @@ func TestAWrongAnswerIsNoticed(t *testing.T) {
 	write("cases/a.json", `{"connections": {"web": {"network": "tcp", "host": "example.com"}}, "rules": ["DOMAIN,example.com,A"]}`)
 	write("answers/.keep", "")
 	check("no such file")
-	if count, err := run(root, "test", true); err != nil || count != 1 {
+	if count, err := run(root, true, ruleFile); err != nil || count != 1 {
 		t.Fatal(count, err)
 	}
 	check("")
@@ -57,7 +58,7 @@ func TestAMisspeltFieldIsAnError(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`{"connections": {"web": {"hsot": "example.com"}}}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := readCases(path); err == nil {
+	if err := readCases(path, &Cases{}); err == nil {
 		t.Fatal("accepted")
 	}
 }

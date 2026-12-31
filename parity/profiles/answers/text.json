@@ -1,0 +1,481 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "profiles": {
+    "text/00": {
+      "error": "yaml: mapping values are not allowed in this context"
+    },
+    "text/01": {
+      "error": "yaml: line 2: mapping values are not allowed in this context"
+    },
+    "text/02": {
+      "error": "yaml: line 1: did not find expected ',' or ']'"
+    },
+    "text/03": {
+      "error": "yaml: line 1: did not find expected ',' or '}'"
+    },
+    "text/04": {
+      "error": "yaml: line 2: found unexpected end of stream"
+    },
+    "text/05": {
+      "error": "yaml: found unknown escape character"
+    },
+    "text/06": {
+      "error": "yaml: did not find expected hexdecimal number"
+    },
+    "text/07": {
+      "error": "yaml: found character that cannot start any token"
+    },
+    "text/08": {
+      "error": "yaml: line 2: found character that cannot start any token"
+    },
+    "text/09": {
+      "error": "yaml: line 1: did not find expected '-' indicator"
+    },
+    "text/10": {
+      "error": "yaml: line 1: did not find expected key"
+    },
+    "text/100": {
+      "error": "yaml: line 2: could not find expected ':'"
+    },
+    "text/101": {
+      "error": "yaml: line 2: could not find expected ':'"
+    },
+    "text/102": {
+      "error": "yaml: line 2: could not find expected ':'"
+    },
+    "text/103": {
+      "error": "yaml: line 1: did not find expected ',' or '}'"
+    },
+    "text/104": {
+      "fields": {
+        "port": 3
+      }
+    },
+    "text/105": {
+      "error": "yaml: did not find expected node content"
+    },
+    "text/106": {
+      "error": "yaml: did not find expected node content"
+    },
+    "text/107": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!seq into string"
+    },
+    "text/108": {
+      "fields": {
+        "proxies": [
+          {
+            "name": "a",
+            "x": [
+              1,
+              2
+            ]
+          },
+          {
+            "name": "b"
+          }
+        ]
+      }
+    },
+    "text/109": {
+      "fields": {
+        "secret": "\na\n  b\nc\n\nd\n"
+      }
+    },
+    "text/11": {
+      "error": "yaml: found character that cannot start any token"
+    },
+    "text/110": {
+      "fields": {
+        "secret": " a\n"
+      }
+    },
+    "text/111": {
+      "error": "yaml: found an indentation indicator equal to 0"
+    },
+    "text/112": {
+      "fields": {
+        "secret": "a\n\n"
+      }
+    },
+    "text/113": {
+      "error": "yaml: line 2: found a tab character where an indentation space is expected"
+    },
+    "text/114": {
+      "error": "yaml: line 2: found a tab character that violates indentation"
+    },
+    "text/115": {
+      "error": "yaml: line 2: found unexpected document indicator"
+    },
+    "text/116": {
+      "error": "yaml: line 2: found unexpected document indicator"
+    },
+    "text/117": {
+      "fields": {
+        "secret": "5"
+      }
+    },
+    "text/118": {
+      "fields": {
+        "secret": "5"
+      }
+    },
+    "text/119": {
+      "error": "yaml: did not find URI escaped octet"
+    },
+    "text/12": {
+      "error": "yaml: found character that cannot start any token"
+    },
+    "text/120": {
+      "error": "yaml: found an incorrect leading UTF-8 octet"
+    },
+    "text/121": {
+      "error": "yaml: found an incorrect trailing UTF-8 octet"
+    },
+    "text/122": {
+      "error": "yaml: found undefined tag handle"
+    },
+    "text/123": {
+      "fields": {
+        "port": 5
+      }
+    },
+    "text/124": {
+      "error": "yaml: did not find expected alphabetic or numeric character"
+    },
+    "text/125": {
+      "error": "yaml: did not find expected key"
+    },
+    "text/126": {
+      "error": "yaml: unknown anchor 'a' referenced"
+    },
+    "text/127": {
+      "fields": {
+        "port": 1
+      }
+    },
+    "text/128": {
+      "fields": {
+        "port": 1
+      }
+    },
+    "text/129": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!seq into config.RawConfig"
+    },
+    "text/13": {
+      "error": "yaml: found character that cannot start any token"
+    },
+    "text/130": {
+      "error": "yaml: line 2: did not find expected key"
+    },
+    "text/131": {
+      "error": "yaml: line 2: did not find expected key"
+    },
+    "text/132": {
+      "fields": {
+        "port": 1
+      }
+    },
+    "text/14": {
+      "error": "yaml: found incompatible YAML document"
+    },
+    "text/15": {
+      "fields": {
+        "port": 1
+      }
+    },
+    "text/16": {
+      "fields": {
+        "port": 1
+      }
+    },
+    "text/17": {
+      "error": "yaml: found unknown directive name"
+    },
+    "text/18": {
+      "error": "yaml: did not find expected alphabetic or numeric character"
+    },
+    "text/19": {
+      "error": "yaml: did not find expected alphabetic or numeric character"
+    },
+    "text/20": {
+      "error": "yaml: did not find the expected '>'"
+    },
+    "text/21": {},
+    "text/22": {
+      "error": "yaml: did not find expected node content"
+    },
+    "text/23": {
+      "error": "yaml: did not find expected node content"
+    },
+    "text/24": {
+      "fields": {
+        "port": 5
+      }
+    },
+    "text/25": {
+      "error": "yaml: did not find expected comment or line break"
+    },
+    "text/26": {},
+    "text/27": {
+      "error": "yaml: did not find expected key"
+    },
+    "text/28": {
+      "error": "yaml: did not find expected key"
+    },
+    "text/29": {
+      "error": "yaml: line 2: mapping values are not allowed in this context"
+    },
+    "text/30": {
+      "error": "yaml: line 2: could not find expected ':'"
+    },
+    "text/31": {
+      "error": "yaml: line 2: could not find expected ':'"
+    },
+    "text/32": {},
+    "text/33": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!seq into config.RawConfig"
+    },
+    "text/34": {
+      "error": "yaml: line 3: found unexpected end of stream"
+    },
+    "text/35": {
+      "error": "yaml: line 1: did not find expected ',' or ']'"
+    },
+    "text/36": {
+      "error": "yaml: block sequence entries are not allowed in this context"
+    },
+    "text/37": {
+      "error": "yaml: block sequence entries are not allowed in this context"
+    },
+    "text/38": {
+      "fields": {
+        "port": 3
+      }
+    },
+    "text/39": {},
+    "text/40": {},
+    "text/41": {
+      "fields": {
+        "port": 1
+      }
+    },
+    "text/42": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `1# x` into int"
+    },
+    "text/43": {
+      "fields": {
+        "port": 1
+      }
+    },
+    "text/44": {},
+    "text/45": {
+      "fields": {
+        "port": 1
+      }
+    },
+    "text/46": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `port:1` into config.RawConfig"
+    },
+    "text/47": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `port` into config.RawConfig"
+    },
+    "text/48": {
+      "fields": {
+        "port": 1,
+        "secret": "x"
+      }
+    },
+    "text/49": {},
+    "text/50": {
+      "error": "yaml: control characters are not allowed"
+    },
+    "text/51": {
+      "fields": {
+        "port": 1
+      }
+    },
+    "text/52": {
+      "fields": {
+        "port": 1
+      }
+    },
+    "text/53": {
+      "fields": {
+        "port": 1
+      }
+    },
+    "text/54": {
+      "error": "yaml: control characters are not allowed"
+    },
+    "text/55": {
+      "error": "yaml: line 2: could not find expected ':'"
+    },
+    "text/56": {
+      "error": "yaml: found invalid Unicode character escape code"
+    },
+    "text/57": {
+      "fields": {
+        "secret": "例\n\tA\u0000"
+      }
+    },
+    "text/58": {
+      "fields": {
+        "secret": "a b\nc"
+      }
+    },
+    "text/59": {
+      "fields": {
+        "secret": "a b\nc"
+      }
+    },
+    "text/60": {
+      "fields": {
+        "secret": "a b"
+      }
+    },
+    "text/61": {
+      "fields": {
+        "secret": "a\n b\n\nc\n"
+      }
+    },
+    "text/62": {
+      "fields": {
+        "secret": "a b\nc"
+      }
+    },
+    "text/63": {
+      "fields": {
+        "secret": "a\n\n"
+      }
+    },
+    "text/64": {
+      "fields": {
+        "secret": "a"
+      }
+    },
+    "text/65": {
+      "fields": {
+        "secret": "a#b"
+      }
+    },
+    "text/66": {
+      "fields": {
+        "secret": "http://x:1/#f"
+      }
+    },
+    "text/67": {
+      "fields": {
+        "secret": "-x"
+      }
+    },
+    "text/68": {
+      "fields": {
+        "secret": "?x"
+      }
+    },
+    "text/69": {
+      "fields": {
+        "secret": ":x"
+      }
+    },
+    "text/70": {
+      "fields": {
+        "port": 5
+      }
+    },
+    "text/71": {
+      "fields": {
+        "port": 5
+      }
+    },
+    "text/72": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `port` into config.RawConfig"
+    },
+    "text/73": {},
+    "text/74": {
+      "error": "yaml: line 1: did not find expected node content"
+    },
+    "text/75": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!seq into config.RawConfig"
+    },
+    "text/76": {},
+    "text/77": {
+      "error": "yaml: line 4: could not find expected ':'"
+    },
+    "text/78": {
+      "error": "yaml: line 3: could not find expected ':'"
+    },
+    "text/79": {
+      "error": "yaml: line 4: could not find expected ':'"
+    },
+    "text/80": {
+      "error": "yaml: line 6: found unexpected end of stream"
+    },
+    "text/81": {
+      "error": "yaml: line 1: found duplicate %YAML directive"
+    },
+    "text/82": {
+      "error": "yaml: line 1: found duplicate %TAG directive"
+    },
+    "text/83": {
+      "error": "yaml: line 2: mapping values are not allowed in this context"
+    },
+    "text/84": {
+      "error": "yaml: line 1: did not find expected key"
+    },
+    "text/85": {
+      "error": "yaml: did not find expected node content"
+    },
+    "text/86": {
+      "error": "yaml: line 1: did not find expected '-' indicator"
+    },
+    "text/87": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!int `0o-17` into uint32"
+    },
+    "text/88": {
+      "error": "yaml: cannot decode !!str `<<` as a !!int"
+    },
+    "text/89": {
+      "error": "yaml: line 1: did not find expected ',' or '}'"
+    },
+    "text/90": {},
+    "text/91": {
+      "error": "yaml: anchor 'a' value contains itself"
+    },
+    "text/92": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!map into string"
+    },
+    "text/93": {
+      "error": "yaml: invalid map key: map[string]interface {}{\"b\":[]interface {}{1, \"x\"}}"
+    },
+    "text/94": {
+      "fields": {
+        "lan-allowed-ips": [
+          "",
+          "192.0.2.0/24"
+        ]
+      }
+    },
+    "text/95": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!seqx into bool"
+    },
+    "text/96": {
+      "fields": {
+        "port": 1
+      }
+    },
+    "text/97": {
+      "fields": {
+        "port": 1
+      }
+    },
+    "text/98": {
+      "fields": {
+        "port": 1
+      }
+    },
+    "text/99": {
+      "error": "yaml: line 2: could not find expected ':'"
+    }
+  }
+}

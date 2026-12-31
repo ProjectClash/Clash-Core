@@ -23,7 +23,7 @@ const module = "github.com/metacubex/mihomo"
 func main() {
 	log.SetFlags(0)
 	log.SetPrefix("oracle: ")
-	root := flag.String("root", "../rules", "directory that holds cases/ and answers/")
+	root := flag.String("root", "..", "directory that holds rules/ and profiles/, each with cases/ and answers/")
 	write := flag.Bool("write", false, "write the answers instead of comparing them")
 	flag.Parse()
 
@@ -32,11 +32,16 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	count, err := run(*root, reference, *write)
-	if err != nil {
+	rules, rulesErr := run(filepath.Join(*root, "rules"), *write, func(path string) (any, int, error) {
+		return answerRuleFile(path, reference)
+	})
+	profiles, profilesErr := run(filepath.Join(*root, "profiles"), *write, func(path string) (any, int, error) {
+		return answerProfileFile(path, reference)
+	})
+	if err := errors.Join(rulesErr, profilesErr); err != nil {
 		log.Fatal(err)
 	}
-	fmt.Printf("oracle: %d rules, answers of %s\n", count, reference)
+	fmt.Printf("oracle: %d rules and %d profiles, answers of %s\n", rules, profiles, reference)
 }
 
 // reference names the version this program was really built with.
@@ -56,8 +61,26 @@ func reference() (string, error) {
 	return "", fmt.Errorf("%s is not linked", module)
 }
 
-// run answers every case file under root and returns how many rules it held.
-func run(root, reference string, write bool) (int, error) {
+func answerRuleFile(path, reference string) (any, int, error) {
+	cases := &Cases{}
+	if err := readCases(path, cases); err != nil {
+		return nil, 0, err
+	}
+	answers, err := answer(cases, reference)
+	return answers, len(cases.Rules), err
+}
+
+func answerProfileFile(path, reference string) (any, int, error) {
+	cases := &ProfileCases{}
+	if err := readCases(path, cases); err != nil {
+		return nil, 0, err
+	}
+	answers, err := answerProfiles(cases, reference)
+	return answers, len(cases.Profiles), err
+}
+
+// run answers every case file under root and returns how many cases they held.
+func run(root string, write bool, answer func(path string) (any, int, error)) (int, error) {
 	cases, err := filepath.Glob(filepath.Join(root, "cases", "*.json"))
 	if err != nil {
 		return 0, err
@@ -70,15 +93,11 @@ func run(root, reference string, write bool) (int, error) {
 	for _, path := range cases {
 		name := filepath.Base(path)
 		known[name] = true
-		input, err := readCases(path)
-		if err != nil {
-			return 0, err
-		}
-		answers, err := answer(input, reference)
+		answers, held, err := answer(path)
 		if err != nil {
 			return 0, fmt.Errorf("%s: %w", path, err)
 		}
-		count += len(answers.Rules)
+		count += held
 		text, err := encode(answers)
 		if err != nil {
 			return 0, err

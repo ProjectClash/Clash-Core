@@ -15,7 +15,8 @@ It follows its own roadmap and holds no code of another core. It is compatible w
 | Rules, `sub-rules` | Read and matched as in mihomo v1.19.36 |
 | Rule sets: domain, ipcidr and classical, in YAML, text and MRS | Same |
 | GEOSITE, GEOIP, IP-ASN | Same, from files that are already there |
-| Profiles, DNS, proxy groups, inbounds, outbounds, TUN, API | Not yet |
+| Profiles | Every field, default and error as in mihomo v1.19.36; little is made of them yet |
+| DNS, proxy groups, inbounds, outbounds, TUN, API | Not yet |
 
 ## Compatibility
 

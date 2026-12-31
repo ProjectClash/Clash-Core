@@ -2,7 +2,8 @@
 
 use std::net::IpAddr;
 
-use super::{Data, GeoError};
+use super::Data;
+use crate::Error;
 
 const MARKER: &[u8] = b"\xab\xcd\xefMaxMind.com";
 /// Zeros between the tree and the records.
@@ -46,8 +47,8 @@ impl std::fmt::Debug for Database {
 }
 
 impl Database {
-    pub fn open(file: Data) -> Result<Self, GeoError> {
-        let error = |why: &str| GeoError(format!("error opening database: {why}"));
+    pub fn open(file: Data) -> Result<Self, Error> {
+        let error = |why: &str| Error(format!("error opening database: {why}"));
         let bytes = (*file).as_ref();
         let end = bytes
             .windows(MARKER.len())
