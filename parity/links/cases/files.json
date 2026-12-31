@@ -105,102 +105,130 @@
    "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
   },
   "override/26": {
-   "provider": "{override: {override-expr: ['.name += \"!\"']}}",
+   "provider": "{age-secret-key: x}",
    "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
   },
   "override/27": {
-   "provider": "{override: {override-expr: ['.name += \"!\"', '.name |= upcase'], additional-prefix: 'a ', tfo: true}}",
+   "provider": "{age-secret-key: [x]}",
    "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
   },
   "override/28": {
-   "provider": "{override: {override-expr: '.name += \"!\"'}}",
+   "provider": "{age-secret-key: ''}",
    "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
   },
   "override/29": {
-   "provider": "{override: {override-expr: ~}}",
+   "provider": "{age-secret-key: ~}",
    "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
   },
   "override/30": {
-   "provider": "{override: {override-expr: [5]}}",
+   "provider": "{age-secret-key: '# x'}",
    "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
   },
   "override/31": {
-   "provider": "{override: {override-expr: [~]}}",
+   "provider": "{age-secret-key: x, filter: '('}",
    "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
   },
   "override/32": {
-   "provider": "{override: {override-expr: ['']}}",
+   "provider": "{age-secret-key: x, exclude-filter: '('}",
    "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
   },
   "override/33": {
-   "provider": "{override: {override-expr: [{}]}}",
+   "provider": "{override: {override-expr: ['.name += \"!\"']}}",
    "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
   },
   "override/34": {
-   "provider": "{override: {override-expr: [{source: x}]}}",
+   "provider": "{override: {override-expr: ['.name += \"!\"', '.name |= upcase'], additional-prefix: 'a ', tfo: true}}",
    "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
   },
   "override/35": {
-   "provider": "{override: {override-expr: [[x]]}}",
+   "provider": "{override: {override-expr: '.name += \"!\"'}}",
    "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
   },
   "override/36": {
-   "provider": "{override: {override-expr: ['.tfo = true', '.x = (']}}",
+   "provider": "{override: {override-expr: ~}}",
    "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
   },
   "override/37": {
-   "provider": "{override: {override-expr: ['.tfo = true', '.tfo += 1']}}",
+   "provider": "{override: {override-expr: [5]}}",
    "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
   },
   "override/38": {
-   "provider": "{override: {override-expr: ['. | select(.type == \"http\")']}}",
+   "provider": "{override: {override-expr: [~]}}",
    "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
   },
   "override/39": {
-   "provider": "{override: {override-expr: ['del(.name)']}}",
+   "provider": "{override: {override-expr: ['']}}",
    "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
   },
   "override/40": {
-   "provider": "{override: {override-expr: ['.name = 5']}}",
+   "provider": "{override: {override-expr: [{}]}}",
    "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
   },
   "override/41": {
-   "provider": "{override: {override-expr: ['.name = [5]']}}",
+   "provider": "{override: {override-expr: [{source: x}]}}",
    "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
   },
   "override/42": {
-   "provider": "{override: {override-expr: ['.name = \"same\"']}}",
+   "provider": "{override: {override-expr: [[x]]}}",
    "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
   },
   "override/43": {
-   "provider": "{override: {override-expr: ['.type = \"what\"']}}",
+   "provider": "{override: {override-expr: ['.tfo = true', '.x = (']}}",
    "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
   },
   "override/44": {
-   "provider": "{override: {override-expr: ['.dialer-proxy = .name', '.interface-name = .server']}}",
+   "provider": "{override: {override-expr: ['.tfo = true', '.tfo += 1']}}",
    "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
   },
   "override/45": {
-   "provider": "{override: {override-expr: ['(select(.type == \"http\") | .mptcp) = true']}, filter: HK}",
+   "provider": "{override: {override-expr: ['. | select(.type == \"http\")']}}",
    "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
   },
   "override/46": {
-   "provider": "{override: {override-expr: ['.name |= sub(\"HK\", \"US\")'], proxy-name: [{pattern: US, target: HK}]}}",
+   "provider": "{override: {override-expr: ['del(.name)']}}",
    "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
   },
   "override/47": {
-   "provider": "{override: {proxy-name: [{pattern: '1', target: '2'}]}, filter: '1'}",
+   "provider": "{override: {override-expr: ['.name = 5']}}",
    "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
   },
   "override/48": {
-   "provider": "{override: {additional-prefix: ''}}",
+   "provider": "{override: {override-expr: ['.name = [5]']}}",
    "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
   },
   "override/49": {
-   "provider": "{override: {proxy-name: [{pattern: HK, target: X}, {pattern: X, target: Y}], additional-prefix: X}}",
+   "provider": "{override: {override-expr: ['.name = \"same\"']}}",
    "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
   },
   "override/50": {
+   "provider": "{override: {override-expr: ['.type = \"what\"']}}",
+   "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
+  },
+  "override/51": {
+   "provider": "{override: {override-expr: ['.dialer-proxy = .name', '.interface-name = .server']}}",
+   "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
+  },
+  "override/52": {
+   "provider": "{override: {override-expr: ['(select(.type == \"http\") | .mptcp) = true']}, filter: HK}",
+   "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
+  },
+  "override/53": {
+   "provider": "{override: {override-expr: ['.name |= sub(\"HK\", \"US\")'], proxy-name: [{pattern: US, target: HK}]}}",
+   "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
+  },
+  "override/54": {
+   "provider": "{override: {proxy-name: [{pattern: '1', target: '2'}]}, filter: '1'}",
+   "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
+  },
+  "override/55": {
+   "provider": "{override: {additional-prefix: ''}}",
+   "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
+  },
+  "override/56": {
+   "provider": "{override: {proxy-name: [{pattern: HK, target: X}, {pattern: X, target: Y}], additional-prefix: X}}",
+   "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
+  },
+  "override/57": {
    "provider": "{override: {proxy-name: [{pattern: '.*', target: same}]}}",
    "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
   },
@@ -580,6 +608,18 @@
      ]
     ]
    }
+  },
+  "encrypted/no-key": {
+   "provider": "{}",
+   "text": "-----BEGIN AGE ENCRYPTED FILE-----\n"
+  },
+  "encrypted/behind": {
+   "provider": "{}",
+   "text": "-----BEGIN AGE ENCRYPTED FILE-----x"
+  },
+  "encrypted/before": {
+   "provider": "{}",
+   "text": "\n-----BEGIN AGE ENCRYPTED FILE-----"
   }
  }
 }

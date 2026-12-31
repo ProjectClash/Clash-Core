@@ -71,6 +71,18 @@ pub fn quote(text: &str) -> String {
     out
 }
 
+/// Quotes bytes in the same way. One that belongs to no letter becomes `\xff`.
+pub fn quote_bytes(bytes: &[u8]) -> String {
+    let mut out = String::from('"');
+    for chunk in bytes.utf8_chunks() {
+        let valid = quote(chunk.valid());
+        out.push_str(&valid[1..valid.len() - 1]);
+        out.extend(chunk.invalid().iter().map(|byte| format!("\\x{byte:02x}")));
+    }
+    out.push('"');
+    out
+}
+
 /// Matches `*` for any run and `?` for one. As in mihomo, `?` is one byte: a letter outside ASCII takes several.
 pub fn wildcard(pattern: &str, text: &str) -> bool {
     let (pattern, text) = (pattern.as_bytes(), text.as_bytes());

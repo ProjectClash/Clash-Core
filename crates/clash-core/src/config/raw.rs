@@ -6,6 +6,7 @@ use super::decode::{Decode, Decoder, Fatal, read_into};
 pub use super::decode::{MaybeAddress, Ordered, Prefix};
 use super::value::{Map, Value};
 use crate::Error;
+use crate::age::{self, Keys};
 use crate::net::{self, ANY_V4, ANY_V6};
 use crate::yaml::Node;
 
@@ -22,8 +23,16 @@ impl Profile {
     /// # Errors
     /// Returns everything that does not fit its field, or where the text is no YAML.
     pub fn read(text: &[u8]) -> Result<Self, Error> {
+        Self::read_encrypted(text, &Keys::default())
+    }
+
+    /// Reads a profile that may be encrypted with age.
+    ///
+    /// # Errors
+    /// Returns why no key opens it, or the same as for one that is not encrypted.
+    pub fn read_encrypted(text: &[u8], keys: &Keys) -> Result<Self, Error> {
         let mut profile = Self::default();
-        read_into(text, &mut profile)?;
+        read_into(&age::decrypt(text, keys)?, &mut profile)?;
         Ok(profile)
     }
 }

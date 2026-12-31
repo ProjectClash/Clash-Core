@@ -44,7 +44,7 @@ pub use value::{Map, Value};
 
 use crate::Error;
 use crate::error::error;
-use crate::geo::Geo;
+use crate::geo::{self, Geo};
 use crate::rules::{Fields, Lists, Rule, RuleList, RuleType};
 
 /// What the core works with.
@@ -60,6 +60,8 @@ pub struct Config {
     pub listeners: Vec<Listener>,
     /// What the rules and filters know by name.
     pub lists: Lists,
+    /// The geodata, used as the profile says.
+    pub geo: Geo,
     /// Where the rule sets come from.
     pub rule_providers: BTreeMap<String, RuleProvider>,
     /// The names with a fixed answer.
@@ -95,13 +97,21 @@ impl Config {
 
         let listeners = listeners(&profile.listeners)?;
 
+        let geo = surroundings.geo.with_settings(geo::Settings {
+            uses_lists: profile.geodata_mode,
+            sites_url: profile.geox_url.geosite.clone(),
+            addresses_url: profile.geox_url.geoip.clone(),
+            countries_url: profile.geox_url.mmdb.clone(),
+            asn_url: profile.geox_url.asn.clone(),
+            user_agent: profile.global_ua.clone(),
+        });
         let mut rule_providers = BTreeMap::new();
         for (name, map) in profile.rule_providers.iter() {
-            let provider = RuleProvider::read(name, map, surroundings, &mut warn)?;
+            let provider = RuleProvider::read(name, map, (surroundings, &geo), &mut warn)?;
             rule_providers.insert(name.to_owned(), provider);
         }
         let prepared = Prepared {
-            geo: &surroundings.geo,
+            geo: &geo,
             rule_providers: &rule_providers,
         };
         let sub_rules = sub_rules(&profile.sub_rules, &outbounds, &prepared)?;
@@ -143,6 +153,7 @@ impl Config {
                 sub_rules,
                 rule_sets,
             },
+            geo,
             rule_providers,
             hosts,
             dns,

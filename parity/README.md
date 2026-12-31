@@ -16,6 +16,10 @@ be the same.
   parted at `://`, as the leak gate lets no link into this repository, not even one that is made up.
 - `expressions/` holds what `override-expr` can say. Each is tried on the same proxy, and the answers tell which fields
   changed. Its `patterns.json` is about regular expressions, which geodata uses as well.
+- `age/` holds files encrypted with [age](https://age-encryption.org/v1), whole and broken ones, and the keys to open them.
+  The keys are made up and parted, as links are.
+- `downloads/` holds profiles whose geodata is missing or broken. The oracle runs a small web server and reads each in a
+  process of its own. The answers tell what the server was asked for and which files are there in the end.
 - `oracle/` asks the reference. Its `go.mod` says which version that is.
 
 CI asks again on every change and fails when an answer here is not the reference's. The run then shows the
@@ -34,6 +38,10 @@ fails. A profile that makes the reference crash has to be refused here, in words
 
 Not taken over is that mihomo garbles a `%` in some of its errors: `parsing "5%"` becomes `parsing "5%!"(NOVERB)`.
 
+A data file that is missing or broken is fetched, and once more if what came is broken too. After that the reference
+takes even a broken database, and exits when the first connection asks it; this core refuses the profile. It also leaves
+no half of a file behind, and finds a file again whose name was not written as usual.
+
 Three things of `override-expr` are not taken over either. An assignment such as `.servers[] = .` gives every place the
 value from before it, not what has become of it halfway through. An operator without a value, as in
 `. | .name += select(false)`, is an error, never a value that is none. And one statement may only do so much work, as one
@@ -42,7 +50,6 @@ pattern may only take so much memory.
 ## Not compared yet
 
 - What a protocol itself refuses, such as a cipher that is none. That comes with each protocol.
-- Files encrypted with `age`.
-- What happens when a data file is missing: the reference downloads it.
+- What is fetched while the core runs: the files of providers, and newer data files.
 - The rule types that [ProjectClash/Clash](https://github.com/ProjectClash/Clash) adds to mihomo:
   `SOURCE-APP-SIGNING-ID`, `SOURCE-APP-TEAM-ID`, `PROTOCOL`, `SUBNET` and `CELLULAR-RADIO`.

@@ -29,13 +29,10 @@ impl SiteMatcher {
 /// Reads the domains of a list that have all of the attributes.
 pub fn sites(file: &[u8], name: &str, attributes: &[&str]) -> Result<SiteMatcher, String> {
     const FILE: &str = "GeoSite.dat";
-    let list = find(file, name).ok_or_else(|| {
-        format!(
-            "failed to decode geodata file: {FILE}, base error: list {name} not found in {FILE}"
-        )
-    })?;
-    let broken =
-        || format!("failed to decode geodata file: {FILE}, base error: list {name} is broken");
+    let failed = |why: &str| format!("failed to decode geodata file: {FILE}, base error: {why}");
+    let broken = || failed(BROKEN);
+    let list = find(file, name).map_err(|()| broken())?;
+    let list = list.ok_or_else(|| failed(&format!("list {name} not found in {FILE}")))?;
     let mut set = domains::Builder::default();
     let (mut keywords, mut patterns) = (Vec::new(), Vec::new());
     for field in Fields(list) {
@@ -81,14 +78,10 @@ pub fn sites(file: &[u8], name: &str, attributes: &[&str]) -> Result<SiteMatcher
 /// Reads the networks of a list.
 pub fn addresses(file: &[u8], name: &str) -> Result<AddressSet, String> {
     const FILE: &str = "GeoIP.dat";
-    let list = find(file, name).ok_or_else(|| {
-        format!(
-            "failed to decode geodata file: {FILE}, base error: country code {name} not found in {FILE}"
-        )
-    })?;
-    let broken = || {
-        format!("failed to decode geodata file: {FILE}, base error: country code {name} is broken")
-    };
+    let failed = |why: &str| format!("failed to decode geodata file: {FILE}, base error: {why}");
+    let broken = || failed(BROKEN);
+    let list = find(file, name).map_err(|()| broken())?;
+    let list = list.ok_or_else(|| failed(&format!("country code {name} not found in {FILE}")))?;
     let mut set = AddressSet::default();
     for field in Fields(list) {
         let (2, Field::Bytes(network)) = field.ok_or_else(broken)? else {
@@ -117,10 +110,21 @@ pub fn addresses(file: &[u8], name: &str) -> Result<AddressSet, String> {
     Ok(set.finish())
 }
 
-/// Finds the first list with this name, without reading the others.
-fn find<'a>(file: &'a [u8], name: &str) -> Option<&'a [u8]> {
-    for field in Fields(file) {
-        let (1, Field::Bytes(list)) = field? else {
+/// What the reference says of a message that breaks off or makes no sense.
+const BROKEN: &str = "proto: cannot parse invalid wire-format data";
+
+/// Finds the first list with this name, without reading the others. Fails if the file is broken before that.
+fn find<'a>(file: &'a [u8], name: &str) -> Result<Option<&'a [u8]>, ()> {
+    let mut fields = Fields(file);
+    loop {
+        let start = fields.0;
+        let field = match fields.next() {
+            None => return Ok(None),
+            // The reference skips a list by its length alone, and finds the end of the file behind it.
+            Some(None) if is_other_list(start, name) => return Ok(None),
+            Some(field) => field.ok_or(())?,
+        };
+        let (1, Field::Bytes(list)) = field else {
             continue;
         };
         let this = Fields(list)
@@ -131,10 +135,33 @@ fn find<'a>(file: &'a [u8], name: &str) -> Option<&'a [u8]> {
             });
         let this = std::str::from_utf8(this.unwrap_or_default());
         if this.is_ok_and(|this| text::equal_fold(this, name)) {
-            return Some(list);
+            return Ok(Some(list));
         }
     }
-    None
+}
+
+/// Whether a list that breaks off does so before its name begins, or is not the one that is looked for.
+fn is_other_list(list: &[u8], name: &str) -> bool {
+    let mut rest = Fields(list);
+    let mut length = 0;
+    // The list with its length, and in it the name with its own.
+    for _ in 0..2 {
+        match rest.0.split_first() {
+            None => return true,
+            Some((10, behind)) => rest.0 = behind,
+            Some(_) => return false,
+        }
+        let ends = rest.0.iter().all(|byte| *byte >= 0x80);
+        match rest.number() {
+            Some(number) => length = number,
+            None => return ends,
+        }
+    }
+    let is_empty = rest.0.is_empty();
+    match Fields::take(&mut rest, length) {
+        Some(this) => !std::str::from_utf8(this).is_ok_and(|this| text::equal_fold(this, name)),
+        None => is_empty,
+    }
 }
 
 enum Field<'a> {

@@ -85,8 +85,8 @@ type RuleSetAnswer struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// install puts the files where the reference looks for them and makes it forget those of the last case.
-func (data *Data) install(home string) (map[string][]byte, error) {
+// files makes the files, by the names that the reference gives them.
+func (data *Data) files() (map[string][]byte, error) {
 	files := map[string][]byte{}
 	if data.GeoSite != nil {
 		text, err := siteFile(data.GeoSite)
@@ -111,6 +111,15 @@ func (data *Data) install(home string) (map[string][]byte, error) {
 			return nil, fmt.Errorf("%s: %w", name, err)
 		}
 		files[name] = text
+	}
+	return files, nil
+}
+
+// install puts the files where the reference looks for them and makes it forget those of the last case.
+func (data *Data) install(home string) (map[string][]byte, error) {
+	files, err := data.files()
+	if err != nil {
+		return nil, err
 	}
 	for name, text := range files {
 		if err := os.WriteFile(filepath.Join(home, name), text, 0o600); err != nil {

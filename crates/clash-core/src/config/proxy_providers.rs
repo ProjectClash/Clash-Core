@@ -12,6 +12,7 @@ use super::share_links;
 use super::sources::Web;
 use super::{Map, Source, Surroundings, Value};
 use crate::Error;
+use crate::age::{self, Keys};
 use crate::error::error;
 use crate::rules::pattern::{self, Replacer};
 use crate::rules::{Ranges, ranges, text};
@@ -74,6 +75,7 @@ pub struct ProxyProvider {
     exclude_filters: Vec<Regex>,
     exclude_types: Vec<String>,
     dialer_proxy: String,
+    keys: Keys,
 }
 
 impl ProxyProvider {
@@ -93,6 +95,11 @@ impl ProxyProvider {
         }
         let exclude_filters = filters(&fields.exclude_filter, "excludeFilter")?;
         let filters = filters(&fields.filter, "filter")?;
+        let keys = match &*fields.age_secret_key {
+            "" => Keys::default(),
+            own => Keys::read(own)
+                .map_err(|why| Error(format!("invalid age-secret-key: {}", why.0)))?,
+        };
         let web = Web {
             url: fields.url,
             proxy: fields.proxy,
@@ -115,6 +122,7 @@ impl ProxyProvider {
             exclude_filters,
             exclude_types: types(&fields.exclude_type),
             dialer_proxy: fields.dialer_proxy,
+            keys: keys.and(&surroundings.keys),
         };
         if !fields.payload.is_empty() || provider.source == Source::Inline {
             provider.proxies = provider.take(&fields.payload)?;
@@ -122,11 +130,12 @@ impl ProxyProvider {
         Ok(provider)
     }
 
-    /// Reads the file of the provider: a list under the key `proxies`, or share links.
+    /// Reads the file of the provider: a list under the key `proxies`, or share links. It may be encrypted with age.
     ///
     /// # Errors
     /// Returns why the file as a whole cannot be used.
     pub fn read_file(&self, text: &[u8]) -> Result<Vec<Outbound>, Error> {
+        let text = &*age::decrypt(text, &self.keys)?;
         let mut file = ProviderFile::default();
         let list = match read_into(text, &mut file) {
             Ok(()) => file.proxies,

@@ -36,6 +36,7 @@ pub fn bytes(base64: &str) -> Vec<u8> {
     bytes
 }
 
+#[allow(dead_code, reason = "not every test needs it")]
 pub fn geo(files: &BTreeMap<String, String>) -> Geo {
     let mut geo = Geo::default();
     for (name, base64) in files {

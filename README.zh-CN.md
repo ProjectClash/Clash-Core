@@ -12,8 +12,8 @@ Clash Core 是为 Clash 打造的代理内核：独立研发，用 Rust 从零�
 | --- | --- |
 | 规则、`sub-rules` | 读取和匹配结果与 mihomo v1.19.36 一致 |
 | 规则集：domain、ipcidr、classical，YAML、文本和 MRS 格式 | 同上 |
-| GEOSITE、GEOIP、IP-ASN | 同上，数据文件需已存在 |
-| 配置 | 字段、默认值和报错与 mihomo v1.19.36 一致，包括所有类型的代理和监听器。策略组、代理集合、规则、`hosts`、`dns` 和 `sniffer` 已解析成可用的内容 |
+| GEOSITE、GEOIP、IP-ASN | 同上。缺少的数据文件会下载，目前由使用内核的 App 负责联网 |
+| 配置 | 字段、默认值和报错与 mihomo v1.19.36 一致，包括所有类型的代理和监听器。策略组、代理集合、规则、`hosts`、`dns` 和 `sniffer` 已解析成可用的内容。配置和订阅文件可用 age 加密 |
 | 一切联网的部分：DNS、入站、出站、TUN、API | 尚未支持 |
 
 ## 兼容性
