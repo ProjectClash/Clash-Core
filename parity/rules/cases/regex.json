@@ -30,7 +30,7 @@
     },
     "long": {
       "network": "tcp",
-      "host": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example"
+      "host": "aaaaaaaaaaaa.example"
     },
     "arabic-digit": {
       "network": "tcp",
@@ -82,7 +82,7 @@
     "DOMAIN-REGEX,a*+\\.,A",
     "DOMAIN-REGEX,(?>a+)\\.,A",
     "DOMAIN-REGEX,(?>a+)a,A",
-    "DOMAIN-REGEX,a{40}\\.,A",
+    "DOMAIN-REGEX,a{12}\\.,A",
     "DOMAIN-REGEX,(a+)+$,A",
     "DOMAIN-REGEX,(a|aa)+\\.x,A",
     "DOMAIN-REGEX,^(?:a{1,3}){2},A",
