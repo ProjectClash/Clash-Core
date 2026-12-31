@@ -15,6 +15,9 @@ An answer tells more than which target won: how a rule was read, the words it wa
 the address of the host or the owner of the connection. Asking when the reference does not costs a DNS query, or leaks
 one.
 
+`crates/clash-core/tests/rule_parity.rs` holds the Rust code to the answers. It lists each rule that is known to come
+out differently, with the reason; anything else that differs fails.
+
 ## Not compared yet
 
 - `GEOIP` other than `LAN`, `GEOSITE`, `IP-ASN` and `RULE-SET`, which need data files.

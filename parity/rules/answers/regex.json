@@ -1,0 +1,863 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "rules": [
+    {
+      "rule": "DOMAIN-REGEX,^www,A",
+      "type": "DomainRegex",
+      "payload": "^www",
+      "target": "A",
+      "matches": {
+        "plain": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,(?i)WWW,A",
+      "type": "DomainRegex",
+      "payload": "(?i)WWW",
+      "target": "A",
+      "matches": {
+        "plain": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,(?-i)WWW,A",
+      "type": "DomainRegex",
+      "payload": "(?-i)WWW",
+      "target": "A"
+    },
+    {
+      "rule": "DOMAIN-REGEX,(?i:WWW)\\.,A",
+      "type": "DomainRegex",
+      "payload": "(?i:WWW)\\.",
+      "target": "A",
+      "matches": {
+        "plain": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,(?x)www \\. example,A",
+      "type": "DomainRegex",
+      "payload": "(?x)www \\. example",
+      "target": "A",
+      "matches": {
+        "plain": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,(?s)example.com.,A",
+      "type": "DomainRegex",
+      "payload": "(?s)example.com.",
+      "target": "A",
+      "matches": {
+        "newline": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,example\\.com$,A",
+      "type": "DomainRegex",
+      "payload": "example\\.com$",
+      "target": "A",
+      "matches": {
+        "newline": "A",
+        "plain": "A",
+        "underscore": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,example\\.com\\Z,A",
+      "type": "DomainRegex",
+      "payload": "example\\.com\\Z",
+      "target": "A",
+      "matches": {
+        "newline": "A",
+        "plain": "A",
+        "underscore": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,example\\.com\\z,A",
+      "type": "DomainRegex",
+      "payload": "example\\.com\\z",
+      "target": "A",
+      "matches": {
+        "plain": "A",
+        "underscore": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,\\Aexample,A",
+      "type": "DomainRegex",
+      "payload": "\\Aexample",
+      "target": "A",
+      "matches": {
+        "newline": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,^example\\.com.?$,A",
+      "type": "DomainRegex",
+      "payload": "^example\\.com.?$",
+      "target": "A",
+      "matches": {
+        "newline": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,\\d,A",
+      "type": "DomainRegex",
+      "payload": "\\d",
+      "target": "A",
+      "matches": {
+        "arabic-digit": "A",
+        "digits": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,[0-9],A",
+      "type": "DomainRegex",
+      "payload": "[0-9]",
+      "target": "A",
+      "matches": {
+        "digits": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,\\bexample\\b,A",
+      "type": "DomainRegex",
+      "payload": "\\bexample\\b",
+      "target": "A",
+      "matches": {
+        "arabic-digit": "A",
+        "dash": "A",
+        "digits": "A",
+        "han": "A",
+        "long": "A",
+        "newline": "A",
+        "plain": "A",
+        "repeat": "A",
+        "underscore": "A",
+        "unicode": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,\\Bxample,A",
+      "type": "DomainRegex",
+      "payload": "\\Bxample",
+      "target": "A",
+      "matches": {
+        "arabic-digit": "A",
+        "dash": "A",
+        "digits": "A",
+        "han": "A",
+        "long": "A",
+        "newline": "A",
+        "plain": "A",
+        "repeat": "A",
+        "underscore": "A",
+        "unicode": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,\\p{L}+\\.example,A",
+      "type": "DomainRegex",
+      "payload": "\\p{L}+\\.example",
+      "target": "A",
+      "matches": {
+        "dash": "A",
+        "digits": "A",
+        "han": "A",
+        "long": "A",
+        "plain": "A",
+        "repeat": "A",
+        "underscore": "A",
+        "unicode": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,\\p{Lu},A",
+      "type": "DomainRegex",
+      "payload": "\\p{Lu}",
+      "target": "A",
+      "matches": {
+        "arabic-digit": "A",
+        "dash": "A",
+        "digits": "A",
+        "han": "A",
+        "long": "A",
+        "newline": "A",
+        "plain": "A",
+        "repeat": "A",
+        "underscore": "A",
+        "unicode": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,\\p{IsGreek},A",
+      "error": "error parsing regexp: unknown unicode category, script, or property 'IsGreek' in `\\p{IsGreek}`"
+    },
+    {
+      "rule": "DOMAIN-REGEX,\\p{Han},A",
+      "type": "DomainRegex",
+      "payload": "\\p{Han}",
+      "target": "A",
+      "matches": {
+        "han": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,\\P{L},A",
+      "type": "DomainRegex",
+      "payload": "\\P{L}",
+      "target": "A",
+      "matches": {
+        "arabic-digit": "A",
+        "dash": "A",
+        "digits": "A",
+        "han": "A",
+        "long": "A",
+        "newline": "A",
+        "plain": "A",
+        "repeat": "A",
+        "underscore": "A",
+        "unicode": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,[^\\W\\d_]+,A",
+      "type": "DomainRegex",
+      "payload": "[^\\W\\d_]+",
+      "target": "A",
+      "matches": {
+        "arabic-digit": "A",
+        "dash": "A",
+        "digits": "A",
+        "han": "A",
+        "long": "A",
+        "newline": "A",
+        "plain": "A",
+        "repeat": "A",
+        "underscore": "A",
+        "unicode": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,[a-z-[aeiou]]{3},A",
+      "type": "DomainRegex",
+      "payload": "[a-z-[aeiou]]{3}",
+      "target": "A",
+      "matches": {
+        "arabic-digit": "A",
+        "dash": "A",
+        "digits": "A",
+        "han": "A",
+        "long": "A",
+        "newline": "A",
+        "plain": "A",
+        "repeat": "A",
+        "underscore": "A",
+        "unicode": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,[\\w-]+\\.,A",
+      "type": "DomainRegex",
+      "payload": "[\\w-]+\\.",
+      "target": "A",
+      "matches": {
+        "arabic-digit": "A",
+        "dash": "A",
+        "digits": "A",
+        "han": "A",
+        "long": "A",
+        "newline": "A",
+        "plain": "A",
+        "repeat": "A",
+        "underscore": "A",
+        "unicode": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,[-a]b,A",
+      "type": "DomainRegex",
+      "payload": "[-a]b",
+      "target": "A",
+      "matches": {
+        "dash": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,[a\\-b],A",
+      "type": "DomainRegex",
+      "payload": "[a\\-b]",
+      "target": "A",
+      "matches": {
+        "arabic-digit": "A",
+        "dash": "A",
+        "digits": "A",
+        "han": "A",
+        "long": "A",
+        "newline": "A",
+        "plain": "A",
+        "repeat": "A",
+        "underscore": "A",
+        "unicode": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,[]a],A",
+      "type": "DomainRegex",
+      "payload": "[]a]",
+      "target": "A",
+      "matches": {
+        "arabic-digit": "A",
+        "dash": "A",
+        "digits": "A",
+        "han": "A",
+        "long": "A",
+        "newline": "A",
+        "plain": "A",
+        "repeat": "A",
+        "underscore": "A",
+        "unicode": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,[^]a],A",
+      "type": "DomainRegex",
+      "payload": "[^]a]",
+      "target": "A",
+      "matches": {
+        "arabic-digit": "A",
+        "dash": "A",
+        "digits": "A",
+        "han": "A",
+        "long": "A",
+        "newline": "A",
+        "plain": "A",
+        "repeat": "A",
+        "underscore": "A",
+        "unicode": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,[[:alpha:]],A",
+      "type": "DomainRegex",
+      "payload": "[[:alpha:]]",
+      "target": "A"
+    },
+    {
+      "rule": "DOMAIN-REGEX,[a&&b],A",
+      "type": "DomainRegex",
+      "payload": "[a&&b]",
+      "target": "A",
+      "matches": {
+        "arabic-digit": "A",
+        "dash": "A",
+        "digits": "A",
+        "han": "A",
+        "long": "A",
+        "newline": "A",
+        "plain": "A",
+        "repeat": "A",
+        "underscore": "A",
+        "unicode": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,a{3},A",
+      "type": "DomainRegex",
+      "payload": "a{3}",
+      "target": "A",
+      "matches": {
+        "long": "A",
+        "repeat": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,a{,3}\\.,A",
+      "type": "DomainRegex",
+      "payload": "a{,3}\\.",
+      "target": "A"
+    },
+    {
+      "rule": "DOMAIN-REGEX,a{2,1},A",
+      "error": "error parsing regexp: invalid repeat count in `a{2,1}`"
+    },
+    {
+      "rule": "DOMAIN-REGEX,a++,A",
+      "error": "error parsing regexp: invalid nested repetition operator in `a++`"
+    },
+    {
+      "rule": "DOMAIN-REGEX,a*+\\.,A",
+      "error": "error parsing regexp: invalid nested repetition operator in `a*+\\.`"
+    },
+    {
+      "rule": "DOMAIN-REGEX,(?>a+)\\.,A",
+      "type": "DomainRegex",
+      "payload": "(?>a+)\\.",
+      "target": "A",
+      "matches": {
+        "long": "A",
+        "repeat": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,(?>a+)a,A",
+      "type": "DomainRegex",
+      "payload": "(?>a+)a",
+      "target": "A"
+    },
+    {
+      "rule": "DOMAIN-REGEX,a{12}\\.,A",
+      "type": "DomainRegex",
+      "payload": "a{12}\\.",
+      "target": "A",
+      "matches": {
+        "long": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,(a+)+$,A",
+      "type": "DomainRegex",
+      "payload": "(a+)+$",
+      "target": "A"
+    },
+    {
+      "rule": "DOMAIN-REGEX,(a|aa)+\\.x,A",
+      "type": "DomainRegex",
+      "payload": "(a|aa)+\\.x",
+      "target": "A"
+    },
+    {
+      "rule": "DOMAIN-REGEX,^(?:a{1,3}){2},A",
+      "type": "DomainRegex",
+      "payload": "^(?:a{1,3}){2}",
+      "target": "A",
+      "matches": {
+        "long": "A",
+        "repeat": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,x{,A",
+      "type": "DomainRegex",
+      "payload": "x{",
+      "target": "A"
+    },
+    {
+      "rule": "DOMAIN-REGEX,x{1,A",
+      "type": "DomainRegex",
+      "payload": "x{1",
+      "target": "A"
+    },
+    {
+      "rule": "DOMAIN-REGEX,a**,A",
+      "error": "error parsing regexp: invalid nested repetition operator in `a**`"
+    },
+    {
+      "rule": "DOMAIN-REGEX,a+?\\.,A",
+      "type": "DomainRegex",
+      "payload": "a+?\\.",
+      "target": "A",
+      "matches": {
+        "long": "A",
+        "repeat": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,(?=www),A",
+      "type": "DomainRegex",
+      "payload": "(?=www)",
+      "target": "A",
+      "matches": {
+        "plain": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,(?!www)^,A",
+      "type": "DomainRegex",
+      "payload": "(?!www)^",
+      "target": "A",
+      "matches": {
+        "arabic-digit": "A",
+        "dash": "A",
+        "digits": "A",
+        "empty": "A",
+        "han": "A",
+        "long": "A",
+        "newline": "A",
+        "repeat": "A",
+        "underscore": "A",
+        "unicode": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,(?<=\\.)example,A",
+      "type": "DomainRegex",
+      "payload": "(?<=\\.)example",
+      "target": "A",
+      "matches": {
+        "arabic-digit": "A",
+        "dash": "A",
+        "digits": "A",
+        "han": "A",
+        "long": "A",
+        "plain": "A",
+        "repeat": "A",
+        "underscore": "A",
+        "unicode": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,(?<!\\.)example,A",
+      "type": "DomainRegex",
+      "payload": "(?<!\\.)example",
+      "target": "A",
+      "matches": {
+        "newline": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,(?<=a+)\\.,A",
+      "type": "DomainRegex",
+      "payload": "(?<=a+)\\.",
+      "target": "A",
+      "matches": {
+        "long": "A",
+        "repeat": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,(?<=ad\\d*)\\.,A",
+      "type": "DomainRegex",
+      "payload": "(?<=ad\\d*)\\.",
+      "target": "A",
+      "matches": {
+        "digits": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,(w)\\1,A",
+      "type": "DomainRegex",
+      "payload": "(w)\\1",
+      "target": "A",
+      "matches": {
+        "plain": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,(?<w>w)\\k<w>,A",
+      "type": "DomainRegex",
+      "payload": "(?<w>w)\\k<w>",
+      "target": "A",
+      "matches": {
+        "plain": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,(?'w'w)\\k'w',A",
+      "type": "DomainRegex",
+      "payload": "(?'w'w)\\k'w'",
+      "target": "A",
+      "matches": {
+        "plain": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,(w)\\2,A",
+      "error": "error parsing regexp: reference to undefined group number 2 in `(w)\\2`"
+    },
+    {
+      "rule": "DOMAIN-REGEX,\\k<none>,A",
+      "error": "error parsing regexp: reference to undefined group name none in `\\k<none>`"
+    },
+    {
+      "rule": "DOMAIN-REGEX,(?(w)w|b),A",
+      "type": "DomainRegex",
+      "payload": "(?(w)w|b)",
+      "target": "A",
+      "matches": {
+        "dash": "A",
+        "plain": "A",
+        "unicode": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,(?#comment)www,A",
+      "type": "DomainRegex",
+      "payload": "(?#comment)www",
+      "target": "A",
+      "matches": {
+        "plain": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,(?:www|ad)\\d*,A",
+      "type": "DomainRegex",
+      "payload": "(?:www|ad)\\d*",
+      "target": "A",
+      "matches": {
+        "digits": "A",
+        "plain": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,(?<1>w)\\1,A",
+      "type": "DomainRegex",
+      "payload": "(?<1>w)\\1",
+      "target": "A",
+      "matches": {
+        "plain": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,\\x77,A",
+      "type": "DomainRegex",
+      "payload": "\\x77",
+      "target": "A",
+      "matches": {
+        "plain": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,\\u0077,A",
+      "type": "DomainRegex",
+      "payload": "\\u0077",
+      "target": "A",
+      "matches": {
+        "plain": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,\\u{77},A",
+      "error": "error parsing regexp: insufficient hexadecimal digits in `\\u{77}`"
+    },
+    {
+      "rule": "DOMAIN-REGEX,\\167,A",
+      "type": "DomainRegex",
+      "payload": "\\167",
+      "target": "A",
+      "matches": {
+        "plain": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,\\cA,A",
+      "type": "DomainRegex",
+      "payload": "\\cA",
+      "target": "A"
+    },
+    {
+      "rule": "DOMAIN-REGEX,\\e,A",
+      "type": "DomainRegex",
+      "payload": "\\e",
+      "target": "A"
+    },
+    {
+      "rule": "DOMAIN-REGEX,\\h,A",
+      "error": "error parsing regexp: unrecognized escape sequence \\h in `\\h`"
+    },
+    {
+      "rule": "DOMAIN-REGEX,\\K,A",
+      "error": "error parsing regexp: unrecognized escape sequence \\K in `\\K`"
+    },
+    {
+      "rule": "DOMAIN-REGEX,\\R,A",
+      "error": "error parsing regexp: unrecognized escape sequence \\R in `\\R`"
+    },
+    {
+      "rule": "DOMAIN-REGEX,\\X,A",
+      "error": "error parsing regexp: unrecognized escape sequence \\X in `\\X`"
+    },
+    {
+      "rule": "DOMAIN-REGEX,\\Q.\\E,A",
+      "error": "error parsing regexp: unrecognized escape sequence \\Q in `\\Q.\\E`"
+    },
+    {
+      "rule": "DOMAIN-REGEX,\\_,A",
+      "error": "error parsing regexp: unrecognized escape sequence \\_ in `\\_`"
+    },
+    {
+      "rule": "DOMAIN-REGEX,\\-,A",
+      "type": "DomainRegex",
+      "payload": "\\-",
+      "target": "A",
+      "matches": {
+        "dash": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,\\/,A",
+      "type": "DomainRegex",
+      "payload": "\\/",
+      "target": "A"
+    },
+    {
+      "rule": "DOMAIN-REGEX,\\,A",
+      "error": "error parsing regexp: illegal \\ at end of pattern in `\\`"
+    },
+    {
+      "rule": "DOMAIN-REGEX,),A",
+      "error": "error parsing regexp: unexpected ) in `)`"
+    },
+    {
+      "rule": "DOMAIN-REGEX,a),A",
+      "error": "error parsing regexp: unexpected ) in `a)`"
+    },
+    {
+      "rule": "DOMAIN-REGEX,a|*,A",
+      "error": "error parsing regexp: missing argument to repetition operator in `a|*`"
+    },
+    {
+      "rule": "DOMAIN-REGEX,|,A",
+      "type": "DomainRegex",
+      "payload": "|",
+      "target": "A",
+      "matches": {
+        "arabic-digit": "A",
+        "dash": "A",
+        "digits": "A",
+        "empty": "A",
+        "han": "A",
+        "long": "A",
+        "newline": "A",
+        "plain": "A",
+        "repeat": "A",
+        "underscore": "A",
+        "unicode": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,(),A",
+      "type": "DomainRegex",
+      "payload": "()",
+      "target": "A",
+      "matches": {
+        "arabic-digit": "A",
+        "dash": "A",
+        "digits": "A",
+        "empty": "A",
+        "han": "A",
+        "long": "A",
+        "newline": "A",
+        "plain": "A",
+        "repeat": "A",
+        "underscore": "A",
+        "unicode": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,[,A",
+      "error": "error parsing regexp: unterminated [] set in `[`"
+    },
+    {
+      "rule": "DOMAIN-REGEX,[a,A",
+      "error": "error parsing regexp: unterminated [] set in `[a`"
+    },
+    {
+      "rule": "DOMAIN-REGEX,[a-,A",
+      "error": "error parsing regexp: unterminated [] set in `[a-`"
+    },
+    {
+      "rule": "DOMAIN-REGEX,(?,A",
+      "error": "error parsing regexp: unrecognized grouping construct: (? in `(?`"
+    },
+    {
+      "rule": "DOMAIN-REGEX,(?<,A",
+      "error": "error parsing regexp: unrecognized grouping construct: (?< in `(?<`"
+    },
+    {
+      "rule": "DOMAIN-REGEX,(?<n,A",
+      "error": "error parsing regexp: unrecognized grouping construct: (?<n in `(?<n`"
+    },
+    {
+      "rule": "DOMAIN-REGEX,(?z)a,A",
+      "error": "error parsing regexp: unrecognized grouping construct: (?z in `(?z)a`"
+    },
+    {
+      "rule": "DOMAIN-REGEX,(?<n>,A",
+      "error": "error parsing regexp: missing closing ) in `(?<n>`"
+    },
+    {
+      "rule": "DOMAIN-REGEX,\\p{Nope},A",
+      "error": "error parsing regexp: unknown unicode category, script, or property 'Nope' in `\\p{Nope}`"
+    },
+    {
+      "rule": "DOMAIN-REGEX,\\p,A",
+      "error": "error parsing regexp: incomplete \\p{X} character escape in `\\p`"
+    },
+    {
+      "rule": "DOMAIN-REGEX,\\x7,A",
+      "error": "error parsing regexp: insufficient hexadecimal digits in `\\x7`"
+    },
+    {
+      "rule": "DOMAIN-REGEX,$^,A",
+      "type": "DomainRegex",
+      "payload": "$^",
+      "target": "A",
+      "matches": {
+        "empty": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,^$,A",
+      "type": "DomainRegex",
+      "payload": "^$",
+      "target": "A",
+      "matches": {
+        "empty": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,.,A",
+      "type": "DomainRegex",
+      "payload": ".",
+      "target": "A",
+      "matches": {
+        "arabic-digit": "A",
+        "dash": "A",
+        "digits": "A",
+        "han": "A",
+        "long": "A",
+        "newline": "A",
+        "plain": "A",
+        "repeat": "A",
+        "underscore": "A",
+        "unicode": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,^.$,A",
+      "type": "DomainRegex",
+      "payload": "^.$",
+      "target": "A"
+    },
+    {
+      "rule": "DOMAIN-REGEX,^..\\.example$,A",
+      "type": "DomainRegex",
+      "payload": "^..\\.example$",
+      "target": "A",
+      "matches": {
+        "han": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,\\s,A",
+      "type": "DomainRegex",
+      "payload": "\\s",
+      "target": "A",
+      "matches": {
+        "newline": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN-REGEX,\\S+\\s$,A",
+      "type": "DomainRegex",
+      "payload": "\\S+\\s$",
+      "target": "A",
+      "matches": {
+        "newline": "A"
+      }
+    }
+  ]
+}

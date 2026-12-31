@@ -13,7 +13,9 @@
         "android",
         "chrome",
         "curl",
+        "dotless-i",
         "kelvin",
+        "long-s",
         "unknown",
         "windows"
       ]
@@ -30,7 +32,9 @@
         "android",
         "chrome",
         "curl",
+        "dotless-i",
         "kelvin",
+        "long-s",
         "unknown",
         "windows"
       ]
@@ -47,7 +51,9 @@
         "android",
         "chrome",
         "curl",
+        "dotless-i",
         "kelvin",
+        "long-s",
         "unknown",
         "windows"
       ]
@@ -64,7 +70,9 @@
         "android",
         "chrome",
         "curl",
+        "dotless-i",
         "kelvin",
+        "long-s",
         "unknown",
         "windows"
       ]
@@ -81,7 +89,9 @@
         "android",
         "chrome",
         "curl",
+        "dotless-i",
         "kelvin",
+        "long-s",
         "unknown",
         "windows"
       ]
@@ -98,7 +108,9 @@
         "android",
         "chrome",
         "curl",
+        "dotless-i",
         "kelvin",
+        "long-s",
         "unknown",
         "windows"
       ]
@@ -115,7 +127,9 @@
         "android",
         "chrome",
         "curl",
+        "dotless-i",
         "kelvin",
+        "long-s",
         "unknown",
         "windows"
       ]
@@ -132,7 +146,9 @@
         "android",
         "chrome",
         "curl",
+        "dotless-i",
         "kelvin",
+        "long-s",
         "unknown",
         "windows"
       ]
@@ -150,7 +166,9 @@
         "android",
         "chrome",
         "curl",
+        "dotless-i",
         "kelvin",
+        "long-s",
         "unknown",
         "windows"
       ]
@@ -167,7 +185,9 @@
         "android",
         "chrome",
         "curl",
+        "dotless-i",
         "kelvin",
+        "long-s",
         "unknown",
         "windows"
       ]
@@ -184,7 +204,9 @@
         "android",
         "chrome",
         "curl",
+        "dotless-i",
         "kelvin",
+        "long-s",
         "unknown",
         "windows"
       ]
@@ -198,7 +220,9 @@
         "android": "A",
         "chrome": "A",
         "curl": "A",
+        "dotless-i": "A",
         "kelvin": "A",
+        "long-s": "A",
         "unknown": "A",
         "windows": "A"
       },
@@ -206,7 +230,9 @@
         "android",
         "chrome",
         "curl",
+        "dotless-i",
         "kelvin",
+        "long-s",
         "unknown",
         "windows"
       ]
@@ -218,13 +244,16 @@
       "target": "A",
       "matches": {
         "chrome": "A",
-        "kelvin": "A"
+        "kelvin": "A",
+        "long-s": "A"
       },
       "finds-process": [
         "android",
         "chrome",
         "curl",
+        "dotless-i",
         "kelvin",
+        "long-s",
         "unknown",
         "windows"
       ]
@@ -241,7 +270,9 @@
         "android",
         "chrome",
         "curl",
+        "dotless-i",
         "kelvin",
+        "long-s",
         "unknown",
         "windows"
       ]
@@ -259,7 +290,9 @@
         "android",
         "chrome",
         "curl",
+        "dotless-i",
         "kelvin",
+        "long-s",
         "unknown",
         "windows"
       ]
@@ -276,7 +309,9 @@
         "android",
         "chrome",
         "curl",
+        "dotless-i",
         "kelvin",
+        "long-s",
         "unknown",
         "windows"
       ]
@@ -291,13 +326,16 @@
       "payload": "^.{1,4}$",
       "target": "A",
       "matches": {
-        "curl": "A"
+        "curl": "A",
+        "dotless-i": "A"
       },
       "finds-process": [
         "android",
         "chrome",
         "curl",
+        "dotless-i",
         "kelvin",
+        "long-s",
         "unknown",
         "windows"
       ]
@@ -314,7 +352,9 @@
         "android",
         "chrome",
         "curl",
+        "dotless-i",
         "kelvin",
+        "long-s",
         "unknown",
         "windows"
       ]
@@ -331,7 +371,165 @@
         "android",
         "chrome",
         "curl",
+        "dotless-i",
         "kelvin",
+        "long-s",
+        "unknown",
+        "windows"
+      ]
+    },
+    {
+      "rule": "PROCESS-NAME,SAFARI,A",
+      "type": "ProcessName",
+      "payload": "SAFARI",
+      "target": "A",
+      "matches": {
+        "long-s": "A"
+      },
+      "finds-process": [
+        "android",
+        "chrome",
+        "curl",
+        "dotless-i",
+        "kelvin",
+        "long-s",
+        "unknown",
+        "windows"
+      ]
+    },
+    {
+      "rule": "PROCESS-NAME,i,A",
+      "type": "ProcessName",
+      "payload": "i",
+      "target": "A",
+      "finds-process": [
+        "android",
+        "chrome",
+        "curl",
+        "dotless-i",
+        "kelvin",
+        "long-s",
+        "unknown",
+        "windows"
+      ]
+    },
+    {
+      "rule": "PROCESS-PATH,i,A",
+      "type": "ProcessPath",
+      "payload": "i",
+      "target": "A",
+      "finds-process": [
+        "android",
+        "chrome",
+        "curl",
+        "dotless-i",
+        "kelvin",
+        "long-s",
+        "unknown",
+        "windows"
+      ]
+    },
+    {
+      "rule": "PROCESS-NAME,I,A",
+      "type": "ProcessName",
+      "payload": "I",
+      "target": "A",
+      "finds-process": [
+        "android",
+        "chrome",
+        "curl",
+        "dotless-i",
+        "kelvin",
+        "long-s",
+        "unknown",
+        "windows"
+      ]
+    },
+    {
+      "rule": "PROCESS-NAME-WILDCARD,ı*,A",
+      "type": "ProcessNameWildcard",
+      "payload": "ı*",
+      "target": "A",
+      "matches": {
+        "dotless-i": "A"
+      },
+      "finds-process": [
+        "android",
+        "chrome",
+        "curl",
+        "dotless-i",
+        "kelvin",
+        "long-s",
+        "unknown",
+        "windows"
+      ]
+    },
+    {
+      "rule": "PROCESS-PATH-WILDCARD,i,A",
+      "type": "ProcessPathWildcard",
+      "payload": "i",
+      "target": "A",
+      "matches": {
+        "dotless-i": "A"
+      },
+      "finds-process": [
+        "android",
+        "chrome",
+        "curl",
+        "dotless-i",
+        "kelvin",
+        "long-s",
+        "unknown",
+        "windows"
+      ]
+    },
+    {
+      "rule": "PROCESS-NAME-REGEX,^SAFARI$,A",
+      "type": "ProcessNameRegex",
+      "payload": "^SAFARI$",
+      "target": "A",
+      "finds-process": [
+        "android",
+        "chrome",
+        "curl",
+        "dotless-i",
+        "kelvin",
+        "long-s",
+        "unknown",
+        "windows"
+      ]
+    },
+    {
+      "rule": "PROCESS-NAME-REGEX,^i$,A",
+      "type": "ProcessNameRegex",
+      "payload": "^i$",
+      "target": "A",
+      "finds-process": [
+        "android",
+        "chrome",
+        "curl",
+        "dotless-i",
+        "kelvin",
+        "long-s",
+        "unknown",
+        "windows"
+      ]
+    },
+    {
+      "rule": "PROCESS-NAME-REGEX,^K,A",
+      "type": "ProcessNameRegex",
+      "payload": "^K",
+      "target": "A",
+      "matches": {
+        "kelvin": "A"
+      },
+      "finds-process": [
+        "android",
+        "chrome",
+        "curl",
+        "dotless-i",
+        "kelvin",
+        "long-s",
         "unknown",
         "windows"
       ]

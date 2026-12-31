@@ -18,3 +18,5 @@ servers, passwords and links taken out.
 
 Code taken from another project needs a compatible license, its notice, and a line in the pull request that says where
 it came from.
+
+Maintainers merge with `scripts/merge.sh <number>`, which keeps their time zone out of the commit.

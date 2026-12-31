@@ -10,3 +10,10 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+fancy-regex = { version = "0.22", default-features = false, features = ["std", "unicode", "variable-lookbehinds"] }
+
+[dev-dependencies]
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.158"

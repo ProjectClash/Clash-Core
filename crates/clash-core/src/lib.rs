@@ -1,5 +1,7 @@
 //! Clash core, written in Rust.
 
+pub mod rules;
+
 /// The version of this core, as published.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 

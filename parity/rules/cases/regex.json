@@ -1,0 +1,147 @@
+{
+  "connections": {
+    "plain": {
+      "network": "tcp",
+      "host": "www.example.com"
+    },
+    "digits": {
+      "network": "tcp",
+      "host": "ad12.cdn.example.org"
+    },
+    "dash": {
+      "network": "tcp",
+      "host": "a-b.example.net"
+    },
+    "underscore": {
+      "network": "tcp",
+      "host": "_dmarc.example.com"
+    },
+    "unicode": {
+      "network": "tcp",
+      "host": "bücher.example"
+    },
+    "han": {
+      "network": "tcp",
+      "host": "例子.example"
+    },
+    "repeat": {
+      "network": "tcp",
+      "host": "aaa.example"
+    },
+    "long": {
+      "network": "tcp",
+      "host": "aaaaaaaaaaaa.example"
+    },
+    "arabic-digit": {
+      "network": "tcp",
+      "host": "٣.example"
+    },
+    "newline": {
+      "network": "tcp",
+      "host": "example.com\n"
+    },
+    "empty": {
+      "network": "tcp",
+      "host": ""
+    }
+  },
+  "rules": [
+    "DOMAIN-REGEX,^www,A",
+    "DOMAIN-REGEX,(?i)WWW,A",
+    "DOMAIN-REGEX,(?-i)WWW,A",
+    "DOMAIN-REGEX,(?i:WWW)\\.,A",
+    "DOMAIN-REGEX,(?x)www \\. example,A",
+    "DOMAIN-REGEX,(?s)example.com.,A",
+    "DOMAIN-REGEX,example\\.com$,A",
+    "DOMAIN-REGEX,example\\.com\\Z,A",
+    "DOMAIN-REGEX,example\\.com\\z,A",
+    "DOMAIN-REGEX,\\Aexample,A",
+    "DOMAIN-REGEX,^example\\.com.?$,A",
+    "DOMAIN-REGEX,\\d,A",
+    "DOMAIN-REGEX,[0-9],A",
+    "DOMAIN-REGEX,\\bexample\\b,A",
+    "DOMAIN-REGEX,\\Bxample,A",
+    "DOMAIN-REGEX,\\p{L}+\\.example,A",
+    "DOMAIN-REGEX,\\p{Lu},A",
+    "DOMAIN-REGEX,\\p{IsGreek},A",
+    "DOMAIN-REGEX,\\p{Han},A",
+    "DOMAIN-REGEX,\\P{L},A",
+    "DOMAIN-REGEX,[^\\W\\d_]+,A",
+    "DOMAIN-REGEX,[a-z-[aeiou]]{3},A",
+    "DOMAIN-REGEX,[\\w-]+\\.,A",
+    "DOMAIN-REGEX,[-a]b,A",
+    "DOMAIN-REGEX,[a\\-b],A",
+    "DOMAIN-REGEX,[]a],A",
+    "DOMAIN-REGEX,[^]a],A",
+    "DOMAIN-REGEX,[[:alpha:]],A",
+    "DOMAIN-REGEX,[a&&b],A",
+    "DOMAIN-REGEX,a{3},A",
+    "DOMAIN-REGEX,a{,3}\\.,A",
+    "DOMAIN-REGEX,a{2,1},A",
+    "DOMAIN-REGEX,a++,A",
+    "DOMAIN-REGEX,a*+\\.,A",
+    "DOMAIN-REGEX,(?>a+)\\.,A",
+    "DOMAIN-REGEX,(?>a+)a,A",
+    "DOMAIN-REGEX,a{12}\\.,A",
+    "DOMAIN-REGEX,(a+)+$,A",
+    "DOMAIN-REGEX,(a|aa)+\\.x,A",
+    "DOMAIN-REGEX,^(?:a{1,3}){2},A",
+    "DOMAIN-REGEX,x{,A",
+    "DOMAIN-REGEX,x{1,A",
+    "DOMAIN-REGEX,a**,A",
+    "DOMAIN-REGEX,a+?\\.,A",
+    "DOMAIN-REGEX,(?=www),A",
+    "DOMAIN-REGEX,(?!www)^,A",
+    "DOMAIN-REGEX,(?<=\\.)example,A",
+    "DOMAIN-REGEX,(?<!\\.)example,A",
+    "DOMAIN-REGEX,(?<=a+)\\.,A",
+    "DOMAIN-REGEX,(?<=ad\\d*)\\.,A",
+    "DOMAIN-REGEX,(w)\\1,A",
+    "DOMAIN-REGEX,(?<w>w)\\k<w>,A",
+    "DOMAIN-REGEX,(?'w'w)\\k'w',A",
+    "DOMAIN-REGEX,(w)\\2,A",
+    "DOMAIN-REGEX,\\k<none>,A",
+    "DOMAIN-REGEX,(?(w)w|b),A",
+    "DOMAIN-REGEX,(?#comment)www,A",
+    "DOMAIN-REGEX,(?:www|ad)\\d*,A",
+    "DOMAIN-REGEX,(?<1>w)\\1,A",
+    "DOMAIN-REGEX,\\x77,A",
+    "DOMAIN-REGEX,\\u0077,A",
+    "DOMAIN-REGEX,\\u{77},A",
+    "DOMAIN-REGEX,\\167,A",
+    "DOMAIN-REGEX,\\cA,A",
+    "DOMAIN-REGEX,\\e,A",
+    "DOMAIN-REGEX,\\h,A",
+    "DOMAIN-REGEX,\\K,A",
+    "DOMAIN-REGEX,\\R,A",
+    "DOMAIN-REGEX,\\X,A",
+    "DOMAIN-REGEX,\\Q.\\E,A",
+    "DOMAIN-REGEX,\\_,A",
+    "DOMAIN-REGEX,\\-,A",
+    "DOMAIN-REGEX,\\/,A",
+    "DOMAIN-REGEX,\\,A",
+    "DOMAIN-REGEX,),A",
+    "DOMAIN-REGEX,a),A",
+    "DOMAIN-REGEX,a|*,A",
+    "DOMAIN-REGEX,|,A",
+    "DOMAIN-REGEX,(),A",
+    "DOMAIN-REGEX,[,A",
+    "DOMAIN-REGEX,[a,A",
+    "DOMAIN-REGEX,[a-,A",
+    "DOMAIN-REGEX,(?,A",
+    "DOMAIN-REGEX,(?<,A",
+    "DOMAIN-REGEX,(?<n,A",
+    "DOMAIN-REGEX,(?z)a,A",
+    "DOMAIN-REGEX,(?<n>,A",
+    "DOMAIN-REGEX,\\p{Nope},A",
+    "DOMAIN-REGEX,\\p,A",
+    "DOMAIN-REGEX,\\x7,A",
+    "DOMAIN-REGEX,$^,A",
+    "DOMAIN-REGEX,^$,A",
+    "DOMAIN-REGEX,.,A",
+    "DOMAIN-REGEX,^.$,A",
+    "DOMAIN-REGEX,^..\\.example$,A",
+    "DOMAIN-REGEX,\\s,A",
+    "DOMAIN-REGEX,\\S+\\s$,A"
+  ]
+}
