@@ -142,7 +142,7 @@ pub async fn serve(client: &Client, mut stream: Peekable<TcpStream>) -> io::Resu
                 Err(Broken::Server) => is_new = is_repeatable,
             }
         }
-        // A field with an odd name could be read in two ways. `https:` is not spoken yet.
+        // A field with an odd name could be read in two ways. `https:` is refused, as parity/README.md says.
         if is_new && url.scheme == "http" && request.has_plain_names() {
             let session = client.session(Inbound::Http, &target.0, target.1, &user);
             if let Some((guard, opened)) = client.tunnel.open(session).await {

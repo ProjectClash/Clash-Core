@@ -361,6 +361,25 @@ async fn client_of(core: SocketAddr) -> UdpSocket {
     client
 }
 
+/// Asks for `<name>.example` through a SOCKS port, at a server that the core answers for.
+fn question(name: &[u8; 5]) -> Vec<u8> {
+    let to = [0, 0, 0, 1, 192, 0, 2, 1, 0, 53];
+    [&to[..], &plain_question(name)].concat()
+}
+
+fn plain_question(name: &[u8; 5]) -> Vec<u8> {
+    let head = [1, 2, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0];
+    let kind = b"\x07example\x00\x00\x01\x00\x01";
+    [&head[..], b"\x05", name, kind].concat()
+}
+
+/// Has the core answer for all name servers, with what `servers` say.
+fn answering(servers: &str) -> String {
+    format!(
+        "proxies: [{{name: dns, type: dns}}]\nrules: ['MATCH,dns']\ndns:\n  enable: true\n  ipv6: false\n  use-system-hosts: false\n  nameserver: ['{servers}']"
+    )
+}
+
 /// The network may change under a connection to a server that takes many questions at a time, and nobody tells of it.
 #[tokio::test]
 async fn a_silent_name_server_is_connected_to_again() {
@@ -395,9 +414,9 @@ async fn a_silent_name_server_is_connected_to_again() {
             }));
         }
     });
-    let profile = format!(
-        "proxies: [{{name: dns, type: dns}}]\nrules: ['MATCH,dns']\ndns:\n  enable: true\n  ipv6: false\n  use-system-hosts: false\n  nameserver: ['https://127.0.0.1:{port}/dns-query#skip-cert-verify=true']"
-    );
+    let profile = answering(&format!(
+        "https://127.0.0.1:{port}/dns-query#skip-cert-verify=true"
+    ));
     let (_core, address) = start(&profile).await;
     let question = |name: &[u8; 5]| {
         let to = [0, 0, 0, 1, 192, 0, 2, 1, 0, 53];
@@ -532,5 +551,227 @@ async fn one_client_sends_to_both_kinds_of_addresses() {
         let both = async { tokio::join!(ask_by_packet(&client, packet, LONG), echo) };
         let (answer, ()) = timeout(LONG, both).await.expect("soon");
         assert_eq!(answer.as_ref(), Some(packet));
+    }
+}
+
+/// An answer to a question for an address.
+fn answer_with(question: &[u8], id: [u8; 2], address: [u8; 4]) -> Vec<u8> {
+    let head = [0x81, 0x80, 0, 1, 0, 1, 0, 0, 0, 0];
+    let record = [0xc0, 12, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4];
+    [&id[..], &head, &question[12..], &record, &address].concat()
+}
+
+const FALSE: [u8; 4] = [192, 0, 2, 66];
+const TRUE: [u8; 4] = [192, 0, 2, 7];
+
+#[tokio::test]
+async fn an_answer_that_nobody_asked_for_is_passed_over() {
+    let any = (Ipv4Addr::LOCALHOST, 0);
+    let server = UdpSocket::bind(any).await.expect("a socket");
+    let other = UdpSocket::bind(any).await.expect("a socket");
+    let port = server.local_addr().expect("an address").port();
+    let (_core, address) = start(&answering(&format!("127.0.0.1:{port}"))).await;
+    let answers = async {
+        let mut buffer = [0; 500];
+        let (count, from) = server.recv_from(&mut buffer).await.expect("a question");
+        // The core may put more behind the question.
+        let asked = &buffer[..count.min(12 + 19)];
+        let id = [asked[0], asked[1]];
+        let send = async |socket: &UdpSocket, id, address| {
+            let answer = answer_with(asked, id, address);
+            socket.send_to(&answer, from).await.expect("the core");
+        };
+        send(&other, id, FALSE).await;
+        send(&server, [id[0], !id[1]], FALSE).await;
+        sleep(Duration::from_millis(50)).await;
+        send(&server, id, TRUE).await;
+    };
+    let client = client_of(address).await;
+    let asked = question(b"which");
+    let both = async { tokio::join!(ask_by_packet(&client, &asked, LONG), answers) };
+    let (answer, ()) = timeout(LONG, both).await.expect("soon");
+    let answer = answer.expect("an answer");
+    assert!(answer.ends_with(&TRUE), "{answer:?}");
+}
+
+#[tokio::test]
+async fn an_answer_to_another_question_is_an_error() {
+    let server = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+        .await
+        .expect("a port");
+    let port = server.local_addr().expect("an address").port();
+    let (_core, address) = start(&answering(&format!("tcp://127.0.0.1:{port}"))).await;
+    tokio::spawn(async move {
+        loop {
+            let (mut stream, _) = server.accept().await.expect("the core");
+            let length = stream.read_u16().await.expect("a question");
+            let mut asked = vec![0; usize::from(length)];
+            stream.read_exact(&mut asked).await.expect("a question");
+            asked.truncate(12 + 19);
+            let answer = answer_with(&asked, [asked[0], !asked[1]], FALSE);
+            let length = u16::try_from(answer.len()).expect("a short answer");
+            let answer = [&length.to_be_bytes()[..], &answer].concat();
+            // The core may have hung up.
+            let _ = stream.write_all(&answer).await;
+        }
+    });
+    let client = client_of(address).await;
+    let answer = ask_by_packet(&client, &question(b"which"), LONG).await;
+    let answer = answer.expect("an answer");
+    assert_eq!(answer[10 + 3] & 15, 2, "it was taken: {answer:?}");
+}
+
+/// The server may have done what it was asked, and only the answer was lost.
+#[tokio::test]
+async fn a_request_that_changes_something_is_sent_once() {
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+        .await
+        .expect("a port");
+    let target = listener.local_addr().expect("an address");
+    let (_core, address) = start("").await;
+    let mut client = TcpStream::connect(address).await.expect("the core");
+    let request = format!(
+        "POST http://{target}/ HTTP/1.1\r\nHost: {target}\r\nProxy-Connection: keep-alive\r\nContent-Length: 0\r\n\r\n"
+    );
+    client
+        .write_all(request.as_bytes())
+        .await
+        .expect("the core");
+    let (mut server, _) = listener.accept().await.expect("the core");
+    read_to(&mut server, b"\r\n\r\n").await;
+    server.write_all(OK).await.expect("the core");
+    read_to(&mut client, b"\r\n\r\n").await;
+    client
+        .write_all(request.as_bytes())
+        .await
+        .expect("the core");
+    read_to(&mut server, b"\r\n\r\n").await;
+    drop(server);
+    let again = timeout(Duration::from_millis(300), listener.accept()).await;
+    assert!(again.is_err(), "it was sent twice");
+    read_to(&mut client, b"\r\n\r\n").await;
+}
+
+#[tokio::test]
+async fn packets_do_not_come_back_to_the_core() {
+    let echo = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0))
+        .await
+        .expect("a socket");
+    let (_core, address) = start("").await;
+    let to = |target: SocketAddr, packet: &[u8]| {
+        let port = target.port().to_be_bytes();
+        [&[0, 0, 0, 1, 127, 0, 0, 1][..], &port, packet].concat()
+    };
+    let target = echo.local_addr().expect("an address");
+    let round = to(address, &to(target, b"round"));
+    client_of(address)
+        .await
+        .send(&round)
+        .await
+        .expect("the core");
+    let mut buffer = [0; 100];
+    let came = timeout(Duration::from_millis(500), echo.recv_from(&mut buffer)).await;
+    assert!(came.is_err(), "it went through the core twice");
+    let client = client_of(address).await;
+    client.send(&to(target, b"once")).await.expect("the core");
+    let (count, _) = timeout(LONG, echo.recv_from(&mut buffer))
+        .await
+        .expect("soon")
+        .expect("a packet");
+    assert_eq!(&buffer[..count], b"once");
+}
+
+/// Starts a core that has nothing but a port for DNS.
+async fn start_dns() -> (Core, SocketAddr) {
+    loop {
+        let port = {
+            let any = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).await;
+            any.and_then(|any| any.local_addr()).expect("a port").port()
+        };
+        let address = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
+        let profile = format!(
+            "hosts: {{which.example: 192.0.2.7}}\ndns: {{enable: true, listen: '{address}', nameserver: ['192.0.2.2']}}"
+        );
+        let core = Core::new(config(&profile)).expect("a core");
+        core.open().await;
+        // Someone else may have one side of it.
+        let is_ours =
+            TcpStream::connect(address).await.is_ok() && UdpSocket::bind(address).await.is_err();
+        if is_ours && core.hub.ports() == [(Speaks::Dns, address)] {
+            return (core, address);
+        }
+    }
+}
+
+/// Two servers that answer answers would never stop.
+#[tokio::test]
+async fn an_answer_gets_no_answer() {
+    let (_core, address) = start_dns().await;
+    let client = client_of(address).await;
+    let mut asked = plain_question(b"which");
+    let answer = ask_by_packet(&client, &asked, LONG).await;
+    assert!(answer.expect("an answer").ends_with(&TRUE));
+    asked[2] |= 0x80;
+    let answer = ask_by_packet(&client, &asked, Duration::from_millis(300)).await;
+    assert_eq!(answer, None);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_client_of_the_dns_port_that_says_nothing_has_to_go() {
+    let (_core, address) = start_dns().await;
+    let mut client = TcpStream::connect(address).await.expect("the core");
+    let hour = Duration::from_secs(3600);
+    assert!(read_for(&mut client, hour).await.1, "it may stay");
+}
+
+/// Runs a test in a process of its own, for which the system has just the roots in one file.
+#[cfg(target_os = "linux")]
+#[test]
+fn the_name_to_verify_is_verified() {
+    let folder = std::env::temp_dir().join(format!("clash-roots-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).expect("a folder");
+    let program = std::env::current_exe().expect("a program");
+    let output = std::process::Command::new(program)
+        .args(["--exact", "with_a_root_of_our_own", "--ignored"])
+        .env("SSL_CERT_FILE", folder.join("roots.pem"))
+        .env_remove("SSL_CERT_DIR")
+        .output();
+    std::fs::remove_dir_all(&folder).expect("a folder");
+    let output = output.expect("a program");
+    let said = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success() && said.contains("1 passed"),
+        "{said}"
+    );
+}
+
+#[cfg(target_os = "linux")]
+#[tokio::test]
+#[ignore = "another test starts it, with a file for the roots"]
+async fn with_a_root_of_our_own() {
+    let file = std::env::var_os("SSL_CERT_FILE").expect("a file for the roots");
+    std::fs::write(file, common::names::MADE.cert.pem()).expect("a file");
+    let ports = common::names::serve(&common::names::Notes::default())
+        .await
+        .expect("name servers");
+    let port = |wanted: &str| {
+        let found = ports.iter().find(|(name, _)| *name == wanted);
+        found.expect("a server").1
+    };
+    for server in [
+        format!("tls://127.0.0.1:{}", port("tls")),
+        format!("https://127.0.0.1:{}/dns-query", port("https")),
+    ] {
+        for (params, is_good) in [
+            ("", false),
+            ("#name-cert-verify=server.example", true),
+            ("#name-cert-verify=other.example", false),
+        ] {
+            let (_core, address) = start(&answering(&format!("{server}{params}"))).await;
+            let client = client_of(address).await;
+            let answer = ask_by_packet(&client, &question(b"which"), LONG).await;
+            let answer = answer.expect("an answer");
+            assert_eq!(answer[10 + 3] & 15 == 0, is_good, "{server}{params}");
+        }
     }
 }

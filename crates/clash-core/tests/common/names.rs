@@ -2,9 +2,9 @@
 
 use std::io;
 use std::net::Ipv4Addr;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 
-use rcgen::generate_simple_self_signed;
+use rcgen::{CertifiedKey, KeyPair, generate_simple_self_signed};
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, UdpSocket};
 use tokio_rustls::TlsAcceptor;
@@ -30,6 +30,11 @@ fn kind_name(kind: u16) -> &'static str {
 }
 
 /// What the servers were asked.
+/// The certificate of all servers here. Nobody else knows it.
+pub static MADE: LazyLock<CertifiedKey<KeyPair>> = LazyLock::new(|| {
+    generate_simple_self_signed(["server.example".to_owned()]).expect("a certificate")
+});
+
 pub type Notes = Arc<Mutex<Vec<String>>>;
 
 fn u16_at(bytes: &[u8], at: usize) -> u16 {
@@ -458,8 +463,7 @@ pub async fn serve(notes: &Notes) -> io::Result<Vec<(&'static str, u16)>> {
         });
     }
 
-    let made =
-        generate_simple_self_signed(["server.example".to_owned()]).map_err(io::Error::other)?;
+    let made = &*MADE;
     let key = PrivateKeyDer::Pkcs8(made.signing_key.serialize_der().into());
     #[allow(deprecated, reason = "the core uses it as well")]
     let mut setup = ServerConfig::builder_with_provider(Arc::new(

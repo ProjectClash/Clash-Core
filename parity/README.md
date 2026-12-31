@@ -37,8 +37,8 @@ one.
 An error of this core starts with its name, `Clash Core: `. What follows is compared word for word.
 
 `rule_parity.rs`, `config_parity.rs` and `traffic.rs` in `crates/clash-core/tests/`, and `crates/clash-core/src/config/tests.rs`, hold
-the Rust code to the answers. Each lists what is known to come out differently, with the reason; anything else that differs
-fails. A profile that makes the reference crash has to be refused here, in words of our own.
+the Rust code to the answers. What the tests of rules and profiles know to come out differently is listed there, with the
+reason; anything else that differs fails. A profile that makes the reference crash has to be refused here, in words of our own.
 
 Not taken over is that mihomo garbles a `%` in some of its errors: `parsing "5%"` becomes `parsing "5%!"(NOVERB)`.
 
@@ -48,7 +48,8 @@ no half of a file behind, and finds a file again whose name was not written as u
 
 Where a client asks a server whether it wants the body of a request, with `Expect: 100-continue`, the reference keeps the
 answer to itself, and a client that waits for it waits for ever. Here the client gets it, and after a second without one
-it is told to go on. `lan-allowed-ips` and `lan-disallowed-ips` count for packets here as well.
+it is told to go on. A plain request for an `https:` address, without `CONNECT`, is refused: the client would never see
+whose certificate the server has. `lan-allowed-ips` and `lan-disallowed-ips` count for packets here as well.
 
 Three things of `override-expr` are not taken over either. An assignment such as `.servers[] = .` gives every place the
 value from before it, not what has become of it halfway through. An operator without a value, as in

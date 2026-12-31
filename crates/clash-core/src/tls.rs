@@ -91,6 +91,17 @@ fn check(
         .map(drop)
 }
 
+impl Trust {
+    /// The name that the certificate of a server has to be for.
+    fn name_for(&self, server: &ServerName<'_>) -> Result<ServerName<'static>, rustls::Error> {
+        if self.name.is_empty() {
+            return Ok(server.to_owned());
+        }
+        ServerName::try_from(self.name.clone())
+            .map_err(|_| rustls::Error::General("the name to verify is no name".to_owned()))
+    }
+}
+
 /// Looks at certificates as [`Trust`] says.
 #[derive(Debug)]
 struct Verifier(Trust);
@@ -107,15 +118,8 @@ impl ServerCertVerifier for Verifier {
         if self.0.anyone {
             return Ok(ServerCertVerified::assertion());
         }
-        let other = ServerName::try_from(self.0.name.as_str())
-            .map_err(|_| rustls::Error::General("the name to verify is no name".to_owned()));
-        let name = if self.0.name.is_empty() {
-            name
-        } else {
-            &other?
-        };
         let chain: Vec<_> = std::iter::once(own).chain(between).collect();
-        check(&chain, name, ocsp, now)?;
+        check(&chain, &self.0.name_for(name)?, ocsp, now)?;
         Ok(ServerCertVerified::assertion())
     }
 
