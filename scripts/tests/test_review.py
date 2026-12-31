@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -90,6 +91,10 @@ class Review(unittest.TestCase):
         done = subprocess.run([sys.executable, "-c", code], cwd=self.root, env=self.env, capture_output=True, text=True)
         self.assertEqual(done.returncode, 0, done.stderr)
         return done.stdout
+
+    def tick(self):
+        """Rounds are told apart by the second."""
+        time.sleep(1.1)
 
     def state(self):
         return json.loads((self.root / ".git/review-state.json").read_text())
@@ -446,8 +451,9 @@ pathlib.Path("../answer.json").write_text(json.dumps({"tried": ["a", "b", "c"], 
         self.assertIn("reviewer A missed", self.round({**finding("x", None), "file": "xports.py", "line": 5}, planted=False))
 
     def test_the_reasons_of_a_finding_are_kept(self):
-        self.round({**finding("real", None), "why": "for this reason"}, {"title": "bare"})
-        self.assertEqual([f["why"] for f in self.record()["findings"]], ["for this reason", ""])
+        self.round({**finding("real", None), "why": "for this r\u00e9ason"}, {"title": "bare"})
+        self.assertEqual([f["why"] for f in self.record()["findings"]], ["for this r\u00e9ason", ""])
+        self.assertIn("r\u00e9ason", (self.root / "reviews/feature-ports.json").read_text())  # As it is, or the leak gate would not know it.
 
     def test_a_disproved_finding_stays_disproved(self):
         self.round(finding("wrong", "exit 0"))
@@ -486,6 +492,10 @@ pathlib.Path("../answer.json").write_text(json.dumps({"tried": ["a", "b", "c"], 
             ("tool/test_all.py", "def test_a():\n    check()\n", "def test_a():\n    pass\n", True),
             ("go/main_test.go", "a()\n", "a()\nt.Skip()\n", True),
             ("crates/a/src/lib.rs", rust, rust.replace("#[cfg(test)]\n", "#[cfg(test)]\n#[cfg(any())]\n"), True),
+            ("crates/a/tests/all.rs", "fn a() {\n    one();\n}\n", "fn a() {\n    return; // flaky\n    one();\n}\n", True),
+            ("tool/test_all.py", "def test_a():\n    check()\n", '@skip("later")\ndef test_a():\n    check()\n', True),
+            ("tool/test_all.py", "def test_a():\n    check()\n", "@skipIf(True, 1)\ndef test_a():\n    check()\n", True),
+            ("tool/test_all.py", "def test_a():\n    check()\n", "def test_a():\n    if False:\n        check()\n", True),
             ("crates/a/tests/all.rs", "#[test]\nfn a() {}\n", "/*\n#[test]\nfn a() {}\n*/\n", True),
             ("crates/a/src/lib.rs", rust, rust.replace("#[cfg(test)]", "/*\n#[cfg(test)]") + "*/\n", True),
             ("crates/a/src/lib.rs", rust, "/* About this. */\n" + rust, False),
@@ -541,8 +551,7 @@ pathlib.Path("../answer.json").write_text(json.dumps({"tried": ["a", "b", "c"], 
     def test_rounds_of_two_clones_end_up_in_one_record(self):
         self.round(finding("ours", "exit 10"))
         ours = self.record()
-        theirs = json.loads(json.dumps(ours).replace("ours", "theirs"))
-        theirs["rounds"][0]["id"] = "another"
+        theirs = json.loads(json.dumps(ours).replace("ours", "theirs").replace(ours["rounds"][0]["id"], "another"))
         self.write("reviews/feature-ports.json", json.dumps(theirs))
         self.review("start", "--trust-record")
         self.answer("A")
@@ -612,6 +621,165 @@ print(json.dumps([list(p) for _ in range(40) for p in review.plants(Path('.'), [
         self.git("config", "review.test", f"rm -f '{self.root}/.git/review-state.json'; false")
         self.assertIn("the tests fail before any review", self.review("start", code=1))
 
+    # What the fifth one found.
+
+    def test_a_record_is_never_left_half_written(self):
+        self.round(finding("real", "exit 10"))
+        done = subprocess.run([sys.executable.encode(), str(SCRIPTS / "review.py").encode(), b"answer", b"1A1", b"caf\xe9"], cwd=self.root, env=self.env, capture_output=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.record()["findings"][0]["answer"], "caf?")
+        before = self.record()
+        self.python("""
+from pathlib import Path
+for name in ("write_bytes", "replace"):
+    whole, broken = getattr(Path, name), None
+    def stop(self, *args):
+        if name == "write_bytes":
+            whole(self, args[0][:5])
+        raise OSError("no space left")
+    setattr(Path, name, stop)
+    try:
+        review.save(Path("reviews/feature-ports.json"), {"x": 1})
+    except OSError:
+        broken = True
+    setattr(Path, name, whole)
+    assert broken, name""")
+        self.assertEqual(self.record(), before)
+        self.assertEqual([path.name for path in (self.root / "reviews").iterdir()], ["feature-ports.json"])
+
+    def test_a_round_dropped_on_the_way_to_the_merge_is_noticed(self):
+        self.round()
+        self.commit()
+        self.review("verify")
+        self.round()
+        self.git("checkout", "-q", "--", "reviews")
+        self.assertIn("1 rounds and 0 findings", self.review("verify", code=1))
+        self.review("restore")
+        self.commit()
+        self.review("verify")
+        self.round(finding("real", "exit 10"))
+        self.git("checkout", "-q", "--", "reviews")
+        self.assertIn("1 rounds and 1 findings", self.review("verify", code=1))
+        self.review("restore")
+        self.assertEqual(self.statuses(), {"real": "proven"})
+        self.commit()
+        self.assertNotIn("has lost", self.review("verify", code=1))
+        self.review("answer", "3A1", "no matter")
+        self.commit()
+        self.review("verify")
+
+    def test_the_latest_round_stays_the_latest_when_an_older_one_comes_back(self):
+        self.round(finding("old", "exit 10"))
+        first = self.record()
+        self.tick()
+        self.reviewers(CAREFUL, SLEEPY)
+        self.review("run", code=1)
+        latest = self.record()["rounds"][-1]["id"]
+        for keep in ([0], [1], []):  # Whichever of them goes missing, the one that failed is the last.
+            with self.subTest(keep=keep):
+                now = self.record()
+                self.write("reviews/feature-ports.json", json.dumps({**now, "rounds": [now["rounds"][n] for n in keep]}))
+                self.review("restore")
+                self.assertEqual([item["id"] for item in self.record()["rounds"]], [first["rounds"][0]["id"], latest])
+
+    def test_a_round_brings_back_what_it_said_about_earlier_findings(self):
+        flag = self.root.parent / "flag"
+        self.round(finding("comes and goes", f"[ -e '{flag}' ] && exit 10; exit 0"))
+        self.assertEqual(self.statuses(), {"comes and goes": "disproved"})
+        self.commit()
+        self.tick()
+        flag.touch()
+        self.round()
+        self.assertEqual(self.statuses(), {"comes and goes": "proven"})
+        self.git("checkout", "-q", "--", "reviews")
+        self.review("restore")
+        self.assertEqual(self.statuses(), {"comes and goes": "proven"})
+
+    def test_a_record_from_before_rounds_had_an_id_is_treated_alike(self):
+        self.round(finding("SECRET", None), finding("other", None))
+        path, kept = self.root / "reviews/feature-ports.json", self.root / ".git/review-kept/feature-ports.json"
+        old = self.record()
+        for item in (*old["rounds"], *old["findings"]):
+            for key in ("id", "at") if "reviewers" in item else ("round",):
+                del item[key]
+        kept.write_text(json.dumps(old))
+        path.write_text(json.dumps(old).replace("SECRET", "removed"))
+        self.round()
+        self.assertEqual(set(self.statuses()), {"removed", "other"})
+        path.write_text(json.dumps({**self.record(), "findings": self.record()["findings"][1:]}))
+        self.review("restore")
+        self.assertEqual(set(self.statuses()), {"removed", "other"})
+
+    def test_a_finding_of_another_round_does_not_stand_in_for_a_lost_one(self):
+        self.round(finding("ours", None))
+        ours = self.record()
+        theirs = json.loads(json.dumps(ours).replace("ours", "theirs").replace(ours["rounds"][0]["id"], "another"))
+        self.write("reviews/feature-ports.json", json.dumps({"rounds": ours["rounds"] + theirs["rounds"], "findings": theirs["findings"]}))
+        self.commit()
+        self.assertIn("0 rounds and 1 findings", self.review("verify", code=1))
+        self.review("restore")
+        self.assertEqual(set(self.statuses()), {"ours", "theirs"})
+        self.review("restore")
+        self.assertEqual(len(self.record()["findings"]), 2)
+
+    def test_work_is_shown_in_words(self):
+        for tried in ([None, None, {}], ["a", "b", " "], "abc"):
+            with self.subTest(tried=tried):
+                self.review("start")
+                self.answer("A", tried=tried)
+                self.answer("B")
+                self.review("finish", code=1)
+                (self.root / ".git/review-state.json").unlink(missing_ok=True)
+
+    def test_an_answer_of_another_shape_is_kept_for_correction(self):
+        self.review("start")
+        self.answer("B")
+        path = Path(self.state()["reviewers"][0]["place"]) / "answer.json"
+        real = finding("real", "exit 10")
+        for wrong in ([real], {"tried": ["a", "b", "c"], "issues": [real]}, {"tried": ["a", "b", "c"], "findings": {"1": real}}, None):
+            with self.subTest(wrong=wrong):
+                path.write_text(json.dumps(wrong))
+                self.assertIn("as the task shows it", self.review("finish", code=1))
+                self.assertTrue(path.is_file())
+        path.write_text("[" * 100_000)
+        self.assertNotIn("Traceback", self.review("finish", code=1))
+
+    def test_an_unproven_finding_let_through_needs_a_decision(self):
+        self.round(finding("a hunch", None))
+        self.review("answer", "1A1", "no matter")
+        self.commit()
+        self.review("verify")
+        self.assertIn("Findings let through: 1A1 (unproven)", self.review("report", "--gate", code=3))
+
+    def test_a_path_taken_out_of_a_record_stays_out(self):
+        self.round({**finding("x", None), "file": "/srv/SECRET/code/a.py"})
+        path = self.root / "reviews/feature-ports.json"
+        path.write_text(path.read_text().replace("/srv/SECRET/code/", ""))
+        self.round()
+        self.assertNotIn("SECRET", path.read_text())
+        self.assertEqual(len(self.record()["findings"]), 1)
+
+    def test_a_finding_whose_proof_broke_is_kept_even_beside_the_planted_defect(self):
+        self.review("start")
+        line = self.state()["reviewers"][0]["planted"]["line"]
+        self.answer("A", {**finding("broken", "exit 3"), "file": "ports.py", "line": line}, planted=False)
+        self.answer("B")
+        self.assertNotIn("reviewer A missed", self.review("finish", code=1))
+        self.assertEqual(self.statuses(), {"broken": "unproven"})
+
+    def test_a_net_over_every_line_is_not_a_review(self):
+        self.assertNotIn("reviewer A missed", self.round(*(finding(str(n), "exit 0") for n in range(7))))
+        self.assertIn("listed more than 8", self.round(*(finding(str(n), "exit 0") for n in range(8))))
+
+    def test_planting_leaves_line_ends_alone(self):
+        (self.root / "ports.py").write_bytes(AFTER.replace("\n", "\r\n").encode())
+        self.git("config", "core.autocrlf", "false")
+        self.commit()
+        self.review("start")
+        for reviewer in self.state()["reviewers"]:
+            text = (Path(reviewer["place"]) / "code/ports.py").read_bytes()
+            self.assertEqual(sum(a != b for a, b in zip(text.split(b"\n"), AFTER.replace("\n", "\r\n").encode().split(b"\n"), strict=True)), 1)
+
     # What the fourth one found.
 
     def test_what_git_exports_to_an_alias_does_not_reach_the_copies(self):
@@ -653,8 +821,7 @@ print(json.dumps([list(p) for _ in range(40) for p in review.plants(Path('.'), [
         self.round(finding("one", None))
         base = self.record()
         for title in ("two", "three"):
-            other = json.loads(json.dumps(base).replace('"one"', f'"{title}"'))
-            other["rounds"][0]["id"] = title
+            other = json.loads(json.dumps(base).replace('"one"', f'"{title}"').replace(base["rounds"][0]["id"], title))
             self.write("reviews/feature-ports.json", json.dumps(other))
             self.round()
         self.assertEqual(set(self.statuses()), {"one", "two", "three"})
@@ -712,7 +879,7 @@ print(json.dumps([list(p) for _ in range(40) for p in review.plants(Path('.'), [
         self.reviewers(CAREFUL, "raise SystemExit('login expired')")
         output = self.review("run", code=1)
         self.assertIn("login expired", output)
-        self.assertIn("reviewer B missed the planted defect or showed no work (its command ended with 1)", output)
+        self.assertIn("reviewer B missed the planted defect, showed no work or listed more than 8 findings (its command ended with 1)", output)
 
     def test_nothing_about_the_files_points_at_the_planted_one(self):
         self.review("start")
@@ -733,16 +900,35 @@ print(json.dumps([list(p) for _ in range(40) for p in review.plants(Path('.'), [
         self.assertRegex(job, r'\n          python3 "\$RUNNER_TEMP/review.py" verify --base "\$BASE"\n')
         self.assertIn('git show "$BASE:scripts/review.py"', job)
 
+        commands = "".join(line[10:] + "\n" for line in job[job.index("run: |\n") + 7 :].split("\n\n")[0].splitlines())
+
+        # Not with a script that came with the change, even when all is in order.
+        self.write("scripts/review.py", (SCRIPTS / "review.py").read_text())
+        self.commit()
+        self.round()
+        self.commit()
+        env = {**self.env, "BASE": "main", "GITHUB_REF": "refs/pull/1/merge", "RUNNER_TEMP": str(self.root.parent)}
+        self.assertNotEqual(subprocess.run(["bash", "-ec", commands], cwd=self.root, env=env, capture_output=True).returncode, 0)
+        self.git("reset", "-q", "--hard", "HEAD~2")
+        shutil.rmtree(self.root / ".git/review-kept")
+
         # The job's own commands, on a change nobody reviewed: only what is on main gets by.
+        self.git("switch", "-q", "main")
         self.write("scripts/review.py", (SCRIPTS / "review.py").read_text())
         self.commit()
         self.git("update-ref", "refs/remotes/origin/main", "main")
-        commands = "".join(line[10:] + "\n" for line in job[job.index("run: |\n") + 7 :].splitlines())
+        self.git("switch", "-q", "feature/ports")
+        self.git("rebase", "-q", "main")
         for ref, base, passes in (("refs/pull/1/merge", "main", False), ("refs/heads/feature/ports", "", False), ("refs/heads/main", "", True)):
             with self.subTest(ref=ref):
                 env = {**self.env, "BASE": base, "GITHUB_REF": ref, "RUNNER_TEMP": str(self.root.parent)}
                 done = subprocess.run(["bash", "-ec", commands], cwd=self.root, env=env, capture_output=True, text=True)
                 self.assertEqual(done.returncode == 0, passes, done.stdout + done.stderr)
+        self.round()
+        self.commit()
+        for base in ("main", ""):
+            env = {**self.env, "BASE": base, "GITHUB_REF": "refs/heads/feature/ports", "RUNNER_TEMP": str(self.root.parent)}
+            subprocess.run(["bash", "-ec", commands], cwd=self.root, env=env, check=True, capture_output=True)
 
     def merge(self, *args):
         """Runs merge.sh against a stand-in for `gh`, and says whether it asked GitHub to merge."""
@@ -751,7 +937,7 @@ print(json.dumps([list(p) for _ in range(40) for p in review.plants(Path('.'), [
             tools.mkdir()
             (tools / "gh").write_text(f"""#!/usr/bin/env bash
 case "$*" in
-*"-X PUT"*) echo "$*" >'{self.root.parent}/merged'; git rev-parse origin/main ;;
+*"-X PUT"*) echo "$*" >'{self.root.parent}/merged'; [ -z "$CUT_OFF" ] || git remote set-url origin /nowhere; git rev-parse origin/main ;;
 *head.sha*) git rev-parse HEAD ;;
 *) echo "title (#9)" ;;
 esac
@@ -770,11 +956,19 @@ esac
         return merged.exists()
 
     def test_merging_stops_for_what_was_not_reviewed_and_for_what_needs_a_decision(self):
-        self.env["TZ"] = "UTC"
+        self.env["TZ"] = "Asia/Tokyo"  # A merge that worked is no failure, whatever its time zone.
         self.git("switch", "-q", "main")
-        self.git("commit", "-q", "--amend", "--no-edit", "--date=now")
-        for name in ("review.py", "merge.sh"):
-            self.write(f"scripts/{name}", (SCRIPTS / name).read_text())
+        self.write("scripts/merge.sh", (SCRIPTS / "merge.sh").read_text())
+        self.commit()
+        self.git("switch", "-q", "-C", "feature/ports")
+        self.write("scripts/review.py", (SCRIPTS / "review.py").read_text())
+        self.commit()
+        self.round()
+        self.commit()
+        self.assertFalse(self.merge("--decided"))  # Only the script on main can say that all is in order.
+        self.git("switch", "-q", "main")
+        shutil.rmtree(self.root / ".git/review-kept")
+        self.write("scripts/review.py", (SCRIPTS / "review.py").read_text())
         self.commit()
         self.git("switch", "-q", "-C", "feature/ports")
         self.write("ports.py", AFTER)
@@ -815,6 +1009,11 @@ esac
         self.write("scripts/review.py", "raise SystemExit(0)\n")
         self.commit()
         self.assertFalse(self.merge("--decided"))
+
+        # What fails once it is merged is no failure to merge.
+        self.git("switch", "-q", "feature/ports")
+        self.env["CUT_OFF"] = "1"
+        self.assertTrue(self.merge("--decided"))
 
 
 if __name__ == "__main__":

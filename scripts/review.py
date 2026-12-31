@@ -5,6 +5,7 @@
   review.py finish                run the proofs, judge the reviewers, write the record under reviews/
   review.py run                   both, with the commands `git config --get-all review.command` names
   review.py answer ID TEXT        say why a finding that is still open is let through
+  review.py restore               bring back rounds that this clone knows and the record has lost
   review.py verify --base BASE    fail unless the record covers exactly this change (CI runs this)
   review.py report --base BASE    what whoever decides on the merge has to know; with --gate, fail if a person has to
 
@@ -27,6 +28,8 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -34,6 +37,7 @@ RECORDS = "reviews"
 PROMPT = "scripts/review-prompt.md"
 SHOWN, ABSENT = 10, 0  # What a proof exits with.
 TIMEOUT = 1200
+MOST = 8  # Findings a reviewer may list, as the task says. More would be a net and not a review.
 CANDIDATES = 4  # Planted changes tried per reviewer, to find one the tests do not notice.
 TESTS = "cargo test --workspace --locked --quiet"
 SCRIPT_TESTS = "python3 -B -m unittest discover -s scripts/tests"  # Slow, and beside the point unless scripts changed.
@@ -54,9 +58,9 @@ GUARDS = re.compile(
 )
 # Where the tests of a file begin, and what switches one off.
 TEST = re.compile(r"^\s*(?:#\[cfg\(test\)\]|#\[(?:\w+::)?test\b|def test_|func Test)", re.M)
-SWITCHED_OFF = re.compile(r"#!?\[cfg(?!\(test\)\])|#\[(?:ignore|should_panic)\b|\.Skip(?:Now|f)?\(|\b(?:skipTest|SkipTest|unittest\.skip|expectedFailure|pytest\.skip)")
+SWITCHED_OFF = re.compile(r"#!?\[cfg(?!\(test\)\])|#\[(?:ignore|should_panic)\b|\.Skip(?:Now|f)?\(|\b(?:skipTest|SkipTest|unittest\.skip|expectedFailure|pytest\.skip)|^\s*@skip(?:If|Unless)?\b")
 # These within a test only: leaving it early, and what takes it out of the build around it.
-LEAVES = re.compile(r"^\s*return\s*(?:Ok\(\(\)\)|None|nil)?\s*;?\s*$|/\*|\*/|^\s*#if\b|^//\s*(?:go:build|\+build)\b")
+LEAVES = re.compile(r"^\s*return\s*(?:Ok\(\(\)\)|None|nil)?\s*;?\s*(?://.*|/\*.*|#.*)?$|/\*|\*/|^\s*#if\b|^//\s*(?:go:build|\+build)\b")
 
 # What a planted defect does to a line. Each turns the meaning around, so a careful reader can tell that it is wrong;
 # a constant one higher would only be a riddle.
@@ -174,11 +178,14 @@ def copy(base, head, directory, defect=None, date=1_000_000_000):
     commit_all(directory, "after", date)
 
 
+def read(file):
+    return file.read_bytes().decode("utf-8", "surrogateescape")  # As it is, line ends too.
+
+
 def put_defect(directory, path, number, text):
-    file = directory / path
-    lines = file.read_text("utf-8", "surrogateescape").split("\n")
+    lines = read(directory / path).split("\n")
     lines[number - 1] = text
-    file.write_text("\n".join(lines), "utf-8", "surrogateescape")
+    (directory / path).write_bytes("\n".join(lines).encode("utf-8", "surrogateescape"))
 
 
 def run(command, directory):
@@ -222,7 +229,7 @@ def plants(directory, places, mutations):
         file = directory / path
         if not rules or not file.is_file() or file.is_symlink():
             continue
-        text = file.read_text("utf-8", "surrogateescape")
+        text = read(file)
         line = text.split("\n")[number - 1]
         if suffix in SYNTAX:
             text = IGNORED[SYNTAX[suffix]].sub(lambda match: re.sub(r"[^\n]", "\0", match.group()), text)
@@ -241,7 +248,7 @@ def choose(directory, base, head, tests, taken):
         (path, number)
         for path in git("ls-files", "-z", cwd=directory).split("\0")
         if Path(path).suffix in SOURCE and (directory / path).is_file()
-        for number in range(1, (directory / path).read_text("utf-8", "surrogateescape").count("\n") + 1)
+        for number in range(1, read(directory / path).count("\n") + 1)
     ]
     chosen, tried, noticed = None, 0, 0
     for places, mutations in ((source, MUTATIONS), (added, MUTATIONS), (added, NUMBERS), (everywhere, MUTATIONS)):
@@ -249,12 +256,12 @@ def choose(directory, base, head, tests, taken):
             if (path, number) in taken:
                 continue
             file = directory / path
-            original = file.read_text("utf-8", "surrogateescape")
+            original = file.read_bytes()
             put_defect(directory, path, number, text)
             chosen, tried = (path, number, text), tried + 1
             caught = run(["bash", "-c", tests], directory) != 0
             noticed += caught
-            file.write_text(original, "utf-8", "surrogateescape")
+            file.write_bytes(original)
             if not caught or tried == CANDIDATES:
                 break
         if chosen:
@@ -320,33 +327,59 @@ def round_key(item):
     return item.get("id") or json.dumps([item["change"], [reviewer["planted"] for reviewer in item["reviewers"]]], sort_keys=True)
 
 
-def restore(name):
-    """The record as it is, with whatever this clone has written down before and is missing there."""
-    path, kept = Path(name), private_path("review-kept") / Path(name).name
-    record = json.loads(path.read_text("utf-8")) if path.is_file() else {"rounds": [], "findings": []}
-    if not kept.is_file():
-        return record
-    last = json.loads(kept.read_text("utf-8"))
-    # Text may be taken out of a record on purpose, such as what the leak gate stops. So a round is known by its id, and a finding of a round that is there by its number and place.
-    known = [round_key(item) for item in record["rounds"]]
+def load(path):
+    return json.loads(path.read_text("utf-8")) if path.is_file() else {"rounds": [], "findings": []}
+
+
+def origin(finding, record):
+    """What a finding is known by in every copy of a record, even with its text taken out: its round and its number there."""
+    number, rest = re.match(r"(\d+)([A-Z]\d+)", finding["id"]).groups()
+    rounds = record["rounds"]  # Findings written down before rounds had an id do not name theirs.
+    of_round = finding.get("round") or (round_key(rounds[int(number) - 1]) if int(number) <= len(rounds) else number)
+    return of_round, number, rest
+
+
+def lost(name, record):
+    """The rounds and findings this clone has written down and the record does not have."""
+    last = load(private_path("review-kept") / Path(name).name)
+    known = {round_key(item) for item in record["rounds"]}
+    there = {origin(finding, record) for finding in record["findings"]}
     rounds = [item for item in last["rounds"] if round_key(item) not in known]
-    there = {(finding["title"], finding["file"], finding["proof"]) for finding in record["findings"]}
-    places = {(finding["id"], finding["file"], finding["line"]) for finding in record["findings"]}
+    return rounds, [finding for finding in last["findings"] if origin(finding, last) not in there]
 
-    def is_there(finding):
-        of_round = last["rounds"][int(re.match(r"\d+", finding["id"]).group()) - 1]
-        edited = (finding["id"], finding["file"], finding["line"]) in places and of_round not in rounds
-        return edited or (finding["title"], finding["file"], finding["proof"]) in there
 
-    findings = [finding for finding in last["findings"] if not is_there(finding)]
-    if rounds or findings:
-        print(f"review: {name} had lost {len(rounds)} rounds and {len(findings)} findings, which are back", file=sys.stderr)
+def restored(name):
+    """The record as it is, with whatever it has lost."""
+    record, last = load(Path(name)), load(private_path("review-kept") / Path(name).name)
+    rounds, findings = lost(name, record)
+    if not rounds and not findings:
+        return record
+    print(f"review: {name} had lost {len(rounds)} rounds and {len(findings)} findings, which are back", file=sys.stderr)
+
+    def age(item):
+        return item.get("at", 0)
+
+    if max(map(age, rounds), default=0) >= max(map(age, record["rounds"]), default=0):
+        # The latest round is among the lost ones, and so is what it said about the findings of the others.
+        status = {origin(finding, last): finding["status"] for finding in last["findings"]}
+        for finding in record["findings"]:
+            finding["status"] = status.get(origin(finding, record), finding["status"])
     ids = {finding["id"] for finding in record["findings"]}
     for finding in findings:
+        finding.setdefault("round", origin(finding, last)[0])
         while finding["id"] in ids:  # Another clone has counted the same way.
             finding["id"] += "x"
         ids.add(finding["id"])
-    return {"rounds": rounds + record["rounds"], "findings": findings + record["findings"]}
+    return {"rounds": sorted(record["rounds"] + rounds, key=age), "findings": findings + record["findings"]}
+
+
+def restore(options):
+    path = Path(record_path(git("branch", "--show-current").strip()))
+    record = restored(str(path))
+    if not record["rounds"]:
+        die(f"nothing is known of {path}")
+    save(path, record)
+    return 0
 
 
 def start(options):
@@ -362,7 +395,7 @@ def start(options):
     digest, paths = changed(base, head, record)
     if not paths:
         die("nothing to review")
-    earlier = restore(record)
+    earlier = restored(record)
     unknown = [finding for finding in earlier["findings"] if finding["proof"] and digest_of(finding["proof"]) not in known_proofs()]
     if unknown and not options.trust_record:
         listed = ", ".join(finding["id"] for finding in unknown)
@@ -426,10 +459,11 @@ def read_answer(path):
         return [], []
     try:
         answer = json.loads(path.read_text("utf-8", "replace"))
-    except ValueError as error:
-        die(f"{path} is not JSON ({error}); have its reviewer correct it, or delete it to record the round without it")
-    answer = answer if isinstance(answer, dict) else {}
-    tried, listed = (answer.get(key) if isinstance(answer.get(key), list) else [] for key in ("tried", "findings"))
+        tried, listed = answer["tried"], answer["findings"]
+        if not (isinstance(tried, list) and isinstance(listed, list)):
+            raise TypeError("`tried` and `findings` have to be lists")
+    except (ValueError, KeyError, TypeError, RecursionError) as error:
+        die(f"{path} is not JSON as the task shows it ({error!r}); have its reviewer correct it, or delete it to record the round without it")
     findings = []
     for item in listed:
         item = item if isinstance(item, dict) else {"title": item}
@@ -442,7 +476,7 @@ def read_answer(path):
             "why": plain(item.get("why") or ""),
             "proof": plain(proof) if isinstance(proof, str) and proof.strip() else None,
         })  # fmt: skip
-    return [plain(line) for line in tried if str(line).strip()], findings
+    return [plain(line) for line in tried if isinstance(line, str) and line.strip()], findings
 
 
 def prove(proof, template):
@@ -480,7 +514,8 @@ def sift(findings, planted, clean, defective):
             if finding["status"] == "unproven" and same_file(finding["file"], planted["file"]) and abs(finding["line"] - planted["line"]) <= 3
         ]
         hit = min(near, key=lambda finding: abs(finding["line"] - planted["line"]), default=None)
-    return hit, [finding for finding in findings if finding is not hit]
+    # One whose proof did not work may be about something else after all, so it is kept as well.
+    return hit, [finding for finding in findings if finding is not hit or finding["status"] == "unproven" and finding["proof"]]
 
 
 def finish(options):
@@ -494,7 +529,7 @@ def finish(options):
         die(f"check out {state['branch']}, which is under review")
     answers = {reviewer["name"]: read_answer(Path(reviewer["place"]) / "answer.json") for reviewer in state["reviewers"]}
     path = Path(record_path(state["branch"]))
-    record = restore(str(path))
+    record = restored(str(path))
     if any(finding["proof"] and digest_of(finding["proof"]) not in known_proofs() for finding in record["findings"]):
         die(f"{path} holds proofs that were not there when the round began")
     number = len(record["rounds"]) + 1
@@ -519,6 +554,7 @@ def finish(options):
             if verdict != "absent" and finding.get("answered_for") != state["digest"]:
                 finding.pop("answer", None)
 
+        this = secrets.token_hex(8)
         for reviewer in state["reviewers"]:
             name, planted = reviewer["name"], reviewer["planted"]
             tried, findings = answers[name]
@@ -528,18 +564,15 @@ def finish(options):
                 shutil.copytree(clean / "target", defective / "target", symlinks=True)
             hit, others = sift(findings, planted, clean, defective)
             for index, finding in enumerate(others, 1):
-                record["findings"].append({"id": f"{number}{name}{index}", **finding})
+                record["findings"].append({"id": f"{number}{name}{index}", "round": this, **finding})
             know_proofs(others)
-            awake = hit is not None and len(tried) >= 3
+            awake = hit is not None and len(tried) >= 3 and len(findings) <= MOST
             # Without a proof, whether this was the planted defect is a guess by its place, so it stays readable.
             found = {key: hit[key] for key in ("title", "file", "line", "why")} if hit else None
             reviewers.append({"name": name, "awake": awake, "planted": planted, "found": found, "tried": tried, "failed": reviewer.get("failed", 0)})
-    record["rounds"].append({"id": secrets.token_hex(8), "change": state["digest"], "base": state["base"], "reviewers": reviewers})
-    path.parent.mkdir(exist_ok=True)
+    record["rounds"].append({"id": this, "at": int(time.time()), "change": state["digest"], "base": state["base"], "reviewers": reviewers})
     save(path, record)
-    kept = private_path("review-kept") / path.name
-    kept.parent.mkdir(exist_ok=True)
-    save(kept, record)
+    save(private_path("review-kept") / path.name, record)
     file.unlink()
     for reviewer in state["reviewers"]:
         shutil.rmtree(Path(reviewer["place"]).parent, ignore_errors=True)
@@ -552,7 +585,15 @@ def finish(options):
 
 
 def save(path, record):
-    path.write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n", "utf-8")
+    # Encoded first and moved into place, so that whatever goes wrong the old record is still there.
+    data = (json.dumps(record, indent=2, ensure_ascii=False) + "\n").encode("utf-8", "replace")
+    path.parent.mkdir(exist_ok=True)
+    new = path.with_name(f".{path.name}.new")
+    try:
+        new.write_bytes(data)
+        new.replace(path)
+    finally:
+        new.unlink(missing_ok=True)
 
 
 def run_all(options):
@@ -582,7 +623,7 @@ def answer(options):
     record = json.loads(path.read_text("utf-8"))
     for finding in record["findings"]:
         if finding["id"] == options.id:
-            finding["answer"] = options.text
+            finding["answer"] = plain(options.text)
             finding["answered_for"] = record["rounds"][-1]["change"]
             save(path, record)
             return 0
@@ -600,7 +641,7 @@ def open_problems(record, digest):
     for reviewer in last["reviewers"]:
         if not reviewer["awake"]:
             failed = f" (its command ended with {reviewer['failed']})" if reviewer.get("failed") else ""
-            problems.append(f"reviewer {reviewer['name']} missed the planted defect or showed no work{failed}; review again")
+            problems.append(f"reviewer {reviewer['name']} missed the planted defect, showed no work or listed more than {MOST} findings{failed}; review again")
     for finding in record["findings"]:
         if finding["status"] not in ("fixed", "disproved") and not finding.get("answer", "").strip():
             problems.append(f"{finding['id']} is {finding['status']} and has no answer: {finding['title']}")
@@ -622,6 +663,9 @@ def verify(options):
     path, record = find_record(base, options.head)
     digest, _ = changed(base, options.head, path)
     problems = open_problems(record, digest)
+    rounds, findings = lost(path, record)
+    if rounds or findings:
+        problems.append(f"this clone knows of {len(rounds)} rounds and {len(findings)} findings that {path} has lost; run `review.py restore` and commit it")
     for problem in problems:
         print(f"review: {problem}", file=sys.stderr)
     if not problems:
@@ -649,8 +693,8 @@ def summary(record):
 def tests_touched(base, head):
     """Files whose tests lost a line, had one changed, or were switched off in a way that can be told from the text."""
     lines = list(diff_lines(base, head))
-    # A line that only got a comma because another follows it is not lost.
-    kept = [(hunk, text.strip().rstrip(",")) for _, side, _, text, hunk in lines if side == "+"]
+    # A line that only got a comma because another follows it is not lost. One that moved to the right may be.
+    kept = Counter((hunk, text.rstrip().rstrip(",")) for _, side, _, text, hunk in lines if side == "+")
     begins, touched = {}, set()
 
     def in_tests(path, revision, number):
@@ -670,8 +714,8 @@ def tests_touched(base, head):
         if side == "+":
             if Path(path).suffix in SOURCE and (SWITCHED_OFF.search(text) or LEAVES.search(text) and around_tests(path, head, number)):
                 touched.add(path)
-        elif (hunk, text.strip().rstrip(",")) in kept:
-            kept.remove((hunk, text.strip().rstrip(",")))
+        elif kept[hunk, text.rstrip().rstrip(",")]:
+            kept[hunk, text.rstrip().rstrip(",")] -= 1
         elif text.strip() and in_tests(path, base, number):
             touched.add(path)
     return sorted(touched)
@@ -704,13 +748,13 @@ def report(options):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     steps = parser.add_subparsers(required=True)
-    for name, step in (("start", start), ("finish", finish), ("run", run_all), ("answer", answer), ("verify", verify), ("report", report)):
+    for name, step in (("start", start), ("finish", finish), ("run", run_all), ("answer", answer), ("restore", restore), ("verify", verify), ("report", report)):
         sub = steps.add_parser(name)
         sub.set_defaults(step=step)
         if name == "answer":
             sub.add_argument("id")
             sub.add_argument("text")
-        else:
+        elif name != "restore":
             sub.add_argument("--base", default="origin/main")
         if name in ("verify", "report"):
             sub.add_argument("--head", default="HEAD")

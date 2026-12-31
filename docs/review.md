@@ -10,7 +10,7 @@ script, not the author, decides whether that counts. CI refuses a change without
 | The author's view rubs off | Each reviewer starts fresh in a copy with two commits, before and after. History, messages, pull request text and earlier findings are not in it |
 | The reviewer nods it through | Each copy holds one small planted defect, a different one each, by preference one the tests do not notice. A reviewer that does not name it, near enough to the right line, fails the round |
 | Findings that only sound right | A finding carries a script that shows the defect. It runs on the real change, in a copy of its own: only what fires there is proven |
-| Trying again until it is green | A round that was started ends in the record, answered or not, and every earlier proof is run again. A round deleted from the record comes back from a copy the clone keeps |
+| Trying again until it is green | A round that was started ends in the record, answered or not, and every earlier proof is run again. A round lost from the record comes back from a copy the clone keeps, and until then the change does not verify in that clone |
 | Reviewing one thing and merging another | The record names the exact content of the change, and nothing else may change under `reviews/`. One changed byte and it no longer holds. A rebase that leaves the changed files alone keeps it |
 | A change that loosens its own check | The task, the judging and the script CI runs are those from before the change. The workflow that calls it is not, so `scripts/merge.sh` checks again by itself. The report lists every guarding file and weakened test |
 
@@ -38,7 +38,8 @@ git config review.reference /path/to/mihomo  # optional: the source of the refer
 ## Closing a finding
 
 - **Proven**: write the failing test, fix the defect, commit, review again. The proof has to stop firing.
-- **Unproven**: fix it, or say why not with `scripts/review.py answer ID "..."`.
+- **Unproven**: fix it or not, and say which and why with `scripts/review.py answer ID "..."`. Without a proof nothing
+  can show that it is gone, so it needs an answer in any case.
 - **Proven but let through**: possible with an answer, which holds for that content only.
 
 Fix what gets a change past its review, gives a wrong result or loses something, and review again. Every fix is new
