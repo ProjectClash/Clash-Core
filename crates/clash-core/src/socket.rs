@@ -23,6 +23,10 @@ pub struct Setup {
     /// The interface it uses. Empty for the one that the system picks.
     pub interface: String,
     /// The mark that routes may look at. 0 for none.
+    #[cfg_attr(
+        not(target_os = "linux"),
+        allow(dead_code, reason = "only Linux has marks")
+    )]
     pub mark: u32,
     /// How long nothing is sent before the other end is asked whether it is there, and how often then.
     keep_alive: Option<(Duration, Duration)>,
