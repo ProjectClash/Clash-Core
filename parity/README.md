@@ -7,8 +7,9 @@ have to be the same.
 - `rules/answers/` holds what the reference answers. No one writes these files by hand.
 - `oracle/` asks the reference. Its `go.mod` says which version that is.
 
-CI asks again on every change and fails when an answer here is not the reference's. The run then offers the right files
-as the artifact `parity-answers`. With Go installed, `go run . -write` in `oracle/` does the same.
+CI asks again on every change and fails when an answer here is not the reference's. The run then shows the
+difference and offers the right files as the artifact `parity-answers`. With Go installed, `go run . -write` in
+`oracle/` does the same.
 
 An answer tells more than which target won: how a rule was read, the words it was refused with, and whether it asked for
 the address of the host or the owner of the connection. Asking when the reference does not costs a DNS query, or leaks

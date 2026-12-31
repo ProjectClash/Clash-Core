@@ -85,6 +85,9 @@ func run(root, reference string, write bool) (int, error) {
 		}
 		target := filepath.Join(root, "answers", name)
 		if write {
+			if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+				return 0, err
+			}
 			if err := os.WriteFile(target, text, 0o644); err != nil {
 				return 0, err
 			}
