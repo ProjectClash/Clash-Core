@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::config::{Config, Outbound, Source};
+use crate::config::{Config, NameServer, Outbound, Source, Transport};
 use crate::outbound;
 use crate::process;
 use crate::rules::{RuleList, RuleType};
@@ -30,6 +30,30 @@ fn parts(config: &Config) -> Vec<String> {
     ]
     .iter()
     .any(|address| !address.is_empty());
+    let has_choice = |outbound: &Outbound| match outbound {
+        // That one is there without being asked for.
+        Outbound::Group(group) if group.name == "GLOBAL" => false,
+        Outbound::Group(group) => config.outbounds.members(group).len() > 1,
+        Outbound::Proxy(_) => false,
+    };
+    let dns = &config.dns;
+    let mut servers = [
+        &dns.nameservers,
+        &dns.fallback,
+        &dns.default_nameservers,
+        &dns.proxy_nameservers,
+        &dns.direct_nameservers,
+    ]
+    .into_iter()
+    .flatten();
+    let is_unknown = |server: &NameServer| {
+        use Transport as T;
+        let is_h3 = server.prefer_h3 || server.params.get("h3").is_some_and(|is| is == "true");
+        matches!(
+            server.transport,
+            T::Quic | T::Dhcp | T::Tailscale | T::EasyTier
+        ) || server.transport == T::Https && is_h3
+    };
     let proxies: BTreeSet<_> = (config.outbounds.by_name.values())
         .filter_map(|outbound| match outbound {
             Outbound::Proxy(proxy)
@@ -42,6 +66,14 @@ fn parts(config: &Config) -> Vec<String> {
         .collect();
     let parts = [
         ("external-controller", has_api),
+        (
+            "proxy-groups, but for the first member of each",
+            config.outbounds.by_name.values().any(has_choice),
+        ),
+        (
+            "name servers over HTTP/3, QUIC, DHCP, Tailscale or EasyTier",
+            profile.dns.enable && servers.any(is_unknown),
+        ),
         ("proxy-providers", !config.outbounds.providers.is_empty()),
         (
             "rule-providers of type http",
@@ -103,11 +135,15 @@ mod tests {
             "tun: {enable: true}\nredir-port: 1\nlisteners: [{name: a, type: mixed, port: 1}]";
         assert_eq!(parts(text), ["listeners", "tun", "redir-port"]);
         let text = "external-controller: 127.0.0.1:1
+dns: {enable: true, nameserver: [192.0.2.1, 'quic://192.0.2.1']}
+proxy-groups: [{name: g, type: select, proxies: [a, c]}]
 profile: {store-fake-ip: true}
 proxies: [{name: a, type: http, server: a, port: 1}, {name: b, type: http, server: a, port: 1}, {name: c, type: direct}]
 proxy-providers: {d: {type: inline, payload: [{name: d, type: direct}]}}";
         let wanted = [
             "external-controller",
+            "proxy-groups, but for the first member of each",
+            "name servers over HTTP/3, QUIC, DHCP, Tailscale or EasyTier",
             "proxy-providers",
             "store-fake-ip",
             "proxies of type Http",
