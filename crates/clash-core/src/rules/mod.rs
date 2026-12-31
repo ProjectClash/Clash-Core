@@ -2,17 +2,20 @@
 //!
 //! What a rule means, what it is refused with and what it asks for follow mihomo; `parity/` holds the proof.
 
+mod index;
 mod matcher;
 mod parse;
 mod pattern;
 mod rule_set;
 pub(crate) mod text;
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::fmt;
 use std::net::IpAddr;
 use std::sync::Arc;
 
+pub use index::RuleList;
 use matcher::{Matcher, Query};
 pub use parse::RuleError;
 pub use rule_set::{Behavior, Format, RuleSet, RuleSetError};
@@ -181,11 +184,18 @@ impl Default for Connection {
 }
 
 impl Connection {
-    fn rule_host(&self) -> &str {
-        if self.sniffed_host.is_empty() {
+    /// The name rules on domains look at, in lower case.
+    fn rule_host(&self) -> Cow<'_, str> {
+        let host = if self.sniffed_host.is_empty() {
             &self.host
         } else {
             &self.sniffed_host
+        };
+        let is_lower = |b: u8| b.is_ascii() && !b.is_ascii_uppercase();
+        if host.bytes().all(is_lower) {
+            Cow::Borrowed(host)
+        } else {
+            Cow::Owned(text::lower(host))
         }
     }
 }
@@ -217,7 +227,7 @@ pub struct Lists {
     /// The rules `SUB-RULE` can send a connection through.
     ///
     /// They may name each other. Whoever builds them makes sure that they form no circle.
-    pub sub_rules: HashMap<String, Vec<Rule>>,
+    pub sub_rules: HashMap<String, RuleList>,
     /// The rule sets of `RULE-SET`. One that is not there matches nothing.
     pub rule_sets: HashMap<String, Arc<RuleSet>>,
 }
@@ -226,8 +236,9 @@ pub struct Lists {
 #[derive(Debug)]
 pub struct Rule {
     kind: RuleType,
-    payload: String,
-    target: String,
+    payload: Box<str>,
+    /// Most rules share it with others.
+    target: Arc<str>,
     matcher: Matcher,
 }
 
@@ -260,25 +271,32 @@ impl Rule {
         looked: Looked,
         lists: &'a Lists,
     ) -> Result<Option<&'a str>, Need> {
-        let query = Query {
-            connection,
-            looked,
-            lists,
-            swapped: false,
-            depth: 0,
-        };
-        if !self.matcher.matches(query)? {
+        let host = connection.rule_host();
+        self.target_of(Query::new(connection, &host, looked, lists))
+    }
+
+    /// Tells whether what the rule compares is the same. For `SUB-RULE` that is its condition alone.
+    fn holds(&self, query: Query<'_, '_>) -> Result<bool, Need> {
+        self.matcher.matches(&self.payload, query)
+    }
+
+    fn target_of<'a>(&'a self, query: Query<'_, 'a>) -> Result<Option<&'a str>, Need> {
+        if !self.holds(query)? {
             return Ok(None);
         }
         if self.kind != RuleType::SubRules {
             return Ok(Some(&self.target));
         }
-        for rule in lists.sub_rules.get(&self.target).into_iter().flatten() {
-            match rule.apply(connection, looked, lists)? {
-                // It goes on with the next rule of the list.
-                None | Some("PASS-RULE") => {}
-                target => return Ok(target),
+        let Some(rules) = query.lists.sub_rules.get(&*self.target) else {
+            return Ok(None);
+        };
+        let mut from = 0;
+        while let Some((at, target)) = rules.search(from, query)? {
+            if target != "PASS-RULE" {
+                return Ok(Some(target));
             }
+            // It goes on with the next rule of the list.
+            from = at + 1;
         }
         Ok(None)
     }

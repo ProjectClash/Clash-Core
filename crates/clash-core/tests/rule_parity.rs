@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use clash_core::geo::{Data, Geo};
 use clash_core::rules::{
-    Behavior, Connection, Format, Inbound, Lists, Looked, Need, Network, Rule, RuleSet,
+    Behavior, Connection, Format, Inbound, Lists, Looked, Need, Network, Rule, RuleList, RuleSet,
 };
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -192,6 +192,33 @@ fn rule_set(file: &RuleSetFile, data: &str, geo: &Geo) -> (RuleSetAnswer, Option
     }
 }
 
+/// Searching a list has to give, from every start, what trying its rules in order gives.
+fn search(list: &RuleList, connections: &BTreeMap<String, Connection>, lists: &Lists) {
+    let all = [(false, false), (true, false), (false, true), (true, true)];
+    for (name, connection) in connections {
+        for looked in all.map(|(address, process)| Looked { address, process }) {
+            for from in 0..=list.rules().len() {
+                let mut want = Ok(None);
+                for (at, rule) in list.rules().iter().enumerate().skip(from) {
+                    match rule.apply(connection, looked, lists) {
+                        Ok(None) => {}
+                        Ok(Some(target)) => {
+                            want = Ok(Some((at, target)));
+                            break;
+                        }
+                        Err(need) => {
+                            want = Err(need);
+                            break;
+                        }
+                    }
+                }
+                let got = list.find(from, connection, looked, lists);
+                assert_eq!(got, want, "{name} from {from}, {looked:?}");
+            }
+        }
+    }
+}
+
 fn answer(
     line: &str,
     connections: &BTreeMap<String, Connection>,
@@ -257,7 +284,7 @@ fn rules_answer_as_the_reference_does() {
         for (name, lines) in &cases.sub_rules {
             let parse = |line: &String| Rule::parse(line, &geo).expect("a sub-rule");
             let rules = lines.iter().map(parse).collect();
-            lists.sub_rules.insert(name.clone(), rules);
+            lists.sub_rules.insert(name.clone(), RuleList::new(rules));
         }
         assert!(cases.rule_sets.keys().eq(answers.rule_sets.keys()));
         for ((set, file), mut want) in cases.rule_sets.iter().zip(answers.rule_sets.into_values()) {
@@ -276,6 +303,11 @@ fn rules_answer_as_the_reference_does() {
                 lists.rule_sets.insert(set.clone(), Arc::new(read));
             }
         }
+        let rules = cases
+            .rules
+            .iter()
+            .filter_map(|line| Rule::parse(line, &geo).ok());
+        search(&RuleList::new(rules.collect()), &connections, &lists);
         assert_eq!(cases.rules.len(), answers.rules.len(), "{}", name.display());
         for (line, mut want) in cases.rules.iter().zip(answers.rules) {
             assert_eq!(*line, want.rule);

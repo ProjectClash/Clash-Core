@@ -6,9 +6,9 @@ use std::net::{IpAddr, Ipv6Addr};
 
 use ruzstd::decoding::StreamingDecoder;
 
-use super::matcher::Query;
+use super::matcher::{Query, Side};
 use super::parse::{self, Fields};
-use super::{Need, Rule, text};
+use super::{Need, Rule, RuleList, text};
 use crate::addresses::AddressSet;
 use crate::domains::{self, DomainSet};
 use crate::geo::Geo;
@@ -93,7 +93,7 @@ pub struct RuleSet {
 enum Entries {
     Domains(DomainSet),
     Addresses(AddressSet),
-    Rules(Vec<Rule>),
+    Rules(RuleList),
 }
 
 impl RuleSet {
@@ -152,20 +152,12 @@ impl RuleSet {
         self.count
     }
 
-    pub(super) fn matches(&self, query: Query<'_>) -> Result<bool, Need> {
+    pub(super) fn matches(&self, query: Query<'_, '_>) -> Result<bool, Need> {
         match &self.entries {
-            Entries::Domains(set) => Ok(set.contains(&text::lower(query.connection.rule_host()))),
-            Entries::Addresses(set) => {
-                Ok((query.destination()?).is_some_and(|ip| set.contains(ip)))
-            }
-            Entries::Rules(rules) => {
-                for rule in rules {
-                    if rule.matcher.matches(query)? {
-                        return Ok(true);
-                    }
-                }
-                Ok(false)
-            }
+            Entries::Domains(set) => Ok(set.contains(query.host)),
+            Entries::Addresses(set) => Ok((query.address(Side::Destination { resolve: true })?)
+                .is_some_and(|ip| set.contains(ip))),
+            Entries::Rules(rules) => Ok(rules.search(0, query)?.is_some()),
         }
     }
 }
@@ -231,7 +223,7 @@ impl<'a> Collector<'a> {
             entries: match self.list {
                 List::Domains(set) => Entries::Domains(set.build()),
                 List::Addresses(set) => Entries::Addresses(set.finish()),
-                List::Rules(rules) => Entries::Rules(rules),
+                List::Rules(rules) => Entries::Rules(RuleList::new(rules)),
             },
         }
     }
