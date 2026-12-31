@@ -14,6 +14,7 @@ pub fn read<T: DeserializeOwned>(path: &Path) -> T {
 }
 
 /// What an error says behind the name of this core.
+#[allow(dead_code, reason = "not every test asks for an error")]
 pub fn said(why: &clash_core::Error) -> String {
     let text = why.to_string();
     text.strip_prefix("Clash Core: ")

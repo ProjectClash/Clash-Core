@@ -1,0 +1,353 @@
+//! HTTP/1 as far as a proxy has to know it: heads, and where bodies end.
+
+use std::io;
+
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
+
+use crate::stream::Peekable;
+
+/// How long a head may be.
+const MAX_HEAD: usize = 1 << 20;
+/// How much of a body is passed on at once.
+const PART: usize = 16 * 1024;
+
+/// The first line and the fields of a message.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Head {
+    /// The three parts of the first line. The last may be empty in an answer.
+    pub line: [String; 3],
+    pub fields: Vec<(String, Vec<u8>)>,
+}
+
+/// Where a body ends.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Body {
+    None,
+    Length(u64),
+    Chunked,
+    /// With the connection.
+    UntilClose,
+}
+
+fn broken(why: &str) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, why)
+}
+
+impl Head {
+    /// Reads a head. Gives nothing if the connection ends before its first byte.
+    pub async fn read<S: AsyncRead + Unpin>(stream: &mut Peekable<S>) -> io::Result<Option<Self>> {
+        let mut looked = 0;
+        let end = loop {
+            let held = stream.held();
+            if let Some(end) = end_of_head(held, looked) {
+                break end;
+            }
+            looked = held.len().saturating_sub(3);
+            if held.len() > MAX_HEAD {
+                return Err(broken("the head is too long"));
+            }
+            let is_empty = held.is_empty();
+            if stream.more().await? == 0 {
+                return if is_empty {
+                    Ok(None)
+                } else {
+                    Err(io::ErrorKind::UnexpectedEof.into())
+                };
+            }
+        };
+        let bytes = stream.take_held(end);
+        Self::parse(&bytes).map(Some)
+    }
+
+    fn parse(bytes: &[u8]) -> io::Result<Self> {
+        let mut lines = bytes
+            .split(|byte| *byte == b'\n')
+            .map(|line| line.strip_suffix(b"\r").unwrap_or(line));
+        let first =
+            std::str::from_utf8(lines.next().unwrap_or_default()).map_err(|_| broken("no text"))?;
+        let mut parts = first.splitn(3, ' ').map(str::to_owned);
+        let (Some(one), Some(two)) = (parts.next(), parts.next()) else {
+            return Err(broken("malformed first line"));
+        };
+        let mut head = Self {
+            line: [one, two, parts.next().unwrap_or_default()],
+            fields: Vec::new(),
+        };
+        for line in lines.take_while(|line| !line.is_empty()) {
+            if let ([b' ' | b'\t', ..], Some((_, value))) = (line, head.fields.last_mut()) {
+                // An old way to write one value on several lines.
+                value.push(b' ');
+                value.extend(line.trim_ascii());
+                continue;
+            }
+            let colon = line.iter().position(|byte| *byte == b':');
+            let (name, value) = line.split_at(colon.ok_or_else(|| broken("malformed field"))?);
+            if name.is_empty() || !name.iter().all(|byte| is_token(*byte) || *byte == b' ') {
+                return Err(broken("malformed field"));
+            }
+            let name = String::from_utf8_lossy(name).into_owned();
+            head.fields.push((name, value[1..].trim_ascii().to_vec()));
+        }
+        Ok(head)
+    }
+
+    /// Whether no name of a field has a space in it.
+    pub fn has_plain_names(&self) -> bool {
+        !self.fields.iter().any(|(name, _)| name.contains(' '))
+    }
+
+    /// The first value of a field, or nothing.
+    pub fn get(&self, name: &str) -> &str {
+        let found = self
+            .fields
+            .iter()
+            .find(|(known, _)| known.eq_ignore_ascii_case(name));
+        found
+            .and_then(|(_, value)| std::str::from_utf8(value).ok())
+            .unwrap_or_default()
+    }
+
+    /// Whether a list in a field has a word.
+    pub fn lists(&self, name: &str, word: &str) -> bool {
+        let values = self
+            .fields
+            .iter()
+            .filter(|(known, _)| known.eq_ignore_ascii_case(name));
+        values
+            .filter_map(|(_, value)| std::str::from_utf8(value).ok())
+            .flat_map(|value| value.split(','))
+            .any(|one| one.trim().eq_ignore_ascii_case(word))
+    }
+
+    pub fn remove(&mut self, name: &str) {
+        self.fields
+            .retain(|(known, _)| !known.eq_ignore_ascii_case(name));
+    }
+
+    pub fn set(&mut self, name: &str, value: impl Into<Vec<u8>>) {
+        self.remove(name);
+        self.fields.push((name.to_owned(), value.into()));
+    }
+
+    /// Takes out what is meant for a proxy alone.
+    pub fn remove_proxy_fields(&mut self) {
+        for name in [
+            "Proxy-Connection",
+            "Proxy-Authenticate",
+            "Proxy-Authorization",
+        ] {
+            self.remove(name);
+        }
+    }
+
+    /// Takes out what is meant for the next station alone, and what `Connection` names.
+    pub fn remove_hop_fields(&mut self) {
+        self.remove_proxy_fields();
+        let named = self.get("Connection").to_owned();
+        for name in [
+            "TE",
+            "Trailers",
+            "Transfer-Encoding",
+            "Upgrade",
+            "Connection",
+        ] {
+            self.remove(name);
+        }
+        for name in named.split(',') {
+            self.remove(name.trim());
+        }
+    }
+
+    /// Whether the version is at least 1.1. An answer has its version in front.
+    pub fn is_new(&self, version: &str) -> bool {
+        version != "HTTP/1.0" && version != "HTTP/0.9"
+    }
+
+    /// Whether the connection ends with this message.
+    pub fn closes(&self, version: &str) -> bool {
+        if self.is_new(version) {
+            self.lists("Connection", "close")
+        } else {
+            !self.lists("Connection", "keep-alive")
+        }
+    }
+
+    fn body(&self) -> io::Result<Option<Body>> {
+        let coding = self.get("Transfer-Encoding");
+        if !coding.is_empty() {
+            return if coding.eq_ignore_ascii_case("chunked") {
+                Ok(Some(Body::Chunked))
+            } else {
+                Err(broken("unsupported transfer encoding"))
+            };
+        }
+        let mut lengths = self
+            .fields
+            .iter()
+            .filter(|(name, _)| name.eq_ignore_ascii_case("Content-Length"));
+        let Some((_, first)) = lengths.next() else {
+            return Ok(None);
+        };
+        // Two lengths that differ are a way to smuggle a request past a proxy.
+        let is_number = !first.is_empty() && first.iter().all(u8::is_ascii_digit);
+        let number = std::str::from_utf8(first)
+            .ok()
+            .and_then(|text| text.parse().ok());
+        match number.filter(|_| is_number && lengths.all(|(_, other)| other == first)) {
+            Some(length) => Ok(Some(Body::Length(length))),
+            None => Err(broken("bad Content-Length")),
+        }
+    }
+
+    /// Where the body of a request ends.
+    pub fn request_body(&self) -> io::Result<Body> {
+        Ok(match self.body()? {
+            None | Some(Body::Length(0)) => Body::None,
+            Some(body) => body,
+        })
+    }
+
+    /// Whether this is the head of an answer.
+    fn is_answer(&self) -> bool {
+        self.line[0].starts_with("HTTP/")
+            && self.line[1].len() == 3
+            && self.line[1].bytes().all(|byte| byte.is_ascii_digit())
+    }
+
+    /// Reads the head of an answer, which has to be there.
+    pub async fn read_answer<S: AsyncRead + Unpin>(stream: &mut Peekable<S>) -> io::Result<Self> {
+        let head = Self::read(stream).await?;
+        head.filter(Self::is_answer)
+            .ok_or_else(|| broken("no answer of HTTP"))
+    }
+
+    /// Where the body of an answer ends.
+    pub fn answer_body(&self, method: &str) -> io::Result<Body> {
+        let status = self.line[1].as_str();
+        if method == "HEAD" || status.starts_with('1') || status == "204" || status == "304" {
+            return Ok(Body::None);
+        }
+        Ok(self.body()?.unwrap_or(Body::UntilClose))
+    }
+
+    pub fn write(&self) -> Vec<u8> {
+        let mut out = self.line.join(" ").into_bytes();
+        out.extend(b"\r\n");
+        for (name, value) in &self.fields {
+            out.extend(name.as_bytes());
+            out.extend(b": ");
+            out.extend(value);
+            out.extend(b"\r\n");
+        }
+        out.extend(b"\r\n");
+        out
+    }
+}
+
+fn is_token(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&byte)
+}
+
+/// Finds the end of the empty line behind the fields.
+fn end_of_head(bytes: &[u8], from: usize) -> Option<usize> {
+    let mut breaks = (from..bytes.len()).filter(|at| bytes[*at] == b'\n');
+    breaks.find_map(|at| match &bytes[at + 1..] {
+        [b'\n', ..] => Some(at + 2),
+        [b'\r', b'\n', ..] => Some(at + 3),
+        _ => None,
+    })
+}
+
+/// Passes a body on. Chunks are cut anew, and what stands behind the last one is left out.
+pub async fn copy_body<R, W>(from: &mut Peekable<R>, to: &mut W, body: Body) -> io::Result<()>
+where
+    R: AsyncRead + Unpin,
+    W: AsyncWrite + Unpin,
+{
+    match body {
+        Body::None => {}
+        Body::Length(length) => copy_part(from, to, length, false).await?,
+        Body::UntilClose => {
+            let mut buffer = vec![0; PART];
+            loop {
+                match from.read(&mut buffer).await? {
+                    0 => break,
+                    count => to.write_all(&buffer[..count]).await?,
+                }
+            }
+        }
+        Body::Chunked => {
+            loop {
+                let line = read_line(from).await?;
+                let size = line
+                    .split(|byte| *byte == b';')
+                    .next()
+                    .unwrap_or_default()
+                    .trim_ascii();
+                let is_size =
+                    !size.is_empty() && size.len() <= 16 && size.iter().all(u8::is_ascii_hexdigit);
+                let size = std::str::from_utf8(size).ok().filter(|_| is_size);
+                let size = size.and_then(|size| u64::from_str_radix(size, 16).ok());
+                match size.ok_or_else(|| broken("malformed chunk"))? {
+                    0 => break,
+                    size => copy_part(from, to, size, true).await?,
+                }
+                if !read_line(from).await?.is_empty() {
+                    return Err(broken("malformed chunk"));
+                }
+            }
+            while !read_line(from).await?.is_empty() {}
+            to.write_all(b"0\r\n\r\n").await?;
+        }
+    }
+    to.flush().await
+}
+
+async fn copy_part<R, W>(
+    from: &mut Peekable<R>,
+    to: &mut W,
+    length: u64,
+    as_chunks: bool,
+) -> io::Result<()>
+where
+    R: AsyncRead + Unpin,
+    W: AsyncWrite + Unpin,
+{
+    let mut buffer = vec![0; PART.min(usize::try_from(length).unwrap_or(PART))];
+    let mut left = length;
+    while left > 0 {
+        let most = buffer.len().min(usize::try_from(left).unwrap_or(PART));
+        let count = from.read(&mut buffer[..most]).await?;
+        if count == 0 {
+            return Err(io::ErrorKind::UnexpectedEof.into());
+        }
+        left -= count as u64;
+        if as_chunks {
+            to.write_all(format!("{count:x}\r\n").as_bytes()).await?;
+        }
+        to.write_all(&buffer[..count]).await?;
+        if as_chunks {
+            to.write_all(b"\r\n").await?;
+        }
+    }
+    Ok(())
+}
+
+async fn read_line<R: AsyncRead + Unpin>(from: &mut Peekable<R>) -> io::Result<Vec<u8>> {
+    loop {
+        if let Some(at) = from.held().iter().position(|byte| *byte == b'\n') {
+            let mut line = from.take_held(at + 1);
+            line.truncate(at);
+            if line.last() == Some(&b'\r') {
+                line.pop();
+            }
+            return Ok(line);
+        }
+        if from.held().len() > 4096 {
+            return Err(broken("the line is too long"));
+        }
+        if from.more().await? == 0 {
+            return Err(io::ErrorKind::UnexpectedEof.into());
+        }
+    }
+}

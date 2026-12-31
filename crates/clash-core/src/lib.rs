@@ -8,15 +8,34 @@ pub mod age;
 mod base64;
 #[macro_use]
 pub mod config;
+mod core;
 mod domains;
 mod error;
 pub mod geo;
+mod http1;
+mod inbound;
+pub mod log;
 mod net;
+mod outbound;
 pub mod rules;
+pub mod stream;
+pub mod time;
+pub mod tunnel;
+mod udp;
 mod url;
 mod yaml;
 
+pub use core::Core;
 pub use error::Error;
+pub use inbound::Speaks;
+
+/// Reads base64 as it is usually written, with `=` at its end.
+///
+/// # Errors
+/// Returns what is wrong with it.
+pub fn from_base64(text: &str) -> Result<Vec<u8>, String> {
+    base64::decode_strictly(text.as_bytes(), true)
+}
 
 /// The version of this core, as published.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

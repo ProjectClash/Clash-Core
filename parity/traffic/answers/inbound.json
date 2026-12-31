@@ -1,0 +1,1340 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "cases": {
+    "allowed/not": {
+      "read": [
+        "<ends>"
+      ]
+    },
+    "allowed/refused": {
+      "read": [
+        "<ends>"
+      ]
+    },
+    "allowed/yes": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "body/bad-length": {
+      "read": [
+        "<ends>"
+      ]
+    },
+    "body/both": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 POST / HTTP/1.1 | host: $web | transfer-encoding: chunked | user-agent: test <abc>"
+      ]
+    },
+    "body/chunks": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: keep-alive | content-length: 5 | keep-alive: timeout=4 | proxy-connection: keep-alive",
+        "hello",
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 POST / HTTP/1.1 | host: $web | transfer-encoding: chunked | user-agent: test <abcde>",
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "body/delete": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 DELETE / HTTP/1.1 | content-length: 3 | host: $web | user-agent: test <abc>"
+      ]
+    },
+    "body/get": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | content-length: 3 | host: $web | user-agent: test <abc>"
+      ]
+    },
+    "body/none-delete": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 DELETE / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "body/none-options": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 OPTIONS / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "body/none-patch": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 PATCH / HTTP/1.1 | content-length: 0 | host: $web | user-agent: test <>"
+      ]
+    },
+    "body/none-post": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 POST / HTTP/1.1 | content-length: 0 | host: $web | user-agent: test <>"
+      ]
+    },
+    "body/none-put": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 PUT / HTTP/1.1 | content-length: 0 | host: $web | user-agent: test <>"
+      ]
+    },
+    "body/none-what": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 WHAT / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "body/odd-coding": {
+      "read": [
+        "<ends>"
+      ]
+    },
+    "body/options": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 OPTIONS / HTTP/1.1 | content-length: 3 | host: $web | user-agent: test <abc>"
+      ]
+    },
+    "body/patch": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 PATCH / HTTP/1.1 | content-length: 3 | host: $web | user-agent: test <abc>"
+      ]
+    },
+    "body/post": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 POST / HTTP/1.1 | content-length: 3 | host: $web | user-agent: test <abc>"
+      ]
+    },
+    "body/put": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 PUT / HTTP/1.1 | content-length: 3 | host: $web | user-agent: test <abc>"
+      ]
+    },
+    "body/same-lengths": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 POST / HTTP/1.1 | content-length: 3 | host: $web | user-agent: test <abc>"
+      ]
+    },
+    "body/slow": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: keep-alive | content-length: 5 | keep-alive: timeout=4 | proxy-connection: keep-alive",
+        "hello",
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 POST / HTTP/1.1 | content-length: 6 | host: $web | user-agent: test <abcdef>",
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "body/two-lengths": {
+      "read": [
+        "<ends>"
+      ]
+    },
+    "body/what": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 WHAT / HTTP/1.1 | content-length: 3 | host: $web | user-agent: test <abc>"
+      ]
+    },
+    "body/zero": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 POST / HTTP/1.1 | content-length: 0 | host: $web | user-agent: test <>"
+      ]
+    },
+    "connect/at-once": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello"
+      ]
+    },
+    "connect/bad": {
+      "read": [
+        "<ends>"
+      ]
+    },
+    "connect/bad-host": {
+      "read": [
+        "<ends>"
+      ]
+    },
+    "connect/echo": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello",
+        "again",
+        "<ends>"
+      ]
+    },
+    "connect/half-close": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "HTTP/1.1 200 OK\r\n\r\nuntil the end<ends>"
+      ],
+      "web": [
+        "#1 GET /end HTTP/1.1 | host: x <>"
+      ]
+    },
+    "connect/name": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "x"
+      ]
+    },
+    "connect/name-dot": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "x"
+      ]
+    },
+    "connect/no-port": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "<ends>"
+      ]
+    },
+    "connect/nobody": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "<ends>"
+      ]
+    },
+    "connect/old": {
+      "read": [
+        "HTTP/1.0 200 Connection established",
+        "x"
+      ]
+    },
+    "connect/refused": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "<ends>"
+      ]
+    },
+    "connect/v6": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "<ends>"
+      ]
+    },
+    "get-stays/_41_20b": {
+      "read": [
+        "HTTP/1.1 404 Not Found | connection: keep-alive | content-length: 0 | keep-alive: timeout=4 | proxy-connection: keep-alive"
+      ],
+      "web": [
+        "#1 GET /%41%20b HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get-stays/broken": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: keep-alive | content-length: 0 | keep-alive: timeout=4 | proxy-connection: keep-alive",
+        "<waits>"
+      ],
+      "web": [
+        "#1 GET /broken HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get-stays/early": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: keep-alive | content-length: 2 | keep-alive: timeout=4 | proxy-connection: keep-alive",
+        "ok",
+        "HTTP/1.1 200 OK | connection: keep-alive | content-length: 5 | keep-alive: timeout=4 | proxy-connection: keep-alive"
+      ],
+      "web": [
+        "#1 GET /early HTTP/1.1 | host: $web | user-agent: test <>",
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get-stays/empty": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: keep-alive | content-length: 0 | keep-alive: timeout=4 | proxy-connection: keep-alive",
+        "HTTP/1.1 200 OK | connection: keep-alive | content-length: 5 | keep-alive: timeout=4 | proxy-connection: keep-alive"
+      ],
+      "web": [
+        "#1 GET /empty HTTP/1.1 | host: $web | user-agent: test <>",
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get-stays/end": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close",
+        "until the end<ends>"
+      ],
+      "web": [
+        "#1 GET /end HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get-stays/hangup": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: keep-alive | content-length: 0 | keep-alive: timeout=4 | proxy-connection: keep-alive",
+        "<waits>"
+      ],
+      "web": [
+        "#1 GET /hangup HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get-stays/last": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: keep-alive | content-length: 4 | keep-alive: timeout=4 | proxy-connection: keep-alive",
+        "last<waits>"
+      ],
+      "web": [
+        "#1 GET /last HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get-stays/moved": {
+      "read": [
+        "HTTP/1.1 302 Found | connection: keep-alive | content-length: 0 | keep-alive: timeout=4 | location: http://server.example/ | proxy-connection: keep-alive",
+        "HTTP/1.1 200 OK | connection: keep-alive | content-length: 5 | keep-alive: timeout=4 | proxy-connection: keep-alive"
+      ],
+      "web": [
+        "#1 GET /moved HTTP/1.1 | host: $web | user-agent: test <>",
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get-stays/nothing": {
+      "read": [
+        "HTTP/1.1 204 No Content | connection: keep-alive | keep-alive: timeout=4 | proxy-connection: keep-alive",
+        "HTTP/1.1 200 OK | connection: keep-alive | content-length: 5 | keep-alive: timeout=4 | proxy-connection: keep-alive"
+      ],
+      "web": [
+        "#1 GET /nothing HTTP/1.1 | host: $web | user-agent: test <>",
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get-stays/old": {
+      "read": [
+        "HTTP/1.0 200 OK | connection: keep-alive | content-length: 3 | keep-alive: timeout=4 | proxy-connection: keep-alive",
+        "old<waits>"
+      ],
+      "web": [
+        "#1 GET /old HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get-stays/refuse": {
+      "read": [
+        "HTTP/1.1 403 Forbidden | connection: keep-alive | content-length: 2 | keep-alive: timeout=4 | proxy-connection: keep-alive"
+      ],
+      "web": [
+        "#1 GET /refuse HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get-stays/refused": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: keep-alive | content-length: 0 | keep-alive: timeout=4 | proxy-connection: keep-alive",
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get-stays/relative": {
+      "read": [
+        "HTTP/1.1 400 Bad Request | connection: keep-alive | content-length: 0 | keep-alive: timeout=4 | proxy-connection: keep-alive",
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get-stays/root": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: keep-alive | content-length: 5 | keep-alive: timeout=4 | proxy-connection: keep-alive",
+        "hello",
+        "HTTP/1.1 200 OK | connection: keep-alive | content-length: 5 | keep-alive: timeout=4 | proxy-connection: keep-alive"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>",
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get-stays/short": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: keep-alive | content-length: 50 | keep-alive: timeout=4 | proxy-connection: keep-alive",
+        "not all<ends>"
+      ],
+      "web": [
+        "#1 GET /short HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get-stays/x_a=b": {
+      "read": [
+        "HTTP/1.1 404 Not Found | connection: keep-alive | content-length: 0 | keep-alive: timeout=4 | proxy-connection: keep-alive"
+      ],
+      "web": [
+        "#1 GET /x?a=b HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get/_41_20b": {
+      "read": [
+        "HTTP/1.1 404 Not Found | connection: close | content-length: 0",
+        "<ends>"
+      ],
+      "web": [
+        "#1 GET /%41%20b HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get/ahead": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: keep-alive | content-length: 5 | keep-alive: timeout=4 | proxy-connection: keep-alive",
+        "hello",
+        "HTTP/1.1 200 OK | connection: keep-alive | content-length: 0 | keep-alive: timeout=4 | proxy-connection: keep-alive",
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>",
+        "#1 GET /empty HTTP/1.1 | host: $web | user-agent: test <>",
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get/bad-field": {
+      "read": [
+        "<ends>"
+      ]
+    },
+    "get/bad-line": {
+      "read": [
+        "<ends>"
+      ]
+    },
+    "get/blank-before": {
+      "read": [
+        "<ends>"
+      ]
+    },
+    "get/broken": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>"
+      ],
+      "web": [
+        "#1 GET /broken HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get/chunks-body": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | transfer-encoding: chunked",
+        "hello world",
+        "<ends>"
+      ],
+      "web": [
+        "#1 GET /chunks HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get/chunks-stay": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: keep-alive | keep-alive: timeout=4 | proxy-connection: keep-alive | transfer-encoding: chunked",
+        "hello world",
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET /chunks HTTP/1.1 | host: $web | user-agent: test <>",
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get/connection-close": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: keep-alive | content-length: 5 | keep-alive: timeout=4 | proxy-connection: keep-alive",
+        "hello",
+        "HTTP/1.1 200 OK | connection: keep-alive | content-length: 5 | keep-alive: timeout=4 | proxy-connection: keep-alive",
+        "hello"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | connection: close | host: $web | user-agent: test <>",
+        "#2 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get/early": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 2",
+        "ok<ends>"
+      ],
+      "web": [
+        "#1 GET /early HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get/empty": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 0",
+        "<ends>"
+      ],
+      "web": [
+        "#1 GET /empty HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get/empty-query": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET /? HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get/end": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close",
+        "until the end<ends>"
+      ],
+      "web": [
+        "#1 GET /end HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get/fields": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | connection: close | host: $web | proxy-x: 1 | user-agent: test | x-a: 1 | x-a: 2 | x-empty:  | x-low: V <>"
+      ]
+    },
+    "get/folded": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test | x-a: 1 2 <>"
+      ]
+    },
+    "get/fragment": {
+      "read": [
+        "HTTP/1.1 404 Not Found | connection: close | content-length: 0",
+        "<ends>"
+      ],
+      "web": [
+        "#1 GET /a%23b HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get/ftp": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>"
+      ]
+    },
+    "get/hangup": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>"
+      ],
+      "web": [
+        "#1 GET /hangup HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get/host-differs": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>"
+      ]
+    },
+    "get/last": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 4",
+        "last<ends>"
+      ],
+      "web": [
+        "#1 GET /last HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get/lf": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: x <>"
+      ]
+    },
+    "get/moved": {
+      "read": [
+        "HTTP/1.1 302 Found | connection: close | content-length: 0 | location: http://server.example/",
+        "<ends>"
+      ],
+      "web": [
+        "#1 GET /moved HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get/name": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: web.example:%web | user-agent: test <>"
+      ]
+    },
+    "get/no-host": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: x <>"
+      ]
+    },
+    "get/no-path": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: x <>"
+      ]
+    },
+    "get/no-version": {
+      "read": [
+        "<ends>"
+      ]
+    },
+    "get/nobody": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>"
+      ]
+    },
+    "get/nothing": {
+      "read": [
+        "HTTP/1.1 204 No Content | connection: close",
+        "<ends>"
+      ],
+      "web": [
+        "#1 GET /nothing HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get/old": {
+      "read": [
+        "HTTP/1.0 200 OK | connection: close | content-length: 3",
+        "old<ends>"
+      ],
+      "web": [
+        "#1 GET /old HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get/old-stays": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: keep-alive | content-length: 5 | keep-alive: timeout=4 | proxy-connection: keep-alive",
+        "hello",
+        "HTTP/1.1 200 OK | connection: keep-alive | content-length: 5 | keep-alive: timeout=4 | proxy-connection: keep-alive"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | connection: close | host: $web | user-agent: test <>",
+        "#2 GET / HTTP/1.1 | connection: close | host: $web | user-agent: test <>"
+      ]
+    },
+    "get/other-name": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: other.example:%web | user-agent: test <>"
+      ]
+    },
+    "get/query-only": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET /?a=b HTTP/1.1 | host: $web | user-agent: x <>"
+      ]
+    },
+    "get/refuse": {
+      "read": [
+        "HTTP/1.1 403 Forbidden | connection: close | content-length: 2",
+        "no<ends>"
+      ],
+      "web": [
+        "#1 GET /refuse HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get/refused": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>"
+      ]
+    },
+    "get/relative": {
+      "read": [
+        "HTTP/1.1 400 Bad Request | connection: close | content-length: 0",
+        "<ends>"
+      ]
+    },
+    "get/root": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get/short": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 50",
+        "not all<ends>"
+      ],
+      "web": [
+        "#1 GET /short HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get/space-in-name": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\nContent-Length: 0\r\n\r\n<ends>"
+      ]
+    },
+    "get/user-in-address": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>"
+      ]
+    },
+    "get/version-1.0": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | connection: close | host: $web | user-agent: test <>"
+      ]
+    },
+    "get/version-2": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get/version-odd": {
+      "read": [
+        "<ends>"
+      ]
+    },
+    "get/x_a=b": {
+      "read": [
+        "HTTP/1.1 404 Not Found | connection: close | content-length: 0",
+        "<ends>"
+      ],
+      "web": [
+        "#1 GET /x?a=b HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "group/select": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>"
+      ]
+    },
+    "head/plain": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: keep-alive | content-length: 5 | keep-alive: timeout=4 | proxy-connection: keep-alive",
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 HEAD /head HTTP/1.1 | host: $web | user-agent: test <>",
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "login/connect-empty": {
+      "read": [
+        "HTTP/1.1 407 Proxy Authentication Required | connection: close | content-length: 0 | proxy-authenticate: Basic",
+        "<ends>"
+      ]
+    },
+    "login/connect-no-base64": {
+      "read": [
+        "HTTP/1.1 403 Forbidden | connection: close | content-length: 0",
+        "<ends>"
+      ]
+    },
+    "login/connect-no-colon": {
+      "read": [
+        "HTTP/1.1 403 Forbidden | connection: close | content-length: 0",
+        "<ends>"
+      ]
+    },
+    "login/connect-no-password": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "x"
+      ]
+    },
+    "login/connect-none": {
+      "read": [
+        "HTTP/1.1 407 Proxy Authentication Required | connection: close | content-length: 0 | proxy-authenticate: Basic",
+        "<ends>"
+      ]
+    },
+    "login/connect-other-kind": {
+      "read": [
+        "HTTP/1.1 407 Proxy Authentication Required | connection: close | content-length: 0 | proxy-authenticate: Basic",
+        "<ends>"
+      ]
+    },
+    "login/connect-right": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "x"
+      ]
+    },
+    "login/connect-small": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "x"
+      ]
+    },
+    "login/connect-unknown": {
+      "read": [
+        "HTTP/1.1 403 Forbidden | connection: close | content-length: 0",
+        "<ends>"
+      ]
+    },
+    "login/connect-wrong": {
+      "read": [
+        "HTTP/1.1 403 Forbidden | connection: close | content-length: 0",
+        "<ends>"
+      ]
+    },
+    "login/get-empty": {
+      "read": [
+        "HTTP/1.1 407 Proxy Authentication Required | connection: close | content-length: 0 | proxy-authenticate: Basic",
+        "<ends>"
+      ]
+    },
+    "login/get-no-base64": {
+      "read": [
+        "HTTP/1.1 403 Forbidden | connection: close | content-length: 0",
+        "<ends>"
+      ]
+    },
+    "login/get-no-colon": {
+      "read": [
+        "HTTP/1.1 403 Forbidden | connection: close | content-length: 0",
+        "<ends>"
+      ]
+    },
+    "login/get-no-password": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "login/get-none": {
+      "read": [
+        "HTTP/1.1 407 Proxy Authentication Required | connection: close | content-length: 0 | proxy-authenticate: Basic",
+        "<ends>"
+      ]
+    },
+    "login/get-other-kind": {
+      "read": [
+        "HTTP/1.1 407 Proxy Authentication Required | connection: close | content-length: 0 | proxy-authenticate: Basic",
+        "<ends>"
+      ]
+    },
+    "login/get-right": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "login/get-small": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "login/get-unknown": {
+      "read": [
+        "HTTP/1.1 403 Forbidden | connection: close | content-length: 0",
+        "<ends>"
+      ]
+    },
+    "login/get-wrong": {
+      "read": [
+        "HTTP/1.1 403 Forbidden | connection: close | content-length: 0",
+        "<ends>"
+      ]
+    },
+    "login/not-asked": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "login/skipped": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "login/then-right": {
+      "read": [
+        "HTTP/1.1 407 Proxy Authentication Required | connection: keep-alive | content-length: 0 | keep-alive: timeout=4 | proxy-authenticate: Basic | proxy-connection: keep-alive",
+        "HTTP/1.1 200 OK | connection: keep-alive | content-length: 5 | keep-alive: timeout=4 | proxy-connection: keep-alive",
+        "hello",
+        "HTTP/1.1 200 OK | connection: keep-alive | content-length: 5 | keep-alive: timeout=4 | proxy-connection: keep-alive",
+        "hello"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>",
+        "#2 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "mode/direct": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>"
+      ]
+    },
+    "mode/global": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "options/star": {
+      "read": [
+        "HTTP/1.1 400 Bad Request | connection: close | content-length: 0",
+        "<ends>"
+      ]
+    },
+    "packets/address": {
+      "read": [
+        "\u0000\u0000\u0000\u0001$packets:re: hello",
+        "\u0000\u0000\u0000\u0001$packets:re: again"
+      ]
+    },
+    "packets/broken": {
+      "read": [
+        "\u0000\u0000\u0000\u0001$packets:re: hello",
+        "<waits>"
+      ]
+    },
+    "packets/empty": {
+      "read": [
+        "\u0000\u0000\u0000\u0001$packets:re: "
+      ]
+    },
+    "packets/first-decides": {
+      "read": [
+        "\u0000\u0000\u0000\u0001$packets:re: x",
+        "<waits>"
+      ]
+    },
+    "packets/mapped": {
+      "read": [
+        "\u0000\u0000\u0000\u0001$packets:re: hello"
+      ]
+    },
+    "packets/name": {
+      "read": [
+        "\u0000\u0000\u0000\u0001$packets:re: hello"
+      ]
+    },
+    "packets/refused": {
+      "read": [
+        "<waits>"
+      ]
+    },
+    "packets/refused-then-other": {
+      "read": [
+        "<waits>",
+        "\u0000\u0000\u0000\u0001$packets:re: x"
+      ]
+    },
+    "ports/http": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>",
+        "<waits>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "ports/socks": {
+      "read": [
+        "\u0005\u0000",
+        "\u0005\u0000\u0000\u0001$SOCKS:",
+        "x",
+        "<ends>"
+      ]
+    },
+    "rules/address": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>"
+      ]
+    },
+    "rules/in": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>",
+        "\u0005\u0000",
+        "\u0005\u0000\u0000\u0001$SOCKS:",
+        "<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "rules/name": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>"
+      ]
+    },
+    "rules/no-resolve": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>"
+      ]
+    },
+    "rules/none": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "rules/pass": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "rules/port": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>"
+      ]
+    },
+    "rules/udp": {
+      "read": [
+        "<waits>"
+      ]
+    },
+    "rules/user": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>",
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "socks4-login/right": {
+      "read": [
+        "\u0000Z$echo::\u0000\u0000\u0001",
+        "x"
+      ]
+    },
+    "socks4-login/wrong": {
+      "read": [
+        "\u0000]$echo::\u0000\u0000\u0001",
+        "<ends>"
+      ]
+    },
+    "socks4/address": {
+      "read": [
+        "\u0000Z$echo::\u0000\u0000\u0001",
+        "hello",
+        "<ends>"
+      ]
+    },
+    "socks4/bind": {
+      "read": [
+        "<ends>"
+      ]
+    },
+    "socks4/name": {
+      "read": [
+        "\u0000Z$echo::\u0000\u0000\u0000\u0001",
+        "x"
+      ]
+    },
+    "socks4/refused": {
+      "read": [
+        "\u0000Z\u0000P\u0000\u0000\u0000\u0001",
+        "<ends>"
+      ]
+    },
+    "socks4/zero": {
+      "read": [
+        "\u0000Z$echo::\u0000\u0000\u0000\u0000",
+        "e"
+      ]
+    },
+    "socks5-login/both-offered": {
+      "read": [
+        "\u0005\u0000"
+      ]
+    },
+    "socks5-login/empty-name": {
+      "read": [
+        "\u0005\u0002",
+        "\u0001\u0001",
+        "<ends>"
+      ]
+    },
+    "socks5-login/empty-password": {
+      "read": [
+        "\u0005\u0002",
+        "\u0001\u0001",
+        "<ends>"
+      ]
+    },
+    "socks5-login/not-needed": {
+      "read": [
+        "\u0005\u0002",
+        "\u0001\u0000",
+        "\u0005\u0000\u0000\u0001$MIXED:",
+        "x"
+      ]
+    },
+    "socks5-login/not-offered": {
+      "read": [
+        "\u0005\u0002"
+      ]
+    },
+    "socks5-login/right": {
+      "read": [
+        "\u0005\u0002",
+        "\u0001\u0000",
+        "\u0005\u0000\u0000\u0001$MIXED:",
+        "x"
+      ]
+    },
+    "socks5-login/unknown": {
+      "read": [
+        "\u0005\u0002",
+        "\u0001\u0001",
+        "<ends>"
+      ]
+    },
+    "socks5-login/wrong": {
+      "read": [
+        "\u0005\u0002",
+        "\u0001\u0001",
+        "<ends>"
+      ]
+    },
+    "socks5/address": {
+      "read": [
+        "\u0005\u0000",
+        "\u0005\u0000\u0000\u0001$MIXED:",
+        "hello",
+        "<ends>"
+      ]
+    },
+    "socks5/associate": {
+      "read": [
+        "\u0005\u0000",
+        "\u0005\u0000\u0000\u0001$MIXED:",
+        "<waits>"
+      ]
+    },
+    "socks5/at-once": {
+      "read": [
+        "\u0005\u0000",
+        "\u0005\u0000\u0000\u0001$MIXED:",
+        "hello"
+      ]
+    },
+    "socks5/bind": {
+      "read": [
+        "\u0005\u0000",
+        "<ends>"
+      ]
+    },
+    "socks5/empty-name": {
+      "read": [
+        "\u0005\u0000",
+        "\u0005\u0000\u0000\u0001$MIXED:",
+        "<ends>"
+      ]
+    },
+    "socks5/many-methods": {
+      "read": [
+        "\u0005\u0000"
+      ]
+    },
+    "socks5/mapped": {
+      "read": [
+        "\u0005\u0000",
+        "\u0005\u0000\u0000\u0001$MIXED:",
+        "x"
+      ]
+    },
+    "socks5/name": {
+      "read": [
+        "\u0005\u0000",
+        "\u0005\u0000\u0000\u0001$MIXED:",
+        "x"
+      ]
+    },
+    "socks5/name-address": {
+      "read": [
+        "\u0005\u0000",
+        "\u0005\u0000\u0000\u0001$MIXED:",
+        "x"
+      ]
+    },
+    "socks5/no-methods": {
+      "read": [
+        "\u0005\u0000"
+      ]
+    },
+    "socks5/nobody": {
+      "read": [
+        "\u0005\u0000",
+        "\u0005\u0000\u0000\u0001$MIXED:",
+        "<ends>"
+      ]
+    },
+    "socks5/odd-command": {
+      "read": [
+        "\u0005\u0000",
+        "<ends>"
+      ]
+    },
+    "socks5/odd-kind": {
+      "read": [
+        "\u0005\u0000",
+        "<ends>"
+      ]
+    },
+    "socks5/refused": {
+      "read": [
+        "\u0005\u0000",
+        "\u0005\u0000\u0000\u0001$MIXED:",
+        "<ends>"
+      ]
+    },
+    "socks5/slow": {
+      "read": [
+        "\u0005\u0000",
+        "\u0005\u0000\u0000\u0001$MIXED:",
+        "x"
+      ]
+    },
+    "upgrade/no": {
+      "read": [
+        "HTTP/1.1 403 Forbidden | content-length: 2",
+        "no<ends>"
+      ],
+      "web": [
+        "#1 GET /refuse HTTP/1.1 | connection: Upgrade | host: $web | upgrade: echo | user-agent: test <>"
+      ]
+    },
+    "upgrade/nobody": {
+      "read": [
+        "<ends>"
+      ]
+    },
+    "upgrade/yes": {
+      "read": [
+        "HTTP/1.1 101 Switching Protocols | connection: Upgrade | upgrade: echo",
+        "hello",
+        "again"
+      ],
+      "web": [
+        "#1 GET /switch HTTP/1.1 | connection: Upgrade | host: $web | sec-websocket-key: x | upgrade: echo | user-agent: test <>"
+      ]
+    }
+  }
+}

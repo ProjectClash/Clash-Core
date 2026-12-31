@@ -73,6 +73,11 @@ impl Url {
         Ok(read)
     }
 
+    /// Reads the URL in a request, in which a `#` means nothing.
+    pub fn of_request(text: &str) -> Result<Self, String> {
+        Self::without_fragment(text)
+    }
+
     fn without_fragment(text: &str) -> Result<Self, String> {
         if text.bytes().any(|byte| byte < b' ' || byte == 0x7f) {
             return Err("net/url: invalid control character in URL".to_owned());
@@ -127,6 +132,21 @@ impl Url {
             host,
             path: self.path.clone(),
             ..Self::default()
+        }
+    }
+
+    /// What a request asks its server for.
+    pub fn path_and_query(&self) -> String {
+        let path = as_written(&self.written.0, &self.path, Part::Path);
+        let path = if path.starts_with('/') || path == "*" {
+            path
+        } else {
+            format!("/{path}")
+        };
+        if self.query.is_empty() && !self.asks_nothing {
+            path
+        } else {
+            format!("{path}?{}", self.query)
         }
     }
 

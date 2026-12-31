@@ -8,7 +8,7 @@ platforms. iOS, macOS and tvOS come first in its design, above all the little me
 It follows its own roadmap and holds no code of another core. It is compatible with Clash profiles as
 [mihomo](https://github.com/MetaCubeX/mihomo) reads them, so that existing ones keep working.
 
-**Status: early. It does not proxy anything yet.**
+**Status: early. It passes connections on directly or refuses them, as the rules say. It speaks no proxy protocol yet.**
 
 | Part | State |
 | --- | --- |
@@ -16,12 +16,22 @@ It follows its own roadmap and holds no code of another core. It is compatible w
 | Rule sets: domain, ipcidr and classical, in YAML, text and MRS | Same |
 | GEOSITE, GEOIP, IP-ASN | Same. What is missing is fetched, for now by the app that holds the core |
 | Profiles | Fields, defaults and errors as in mihomo v1.19.36, for all types of proxies and listeners too. Groups, providers, rules, `hosts`, `dns` and `sniffer` are made ready to use. Profiles and the files of providers may be encrypted with age |
-| Everything on the network: DNS, inbounds, outbounds, TUN, API | Not yet |
+| Ways in: HTTP, SOCKS4, SOCKS4a, SOCKS5 with UDP, all of them on one port, with logins and `lan-allowed-ips` | What clients and servers read and write is as with mihomo v1.19.36. A plain request for an `https:` address is refused |
+| Ways out: `DIRECT`, `REJECT`, `REJECT-DROP` | Names are looked up by the system. A group is its first member |
+| Proxy protocols, DNS, switching groups, API, TUN | Not yet |
 
 ## Compatibility
 
 Being compatible is tested, not claimed: CI puts the same made-up cases to mihomo and to this core and compares the
 answers, down to the words of an error. [parity/](parity/README.md) says how, and what is not compared yet.
+
+## Running
+
+```sh
+cargo run --release -p clash -- -d folder   # reads folder/config.yaml
+```
+
+`-t` only tests the profile. `-h` lists the rest.
 
 ## Building
 

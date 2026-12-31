@@ -20,6 +20,10 @@ be the same.
   The keys are made up and parted, as links are.
 - `downloads/` holds profiles whose geodata is missing or broken. The oracle runs a small web server and reads each in a
   process of its own. The answers tell what the server was asked for and which files are there in the end.
+- `traffic/` holds scripts: what a client sends, and in which order. Each is played against both cores at work, with the same
+  servers of echo, web pages and packets behind them. The answers tell what the client read, whether the connection then
+  ended or waited, and what the web server was asked. Ports differ each time, so `$MIXED`, `$web` and others stand for
+  addresses; `$web:` for the six bytes of one.
 - `oracle/` asks the reference. Its `go.mod` says which version that is.
 
 CI asks again on every change and fails when an answer here is not the reference's. The run then shows the
@@ -32,7 +36,7 @@ one.
 
 An error of this core starts with its name, `Clash Core: `. What follows is compared word for word.
 
-`rule_parity.rs` and `config_parity.rs` in `crates/clash-core/tests/`, and `crates/clash-core/src/config/tests.rs`, hold
+`rule_parity.rs`, `config_parity.rs` and `traffic.rs` in `crates/clash-core/tests/`, and `crates/clash-core/src/config/tests.rs`, hold
 the Rust code to the answers. Each lists what is known to come out differently, with the reason; anything else that differs
 fails. A profile that makes the reference crash has to be refused here, in words of our own.
 
@@ -50,6 +54,8 @@ pattern may only take so much memory.
 ## Not compared yet
 
 - What a protocol itself refuses, such as a cipher that is none. That comes with each protocol.
+- Timing: how long a dead server is tried, and how the bytes of one answer are cut into pieces.
+- The text of the log.
 - What is fetched while the core runs: the files of providers, and newer data files.
 
 [ProjectClash/Clash](https://github.com/ProjectClash/Clash) adds five rule types to mihomo: `SOURCE-APP-SIGNING-ID`,
