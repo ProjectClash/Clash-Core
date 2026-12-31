@@ -1,0 +1,54 @@
+{
+  "connections": {
+    "curl": {
+      "network": "tcp",
+      "process": "curl",
+      "process-path": "/usr/bin/curl"
+    },
+    "chrome": {
+      "network": "tcp",
+      "process": "Google Chrome",
+      "process-path": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+    },
+    "windows": {
+      "network": "tcp",
+      "process": "CURL.EXE",
+      "process-path": "C:\\Windows\\System32\\CURL.EXE"
+    },
+    "android": {
+      "network": "tcp",
+      "process": "com.example.app",
+      "process-path": "com.example.app"
+    },
+    "kelvin": {
+      "network": "tcp",
+      "process": "Keynote",
+      "process-path": "/Applications/Keynote"
+    },
+    "unknown": {
+      "network": "tcp"
+    }
+  },
+  "rules": [
+    "PROCESS-NAME,curl,A",
+    "PROCESS-NAME,Curl.exe,A",
+    "PROCESS-NAME,google chrome,A",
+    "PROCESS-NAME,keynote,A",
+    "PROCESS-NAME,com.example.app,A",
+    "PROCESS-PATH,/usr/bin/curl,A",
+    "PROCESS-PATH,/USR/BIN/CURL,A",
+    "PROCESS-PATH,c:\\windows\\system32\\curl.exe,A",
+    "PROCESS-NAME-WILDCARD,*curl*,A",
+    "PROCESS-NAME-WILDCARD,com.example.*,A",
+    "PROCESS-NAME-WILDCARD,????,A",
+    "PROCESS-NAME-WILDCARD,*,A",
+    "PROCESS-PATH-WILDCARD,/Applications/*,A",
+    "PROCESS-PATH-WILDCARD,c:\\windows\\*,A",
+    "PROCESS-NAME-REGEX,^curl(\\.exe)?$,A",
+    "PROCESS-NAME-REGEX,^com\\.(?!other),A",
+    "PROCESS-NAME-REGEX,(,A",
+    "PROCESS-NAME-REGEX,^.{1,4}$,A",
+    "PROCESS-PATH-REGEX,/bin/.+,A",
+    "PROCESS-PATH-REGEX,^$,A"
+  ]
+}

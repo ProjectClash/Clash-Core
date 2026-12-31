@@ -1,0 +1,59 @@
+{
+  "connections": {
+    "http": {
+      "network": "tcp",
+      "type": "http",
+      "in-name": "local",
+      "in-user": "alice"
+    },
+    "https": {
+      "network": "tcp",
+      "type": "https",
+      "in-name": "Local",
+      "in-user": "Alice"
+    },
+    "socks4": {
+      "network": "tcp",
+      "type": "socks4",
+      "in-name": "socks in",
+      "rematch-name": "again"
+    },
+    "socks5": {
+      "network": "udp",
+      "type": "socks5",
+      "in-user": "bob"
+    },
+    "tun": {
+      "network": "tcp",
+      "type": "tun",
+      "in-name": "tun"
+    },
+    "inner": {
+      "network": "tcp",
+      "type": "inner"
+    },
+    "plain": {
+      "network": "tcp"
+    }
+  },
+  "rules": [
+    "IN-TYPE,HTTP,A",
+    "IN-TYPE,http/socks,A",
+    "IN-TYPE,SOCKS5,A",
+    "IN-TYPE, tun / inner ,A",
+    "IN-TYPE,TUN/,A",
+    "IN-TYPE,MIXED,A",
+    "IN-TYPE,hysteria2/tuic,A",
+    "IN-NAME,local,A",
+    "IN-NAME,local/tun,A",
+    "IN-NAME,socks in,A",
+    "IN-NAME, local / tun ,A",
+    "IN-NAME,local//tun,A",
+    "IN-USER,alice,A",
+    "IN-USER,alice/bob,A",
+    "IN-USER,/,A",
+    "REMATCH-NAME,again,A",
+    "REMATCH-NAME,Again/other,A",
+    "REMATCH-NAME,a/,A"
+  ]
+}

@@ -1,0 +1,94 @@
+{
+  "connections": {
+    "v4": {
+      "network": "tcp",
+      "src-ip": "10.0.0.2",
+      "dst-ip": "192.0.2.77"
+    },
+    "v4-mapped": {
+      "network": "tcp",
+      "src-ip": "::ffff:10.0.0.2",
+      "dst-ip": "::ffff:192.0.2.77"
+    },
+    "v6": {
+      "network": "tcp",
+      "src-ip": "fd00::2",
+      "dst-ip": "2001:db8::4d"
+    },
+    "v6-zone": {
+      "network": "tcp",
+      "src-ip": "fe80::1%en0",
+      "dst-ip": "fe80::2%en0"
+    },
+    "loopback": {
+      "network": "tcp",
+      "src-ip": "127.0.0.1",
+      "dst-ip": "127.0.0.1"
+    },
+    "multicast": {
+      "network": "tcp",
+      "src-ip": "10.0.0.2",
+      "dst-ip": "224.0.0.251"
+    },
+    "shared": {
+      "network": "tcp",
+      "src-ip": "10.0.0.2",
+      "dst-ip": "100.64.0.1"
+    },
+    "unspecified": {
+      "network": "tcp",
+      "src-ip": "0.0.0.0",
+      "dst-ip": "::"
+    },
+    "host-only": {
+      "network": "tcp",
+      "src-ip": "10.0.0.2",
+      "host": "example.com"
+    },
+    "nothing": {
+      "network": "tcp"
+    }
+  },
+  "rules": [
+    "IP-CIDR,192.0.2.0/24,A",
+    "IP-CIDR,192.0.2.77/24,A",
+    "IP-CIDR,192.0.2.77/32,A,no-resolve",
+    "IP-CIDR,192.0.2.0/24,A,NO-RESOLVE",
+    "IP-CIDR,10.0.0.0/8,A,src",
+    "IP-CIDR,10.0.0.0/8,A,src,no-resolve",
+    "IP-CIDR,10.0.0.0/8,A,other,src",
+    "IP-CIDR,0.0.0.0/0,A",
+    "IP-CIDR,::/0,A",
+    "IP-CIDR6,2001:db8::/32,A",
+    "IP-CIDR6,192.0.2.0/24,A",
+    "IP-CIDR,2001:DB8::/32,A",
+    "IP-CIDR,::ffff:192.0.2.0/120,A",
+    "IP-CIDR,fe80::/10,A",
+    "IP-CIDR,fe80::1%en0/64,A",
+    "IP-CIDR,192.0.2.1,A",
+    "IP-CIDR,192.0.2.0/33,A",
+    "IP-CIDR,192.0.2.0/024,A",
+    "IP-CIDR,192.000.2.0/24,A",
+    "IP-CIDR,192.0.2.0/+24,A",
+    "IP-CIDR,192.0.2/24,A",
+    "IP-CIDR,2001:db8::/129,A",
+    "IP-CIDR,example.com/24,A",
+    "SRC-IP-CIDR,10.0.0.0/8,A",
+    "SRC-IP-CIDR,fd00::/8,A",
+    "SRC-IP-CIDR,10.0.0.0,A",
+    "IP-SUFFIX,0.0.0.77/8,A",
+    "IP-SUFFIX,0.0.2.77/12,A",
+    "IP-SUFFIX,0.0.0.77/3,A",
+    "IP-SUFFIX,192.0.2.77/32,A",
+    "IP-SUFFIX,0.0.0.0/0,A",
+    "IP-SUFFIX,::4d/16,A",
+    "IP-SUFFIX,0.0.0.77,A",
+    "IP-SUFFIX,0.0.0.2/8,A,src",
+    "SRC-IP-SUFFIX,0.0.0.2/8,A",
+    "SRC-IP-SUFFIX,::2/64,A",
+    "GEOIP,LAN,A",
+    "GEOIP,lan,A,no-resolve",
+    "GEOIP,LAN,A,src",
+    "SRC-GEOIP,LAN,A"
+  ]
+}
