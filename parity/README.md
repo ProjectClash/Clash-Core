@@ -4,7 +4,8 @@ This core has to do what the Go core does. Nobody judges that by reading: the sa
 have to be the same.
 
 - `rules/cases/` holds the input: connections, and rules to try on each of them. All of it is made up.
-- `rules/answers/` holds what the reference answers. No one writes these files by hand.
+- `rules/answers/` holds what the reference answers. No one writes these files by hand. Where the cases need geodata
+  or a binary rule set, the oracle builds the file from a few made-up entries and puts it here too, in base64.
 - `oracle/` asks the reference. Its `go.mod` says which version that is.
 
 CI asks again on every change and fails when an answer here is not the reference's. The run then shows the
@@ -20,6 +21,6 @@ out differently, with the reason; anything else that differs fails.
 
 ## Not compared yet
 
-- `GEOIP` other than `LAN`, `GEOSITE`, `IP-ASN` and `RULE-SET`, which need data files.
+- What happens when a data file is missing: the reference downloads it.
 - The rule types that [ProjectClash/Clash](https://github.com/ProjectClash/Clash) adds to mihomo:
   `SOURCE-APP-SIGNING-ID`, `SOURCE-APP-TEAM-ID`, `PROTOCOL`, `SUBNET` and `CELLULAR-RADIO`.

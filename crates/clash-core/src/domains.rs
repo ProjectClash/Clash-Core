@@ -1,0 +1,376 @@
+//! A large set of domain patterns in little memory, laid out as mihomo's binary rule sets store it.
+//!
+//! The patterns are written back to front and put into a tree, one byte an edge. Its nodes are numbered level by
+//! level, and two bits per node are all that is kept of its shape: in `shape`, each node has a 0 for every edge to a
+//! child and then a 1. Counting zeros and ones leads from a node to its children.
+
+use crate::rules::text;
+
+/// Stands at the end of a pattern for any number of labels.
+const REST: u8 = b'+';
+/// Stands for one label.
+const LABEL: u8 = b'*';
+
+/// Checks a pattern and splits it into labels, or says in mihomo's words what is wrong with it.
+fn split(pattern: &str) -> Result<Vec<String>, String> {
+    let wrong = |why: &str| Err(format!("invalid domain {}: {why}", text::quote(pattern)));
+    if pattern.is_empty() {
+        return wrong("domain is empty");
+    }
+    if pattern.ends_with('.') {
+        return wrong("trailing dot is not allowed");
+    }
+    if pattern.starts_with(char::is_whitespace) {
+        return wrong("leading whitespace is not allowed");
+    }
+    if pattern.ends_with(char::is_whitespace) {
+        return wrong("trailing whitespace is not allowed");
+    }
+    let labels: Vec<_> = text::lower(pattern).split('.').map(str::to_owned).collect();
+    if let Some(at) = labels.iter().skip(1).position(String::is_empty) {
+        return wrong(&format!("label {} is empty", at + 2));
+    }
+    for (at, label) in labels.iter().enumerate() {
+        let whole = |c| format!("\"{c}\" wildcard must occupy the entire label {}", at + 1);
+        if label.contains('+') {
+            if label != "+" {
+                return wrong(&whole('+'));
+            }
+            if at != 0 {
+                return wrong("\"+\" wildcard is only allowed in the first label");
+            }
+            if labels.len() == 1 {
+                return wrong("\"+\" wildcard must be followed by another label");
+            }
+        }
+        if label.contains('*') && label != "*" {
+            return wrong(&whole('*'));
+        }
+    }
+    Ok(labels)
+}
+
+/// Collects patterns for a [`DomainSet`]: `example.com`, `*.example.com`, `.example.com` and `+.example.com`.
+#[derive(Default)]
+pub struct Builder {
+    keys: Vec<Vec<u8>>,
+}
+
+impl Builder {
+    pub fn insert(&mut self, pattern: &str) -> Result<(), String> {
+        let mut labels = split(pattern)?;
+        if labels[0] == "+" {
+            self.keys.push(backwards(&labels[1..].join(".")));
+        } else if labels[0].is_empty() {
+            "+".clone_into(&mut labels[0]);
+        }
+        self.keys.push(backwards(&labels.join(".")));
+        Ok(())
+    }
+
+    pub fn build(self) -> DomainSet {
+        let mut keys = self.keys;
+        keys.sort_unstable();
+        keys.dedup();
+        let (mut leaves, mut shape, mut edges) = (Bits::default(), Bits::default(), Vec::new());
+        // The keys below each node of one level: they share their first `depth` bytes.
+        let mut level = Vec::new();
+        if !keys.is_empty() {
+            level.push(0..keys.len());
+        }
+        let mut depth = 0;
+        while !level.is_empty() {
+            let mut next = Vec::new();
+            for mut below in level {
+                let ends = keys[below.start].len() == depth;
+                leaves.push(ends);
+                below.start += usize::from(ends);
+                while below.start < below.end {
+                    let start = below.start;
+                    let edge = keys[start][depth];
+                    let more = keys[below.clone()]
+                        .iter()
+                        .take_while(|key| key[depth] == edge);
+                    below.start += more.count();
+                    next.push(start..below.start);
+                    edges.push(edge);
+                    shape.push(false);
+                }
+                shape.push(true);
+            }
+            level = next;
+            depth += 1;
+        }
+        DomainSet {
+            leaves: leaves.words,
+            shape: Shape::new(shape.words),
+            edges,
+        }
+    }
+}
+
+/// Turns a text around letter by letter, as mihomo does, so that the bytes of one letter keep their order.
+fn backwards(text: &str) -> Vec<u8> {
+    text.chars().rev().collect::<String>().into_bytes()
+}
+
+#[derive(Default)]
+struct Bits {
+    words: Vec<u64>,
+    len: usize,
+}
+
+impl Bits {
+    fn push(&mut self, bit: bool) {
+        if self.len.is_multiple_of(64) {
+            self.words.push(0);
+        }
+        if let Some(word) = self.words.last_mut() {
+            *word |= u64::from(bit) << (self.len % 64);
+        }
+        self.len += 1;
+    }
+}
+
+/// See the module. A set without patterns has no nodes at all.
+#[derive(Debug, Default)]
+pub struct DomainSet {
+    leaves: Vec<u64>,
+    shape: Shape,
+    edges: Vec<u8>,
+}
+
+impl DomainSet {
+    /// Takes the parts as a file holds them, unless they do not make a tree.
+    pub fn from_parts(leaves: Vec<u64>, shape: Vec<u64>, edges: Vec<u8>) -> Option<Self> {
+        let nodes = edges.len() + 1;
+        let (mut ones, mut zeros) = (0, 0);
+        'words: for word in &shape {
+            for at in 0..64 {
+                if word >> at & 1 == 0 {
+                    zeros += 1;
+                    continue;
+                }
+                ones += 1;
+                if ones == nodes {
+                    break 'words;
+                }
+                // The next node has to be someone's child already, or a walk could go around in circles.
+                if zeros < ones {
+                    return None;
+                }
+            }
+        }
+        (ones == nodes && zeros == edges.len()).then(|| Self {
+            leaves,
+            shape: Shape::new(shape),
+            edges,
+        })
+    }
+
+    /// Tells whether a pattern matches `domain`, which has to be in lower case.
+    pub fn contains(&self, domain: &str) -> bool {
+        if self.shape.words.is_empty() || domain.is_empty() {
+            return false;
+        }
+        if domain.is_ascii() {
+            let domain = domain.as_bytes();
+            self.walk(domain.len(), |at| domain[domain.len() - 1 - at])
+        } else {
+            let domain = backwards(domain);
+            self.walk(domain.len(), |at| domain[at])
+        }
+    }
+
+    fn walk(&self, len: usize, byte: impl Fn(usize) -> u8) -> bool {
+        // Nodes to go on from, and how much of the domain leads there. Every node is reached one way only, so the
+        // walk ends however many `*` there are.
+        let mut open = vec![(0, 0)];
+        while let Some((mut node, mut at)) = open.pop() {
+            while at < len {
+                let want = byte(at);
+                let mut found = None;
+                for (edge, child) in self.children(node) {
+                    if edge == REST {
+                        return true;
+                    }
+                    if edge == LABEL {
+                        // It takes the label up to the next dot, even an empty one.
+                        let end = (at..len).find(|&at| byte(at) == b'.').unwrap_or(len);
+                        open.push((child, end));
+                    } else if edge == want {
+                        found = Some(child);
+                        break;
+                    }
+                }
+                let Some(child) = found else { break };
+                node = child;
+                at += 1;
+            }
+            if at == len && self.is_leaf(node) {
+                return true;
+            }
+        }
+        false
+    }
+
+    fn is_leaf(&self, node: usize) -> bool {
+        self.leaves
+            .get(node / 64)
+            .is_some_and(|word| word >> (node % 64) & 1 == 1)
+    }
+
+    /// The edges of a node in the order of their bytes, each with the node it leads to.
+    fn children(&self, node: usize) -> impl Iterator<Item = (u8, usize)> {
+        let start = match node {
+            0 => 0,
+            _ => self.shape.one(node - 1) + 1,
+        };
+        // As many nodes as ones came before, so what is left are the zeros, one for each edge.
+        (start..)
+            .take_while(|&at| self.shape.words[at / 64] >> (at % 64) & 1 == 0)
+            .map(move |at| (self.edges[at - node], at - node + 1))
+    }
+}
+
+/// Bits in which the n-th one is found without counting from the start.
+#[derive(Debug, Default)]
+struct Shape {
+    words: Vec<u64>,
+    /// How many ones stand before each word.
+    before: Vec<u32>,
+    /// In which word every 64th one stands.
+    samples: Vec<u32>,
+}
+
+impl Shape {
+    fn new(words: Vec<u64>) -> Self {
+        let (mut before, mut samples) = (Vec::with_capacity(words.len()), Vec::new());
+        let mut ones = 0;
+        for (at, word) in words.iter().enumerate() {
+            before.push(ones);
+            ones += word.count_ones();
+            while (samples.len() as u32) << 6 < ones {
+                samples.push(at as u32);
+            }
+        }
+        Self {
+            words,
+            before,
+            samples,
+        }
+    }
+
+    /// Where the one with this number stands, counted from 0. There have to be so many.
+    fn one(&self, number: usize) -> usize {
+        let mut at = self.samples[number / 64] as usize;
+        while (self.before.get(at + 1)).is_some_and(|&before| before as usize <= number) {
+            at += 1;
+        }
+        let mut word = self.words[at];
+        for _ in 0..number - self.before[at] as usize {
+            word &= word - 1;
+        }
+        at * 64 + word.trailing_zeros() as usize
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn set(patterns: &[&str]) -> DomainSet {
+        let mut builder = Builder::default();
+        for pattern in patterns {
+            builder.insert(pattern).expect(pattern);
+        }
+        builder.build()
+    }
+
+    /// What a pattern means, without the tree.
+    fn matches(pattern: &str, domain: &str) -> bool {
+        let labels = |text: &str| text.split('.').map(str::to_owned).collect::<Vec<_>>();
+        if let Some(rest) = pattern.strip_prefix("+.") {
+            return domain == rest || domain.ends_with(&format!(".{rest}"));
+        }
+        if pattern.starts_with('.') {
+            return domain.ends_with(pattern) && domain != pattern;
+        }
+        let (pattern, domain) = (labels(pattern), labels(domain));
+        let same = |(a, b): (&String, &String)| a == "*" || a == b;
+        pattern.len() == domain.len() && pattern.iter().zip(&domain).all(same)
+    }
+
+    #[test]
+    fn the_tree_says_what_its_patterns_say() {
+        let mut state = 7_u32;
+        let mut random = |below: usize| {
+            state = state.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            (state >> 16) as usize % below
+        };
+        let labels = ["a", "b", "ab", "ba", "c-1", "*"];
+        for _ in 0..300 {
+            let patterns: Vec<String> = (0..1 + random(40))
+                .map(|_| {
+                    let start = ["", "", "", ".", "+."][random(5)];
+                    let rest: Vec<_> = (0..1 + random(4)).map(|_| labels[random(6)]).collect();
+                    format!("{start}{}", rest.join("."))
+                })
+                .collect();
+            let refs: Vec<_> = patterns.iter().map(String::as_str).collect();
+            let set = set(&refs);
+            for _ in 0..200 {
+                let domain: Vec<_> = (0..1 + random(5)).map(|_| labels[random(5)]).collect();
+                let domain = domain.join(".");
+                // `.a.*` and `+.a.*` take the last label for a `*`, which `matches` does not read there.
+                let plain = |p: &&String| !(p.starts_with(['.', '+']) && p.contains('*'));
+                if patterns.iter().all(|p| plain(&p)) {
+                    let want = patterns.iter().any(|p| matches(p, &domain));
+                    assert_eq!(set.contains(&domain), want, "{domain} in {patterns:?}");
+                } else if patterns.iter().filter(plain).any(|p| matches(p, &domain)) {
+                    assert!(set.contains(&domain), "{domain} in {patterns:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_large_set_finds_each_of_its_domains() {
+        let names: Vec<_> = (0..20_000).map(|n| format!("n{n}.example")).collect();
+        let set = set(&names.iter().map(String::as_str).collect::<Vec<_>>());
+        assert!(names.iter().all(|name| set.contains(name)));
+        assert!(!set.contains("n20000.example"));
+        assert!(!set.contains("example"));
+    }
+
+    #[test]
+    fn many_wildcards_do_not_take_long() {
+        let set = set(&[&vec!["*"; 100].join("."), &vec!["a"; 100].join(".")]);
+        assert!(!set.contains(&vec!["a"; 101].join(".")));
+        assert!(set.contains(&vec!["b"; 100].join(".")));
+    }
+
+    #[test]
+    fn a_set_without_patterns_is_empty() {
+        assert!(!set(&[]).contains("example.com"));
+        assert!(!set(&["a.example"]).contains(""));
+    }
+
+    #[test]
+    fn parts_that_make_no_tree_are_refused() {
+        let good = set(&["a.b", "+.c"]);
+        let parts = |shape: Vec<u64>, edges: Vec<u8>| {
+            DomainSet::from_parts(good.leaves.clone(), shape, edges)
+        };
+        let (shape, edges) = (good.shape.words.clone(), good.edges.clone());
+        assert!(parts(shape.clone(), edges.clone()).is_some_and(|set| set.contains("x.c")));
+        assert!(parts(shape.clone(), edges[1..].to_vec()).is_none());
+        assert!(parts(shape.clone(), [edges.as_slice(), b"a"].concat()).is_none());
+        assert!(parts(vec![u64::MAX], edges.clone()).is_none());
+        assert!(parts(vec![0], edges).is_none());
+        assert!(parts(vec![], vec![]).is_none());
+        // A lone root matches nothing, whatever the leaves say.
+        let root = DomainSet::from_parts(vec![1], vec![1], vec![]).expect("a tree");
+        assert!(!root.contains("a"));
+    }
+}

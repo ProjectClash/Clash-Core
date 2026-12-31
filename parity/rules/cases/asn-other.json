@@ -1,0 +1,112 @@
+{
+  "asn": {
+    "type": "Other",
+    "ip-version": 6,
+    "record-size": 24,
+    "records": {
+      "192.0.2.0/24": {
+        "autonomous_system_number": 64496,
+        "autonomous_system_organization": "Example"
+      },
+      "198.51.100.0/25": {
+        "autonomous_system_number": 64497
+      },
+      "2001:db8::/32": {
+        "autonomous_system_number": 64496,
+        "autonomous_system_organization": "Example"
+      },
+      "10.0.0.0/8": {
+        "autonomous_system_organization": "No number"
+      },
+      "203.0.113.128/25": {
+        "autonomous_system_number": "64496"
+      }
+    }
+  },
+  "connections": {
+    "to 192.0.2.1": {
+      "network": "tcp",
+      "dst-ip": "192.0.2.1"
+    },
+    "to 172.16.3.1": {
+      "network": "tcp",
+      "dst-ip": "172.16.3.1"
+    },
+    "to 198.51.100.127": {
+      "network": "tcp",
+      "dst-ip": "198.51.100.127"
+    },
+    "to 198.51.100.128": {
+      "network": "tcp",
+      "dst-ip": "198.51.100.128"
+    },
+    "to 2001:db8::1": {
+      "network": "tcp",
+      "dst-ip": "2001:db8::1"
+    },
+    "to fd00::1": {
+      "network": "tcp",
+      "dst-ip": "fd00::1"
+    },
+    "to 10.1.1.1": {
+      "network": "tcp",
+      "dst-ip": "10.1.1.1"
+    },
+    "to ::ffff:192.0.2.1": {
+      "network": "tcp",
+      "dst-ip": "::ffff:192.0.2.1"
+    },
+    "to ::ffff:203.0.113.1": {
+      "network": "tcp",
+      "dst-ip": "::ffff:203.0.113.1"
+    },
+    "to 203.0.113.1": {
+      "network": "tcp",
+      "dst-ip": "203.0.113.1"
+    },
+    "to 192.168.1.1": {
+      "network": "tcp",
+      "dst-ip": "192.168.1.1"
+    },
+    "from 192.0.2.1": {
+      "network": "tcp",
+      "src-ip": "192.0.2.1",
+      "dst-ip": "203.0.113.1"
+    },
+    "name": {
+      "network": "tcp",
+      "host": "example.com"
+    },
+    "name from 192.0.2.1": {
+      "network": "tcp",
+      "host": "example.com",
+      "src-ip": "192.0.2.1"
+    },
+    "to 203.0.113.200": {
+      "network": "tcp",
+      "dst-ip": "203.0.113.200"
+    },
+    "to 2001:db8:1::1": {
+      "network": "tcp",
+      "dst-ip": "2001:db8:1::1"
+    },
+    "to 100.64.0.1": {
+      "network": "tcp",
+      "dst-ip": "100.64.0.1"
+    },
+    "to 2001:db8:2::1": {
+      "network": "tcp",
+      "dst-ip": "2001:db8:2::1"
+    }
+  },
+  "rules": [
+    "IP-ASN,64496,A",
+    "IP-ASN,64496,A,no-resolve",
+    "IP-ASN,64496,A,src",
+    "SRC-IP-ASN,64496,A",
+    "IP-ASN,0,A",
+    "IP-ASN,0,A,no-resolve",
+    "IP-ASN,0,A,src",
+    "SRC-IP-ASN,0,A"
+  ]
+}

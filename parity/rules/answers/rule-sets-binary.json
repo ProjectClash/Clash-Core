@@ -1,0 +1,441 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "rule-sets": {
+    "address": {
+      "data": "KLUv/QQAXQEANAFNUlMBAQACAAAA///ACSABDbgJCQCgg88BwNCZQ5DJNcjIUmKFAAZXBNSLaGU=",
+      "count": 1
+    },
+    "address-half": {
+      "data": "KLUv/QQAZQEAhAFNUlMBAQACAAAA///ACSABDbgAAAAAAAAHAGDozCHI5BpkZCmxQgCDKwL2JPAP",
+      "error": "EOF",
+      "count": 0
+    },
+    "address-none": {
+      "data": "KLUv/QQA8QAATVJTAQEAAAAAAAAAAQAAAAAAAAAAAQAAAAAAAAAALGFx1g==",
+      "error": "length is invalid",
+      "count": 0
+    },
+    "address-short": {
+      "data": "KLUv/QQAVQEAJAFNUlMBAQACAAAA///ACSABDbgJAKCDzwHA0JlDkMk1yMhSYoUABlcELk0vng==",
+      "error": "unexpected EOF",
+      "count": 0
+    },
+    "address-version": {
+      "data": "KLUv/QQAVQEAJAFNUlMBAQACAAD//8AJIAENuAkJAKCDzwHA0JlDkMmVhXCu2AoJDK4IS9wpNw==",
+      "error": "version is invalid",
+      "count": 0
+    },
+    "behavior": {
+      "data": "KLUv/QQAXQEANAFNUlMBAQACAAAA///ACSABDbgJCQCgg88BwNCZQ5DJNcjIUmKFAAZXBNSLaGU=",
+      "error": "invalid behavior",
+      "count": 0
+    },
+    "behavior-other": {
+      "data": "KLUv/QQA1QEApAJNUlMBAAFAAAEAAbVVVVVVVBhnbXJvb2MuLmVlbGxwcG1tYWF4eGVlLisFADMz0klI8wqWCXCdFsd9fe8=",
+      "error": "invalid behavior",
+      "count": 0
+    },
+    "behavior-unknown": {
+      "data": "KLUv/QQA7QEA1AJNUlMBCQABAAFAAAEAAbVVVVVVVBhnbXJvb2MuLmVlbGxwcG1tYWF4eGVlLisFADMz0klI8wosHTO4IstVBj4=",
+      "error": "invalid behavior",
+      "count": 0
+    },
+    "count": {
+      "data": "KLUv/QQA7QEAtAJNUlMBAE0BQAABAAG1VVVVVVQYZ21yb29jLi5lZWxscHBtbWFheHhlZS4rBgAzM9JJuHKjJgEWcsmcFkmIQeQ=",
+      "count": 77
+    },
+    "count-negative": {
+      "data": "KLUv/QQA7QEA1AJNUlMBAP8AAQFAAAEAAbVVVVVVVBhnbXJvb2MuLmVlbGxwcG1tYWF4eGVlLisFADMz0kngCme4LMhcEQlOfiM=",
+      "count": -1
+    },
+    "domain": {
+      "data": "KLUv/QQA1QEApAJNUlMBAAFAAAEAAbVVVVVVVBhnbXJvb2MuLmVlbGxwcG1tYWF4eGVlLisFADMz0klI8wqWCXCdFsd9fe8=",
+      "count": 1
+    },
+    "empty": {
+      "data": "KLUv/QQACQAATZJxFO0=",
+      "error": "unexpected EOF",
+      "count": 0
+    },
+    "extra": {
+      "data": "KLUv/QQAFQIABANNUlMBAAVsYXRlcgFAAAEAAbVVVVVVVBhnbXJvb2MuLmVlbGxwcG1tYWF4eGVlLisGADMzQopw5YaYpFgIIHNaGXwg5g==",
+      "count": 1
+    },
+    "extra-negative": {
+      "data": "KLUv/QQA9QEAxAJNUlMBAAH/AUAAAQABtVVVVVVUGGdtcm9vYy4uZWVsbHBwbW1hYXh4ZWUuKwYAIKOhCFdu1CQAlzGZ0wIv8h45",
+      "error": "length is invalid",
+      "count": 0
+    },
+    "extra-short": {
+      "data": "KLUv/QQAqQAATVJTAQAAAAAAAAAAAQAAAAAAAAAE2Z8GNQ==",
+      "error": "EOF",
+      "count": 0
+    },
+    "labels-none": {
+      "data": "KLUv/QQALQEAkoEFDdCBAAAAaf8fgwcEdR7/YtuGqqgCmAQAOglpXsEyAa7TAo9OMKY=",
+      "error": "length is invalid",
+      "count": 0
+    },
+    "labels-short": {
+      "data": "KLUv/QQAvQEAdAJNUlMBAAFAAAEAAbVVVVVVVBhnbXJvb2MuLmVlbGxwcG1tYWF4eGUFADMz0klI8wqWCXCdFh5VZWo=",
+      "error": "unexpected EOF",
+      "count": 0
+    },
+    "leaves-negative": {
+      "data": "KLUv/QQArQAAaE1SUwEA//////////sCACwbkDktaznDPQ==",
+      "error": "length is invalid",
+      "count": 0
+    },
+    "leaves-none": {
+      "data": "KLUv/QQAbQAAKE1SUwEAAgAsHpA5LTGEdb4=",
+      "error": "length is invalid",
+      "count": 0
+    },
+    "leaves-short": {
+      "data": "KLUv/QQAvQAAYE1SUwEAAUAAAAAAAAMANAVgmQDXaQGfz1h5",
+      "error": "unexpected EOF",
+      "count": 0
+    },
+    "magic": {
+      "data": "KLUv/QQA3QEAtAJNUlMCAAEBQAABAAG1VVVVVVQYZ21yb29jLi5lZWxscHBtbWFheHhlZS4rBQAzM9JJSPMKFnTJnBZNAaQe",
+      "error": "invalid MrsMagic bytes",
+      "count": 0
+    },
+    "no-file": {
+      "error": "EOF",
+      "count": 0
+    },
+    "no-version": {
+      "data": "KLUv/QQAqQAATVJTAQAAAAAAAAAAAQAAAAAAAAAAg4m04g==",
+      "error": "EOF",
+      "count": 0
+    },
+    "not-compressed": {
+      "data": "TVJTAQAAAAAAAAAAAQAAAAAAAAAAAQAAAAAAAAABAAAAAAFAAAAAAAAAAAAAAQABtVVVVVVUAAAAAAAAABhnbXJvb2MuLmVlbGxwcG1tYWF4eGVlLis=",
+      "error": "invalid input: magic number mismatch",
+      "count": 0
+    },
+    "short-behavior": {
+      "data": "KLUv/QQAIQAATVJTAYBdk7A=",
+      "error": "EOF",
+      "count": 0
+    },
+    "short-count": {
+      "data": "KLUv/QQAQQAATVJTAQAAAACnH+c1",
+      "error": "unexpected EOF",
+      "count": 0
+    },
+    "short-magic": {
+      "data": "KLUv/QQAGQAATVJTBmOIGA==",
+      "error": "unexpected EOF",
+      "count": 0
+    },
+    "short-no-count": {
+      "data": "KLUv/QQAKQAATVJTAQC6JPAg",
+      "error": "EOF",
+      "count": 0
+    },
+    "short-no-extra": {
+      "data": "KLUv/QQAaQAATVJTAQAAAAAAAAAAAcR5xko=",
+      "error": "EOF",
+      "count": 0
+    },
+    "text-as-binary": {
+      "error": "invalid input: magic number mismatch",
+      "count": 0
+    },
+    "trailing": {
+      "data": "KLUv/QQA9QEA5AJNUlMBAAFAAAEAAbVVVVVVVBhnbXJvb2MuLmVlbGxwcG1tYWF4eGVlLit0YWlsBQAzM9JJSPMKlglwnRaM/BEq",
+      "count": 1
+    },
+    "version": {
+      "data": "KLUv/QQA3QEAtAJNUlMBAAIBQAABAAG1VVVVVVQYZ21yb29jLi5lZWxscHBtbWFheHhlZS4rBQAzM9JJIE3OLMWSOS29oNJ/",
+      "error": "version is invalid",
+      "count": 0
+    }
+  },
+  "rules": [
+    {
+      "rule": "RULE-SET,domain,A",
+      "type": "RuleSet",
+      "payload": "domain",
+      "target": "A",
+      "matches": {
+        "example.com": "A",
+        "www.example.org": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,count,A",
+      "type": "RuleSet",
+      "payload": "count",
+      "target": "A",
+      "matches": {
+        "example.com": "A",
+        "www.example.org": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,count-negative,A",
+      "type": "RuleSet",
+      "payload": "count-negative",
+      "target": "A",
+      "matches": {
+        "example.com": "A",
+        "www.example.org": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,extra,A",
+      "type": "RuleSet",
+      "payload": "extra",
+      "target": "A",
+      "matches": {
+        "example.com": "A",
+        "www.example.org": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,extra-negative,A",
+      "type": "RuleSet",
+      "payload": "extra-negative",
+      "target": "A"
+    },
+    {
+      "rule": "RULE-SET,extra-short,A",
+      "type": "RuleSet",
+      "payload": "extra-short",
+      "target": "A"
+    },
+    {
+      "rule": "RULE-SET,magic,A",
+      "type": "RuleSet",
+      "payload": "magic",
+      "target": "A"
+    },
+    {
+      "rule": "RULE-SET,behavior,A",
+      "type": "RuleSet",
+      "payload": "behavior",
+      "target": "A"
+    },
+    {
+      "rule": "RULE-SET,behavior-other,A",
+      "type": "RuleSet",
+      "payload": "behavior-other",
+      "target": "A",
+      "resolves": [
+        "example.com",
+        "example.org",
+        "other.example",
+        "to 192.0.2.10",
+        "to 192.0.2.5",
+        "to 2001:db8::5",
+        "to 2001:db8::a",
+        "www.example.com",
+        "www.example.org"
+      ]
+    },
+    {
+      "rule": "RULE-SET,behavior-unknown,A",
+      "type": "RuleSet",
+      "payload": "behavior-unknown",
+      "target": "A"
+    },
+    {
+      "rule": "RULE-SET,trailing,A",
+      "type": "RuleSet",
+      "payload": "trailing",
+      "target": "A",
+      "matches": {
+        "example.com": "A",
+        "www.example.org": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,empty,A",
+      "type": "RuleSet",
+      "payload": "empty",
+      "target": "A"
+    },
+    {
+      "rule": "RULE-SET,short-magic,A",
+      "type": "RuleSet",
+      "payload": "short-magic",
+      "target": "A"
+    },
+    {
+      "rule": "RULE-SET,short-behavior,A",
+      "type": "RuleSet",
+      "payload": "short-behavior",
+      "target": "A"
+    },
+    {
+      "rule": "RULE-SET,short-count,A",
+      "type": "RuleSet",
+      "payload": "short-count",
+      "target": "A"
+    },
+    {
+      "rule": "RULE-SET,short-no-count,A",
+      "type": "RuleSet",
+      "payload": "short-no-count",
+      "target": "A"
+    },
+    {
+      "rule": "RULE-SET,short-no-extra,A",
+      "type": "RuleSet",
+      "payload": "short-no-extra",
+      "target": "A"
+    },
+    {
+      "rule": "RULE-SET,version,A",
+      "type": "RuleSet",
+      "payload": "version",
+      "target": "A"
+    },
+    {
+      "rule": "RULE-SET,no-version,A",
+      "type": "RuleSet",
+      "payload": "no-version",
+      "target": "A"
+    },
+    {
+      "rule": "RULE-SET,leaves-none,A",
+      "type": "RuleSet",
+      "payload": "leaves-none",
+      "target": "A"
+    },
+    {
+      "rule": "RULE-SET,leaves-negative,A",
+      "type": "RuleSet",
+      "payload": "leaves-negative",
+      "target": "A"
+    },
+    {
+      "rule": "RULE-SET,leaves-short,A",
+      "type": "RuleSet",
+      "payload": "leaves-short",
+      "target": "A"
+    },
+    {
+      "rule": "RULE-SET,labels-short,A",
+      "type": "RuleSet",
+      "payload": "labels-short",
+      "target": "A"
+    },
+    {
+      "rule": "RULE-SET,labels-none,A",
+      "type": "RuleSet",
+      "payload": "labels-none",
+      "target": "A"
+    },
+    {
+      "rule": "RULE-SET,address,A",
+      "type": "RuleSet",
+      "payload": "address",
+      "target": "A",
+      "matches": {
+        "to 192.0.2.5": "A",
+        "to 2001:db8::5": "A"
+      },
+      "resolves": [
+        "example.com",
+        "example.org",
+        "other.example",
+        "to 192.0.2.10",
+        "to 192.0.2.5",
+        "to 2001:db8::5",
+        "to 2001:db8::a",
+        "www.example.com",
+        "www.example.org"
+      ]
+    },
+    {
+      "rule": "RULE-SET,address-version,A",
+      "type": "RuleSet",
+      "payload": "address-version",
+      "target": "A",
+      "resolves": [
+        "example.com",
+        "example.org",
+        "other.example",
+        "to 192.0.2.10",
+        "to 192.0.2.5",
+        "to 2001:db8::5",
+        "to 2001:db8::a",
+        "www.example.com",
+        "www.example.org"
+      ]
+    },
+    {
+      "rule": "RULE-SET,address-none,A",
+      "type": "RuleSet",
+      "payload": "address-none",
+      "target": "A",
+      "resolves": [
+        "example.com",
+        "example.org",
+        "other.example",
+        "to 192.0.2.10",
+        "to 192.0.2.5",
+        "to 2001:db8::5",
+        "to 2001:db8::a",
+        "www.example.com",
+        "www.example.org"
+      ]
+    },
+    {
+      "rule": "RULE-SET,address-short,A",
+      "type": "RuleSet",
+      "payload": "address-short",
+      "target": "A",
+      "resolves": [
+        "example.com",
+        "example.org",
+        "other.example",
+        "to 192.0.2.10",
+        "to 192.0.2.5",
+        "to 2001:db8::5",
+        "to 2001:db8::a",
+        "www.example.com",
+        "www.example.org"
+      ]
+    },
+    {
+      "rule": "RULE-SET,address-half,A",
+      "type": "RuleSet",
+      "payload": "address-half",
+      "target": "A",
+      "resolves": [
+        "example.com",
+        "example.org",
+        "other.example",
+        "to 192.0.2.10",
+        "to 192.0.2.5",
+        "to 2001:db8::5",
+        "to 2001:db8::a",
+        "www.example.com",
+        "www.example.org"
+      ]
+    },
+    {
+      "rule": "RULE-SET,not-compressed,A",
+      "type": "RuleSet",
+      "payload": "not-compressed",
+      "target": "A"
+    },
+    {
+      "rule": "RULE-SET,no-file,A",
+      "type": "RuleSet",
+      "payload": "no-file",
+      "target": "A"
+    },
+    {
+      "rule": "RULE-SET,text-as-binary,A",
+      "type": "RuleSet",
+      "payload": "text-as-binary",
+      "target": "A"
+    }
+  ]
+}

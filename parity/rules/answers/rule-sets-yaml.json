@@ -1,0 +1,427 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "rule-sets": {
+    "bom": {
+      "count": 1
+    },
+    "both": {
+      "count": 2
+    },
+    "both-in-one": {
+      "count": 3
+    },
+    "both-in-one-turned": {
+      "count": 4
+    },
+    "comments": {
+      "count": 4
+    },
+    "continued": {
+      "count": 2
+    },
+    "crlf": {
+      "count": 2
+    },
+    "document": {
+      "count": 2
+    },
+    "head-comment": {
+      "count": 1
+    },
+    "head-deeper": {
+      "count": 0
+    },
+    "head-flow": {
+      "count": 0
+    },
+    "head-flow-open": {
+      "count": 0
+    },
+    "head-indented": {
+      "count": 1
+    },
+    "head-other": {
+      "count": 0
+    },
+    "head-quoted": {
+      "count": 1
+    },
+    "head-spaced": {
+      "count": 1
+    },
+    "head-tagged": {
+      "count": 1
+    },
+    "last-line-open": {
+      "count": 2
+    },
+    "later-head": {
+      "count": 1
+    },
+    "marks": {
+      "count": 7
+    },
+    "merge": {
+      "count": 3
+    },
+    "no-head": {
+      "count": 0
+    },
+    "no-head-no-end": {
+      "error": "file must have a `payload` field",
+      "count": 0
+    },
+    "nodes": {
+      "count": 1
+    },
+    "not-indented": {
+      "count": 2
+    },
+    "one-line": {
+      "error": "file must have a `payload` field",
+      "count": 0
+    },
+    "one-line-end": {
+      "count": 0
+    },
+    "other-key-after": {
+      "count": 3
+    },
+    "quotes": {
+      "count": 5
+    },
+    "rules-key": {
+      "count": 1
+    },
+    "scalars": {
+      "count": 7
+    },
+    "tabs": {
+      "count": 0
+    },
+    "tags": {
+      "count": 5
+    },
+    "two-on-a-line": {
+      "count": 3
+    }
+  },
+  "rules": [
+    {
+      "rule": "RULE-SET,rules-key,A",
+      "type": "RuleSet",
+      "payload": "rules-key",
+      "target": "A",
+      "matches": {
+        "a.example": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,both,A",
+      "type": "RuleSet",
+      "payload": "both",
+      "target": "A",
+      "matches": {
+        "a.example": "A",
+        "b.example": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,later-head,A",
+      "type": "RuleSet",
+      "payload": "later-head",
+      "target": "A",
+      "matches": {
+        "a.example": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,head-comment,A",
+      "type": "RuleSet",
+      "payload": "head-comment",
+      "target": "A",
+      "matches": {
+        "a.example": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,head-quoted,A",
+      "type": "RuleSet",
+      "payload": "head-quoted",
+      "target": "A",
+      "matches": {
+        "a.example": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,head-indented,A",
+      "type": "RuleSet",
+      "payload": "head-indented",
+      "target": "A",
+      "matches": {
+        "a.example": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,head-deeper,A",
+      "type": "RuleSet",
+      "payload": "head-deeper",
+      "target": "A"
+    },
+    {
+      "rule": "RULE-SET,head-spaced,A",
+      "type": "RuleSet",
+      "payload": "head-spaced",
+      "target": "A",
+      "matches": {
+        "a.example": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,head-tagged,A",
+      "type": "RuleSet",
+      "payload": "head-tagged",
+      "target": "A",
+      "matches": {
+        "a.example": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,head-flow,A",
+      "type": "RuleSet",
+      "payload": "head-flow",
+      "target": "A"
+    },
+    {
+      "rule": "RULE-SET,head-flow-open,A",
+      "type": "RuleSet",
+      "payload": "head-flow-open",
+      "target": "A"
+    },
+    {
+      "rule": "RULE-SET,head-other,A",
+      "type": "RuleSet",
+      "payload": "head-other",
+      "target": "A"
+    },
+    {
+      "rule": "RULE-SET,no-head,A",
+      "type": "RuleSet",
+      "payload": "no-head",
+      "target": "A"
+    },
+    {
+      "rule": "RULE-SET,no-head-no-end,A",
+      "type": "RuleSet",
+      "payload": "no-head-no-end",
+      "target": "A"
+    },
+    {
+      "rule": "RULE-SET,one-line,A",
+      "type": "RuleSet",
+      "payload": "one-line",
+      "target": "A"
+    },
+    {
+      "rule": "RULE-SET,one-line-end,A",
+      "type": "RuleSet",
+      "payload": "one-line-end",
+      "target": "A"
+    },
+    {
+      "rule": "RULE-SET,last-line-open,A",
+      "type": "RuleSet",
+      "payload": "last-line-open",
+      "target": "A",
+      "matches": {
+        "a.example": "A",
+        "b.example": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,document,A",
+      "type": "RuleSet",
+      "payload": "document",
+      "target": "A",
+      "matches": {
+        "a.example": "A",
+        "b.example": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,not-indented,A",
+      "type": "RuleSet",
+      "payload": "not-indented",
+      "target": "A",
+      "matches": {
+        "a.example": "A",
+        "b.example": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,tabs,A",
+      "type": "RuleSet",
+      "payload": "tabs",
+      "target": "A"
+    },
+    {
+      "rule": "RULE-SET,crlf,A",
+      "type": "RuleSet",
+      "payload": "crlf",
+      "target": "A",
+      "matches": {
+        "a.example": "A",
+        "b.example": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,quotes,A",
+      "type": "RuleSet",
+      "payload": "quotes",
+      "target": "A",
+      "matches": {
+        "a.example": "A",
+        "b.example": "A",
+        "c.example": "A",
+        "d'.example": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,comments,A",
+      "type": "RuleSet",
+      "payload": "comments",
+      "target": "A",
+      "matches": {
+        "b.example": "A",
+        "c.example# no note": "A",
+        "d.example": "A",
+        "e.example": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,scalars,A",
+      "type": "RuleSet",
+      "payload": "scalars",
+      "target": "A",
+      "matches": {
+        "0x1f": "A",
+        "1.5": "A",
+        "12": "A",
+        "2020-01-01": "A",
+        "true": "A",
+        "yes": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,tags,A",
+      "type": "RuleSet",
+      "payload": "tags",
+      "target": "A",
+      "matches": {
+        "12": "A",
+        "a.example": "A",
+        "b.example": "A",
+        "c.example": "A",
+        "d.example": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,nodes,A",
+      "type": "RuleSet",
+      "payload": "nodes",
+      "target": "A",
+      "matches": {
+        "b.example": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,marks,A",
+      "type": "RuleSet",
+      "payload": "marks",
+      "target": "A",
+      "matches": {
+        "+.a.example": "A",
+        "-j.example": "A",
+        ":l.example": "A",
+        "?k.example": "A",
+        "a.example": "A",
+        "x.a.example": "A",
+        "x.d.example": "A",
+        "x.p.example": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,continued,A",
+      "type": "RuleSet",
+      "payload": "continued",
+      "target": "A",
+      "matches": {
+        "a.example": "A",
+        "c.example": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,other-key-after,A",
+      "type": "RuleSet",
+      "payload": "other-key-after",
+      "target": "A",
+      "matches": {
+        "a.example": "A",
+        "b.example": "A",
+        "c.example": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,two-on-a-line,A",
+      "type": "RuleSet",
+      "payload": "two-on-a-line",
+      "target": "A",
+      "matches": {
+        "a.example": "A",
+        "b.example, c.example": "A",
+        "d.example e.example": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,merge,A",
+      "type": "RuleSet",
+      "payload": "merge",
+      "target": "A",
+      "matches": {
+        "<<": "A",
+        "=": "A",
+        "a.example": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,both-in-one,A",
+      "type": "RuleSet",
+      "payload": "both-in-one",
+      "target": "A",
+      "matches": {
+        "a.example": "A",
+        "b.example": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,both-in-one-turned,A",
+      "type": "RuleSet",
+      "payload": "both-in-one-turned",
+      "target": "A",
+      "matches": {
+        "a.example": "A",
+        "b.example": "A",
+        "c.example": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,bom,A",
+      "type": "RuleSet",
+      "payload": "bom",
+      "target": "A",
+      "matches": {
+        "a.example": "A"
+      }
+    }
+  ]
+}

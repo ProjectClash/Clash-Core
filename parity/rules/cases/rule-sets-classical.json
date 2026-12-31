@@ -1,0 +1,155 @@
+{
+  "connections": {
+    "example.com": {
+      "network": "tcp",
+      "host": "example.com"
+    },
+    "suffix": {
+      "network": "tcp",
+      "host": "a.suffix.example"
+    },
+    "keyword": {
+      "network": "tcp",
+      "host": "xkeywordx.example"
+    },
+    "to 192.0.2.1": {
+      "network": "tcp",
+      "dst-ip": "192.0.2.1"
+    },
+    "to 198.51.100.1": {
+      "network": "tcp",
+      "dst-ip": "198.51.100.1"
+    },
+    "from 203.0.113.1": {
+      "network": "tcp",
+      "src-ip": "203.0.113.1",
+      "dst-ip": "100.64.0.1"
+    },
+    "to 203.0.113.1 from 192.0.2.1": {
+      "network": "tcp",
+      "src-ip": "192.0.2.1",
+      "dst-ip": "203.0.113.1",
+      "src-port": 8080,
+      "dst-port": 1500
+    },
+    "port 8080": {
+      "network": "tcp",
+      "host": "other.example",
+      "dst-port": 8080
+    },
+    "from port 1500": {
+      "network": "tcp",
+      "host": "other.example",
+      "src-port": 1500
+    },
+    "curl": {
+      "network": "tcp",
+      "host": "other.example",
+      "process": "curl"
+    },
+    "quic": {
+      "network": "udp",
+      "host": "other.example",
+      "dst-port": 443
+    },
+    "ad12": {
+      "network": "tcp",
+      "host": "ad12.example"
+    },
+    "lower": {
+      "network": "tcp",
+      "host": "lower.example"
+    },
+    "extra": {
+      "network": "tcp",
+      "host": "extra.example"
+    },
+    "nothing": {
+      "network": "tcp"
+    }
+  },
+  "rule-sets": {
+    "text": {
+      "behavior": "classical",
+      "format": "text",
+      "text": "DOMAIN,example.com\nDOMAIN-SUFFIX,suffix.example\nDOMAIN-KEYWORD,keyword\nIP-CIDR,192.0.2.0/24\nIP-CIDR,198.51.100.0/24,no-resolve\nSRC-IP-CIDR,203.0.113.0/24\nDST-PORT,8080\nSRC-PORT,1000-2000\nPROCESS-NAME,curl\nAND,((NETWORK,UDP),(DST-PORT,443))\nDOMAIN-REGEX,^ad\\d{1,2}\\.example$\nMATCH\nMATCH,A\nRULE-SET,text\nSUB-RULE,(NETWORK,tcp),x\nNOPE,x\nDOMAIN\ndomain,lower.example\nIP-CIDR,x\nAND,((MATCH))\nDOMAIN,extra.example,A,B\n , \n"
+    },
+    "yaml": {
+      "behavior": "classical",
+      "format": "yaml",
+      "text": "payload:\n  - 'DOMAIN,example.com'\n  - 'DOMAIN-SUFFIX,suffix.example'\n  - 'DOMAIN-KEYWORD,keyword'\n  - 'IP-CIDR,192.0.2.0/24'\n  - 'IP-CIDR,198.51.100.0/24,no-resolve'\n  - 'SRC-IP-CIDR,203.0.113.0/24'\n  - 'DST-PORT,8080'\n  - 'SRC-PORT,1000-2000'\n  - 'PROCESS-NAME,curl'\n  - 'AND,((NETWORK,UDP),(DST-PORT,443))'\n  - 'DOMAIN-REGEX,^ad\\d{1,2}\\.example$'\n  - 'MATCH'\n  - 'MATCH,A'\n  - 'RULE-SET,text'\n  - 'SUB-RULE,(NETWORK,tcp),x'\n  - 'NOPE,x'\n  - 'DOMAIN'\n  - 'domain,lower.example'\n  - 'IP-CIDR,x'\n  - 'AND,((MATCH))'\n  - 'DOMAIN,extra.example,A,B'\n  - ' , '\n"
+    },
+    "plain-yaml": {
+      "behavior": "classical",
+      "format": "yaml",
+      "text": "payload:\n  - DOMAIN,example.com\n  - DOMAIN-SUFFIX,suffix.example\n  - DOMAIN-KEYWORD,keyword\n  - IP-CIDR,192.0.2.0/24\n  - IP-CIDR,198.51.100.0/24,no-resolve\n  - SRC-IP-CIDR,203.0.113.0/24\n  - DST-PORT,8080\n  - SRC-PORT,1000-2000\n  - PROCESS-NAME,curl\n  - AND,((NETWORK,UDP),(DST-PORT,443))\n  - DOMAIN-REGEX,^ad\\d{1,2}\\.example$\n"
+    },
+    "ports": {
+      "behavior": "classical",
+      "format": "text",
+      "text": "DST-PORT,8080\n"
+    },
+    "addresses": {
+      "behavior": "classical",
+      "format": "text",
+      "text": "IP-CIDR,192.0.2.0/24\nIP-CIDR,203.0.113.0/24\n"
+    },
+    "addresses-src": {
+      "behavior": "classical",
+      "format": "text",
+      "text": "IP-CIDR,192.0.2.0/24,src\nSRC-PORT,1500\n"
+    },
+    "asks-last": {
+      "behavior": "classical",
+      "format": "text",
+      "text": "DOMAIN,example.com\nIP-CIDR,192.0.2.0/24\nPROCESS-NAME,curl\n"
+    },
+    "nests": {
+      "behavior": "classical",
+      "format": "text",
+      "text": "AND,((RULE-SET,ports),(NETWORK,tcp))\nNOT,((RULE-SET,missing))\n"
+    },
+    "binary": {
+      "behavior": "classical",
+      "format": "mrs",
+      "text": "x"
+    },
+    "nothing": {
+      "behavior": "classical",
+      "format": "text",
+      "text": ""
+    }
+  },
+  "rules": [
+    "RULE-SET,text,A",
+    "RULE-SET,text,A,src",
+    "RULE-SET,text,A,no-resolve",
+    "RULE-SET,yaml,A",
+    "RULE-SET,yaml,A,src",
+    "RULE-SET,yaml,A,no-resolve",
+    "RULE-SET,plain-yaml,A",
+    "RULE-SET,plain-yaml,A,src",
+    "RULE-SET,plain-yaml,A,no-resolve",
+    "RULE-SET,ports,A",
+    "RULE-SET,ports,A,src",
+    "RULE-SET,ports,A,no-resolve",
+    "RULE-SET,addresses,A",
+    "RULE-SET,addresses,A,src",
+    "RULE-SET,addresses,A,no-resolve",
+    "RULE-SET,addresses-src,A",
+    "RULE-SET,addresses-src,A,src",
+    "RULE-SET,addresses-src,A,no-resolve",
+    "RULE-SET,asks-last,A",
+    "RULE-SET,asks-last,A,src",
+    "RULE-SET,asks-last,A,no-resolve",
+    "RULE-SET,nests,A",
+    "RULE-SET,nests,A,src",
+    "RULE-SET,nests,A,no-resolve",
+    "RULE-SET,binary,A",
+    "RULE-SET,binary,A,src",
+    "RULE-SET,binary,A,no-resolve",
+    "RULE-SET,nothing,A",
+    "RULE-SET,nothing,A,src",
+    "RULE-SET,nothing,A,no-resolve"
+  ]
+}

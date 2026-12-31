@@ -1,0 +1,666 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "rule-sets": {
+    "addresses": {
+      "count": 2
+    },
+    "addresses-src": {
+      "count": 2
+    },
+    "asks-last": {
+      "count": 3
+    },
+    "binary": {
+      "error": "invalid format",
+      "count": 0
+    },
+    "nests": {
+      "count": 2
+    },
+    "nothing": {
+      "count": 0
+    },
+    "plain-yaml": {
+      "count": 11
+    },
+    "ports": {
+      "count": 1
+    },
+    "text": {
+      "count": 13,
+      "warnings": [
+        "parse classical rule [MATCH] error: unsupported rule type on classical rule-set: MATCH",
+        "parse classical rule [MATCH,A] error: unsupported rule type on classical rule-set: MATCH",
+        "parse classical rule [RULE-SET,text] error: unsupported rule type on classical rule-set: RULE-SET",
+        "parse classical rule [SUB-RULE,(NETWORK,tcp),x] error: unsupported rule type on classical rule-set: SUB-RULE",
+        "parse classical rule [NOPE,x] error: unsupported rule type: NOPE",
+        "parse classical rule [DOMAIN] error: missing subsequent parameters: DOMAIN",
+        "parse classical rule [IP-CIDR,x] error: payloadRule error",
+        "parse classical rule [AND,((MATCH))] error: unsupported rule type [MATCH] on logic rule",
+        "parse classical rule [,] error: missing subsequent parameters: "
+      ]
+    },
+    "yaml": {
+      "count": 13,
+      "warnings": [
+        "parse classical rule [MATCH] error: unsupported rule type on classical rule-set: MATCH",
+        "parse classical rule [MATCH,A] error: unsupported rule type on classical rule-set: MATCH",
+        "parse classical rule [RULE-SET,text] error: unsupported rule type on classical rule-set: RULE-SET",
+        "parse classical rule [SUB-RULE,(NETWORK,tcp),x] error: unsupported rule type on classical rule-set: SUB-RULE",
+        "parse classical rule [NOPE,x] error: unsupported rule type: NOPE",
+        "parse classical rule [DOMAIN] error: missing subsequent parameters: DOMAIN",
+        "parse classical rule [IP-CIDR,x] error: payloadRule error",
+        "parse classical rule [AND,((MATCH))] error: unsupported rule type [MATCH] on logic rule",
+        "parse classical rule [ , ] error: missing subsequent parameters: "
+      ]
+    }
+  },
+  "rules": [
+    {
+      "rule": "RULE-SET,text,A",
+      "type": "RuleSet",
+      "payload": "text",
+      "target": "A",
+      "matches": {
+        "ad12": "A",
+        "curl": "A",
+        "example.com": "A",
+        "extra": "A",
+        "from 203.0.113.1": "A",
+        "from port 1500": "A",
+        "keyword": "A",
+        "lower": "A",
+        "port 8080": "A",
+        "quic": "A",
+        "suffix": "A",
+        "to 192.0.2.1": "A",
+        "to 198.51.100.1": "A"
+      },
+      "resolves": [
+        "ad12",
+        "curl",
+        "extra",
+        "from 203.0.113.1",
+        "from port 1500",
+        "lower",
+        "nothing",
+        "port 8080",
+        "quic",
+        "to 192.0.2.1",
+        "to 198.51.100.1",
+        "to 203.0.113.1 from 192.0.2.1"
+      ],
+      "finds-process": [
+        "ad12",
+        "curl",
+        "extra",
+        "lower",
+        "nothing",
+        "quic",
+        "to 203.0.113.1 from 192.0.2.1"
+      ]
+    },
+    {
+      "rule": "RULE-SET,text,A,src",
+      "type": "RuleSet",
+      "payload": "text",
+      "target": "A",
+      "matches": {
+        "ad12": "A",
+        "curl": "A",
+        "example.com": "A",
+        "extra": "A",
+        "keyword": "A",
+        "lower": "A",
+        "suffix": "A",
+        "to 203.0.113.1 from 192.0.2.1": "A"
+      },
+      "finds-process": [
+        "ad12",
+        "curl",
+        "extra",
+        "from 203.0.113.1",
+        "from port 1500",
+        "lower",
+        "nothing",
+        "port 8080",
+        "quic",
+        "to 192.0.2.1",
+        "to 198.51.100.1"
+      ]
+    },
+    {
+      "rule": "RULE-SET,text,A,no-resolve",
+      "type": "RuleSet",
+      "payload": "text",
+      "target": "A",
+      "matches": {
+        "ad12": "A",
+        "curl": "A",
+        "example.com": "A",
+        "extra": "A",
+        "from 203.0.113.1": "A",
+        "from port 1500": "A",
+        "keyword": "A",
+        "lower": "A",
+        "port 8080": "A",
+        "quic": "A",
+        "suffix": "A",
+        "to 192.0.2.1": "A",
+        "to 198.51.100.1": "A"
+      },
+      "finds-process": [
+        "ad12",
+        "curl",
+        "extra",
+        "lower",
+        "nothing",
+        "quic",
+        "to 203.0.113.1 from 192.0.2.1"
+      ]
+    },
+    {
+      "rule": "RULE-SET,yaml,A",
+      "type": "RuleSet",
+      "payload": "yaml",
+      "target": "A",
+      "matches": {
+        "ad12": "A",
+        "curl": "A",
+        "example.com": "A",
+        "extra": "A",
+        "from 203.0.113.1": "A",
+        "from port 1500": "A",
+        "keyword": "A",
+        "lower": "A",
+        "port 8080": "A",
+        "quic": "A",
+        "suffix": "A",
+        "to 192.0.2.1": "A",
+        "to 198.51.100.1": "A"
+      },
+      "resolves": [
+        "ad12",
+        "curl",
+        "extra",
+        "from 203.0.113.1",
+        "from port 1500",
+        "lower",
+        "nothing",
+        "port 8080",
+        "quic",
+        "to 192.0.2.1",
+        "to 198.51.100.1",
+        "to 203.0.113.1 from 192.0.2.1"
+      ],
+      "finds-process": [
+        "ad12",
+        "curl",
+        "extra",
+        "lower",
+        "nothing",
+        "quic",
+        "to 203.0.113.1 from 192.0.2.1"
+      ]
+    },
+    {
+      "rule": "RULE-SET,yaml,A,src",
+      "type": "RuleSet",
+      "payload": "yaml",
+      "target": "A",
+      "matches": {
+        "ad12": "A",
+        "curl": "A",
+        "example.com": "A",
+        "extra": "A",
+        "keyword": "A",
+        "lower": "A",
+        "suffix": "A",
+        "to 203.0.113.1 from 192.0.2.1": "A"
+      },
+      "finds-process": [
+        "ad12",
+        "curl",
+        "extra",
+        "from 203.0.113.1",
+        "from port 1500",
+        "lower",
+        "nothing",
+        "port 8080",
+        "quic",
+        "to 192.0.2.1",
+        "to 198.51.100.1"
+      ]
+    },
+    {
+      "rule": "RULE-SET,yaml,A,no-resolve",
+      "type": "RuleSet",
+      "payload": "yaml",
+      "target": "A",
+      "matches": {
+        "ad12": "A",
+        "curl": "A",
+        "example.com": "A",
+        "extra": "A",
+        "from 203.0.113.1": "A",
+        "from port 1500": "A",
+        "keyword": "A",
+        "lower": "A",
+        "port 8080": "A",
+        "quic": "A",
+        "suffix": "A",
+        "to 192.0.2.1": "A",
+        "to 198.51.100.1": "A"
+      },
+      "finds-process": [
+        "ad12",
+        "curl",
+        "extra",
+        "lower",
+        "nothing",
+        "quic",
+        "to 203.0.113.1 from 192.0.2.1"
+      ]
+    },
+    {
+      "rule": "RULE-SET,plain-yaml,A",
+      "type": "RuleSet",
+      "payload": "plain-yaml",
+      "target": "A",
+      "matches": {
+        "ad12": "A",
+        "curl": "A",
+        "example.com": "A",
+        "from 203.0.113.1": "A",
+        "from port 1500": "A",
+        "keyword": "A",
+        "port 8080": "A",
+        "quic": "A",
+        "suffix": "A",
+        "to 192.0.2.1": "A",
+        "to 198.51.100.1": "A"
+      },
+      "resolves": [
+        "ad12",
+        "curl",
+        "extra",
+        "from 203.0.113.1",
+        "from port 1500",
+        "lower",
+        "nothing",
+        "port 8080",
+        "quic",
+        "to 192.0.2.1",
+        "to 198.51.100.1",
+        "to 203.0.113.1 from 192.0.2.1"
+      ],
+      "finds-process": [
+        "ad12",
+        "curl",
+        "extra",
+        "lower",
+        "nothing",
+        "quic",
+        "to 203.0.113.1 from 192.0.2.1"
+      ]
+    },
+    {
+      "rule": "RULE-SET,plain-yaml,A,src",
+      "type": "RuleSet",
+      "payload": "plain-yaml",
+      "target": "A",
+      "matches": {
+        "ad12": "A",
+        "curl": "A",
+        "example.com": "A",
+        "keyword": "A",
+        "suffix": "A",
+        "to 203.0.113.1 from 192.0.2.1": "A"
+      },
+      "finds-process": [
+        "ad12",
+        "curl",
+        "extra",
+        "from 203.0.113.1",
+        "from port 1500",
+        "lower",
+        "nothing",
+        "port 8080",
+        "quic",
+        "to 192.0.2.1",
+        "to 198.51.100.1"
+      ]
+    },
+    {
+      "rule": "RULE-SET,plain-yaml,A,no-resolve",
+      "type": "RuleSet",
+      "payload": "plain-yaml",
+      "target": "A",
+      "matches": {
+        "ad12": "A",
+        "curl": "A",
+        "example.com": "A",
+        "from 203.0.113.1": "A",
+        "from port 1500": "A",
+        "keyword": "A",
+        "port 8080": "A",
+        "quic": "A",
+        "suffix": "A",
+        "to 192.0.2.1": "A",
+        "to 198.51.100.1": "A"
+      },
+      "finds-process": [
+        "ad12",
+        "curl",
+        "extra",
+        "lower",
+        "nothing",
+        "quic",
+        "to 203.0.113.1 from 192.0.2.1"
+      ]
+    },
+    {
+      "rule": "RULE-SET,ports,A",
+      "type": "RuleSet",
+      "payload": "ports",
+      "target": "A",
+      "matches": {
+        "port 8080": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,ports,A,src",
+      "type": "RuleSet",
+      "payload": "ports",
+      "target": "A",
+      "matches": {
+        "to 203.0.113.1 from 192.0.2.1": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,ports,A,no-resolve",
+      "type": "RuleSet",
+      "payload": "ports",
+      "target": "A",
+      "matches": {
+        "port 8080": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,addresses,A",
+      "type": "RuleSet",
+      "payload": "addresses",
+      "target": "A",
+      "matches": {
+        "to 192.0.2.1": "A",
+        "to 203.0.113.1 from 192.0.2.1": "A"
+      },
+      "resolves": [
+        "ad12",
+        "curl",
+        "example.com",
+        "extra",
+        "from 203.0.113.1",
+        "from port 1500",
+        "keyword",
+        "lower",
+        "nothing",
+        "port 8080",
+        "quic",
+        "suffix",
+        "to 192.0.2.1",
+        "to 198.51.100.1",
+        "to 203.0.113.1 from 192.0.2.1"
+      ]
+    },
+    {
+      "rule": "RULE-SET,addresses,A,src",
+      "type": "RuleSet",
+      "payload": "addresses",
+      "target": "A",
+      "matches": {
+        "from 203.0.113.1": "A",
+        "to 203.0.113.1 from 192.0.2.1": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,addresses,A,no-resolve",
+      "type": "RuleSet",
+      "payload": "addresses",
+      "target": "A",
+      "matches": {
+        "to 192.0.2.1": "A",
+        "to 203.0.113.1 from 192.0.2.1": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,addresses-src,A",
+      "type": "RuleSet",
+      "payload": "addresses-src",
+      "target": "A",
+      "matches": {
+        "from port 1500": "A",
+        "to 203.0.113.1 from 192.0.2.1": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,addresses-src,A,src",
+      "type": "RuleSet",
+      "payload": "addresses-src",
+      "target": "A",
+      "matches": {
+        "to 192.0.2.1": "A",
+        "to 203.0.113.1 from 192.0.2.1": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,addresses-src,A,no-resolve",
+      "type": "RuleSet",
+      "payload": "addresses-src",
+      "target": "A",
+      "matches": {
+        "from port 1500": "A",
+        "to 203.0.113.1 from 192.0.2.1": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,asks-last,A",
+      "type": "RuleSet",
+      "payload": "asks-last",
+      "target": "A",
+      "matches": {
+        "curl": "A",
+        "example.com": "A",
+        "to 192.0.2.1": "A"
+      },
+      "resolves": [
+        "ad12",
+        "curl",
+        "extra",
+        "from 203.0.113.1",
+        "from port 1500",
+        "keyword",
+        "lower",
+        "nothing",
+        "port 8080",
+        "quic",
+        "suffix",
+        "to 192.0.2.1",
+        "to 198.51.100.1",
+        "to 203.0.113.1 from 192.0.2.1"
+      ],
+      "finds-process": [
+        "ad12",
+        "curl",
+        "extra",
+        "from 203.0.113.1",
+        "from port 1500",
+        "keyword",
+        "lower",
+        "nothing",
+        "port 8080",
+        "quic",
+        "suffix",
+        "to 198.51.100.1",
+        "to 203.0.113.1 from 192.0.2.1"
+      ]
+    },
+    {
+      "rule": "RULE-SET,asks-last,A,src",
+      "type": "RuleSet",
+      "payload": "asks-last",
+      "target": "A",
+      "matches": {
+        "curl": "A",
+        "example.com": "A",
+        "to 203.0.113.1 from 192.0.2.1": "A"
+      },
+      "finds-process": [
+        "ad12",
+        "curl",
+        "extra",
+        "from 203.0.113.1",
+        "from port 1500",
+        "keyword",
+        "lower",
+        "nothing",
+        "port 8080",
+        "quic",
+        "suffix",
+        "to 192.0.2.1",
+        "to 198.51.100.1"
+      ]
+    },
+    {
+      "rule": "RULE-SET,asks-last,A,no-resolve",
+      "type": "RuleSet",
+      "payload": "asks-last",
+      "target": "A",
+      "matches": {
+        "curl": "A",
+        "example.com": "A",
+        "to 192.0.2.1": "A"
+      },
+      "finds-process": [
+        "ad12",
+        "curl",
+        "extra",
+        "from 203.0.113.1",
+        "from port 1500",
+        "keyword",
+        "lower",
+        "nothing",
+        "port 8080",
+        "quic",
+        "suffix",
+        "to 198.51.100.1",
+        "to 203.0.113.1 from 192.0.2.1"
+      ]
+    },
+    {
+      "rule": "RULE-SET,nests,A",
+      "type": "RuleSet",
+      "payload": "nests",
+      "target": "A",
+      "matches": {
+        "ad12": "A",
+        "curl": "A",
+        "example.com": "A",
+        "extra": "A",
+        "from 203.0.113.1": "A",
+        "from port 1500": "A",
+        "keyword": "A",
+        "lower": "A",
+        "nothing": "A",
+        "port 8080": "A",
+        "quic": "A",
+        "suffix": "A",
+        "to 192.0.2.1": "A",
+        "to 198.51.100.1": "A",
+        "to 203.0.113.1 from 192.0.2.1": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,nests,A,src",
+      "type": "RuleSet",
+      "payload": "nests",
+      "target": "A",
+      "matches": {
+        "ad12": "A",
+        "curl": "A",
+        "example.com": "A",
+        "extra": "A",
+        "from 203.0.113.1": "A",
+        "from port 1500": "A",
+        "keyword": "A",
+        "lower": "A",
+        "nothing": "A",
+        "port 8080": "A",
+        "quic": "A",
+        "suffix": "A",
+        "to 192.0.2.1": "A",
+        "to 198.51.100.1": "A",
+        "to 203.0.113.1 from 192.0.2.1": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,nests,A,no-resolve",
+      "type": "RuleSet",
+      "payload": "nests",
+      "target": "A",
+      "matches": {
+        "ad12": "A",
+        "curl": "A",
+        "example.com": "A",
+        "extra": "A",
+        "from 203.0.113.1": "A",
+        "from port 1500": "A",
+        "keyword": "A",
+        "lower": "A",
+        "nothing": "A",
+        "port 8080": "A",
+        "quic": "A",
+        "suffix": "A",
+        "to 192.0.2.1": "A",
+        "to 198.51.100.1": "A",
+        "to 203.0.113.1 from 192.0.2.1": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,binary,A",
+      "type": "RuleSet",
+      "payload": "binary",
+      "target": "A"
+    },
+    {
+      "rule": "RULE-SET,binary,A,src",
+      "type": "RuleSet",
+      "payload": "binary",
+      "target": "A"
+    },
+    {
+      "rule": "RULE-SET,binary,A,no-resolve",
+      "type": "RuleSet",
+      "payload": "binary",
+      "target": "A"
+    },
+    {
+      "rule": "RULE-SET,nothing,A",
+      "type": "RuleSet",
+      "payload": "nothing",
+      "target": "A"
+    },
+    {
+      "rule": "RULE-SET,nothing,A,src",
+      "type": "RuleSet",
+      "payload": "nothing",
+      "target": "A"
+    },
+    {
+      "rule": "RULE-SET,nothing,A,no-resolve",
+      "type": "RuleSet",
+      "payload": "nothing",
+      "target": "A"
+    }
+  ]
+}

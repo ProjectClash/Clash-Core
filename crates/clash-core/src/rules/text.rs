@@ -41,6 +41,36 @@ fn fold(c: char) -> char {
     }
 }
 
+/// Quotes as Go's `%q`.
+pub fn quote(text: &str) -> String {
+    let mut out = String::from('"');
+    for c in text.chars() {
+        match c {
+            '"' | '\\' => out.extend(['\\', c]),
+            '\x07' => out.push_str("\\a"),
+            '\x08' => out.push_str("\\b"),
+            '\x0c' => out.push_str("\\f"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            '\x0b' => out.push_str("\\v"),
+            _ if c.is_ascii_control() => out.push_str(&format!("\\x{:02x}", u32::from(c))),
+            // Those Rust would not show either, except the marks that only join the letter before them.
+            _ if c.escape_debug().len() > 1 && !c.is_alphanumeric() => {
+                let code = u32::from(c);
+                out.push_str(&if code < 0x1_0000 {
+                    format!("\\u{code:04x}")
+                } else {
+                    format!("\\U{code:08x}")
+                });
+            }
+            _ => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
 /// Matches `*` for any run and `?` for one. As in mihomo, `?` is one byte: a letter outside ASCII takes several.
 pub fn wildcard(pattern: &str, text: &str) -> bool {
     let (pattern, text) = (pattern.as_bytes(), text.as_bytes());
@@ -81,6 +111,12 @@ mod tests {
         assert!(!equal_fold("ı", "i"));
         assert!(!equal_fold("İ", "i"));
         assert!(!equal_fold("a", "ab"));
+    }
+
+    #[test]
+    fn quotes_as_go_does() {
+        assert_eq!(quote("a\t\"b\\ 例"), r#""a\t\"b\\ 例""#);
+        assert_eq!(quote("\u{1}\u{a0}\u{feff}"), r#""\x01\u00a0\ufeff""#);
     }
 
     #[test]

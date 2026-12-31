@@ -4,8 +4,12 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::net::IpAddr;
 use std::path::Path;
+use std::sync::Arc;
 
-use clash_core::rules::{Connection, Inbound, Looked, Need, Network, Rule, SubRules};
+use clash_core::geo::{Data, Geo};
+use clash_core::rules::{
+    Behavior, Connection, Format, Inbound, Lists, Looked, Need, Network, Rule, RuleSet,
+};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
@@ -16,11 +20,13 @@ const DIFFERENT: &[&str] = &[
 ];
 
 #[derive(Deserialize)]
-#[serde(rename_all = "kebab-case", deny_unknown_fields)]
+#[serde(rename_all = "kebab-case")]
 struct Cases {
     connections: BTreeMap<String, Input>,
     #[serde(default)]
     sub_rules: BTreeMap<String, Vec<String>>,
+    #[serde(default)]
+    rule_sets: BTreeMap<String, RuleSetFile>,
     rules: Vec<String>,
 }
 
@@ -46,8 +52,32 @@ struct Input {
 }
 
 #[derive(Deserialize)]
+struct RuleSetFile {
+    behavior: String,
+    #[serde(default)]
+    format: String,
+    #[serde(default)]
+    text: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "kebab-case")]
 struct Answers {
+    /// The data files, made by the oracle, in base64.
+    #[serde(default)]
+    files: BTreeMap<String, String>,
+    #[serde(default)]
+    rule_sets: BTreeMap<String, RuleSetAnswer>,
     rules: Vec<Answer>,
+}
+
+#[derive(Debug, Default, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields, default)]
+struct RuleSetAnswer {
+    data: String,
+    error: String,
+    count: i64,
+    warnings: Vec<String>,
 }
 
 #[derive(Debug, Default, Deserialize, PartialEq)]
@@ -101,8 +131,74 @@ fn connection(input: &Input) -> Connection {
     }
 }
 
-fn answer(line: &str, connections: &BTreeMap<String, Connection>, sub_rules: &SubRules) -> Answer {
-    let rule = match Rule::parse(line) {
+fn bytes(base64: &str) -> Vec<u8> {
+    let digits = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let (mut bytes, mut value, mut bits) = (Vec::new(), 0_u32, 0);
+    for byte in base64.trim_end_matches('=').bytes() {
+        let digit = digits.iter().position(|&digit| digit == byte);
+        value = value << 6 | u32::try_from(digit.expect("base64")).expect("a digit");
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            bytes.push((value >> bits & 0xff) as u8);
+        }
+    }
+    bytes
+}
+
+fn geo(files: &BTreeMap<String, String>) -> Geo {
+    let mut geo = Geo::default();
+    for (name, base64) in files {
+        let file: Data = Arc::new(bytes(base64));
+        geo = match name.as_str() {
+            "GeoSite.dat" => geo.with_sites(file),
+            "GeoIP.dat" => geo.with_address_lists(file),
+            "geoip.metadb" => geo.with_countries(file).expect(name),
+            "ASN.mmdb" => geo.with_asn(file).expect(name),
+            _ => panic!("{name}"),
+        };
+    }
+    geo
+}
+
+/// Reads a rule set from its text, or from the bytes the oracle made of it.
+fn rule_set(file: &RuleSetFile, data: &str, geo: &Geo) -> (RuleSetAnswer, Option<RuleSet>) {
+    let mut warnings = Vec::new();
+    let data = if data.is_empty() {
+        file.text.clone().into_bytes()
+    } else {
+        bytes(data)
+    };
+    let set = Behavior::from_name(&file.behavior).and_then(|behavior| {
+        let format = Format::from_name(&file.format)?;
+        RuleSet::read(&data, behavior, format, geo, &mut |why| warnings.push(why))
+    });
+    let mut answer = RuleSetAnswer {
+        warnings,
+        ..RuleSetAnswer::default()
+    };
+    match set {
+        Ok(set) => {
+            answer.count = set.count();
+            (answer, Some(set))
+        }
+        Err(why) => {
+            answer.error = why.to_string();
+            // Without a behavior or a format there is no provider, and the profile is refused.
+            let behavior = Behavior::from_name(&file.behavior).ok();
+            let set = behavior.filter(|_| Format::from_name(&file.format).is_ok());
+            (answer, set.map(RuleSet::empty))
+        }
+    }
+}
+
+fn answer(
+    line: &str,
+    connections: &BTreeMap<String, Connection>,
+    lists: &Lists,
+    geo: &Geo,
+) -> Answer {
+    let rule = match Rule::parse(line, geo) {
         Ok(rule) => rule,
         Err(why) => {
             return Answer {
@@ -122,7 +218,7 @@ fn answer(line: &str, connections: &BTreeMap<String, Connection>, sub_rules: &Su
     for (name, connection) in connections {
         let mut looked = Looked::default();
         let target = loop {
-            match rule.apply(connection, looked, sub_rules) {
+            match rule.apply(connection, looked, lists) {
                 Ok(target) => break target,
                 Err(Need::Address) => {
                     assert!(!looked.address, "{line} asks for the address again");
@@ -156,19 +252,30 @@ fn rules_answer_as_the_reference_does() {
             .iter()
             .map(|(name, input)| (name.clone(), connection(input)))
             .collect();
-        let sub_rules = cases
-            .sub_rules
-            .iter()
-            .map(|(name, lines)| {
-                (
-                    name.clone(),
-                    lines
-                        .iter()
-                        .map(|line| Rule::parse(line).expect("a sub-rule"))
-                        .collect(),
-                )
-            })
-            .collect();
+        let geo = geo(&answers.files);
+        let mut lists = Lists::default();
+        for (name, lines) in &cases.sub_rules {
+            let parse = |line: &String| Rule::parse(line, &geo).expect("a sub-rule");
+            let rules = lines.iter().map(parse).collect();
+            lists.sub_rules.insert(name.clone(), rules);
+        }
+        assert!(cases.rule_sets.keys().eq(answers.rule_sets.keys()));
+        for ((set, file), mut want) in cases.rule_sets.iter().zip(answers.rule_sets.into_values()) {
+            let data = std::mem::take(&mut want.data);
+            // This one comes from the lookup of a list and not from the rule set. This core keeps no log yet.
+            want.warnings
+                .retain(|warning| !warning.starts_with("Load GeoIP rule: "));
+            let (got, read) = rule_set(file, &data, &geo);
+            if got != want {
+                wrong.push(format!(
+                    "{} {set}\nwant {want:#?}\ngot {got:#?}",
+                    name.display()
+                ));
+            }
+            if let Some(read) = read {
+                lists.rule_sets.insert(set.clone(), Arc::new(read));
+            }
+        }
         assert_eq!(cases.rules.len(), answers.rules.len(), "{}", name.display());
         for (line, mut want) in cases.rules.iter().zip(answers.rules) {
             assert_eq!(*line, want.rule);
@@ -181,7 +288,7 @@ fn rules_answer_as_the_reference_does() {
                     ..Answer::default()
                 };
             }
-            let got = answer(line, &connections, &sub_rules);
+            let got = answer(line, &connections, &lists, &geo);
             if got == want {
                 continue;
             }
@@ -189,10 +296,10 @@ fn rules_answer_as_the_reference_does() {
                 different.push(line.clone());
                 continue;
             }
-            wrong.push(format!("want {want:#?}\ngot {got:#?}"));
+            wrong.push(format!("{}\nwant {want:#?}\ngot {got:#?}", name.display()));
         }
     }
-    assert!(count > 300, "only {count} rules were compared");
+    assert!(count > 700, "only {count} rules were compared");
     assert!(
         wrong.is_empty(),
         "{} of {count} rules differ:\n{}",
@@ -212,6 +319,8 @@ fn nesting_has_an_end() {
         "NOT,((".repeat(5_000),
         "))".repeat(5_000)
     );
-    let why = Rule::parse(&line).expect_err("too deep").to_string();
+    let why = Rule::parse(&line, &Geo::default())
+        .expect_err("too deep")
+        .to_string();
     assert_eq!(why, "logic rules are nested too deep");
 }

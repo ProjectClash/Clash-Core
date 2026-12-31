@@ -1,0 +1,597 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "rule-sets": {
+    "bad-behavior": {
+      "error": "unsupported behavior type: Domain",
+      "count": 0
+    },
+    "bad-format": {
+      "error": "unsupported format type: json",
+      "count": 0
+    },
+    "binary": {
+      "data": "KLUv/UQAIACVBwBCDzcxUGsbADdnAYAIkQmPn3pMugBS2N0URUqOYxJ1JjXsazlY7kQn80KAALfC0CV4WFJif7NS6lP1ZKN/VqVkMn/YrGNv0oxWKC9oxKc06qpeJZqN/hPQpSgT/WGX2nRvg9/cSuyVXk32B68SLXBGiycQv/qsejOUS8VmfBfL5DVJWG1eB76Xha00QinBYn3hYiOkY1LuH59EwLfo42QpyK3z2IoKLXdfskEk4jAZucI555yGw2GyRsI9HhoyRs4UTiPnnF1AC0DO4zzdTbDRDjSAne6HobsBCvoRAeEQBwArMkZ1S83GEgpPTWIshJG5NyyYMA8=",
+      "count": 22
+    },
+    "binary-small": {
+      "data": "KLUv/QQATQEAlAFNUlMBACgGqqqqAA1tb2MuZWxwbWF4ZS4rBQBgoJ3naGbBMgGu0wItMyBa",
+      "count": 1
+    },
+    "comments": {
+      "count": 3
+    },
+    "no-format": {
+      "count": 22,
+      "warnings": [
+        "skip invalid domain from rule provider: invalid domain \"trailing.example.\": trailing dot is not allowed",
+        "skip invalid domain from rule provider: invalid domain \" lead.example\": leading whitespace is not allowed",
+        "skip invalid domain from rule provider: invalid domain \"a..b\": label 2 is empty",
+        "skip invalid domain from rule provider: invalid domain \"..\": trailing dot is not allowed",
+        "skip invalid domain from rule provider: invalid domain \"+\": \"+\" wildcard must be followed by another label",
+        "skip invalid domain from rule provider: invalid domain \"a.+.example\": \"+\" wildcard is only allowed in the first label",
+        "skip invalid domain from rule provider: invalid domain \"+a.example\": \"+\" wildcard must occupy the entire label 1",
+        "skip invalid domain from rule provider: invalid domain \"*a.example\": \"*\" wildcard must occupy the entire label 1",
+        "skip invalid domain from rule provider: invalid domain \"a.b*.example\": \"*\" wildcard must occupy the entire label 2",
+        "skip invalid domain from rule provider: invalid domain \"http://a.example/x\": slash is not allowed",
+        "skip invalid domain from rule provider: invalid domain \"a.example/\": slash is not allowed",
+        "skip invalid domain from rule provider: invalid domain \"+.\": trailing dot is not allowed",
+        "skip invalid domain from rule provider: invalid domain \"*.\": trailing dot is not allowed",
+        "skip invalid domain from rule provider: invalid domain \"+.+.example\": \"+\" wildcard is only allowed in the first label",
+        "skip invalid domain from rule provider: invalid domain \".\": trailing dot is not allowed",
+        "skip invalid domain from rule provider: invalid domain \"\\tq.example\": leading whitespace is not allowed"
+      ]
+    },
+    "nothing": {
+      "count": 0
+    },
+    "nothing-valid": {
+      "count": 0,
+      "warnings": [
+        "skip invalid domain from rule provider: invalid domain \"+\": \"+\" wildcard must be followed by another label",
+        "skip invalid domain from rule provider: invalid domain \"*a\": \"*\" wildcard must occupy the entire label 1"
+      ]
+    },
+    "odd-bytes": {
+      "count": 4
+    },
+    "only-star": {
+      "count": 1
+    },
+    "plus-and-exact": {
+      "count": 3
+    },
+    "text": {
+      "count": 24,
+      "warnings": [
+        "skip invalid domain from rule provider: invalid domain \"trailing.example.\": trailing dot is not allowed",
+        "skip invalid domain from rule provider: invalid domain \"a..b\": label 2 is empty",
+        "skip invalid domain from rule provider: invalid domain \"..\": trailing dot is not allowed",
+        "skip invalid domain from rule provider: invalid domain \"+\": \"+\" wildcard must be followed by another label",
+        "skip invalid domain from rule provider: invalid domain \"a.+.example\": \"+\" wildcard is only allowed in the first label",
+        "skip invalid domain from rule provider: invalid domain \"+a.example\": \"+\" wildcard must occupy the entire label 1",
+        "skip invalid domain from rule provider: invalid domain \"*a.example\": \"*\" wildcard must occupy the entire label 1",
+        "skip invalid domain from rule provider: invalid domain \"a.b*.example\": \"*\" wildcard must occupy the entire label 2",
+        "skip invalid domain from rule provider: invalid domain \"http://a.example/x\": slash is not allowed",
+        "skip invalid domain from rule provider: invalid domain \"a.example/\": slash is not allowed",
+        "skip invalid domain from rule provider: invalid domain \"+.\": trailing dot is not allowed",
+        "skip invalid domain from rule provider: invalid domain \"*.\": trailing dot is not allowed",
+        "skip invalid domain from rule provider: invalid domain \"+.+.example\": \"+\" wildcard is only allowed in the first label",
+        "skip invalid domain from rule provider: invalid domain \".\": trailing dot is not allowed"
+      ]
+    },
+    "text-crlf": {
+      "count": 24,
+      "warnings": [
+        "skip invalid domain from rule provider: invalid domain \"trailing.example.\": trailing dot is not allowed",
+        "skip invalid domain from rule provider: invalid domain \"a..b\": label 2 is empty",
+        "skip invalid domain from rule provider: invalid domain \"..\": trailing dot is not allowed",
+        "skip invalid domain from rule provider: invalid domain \"+\": \"+\" wildcard must be followed by another label",
+        "skip invalid domain from rule provider: invalid domain \"a.+.example\": \"+\" wildcard is only allowed in the first label",
+        "skip invalid domain from rule provider: invalid domain \"+a.example\": \"+\" wildcard must occupy the entire label 1",
+        "skip invalid domain from rule provider: invalid domain \"*a.example\": \"*\" wildcard must occupy the entire label 1",
+        "skip invalid domain from rule provider: invalid domain \"a.b*.example\": \"*\" wildcard must occupy the entire label 2",
+        "skip invalid domain from rule provider: invalid domain \"http://a.example/x\": slash is not allowed",
+        "skip invalid domain from rule provider: invalid domain \"a.example/\": slash is not allowed",
+        "skip invalid domain from rule provider: invalid domain \"+.\": trailing dot is not allowed",
+        "skip invalid domain from rule provider: invalid domain \"*.\": trailing dot is not allowed",
+        "skip invalid domain from rule provider: invalid domain \"+.+.example\": \"+\" wildcard is only allowed in the first label",
+        "skip invalid domain from rule provider: invalid domain \".\": trailing dot is not allowed"
+      ]
+    },
+    "yaml": {
+      "count": 22,
+      "warnings": [
+        "skip invalid domain from rule provider: invalid domain \"trailing.example.\": trailing dot is not allowed",
+        "skip invalid domain from rule provider: invalid domain \" lead.example\": leading whitespace is not allowed",
+        "skip invalid domain from rule provider: invalid domain \"a..b\": label 2 is empty",
+        "skip invalid domain from rule provider: invalid domain \"..\": trailing dot is not allowed",
+        "skip invalid domain from rule provider: invalid domain \"+\": \"+\" wildcard must be followed by another label",
+        "skip invalid domain from rule provider: invalid domain \"a.+.example\": \"+\" wildcard is only allowed in the first label",
+        "skip invalid domain from rule provider: invalid domain \"+a.example\": \"+\" wildcard must occupy the entire label 1",
+        "skip invalid domain from rule provider: invalid domain \"*a.example\": \"*\" wildcard must occupy the entire label 1",
+        "skip invalid domain from rule provider: invalid domain \"a.b*.example\": \"*\" wildcard must occupy the entire label 2",
+        "skip invalid domain from rule provider: invalid domain \"http://a.example/x\": slash is not allowed",
+        "skip invalid domain from rule provider: invalid domain \"a.example/\": slash is not allowed",
+        "skip invalid domain from rule provider: invalid domain \"+.\": trailing dot is not allowed",
+        "skip invalid domain from rule provider: invalid domain \"*.\": trailing dot is not allowed",
+        "skip invalid domain from rule provider: invalid domain \"+.+.example\": \"+\" wildcard is only allowed in the first label",
+        "skip invalid domain from rule provider: invalid domain \".\": trailing dot is not allowed",
+        "skip invalid domain from rule provider: invalid domain \"\\tq.example\": leading whitespace is not allowed"
+      ]
+    }
+  },
+  "rules": [
+    {
+      "rule": "RULE-SET,text,A",
+      "type": "RuleSet",
+      "payload": "text",
+      "target": "A",
+      "matches": {
+        "!odd.example": "A",
+        "*.star.example": "A",
+        "+.plus.example": "A",
+        "-dash-.example": "A",
+        "192.0.2.4": "A",
+        "EXAMPLE.com": "A",
+        "a": "A",
+        "a..mid.example": "A",
+        "a.b.dot.example": "A",
+        "a.b.plus.example": "A",
+        "a.dot.example": "A",
+        "a.plus.example": "A",
+        "a.star.example": "A",
+        "a.x.mid.example": "A",
+        "a.例子.test": "A",
+        "b.wild.long.chain.example": "A",
+        "b.y.long.chain.example": "A",
+        "dup.example": "A",
+        "example.com": "A",
+        "lead.example": "A",
+        "long.chain.of.many.labels.example": "A",
+        "one.two.two.example": "A",
+        "other": "A",
+        "plus.example": "A",
+        "single": "A",
+        "sniffed": "A",
+        "under_score.example": "A",
+        "upper.example": "A",
+        "with space.example": "A",
+        "xn--fsq.example": "A",
+        "z.wild.long.chain.example": "A",
+        "例子.example": "A",
+        "例子.test": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,text-crlf,A",
+      "type": "RuleSet",
+      "payload": "text-crlf",
+      "target": "A",
+      "matches": {
+        "!odd.example": "A",
+        "*.star.example": "A",
+        "+.plus.example": "A",
+        "-dash-.example": "A",
+        "192.0.2.4": "A",
+        "EXAMPLE.com": "A",
+        "a": "A",
+        "a..mid.example": "A",
+        "a.b.dot.example": "A",
+        "a.b.plus.example": "A",
+        "a.dot.example": "A",
+        "a.plus.example": "A",
+        "a.star.example": "A",
+        "a.x.mid.example": "A",
+        "a.例子.test": "A",
+        "b.wild.long.chain.example": "A",
+        "b.y.long.chain.example": "A",
+        "dup.example": "A",
+        "example.com": "A",
+        "lead.example": "A",
+        "long.chain.of.many.labels.example": "A",
+        "one.two.two.example": "A",
+        "other": "A",
+        "plus.example": "A",
+        "single": "A",
+        "sniffed": "A",
+        "under_score.example": "A",
+        "upper.example": "A",
+        "with space.example": "A",
+        "xn--fsq.example": "A",
+        "z.wild.long.chain.example": "A",
+        "例子.example": "A",
+        "例子.test": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,yaml,A",
+      "type": "RuleSet",
+      "payload": "yaml",
+      "target": "A",
+      "matches": {
+        "!odd.example": "A",
+        "*.star.example": "A",
+        "+.plus.example": "A",
+        "-dash-.example": "A",
+        "192.0.2.4": "A",
+        "EXAMPLE.com": "A",
+        "a": "A",
+        "a..mid.example": "A",
+        "a.b.dot.example": "A",
+        "a.b.plus.example": "A",
+        "a.dot.example": "A",
+        "a.plus.example": "A",
+        "a.star.example": "A",
+        "a.x.mid.example": "A",
+        "a.例子.test": "A",
+        "b.wild.long.chain.example": "A",
+        "b.y.long.chain.example": "A",
+        "dup.example": "A",
+        "example.com": "A",
+        "long.chain.of.many.labels.example": "A",
+        "one.two.two.example": "A",
+        "other": "A",
+        "plus.example": "A",
+        "single": "A",
+        "sniffed": "A",
+        "under_score.example": "A",
+        "upper.example": "A",
+        "with space.example": "A",
+        "xn--fsq.example": "A",
+        "z.wild.long.chain.example": "A",
+        "例子.example": "A",
+        "例子.test": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,no-format,A",
+      "type": "RuleSet",
+      "payload": "no-format",
+      "target": "A",
+      "matches": {
+        "!odd.example": "A",
+        "*.star.example": "A",
+        "+.plus.example": "A",
+        "-dash-.example": "A",
+        "192.0.2.4": "A",
+        "EXAMPLE.com": "A",
+        "a": "A",
+        "a..mid.example": "A",
+        "a.b.dot.example": "A",
+        "a.b.plus.example": "A",
+        "a.dot.example": "A",
+        "a.plus.example": "A",
+        "a.star.example": "A",
+        "a.x.mid.example": "A",
+        "a.例子.test": "A",
+        "b.wild.long.chain.example": "A",
+        "b.y.long.chain.example": "A",
+        "dup.example": "A",
+        "example.com": "A",
+        "long.chain.of.many.labels.example": "A",
+        "one.two.two.example": "A",
+        "other": "A",
+        "plus.example": "A",
+        "single": "A",
+        "sniffed": "A",
+        "under_score.example": "A",
+        "upper.example": "A",
+        "with space.example": "A",
+        "xn--fsq.example": "A",
+        "z.wild.long.chain.example": "A",
+        "例子.example": "A",
+        "例子.test": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,binary,A",
+      "type": "RuleSet",
+      "payload": "binary",
+      "target": "A",
+      "matches": {
+        "!odd.example": "A",
+        "*.star.example": "A",
+        "+.plus.example": "A",
+        "-dash-.example": "A",
+        "192.0.2.4": "A",
+        "EXAMPLE.com": "A",
+        "a": "A",
+        "a..mid.example": "A",
+        "a.b.dot.example": "A",
+        "a.b.plus.example": "A",
+        "a.dot.example": "A",
+        "a.plus.example": "A",
+        "a.star.example": "A",
+        "a.x.mid.example": "A",
+        "a.例子.test": "A",
+        "b.wild.long.chain.example": "A",
+        "b.y.long.chain.example": "A",
+        "dup.example": "A",
+        "example.com": "A",
+        "long.chain.of.many.labels.example": "A",
+        "one.two.two.example": "A",
+        "other": "A",
+        "plus.example": "A",
+        "single": "A",
+        "sniffed": "A",
+        "under_score.example": "A",
+        "upper.example": "A",
+        "with space.example": "A",
+        "xn--fsq.example": "A",
+        "z.wild.long.chain.example": "A",
+        "例子.example": "A",
+        "例子.test": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,binary-small,A",
+      "type": "RuleSet",
+      "payload": "binary-small",
+      "target": "A",
+      "matches": {
+        "EXAMPLE.com": "A",
+        "example.com": "A",
+        "www.example.com": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,comments,A",
+      "type": "RuleSet",
+      "payload": "comments",
+      "target": "A",
+      "matches": {
+        "EXAMPLE.com": "A",
+        "example.com": "A",
+        "www.example.com": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,nothing,A",
+      "type": "RuleSet",
+      "payload": "nothing",
+      "target": "A"
+    },
+    {
+      "rule": "RULE-SET,nothing-valid,A",
+      "type": "RuleSet",
+      "payload": "nothing-valid",
+      "target": "A"
+    },
+    {
+      "rule": "RULE-SET,bad-format,A",
+      "type": "RuleSet",
+      "payload": "bad-format",
+      "target": "A"
+    },
+    {
+      "rule": "RULE-SET,bad-behavior,A",
+      "type": "RuleSet",
+      "payload": "bad-behavior",
+      "target": "A"
+    },
+    {
+      "rule": "RULE-SET,only-star,A",
+      "type": "RuleSet",
+      "payload": "only-star",
+      "target": "A",
+      "matches": {
+        "a": "A",
+        "other": "A",
+        "single": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,plus-and-exact,A",
+      "type": "RuleSet",
+      "payload": "plus-and-exact",
+      "target": "A",
+      "matches": {
+        "EXAMPLE.com": "A",
+        "example.com": "A",
+        "www.example.com": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,odd-bytes,A",
+      "type": "RuleSet",
+      "payload": "odd-bytes",
+      "target": "A",
+      "matches": {
+        "!odd.example": "A",
+        "-dash-.example": "A",
+        "dot.example": "A",
+        "dup.example": "A",
+        "lead.example": "A",
+        "plus.example": "A",
+        "star.example": "A",
+        "trailing.example": "A",
+        "under_score.example": "A",
+        "upper.example": "A",
+        "with space.example": "A",
+        "xn--fsq.example": "A",
+        "xplus.example": "A",
+        "İ.example": "A",
+        "例子.example": "A",
+        "ＷＷＷ.example": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,missing,A",
+      "type": "RuleSet",
+      "payload": "missing",
+      "target": "A"
+    },
+    {
+      "rule": "RULE-SET,text,A,no-resolve",
+      "type": "RuleSet",
+      "payload": "text",
+      "target": "A",
+      "matches": {
+        "!odd.example": "A",
+        "*.star.example": "A",
+        "+.plus.example": "A",
+        "-dash-.example": "A",
+        "192.0.2.4": "A",
+        "EXAMPLE.com": "A",
+        "a": "A",
+        "a..mid.example": "A",
+        "a.b.dot.example": "A",
+        "a.b.plus.example": "A",
+        "a.dot.example": "A",
+        "a.plus.example": "A",
+        "a.star.example": "A",
+        "a.x.mid.example": "A",
+        "a.例子.test": "A",
+        "b.wild.long.chain.example": "A",
+        "b.y.long.chain.example": "A",
+        "dup.example": "A",
+        "example.com": "A",
+        "lead.example": "A",
+        "long.chain.of.many.labels.example": "A",
+        "one.two.two.example": "A",
+        "other": "A",
+        "plus.example": "A",
+        "single": "A",
+        "sniffed": "A",
+        "under_score.example": "A",
+        "upper.example": "A",
+        "with space.example": "A",
+        "xn--fsq.example": "A",
+        "z.wild.long.chain.example": "A",
+        "例子.example": "A",
+        "例子.test": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,text,A,src",
+      "type": "RuleSet",
+      "payload": "text",
+      "target": "A",
+      "matches": {
+        "!odd.example": "A",
+        "*.star.example": "A",
+        "+.plus.example": "A",
+        "-dash-.example": "A",
+        "192.0.2.4": "A",
+        "EXAMPLE.com": "A",
+        "a": "A",
+        "a..mid.example": "A",
+        "a.b.dot.example": "A",
+        "a.b.plus.example": "A",
+        "a.dot.example": "A",
+        "a.plus.example": "A",
+        "a.star.example": "A",
+        "a.x.mid.example": "A",
+        "a.例子.test": "A",
+        "b.wild.long.chain.example": "A",
+        "b.y.long.chain.example": "A",
+        "dup.example": "A",
+        "example.com": "A",
+        "lead.example": "A",
+        "long.chain.of.many.labels.example": "A",
+        "one.two.two.example": "A",
+        "other": "A",
+        "plus.example": "A",
+        "single": "A",
+        "sniffed": "A",
+        "under_score.example": "A",
+        "upper.example": "A",
+        "with space.example": "A",
+        "xn--fsq.example": "A",
+        "z.wild.long.chain.example": "A",
+        "例子.example": "A",
+        "例子.test": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,text",
+      "error": "format invalid"
+    },
+    {
+      "rule": "RULE-SET,,A",
+      "error": "missing subsequent parameters: RULE-SET"
+    },
+    {
+      "rule": "NOT,((RULE-SET,text)),A",
+      "type": "NOT",
+      "payload": "(!(RuleSet,text))",
+      "target": "A",
+      "matches": {
+        "(none)": "A",
+        ".plus.example": "A",
+        ".star.example": "A",
+        "a.b.c.two.example": "A",
+        "a.b.star.example": "A",
+        "a.mid.example": "A",
+        "b.x.mid.example": "A",
+        "by address": "A",
+        "c.y.long.chain.example": "A",
+        "dot.example": "A",
+        "example.com.": "A",
+        "example.org": "A",
+        "many.labels.example": "A",
+        "star.example": "A",
+        "trailing.example": "A",
+        "two.two.example": "A",
+        "www.example.com": "A",
+        "xplus.example": "A",
+        "İ.example": "A",
+        "ＷＷＷ.example": "A"
+      }
+    },
+    {
+      "rule": "AND,((RULE-SET,text),(DOMAIN-SUFFIX,plus.example)),A",
+      "type": "AND",
+      "payload": "((RuleSet,text) && (DomainSuffix,plus.example))",
+      "target": "A",
+      "matches": {
+        "+.plus.example": "A",
+        "a.b.plus.example": "A",
+        "a.plus.example": "A",
+        "plus.example": "A",
+        "sniffed": "A"
+      }
+    },
+    {
+      "rule": "rule-set,text,A",
+      "type": "RuleSet",
+      "payload": "text",
+      "target": "A",
+      "matches": {
+        "!odd.example": "A",
+        "*.star.example": "A",
+        "+.plus.example": "A",
+        "-dash-.example": "A",
+        "192.0.2.4": "A",
+        "EXAMPLE.com": "A",
+        "a": "A",
+        "a..mid.example": "A",
+        "a.b.dot.example": "A",
+        "a.b.plus.example": "A",
+        "a.dot.example": "A",
+        "a.plus.example": "A",
+        "a.star.example": "A",
+        "a.x.mid.example": "A",
+        "a.例子.test": "A",
+        "b.wild.long.chain.example": "A",
+        "b.y.long.chain.example": "A",
+        "dup.example": "A",
+        "example.com": "A",
+        "lead.example": "A",
+        "long.chain.of.many.labels.example": "A",
+        "one.two.two.example": "A",
+        "other": "A",
+        "plus.example": "A",
+        "single": "A",
+        "sniffed": "A",
+        "under_score.example": "A",
+        "upper.example": "A",
+        "with space.example": "A",
+        "xn--fsq.example": "A",
+        "z.wild.long.chain.example": "A",
+        "例子.example": "A",
+        "例子.test": "A"
+      }
+    }
+  ]
+}

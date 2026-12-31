@@ -16,6 +16,8 @@ import (
 
 // Cases is one file of input: every rule is tried on every connection.
 type Cases struct {
+	Data
+	RuleSets    map[string]RuleSet    `json:"rule-sets"`
 	Connections map[string]Connection `json:"connections"`
 	SubRules    map[string][]string   `json:"sub-rules"`
 	Rules       []string              `json:"rules"`
@@ -43,8 +45,10 @@ type Connection struct {
 
 // Answers is what the reference says to one file of cases.
 type Answers struct {
-	Reference string   `json:"reference"`
-	Rules     []Answer `json:"rules"`
+	Reference string                   `json:"reference"`
+	Files     map[string][]byte        `json:"files,omitempty"`
+	RuleSets  map[string]RuleSetAnswer `json:"rule-sets,omitempty"`
+	Rules     []Answer                 `json:"rules"`
 }
 
 // Answer is either the error a rule is refused with, or what it was read as and did.
@@ -78,6 +82,20 @@ func readCases(path string) (*Cases, error) {
 }
 
 func answer(cases *Cases, reference string) (*Answers, error) {
+	home, err := os.MkdirTemp("", "oracle")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(home)
+	files, err := cases.Data.install(home)
+	if err != nil {
+		return nil, err
+	}
+	ruleSets, err := loadRuleSets(home, cases.RuleSets)
+	if err != nil {
+		return nil, err
+	}
+
 	names := sortedKeys(cases.Connections)
 	for _, name := range names {
 		if _, err := metadata(cases.Connections[name]); err != nil {
@@ -98,7 +116,7 @@ func answer(cases *Cases, reference string) (*Answers, error) {
 		}
 	}
 
-	answers := &Answers{Reference: reference, Rules: []Answer{}}
+	answers := &Answers{Reference: reference, Files: files, RuleSets: ruleSets, Rules: []Answer{}}
 	for _, line := range cases.Rules {
 		rule, err := parse(line, subRules)
 		if err != nil {

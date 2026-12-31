@@ -1,0 +1,815 @@
+{
+  "geosite": [
+    {
+      "name": "CN",
+      "domains": [
+        {
+          "type": "domain",
+          "value": "china.example"
+        },
+        {
+          "type": "full",
+          "value": "only.example"
+        },
+        {
+          "type": "plain",
+          "value": "keyword"
+        },
+        {
+          "type": "regex",
+          "value": "^re[0-9]+\\.example$"
+        },
+        {
+          "type": "domain",
+          "value": "Mixed.Example"
+        }
+      ]
+    },
+    {
+      "name": "category-ads",
+      "domains": [
+        {
+          "type": "domain",
+          "value": "ads.example",
+          "attributes": [
+            "ads"
+          ]
+        },
+        {
+          "type": "domain",
+          "value": "both.example",
+          "attributes": [
+            "ads",
+            "CN"
+          ]
+        },
+        {
+          "type": "full",
+          "value": "cn.example",
+          "attributes": [
+            "cn"
+          ]
+        },
+        {
+          "type": "plain",
+          "value": "track",
+          "attributes": [
+            "ads"
+          ]
+        },
+        {
+          "type": "domain",
+          "value": "none.example"
+        }
+      ]
+    },
+    {
+      "name": "geolocation-!cn",
+      "domains": [
+        {
+          "type": "domain",
+          "value": "abroad.example",
+          "attributes": [
+            "!cn"
+          ]
+        },
+        {
+          "type": "domain",
+          "value": "again.example"
+        }
+      ]
+    },
+    {
+      "name": "EMPTY",
+      "domains": []
+    },
+    {
+      "name": "cn",
+      "domains": [
+        {
+          "type": "domain",
+          "value": "second.example"
+        }
+      ]
+    },
+    {
+      "name": "star",
+      "domains": [
+        {
+          "type": "full",
+          "value": "*.star.example"
+        },
+        {
+          "type": "domain",
+          "value": "*.wide.example"
+        }
+      ]
+    },
+    {
+      "name": "bad-domain",
+      "domains": [
+        {
+          "type": "domain",
+          "value": "a..b"
+        }
+      ]
+    },
+    {
+      "name": "bad-full",
+      "domains": [
+        {
+          "type": "full",
+          "value": "trailing.example."
+        }
+      ]
+    },
+    {
+      "name": "slash",
+      "domains": [
+        {
+          "type": "full",
+          "value": "a.example/x"
+        }
+      ]
+    },
+    {
+      "name": "bad-regex",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "("
+        }
+      ]
+    },
+    {
+      "name": "rx-digits",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^ad\\d+\\.regex\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-word",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^\\w+\\.word\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-space",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^a\\sb$"
+        }
+      ]
+    },
+    {
+      "name": "rx-not-digit",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^\\D+\\.nd\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-not-word",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^x\\Wy\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-not-space",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^\\S+\\.ns\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-boundary",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "\\bbound\\b"
+        }
+      ]
+    },
+    {
+      "name": "rx-no-boundary",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "in\\Bside"
+        }
+      ]
+    },
+    {
+      "name": "rx-class",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^[a-c\\d]+\\.class\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-class-not",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^[^a-c]\\.cn\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-class-posix",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^[[:alpha:]]+\\.posix\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-class-bracket",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^[[a]+\\.br\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-class-and",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^[a&&b]+\\.and\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-class-tilde",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^[a~~b]+\\.tilde\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-class-minus",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^[a--b]+\\.minus\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-literal",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^\\Qa.b\\E\\.lit\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-unicode",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^\\p{Han}+\\.uni\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-any",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^.\\.any\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-fold",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "(?i)^FOLD\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-lazy",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^a+?\\.lazy\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-alternatives",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^(one|two)\\.alt\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-named",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^(?P<n>a)\\.named\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-end",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "end\\.example\\z"
+        }
+      ]
+    },
+    {
+      "name": "rx-start",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "\\Astart\\.example"
+        }
+      ]
+    },
+    {
+      "name": "rx-upper",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^UPPER\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-not-class",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^[\\D]\\.x\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-hex",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^\\x61\\.hex\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-brace",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^a{,2}\\.brace\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-caret-dollar",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^multi$"
+        }
+      ]
+    }
+  ],
+  "connections": {
+    "china.example": {
+      "network": "tcp",
+      "host": "china.example"
+    },
+    "www.china.example": {
+      "network": "tcp",
+      "host": "www.china.example"
+    },
+    "xchina.example": {
+      "network": "tcp",
+      "host": "xchina.example"
+    },
+    "only.example": {
+      "network": "tcp",
+      "host": "only.example"
+    },
+    "www.only.example": {
+      "network": "tcp",
+      "host": "www.only.example"
+    },
+    "akeywordb.example": {
+      "network": "tcp",
+      "host": "akeywordb.example"
+    },
+    "re12.example": {
+      "network": "tcp",
+      "host": "re12.example"
+    },
+    "re.example": {
+      "network": "tcp",
+      "host": "re.example"
+    },
+    "mixed.example": {
+      "network": "tcp",
+      "host": "mixed.example"
+    },
+    "a.mixed.example": {
+      "network": "tcp",
+      "host": "a.mixed.example"
+    },
+    "ads.example": {
+      "network": "tcp",
+      "host": "ads.example"
+    },
+    "www.ads.example": {
+      "network": "tcp",
+      "host": "www.ads.example"
+    },
+    "both.example": {
+      "network": "tcp",
+      "host": "both.example"
+    },
+    "cn.example": {
+      "network": "tcp",
+      "host": "cn.example"
+    },
+    "track.example": {
+      "network": "tcp",
+      "host": "track.example"
+    },
+    "none.example": {
+      "network": "tcp",
+      "host": "none.example"
+    },
+    "abroad.example": {
+      "network": "tcp",
+      "host": "abroad.example"
+    },
+    "again.example": {
+      "network": "tcp",
+      "host": "again.example"
+    },
+    "second.example": {
+      "network": "tcp",
+      "host": "second.example"
+    },
+    "a.star.example": {
+      "network": "tcp",
+      "host": "a.star.example"
+    },
+    "star.example": {
+      "network": "tcp",
+      "host": "star.example"
+    },
+    "a.wide.example": {
+      "network": "tcp",
+      "host": "a.wide.example"
+    },
+    "b.a.wide.example": {
+      "network": "tcp",
+      "host": "b.a.wide.example"
+    },
+    "wide.example": {
+      "network": "tcp",
+      "host": "wide.example"
+    },
+    "a.example/x": {
+      "network": "tcp",
+      "host": "a.example/x"
+    },
+    "CHINA.example": {
+      "network": "tcp",
+      "host": "CHINA.example"
+    },
+    "other.example": {
+      "network": "tcp",
+      "host": "other.example"
+    },
+    "(none)": {
+      "network": "tcp",
+      "host": ""
+    },
+    "ad12.regex.example": {
+      "network": "tcp",
+      "host": "ad12.regex.example"
+    },
+    "ad.regex.example": {
+      "network": "tcp",
+      "host": "ad.regex.example"
+    },
+    "ad１.regex.example": {
+      "network": "tcp",
+      "host": "ad１.regex.example"
+    },
+    "a_1.word.example": {
+      "network": "tcp",
+      "host": "a_1.word.example"
+    },
+    "例.word.example": {
+      "network": "tcp",
+      "host": "例.word.example"
+    },
+    "a-b.word.example": {
+      "network": "tcp",
+      "host": "a-b.word.example"
+    },
+    "a b": {
+      "network": "tcp",
+      "host": "a b"
+    },
+    "a b": {
+      "network": "tcp",
+      "host": "a b"
+    },
+    "ab.nd.example": {
+      "network": "tcp",
+      "host": "ab.nd.example"
+    },
+    "a1.nd.example": {
+      "network": "tcp",
+      "host": "a1.nd.example"
+    },
+    "１.nd.example": {
+      "network": "tcp",
+      "host": "１.nd.example"
+    },
+    "x-y.example": {
+      "network": "tcp",
+      "host": "x-y.example"
+    },
+    "x例y.example": {
+      "network": "tcp",
+      "host": "x例y.example"
+    },
+    "xay.example": {
+      "network": "tcp",
+      "host": "xay.example"
+    },
+    "ab.ns.example": {
+      "network": "tcp",
+      "host": "ab.ns.example"
+    },
+    "a b.ns.example": {
+      "network": "tcp",
+      "host": "a b.ns.example"
+    },
+    "a.bound.b": {
+      "network": "tcp",
+      "host": "a.bound.b"
+    },
+    "abound.b": {
+      "network": "tcp",
+      "host": "abound.b"
+    },
+    "inside": {
+      "network": "tcp",
+      "host": "inside"
+    },
+    "in-side": {
+      "network": "tcp",
+      "host": "in-side"
+    },
+    "ab1.class.example": {
+      "network": "tcp",
+      "host": "ab1.class.example"
+    },
+    "d.class.example": {
+      "network": "tcp",
+      "host": "d.class.example"
+    },
+    "z.cn.example": {
+      "network": "tcp",
+      "host": "z.cn.example"
+    },
+    "a.cn.example": {
+      "network": "tcp",
+      "host": "a.cn.example"
+    },
+    "abc.posix.example": {
+      "network": "tcp",
+      "host": "abc.posix.example"
+    },
+    "é.posix.example": {
+      "network": "tcp",
+      "host": "é.posix.example"
+    },
+    "[a.br.example": {
+      "network": "tcp",
+      "host": "[a.br.example"
+    },
+    "a&b.and.example": {
+      "network": "tcp",
+      "host": "a&b.and.example"
+    },
+    "b.and.example": {
+      "network": "tcp",
+      "host": "b.and.example"
+    },
+    "a~b.tilde.example": {
+      "network": "tcp",
+      "host": "a~b.tilde.example"
+    },
+    "a-b.minus.example": {
+      "network": "tcp",
+      "host": "a-b.minus.example"
+    },
+    "-b.minus.example": {
+      "network": "tcp",
+      "host": "-b.minus.example"
+    },
+    "a.b.lit.example": {
+      "network": "tcp",
+      "host": "a.b.lit.example"
+    },
+    "axb.lit.example": {
+      "network": "tcp",
+      "host": "axb.lit.example"
+    },
+    "例.uni.example": {
+      "network": "tcp",
+      "host": "例.uni.example"
+    },
+    "a.uni.example": {
+      "network": "tcp",
+      "host": "a.uni.example"
+    },
+    "例.any.example": {
+      "network": "tcp",
+      "host": "例.any.example"
+    },
+    "ab.any.example": {
+      "network": "tcp",
+      "host": "ab.any.example"
+    },
+    "fold.example": {
+      "network": "tcp",
+      "host": "fold.example"
+    },
+    "aa.lazy.example": {
+      "network": "tcp",
+      "host": "aa.lazy.example"
+    },
+    "two.alt.example": {
+      "network": "tcp",
+      "host": "two.alt.example"
+    },
+    "three.alt.example": {
+      "network": "tcp",
+      "host": "three.alt.example"
+    },
+    "a.named.example": {
+      "network": "tcp",
+      "host": "a.named.example"
+    },
+    "the.end.example": {
+      "network": "tcp",
+      "host": "the.end.example"
+    },
+    "end.example.x": {
+      "network": "tcp",
+      "host": "end.example.x"
+    },
+    "start.example.x": {
+      "network": "tcp",
+      "host": "start.example.x"
+    },
+    "x.start.example": {
+      "network": "tcp",
+      "host": "x.start.example"
+    },
+    "upper.example": {
+      "network": "tcp",
+      "host": "upper.example"
+    },
+    "a.x.example": {
+      "network": "tcp",
+      "host": "a.x.example"
+    },
+    "1.x.example": {
+      "network": "tcp",
+      "host": "1.x.example"
+    },
+    "a.hex.example": {
+      "network": "tcp",
+      "host": "a.hex.example"
+    },
+    "a{,2}.brace.example": {
+      "network": "tcp",
+      "host": "a{,2}.brace.example"
+    },
+    "aa.brace.example": {
+      "network": "tcp",
+      "host": "aa.brace.example"
+    },
+    "multi": {
+      "network": "tcp",
+      "host": "multi"
+    },
+    "sniffed": {
+      "network": "tcp",
+      "host": "other.example",
+      "sniff-host": "china.example"
+    },
+    "address": {
+      "network": "tcp",
+      "dst-ip": "192.0.2.1"
+    }
+  },
+  "rules": [
+    "GEOSITE,cn,A",
+    "GEOSITE,CN,A",
+    "GEOSITE,!cn,A",
+    "GEOSITE,! cn,A",
+    "GEOSITE,category-ads,A",
+    "GEOSITE,category-ads@ads,A",
+    "GEOSITE,category-ads@ADS,A",
+    "GEOSITE,category-ads@ads@cn,A",
+    "GEOSITE,category-ads@cn,A",
+    "GEOSITE,!category-ads@ads,A",
+    "GEOSITE,category-ads@none,A",
+    "GEOSITE,category-ads@,A",
+    "GEOSITE,category-ads@ ads ,A",
+    "GEOSITE,category-ads@!ads,A",
+    "GEOSITE,geolocation-!cn,A",
+    "GEOSITE,geolocation-!cn@!cn,A",
+    "GEOSITE,empty,A",
+    "GEOSITE,!empty,A",
+    "GEOSITE,star,A",
+    "GEOSITE,bad-domain,A",
+    "GEOSITE,bad-full,A",
+    "GEOSITE,slash,A",
+    "GEOSITE,missing,A",
+    "GEOSITE,!missing,A",
+    "GEOSITE,!,A",
+    "GEOSITE,@ads,A",
+    "GEOSITE,!@ads,A",
+    "GEOSITE, cn,A",
+    "GEOSITE,rx-digits,A",
+    "GEOSITE,rx-word,A",
+    "GEOSITE,rx-space,A",
+    "GEOSITE,rx-not-digit,A",
+    "GEOSITE,rx-not-word,A",
+    "GEOSITE,rx-not-space,A",
+    "GEOSITE,rx-boundary,A",
+    "GEOSITE,rx-no-boundary,A",
+    "GEOSITE,rx-class,A",
+    "GEOSITE,rx-class-not,A",
+    "GEOSITE,rx-class-posix,A",
+    "GEOSITE,rx-class-bracket,A",
+    "GEOSITE,rx-class-and,A",
+    "GEOSITE,rx-class-tilde,A",
+    "GEOSITE,rx-class-minus,A",
+    "GEOSITE,rx-literal,A",
+    "GEOSITE,rx-unicode,A",
+    "GEOSITE,rx-any,A",
+    "GEOSITE,rx-fold,A",
+    "GEOSITE,rx-lazy,A",
+    "GEOSITE,rx-alternatives,A",
+    "GEOSITE,rx-named,A",
+    "GEOSITE,rx-end,A",
+    "GEOSITE,rx-start,A",
+    "GEOSITE,rx-upper,A",
+    "GEOSITE,rx-not-class,A",
+    "GEOSITE,rx-hex,A",
+    "GEOSITE,rx-brace,A",
+    "GEOSITE,rx-caret-dollar,A",
+    "GEOSITE,cn,A,no-resolve",
+    "GEOSITE,,A",
+    "NOT,((GEOSITE,cn)),A",
+    "AND,((GEOSITE,cn),(NETWORK,tcp)),A"
+  ],
+  "rule-sets": {
+    "classical": {
+      "behavior": "classical",
+      "format": "text",
+      "text": "GEOSITE,cn\nGEOSITE,missing\n"
+    }
+  }
+}

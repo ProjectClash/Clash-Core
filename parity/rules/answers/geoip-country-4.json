@@ -1,0 +1,118 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "files": {
+    "geoip.metadb": "AAAAAQAAAAgAAAACAAAARgAAAAMAAABGAAAABAAAAEYAAABGAAAABQAAAAYAAABGAAAARgAAAAcAAABWAAAARgAAAEYAAAAJAAAACgAAAEYAAAALAAAARgAAAAwAAAAyAAAADQAAAB8AAAAOAAAARgAAAA8AAABGAAAAEAAAAEYAAAARAAAARgAAABIAAABGAAAAEwAAAEYAAAAUAAAARgAAABUAAABGAAAAFgAAAEYAAAAXAAAARgAAABgAAABGAAAAGQAAAEYAAAAaAAAARgAAABsAAABGAAAAHAAAAEYAAAAdAAAARgAAAEYAAAAeAAAAkQAAAEYAAABGAAAAIAAAACEAAABGAAAAIgAAAEYAAAAjAAAARgAAAEYAAAAkAAAARgAAACUAAAAmAAAARgAAACcAAABGAAAARgAAACgAAABGAAAAKQAAACoAAABGAAAARgAAACsAAABGAAAALAAAAC0AAABGAAAALgAAAEYAAABGAAAALwAAADAAAABGAAAAMQAAAEYAAACiAAAARgAAADMAAABGAAAARgAAADQAAABGAAAANQAAADYAAABGAAAANwAAAEYAAAA4AAAARgAAADkAAABGAAAAOgAAAEYAAAA7AAAARgAAADwAAABGAAAAPQAAAEYAAAA+AAAARgAAAEYAAAA/AAAARgAAAEAAAABGAAAAQQAAAEIAAABGAAAAQwAAAEYAAABEAAAARgAAAEYAAABFAAAARgAAALMAAAAAAAAAAAAAAAAAAAAA4kljb250aW5lbnThRGNvZGVCQVNHY291bnRyeeJKZ2VvbmFtZV9pZMEHSGlzb19jb2RlR1BSSVZBVEXiIAEgCyAU4iAdwQcgKkJDTuIgASALIBTiIB3BByAqQlVT4VJyZWdpc3RlcmVkX2NvdW50cnnhICogSavN701heE1pbmQuY29t6VtiaW5hcnlfZm9ybWF0X21ham9yX3ZlcnNpb26hAltiaW5hcnlfZm9ybWF0X21pbm9yX3ZlcnNpb26gS2J1aWxkX2Vwb2NoAQIBTWRhdGFiYXNlX3R5cGVQR2VvTGl0ZTItQ291bnRyeUtkZXNjcmlwdGlvbuBKaXBfdmVyc2lvbqEESWxhbmd1YWdlcwAESm5vZGVfY291bnTBRktyZWNvcmRfc2l6ZaEg"
+  },
+  "rules": [
+    {
+      "rule": "GEOIP,cn,A",
+      "type": "GeoIP",
+      "payload": "cn",
+      "target": "A",
+      "matches": {
+        "to 192.0.2.1": "A",
+        "to ::ffff:192.0.2.1": "A"
+      },
+      "resolves": [
+        "from 192.0.2.1",
+        "name",
+        "name from 192.0.2.1",
+        "to 10.1.1.1",
+        "to 100.64.0.1",
+        "to 172.16.3.1",
+        "to 192.0.2.1",
+        "to 192.168.1.1",
+        "to 198.51.100.127",
+        "to 198.51.100.128",
+        "to 2001:db8:1::1",
+        "to 2001:db8:2::1",
+        "to 2001:db8::1",
+        "to 203.0.113.1",
+        "to 203.0.113.200",
+        "to ::ffff:192.0.2.1",
+        "to ::ffff:203.0.113.1",
+        "to fd00::1"
+      ]
+    },
+    {
+      "rule": "GEOIP,cn,A,no-resolve",
+      "type": "GeoIP",
+      "payload": "cn",
+      "target": "A",
+      "matches": {
+        "to 192.0.2.1": "A",
+        "to ::ffff:192.0.2.1": "A"
+      }
+    },
+    {
+      "rule": "GEOIP,cn,A,src",
+      "type": "SrcGeoIP",
+      "payload": "cn",
+      "target": "A",
+      "matches": {
+        "from 192.0.2.1": "A",
+        "name from 192.0.2.1": "A"
+      }
+    },
+    {
+      "rule": "SRC-GEOIP,cn,A",
+      "type": "SrcGeoIP",
+      "payload": "cn",
+      "target": "A",
+      "matches": {
+        "from 192.0.2.1": "A",
+        "name from 192.0.2.1": "A"
+      }
+    },
+    {
+      "rule": "GEOIP,us,A",
+      "type": "GeoIP",
+      "payload": "us",
+      "target": "A",
+      "matches": {
+        "to 198.51.100.127": "A"
+      },
+      "resolves": [
+        "from 192.0.2.1",
+        "name",
+        "name from 192.0.2.1",
+        "to 10.1.1.1",
+        "to 100.64.0.1",
+        "to 172.16.3.1",
+        "to 192.0.2.1",
+        "to 192.168.1.1",
+        "to 198.51.100.127",
+        "to 198.51.100.128",
+        "to 2001:db8:1::1",
+        "to 2001:db8:2::1",
+        "to 2001:db8::1",
+        "to 203.0.113.1",
+        "to 203.0.113.200",
+        "to ::ffff:192.0.2.1",
+        "to ::ffff:203.0.113.1",
+        "to fd00::1"
+      ]
+    },
+    {
+      "rule": "GEOIP,us,A,no-resolve",
+      "type": "GeoIP",
+      "payload": "us",
+      "target": "A",
+      "matches": {
+        "to 198.51.100.127": "A"
+      }
+    },
+    {
+      "rule": "GEOIP,us,A,src",
+      "type": "SrcGeoIP",
+      "payload": "us",
+      "target": "A"
+    },
+    {
+      "rule": "SRC-GEOIP,us,A",
+      "type": "SrcGeoIP",
+      "payload": "us",
+      "target": "A"
+    }
+  ]
+}

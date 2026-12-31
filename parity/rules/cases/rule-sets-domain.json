@@ -1,0 +1,314 @@
+{
+  "connections": {
+    "example.com": {
+      "network": "tcp",
+      "host": "example.com"
+    },
+    "www.example.com": {
+      "network": "tcp",
+      "host": "www.example.com"
+    },
+    "EXAMPLE.com": {
+      "network": "tcp",
+      "host": "EXAMPLE.com"
+    },
+    "example.org": {
+      "network": "tcp",
+      "host": "example.org"
+    },
+    "plus.example": {
+      "network": "tcp",
+      "host": "plus.example"
+    },
+    "a.plus.example": {
+      "network": "tcp",
+      "host": "a.plus.example"
+    },
+    "a.b.plus.example": {
+      "network": "tcp",
+      "host": "a.b.plus.example"
+    },
+    "xplus.example": {
+      "network": "tcp",
+      "host": "xplus.example"
+    },
+    ".plus.example": {
+      "network": "tcp",
+      "host": ".plus.example"
+    },
+    "star.example": {
+      "network": "tcp",
+      "host": "star.example"
+    },
+    "a.star.example": {
+      "network": "tcp",
+      "host": "a.star.example"
+    },
+    "a.b.star.example": {
+      "network": "tcp",
+      "host": "a.b.star.example"
+    },
+    ".star.example": {
+      "network": "tcp",
+      "host": ".star.example"
+    },
+    "a.x.mid.example": {
+      "network": "tcp",
+      "host": "a.x.mid.example"
+    },
+    "a.mid.example": {
+      "network": "tcp",
+      "host": "a.mid.example"
+    },
+    "b.x.mid.example": {
+      "network": "tcp",
+      "host": "b.x.mid.example"
+    },
+    "a..mid.example": {
+      "network": "tcp",
+      "host": "a..mid.example"
+    },
+    "dot.example": {
+      "network": "tcp",
+      "host": "dot.example"
+    },
+    "a.dot.example": {
+      "network": "tcp",
+      "host": "a.dot.example"
+    },
+    "a.b.dot.example": {
+      "network": "tcp",
+      "host": "a.b.dot.example"
+    },
+    "upper.example": {
+      "network": "tcp",
+      "host": "upper.example"
+    },
+    "one.two.two.example": {
+      "network": "tcp",
+      "host": "one.two.two.example"
+    },
+    "two.two.example": {
+      "network": "tcp",
+      "host": "two.two.example"
+    },
+    "a.b.c.two.example": {
+      "network": "tcp",
+      "host": "a.b.c.two.example"
+    },
+    "single": {
+      "network": "tcp",
+      "host": "single"
+    },
+    "other": {
+      "network": "tcp",
+      "host": "other"
+    },
+    "xn--fsq.example": {
+      "network": "tcp",
+      "host": "xn--fsq.example"
+    },
+    "例子.example": {
+      "network": "tcp",
+      "host": "例子.example"
+    },
+    "a.例子.test": {
+      "network": "tcp",
+      "host": "a.例子.test"
+    },
+    "例子.test": {
+      "network": "tcp",
+      "host": "例子.test"
+    },
+    "under_score.example": {
+      "network": "tcp",
+      "host": "under_score.example"
+    },
+    "with space.example": {
+      "network": "tcp",
+      "host": "with space.example"
+    },
+    "-dash-.example": {
+      "network": "tcp",
+      "host": "-dash-.example"
+    },
+    "192.0.2.4": {
+      "network": "tcp",
+      "host": "192.0.2.4"
+    },
+    "dup.example": {
+      "network": "tcp",
+      "host": "dup.example"
+    },
+    "long.chain.of.many.labels.example": {
+      "network": "tcp",
+      "host": "long.chain.of.many.labels.example"
+    },
+    "many.labels.example": {
+      "network": "tcp",
+      "host": "many.labels.example"
+    },
+    "z.wild.long.chain.example": {
+      "network": "tcp",
+      "host": "z.wild.long.chain.example"
+    },
+    "b.wild.long.chain.example": {
+      "network": "tcp",
+      "host": "b.wild.long.chain.example"
+    },
+    "b.y.long.chain.example": {
+      "network": "tcp",
+      "host": "b.y.long.chain.example"
+    },
+    "c.y.long.chain.example": {
+      "network": "tcp",
+      "host": "c.y.long.chain.example"
+    },
+    "!odd.example": {
+      "network": "tcp",
+      "host": "!odd.example"
+    },
+    "example.com.": {
+      "network": "tcp",
+      "host": "example.com."
+    },
+    "(none)": {
+      "network": "tcp",
+      "host": ""
+    },
+    "trailing.example": {
+      "network": "tcp",
+      "host": "trailing.example"
+    },
+    "lead.example": {
+      "network": "tcp",
+      "host": "lead.example"
+    },
+    "+.plus.example": {
+      "network": "tcp",
+      "host": "+.plus.example"
+    },
+    "*.star.example": {
+      "network": "tcp",
+      "host": "*.star.example"
+    },
+    "a": {
+      "network": "tcp",
+      "host": "a"
+    },
+    "İ.example": {
+      "network": "tcp",
+      "host": "İ.example"
+    },
+    "ＷＷＷ.example": {
+      "network": "tcp",
+      "host": "ＷＷＷ.example"
+    },
+    "sniffed": {
+      "network": "tcp",
+      "host": "example.org",
+      "sniff-host": "www.plus.example"
+    },
+    "by address": {
+      "network": "tcp",
+      "dst-ip": "192.0.2.1"
+    }
+  },
+  "rule-sets": {
+    "text": {
+      "behavior": "domain",
+      "format": "text",
+      "text": "example.com\n+.plus.example\n*.star.example\na.*.mid.example\n.dot.example\nUPPER.Example\n*.*.two.example\nsingle\nxn--fsq.example\n例子.example\n+.例子.test\nunder_score.example\nwith space.example\n-dash-.example\n*\n192.0.2.4\ndup.example\ndup.example\nlong.chain.of.many.labels.example\n*.wild.long.chain.example\nb.*.long.chain.example\n!odd.example\ntrailing.example.\n lead.example\na..b\n..\n+\na.+.example\n+a.example\n*a.example\na.b*.example\nhttp://a.example/x\na.example/\n+.\n*.\n+.+.example\n.\n\tq.example"
+    },
+    "text-crlf": {
+      "behavior": "domain",
+      "format": "text",
+      "text": "example.com\r\n+.plus.example\r\n*.star.example\r\na.*.mid.example\r\n.dot.example\r\nUPPER.Example\r\n*.*.two.example\r\nsingle\r\nxn--fsq.example\r\n例子.example\r\n+.例子.test\r\nunder_score.example\r\nwith space.example\r\n-dash-.example\r\n*\r\n192.0.2.4\r\ndup.example\r\ndup.example\r\nlong.chain.of.many.labels.example\r\n*.wild.long.chain.example\r\nb.*.long.chain.example\r\n!odd.example\r\ntrailing.example.\r\n lead.example\r\na..b\r\n..\r\n+\r\na.+.example\r\n+a.example\r\n*a.example\r\na.b*.example\r\nhttp://a.example/x\r\na.example/\r\n+.\r\n*.\r\n+.+.example\r\n.\r\n\tq.example\r\n"
+    },
+    "yaml": {
+      "behavior": "domain",
+      "format": "yaml",
+      "text": "payload:\n  - 'example.com'\n  - '+.plus.example'\n  - '*.star.example'\n  - 'a.*.mid.example'\n  - '.dot.example'\n  - 'UPPER.Example'\n  - '*.*.two.example'\n  - 'single'\n  - 'xn--fsq.example'\n  - '例子.example'\n  - '+.例子.test'\n  - 'under_score.example'\n  - 'with space.example'\n  - '-dash-.example'\n  - '*'\n  - '192.0.2.4'\n  - 'dup.example'\n  - 'dup.example'\n  - 'long.chain.of.many.labels.example'\n  - '*.wild.long.chain.example'\n  - 'b.*.long.chain.example'\n  - '!odd.example'\n  - ''\n  - 'trailing.example.'\n  - ' lead.example'\n  - 'a..b'\n  - '..'\n  - '+'\n  - 'a.+.example'\n  - '+a.example'\n  - '*a.example'\n  - 'a.b*.example'\n  - 'http://a.example/x'\n  - 'a.example/'\n  - '+.'\n  - '*.'\n  - '+.+.example'\n  - '.'\n  - '\tq.example'\n"
+    },
+    "no-format": {
+      "behavior": "domain",
+      "text": "payload:\n  - 'example.com'\n  - '+.plus.example'\n  - '*.star.example'\n  - 'a.*.mid.example'\n  - '.dot.example'\n  - 'UPPER.Example'\n  - '*.*.two.example'\n  - 'single'\n  - 'xn--fsq.example'\n  - '例子.example'\n  - '+.例子.test'\n  - 'under_score.example'\n  - 'with space.example'\n  - '-dash-.example'\n  - '*'\n  - '192.0.2.4'\n  - 'dup.example'\n  - 'dup.example'\n  - 'long.chain.of.many.labels.example'\n  - '*.wild.long.chain.example'\n  - 'b.*.long.chain.example'\n  - '!odd.example'\n  - ''\n  - 'trailing.example.'\n  - ' lead.example'\n  - 'a..b'\n  - '..'\n  - '+'\n  - 'a.+.example'\n  - '+a.example'\n  - '*a.example'\n  - 'a.b*.example'\n  - 'http://a.example/x'\n  - 'a.example/'\n  - '+.'\n  - '*.'\n  - '+.+.example'\n  - '.'\n  - '\tq.example'\n"
+    },
+    "binary": {
+      "behavior": "domain",
+      "format": "mrs",
+      "convert": "text",
+      "text": "example.com\n+.plus.example\n*.star.example\na.*.mid.example\n.dot.example\nUPPER.Example\n*.*.two.example\nsingle\nxn--fsq.example\n例子.example\n+.例子.test\nunder_score.example\nwith space.example\n-dash-.example\n*\n192.0.2.4\ndup.example\ndup.example\nlong.chain.of.many.labels.example\n*.wild.long.chain.example\nb.*.long.chain.example\n!odd.example"
+    },
+    "binary-small": {
+      "behavior": "domain",
+      "format": "mrs",
+      "convert": "yaml",
+      "text": "payload:\n- +.example.com\n"
+    },
+    "comments": {
+      "behavior": "domain",
+      "format": "text",
+      "text": "# one\n// two\n  # three\nexample.com # not a comment\nexample.com\n\n   \n  www.example.com  \n#\n//\n"
+    },
+    "nothing": {
+      "behavior": "domain",
+      "format": "text",
+      "text": ""
+    },
+    "nothing-valid": {
+      "behavior": "domain",
+      "format": "text",
+      "text": "+\n*a\n"
+    },
+    "bad-format": {
+      "behavior": "domain",
+      "format": "json",
+      "text": ""
+    },
+    "bad-behavior": {
+      "behavior": "Domain",
+      "format": "text",
+      "text": ""
+    },
+    "only-star": {
+      "behavior": "domain",
+      "format": "text",
+      "text": "*\n"
+    },
+    "plus-and-exact": {
+      "behavior": "domain",
+      "format": "text",
+      "text": "+.example.com\nexample.com\n.example.com\n"
+    },
+    "odd-bytes": {
+      "behavior": "domain",
+      "format": "text",
+      "text": "!a.example\n#b.example\n$c.example\n%d.example\n*.example\n"
+    }
+  },
+  "rules": [
+    "RULE-SET,text,A",
+    "RULE-SET,text-crlf,A",
+    "RULE-SET,yaml,A",
+    "RULE-SET,no-format,A",
+    "RULE-SET,binary,A",
+    "RULE-SET,binary-small,A",
+    "RULE-SET,comments,A",
+    "RULE-SET,nothing,A",
+    "RULE-SET,nothing-valid,A",
+    "RULE-SET,bad-format,A",
+    "RULE-SET,bad-behavior,A",
+    "RULE-SET,only-star,A",
+    "RULE-SET,plus-and-exact,A",
+    "RULE-SET,odd-bytes,A",
+    "RULE-SET,missing,A",
+    "RULE-SET,text,A,no-resolve",
+    "RULE-SET,text,A,src",
+    "RULE-SET,text",
+    "RULE-SET,,A",
+    "NOT,((RULE-SET,text)),A",
+    "AND,((RULE-SET,text),(DOMAIN-SUFFIX,plus.example)),A",
+    "rule-set,text,A"
+  ]
+}

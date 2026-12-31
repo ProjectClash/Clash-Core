@@ -1,0 +1,236 @@
+{
+  "connections": {
+    "example.com": {
+      "network": "tcp",
+      "host": "example.com"
+    },
+    "www.example.com": {
+      "network": "tcp",
+      "host": "www.example.com"
+    },
+    "example.org": {
+      "network": "tcp",
+      "host": "example.org"
+    },
+    "www.example.org": {
+      "network": "tcp",
+      "host": "www.example.org"
+    },
+    "other.example": {
+      "network": "tcp",
+      "host": "other.example"
+    },
+    "to 192.0.2.5": {
+      "network": "tcp",
+      "dst-ip": "192.0.2.5"
+    },
+    "to 192.0.2.10": {
+      "network": "tcp",
+      "dst-ip": "192.0.2.10"
+    },
+    "to 2001:db8::5": {
+      "network": "tcp",
+      "dst-ip": "2001:db8::5"
+    },
+    "to 2001:db8::a": {
+      "network": "tcp",
+      "dst-ip": "2001:db8::a"
+    }
+  },
+  "rule-sets": {
+    "domain": {
+      "behavior": "domain",
+      "format": "mrs",
+      "packed": "4d5253010000000000000000010000000000000000010000000000000001000000000140000000000000000000010001b555555555540000000000000018676d726f6f632e2e65656c6c70706d6d6161787865652e2b"
+    },
+    "count": {
+      "behavior": "domain",
+      "format": "mrs",
+      "packed": "4d52530100000000000000004d0000000000000000010000000000000001000000000140000000000000000000010001b555555555540000000000000018676d726f6f632e2e65656c6c70706d6d6161787865652e2b"
+    },
+    "count-negative": {
+      "behavior": "domain",
+      "format": "mrs",
+      "packed": "4d52530100ffffffffffffffff0000000000000000010000000000000001000000000140000000000000000000010001b555555555540000000000000018676d726f6f632e2e65656c6c70706d6d6161787865652e2b"
+    },
+    "extra": {
+      "behavior": "domain",
+      "format": "mrs",
+      "packed": "4d52530100000000000000000100000000000000056c61746572010000000000000001000000000140000000000000000000010001b555555555540000000000000018676d726f6f632e2e65656c6c70706d6d6161787865652e2b"
+    },
+    "extra-negative": {
+      "behavior": "domain",
+      "format": "mrs",
+      "packed": "4d525301000000000000000001ffffffffffffffff010000000000000001000000000140000000000000000000010001b555555555540000000000000018676d726f6f632e2e65656c6c70706d6d6161787865652e2b"
+    },
+    "extra-short": {
+      "behavior": "domain",
+      "format": "mrs",
+      "packed": "4d5253010000000000000000010000000000000004"
+    },
+    "magic": {
+      "behavior": "domain",
+      "format": "mrs",
+      "packed": "4d5253020000000000000000010000000000000000010000000000000001000000000140000000000000000000010001b555555555540000000000000018676d726f6f632e2e65656c6c70706d6d6161787865652e2b"
+    },
+    "behavior": {
+      "behavior": "domain",
+      "format": "mrs",
+      "packed": "4d525301010000000000000001000000000000000001000000000000000200000000000000000000ffffc000020000000000000000000000ffffc000020920010db800000000000000000000000020010db8000000000000000000000009"
+    },
+    "behavior-other": {
+      "behavior": "ipcidr",
+      "format": "mrs",
+      "packed": "4d5253010000000000000000010000000000000000010000000000000001000000000140000000000000000000010001b555555555540000000000000018676d726f6f632e2e65656c6c70706d6d6161787865652e2b"
+    },
+    "behavior-unknown": {
+      "behavior": "domain",
+      "format": "mrs",
+      "packed": "4d5253010900000000000000010000000000000000010000000000000001000000000140000000000000000000010001b555555555540000000000000018676d726f6f632e2e65656c6c70706d6d6161787865652e2b"
+    },
+    "trailing": {
+      "behavior": "domain",
+      "format": "mrs",
+      "packed": "4d5253010000000000000000010000000000000000010000000000000001000000000140000000000000000000010001b555555555540000000000000018676d726f6f632e2e65656c6c70706d6d6161787865652e2b7461696c"
+    },
+    "empty": {
+      "behavior": "domain",
+      "format": "mrs",
+      "packed": "4d"
+    },
+    "short-magic": {
+      "behavior": "domain",
+      "format": "mrs",
+      "packed": "4d5253"
+    },
+    "short-behavior": {
+      "behavior": "domain",
+      "format": "mrs",
+      "packed": "4d525301"
+    },
+    "short-count": {
+      "behavior": "domain",
+      "format": "mrs",
+      "packed": "4d52530100000000"
+    },
+    "short-no-count": {
+      "behavior": "domain",
+      "format": "mrs",
+      "packed": "4d52530100"
+    },
+    "short-no-extra": {
+      "behavior": "domain",
+      "format": "mrs",
+      "packed": "4d525301000000000000000001"
+    },
+    "version": {
+      "behavior": "domain",
+      "format": "mrs",
+      "packed": "4d5253010000000000000000010000000000000000020000000000000001000000000140000000000000000000010001b555555555540000000000000018676d726f6f632e2e65656c6c70706d6d6161787865652e2b"
+    },
+    "no-version": {
+      "behavior": "domain",
+      "format": "mrs",
+      "packed": "4d5253010000000000000000010000000000000000"
+    },
+    "leaves-none": {
+      "behavior": "domain",
+      "format": "mrs",
+      "packed": "4d5253010000000000000000010000000000000000010000000000000000"
+    },
+    "leaves-negative": {
+      "behavior": "domain",
+      "format": "mrs",
+      "packed": "4d525301000000000000000001000000000000000001fffffffffffffffb"
+    },
+    "leaves-short": {
+      "behavior": "domain",
+      "format": "mrs",
+      "packed": "4d52530100000000000000000100000000000000000100000000000000010000000001400000000000"
+    },
+    "labels-short": {
+      "behavior": "domain",
+      "format": "mrs",
+      "packed": "4d5253010000000000000000010000000000000000010000000000000001000000000140000000000000000000010001b555555555540000000000000018676d726f6f632e2e65656c6c70706d6d6161787865"
+    },
+    "labels-none": {
+      "behavior": "domain",
+      "format": "mrs",
+      "packed": "4d5253010000000000000000010000000000000000010000000000000001000000000140000000000000000000010001b555555555540000000000000000"
+    },
+    "address": {
+      "behavior": "ipcidr",
+      "format": "mrs",
+      "packed": "4d525301010000000000000001000000000000000001000000000000000200000000000000000000ffffc000020000000000000000000000ffffc000020920010db800000000000000000000000020010db8000000000000000000000009"
+    },
+    "address-version": {
+      "behavior": "ipcidr",
+      "format": "mrs",
+      "packed": "4d525301010000000000000001000000000000000000000000000000000200000000000000000000ffffc000020000000000000000000000ffffc000020920010db800000000000000000000000020010db8000000000000000000000009"
+    },
+    "address-none": {
+      "behavior": "ipcidr",
+      "format": "mrs",
+      "packed": "4d5253010100000000000000010000000000000000010000000000000000"
+    },
+    "address-short": {
+      "behavior": "ipcidr",
+      "format": "mrs",
+      "packed": "4d525301010000000000000001000000000000000001000000000000000200000000000000000000ffffc000020000000000000000000000ffffc000020920010db800000000000000000000000020010db80000000000000000000000"
+    },
+    "address-half": {
+      "behavior": "ipcidr",
+      "format": "mrs",
+      "packed": "4d525301010000000000000001000000000000000001000000000000000200000000000000000000ffffc000020000000000000000000000ffffc000020920010db8000000000000000000000000"
+    },
+    "not-compressed": {
+      "behavior": "domain",
+      "format": "mrs",
+      "hex": "4d5253010000000000000000010000000000000000010000000000000001000000000140000000000000000000010001b555555555540000000000000018676d726f6f632e2e65656c6c70706d6d6161787865652e2b"
+    },
+    "no-file": {
+      "behavior": "domain",
+      "format": "mrs",
+      "text": ""
+    },
+    "text-as-binary": {
+      "behavior": "domain",
+      "format": "mrs",
+      "text": "example.com\n"
+    }
+  },
+  "rules": [
+    "RULE-SET,domain,A",
+    "RULE-SET,count,A",
+    "RULE-SET,count-negative,A",
+    "RULE-SET,extra,A",
+    "RULE-SET,extra-negative,A",
+    "RULE-SET,extra-short,A",
+    "RULE-SET,magic,A",
+    "RULE-SET,behavior,A",
+    "RULE-SET,behavior-other,A",
+    "RULE-SET,behavior-unknown,A",
+    "RULE-SET,trailing,A",
+    "RULE-SET,empty,A",
+    "RULE-SET,short-magic,A",
+    "RULE-SET,short-behavior,A",
+    "RULE-SET,short-count,A",
+    "RULE-SET,short-no-count,A",
+    "RULE-SET,short-no-extra,A",
+    "RULE-SET,version,A",
+    "RULE-SET,no-version,A",
+    "RULE-SET,leaves-none,A",
+    "RULE-SET,leaves-negative,A",
+    "RULE-SET,leaves-short,A",
+    "RULE-SET,labels-short,A",
+    "RULE-SET,labels-none,A",
+    "RULE-SET,address,A",
+    "RULE-SET,address-version,A",
+    "RULE-SET,address-none,A",
+    "RULE-SET,address-short,A",
+    "RULE-SET,address-half,A",
+    "RULE-SET,not-compressed,A",
+    "RULE-SET,no-file,A",
+    "RULE-SET,text-as-binary,A"
+  ]
+}
