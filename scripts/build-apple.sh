@@ -16,6 +16,8 @@ CARGO_ENCODED_RUSTFLAGS=$(printf '%s\x1f%s\x1f%s' \
     "--remap-path-prefix=$root=/clash-core" \
     "--remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo" \
     "--remap-path-prefix=${RUSTUP_HOME:-$HOME/.rustup}=/rustup")
+# Parts in C carry notes for debuggers, which name the folders they were built in.
+export CFLAGS="-ffile-prefix-map=$root=/clash-core -ffile-prefix-map=${CARGO_HOME:-$HOME/.cargo}=/cargo"
 
 # Slice, architectures as lipo names them, SDK, clang target suffix, then the Rust targets.
 # Rust ships no standard library for the Intel tvOS simulator, so that slice is arm64 alone.
