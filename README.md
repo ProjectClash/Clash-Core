@@ -2,11 +2,25 @@
 
 [简体中文](README.zh-CN.md)
 
-The Clash core, being rewritten in Rust. It takes its behaviour from the Go core in
-[ProjectClash/Clash](https://github.com/ProjectClash/Clash).
+Clash Core is the proxy core for Clash: independently developed, written from scratch in Rust, and made for Apple
+platforms. iOS, macOS and tvOS come first in its design, above all the little memory a network extension gets.
 
-**Status: just started. It does not proxy anything yet.** The repository holds the build, the checks and the release
-process; the core comes next. For something that works today, use the Go core.
+It follows its own roadmap and holds no code of another core. It is compatible with Clash profiles as
+[mihomo](https://github.com/MetaCubeX/mihomo) reads them, so that existing ones keep working.
+
+**Status: early. It does not proxy anything yet.**
+
+| Part | State |
+| --- | --- |
+| Rules, `sub-rules` | Read and matched as in mihomo v1.19.36 |
+| Rule sets: domain, ipcidr and classical, in YAML, text and MRS | Same |
+| GEOSITE, GEOIP, IP-ASN | Same, from files that are already there |
+| Profiles, DNS, proxy groups, inbounds, outbounds, TUN, API | Not yet |
+
+## Compatibility
+
+Being compatible is tested, not claimed: CI puts the same made-up cases to mihomo and to this core and compares the
+answers, down to the words of an error. [parity/](parity/README.md) says how, and what is not compared yet.
 
 ## Building
 
@@ -44,5 +58,4 @@ Report vulnerabilities privately, as [SECURITY.md](SECURITY.md) describes.
 
 ## License
 
-[GPL-3.0-or-later](LICENSE). The Go core this one follows is built on
-[mihomo](https://github.com/MetaCubeX/mihomo), under GPL-3.0.
+[GPL-3.0-or-later](LICENSE).

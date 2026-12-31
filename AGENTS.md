@@ -18,9 +18,10 @@ This repository is public and is developed in the open. What is pushed cannot be
 
 ## Changes
 
-- Work on a branch and open a pull request. Nobody pushes to `main`, and only a maintainer decides to merge.
+- Work on a branch and open a pull request. Nobody pushes to `main`, and only the maintainers merge, once CI is green.
 - Write the failing test first. Run `scripts/check.sh` before pushing.
-- Behaviour follows the public Go core. Where this core differs on purpose, say so in the documentation.
+- This is a core of its own, compatible with mihomo profiles. What `parity/` compares has to agree; where this core
+  differs on purpose, list it with the reason.
 - Other projects may be read for ideas. Their code is not copied without its license and notice.
 - A new dependency needs a reason in the pull request. `deny.toml` holds the licenses and sources allowed.
 - `unsafe` stays in the crates that need it, each block with its `SAFETY` comment.
