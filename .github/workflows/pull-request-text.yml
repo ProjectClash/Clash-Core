@@ -1,0 +1,53 @@
+name: pull-request-text
+
+# The tool that opens our pull requests signs their text, and has no setting to leave that out.
+# Run by hand, this goes through every pull request there is.
+on:
+  pull_request:
+    types: [opened, edited, reopened, ready_for_review]
+  workflow_dispatch:
+
+concurrency:
+  group: pull-request-text-${{ github.event.pull_request.number || 'all' }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  signature:
+    name: Take the signature off
+    # What others write stays as they wrote it.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.user.login == 'TokenPLS' &&
+      github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write # to edit the text
+    steps:
+      - name: Edit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          pulls=repos/$GITHUB_REPOSITORY/pulls
+          numbers=$NUMBER
+          if [ -z "$numbers" ]; then
+              numbers=$(gh api --paginate "$pulls?state=all&per_page=100" \
+                  --jq '.[] | select(.user.login == "TokenPLS") | .number')
+          fi
+          for number in $numbers; do
+              gh api "$pulls/$number" > pull.json
+              # Only as the last line, below a rule of its own.
+              jq '{body: (.body // "" | sub(
+                  "\\s*\\n-{3,}\\s*\\n_Generated (by|with) \\[[^\\]\\n]+\\]\\([^)\\n]+\\)_\\s*\\z"; "\n"))}
+                  | select(.body != $pull[0].body and $pull[0].body != null)' \
+                  --slurpfile pull pull.json pull.json > text.json
+              if [ -s text.json ]; then
+                  gh api -X PATCH "$pulls/$number" --input text.json --silent
+                  echo "#$number: signature taken off"
+              else
+                  echo "#$number: nothing to do"
+              fi
+          done
