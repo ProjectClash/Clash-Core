@@ -6,10 +6,11 @@ use fancy_regex::Regex;
 
 use super::matcher::{Matcher, Port, Process, Ranges, Side};
 use super::{Inbound, Network, Rule, RuleType, pattern, text};
+use crate::geo::{Countries, Geo, GeoError};
 
 /// Why a rule was refused, in mihomo's words, since apps show them as they are.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct RuleError(String);
+pub struct RuleError(pub(super) String);
 
 impl fmt::Display for RuleError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -18,6 +19,12 @@ impl fmt::Display for RuleError {
 }
 
 impl std::error::Error for RuleError {}
+
+impl From<GeoError> for RuleError {
+    fn from(why: GeoError) -> Self {
+        Self(why.0)
+    }
+}
 
 fn error<T>(message: impl Into<String>) -> Result<T, RuleError> {
     Err(RuleError(message.into()))
@@ -33,25 +40,25 @@ impl Rule {
     /// Reads one line of `rules` or `sub-rules`. Whether the target exists is for the caller to check.
     ///
     /// # Errors
-    /// Returns why mihomo refuses the line too, or that this core does not have the rule type yet.
-    pub fn parse(line: &str) -> Result<Self, RuleError> {
+    /// Returns why mihomo refuses the line too, or that `geo` lacks the file it needs.
+    pub fn parse(line: &str, geo: &Geo) -> Result<Self, RuleError> {
         let fields = Fields::split(line, true);
         if fields.target.is_empty() {
             return error("format invalid");
         }
-        parse(fields, 0)
+        parse(fields, geo, 0)
     }
 }
 
-struct Fields<'a> {
-    kind: String,
+pub(super) struct Fields<'a> {
+    pub(super) kind: String,
     payload: String,
     target: &'a str,
     params: Vec<&'a str>,
 }
 
 impl<'a> Fields<'a> {
-    fn split(line: &'a str, with_target: bool) -> Self {
+    pub(super) fn split(line: &'a str, with_target: bool) -> Self {
         let mut items: Vec<_> = line.split(',').map(|item| item.trim_matches(' ')).collect();
         let kind = text::upper(items[0]);
         let (mut payload, mut target, mut params) = (String::new(), "", Vec::new());
@@ -87,7 +94,7 @@ impl<'a> Fields<'a> {
     }
 }
 
-fn parse(fields: Fields<'_>, depth: usize) -> Result<Rule, RuleError> {
+pub(super) fn parse(fields: Fields<'_>, geo: &Geo, depth: usize) -> Result<Rule, RuleError> {
     let Fields {
         kind,
         payload,
@@ -136,10 +143,15 @@ fn parse(fields: Fields<'_>, depth: usize) -> Result<Rule, RuleError> {
         "GEOIP" | "SRC-GEOIP" => {
             let side = if kind == "GEOIP" { side } else { Side::Source };
             let country = shown.insert(text::lower(&payload));
-            if country != "lan" {
-                return error(format!("{kind},{payload} is not supported yet"));
-            }
-            (by_side(side, T::GeoIp, T::SrcGeoIp), M::Lan(side))
+            let matcher = if country == "lan" {
+                M::Lan(side)
+            } else {
+                match geo.countries(country)? {
+                    (Countries::List(list), not) => M::CountryList(side, list, not),
+                    (Countries::Database(all), _) => M::Country(side, all, country.clone()),
+                }
+            };
+            (by_side(side, T::GeoIp, T::SrcGeoIp), matcher)
         }
         "IP-CIDR" | "IP-CIDR6" | "SRC-IP-CIDR" => {
             let side = if kind == "SRC-IP-CIDR" {
@@ -239,31 +251,40 @@ fn parse(fields: Fields<'_>, depth: usize) -> Result<Rule, RuleError> {
             M::ProcessWildcard(Process::Path, text::lower(&payload)),
         ),
         "AND" => {
-            let rules = logic(&payload, depth)?;
+            let rules = logic(&payload, geo, depth)?;
             shown = Some(format!("({})", joined(&rules, " && ")));
             (T::And, M::And(rules))
         }
         "OR" => {
-            let rules = logic(&payload, depth)?;
+            let rules = logic(&payload, geo, depth)?;
             shown = Some(format!("({})", joined(&rules, " || ")));
             (T::Or, M::Or(rules))
         }
         "NOT" => {
-            let Some(rule) = only(logic(&payload, depth)?) else {
+            let Some(rule) = only(logic(&payload, geo, depth)?) else {
                 return error("not rule must contain one rule");
             };
             shown = Some(format!("(!({},{}))", rule.kind, rule.payload));
             (T::Not, M::Not(rule))
         }
         "SUB-RULE" => {
-            let Some(rule) = only(logic(&format!("({payload})"), depth)?) else {
+            let Some(rule) = only(logic(&format!("({payload})"), geo, depth)?) else {
                 return error("Sub-Rule rule must contain one rule");
             };
             (T::SubRules, M::When(rule))
         }
-        "GEOSITE" | "IP-ASN" | "SRC-IP-ASN" | "RULE-SET" => {
-            return error(format!("{kind} is not supported yet"));
+        "GEOSITE" => {
+            let (list, not) = geo.sites(&payload)?;
+            (T::GeoSite, M::Site(list, not))
         }
+        "IP-ASN" | "SRC-IP-ASN" => {
+            let side = if kind == "IP-ASN" { side } else { Side::Source };
+            (
+                by_side(side, T::IpAsn, T::SrcIpAsn),
+                M::Asn(side, geo.asn()?, payload.clone()),
+            )
+        }
+        "RULE-SET" => (T::RuleSet, M::RuleSet(side, payload.clone())),
         _ => return error(format!("unsupported rule type: {kind}")),
     };
     Ok(Rule {
@@ -291,7 +312,7 @@ fn joined(rules: &[Rule], by: &str) -> String {
 ///
 /// What stands outside the inner parentheses is not looked at, as in mihomo. So `(DOMAIN,example.com)`, one pair short,
 /// is no condition at all, and an `AND` of it matches everything.
-fn logic(payload: &str, depth: usize) -> Result<Vec<Rule>, RuleError> {
+fn logic(payload: &str, geo: &Geo, depth: usize) -> Result<Vec<Rule>, RuleError> {
     if depth == MAX_DEPTH {
         return error("logic rules are nested too deep");
     }
@@ -328,7 +349,7 @@ fn logic(payload: &str, depth: usize) -> Result<Vec<Rule>, RuleError> {
                     fields.kind
                 )),
                 "" => error(format!("[{condition}] format is error")),
-                _ => parse(fields, depth + 1),
+                _ => parse(fields, geo, depth + 1),
             }
         })
         .collect()
@@ -344,7 +365,7 @@ fn list(payload: &str, what: &str) -> Result<Vec<String>, RuleError> {
         .collect()
 }
 
-fn prefix(payload: &str) -> Result<(IpAddr, u8), RuleError> {
+pub(super) fn prefix(payload: &str) -> Result<(IpAddr, u8), RuleError> {
     let parse = || {
         let (ip, bits) = payload.rsplit_once('/')?;
         let (ip, width) = if ip.contains(':') {

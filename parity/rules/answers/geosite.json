@@ -1,0 +1,950 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "files": {
+    "GeoSite.dat": "CmAKAkNOEhEIAhINY2hpbmEuZXhhbXBsZRIQCAMSDG9ubHkuZXhhbXBsZRIJEgdrZXl3b3JkEhcIARITXnJlWzAtOV0rXC5leGFtcGxlJBIRCAISDU1peGVkLkV4YW1wbGUKhwEKDGNhdGVnb3J5LWFkcxIYCAISC2Fkcy5leGFtcGxlGgcKA2FkcxABEiEIAhIMYm90aC5leGFtcGxlGgcKA2FkcxABGgYKAkNOEAESFggDEgpjbi5leGFtcGxlGgYKAmNuEAESEBIFdHJhY2saBwoDYWRzEAESEAgCEgxub25lLmV4YW1wbGUKQQoPZ2VvbG9jYXRpb24tIWNuEhsIAhIOYWJyb2FkLmV4YW1wbGUaBwoDIWNuEAESEQgCEg1hZ2Fpbi5leGFtcGxlCgcKBUVNUFRZChgKAmNuEhIIAhIOc2Vjb25kLmV4YW1wbGUKLgoEc3RhchISCAMSDiouc3Rhci5leGFtcGxlEhIIAhIOKi53aWRlLmV4YW1wbGUKFgoKYmFkLWRvbWFpbhIICAISBGEuLmIKIQoIYmFkLWZ1bGwSFQgDEhF0cmFpbGluZy5leGFtcGxlLgoYCgVzbGFzaBIPCAMSC2EuZXhhbXBsZS94ChIKCWJhZC1yZWdleBIFCAESASgKKAoJcngtZGlnaXRzEhsIARIXXmFkXGQrXC5yZWdleFwuZXhhbXBsZSQKIwoHcngtd29yZBIYCAESFF5cdytcLndvcmRcLmV4YW1wbGUkChYKCHJ4LXNwYWNlEgoIARIGXmFcc2IkCiYKDHJ4LW5vdC1kaWdpdBIWCAESEl5cRCtcLm5kXC5leGFtcGxlJAoiCgtyeC1ub3Qtd29yZBITCAESD154XFd5XC5leGFtcGxlJAomCgxyeC1ub3Qtc3BhY2USFggBEhJeXFMrXC5uc1wuZXhhbXBsZSQKHAoLcngtYm91bmRhcnkSDQgBEglcYmJvdW5kXGIKHgoOcngtbm8tYm91bmRhcnkSDAgBEghpblxCc2lkZQoqCghyeC1jbGFzcxIeCAESGl5bYS1jXGRdK1wuY2xhc3NcLmV4YW1wbGUkCikKDHJ4LWNsYXNzLW5vdBIZCAESFV5bXmEtY11cLmNuXC5leGFtcGxlJAo0Cg5yeC1jbGFzcy1wb3NpeBIiCAESHl5bWzphbHBoYTpdXStcLnBvc2l4XC5leGFtcGxlJAosChByeC1jbGFzcy1icmFja2V0EhgIARIUXltbYV0rXC5iclwuZXhhbXBsZSQKKwoMcngtY2xhc3MtYW5kEhsIARIXXlthJiZiXStcLmFuZFwuZXhhbXBsZSQKLwoOcngtY2xhc3MtdGlsZGUSHQgBEhleW2F+fmJdK1wudGlsZGVcLmV4YW1wbGUkCi8KDnJ4LWNsYXNzLW1pbnVzEh0IARIZXlthLS1iXStcLm1pbnVzXC5leGFtcGxlJAopCgpyeC1saXRlcmFsEhsIARIXXlxRYS5iXEVcLmxpdFwuZXhhbXBsZSQKKgoKcngtdW5pY29kZRIcCAESGF5ccHtIYW59K1wudW5pXC5leGFtcGxlJAofCgZyeC1hbnkSFQgBEhFeLlwuYW55XC5leGFtcGxlJAoiCgdyeC1mb2xkEhcIARITKD9pKV5GT0xEXC5leGFtcGxlJAojCgdyeC1sYXp5EhgIARIUXmErP1wubGF6eVwuZXhhbXBsZSQKMAoPcngtYWx0ZXJuYXRpdmVzEh0IARIZXihvbmV8dHdvKVwuYWx0XC5leGFtcGxlJAoqCghyeC1uYW1lZBIeCAESGl4oP1A8bj5hKVwubmFtZWRcLmV4YW1wbGUkChwKBnJ4LWVuZBISCAESDmVuZFwuZXhhbXBsZVx6CiAKCHJ4LXN0YXJ0EhQIARIQXEFzdGFydFwuZXhhbXBsZQogCghyeC11cHBlchIUCAESEF5VUFBFUlwuZXhhbXBsZSQKJgoMcngtbm90LWNsYXNzEhYIARISXltcRF1cLnhcLmV4YW1wbGUkCiIKBnJ4LWhleBIYCAESFF5ceDYxXC5oZXhcLmV4YW1wbGUkCicKCHJ4LWJyYWNlEhsIARIXXmF7LDJ9XC5icmFjZVwuZXhhbXBsZSQKHgoPcngtY2FyZXQtZG9sbGFyEgsIARIHXm11bHRpJA=="
+  },
+  "rule-sets": {
+    "classical": {
+      "count": 1,
+      "warnings": [
+        "parse classical rule [GEOSITE,missing] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: list missing not found in GeoSite.dat"
+      ]
+    }
+  },
+  "rules": [
+    {
+      "rule": "GEOSITE,cn,A",
+      "type": "GeoSite",
+      "payload": "cn",
+      "target": "A",
+      "matches": {
+        "CHINA.example": "A",
+        "a.mixed.example": "A",
+        "akeywordb.example": "A",
+        "china.example": "A",
+        "mixed.example": "A",
+        "only.example": "A",
+        "re12.example": "A",
+        "sniffed": "A",
+        "www.china.example": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,CN,A",
+      "type": "GeoSite",
+      "payload": "CN",
+      "target": "A",
+      "matches": {
+        "CHINA.example": "A",
+        "a.mixed.example": "A",
+        "akeywordb.example": "A",
+        "china.example": "A",
+        "mixed.example": "A",
+        "only.example": "A",
+        "re12.example": "A",
+        "sniffed": "A",
+        "www.china.example": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,!cn,A",
+      "type": "GeoSite",
+      "payload": "!cn",
+      "target": "A",
+      "matches": {
+        "-b.minus.example": "A",
+        "1.x.example": "A",
+        "[a.br.example": "A",
+        "a b": "A",
+        "a b.ns.example": "A",
+        "a&b.and.example": "A",
+        "a-b.minus.example": "A",
+        "a-b.word.example": "A",
+        "a.b.lit.example": "A",
+        "a.bound.b": "A",
+        "a.cn.example": "A",
+        "a.example/x": "A",
+        "a.hex.example": "A",
+        "a.named.example": "A",
+        "a.star.example": "A",
+        "a.uni.example": "A",
+        "a.wide.example": "A",
+        "a.x.example": "A",
+        "a1.nd.example": "A",
+        "a_1.word.example": "A",
+        "aa.brace.example": "A",
+        "aa.lazy.example": "A",
+        "ab.any.example": "A",
+        "ab.nd.example": "A",
+        "ab.ns.example": "A",
+        "ab1.class.example": "A",
+        "abc.posix.example": "A",
+        "abound.b": "A",
+        "abroad.example": "A",
+        "ad.regex.example": "A",
+        "ad12.regex.example": "A",
+        "ads.example": "A",
+        "ad１.regex.example": "A",
+        "again.example": "A",
+        "axb.lit.example": "A",
+        "a{,2}.brace.example": "A",
+        "a~b.tilde.example": "A",
+        "a b": "A",
+        "b.a.wide.example": "A",
+        "b.and.example": "A",
+        "both.example": "A",
+        "cn.example": "A",
+        "d.class.example": "A",
+        "end.example.x": "A",
+        "fold.example": "A",
+        "in-side": "A",
+        "inside": "A",
+        "multi": "A",
+        "none.example": "A",
+        "other.example": "A",
+        "re.example": "A",
+        "second.example": "A",
+        "star.example": "A",
+        "start.example.x": "A",
+        "the.end.example": "A",
+        "three.alt.example": "A",
+        "track.example": "A",
+        "two.alt.example": "A",
+        "upper.example": "A",
+        "wide.example": "A",
+        "www.ads.example": "A",
+        "www.only.example": "A",
+        "x-y.example": "A",
+        "x.start.example": "A",
+        "xay.example": "A",
+        "xchina.example": "A",
+        "x例y.example": "A",
+        "z.cn.example": "A",
+        "é.posix.example": "A",
+        "例.any.example": "A",
+        "例.uni.example": "A",
+        "例.word.example": "A",
+        "１.nd.example": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,! cn,A",
+      "type": "GeoSite",
+      "payload": "! cn",
+      "target": "A",
+      "matches": {
+        "-b.minus.example": "A",
+        "1.x.example": "A",
+        "[a.br.example": "A",
+        "a b": "A",
+        "a b.ns.example": "A",
+        "a&b.and.example": "A",
+        "a-b.minus.example": "A",
+        "a-b.word.example": "A",
+        "a.b.lit.example": "A",
+        "a.bound.b": "A",
+        "a.cn.example": "A",
+        "a.example/x": "A",
+        "a.hex.example": "A",
+        "a.named.example": "A",
+        "a.star.example": "A",
+        "a.uni.example": "A",
+        "a.wide.example": "A",
+        "a.x.example": "A",
+        "a1.nd.example": "A",
+        "a_1.word.example": "A",
+        "aa.brace.example": "A",
+        "aa.lazy.example": "A",
+        "ab.any.example": "A",
+        "ab.nd.example": "A",
+        "ab.ns.example": "A",
+        "ab1.class.example": "A",
+        "abc.posix.example": "A",
+        "abound.b": "A",
+        "abroad.example": "A",
+        "ad.regex.example": "A",
+        "ad12.regex.example": "A",
+        "ads.example": "A",
+        "ad１.regex.example": "A",
+        "again.example": "A",
+        "axb.lit.example": "A",
+        "a{,2}.brace.example": "A",
+        "a~b.tilde.example": "A",
+        "a b": "A",
+        "b.a.wide.example": "A",
+        "b.and.example": "A",
+        "both.example": "A",
+        "cn.example": "A",
+        "d.class.example": "A",
+        "end.example.x": "A",
+        "fold.example": "A",
+        "in-side": "A",
+        "inside": "A",
+        "multi": "A",
+        "none.example": "A",
+        "other.example": "A",
+        "re.example": "A",
+        "second.example": "A",
+        "star.example": "A",
+        "start.example.x": "A",
+        "the.end.example": "A",
+        "three.alt.example": "A",
+        "track.example": "A",
+        "two.alt.example": "A",
+        "upper.example": "A",
+        "wide.example": "A",
+        "www.ads.example": "A",
+        "www.only.example": "A",
+        "x-y.example": "A",
+        "x.start.example": "A",
+        "xay.example": "A",
+        "xchina.example": "A",
+        "x例y.example": "A",
+        "z.cn.example": "A",
+        "é.posix.example": "A",
+        "例.any.example": "A",
+        "例.uni.example": "A",
+        "例.word.example": "A",
+        "１.nd.example": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,category-ads,A",
+      "type": "GeoSite",
+      "payload": "category-ads",
+      "target": "A",
+      "matches": {
+        "ads.example": "A",
+        "both.example": "A",
+        "cn.example": "A",
+        "none.example": "A",
+        "track.example": "A",
+        "www.ads.example": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,category-ads@ads,A",
+      "type": "GeoSite",
+      "payload": "category-ads@ads",
+      "target": "A",
+      "matches": {
+        "ads.example": "A",
+        "both.example": "A",
+        "track.example": "A",
+        "www.ads.example": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,category-ads@ADS,A",
+      "type": "GeoSite",
+      "payload": "category-ads@ADS",
+      "target": "A",
+      "matches": {
+        "ads.example": "A",
+        "both.example": "A",
+        "track.example": "A",
+        "www.ads.example": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,category-ads@ads@cn,A",
+      "type": "GeoSite",
+      "payload": "category-ads@ads@cn",
+      "target": "A",
+      "matches": {
+        "both.example": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,category-ads@cn,A",
+      "type": "GeoSite",
+      "payload": "category-ads@cn",
+      "target": "A",
+      "matches": {
+        "both.example": "A",
+        "cn.example": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,!category-ads@ads,A",
+      "type": "GeoSite",
+      "payload": "!category-ads@ads",
+      "target": "A",
+      "matches": {
+        "-b.minus.example": "A",
+        "1.x.example": "A",
+        "CHINA.example": "A",
+        "[a.br.example": "A",
+        "a b": "A",
+        "a b.ns.example": "A",
+        "a&b.and.example": "A",
+        "a-b.minus.example": "A",
+        "a-b.word.example": "A",
+        "a.b.lit.example": "A",
+        "a.bound.b": "A",
+        "a.cn.example": "A",
+        "a.example/x": "A",
+        "a.hex.example": "A",
+        "a.mixed.example": "A",
+        "a.named.example": "A",
+        "a.star.example": "A",
+        "a.uni.example": "A",
+        "a.wide.example": "A",
+        "a.x.example": "A",
+        "a1.nd.example": "A",
+        "a_1.word.example": "A",
+        "aa.brace.example": "A",
+        "aa.lazy.example": "A",
+        "ab.any.example": "A",
+        "ab.nd.example": "A",
+        "ab.ns.example": "A",
+        "ab1.class.example": "A",
+        "abc.posix.example": "A",
+        "abound.b": "A",
+        "abroad.example": "A",
+        "ad.regex.example": "A",
+        "ad12.regex.example": "A",
+        "ad１.regex.example": "A",
+        "again.example": "A",
+        "akeywordb.example": "A",
+        "axb.lit.example": "A",
+        "a{,2}.brace.example": "A",
+        "a~b.tilde.example": "A",
+        "a b": "A",
+        "b.a.wide.example": "A",
+        "b.and.example": "A",
+        "china.example": "A",
+        "cn.example": "A",
+        "d.class.example": "A",
+        "end.example.x": "A",
+        "fold.example": "A",
+        "in-side": "A",
+        "inside": "A",
+        "mixed.example": "A",
+        "multi": "A",
+        "none.example": "A",
+        "only.example": "A",
+        "other.example": "A",
+        "re.example": "A",
+        "re12.example": "A",
+        "second.example": "A",
+        "sniffed": "A",
+        "star.example": "A",
+        "start.example.x": "A",
+        "the.end.example": "A",
+        "three.alt.example": "A",
+        "two.alt.example": "A",
+        "upper.example": "A",
+        "wide.example": "A",
+        "www.china.example": "A",
+        "www.only.example": "A",
+        "x-y.example": "A",
+        "x.start.example": "A",
+        "xay.example": "A",
+        "xchina.example": "A",
+        "x例y.example": "A",
+        "z.cn.example": "A",
+        "é.posix.example": "A",
+        "例.any.example": "A",
+        "例.uni.example": "A",
+        "例.word.example": "A",
+        "１.nd.example": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,category-ads@none,A",
+      "type": "GeoSite",
+      "payload": "category-ads@none",
+      "target": "A"
+    },
+    {
+      "rule": "GEOSITE,category-ads@,A",
+      "type": "GeoSite",
+      "payload": "category-ads@",
+      "target": "A",
+      "matches": {
+        "ads.example": "A",
+        "both.example": "A",
+        "cn.example": "A",
+        "none.example": "A",
+        "track.example": "A",
+        "www.ads.example": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,category-ads@ ads ,A",
+      "type": "GeoSite",
+      "payload": "category-ads@ ads",
+      "target": "A",
+      "matches": {
+        "ads.example": "A",
+        "both.example": "A",
+        "track.example": "A",
+        "www.ads.example": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,category-ads@!ads,A",
+      "type": "GeoSite",
+      "payload": "category-ads@!ads",
+      "target": "A"
+    },
+    {
+      "rule": "GEOSITE,geolocation-!cn,A",
+      "type": "GeoSite",
+      "payload": "geolocation-!cn",
+      "target": "A",
+      "matches": {
+        "abroad.example": "A",
+        "again.example": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,geolocation-!cn@!cn,A",
+      "type": "GeoSite",
+      "payload": "geolocation-!cn@!cn",
+      "target": "A",
+      "matches": {
+        "abroad.example": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,empty,A",
+      "type": "GeoSite",
+      "payload": "empty",
+      "target": "A"
+    },
+    {
+      "rule": "GEOSITE,!empty,A",
+      "type": "GeoSite",
+      "payload": "!empty",
+      "target": "A",
+      "matches": {
+        "-b.minus.example": "A",
+        "1.x.example": "A",
+        "CHINA.example": "A",
+        "[a.br.example": "A",
+        "a b": "A",
+        "a b.ns.example": "A",
+        "a&b.and.example": "A",
+        "a-b.minus.example": "A",
+        "a-b.word.example": "A",
+        "a.b.lit.example": "A",
+        "a.bound.b": "A",
+        "a.cn.example": "A",
+        "a.example/x": "A",
+        "a.hex.example": "A",
+        "a.mixed.example": "A",
+        "a.named.example": "A",
+        "a.star.example": "A",
+        "a.uni.example": "A",
+        "a.wide.example": "A",
+        "a.x.example": "A",
+        "a1.nd.example": "A",
+        "a_1.word.example": "A",
+        "aa.brace.example": "A",
+        "aa.lazy.example": "A",
+        "ab.any.example": "A",
+        "ab.nd.example": "A",
+        "ab.ns.example": "A",
+        "ab1.class.example": "A",
+        "abc.posix.example": "A",
+        "abound.b": "A",
+        "abroad.example": "A",
+        "ad.regex.example": "A",
+        "ad12.regex.example": "A",
+        "ads.example": "A",
+        "ad１.regex.example": "A",
+        "again.example": "A",
+        "akeywordb.example": "A",
+        "axb.lit.example": "A",
+        "a{,2}.brace.example": "A",
+        "a~b.tilde.example": "A",
+        "a b": "A",
+        "b.a.wide.example": "A",
+        "b.and.example": "A",
+        "both.example": "A",
+        "china.example": "A",
+        "cn.example": "A",
+        "d.class.example": "A",
+        "end.example.x": "A",
+        "fold.example": "A",
+        "in-side": "A",
+        "inside": "A",
+        "mixed.example": "A",
+        "multi": "A",
+        "none.example": "A",
+        "only.example": "A",
+        "other.example": "A",
+        "re.example": "A",
+        "re12.example": "A",
+        "second.example": "A",
+        "sniffed": "A",
+        "star.example": "A",
+        "start.example.x": "A",
+        "the.end.example": "A",
+        "three.alt.example": "A",
+        "track.example": "A",
+        "two.alt.example": "A",
+        "upper.example": "A",
+        "wide.example": "A",
+        "www.ads.example": "A",
+        "www.china.example": "A",
+        "www.only.example": "A",
+        "x-y.example": "A",
+        "x.start.example": "A",
+        "xay.example": "A",
+        "xchina.example": "A",
+        "x例y.example": "A",
+        "z.cn.example": "A",
+        "é.posix.example": "A",
+        "例.any.example": "A",
+        "例.uni.example": "A",
+        "例.word.example": "A",
+        "１.nd.example": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,star,A",
+      "type": "GeoSite",
+      "payload": "star",
+      "target": "A",
+      "matches": {
+        "a.star.example": "A",
+        "a.wide.example": "A",
+        "b.a.wide.example": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,bad-domain,A",
+      "error": "load GeoSite data error, invalid domain \"+.a..b\": label 3 is empty"
+    },
+    {
+      "rule": "GEOSITE,bad-full,A",
+      "error": "load GeoSite data error, invalid domain \"trailing.example.\": trailing dot is not allowed"
+    },
+    {
+      "rule": "GEOSITE,slash,A",
+      "type": "GeoSite",
+      "payload": "slash",
+      "target": "A",
+      "matches": {
+        "a.example/x": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,missing,A",
+      "error": "load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: list missing not found in GeoSite.dat"
+    },
+    {
+      "rule": "GEOSITE,!missing,A",
+      "error": "load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: list missing not found in GeoSite.dat"
+    },
+    {
+      "rule": "GEOSITE,!,A",
+      "error": "load GeoSite data error, country code could not be empty"
+    },
+    {
+      "rule": "GEOSITE,@ads,A",
+      "error": "load GeoSite data error, empty listname in rule: @ads"
+    },
+    {
+      "rule": "GEOSITE,!@ads,A",
+      "error": "load GeoSite data error, empty listname in rule: @ads"
+    },
+    {
+      "rule": "GEOSITE, cn,A",
+      "type": "GeoSite",
+      "payload": "cn",
+      "target": "A",
+      "matches": {
+        "CHINA.example": "A",
+        "a.mixed.example": "A",
+        "akeywordb.example": "A",
+        "china.example": "A",
+        "mixed.example": "A",
+        "only.example": "A",
+        "re12.example": "A",
+        "sniffed": "A",
+        "www.china.example": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,rx-digits,A",
+      "type": "GeoSite",
+      "payload": "rx-digits",
+      "target": "A",
+      "matches": {
+        "ad12.regex.example": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,rx-word,A",
+      "type": "GeoSite",
+      "payload": "rx-word",
+      "target": "A",
+      "matches": {
+        "a_1.word.example": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,rx-space,A",
+      "type": "GeoSite",
+      "payload": "rx-space",
+      "target": "A",
+      "matches": {
+        "a b": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,rx-not-digit,A",
+      "type": "GeoSite",
+      "payload": "rx-not-digit",
+      "target": "A",
+      "matches": {
+        "ab.nd.example": "A",
+        "１.nd.example": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,rx-not-word,A",
+      "type": "GeoSite",
+      "payload": "rx-not-word",
+      "target": "A",
+      "matches": {
+        "x-y.example": "A",
+        "x例y.example": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,rx-not-space,A",
+      "type": "GeoSite",
+      "payload": "rx-not-space",
+      "target": "A",
+      "matches": {
+        "ab.ns.example": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,rx-boundary,A",
+      "type": "GeoSite",
+      "payload": "rx-boundary",
+      "target": "A",
+      "matches": {
+        "a.bound.b": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,rx-no-boundary,A",
+      "type": "GeoSite",
+      "payload": "rx-no-boundary",
+      "target": "A",
+      "matches": {
+        "inside": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,rx-class,A",
+      "type": "GeoSite",
+      "payload": "rx-class",
+      "target": "A",
+      "matches": {
+        "ab1.class.example": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,rx-class-not,A",
+      "type": "GeoSite",
+      "payload": "rx-class-not",
+      "target": "A",
+      "matches": {
+        "z.cn.example": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,rx-class-posix,A",
+      "type": "GeoSite",
+      "payload": "rx-class-posix",
+      "target": "A",
+      "matches": {
+        "abc.posix.example": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,rx-class-bracket,A",
+      "type": "GeoSite",
+      "payload": "rx-class-bracket",
+      "target": "A",
+      "matches": {
+        "[a.br.example": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,rx-class-and,A",
+      "type": "GeoSite",
+      "payload": "rx-class-and",
+      "target": "A",
+      "matches": {
+        "a&b.and.example": "A",
+        "b.and.example": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,rx-class-tilde,A",
+      "type": "GeoSite",
+      "payload": "rx-class-tilde",
+      "target": "A",
+      "matches": {
+        "a~b.tilde.example": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,rx-class-minus,A",
+      "error": "load GeoSite data error, error parsing regexp: invalid character class range: `a--`"
+    },
+    {
+      "rule": "GEOSITE,rx-literal,A",
+      "type": "GeoSite",
+      "payload": "rx-literal",
+      "target": "A",
+      "matches": {
+        "a.b.lit.example": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,rx-unicode,A",
+      "type": "GeoSite",
+      "payload": "rx-unicode",
+      "target": "A",
+      "matches": {
+        "例.uni.example": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,rx-any,A",
+      "type": "GeoSite",
+      "payload": "rx-any",
+      "target": "A",
+      "matches": {
+        "例.any.example": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,rx-fold,A",
+      "type": "GeoSite",
+      "payload": "rx-fold",
+      "target": "A",
+      "matches": {
+        "fold.example": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,rx-lazy,A",
+      "type": "GeoSite",
+      "payload": "rx-lazy",
+      "target": "A",
+      "matches": {
+        "aa.lazy.example": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,rx-alternatives,A",
+      "type": "GeoSite",
+      "payload": "rx-alternatives",
+      "target": "A",
+      "matches": {
+        "two.alt.example": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,rx-named,A",
+      "type": "GeoSite",
+      "payload": "rx-named",
+      "target": "A",
+      "matches": {
+        "a.named.example": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,rx-end,A",
+      "type": "GeoSite",
+      "payload": "rx-end",
+      "target": "A",
+      "matches": {
+        "the.end.example": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,rx-start,A",
+      "type": "GeoSite",
+      "payload": "rx-start",
+      "target": "A",
+      "matches": {
+        "start.example.x": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,rx-upper,A",
+      "type": "GeoSite",
+      "payload": "rx-upper",
+      "target": "A"
+    },
+    {
+      "rule": "GEOSITE,rx-not-class,A",
+      "type": "GeoSite",
+      "payload": "rx-not-class",
+      "target": "A",
+      "matches": {
+        "a.x.example": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,rx-hex,A",
+      "type": "GeoSite",
+      "payload": "rx-hex",
+      "target": "A",
+      "matches": {
+        "a.hex.example": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,rx-brace,A",
+      "type": "GeoSite",
+      "payload": "rx-brace",
+      "target": "A",
+      "matches": {
+        "a{,2}.brace.example": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,rx-caret-dollar,A",
+      "type": "GeoSite",
+      "payload": "rx-caret-dollar",
+      "target": "A",
+      "matches": {
+        "multi": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,cn,A,no-resolve",
+      "type": "GeoSite",
+      "payload": "cn",
+      "target": "A",
+      "matches": {
+        "CHINA.example": "A",
+        "a.mixed.example": "A",
+        "akeywordb.example": "A",
+        "china.example": "A",
+        "mixed.example": "A",
+        "only.example": "A",
+        "re12.example": "A",
+        "sniffed": "A",
+        "www.china.example": "A"
+      }
+    },
+    {
+      "rule": "GEOSITE,,A",
+      "error": "missing subsequent parameters: GEOSITE"
+    },
+    {
+      "rule": "NOT,((GEOSITE,cn)),A",
+      "type": "NOT",
+      "payload": "(!(GeoSite,cn))",
+      "target": "A",
+      "matches": {
+        "(none)": "A",
+        "-b.minus.example": "A",
+        "1.x.example": "A",
+        "[a.br.example": "A",
+        "a b": "A",
+        "a b.ns.example": "A",
+        "a&b.and.example": "A",
+        "a-b.minus.example": "A",
+        "a-b.word.example": "A",
+        "a.b.lit.example": "A",
+        "a.bound.b": "A",
+        "a.cn.example": "A",
+        "a.example/x": "A",
+        "a.hex.example": "A",
+        "a.named.example": "A",
+        "a.star.example": "A",
+        "a.uni.example": "A",
+        "a.wide.example": "A",
+        "a.x.example": "A",
+        "a1.nd.example": "A",
+        "a_1.word.example": "A",
+        "aa.brace.example": "A",
+        "aa.lazy.example": "A",
+        "ab.any.example": "A",
+        "ab.nd.example": "A",
+        "ab.ns.example": "A",
+        "ab1.class.example": "A",
+        "abc.posix.example": "A",
+        "abound.b": "A",
+        "abroad.example": "A",
+        "ad.regex.example": "A",
+        "ad12.regex.example": "A",
+        "address": "A",
+        "ads.example": "A",
+        "ad１.regex.example": "A",
+        "again.example": "A",
+        "axb.lit.example": "A",
+        "a{,2}.brace.example": "A",
+        "a~b.tilde.example": "A",
+        "a b": "A",
+        "b.a.wide.example": "A",
+        "b.and.example": "A",
+        "both.example": "A",
+        "cn.example": "A",
+        "d.class.example": "A",
+        "end.example.x": "A",
+        "fold.example": "A",
+        "in-side": "A",
+        "inside": "A",
+        "multi": "A",
+        "none.example": "A",
+        "other.example": "A",
+        "re.example": "A",
+        "second.example": "A",
+        "star.example": "A",
+        "start.example.x": "A",
+        "the.end.example": "A",
+        "three.alt.example": "A",
+        "track.example": "A",
+        "two.alt.example": "A",
+        "upper.example": "A",
+        "wide.example": "A",
+        "www.ads.example": "A",
+        "www.only.example": "A",
+        "x-y.example": "A",
+        "x.start.example": "A",
+        "xay.example": "A",
+        "xchina.example": "A",
+        "x例y.example": "A",
+        "z.cn.example": "A",
+        "é.posix.example": "A",
+        "例.any.example": "A",
+        "例.uni.example": "A",
+        "例.word.example": "A",
+        "１.nd.example": "A"
+      }
+    },
+    {
+      "rule": "AND,((GEOSITE,cn),(NETWORK,tcp)),A",
+      "type": "AND",
+      "payload": "((GeoSite,cn) && (Network,tcp))",
+      "target": "A",
+      "matches": {
+        "CHINA.example": "A",
+        "a.mixed.example": "A",
+        "akeywordb.example": "A",
+        "china.example": "A",
+        "mixed.example": "A",
+        "only.example": "A",
+        "re12.example": "A",
+        "sniffed": "A",
+        "www.china.example": "A"
+      }
+    }
+  ]
+}

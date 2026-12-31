@@ -8,11 +8,16 @@ toolchain go1.26.12
 require github.com/metacubex/mihomo v1.19.36
 
 require (
+	github.com/klauspost/compress v1.20.2
+	github.com/maxmind/mmdbwriter v1.2.0
+	google.golang.org/protobuf v1.34.2
+)
+
+require (
 	github.com/bahlo/generic-list-go v0.2.0 // indirect
 	github.com/dlclark/regexp2 v1.12.0 // indirect
 	github.com/fsnotify/fsnotify v1.9.0 // indirect
 	github.com/gofrs/uuid/v5 v5.4.0 // indirect
-	github.com/klauspost/compress v1.20.2 // indirect
 	github.com/metacubex/bart v0.29.0 // indirect
 	github.com/metacubex/bbolt v0.0.0-20260706163408-d4ec34ad7c48 // indirect
 	github.com/metacubex/cpu v0.1.2 // indirect
@@ -29,6 +34,7 @@ require (
 	github.com/miekg/dns v1.1.63 // indirect
 	github.com/openacid/low v0.1.21 // indirect
 	github.com/oschwald/maxminddb-golang v1.12.0 // indirect
+	github.com/oschwald/maxminddb-golang/v2 v2.1.1 // indirect
 	github.com/samber/lo v1.53.0 // indirect
 	github.com/sirupsen/logrus v1.9.4 // indirect
 	github.com/vmihailenco/msgpack/v5 v5.4.1 // indirect
@@ -43,7 +49,6 @@ require (
 	golang.org/x/sys v0.46.0 // indirect
 	golang.org/x/text v0.39.0 // indirect
 	golang.org/x/tools v0.47.0 // indirect
-	google.golang.org/protobuf v1.34.2 // indirect
 )
 
 // As mihomo's own go.mod has it.

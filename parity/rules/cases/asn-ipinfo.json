@@ -1,0 +1,51 @@
+{
+  "asn": {
+    "type": "ipinfo generic_asn_free.mmdb",
+    "ip-version": 6,
+    "record-size": 24,
+    "records": {
+      "192.0.2.0/24": {
+        "asn": "AS64496",
+        "name": "Example"
+      },
+      "2001:db8::/32": {
+        "asn": "AS64496",
+        "name": "Example"
+      },
+      "198.51.100.0/24": {
+        "asn": "AS64497"
+      },
+      "0.0.0.0/2": {
+        "asn": "AS1"
+      }
+    }
+  },
+  "connections": {
+    "to 192.0.2.1": {
+      "network": "tcp",
+      "dst-ip": "192.0.2.1"
+    },
+    "to 198.51.100.127": {
+      "network": "tcp",
+      "dst-ip": "198.51.100.127"
+    },
+    "to 2001:db8::1": {
+      "network": "tcp",
+      "dst-ip": "2001:db8::1"
+    },
+    "to 10.1.1.1": {
+      "network": "tcp",
+      "dst-ip": "10.1.1.1"
+    },
+    "name": {
+      "network": "tcp",
+      "host": "example.com"
+    }
+  },
+  "rules": [
+    "IP-ASN,64496,A",
+    "IP-ASN,64497,A",
+    "IP-ASN,AS64496,A",
+    "IP-ASN,1,A"
+  ]
+}

@@ -1,0 +1,695 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "files": {
+    "GeoIP.dat": "CjgKAkNOEggKBMAAAgAQGBIICgTGM2QAEBkSFAoQIAENuAAAAAAAAAAAAAAAABAgEggKBMAAAgAQGQodCgdwcml2YXRlEggKBAoAAAAQCBIICgTAqAAAEBAKBwoFRU1QVFkKDQoDYWxsEgYKBAAAAAAKHgoGbWFwcGVkEhQKEAAAAAAAAAAAAAD//8sAcQAQeAoUCgh1bm1hc2tlZBIICgTLAHFjEBg="
+  },
+  "rule-sets": {
+    "classical": {
+      "count": 2,
+      "warnings": [
+        "Load GeoIP rule: missing",
+        "parse classical rule [GEOIP,missing] error: [GeoIP] failed to decode geodata file: GeoIP.dat, base error: country code missing not found in GeoIP.dat"
+      ]
+    }
+  },
+  "rules": [
+    {
+      "rule": "GEOIP,cn,A",
+      "type": "GeoIP",
+      "payload": "cn",
+      "target": "A",
+      "matches": {
+        "to 192.0.2.1": "A",
+        "to 198.51.100.127": "A",
+        "to 2001:db8::1": "A"
+      },
+      "resolves": [
+        "from 192.0.2.1",
+        "name",
+        "name from 192.0.2.1",
+        "to 10.1.1.1",
+        "to 172.16.3.1",
+        "to 192.0.2.1",
+        "to 192.168.1.1",
+        "to 198.51.100.127",
+        "to 198.51.100.128",
+        "to 2001:db8::1",
+        "to 203.0.113.1",
+        "to ::ffff:192.0.2.1",
+        "to ::ffff:203.0.113.1",
+        "to fd00::1"
+      ]
+    },
+    {
+      "rule": "GEOIP,cn,A,no-resolve",
+      "type": "GeoIP",
+      "payload": "cn",
+      "target": "A",
+      "matches": {
+        "to 192.0.2.1": "A",
+        "to 198.51.100.127": "A",
+        "to 2001:db8::1": "A"
+      }
+    },
+    {
+      "rule": "GEOIP,cn,A,src",
+      "type": "SrcGeoIP",
+      "payload": "cn",
+      "target": "A",
+      "matches": {
+        "from 192.0.2.1": "A",
+        "name from 192.0.2.1": "A"
+      }
+    },
+    {
+      "rule": "SRC-GEOIP,cn,A",
+      "type": "SrcGeoIP",
+      "payload": "cn",
+      "target": "A",
+      "matches": {
+        "from 192.0.2.1": "A",
+        "name from 192.0.2.1": "A"
+      }
+    },
+    {
+      "rule": "GEOIP,CN,A",
+      "type": "GeoIP",
+      "payload": "cn",
+      "target": "A",
+      "matches": {
+        "to 192.0.2.1": "A",
+        "to 198.51.100.127": "A",
+        "to 2001:db8::1": "A"
+      },
+      "resolves": [
+        "from 192.0.2.1",
+        "name",
+        "name from 192.0.2.1",
+        "to 10.1.1.1",
+        "to 172.16.3.1",
+        "to 192.0.2.1",
+        "to 192.168.1.1",
+        "to 198.51.100.127",
+        "to 198.51.100.128",
+        "to 2001:db8::1",
+        "to 203.0.113.1",
+        "to ::ffff:192.0.2.1",
+        "to ::ffff:203.0.113.1",
+        "to fd00::1"
+      ]
+    },
+    {
+      "rule": "GEOIP,CN,A,no-resolve",
+      "type": "GeoIP",
+      "payload": "cn",
+      "target": "A",
+      "matches": {
+        "to 192.0.2.1": "A",
+        "to 198.51.100.127": "A",
+        "to 2001:db8::1": "A"
+      }
+    },
+    {
+      "rule": "GEOIP,CN,A,src",
+      "type": "SrcGeoIP",
+      "payload": "cn",
+      "target": "A",
+      "matches": {
+        "from 192.0.2.1": "A",
+        "name from 192.0.2.1": "A"
+      }
+    },
+    {
+      "rule": "SRC-GEOIP,CN,A",
+      "type": "SrcGeoIP",
+      "payload": "cn",
+      "target": "A",
+      "matches": {
+        "from 192.0.2.1": "A",
+        "name from 192.0.2.1": "A"
+      }
+    },
+    {
+      "rule": "GEOIP,!cn,A",
+      "type": "GeoIP",
+      "payload": "!cn",
+      "target": "A",
+      "matches": {
+        "from 192.0.2.1": "A",
+        "to 10.1.1.1": "A",
+        "to 172.16.3.1": "A",
+        "to 192.168.1.1": "A",
+        "to 198.51.100.128": "A",
+        "to 203.0.113.1": "A",
+        "to ::ffff:192.0.2.1": "A",
+        "to ::ffff:203.0.113.1": "A",
+        "to fd00::1": "A"
+      },
+      "resolves": [
+        "from 192.0.2.1",
+        "name",
+        "name from 192.0.2.1",
+        "to 10.1.1.1",
+        "to 172.16.3.1",
+        "to 192.0.2.1",
+        "to 192.168.1.1",
+        "to 198.51.100.127",
+        "to 198.51.100.128",
+        "to 2001:db8::1",
+        "to 203.0.113.1",
+        "to ::ffff:192.0.2.1",
+        "to ::ffff:203.0.113.1",
+        "to fd00::1"
+      ]
+    },
+    {
+      "rule": "GEOIP,!cn,A,no-resolve",
+      "type": "GeoIP",
+      "payload": "!cn",
+      "target": "A",
+      "matches": {
+        "from 192.0.2.1": "A",
+        "to 10.1.1.1": "A",
+        "to 172.16.3.1": "A",
+        "to 192.168.1.1": "A",
+        "to 198.51.100.128": "A",
+        "to 203.0.113.1": "A",
+        "to ::ffff:192.0.2.1": "A",
+        "to ::ffff:203.0.113.1": "A",
+        "to fd00::1": "A"
+      }
+    },
+    {
+      "rule": "GEOIP,!cn,A,src",
+      "type": "SrcGeoIP",
+      "payload": "!cn",
+      "target": "A"
+    },
+    {
+      "rule": "SRC-GEOIP,!cn,A",
+      "type": "SrcGeoIP",
+      "payload": "!cn",
+      "target": "A"
+    },
+    {
+      "rule": "GEOIP,private,A",
+      "type": "GeoIP",
+      "payload": "private",
+      "target": "A",
+      "matches": {
+        "to 10.1.1.1": "A",
+        "to 192.168.1.1": "A"
+      },
+      "resolves": [
+        "from 192.0.2.1",
+        "name",
+        "name from 192.0.2.1",
+        "to 10.1.1.1",
+        "to 172.16.3.1",
+        "to 192.0.2.1",
+        "to 192.168.1.1",
+        "to 198.51.100.127",
+        "to 198.51.100.128",
+        "to 2001:db8::1",
+        "to 203.0.113.1",
+        "to ::ffff:192.0.2.1",
+        "to ::ffff:203.0.113.1",
+        "to fd00::1"
+      ]
+    },
+    {
+      "rule": "GEOIP,private,A,no-resolve",
+      "type": "GeoIP",
+      "payload": "private",
+      "target": "A",
+      "matches": {
+        "to 10.1.1.1": "A",
+        "to 192.168.1.1": "A"
+      }
+    },
+    {
+      "rule": "GEOIP,private,A,src",
+      "type": "SrcGeoIP",
+      "payload": "private",
+      "target": "A"
+    },
+    {
+      "rule": "SRC-GEOIP,private,A",
+      "type": "SrcGeoIP",
+      "payload": "private",
+      "target": "A"
+    },
+    {
+      "rule": "GEOIP,empty,A",
+      "type": "GeoIP",
+      "payload": "empty",
+      "target": "A",
+      "resolves": [
+        "from 192.0.2.1",
+        "name",
+        "name from 192.0.2.1",
+        "to 10.1.1.1",
+        "to 172.16.3.1",
+        "to 192.0.2.1",
+        "to 192.168.1.1",
+        "to 198.51.100.127",
+        "to 198.51.100.128",
+        "to 2001:db8::1",
+        "to 203.0.113.1",
+        "to ::ffff:192.0.2.1",
+        "to ::ffff:203.0.113.1",
+        "to fd00::1"
+      ]
+    },
+    {
+      "rule": "GEOIP,empty,A,no-resolve",
+      "type": "GeoIP",
+      "payload": "empty",
+      "target": "A"
+    },
+    {
+      "rule": "GEOIP,empty,A,src",
+      "type": "SrcGeoIP",
+      "payload": "empty",
+      "target": "A"
+    },
+    {
+      "rule": "SRC-GEOIP,empty,A",
+      "type": "SrcGeoIP",
+      "payload": "empty",
+      "target": "A"
+    },
+    {
+      "rule": "GEOIP,!empty,A",
+      "type": "GeoIP",
+      "payload": "!empty",
+      "target": "A",
+      "matches": {
+        "from 192.0.2.1": "A",
+        "to 10.1.1.1": "A",
+        "to 172.16.3.1": "A",
+        "to 192.0.2.1": "A",
+        "to 192.168.1.1": "A",
+        "to 198.51.100.127": "A",
+        "to 198.51.100.128": "A",
+        "to 2001:db8::1": "A",
+        "to 203.0.113.1": "A",
+        "to ::ffff:192.0.2.1": "A",
+        "to ::ffff:203.0.113.1": "A",
+        "to fd00::1": "A"
+      },
+      "resolves": [
+        "from 192.0.2.1",
+        "name",
+        "name from 192.0.2.1",
+        "to 10.1.1.1",
+        "to 172.16.3.1",
+        "to 192.0.2.1",
+        "to 192.168.1.1",
+        "to 198.51.100.127",
+        "to 198.51.100.128",
+        "to 2001:db8::1",
+        "to 203.0.113.1",
+        "to ::ffff:192.0.2.1",
+        "to ::ffff:203.0.113.1",
+        "to fd00::1"
+      ]
+    },
+    {
+      "rule": "GEOIP,!empty,A,no-resolve",
+      "type": "GeoIP",
+      "payload": "!empty",
+      "target": "A",
+      "matches": {
+        "from 192.0.2.1": "A",
+        "to 10.1.1.1": "A",
+        "to 172.16.3.1": "A",
+        "to 192.0.2.1": "A",
+        "to 192.168.1.1": "A",
+        "to 198.51.100.127": "A",
+        "to 198.51.100.128": "A",
+        "to 2001:db8::1": "A",
+        "to 203.0.113.1": "A",
+        "to ::ffff:192.0.2.1": "A",
+        "to ::ffff:203.0.113.1": "A",
+        "to fd00::1": "A"
+      }
+    },
+    {
+      "rule": "GEOIP,!empty,A,src",
+      "type": "SrcGeoIP",
+      "payload": "!empty",
+      "target": "A",
+      "matches": {
+        "from 192.0.2.1": "A",
+        "name from 192.0.2.1": "A"
+      }
+    },
+    {
+      "rule": "SRC-GEOIP,!empty,A",
+      "type": "SrcGeoIP",
+      "payload": "!empty",
+      "target": "A",
+      "matches": {
+        "from 192.0.2.1": "A",
+        "name from 192.0.2.1": "A"
+      }
+    },
+    {
+      "rule": "GEOIP,all,A",
+      "type": "GeoIP",
+      "payload": "all",
+      "target": "A",
+      "matches": {
+        "from 192.0.2.1": "A",
+        "to 10.1.1.1": "A",
+        "to 172.16.3.1": "A",
+        "to 192.0.2.1": "A",
+        "to 192.168.1.1": "A",
+        "to 198.51.100.127": "A",
+        "to 198.51.100.128": "A",
+        "to 203.0.113.1": "A"
+      },
+      "resolves": [
+        "from 192.0.2.1",
+        "name",
+        "name from 192.0.2.1",
+        "to 10.1.1.1",
+        "to 172.16.3.1",
+        "to 192.0.2.1",
+        "to 192.168.1.1",
+        "to 198.51.100.127",
+        "to 198.51.100.128",
+        "to 2001:db8::1",
+        "to 203.0.113.1",
+        "to ::ffff:192.0.2.1",
+        "to ::ffff:203.0.113.1",
+        "to fd00::1"
+      ]
+    },
+    {
+      "rule": "GEOIP,all,A,no-resolve",
+      "type": "GeoIP",
+      "payload": "all",
+      "target": "A",
+      "matches": {
+        "from 192.0.2.1": "A",
+        "to 10.1.1.1": "A",
+        "to 172.16.3.1": "A",
+        "to 192.0.2.1": "A",
+        "to 192.168.1.1": "A",
+        "to 198.51.100.127": "A",
+        "to 198.51.100.128": "A",
+        "to 203.0.113.1": "A"
+      }
+    },
+    {
+      "rule": "GEOIP,all,A,src",
+      "type": "SrcGeoIP",
+      "payload": "all",
+      "target": "A",
+      "matches": {
+        "from 192.0.2.1": "A",
+        "name from 192.0.2.1": "A"
+      }
+    },
+    {
+      "rule": "SRC-GEOIP,all,A",
+      "type": "SrcGeoIP",
+      "payload": "all",
+      "target": "A",
+      "matches": {
+        "from 192.0.2.1": "A",
+        "name from 192.0.2.1": "A"
+      }
+    },
+    {
+      "rule": "GEOIP,mapped,A",
+      "type": "GeoIP",
+      "payload": "mapped",
+      "target": "A",
+      "matches": {
+        "to ::ffff:203.0.113.1": "A"
+      },
+      "resolves": [
+        "from 192.0.2.1",
+        "name",
+        "name from 192.0.2.1",
+        "to 10.1.1.1",
+        "to 172.16.3.1",
+        "to 192.0.2.1",
+        "to 192.168.1.1",
+        "to 198.51.100.127",
+        "to 198.51.100.128",
+        "to 2001:db8::1",
+        "to 203.0.113.1",
+        "to ::ffff:192.0.2.1",
+        "to ::ffff:203.0.113.1",
+        "to fd00::1"
+      ]
+    },
+    {
+      "rule": "GEOIP,mapped,A,no-resolve",
+      "type": "GeoIP",
+      "payload": "mapped",
+      "target": "A",
+      "matches": {
+        "to ::ffff:203.0.113.1": "A"
+      }
+    },
+    {
+      "rule": "GEOIP,mapped,A,src",
+      "type": "SrcGeoIP",
+      "payload": "mapped",
+      "target": "A"
+    },
+    {
+      "rule": "SRC-GEOIP,mapped,A",
+      "type": "SrcGeoIP",
+      "payload": "mapped",
+      "target": "A"
+    },
+    {
+      "rule": "GEOIP,unmasked,A",
+      "type": "GeoIP",
+      "payload": "unmasked",
+      "target": "A",
+      "matches": {
+        "from 192.0.2.1": "A",
+        "to 203.0.113.1": "A"
+      },
+      "resolves": [
+        "from 192.0.2.1",
+        "name",
+        "name from 192.0.2.1",
+        "to 10.1.1.1",
+        "to 172.16.3.1",
+        "to 192.0.2.1",
+        "to 192.168.1.1",
+        "to 198.51.100.127",
+        "to 198.51.100.128",
+        "to 2001:db8::1",
+        "to 203.0.113.1",
+        "to ::ffff:192.0.2.1",
+        "to ::ffff:203.0.113.1",
+        "to fd00::1"
+      ]
+    },
+    {
+      "rule": "GEOIP,unmasked,A,no-resolve",
+      "type": "GeoIP",
+      "payload": "unmasked",
+      "target": "A",
+      "matches": {
+        "from 192.0.2.1": "A",
+        "to 203.0.113.1": "A"
+      }
+    },
+    {
+      "rule": "GEOIP,unmasked,A,src",
+      "type": "SrcGeoIP",
+      "payload": "unmasked",
+      "target": "A"
+    },
+    {
+      "rule": "SRC-GEOIP,unmasked,A",
+      "type": "SrcGeoIP",
+      "payload": "unmasked",
+      "target": "A"
+    },
+    {
+      "rule": "GEOIP,lan,A",
+      "type": "GeoIP",
+      "payload": "lan",
+      "target": "A",
+      "matches": {
+        "to 10.1.1.1": "A",
+        "to 172.16.3.1": "A",
+        "to 192.168.1.1": "A",
+        "to fd00::1": "A"
+      },
+      "resolves": [
+        "from 192.0.2.1",
+        "name",
+        "name from 192.0.2.1",
+        "to 10.1.1.1",
+        "to 172.16.3.1",
+        "to 192.0.2.1",
+        "to 192.168.1.1",
+        "to 198.51.100.127",
+        "to 198.51.100.128",
+        "to 2001:db8::1",
+        "to 203.0.113.1",
+        "to ::ffff:192.0.2.1",
+        "to ::ffff:203.0.113.1",
+        "to fd00::1"
+      ]
+    },
+    {
+      "rule": "GEOIP,lan,A,no-resolve",
+      "type": "GeoIP",
+      "payload": "lan",
+      "target": "A",
+      "matches": {
+        "to 10.1.1.1": "A",
+        "to 172.16.3.1": "A",
+        "to 192.168.1.1": "A",
+        "to fd00::1": "A"
+      }
+    },
+    {
+      "rule": "GEOIP,lan,A,src",
+      "type": "SrcGeoIP",
+      "payload": "lan",
+      "target": "A"
+    },
+    {
+      "rule": "SRC-GEOIP,lan,A",
+      "type": "SrcGeoIP",
+      "payload": "lan",
+      "target": "A"
+    },
+    {
+      "rule": "GEOIP,missing,A",
+      "error": "[GeoIP] failed to decode geodata file: GeoIP.dat, base error: country code missing not found in GeoIP.dat"
+    },
+    {
+      "rule": "GEOIP,!missing,A",
+      "error": "[GeoIP] failed to decode geodata file: GeoIP.dat, base error: country code missing not found in GeoIP.dat"
+    },
+    {
+      "rule": "GEOIP,!,A",
+      "error": "[GeoIP] failed to decode geodata file: GeoIP.dat, base error: country code  not found in GeoIP.dat"
+    },
+    {
+      "rule": "GEOIP,,A",
+      "error": "missing subsequent parameters: GEOIP"
+    },
+    {
+      "rule": "AND,((GEOIP,cn),(NOT,((GEOIP,cn,src)))),A",
+      "type": "AND",
+      "payload": "((GeoIP,cn) && (NOT,(!(SrcGeoIP,cn))))",
+      "target": "A",
+      "matches": {
+        "to 192.0.2.1": "A",
+        "to 198.51.100.127": "A",
+        "to 2001:db8::1": "A"
+      },
+      "resolves": [
+        "from 192.0.2.1",
+        "name",
+        "name from 192.0.2.1",
+        "to 10.1.1.1",
+        "to 172.16.3.1",
+        "to 192.0.2.1",
+        "to 192.168.1.1",
+        "to 198.51.100.127",
+        "to 198.51.100.128",
+        "to 2001:db8::1",
+        "to 203.0.113.1",
+        "to ::ffff:192.0.2.1",
+        "to ::ffff:203.0.113.1",
+        "to fd00::1"
+      ]
+    },
+    {
+      "rule": "OR,((GEOIP,private),(GEOIP,cn)),A",
+      "type": "OR",
+      "payload": "((GeoIP,private) || (GeoIP,cn))",
+      "target": "A",
+      "matches": {
+        "to 10.1.1.1": "A",
+        "to 192.0.2.1": "A",
+        "to 192.168.1.1": "A",
+        "to 198.51.100.127": "A",
+        "to 2001:db8::1": "A"
+      },
+      "resolves": [
+        "from 192.0.2.1",
+        "name",
+        "name from 192.0.2.1",
+        "to 10.1.1.1",
+        "to 172.16.3.1",
+        "to 192.0.2.1",
+        "to 192.168.1.1",
+        "to 198.51.100.127",
+        "to 198.51.100.128",
+        "to 2001:db8::1",
+        "to 203.0.113.1",
+        "to ::ffff:192.0.2.1",
+        "to ::ffff:203.0.113.1",
+        "to fd00::1"
+      ]
+    },
+    {
+      "rule": "RULE-SET,classical,A",
+      "type": "RuleSet",
+      "payload": "classical",
+      "target": "A",
+      "matches": {
+        "to 192.0.2.1": "A",
+        "to 198.51.100.127": "A",
+        "to 2001:db8::1": "A"
+      },
+      "resolves": [
+        "from 192.0.2.1",
+        "name",
+        "name from 192.0.2.1",
+        "to 10.1.1.1",
+        "to 172.16.3.1",
+        "to 192.0.2.1",
+        "to 192.168.1.1",
+        "to 198.51.100.127",
+        "to 198.51.100.128",
+        "to 2001:db8::1",
+        "to 203.0.113.1",
+        "to ::ffff:192.0.2.1",
+        "to ::ffff:203.0.113.1",
+        "to fd00::1"
+      ]
+    },
+    {
+      "rule": "RULE-SET,classical,A,src",
+      "type": "RuleSet",
+      "payload": "classical",
+      "target": "A",
+      "matches": {
+        "from 192.0.2.1": "A",
+        "name from 192.0.2.1": "A",
+        "to 10.1.1.1": "A",
+        "to 192.168.1.1": "A"
+      }
+    },
+    {
+      "rule": "RULE-SET,classical,A,no-resolve",
+      "type": "RuleSet",
+      "payload": "classical",
+      "target": "A",
+      "matches": {
+        "to 192.0.2.1": "A",
+        "to 198.51.100.127": "A",
+        "to 2001:db8::1": "A"
+      }
+    }
+  ]
+}

@@ -1,0 +1,388 @@
+{
+  "connections": {
+    "a.example": {
+      "network": "tcp",
+      "host": "a.example"
+    },
+    "b.example": {
+      "network": "tcp",
+      "host": "b.example"
+    },
+    "c.example": {
+      "network": "tcp",
+      "host": "c.example"
+    },
+    "d.example": {
+      "network": "tcp",
+      "host": "d.example"
+    },
+    "e.example": {
+      "network": "tcp",
+      "host": "e.example"
+    },
+    "f.example": {
+      "network": "tcp",
+      "host": "f.example"
+    },
+    "g.example": {
+      "network": "tcp",
+      "host": "g.example"
+    },
+    "h.example": {
+      "network": "tcp",
+      "host": "h.example"
+    },
+    "i.example": {
+      "network": "tcp",
+      "host": "i.example"
+    },
+    "j.example": {
+      "network": "tcp",
+      "host": "j.example"
+    },
+    "k.example": {
+      "network": "tcp",
+      "host": "k.example"
+    },
+    "l.example": {
+      "network": "tcp",
+      "host": "l.example"
+    },
+    "m.example": {
+      "network": "tcp",
+      "host": "m.example"
+    },
+    "n.example": {
+      "network": "tcp",
+      "host": "n.example"
+    },
+    "o.example": {
+      "network": "tcp",
+      "host": "o.example"
+    },
+    "p.example": {
+      "network": "tcp",
+      "host": "p.example"
+    },
+    "x.a.example": {
+      "network": "tcp",
+      "host": "x.a.example"
+    },
+    "x.b.example": {
+      "network": "tcp",
+      "host": "x.b.example"
+    },
+    "x.d.example": {
+      "network": "tcp",
+      "host": "x.d.example"
+    },
+    "x.p.example": {
+      "network": "tcp",
+      "host": "x.p.example"
+    },
+    "12": {
+      "network": "tcp",
+      "host": "12"
+    },
+    "1.5": {
+      "network": "tcp",
+      "host": "1.5"
+    },
+    "true": {
+      "network": "tcp",
+      "host": "true"
+    },
+    "null": {
+      "network": "tcp",
+      "host": "null"
+    },
+    "yes": {
+      "network": "tcp",
+      "host": "yes"
+    },
+    "31": {
+      "network": "tcp",
+      "host": "31"
+    },
+    "0x1f": {
+      "network": "tcp",
+      "host": "0x1f"
+    },
+    "2020-01-01": {
+      "network": "tcp",
+      "host": "2020-01-01"
+    },
+    ".inf": {
+      "network": "tcp",
+      "host": ".inf"
+    },
+    "inf": {
+      "network": "tcp",
+      "host": "inf"
+    },
+    "-j.example": {
+      "network": "tcp",
+      "host": "-j.example"
+    },
+    "?k.example": {
+      "network": "tcp",
+      "host": "?k.example"
+    },
+    ":l.example": {
+      "network": "tcp",
+      "host": ":l.example"
+    },
+    "d'.example": {
+      "network": "tcp",
+      "host": "d'.example"
+    },
+    "+.a.example": {
+      "network": "tcp",
+      "host": "+.a.example"
+    },
+    "%g.example": {
+      "network": "tcp",
+      "host": "%g.example"
+    },
+    "<<": {
+      "network": "tcp",
+      "host": "<<"
+    },
+    "=": {
+      "network": "tcp",
+      "host": "="
+    },
+    "(none)": {
+      "network": "tcp",
+      "host": ""
+    },
+    "b.example, c.example": {
+      "network": "tcp",
+      "host": "b.example, c.example"
+    },
+    "d.example e.example": {
+      "network": "tcp",
+      "host": "d.example e.example"
+    },
+    "c.example# no note": {
+      "network": "tcp",
+      "host": "c.example# no note"
+    },
+    "'e.example'# note": {
+      "network": "tcp",
+      "host": "'e.example'# note"
+    },
+    "!h.example": {
+      "network": "tcp",
+      "host": "!h.example"
+    }
+  },
+  "rule-sets": {
+    "rules-key": {
+      "behavior": "domain",
+      "format": "yaml",
+      "text": "rules:\n  - a.example\n"
+    },
+    "both": {
+      "behavior": "domain",
+      "format": "yaml",
+      "text": "payload:\n  - a.example\nrules:\n  - b.example\n"
+    },
+    "later-head": {
+      "behavior": "domain",
+      "format": "yaml",
+      "text": "# note\nname: x\n\npayload:\n  - a.example\n"
+    },
+    "head-comment": {
+      "behavior": "domain",
+      "format": "yaml",
+      "text": "payload: # note\n  - a.example\n"
+    },
+    "head-quoted": {
+      "behavior": "domain",
+      "format": "yaml",
+      "text": "\"payload\":\n  - a.example\n"
+    },
+    "head-indented": {
+      "behavior": "domain",
+      "format": "yaml",
+      "text": "  payload:\n  - a.example\n"
+    },
+    "head-deeper": {
+      "behavior": "domain",
+      "format": "yaml",
+      "text": "    payload:\n  - a.example\n"
+    },
+    "head-spaced": {
+      "behavior": "domain",
+      "format": "yaml",
+      "text": "payload :\n  - a.example\n"
+    },
+    "head-tagged": {
+      "behavior": "domain",
+      "format": "yaml",
+      "text": "payload: !!seq\n  - a.example\n"
+    },
+    "head-flow": {
+      "behavior": "domain",
+      "format": "yaml",
+      "text": "payload: [a.example]\n"
+    },
+    "head-flow-open": {
+      "behavior": "domain",
+      "format": "yaml",
+      "text": "payload: [\n  a.example,\n]\n"
+    },
+    "head-other": {
+      "behavior": "domain",
+      "format": "yaml",
+      "text": "Payload:\n  - a.example\n"
+    },
+    "no-head": {
+      "behavior": "domain",
+      "format": "yaml",
+      "text": "- a.example\n- b.example\n"
+    },
+    "no-head-no-end": {
+      "behavior": "domain",
+      "format": "yaml",
+      "text": "- a.example\n- b.example"
+    },
+    "one-line": {
+      "behavior": "domain",
+      "format": "yaml",
+      "text": "payload:"
+    },
+    "one-line-end": {
+      "behavior": "domain",
+      "format": "yaml",
+      "text": "payload:\n"
+    },
+    "last-line-open": {
+      "behavior": "domain",
+      "format": "yaml",
+      "text": "payload:\n  - a.example\n  - b.example"
+    },
+    "document": {
+      "behavior": "domain",
+      "format": "yaml",
+      "text": "---\npayload:\n  - a.example\n...\n  - b.example\n"
+    },
+    "not-indented": {
+      "behavior": "domain",
+      "format": "yaml",
+      "text": "payload:\n- a.example\n- b.example\n"
+    },
+    "tabs": {
+      "behavior": "domain",
+      "format": "yaml",
+      "text": "payload:\n\t- a.example\n  -\tb.example\n  - \tc.example\n"
+    },
+    "crlf": {
+      "behavior": "domain",
+      "format": "yaml",
+      "text": "payload:\r\n  - a.example\r\n  - 'b.example'\r\n"
+    },
+    "quotes": {
+      "behavior": "domain",
+      "format": "yaml",
+      "text": "payload:\n  - 'a.example'\n  - \"b.example\"\n  - \"\\x63.example\"\n  - 'd''.example'\n  - 'e.example\n  - f.example'\n  - \"g.example\\\"\n"
+    },
+    "comments": {
+      "behavior": "domain",
+      "format": "yaml",
+      "text": "payload:\n  # - a.example\n  - b.example # note\n  - c.example# no note\n  - 'd.example' # note\n  - 'e.example'# note\n  #\n"
+    },
+    "scalars": {
+      "behavior": "domain",
+      "format": "yaml",
+      "text": "payload:\n  - 1.5\n  - 12\n  - true\n  - ~\n  - null\n  - 2020-01-01\n  - 0x1f\n  - \n  -\n  - ''\n  - yes\n  - .inf\n"
+    },
+    "tags": {
+      "behavior": "domain",
+      "format": "yaml",
+      "text": "payload:\n  - !!str a.example\n  - !!binary Yi5leGFtcGxl\n  - !!int 12\n  - !!int b\n  - !x c.example\n  - ! d.example\n"
+    },
+    "nodes": {
+      "behavior": "domain",
+      "format": "yaml",
+      "text": "payload:\n  - a: b\n  - [a.example]\n  - {a: b}\n  - - a.example\n  - &x b.example\n  - *x\n  - |\n    c.example\n  - >-\n    d.example\n  - ? e\n  - e.example: \n"
+    },
+    "marks": {
+      "behavior": "domain",
+      "format": "yaml",
+      "text": "payload:\n  - +.a.example\n  - *.b.example\n  - .c.example\n  - '*.d.example'\n  - @e.example\n  - `f.example`\n  - %g.example\n  - !h.example\n  - &i.example\n  - -j.example\n  - ?k.example\n  - :l.example\n  - ,m.example\n  - |n.example\n  - >o.example\n  - \"*.p.example\"\n"
+    },
+    "continued": {
+      "behavior": "domain",
+      "format": "yaml",
+      "text": "payload:\n  - a.example\n    b.example\n  - c.example\n    \n  d.example\n"
+    },
+    "other-key-after": {
+      "behavior": "domain",
+      "format": "yaml",
+      "text": "payload:\n  - a.example\nother:\n  - b.example\nmore: 1\n  - c.example\n"
+    },
+    "two-on-a-line": {
+      "behavior": "domain",
+      "format": "yaml",
+      "text": "payload:\n  - a.example\n  - b.example, c.example\n  - d.example e.example\n"
+    },
+    "merge": {
+      "behavior": "domain",
+      "format": "yaml",
+      "text": "payload:\n  - <<\n  - =\n  - a.example\n"
+    },
+    "both-in-one": {
+      "behavior": "domain",
+      "format": "yaml",
+      "text": "rules:\n  - a.example\npayload: [b.example]\n  - c.example\n"
+    },
+    "both-in-one-turned": {
+      "behavior": "domain",
+      "format": "yaml",
+      "text": "payload:\n  - a.example\nrules: [b.example]\n  - c.example\nother: 1\n"
+    },
+    "bom": {
+      "behavior": "domain",
+      "format": "yaml",
+      "text": "﻿payload:\n  - a.example\n"
+    }
+  },
+  "rules": [
+    "RULE-SET,rules-key,A",
+    "RULE-SET,both,A",
+    "RULE-SET,later-head,A",
+    "RULE-SET,head-comment,A",
+    "RULE-SET,head-quoted,A",
+    "RULE-SET,head-indented,A",
+    "RULE-SET,head-deeper,A",
+    "RULE-SET,head-spaced,A",
+    "RULE-SET,head-tagged,A",
+    "RULE-SET,head-flow,A",
+    "RULE-SET,head-flow-open,A",
+    "RULE-SET,head-other,A",
+    "RULE-SET,no-head,A",
+    "RULE-SET,no-head-no-end,A",
+    "RULE-SET,one-line,A",
+    "RULE-SET,one-line-end,A",
+    "RULE-SET,last-line-open,A",
+    "RULE-SET,document,A",
+    "RULE-SET,not-indented,A",
+    "RULE-SET,tabs,A",
+    "RULE-SET,crlf,A",
+    "RULE-SET,quotes,A",
+    "RULE-SET,comments,A",
+    "RULE-SET,scalars,A",
+    "RULE-SET,tags,A",
+    "RULE-SET,nodes,A",
+    "RULE-SET,marks,A",
+    "RULE-SET,continued,A",
+    "RULE-SET,other-key-after,A",
+    "RULE-SET,two-on-a-line,A",
+    "RULE-SET,merge,A",
+    "RULE-SET,both-in-one,A",
+    "RULE-SET,both-in-one-turned,A",
+    "RULE-SET,bom,A"
+  ]
+}

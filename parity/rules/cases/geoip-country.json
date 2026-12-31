@@ -1,0 +1,177 @@
+{
+  "country": {
+    "type": "GeoLite2-Country",
+    "ip-version": 6,
+    "record-size": 24,
+    "records": {
+      "192.0.2.0/24": {
+        "country": {
+          "iso_code": "CN",
+          "geoname_id": 7
+        },
+        "continent": {
+          "code": "AS"
+        }
+      },
+      "198.51.100.0/25": {
+        "country": {
+          "iso_code": "US",
+          "geoname_id": 7
+        },
+        "continent": {
+          "code": "AS"
+        }
+      },
+      "2001:db8::/32": {
+        "country": {
+          "iso_code": "CN",
+          "geoname_id": 7
+        },
+        "continent": {
+          "code": "AS"
+        }
+      },
+      "10.0.0.0/8": {
+        "country": {
+          "iso_code": "PRIVATE",
+          "geoname_id": 7
+        },
+        "continent": {
+          "code": "AS"
+        }
+      },
+      "203.0.113.128/25": {
+        "registered_country": {
+          "iso_code": "CN"
+        }
+      },
+      "2001:db8:1::/48": {
+        "country": "CN"
+      },
+      "2001:db8:2::/48": {
+        "country": {
+          "iso_code": 12
+        }
+      }
+    }
+  },
+  "connections": {
+    "to 192.0.2.1": {
+      "network": "tcp",
+      "dst-ip": "192.0.2.1"
+    },
+    "to 172.16.3.1": {
+      "network": "tcp",
+      "dst-ip": "172.16.3.1"
+    },
+    "to 198.51.100.127": {
+      "network": "tcp",
+      "dst-ip": "198.51.100.127"
+    },
+    "to 198.51.100.128": {
+      "network": "tcp",
+      "dst-ip": "198.51.100.128"
+    },
+    "to 2001:db8::1": {
+      "network": "tcp",
+      "dst-ip": "2001:db8::1"
+    },
+    "to fd00::1": {
+      "network": "tcp",
+      "dst-ip": "fd00::1"
+    },
+    "to 10.1.1.1": {
+      "network": "tcp",
+      "dst-ip": "10.1.1.1"
+    },
+    "to ::ffff:192.0.2.1": {
+      "network": "tcp",
+      "dst-ip": "::ffff:192.0.2.1"
+    },
+    "to ::ffff:203.0.113.1": {
+      "network": "tcp",
+      "dst-ip": "::ffff:203.0.113.1"
+    },
+    "to 203.0.113.1": {
+      "network": "tcp",
+      "dst-ip": "203.0.113.1"
+    },
+    "to 192.168.1.1": {
+      "network": "tcp",
+      "dst-ip": "192.168.1.1"
+    },
+    "from 192.0.2.1": {
+      "network": "tcp",
+      "src-ip": "192.0.2.1",
+      "dst-ip": "203.0.113.1"
+    },
+    "name": {
+      "network": "tcp",
+      "host": "example.com"
+    },
+    "name from 192.0.2.1": {
+      "network": "tcp",
+      "host": "example.com",
+      "src-ip": "192.0.2.1"
+    },
+    "to 203.0.113.200": {
+      "network": "tcp",
+      "dst-ip": "203.0.113.200"
+    },
+    "to 2001:db8:1::1": {
+      "network": "tcp",
+      "dst-ip": "2001:db8:1::1"
+    },
+    "to 100.64.0.1": {
+      "network": "tcp",
+      "dst-ip": "100.64.0.1"
+    },
+    "to 2001:db8:2::1": {
+      "network": "tcp",
+      "dst-ip": "2001:db8:2::1"
+    }
+  },
+  "rules": [
+    "GEOIP,cn,A",
+    "GEOIP,cn,A,no-resolve",
+    "GEOIP,cn,A,src",
+    "SRC-GEOIP,cn,A",
+    "GEOIP,CN,A",
+    "GEOIP,CN,A,no-resolve",
+    "GEOIP,CN,A,src",
+    "SRC-GEOIP,CN,A",
+    "GEOIP,us,A",
+    "GEOIP,us,A,no-resolve",
+    "GEOIP,us,A,src",
+    "SRC-GEOIP,us,A",
+    "GEOIP,!cn,A",
+    "GEOIP,!cn,A,no-resolve",
+    "GEOIP,!cn,A,src",
+    "SRC-GEOIP,!cn,A",
+    "GEOIP,private,A",
+    "GEOIP,private,A,no-resolve",
+    "GEOIP,private,A,src",
+    "SRC-GEOIP,private,A",
+    "GEOIP,lan,A",
+    "GEOIP,lan,A,no-resolve",
+    "GEOIP,lan,A,src",
+    "SRC-GEOIP,lan,A",
+    "GEOIP,missing,A",
+    "GEOIP,missing,A,no-resolve",
+    "GEOIP,missing,A,src",
+    "SRC-GEOIP,missing,A",
+    "GEOIP,,A",
+    "AND,((GEOIP,cn),(NOT,((GEOIP,cn,src)))),A",
+    "OR,((GEOIP,private),(GEOIP,cn)),A",
+    "RULE-SET,classical,A",
+    "RULE-SET,classical,A,src",
+    "RULE-SET,classical,A,no-resolve"
+  ],
+  "rule-sets": {
+    "classical": {
+      "behavior": "classical",
+      "format": "text",
+      "text": "GEOIP,cn\nGEOIP,missing\nSRC-GEOIP,private\n"
+    }
+  }
+}

@@ -5,14 +5,17 @@
 mod matcher;
 mod parse;
 mod pattern;
-mod text;
+mod rule_set;
+pub(crate) mod text;
 
 use std::collections::HashMap;
 use std::fmt;
 use std::net::IpAddr;
+use std::sync::Arc;
 
-use matcher::Matcher;
+use matcher::{Matcher, Query};
 pub use parse::RuleError;
+pub use rule_set::{Behavior, Format, RuleSet, RuleSetError};
 
 /// The transport of a connection.
 #[allow(missing_docs, reason = "the names say it")]
@@ -83,8 +86,11 @@ names! {
         DomainKeyword = "DomainKeyword",
         DomainRegex = "DomainRegex",
         DomainWildcard = "DomainWildcard",
+        GeoSite = "GeoSite",
         GeoIp = "GeoIP",
         SrcGeoIp = "SrcGeoIP",
+        IpAsn = "IPASN",
+        SrcIpAsn = "SrcIPASN",
         IpCidr = "IPCIDR",
         SrcIpCidr = "SrcIPCIDR",
         IpSuffix = "IPSuffix",
@@ -103,6 +109,7 @@ names! {
         ProcessPathRegex = "ProcessPathRegex",
         ProcessNameWildcard = "ProcessNameWildcard",
         ProcessPathWildcard = "ProcessPathWildcard",
+        RuleSet = "RuleSet",
         Network = "Network",
         Uid = "Uid",
         SubRules = "SubRules",
@@ -204,10 +211,16 @@ pub struct Looked {
     pub process: bool,
 }
 
-/// The rule lists `SUB-RULE` can send a connection through, by name.
-///
-/// They may name each other. Whoever builds them makes sure that they form no circle.
-pub type SubRules = HashMap<String, Vec<Rule>>;
+/// The lists that rules know by name.
+#[derive(Debug, Default)]
+pub struct Lists {
+    /// The rules `SUB-RULE` can send a connection through.
+    ///
+    /// They may name each other. Whoever builds them makes sure that they form no circle.
+    pub sub_rules: HashMap<String, Vec<Rule>>,
+    /// The rule sets of `RULE-SET`. One that is not there matches nothing.
+    pub rule_sets: HashMap<String, Arc<RuleSet>>,
+}
 
 /// One line of `rules`.
 #[derive(Debug)]
@@ -245,16 +258,23 @@ impl Rule {
         &'a self,
         connection: &Connection,
         looked: Looked,
-        sub_rules: &'a SubRules,
+        lists: &'a Lists,
     ) -> Result<Option<&'a str>, Need> {
-        if !self.matcher.matches(connection, looked)? {
+        let query = Query {
+            connection,
+            looked,
+            lists,
+            swapped: false,
+            depth: 0,
+        };
+        if !self.matcher.matches(query)? {
             return Ok(None);
         }
         if self.kind != RuleType::SubRules {
             return Ok(Some(&self.target));
         }
-        for rule in sub_rules.get(&self.target).into_iter().flatten() {
-            match rule.apply(connection, looked, sub_rules)? {
+        for rule in lists.sub_rules.get(&self.target).into_iter().flatten() {
+            match rule.apply(connection, looked, lists)? {
                 // It goes on with the next rule of the list.
                 None | Some("PASS-RULE") => {}
                 target => return Ok(target),

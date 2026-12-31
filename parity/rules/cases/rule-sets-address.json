@@ -1,0 +1,204 @@
+{
+  "connections": {
+    "to 192.0.2.63": {
+      "network": "tcp",
+      "dst-ip": "192.0.2.63"
+    },
+    "to 192.0.2.64": {
+      "network": "tcp",
+      "dst-ip": "192.0.2.64"
+    },
+    "to 192.0.2.100": {
+      "network": "tcp",
+      "dst-ip": "192.0.2.100"
+    },
+    "to 192.0.2.127": {
+      "network": "tcp",
+      "dst-ip": "192.0.2.127"
+    },
+    "to 192.0.2.128": {
+      "network": "tcp",
+      "dst-ip": "192.0.2.128"
+    },
+    "to 198.51.100.5": {
+      "network": "tcp",
+      "dst-ip": "198.51.100.5"
+    },
+    "to 198.51.100.6": {
+      "network": "tcp",
+      "dst-ip": "198.51.100.6"
+    },
+    "to 198.51.100.7": {
+      "network": "tcp",
+      "dst-ip": "198.51.100.7"
+    },
+    "to 198.51.100.8": {
+      "network": "tcp",
+      "dst-ip": "198.51.100.8"
+    },
+    "to 203.0.113.0": {
+      "network": "tcp",
+      "dst-ip": "203.0.113.0"
+    },
+    "to 203.0.113.127": {
+      "network": "tcp",
+      "dst-ip": "203.0.113.127"
+    },
+    "to 203.0.113.128": {
+      "network": "tcp",
+      "dst-ip": "203.0.113.128"
+    },
+    "to 10.0.0.0": {
+      "network": "tcp",
+      "dst-ip": "10.0.0.0"
+    },
+    "to 10.127.255.255": {
+      "network": "tcp",
+      "dst-ip": "10.127.255.255"
+    },
+    "to 10.128.0.0": {
+      "network": "tcp",
+      "dst-ip": "10.128.0.0"
+    },
+    "to 2001:db8:4:ffff:ffff:ffff:ffff:ffff": {
+      "network": "tcp",
+      "dst-ip": "2001:db8:4:ffff:ffff:ffff:ffff:ffff"
+    },
+    "to 2001:db8:5::": {
+      "network": "tcp",
+      "dst-ip": "2001:db8:5::"
+    },
+    "to 2001:db8:5:ffff:ffff:ffff:ffff:ffff": {
+      "network": "tcp",
+      "dst-ip": "2001:db8:5:ffff:ffff:ffff:ffff:ffff"
+    },
+    "to 2001:db8:6::": {
+      "network": "tcp",
+      "dst-ip": "2001:db8:6::"
+    },
+    "to ::ffff:203.0.113.5": {
+      "network": "tcp",
+      "dst-ip": "::ffff:203.0.113.5"
+    },
+    "to ::ffff:192.0.2.100": {
+      "network": "tcp",
+      "dst-ip": "::ffff:192.0.2.100"
+    },
+    "to ::1": {
+      "network": "tcp",
+      "dst-ip": "::1"
+    },
+    "to ::": {
+      "network": "tcp",
+      "dst-ip": "::"
+    },
+    "to 255.255.255.255": {
+      "network": "tcp",
+      "dst-ip": "255.255.255.255"
+    },
+    "to 0.0.0.0": {
+      "network": "tcp",
+      "dst-ip": "0.0.0.0"
+    },
+    "from 192.0.2.99": {
+      "network": "tcp",
+      "src-ip": "192.0.2.99",
+      "dst-ip": "100.64.0.1"
+    },
+    "from 192.0.2.99 to a name": {
+      "network": "tcp",
+      "src-ip": "192.0.2.99",
+      "host": "example.com"
+    },
+    "name": {
+      "network": "tcp",
+      "host": "example.com"
+    },
+    "zone": {
+      "network": "tcp",
+      "dst-ip": "2001:db8:5::1%en0"
+    }
+  },
+  "rule-sets": {
+    "text": {
+      "behavior": "ipcidr",
+      "format": "text",
+      "text": "192.0.2.64/26\n192.0.2.96/27\n198.51.100.7/32\n198.51.100.6/32\n203.0.113.77/25\n10.0.0.0/9\n2001:db8:5::/48\n2001:db8:1::1/128\n::ffff:203.0.113.0/120\n::1/128\n255.255.255.255/32\n0.0.0.0/32\n192.0.2.1\n192.0.2.0/33\n192.0.2/24\n2001:db8::/129\nfe80::1%en0/64\na/24\n192.0.2.0/\n192.0.2.0/024\n192.0.2.0/-1\n/24\n192.0.02.0/24\n192.0.2.0/24 x"
+    },
+    "yaml": {
+      "behavior": "ipcidr",
+      "format": "yaml",
+      "text": "payload:\n  - 192.0.2.64/26\n  - 192.0.2.96/27\n  - 198.51.100.7/32\n  - 198.51.100.6/32\n  - 203.0.113.77/25\n  - 10.0.0.0/9\n  - 2001:db8:5::/48\n  - 2001:db8:1::1/128\n  - ::ffff:203.0.113.0/120\n  - ::1/128\n  - 255.255.255.255/32\n  - 0.0.0.0/32\n  - 192.0.2.1\n  - 192.0.2.0/33\n  - 192.0.2/24\n  - 2001:db8::/129\n  - fe80::1%en0/64\n  - a/24\n  - 192.0.2.0/\n  - 192.0.2.0/024\n  - 192.0.2.0/-1\n  - /24\n  - 192.0.02.0/24\n  - 192.0.2.0/24 x\n"
+    },
+    "binary": {
+      "behavior": "ipcidr",
+      "format": "mrs",
+      "convert": "text",
+      "text": "192.0.2.64/26\n192.0.2.96/27\n198.51.100.7/32\n198.51.100.6/32\n203.0.113.77/25\n10.0.0.0/9\n2001:db8:5::/48\n2001:db8:1::1/128\n::1/128\n255.255.255.255/32\n0.0.0.0/32"
+    },
+    "binary-mapped": {
+      "behavior": "ipcidr",
+      "format": "mrs",
+      "convert": "text",
+      "text": "192.0.2.64/26\n::ffff:203.0.113.0/120"
+    },
+    "everything": {
+      "behavior": "ipcidr",
+      "format": "text",
+      "text": "0.0.0.0/0\n::/0\n"
+    },
+    "everything-4": {
+      "behavior": "ipcidr",
+      "format": "text",
+      "text": "0.0.0.0/0\n"
+    },
+    "halves": {
+      "behavior": "ipcidr",
+      "format": "text",
+      "text": "0.0.0.0/1\n128.0.0.0/1\n"
+    },
+    "nothing": {
+      "behavior": "ipcidr",
+      "format": "text",
+      "text": ""
+    },
+    "binary-everything": {
+      "behavior": "ipcidr",
+      "format": "mrs",
+      "convert": "text",
+      "text": "0.0.0.0/0\n::/0"
+    }
+  },
+  "rules": [
+    "RULE-SET,text,A",
+    "RULE-SET,text,A,no-resolve",
+    "RULE-SET,text,A,src",
+    "RULE-SET,yaml,A",
+    "RULE-SET,yaml,A,no-resolve",
+    "RULE-SET,yaml,A,src",
+    "RULE-SET,binary,A",
+    "RULE-SET,binary,A,no-resolve",
+    "RULE-SET,binary,A,src",
+    "RULE-SET,binary-mapped,A",
+    "RULE-SET,binary-mapped,A,no-resolve",
+    "RULE-SET,binary-mapped,A,src",
+    "RULE-SET,everything,A",
+    "RULE-SET,everything,A,no-resolve",
+    "RULE-SET,everything,A,src",
+    "RULE-SET,everything-4,A",
+    "RULE-SET,everything-4,A,no-resolve",
+    "RULE-SET,everything-4,A,src",
+    "RULE-SET,halves,A",
+    "RULE-SET,halves,A,no-resolve",
+    "RULE-SET,halves,A,src",
+    "RULE-SET,nothing,A",
+    "RULE-SET,nothing,A,no-resolve",
+    "RULE-SET,nothing,A,src",
+    "RULE-SET,binary-everything,A",
+    "RULE-SET,binary-everything,A,no-resolve",
+    "RULE-SET,binary-everything,A,src",
+    "RULE-SET,text,A,src,no-resolve",
+    "AND,((RULE-SET,text,src),(RULE-SET,text)),A",
+    "NOT,((RULE-SET,text,no-resolve)),A"
+  ]
+}
