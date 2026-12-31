@@ -180,7 +180,7 @@ fn write_address(out: &mut Vec<u8>, address: SocketAddr) {
 }
 
 /// Takes the packets of SOCKS5 clients, each of which names its target.
-pub async fn serve_packets(hub: Arc<Hub>, socket: UdpSocket, speaks: Speaks) {
+pub async fn serve_packets(hub: Arc<Hub>, socket: UdpSocket) {
     let socket = Arc::new(socket);
     let Ok(to) = socket.local_addr() else { return };
     let table = udp::Table::new(Arc::clone(&hub));
@@ -210,7 +210,8 @@ pub async fn serve_packets(hub: Arc<Hub>, socket: UdpSocket, speaks: Speaks) {
             users: Users::default(),
             from,
             to,
-            name: speaks.name(),
+            // Also on the port for all: it is the one of SOCKS that takes packets there.
+            name: Speaks::Socks.name(),
         };
         let mut session = client.session(Inbound::Socks5, &target.host, target.port, "");
         session.connection.network = Network::Udp;

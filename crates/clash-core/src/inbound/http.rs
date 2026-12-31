@@ -115,7 +115,7 @@ pub async fn serve(client: &Client, mut stream: Peekable<TcpStream>) -> io::Resu
         request.set("Host", host.as_bytes());
         match body {
             Body::Length(length) => request.set("Content-Length", length.to_string()),
-            Body::Chunked => request.set("Transfer-Encoding", "chunked"),
+            Body::Chunked { .. } => request.set("Transfer-Encoding", "chunked"),
             _ if ["POST", "PUT", "PATCH"].contains(&&*method) => request.set("Content-Length", "0"),
             _ => {}
         }
@@ -185,7 +185,7 @@ pub async fn serve(client: &Client, mut stream: Peekable<TcpStream>) -> io::Resu
         let has_length = matches!(body, Body::Length(length) if length > 0);
         // What the server did not wait for is in the way of the next request.
         let is_end = !is_all || !(stays && has_length) && (server_closes || !stays);
-        if body == Body::Chunked {
+        if matches!(body, Body::Chunked { .. }) {
             head.set("Transfer-Encoding", "chunked");
         }
         if is_end {
@@ -217,6 +217,14 @@ pub async fn serve(client: &Client, mut stream: Peekable<TcpStream>) -> io::Resu
 enum Broken {
     Client(io::Error),
     Server,
+}
+
+/// Whether a body broke off, or is none, and that not because of the server.
+fn is_of_client(why: &io::Error) -> bool {
+    matches!(
+        why.kind(),
+        io::ErrorKind::UnexpectedEof | io::ErrorKind::InvalidData
+    )
 }
 
 /// Requests that change nothing, so that they do no harm if they come twice.
@@ -280,7 +288,7 @@ async fn ask(
             let mut sent = pin!(copy_body(client, &mut writer, body));
             tokio::select! {
                 biased;
-                sent = &mut sent => Err(sent.is_ok()),
+                sent = &mut sent => Err(sent),
                 head = last_answer(&mut reader) => Ok(head?),
             }
         };
@@ -291,14 +299,21 @@ async fn ask(
                 server.rejoin(held);
                 return Ok((head, false));
             }
-            Err(is_all) => is_all && writer.flush().await.is_ok(),
+            Err(Ok(())) => writer.flush().await.is_ok(),
+            // What the client sends makes no sense, or it left in the middle.
+            Err(Err(why)) if is_of_client(&why) => return Err(Broken::Client(why)),
+            Err(Err(_)) => false,
         };
         let held = reader.take_held(usize::MAX);
         drop((reader, writer));
         server.rejoin(held);
         if !is_all {
-            // An error may be on either side. If it is the server's, there may be an answer all the same.
-            return Ok((last_answer(server).await?, false));
+            // The server takes no more. There may be an answer all the same.
+            return tokio::select! {
+                biased;
+                head = last_answer(server) => Ok((head?, false)),
+                () = gone(client) => Err(Broken::Client(io::ErrorKind::UnexpectedEof.into())),
+            };
         }
     }
     let head = tokio::select! {

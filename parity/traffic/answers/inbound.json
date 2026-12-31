@@ -805,6 +805,27 @@
         "HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\nContent-Length: 0\r\n\r\n<ends>"
       ]
     },
+    "get/trailer": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | trailer: X-Sum | transfer-encoding: chunked",
+        "5\r\nhello\r\n0\r\nX-Sum: 7\r\n\r\n<ends>"
+      ],
+      "web": [
+        "#1 GET /trailer HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get/trailer-stay": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: keep-alive | keep-alive: timeout=4 | proxy-connection: keep-alive | trailer: X-Sum | transfer-encoding: chunked",
+        "5\r\nhello\r\n0\r\nX-Sum: 7\r\n\r\n",
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET /trailer HTTP/1.1 | host: $web | user-agent: test <>",
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
     "get/user-in-address": {
       "read": [
         "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
@@ -1103,6 +1124,16 @@
         "<waits>"
       ]
     },
+    "packets/in-name": {
+      "read": [
+        "\u0000\u0000\u0000\u0001$packets:re: x"
+      ]
+    },
+    "packets/in-name-socks": {
+      "read": [
+        "<waits>"
+      ]
+    },
     "packets/mapped": {
       "read": [
         "\u0000\u0000\u0000\u0001$packets:re: hello"
@@ -1116,6 +1147,12 @@
     "packets/refused": {
       "read": [
         "<waits>"
+      ]
+    },
+    "packets/refused-address-then-other": {
+      "read": [
+        "<waits>",
+        "\u0000\u0000\u0000\u0001$packets:re: y"
       ]
     },
     "packets/refused-then-other": {

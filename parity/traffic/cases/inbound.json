@@ -4102,6 +4102,102 @@
      "answer"
     ]
    ]
+  },
+  "get/trailer": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://$web/trailer HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "get/trailer-stay": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://$web/trailer HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\nProxy-Connection: keep-alive\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "read",
+     "25"
+    ],
+    [
+     "send",
+     "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "packets/refused-address-then-other": {
+   "profile": "mixed-port: $MIXED\nhosts: {echo.example: 127.0.0.1}\nrules: [\"DOMAIN,echo.example,DIRECT\",\"MATCH,REJECT\"]\n",
+   "script": [
+    [
+     "packet",
+     "$MIXED",
+     "\u0000\u0000\u0000\u0001$packets:x"
+    ],
+    [
+     "answer"
+    ],
+    [
+     "packet",
+     "$MIXED",
+     "\u0000\u0000\u0000\u0003\fecho.example$packets::y"
+    ],
+    [
+     "answer"
+    ]
+   ]
+  },
+  "packets/in-name": {
+   "profile": "mixed-port: $MIXED\nrules: [\"IN-NAME,DEFAULT-MIXED,REJECT\",\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
+   "script": [
+    [
+     "packet",
+     "$MIXED",
+     "\u0000\u0000\u0000\u0001$packets:x"
+    ],
+    [
+     "answer"
+    ]
+   ]
+  },
+  "packets/in-name-socks": {
+   "profile": "mixed-port: $MIXED\nrules: [\"IN-NAME,DEFAULT-SOCKS,REJECT\",\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
+   "script": [
+    [
+     "packet",
+     "$MIXED",
+     "\u0000\u0000\u0000\u0001$packets:x"
+    ],
+    [
+     "answer"
+    ]
+   ]
   }
  }
 }

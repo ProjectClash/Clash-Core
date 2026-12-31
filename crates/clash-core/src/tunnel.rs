@@ -53,6 +53,16 @@ impl Session {
         join(&host, connection.dst_port)
     }
 
+    /// The address that the client has for its target, if it has one.
+    pub(crate) fn address(&self) -> Option<IpAddr> {
+        let connection = &self.connection;
+        let ip = match crate::net::address(&connection.host) {
+            Ok(address) => Some(address.ip),
+            Err(_) => connection.dst_ip,
+        };
+        ip.map(|ip| ip.to_canonical())
+    }
+
     fn network(&self) -> &'static str {
         match self.connection.network {
             Network::Tcp => "TCP",
@@ -538,9 +548,13 @@ impl Tunnel {
                 None => return Ok(()),
             }
             if is_fake {
+                // The client asked for just this name. What `hosts` has for it is looked at later.
                 connection.dst_ip = None;
-            } else if let Some(ip) = self.address_in_hosts(&connection.host) {
+                return Ok(());
+            }
+            if let Some(ip) = self.address_in_hosts(&connection.host) {
                 connection.dst_ip = Some(ip);
+                return Ok(());
             }
         }
         // Only one step is taken, so that the rules see the name that it leads to and not one further on.

@@ -26,7 +26,10 @@ pub struct Head {
 pub enum Body {
     None,
     Length(u64),
-    Chunked,
+    /// With whether fields are announced that come after it.
+    Chunked {
+        has_trailer: bool,
+    },
     /// With the connection.
     UntilClose,
 }
@@ -178,7 +181,8 @@ impl Head {
         let coding = self.get("Transfer-Encoding");
         if !coding.is_empty() {
             return if coding.eq_ignore_ascii_case("chunked") {
-                Ok(Some(Body::Chunked))
+                let has_trailer = !self.get("Trailer").is_empty();
+                Ok(Some(Body::Chunked { has_trailer }))
             } else {
                 Err(broken("unsupported transfer encoding"))
             };
@@ -312,13 +316,28 @@ where
     Ok(held.bytes)
 }
 
-/// Passes a body on. Chunks are cut anew, and what stands behind the last one is left out.
+/// Passes a body on. Chunks are cut anew, and of what stands behind the last one only the fields that the head
+/// announces are kept.
 pub async fn copy_body<R, W>(from: &mut Peekable<R>, to: &mut W, body: Body) -> io::Result<()>
 where
     R: AsyncRead + Unpin,
     W: AsyncWrite + Unpin,
 {
     pass_body(from, to, body, true).await
+}
+
+/// How long the fields behind a body may be.
+const TRAILER: usize = 1 << 14;
+
+/// Whether a line is a field that may stand behind a body: one that says nothing of where the body ends.
+fn may_trail(line: &[u8]) -> bool {
+    let Some(at) = line.iter().position(|byte| *byte == b':') else {
+        return false;
+    };
+    let name = &line[..at];
+    let is_barred = |barred: &str| name.eq_ignore_ascii_case(barred.as_bytes());
+    let barred = ["Transfer-Encoding", "Content-Length", "Trailer"];
+    !name.is_empty() && name.iter().copied().all(is_token) && !barred.into_iter().any(is_barred)
 }
 
 async fn pass_body<R, W>(
@@ -343,7 +362,7 @@ where
                 }
             }
         }
-        Body::Chunked => {
+        Body::Chunked { has_trailer } => {
             loop {
                 let line = read_line(from).await?;
                 let size = line
@@ -363,9 +382,20 @@ where
                     return Err(broken("malformed chunk"));
                 }
             }
-            while !read_line(from).await?.is_empty() {}
+            let mut end = Limited::new(TRAILER);
+            end.add(b"0\r\n")?;
+            loop {
+                let line = read_line(from).await?;
+                if line.is_empty() {
+                    break;
+                }
+                if has_trailer && may_trail(&line) {
+                    end.add(&[&line, &b"\r\n"[..]].concat())?;
+                }
+            }
+            end.add(b"\r\n")?;
             if as_chunks {
-                to.write_all(b"0\r\n\r\n").await?;
+                to.write_all(&end.bytes).await?;
             }
         }
     }

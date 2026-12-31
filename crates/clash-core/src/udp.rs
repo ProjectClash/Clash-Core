@@ -1,7 +1,8 @@
 //! Packets. Those of one client share a way out, whatever their targets.
 
 use std::collections::HashMap;
-use std::net::{IpAddr, SocketAddr};
+use std::io::ErrorKind;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -103,14 +104,28 @@ impl Table {
     }
 }
 
+/// What a way out needs to know of a target.
+#[derive(Clone, Copy)]
+struct Way {
+    /// Whether packets go out by themselves.
+    is_direct: bool,
+    /// What stands for the address of a name if packets end here, so that nobody is asked for it.
+    stands_in: Option<Ipv4Addr>,
+    version: IpVersion,
+}
+
 /// Finds where a packet goes. What was found once is `known` for as long as the way out lasts.
 async fn find(
     tunnel: &Arc<Tunnel>,
     known: &mut HashMap<String, IpAddr>,
-    is_direct: bool,
+    way: Way,
     session: &Session,
 ) -> Result<Option<IpAddr>, String> {
     let connection = &session.connection;
+    if let Some(ip) = way.stands_in {
+        return Ok(connection.dst_ip.or(Some(ip.into())));
+    }
+    let is_direct = way.is_direct;
     let has_own = is_direct && tunnel.names.has_own_for_direct();
     if connection.host.is_empty() || connection.dst_ip.is_some() && !has_own {
         return Ok(connection.dst_ip);
@@ -121,7 +136,7 @@ async fn find(
     let whose = if is_direct { Whose::Direct } else { Whose::Any };
     let found = tunnel
         .names
-        .find_one(tunnel, whose, &connection.host, IpVersion::Dual);
+        .find_one(tunnel, whose, &connection.host, way.version);
     let found = timeout(DIAL_TIMEOUT, found).await;
     let found = found.map_err(|_| "context deadline exceeded".to_owned())?;
     let ip = found.map_err(|why| format!("can't resolve ip: {}", why.why))?;
@@ -162,13 +177,21 @@ async fn serve(
     else {
         return;
     };
-    let is_direct = match last {
-        Outbound::Proxy(proxy) => matches!(proxy.kind, ProxyKind::Direct | ProxyKind::Compatible),
-        Outbound::Group(_) => false,
+    let Outbound::Proxy(proxy) = last else {
+        return;
+    };
+    let way = Way {
+        is_direct: outbound::is_direct(proxy.kind),
+        stands_in: match proxy.kind {
+            // The answer comes from there.
+            ProxyKind::Dns => Some(Ipv4Addr::new(127, 0, 0, 2)),
+            kind => (!outbound::is_way(kind)).then_some(Ipv4Addr::UNSPECIFIED),
+        },
+        version: (proxy.options.common()).map_or(IpVersion::Dual, |(_, common)| common.ip_version),
     };
     // Which address stands for which name.
     let mut known = HashMap::new();
-    let ip = match find(tunnel, &mut known, is_direct, &session).await {
+    let ip = match find(tunnel, &mut known, way, &session).await {
         Ok(Some(ip)) => ip,
         Ok(None) => return,
         Err(why) => return tunnel.tell_failure(&session, &route, &why.into()),
@@ -181,6 +204,8 @@ async fn serve(
     tunnel.tell(&session, &route, &chain);
     let guard = tunnel.add(session, &route, chain);
 
+    // Which address the client has for a target. What comes back has to come from that one.
+    let mut told: HashMap<IpAddr, IpAddr> = HashMap::new();
     let mut next = Some(first);
     let mut buffer = vec![0; usize::from(u16::MAX)];
     let mut end = Instant::now() + IDLE;
@@ -189,10 +214,14 @@ async fn serve(
             mut session,
             payload,
         }) = next.take()
+            && let given = session.address()
             && tunnel.prepare(&mut session).is_ok()
         {
-            match find(tunnel, &mut known, is_direct, &session).await {
+            match find(tunnel, &mut known, way, &session).await {
                 Ok(Some(ip)) => {
+                    if let Some(given) = given {
+                        told.entry(ip).or_insert(given);
+                    }
                     let to = SocketAddr::new(ip, session.connection.dst_port);
                     if packets.send(&payload, to).await.is_ok() {
                         guard.count_up(payload.len());
@@ -209,11 +238,17 @@ async fn serve(
                 None => return,
             },
             received = packets.receive(&mut buffer) => {
-                // An error here is about a packet sent before, which nobody took.
-                if let Ok((count, from)) = received {
-                    guard.count_down(count);
-                    end = Instant::now() + IDLE;
-                    back(&buffer[..count], from);
+                match received {
+                    Ok((count, from)) => {
+                        guard.count_down(count);
+                        end = Instant::now() + IDLE;
+                        let ip = told.get(&from.ip()).copied().unwrap_or(from.ip());
+                        back(&buffer[..count], SocketAddr::new(ip, from.port()));
+                    }
+                    // Nothing will ever come. The next packet may have another way.
+                    Err(why) if why.kind() == ErrorKind::UnexpectedEof => return,
+                    // It is about a packet sent before, which nobody took.
+                    Err(_) => {}
                 }
             }
             () = sleep_until(end) => return,
