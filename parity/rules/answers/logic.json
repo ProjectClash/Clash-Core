@@ -296,6 +296,54 @@
         "quic": "TLS",
         "web": "TLS"
       }
+    },
+    {
+      "rule": "AND,(DOMAIN,example.org)(NETWORK,TCP),A",
+      "type": "AND",
+      "payload": "((Domain,example.org) && (Network,tcp))",
+      "target": "A",
+      "matches": {
+        "other": "A"
+      }
+    },
+    {
+      "rule": "AND,(DOMAIN,example.org),(NETWORK,TCP),A",
+      "type": "AND",
+      "payload": "((Domain,example.org) && (Network,tcp))",
+      "target": "A",
+      "matches": {
+        "other": "A"
+      }
+    },
+    {
+      "rule": "OR,((DOMAIN,example.org)),((NETWORK,UDP)),A",
+      "error": "unsupported rule type: (DOMAIN"
+    },
+    {
+      "rule": "NOT,(DOMAIN,example.org)(NETWORK,TCP),A",
+      "error": "not rule must contain one rule"
+    },
+    {
+      "rule": "AND,((DOMAIN,example.org)junk(NETWORK,TCP)),A",
+      "type": "AND",
+      "payload": "((Domain,example.org) && (Network,tcp))",
+      "target": "A",
+      "matches": {
+        "other": "A"
+      }
+    },
+    {
+      "rule": "AND,(junk(DOMAIN,example.org)),A",
+      "type": "AND",
+      "payload": "((Domain,example.org))",
+      "target": "A",
+      "matches": {
+        "other": "A"
+      }
+    },
+    {
+      "rule": "SUB-RULE,(DOMAIN,example.org)(NETWORK,TCP),tcp",
+      "error": "Sub-Rule rule must contain one rule"
     }
   ]
 }
