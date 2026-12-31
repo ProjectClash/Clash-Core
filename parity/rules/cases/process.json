@@ -27,6 +27,16 @@
     },
     "unknown": {
       "network": "tcp"
+    },
+    "long-s": {
+      "network": "tcp",
+      "process": "ſafari",
+      "process-path": "/Applications/ſafari"
+    },
+    "dotless-i": {
+      "network": "tcp",
+      "process": "ı",
+      "process-path": "İ"
     }
   },
   "rules": [
@@ -49,6 +59,15 @@
     "PROCESS-NAME-REGEX,(,A",
     "PROCESS-NAME-REGEX,^.{1,4}$,A",
     "PROCESS-PATH-REGEX,/bin/.+,A",
-    "PROCESS-PATH-REGEX,^$,A"
+    "PROCESS-PATH-REGEX,^$,A",
+    "PROCESS-NAME,SAFARI,A",
+    "PROCESS-NAME,i,A",
+    "PROCESS-PATH,i,A",
+    "PROCESS-NAME,I,A",
+    "PROCESS-NAME-WILDCARD,ı*,A",
+    "PROCESS-PATH-WILDCARD,i,A",
+    "PROCESS-NAME-REGEX,^SAFARI$,A",
+    "PROCESS-NAME-REGEX,^i$,A",
+    "PROCESS-NAME-REGEX,^K,A"
   ]
 }

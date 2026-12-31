@@ -74,6 +74,13 @@
     "SUB-RULE,(NETWORK,TCP),missing",
     "SUB-RULE,((NETWORK,TCP)),tcp",
     "SUB-RULE,NETWORK,TCP,tcp",
-    "SUB-RULE,(OR,((NETWORK,TCP),(DST-PORT,443))),tcp"
+    "SUB-RULE,(OR,((NETWORK,TCP),(DST-PORT,443))),tcp",
+    "AND,(DOMAIN,example.org)(NETWORK,TCP),A",
+    "AND,(DOMAIN,example.org),(NETWORK,TCP),A",
+    "OR,((DOMAIN,example.org)),((NETWORK,UDP)),A",
+    "NOT,(DOMAIN,example.org)(NETWORK,TCP),A",
+    "AND,((DOMAIN,example.org)junk(NETWORK,TCP)),A",
+    "AND,(junk(DOMAIN,example.org)),A",
+    "SUB-RULE,(DOMAIN,example.org)(NETWORK,TCP),tcp"
   ]
 }
