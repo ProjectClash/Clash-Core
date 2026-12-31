@@ -124,20 +124,20 @@ pub(super) fn parse(fields: Fields<'_>, geo: &Geo, depth: usize) -> Result<Rule,
     let (kind, matcher) = match kind.as_str() {
         "MATCH" => (T::Match, M::Everything),
         "DOMAIN" => {
-            let domain = shown.insert(text::lower(&payload));
-            (T::Domain, M::Domain(domain.clone()))
+            shown = Some(text::lower(&payload));
+            (T::Domain, M::Domain)
         }
         "DOMAIN-SUFFIX" => {
-            let suffix = shown.insert(text::lower(&payload));
-            (T::DomainSuffix, M::DomainSuffix(format!(".{suffix}")))
+            shown = Some(text::lower(&payload));
+            (T::DomainSuffix, M::DomainSuffix)
         }
         "DOMAIN-KEYWORD" => {
-            let keyword = shown.insert(text::lower(&payload));
-            (T::DomainKeyword, M::DomainKeyword(keyword.clone()))
+            shown = Some(text::lower(&payload));
+            (T::DomainKeyword, M::DomainKeyword)
         }
         "DOMAIN-WILDCARD" => {
-            let pattern = shown.insert(text::lower(&payload));
-            (T::DomainWildcard, M::DomainWildcard(pattern.clone()))
+            shown = Some(text::lower(&payload));
+            (T::DomainWildcard, M::DomainWildcard)
         }
         "DOMAIN-REGEX" => (T::DomainRegex, M::DomainRegex(regex(&payload)?)),
         "GEOIP" | "SRC-GEOIP" => {
@@ -148,7 +148,7 @@ pub(super) fn parse(fields: Fields<'_>, geo: &Geo, depth: usize) -> Result<Rule,
             } else {
                 match geo.countries(country)? {
                     (Countries::List(list), not) => M::CountryList(side, list, not),
-                    (Countries::Database(all), _) => M::Country(side, all, country.clone()),
+                    (Countries::Database(all), _) => M::Country(side, all),
                 }
             };
             (by_side(side, T::GeoIp, T::SrcGeoIp), matcher)
@@ -224,7 +224,7 @@ pub(super) fn parse(fields: Fields<'_>, geo: &Geo, depth: usize) -> Result<Rule,
                 }
             }
             shown = Some(text::upper(&payload));
-            (T::InType, M::InType(types))
+            (T::InType, M::InType(types.into()))
         }
         "IN-NAME" => (T::InName, M::InName(list(&payload, "in name")?)),
         "IN-USER" => (T::InUser, M::InUser(list(&payload, "in user")?)),
@@ -232,8 +232,8 @@ pub(super) fn parse(fields: Fields<'_>, geo: &Geo, depth: usize) -> Result<Rule,
             T::RematchName,
             M::RematchName(list(&payload, "rematch name")?),
         ),
-        "PROCESS-NAME" => (T::ProcessName, M::ProcessIs(Process::Name, payload.clone())),
-        "PROCESS-PATH" => (T::ProcessPath, M::ProcessIs(Process::Path, payload.clone())),
+        "PROCESS-NAME" => (T::ProcessName, M::ProcessIs(Process::Name)),
+        "PROCESS-PATH" => (T::ProcessPath, M::ProcessIs(Process::Path)),
         "PROCESS-NAME-REGEX" => (
             T::ProcessNameRegex,
             M::ProcessRegex(Process::Name, regex(&payload)?),
@@ -244,21 +244,21 @@ pub(super) fn parse(fields: Fields<'_>, geo: &Geo, depth: usize) -> Result<Rule,
         ),
         "PROCESS-NAME-WILDCARD" => (
             T::ProcessNameWildcard,
-            M::ProcessWildcard(Process::Name, text::lower(&payload)),
+            M::ProcessWildcard(Process::Name, text::lower(&payload).into()),
         ),
         "PROCESS-PATH-WILDCARD" => (
             T::ProcessPathWildcard,
-            M::ProcessWildcard(Process::Path, text::lower(&payload)),
+            M::ProcessWildcard(Process::Path, text::lower(&payload).into()),
         ),
         "AND" => {
             let rules = logic(&payload, geo, depth)?;
             shown = Some(format!("({})", joined(&rules, " && ")));
-            (T::And, M::And(rules))
+            (T::And, M::And(rules.into()))
         }
         "OR" => {
             let rules = logic(&payload, geo, depth)?;
             shown = Some(format!("({})", joined(&rules, " || ")));
-            (T::Or, M::Or(rules))
+            (T::Or, M::Or(rules.into()))
         }
         "NOT" => {
             let Some(rule) = only(logic(&payload, geo, depth)?) else {
@@ -281,16 +281,16 @@ pub(super) fn parse(fields: Fields<'_>, geo: &Geo, depth: usize) -> Result<Rule,
             let side = if kind == "IP-ASN" { side } else { Side::Source };
             (
                 by_side(side, T::IpAsn, T::SrcIpAsn),
-                M::Asn(side, geo.asn()?, payload.clone()),
+                M::Asn(side, geo.asn()?),
             )
         }
-        "RULE-SET" => (T::RuleSet, M::RuleSet(side, payload.clone())),
+        "RULE-SET" => (T::RuleSet, M::RuleSet(side)),
         _ => return error(format!("unsupported rule type: {kind}")),
     };
     Ok(Rule {
         kind,
-        payload: shown.unwrap_or(payload),
-        target: target.to_owned(),
+        payload: shown.unwrap_or(payload).into(),
+        target: target.into(),
         matcher,
     })
 }
@@ -355,7 +355,7 @@ fn logic(payload: &str, geo: &Geo, depth: usize) -> Result<Vec<Rule>, RuleError>
         .collect()
 }
 
-fn list(payload: &str, what: &str) -> Result<Vec<String>, RuleError> {
+fn list(payload: &str, what: &str) -> Result<Box<[String]>, RuleError> {
     payload
         .split('/')
         .map(|name| match name.trim() {
@@ -400,7 +400,7 @@ fn ranges<T: TryFrom<u64> + PartialOrd + Copy + Default>(
 ) -> Result<Ranges<T>, RuleError> {
     let payload = payload.trim();
     if payload.is_empty() || payload == "*" {
-        return Ok(Ranges(Vec::new()));
+        return Ok(Ranges(Box::default()));
     }
     if payload.split(['/', ',']).count() > MAX_RANGES {
         return error(format!(
@@ -439,6 +439,6 @@ fn range<T: TryFrom<u64> + PartialOrd + Copy + Default>(
     }
 }
 
-fn regex(pattern: &str) -> Result<Regex, RuleError> {
-    pattern::compile(pattern).map_err(RuleError)
+fn regex(pattern: &str) -> Result<Box<Regex>, RuleError> {
+    pattern::compile(pattern).map(Box::new).map_err(RuleError)
 }

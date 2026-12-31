@@ -185,12 +185,25 @@ impl DomainSet {
     fn walk(&self, len: usize, byte: impl Fn(usize) -> u8) -> bool {
         // Nodes to go on from, and how much of the domain leads there. Every node is reached one way only, so the
         // walk ends however many `*` there are.
-        let mut open = vec![(0, 0)];
-        while let Some((mut node, mut at)) = open.pop() {
-            while at < len {
+        let mut open = Vec::new();
+        let (mut node, mut at) = (0, 0);
+        loop {
+            'down: while at < len {
                 let want = byte(at);
-                let mut found = None;
-                for (edge, child) in self.children(node) {
+                // The bits of a node: a 0 for each edge, in the order of their bytes, and a 1 behind the last.
+                let mut bit = match node {
+                    0 => 0,
+                    _ => self.shape.one(node - 1) + 1,
+                };
+                while self.shape.words[bit / 64] >> (bit % 64) & 1 == 0 {
+                    // As many ones as nodes came before, so the rest are the zeros of the edges before this one.
+                    let edge = self.edges[bit - node];
+                    let child = bit - node + 1;
+                    if edge == want && edge > REST {
+                        node = child;
+                        at += 1;
+                        continue 'down;
+                    }
                     if edge == REST {
                         return true;
                     }
@@ -199,37 +212,26 @@ impl DomainSet {
                         let end = (at..len).find(|&at| byte(at) == b'.').unwrap_or(len);
                         open.push((child, end));
                     } else if edge == want {
-                        found = Some(child);
-                        break;
+                        node = child;
+                        at += 1;
+                        continue 'down;
                     }
+                    bit += 1;
                 }
-                let Some(child) = found else { break };
-                node = child;
-                at += 1;
+                break;
             }
             if at == len && self.is_leaf(node) {
                 return true;
             }
+            let Some(next) = open.pop() else { return false };
+            (node, at) = next;
         }
-        false
     }
 
     fn is_leaf(&self, node: usize) -> bool {
         self.leaves
             .get(node / 64)
             .is_some_and(|word| word >> (node % 64) & 1 == 1)
-    }
-
-    /// The edges of a node in the order of their bytes, each with the node it leads to.
-    fn children(&self, node: usize) -> impl Iterator<Item = (u8, usize)> {
-        let start = match node {
-            0 => 0,
-            _ => self.shape.one(node - 1) + 1,
-        };
-        // As many nodes as ones came before, so what is left are the zeros, one for each edge.
-        (start..)
-            .take_while(|&at| self.shape.words[at / 64] >> (at % 64) & 1 == 0)
-            .map(move |at| (self.edges[at - node], at - node + 1))
     }
 }
 
@@ -267,12 +269,17 @@ impl Shape {
         while (self.before.get(at + 1)).is_some_and(|&before| before as usize <= number) {
             at += 1;
         }
-        let mut word = self.words[at];
-        for _ in 0..number - self.before[at] as usize {
-            word &= word - 1;
-        }
-        at * 64 + word.trailing_zeros() as usize
+        let number = number as u32 - self.before[at];
+        at * 64 + nth_one(self.words[at], number)
     }
+}
+
+/// Where the one with this number stands in a word. There have to be so many.
+fn nth_one(mut word: u64, number: u32) -> usize {
+    for _ in 0..number {
+        word &= word - 1;
+    }
+    word.trailing_zeros() as usize
 }
 
 #[cfg(test)]
@@ -351,6 +358,22 @@ mod tests {
     }
 
     #[test]
+    fn every_one_is_found() {
+        for word in [
+            1,
+            1 << 63,
+            u64::MAX,
+            0xa5a5_0000_ffff_0001,
+            0x8000_0000_0000_0001,
+        ] {
+            let ones = (0..64).filter(|at| word >> at & 1 == 1);
+            for (number, at) in ones.enumerate() {
+                assert_eq!(nth_one(word, number as u32), at, "{number} in {word:x}");
+            }
+        }
+    }
+
+    #[test]
     fn a_set_without_patterns_is_empty() {
         assert!(!set(&[]).contains("example.com"));
         assert!(!set(&["a.example"]).contains(""));
@@ -369,6 +392,9 @@ mod tests {
         assert!(parts(vec![u64::MAX], edges.clone()).is_none());
         assert!(parts(vec![0], edges).is_none());
         assert!(parts(vec![], vec![]).is_none());
+        // A node that is nobody's child.
+        assert!(parts(vec![0b101], b"a".to_vec()).is_none());
+        assert!(parts(vec![0b110], b"a".to_vec()).is_some());
         // A lone root matches nothing, whatever the leaves say.
         let root = DomainSet::from_parts(vec![1], vec![1], vec![]).expect("a tree");
         assert!(!root.contains("a"));

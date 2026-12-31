@@ -11,19 +11,37 @@ use crate::geo::{Database, SiteMatcher};
 /// How deep a rule set may ask for another, or for itself, through a logic rule. mihomo has no limit, and dies of it.
 const MAX_DEPTH: usize = 16;
 
-/// A connection as a rule looks at it.
+/// A connection as a rule looks at it. The lists have a life of their own: what is found may stand in them.
 #[derive(Clone, Copy)]
-pub struct Query<'a> {
+pub struct Query<'a, 'l> {
     pub connection: &'a Connection,
+    /// The name rules on domains look at, in lower case.
+    pub host: &'a str,
     pub looked: Looked,
-    pub lists: &'a Lists,
+    pub lists: &'l Lists,
     /// Whether the source is taken for the destination and the other way round.
     pub swapped: bool,
     pub depth: usize,
 }
 
-impl Query<'_> {
-    fn address(&self, side: Side) -> Result<Option<IpAddr>, Need> {
+impl<'a, 'l> Query<'a, 'l> {
+    pub fn new(
+        connection: &'a Connection,
+        host: &'a str,
+        looked: Looked,
+        lists: &'l Lists,
+    ) -> Self {
+        Self {
+            connection,
+            host,
+            looked,
+            lists,
+            swapped: false,
+            depth: 0,
+        }
+    }
+
+    pub fn address(&self, side: Side) -> Result<Option<IpAddr>, Need> {
         let source = match side {
             Side::Source => true,
             Side::Destination { resolve: true } if !self.looked.address => {
@@ -36,11 +54,6 @@ impl Query<'_> {
         } else {
             self.connection.src_ip
         })
-    }
-
-    /// The destination, asked for by a whole rule set of addresses.
-    pub fn destination(&self) -> Result<Option<IpAddr>, Need> {
-        self.address(Side::Destination { resolve: true })
     }
 
     fn port(&self, port: Port) -> &u16 {
@@ -61,7 +74,7 @@ impl Query<'_> {
 }
 
 /// Which end of a connection a rule on addresses looks at.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Side {
     Source,
     /// Without `resolve`, a destination known only by name does not match.
@@ -85,7 +98,7 @@ pub enum Process {
 
 /// An empty list holds everything.
 #[derive(Debug)]
-pub struct Ranges<T>(pub Vec<RangeInclusive<T>>);
+pub struct Ranges<T>(pub Box<[RangeInclusive<T>]>);
 
 impl<T: PartialOrd> Ranges<T> {
     fn holds(&self, value: &T) -> bool {
@@ -93,72 +106,71 @@ impl<T: PartialOrd> Ranges<T> {
     }
 }
 
+/// How a rule compares. What it compares with is the payload, unless it is kept here in another form: a profile may
+/// have a hundred thousand rules, and a phone gives a network extension little memory.
 #[derive(Debug)]
 pub enum Matcher {
     Everything,
-    Domain(String),
-    /// With its leading dot.
-    DomainSuffix(String),
-    DomainKeyword(String),
-    DomainRegex(Regex),
-    DomainWildcard(String),
+    Domain,
+    DomainSuffix,
+    DomainKeyword,
+    DomainRegex(Box<Regex>),
+    DomainWildcard,
     /// The second part turns the answer round.
     Site(Arc<SiteMatcher>, bool),
     Lan(Side),
     /// The last part turns the answer round.
     CountryList(Side, Arc<AddressSet>, bool),
-    Country(Side, Arc<Database>, String),
-    Asn(Side, Arc<Database>, String),
+    Country(Side, Arc<Database>),
+    Asn(Side, Arc<Database>),
     Prefix(Side, IpAddr, u8),
     Suffix(Side, IpAddr, u8),
-    RuleSet(Side, String),
+    RuleSet(Side),
     Port(Port, Ranges<u16>),
     Dscp(Ranges<u8>),
     Uid(Ranges<u32>),
     Network(Network),
-    InType(Vec<Inbound>),
-    InName(Vec<String>),
-    InUser(Vec<String>),
-    RematchName(Vec<String>),
-    ProcessIs(Process, String),
-    ProcessRegex(Process, Regex),
-    ProcessWildcard(Process, String),
-    And(Vec<Rule>),
-    Or(Vec<Rule>),
+    InType(Box<[Inbound]>),
+    InName(Box<[String]>),
+    InUser(Box<[String]>),
+    RematchName(Box<[String]>),
+    ProcessIs(Process),
+    ProcessRegex(Process, Box<Regex>),
+    ProcessWildcard(Process, Box<str>),
+    And(Box<[Rule]>),
+    Or(Box<[Rule]>),
     Not(Box<Rule>),
     /// The condition of a `SUB-RULE`.
     When(Box<Rule>),
 }
 
 impl Matcher {
-    pub fn matches(&self, query: Query<'_>) -> Result<bool, Need> {
+    pub fn matches(&self, payload: &str, query: Query<'_, '_>) -> Result<bool, Need> {
+        #[cfg(test)]
+        tests::TRIED.with(|tried| tried.set(tried.get() + 1));
         let connection = query.connection;
-        let host = || text::lower(connection.rule_host());
+        let host = query.host;
         Ok(match self {
             Self::Everything => true,
-            Self::Domain(domain) => host() == *domain,
-            Self::DomainSuffix(suffix) => {
-                let host = host();
-                host.ends_with(suffix) || host == suffix[1..]
-            }
-            Self::DomainKeyword(keyword) => host().contains(keyword),
-            Self::DomainRegex(regex) => finds(regex, &host()),
-            Self::DomainWildcard(pattern) => text::wildcard(pattern, &host()),
-            Self::Site(list, not) => {
-                let host = host();
-                !host.is_empty() && list.contains(&host) != *not
-            }
+            Self::Domain => host == payload,
+            Self::DomainSuffix => host
+                .strip_suffix(payload)
+                .is_some_and(|rest| rest.is_empty() || rest.ends_with('.')),
+            Self::DomainKeyword => host.contains(payload),
+            Self::DomainRegex(regex) => finds(regex, host),
+            Self::DomainWildcard => text::wildcard(payload, host),
+            Self::Site(list, not) => !host.is_empty() && list.contains(host) != *not,
             Self::CountryList(side, list, not) => {
                 (query.address(*side)?).is_some_and(|ip| list.contains(ip) != *not)
             }
-            Self::Country(side, database, country) => {
-                (query.address(*side)?).is_some_and(|ip| database.is_in(ip, country))
+            Self::Country(side, database) => {
+                (query.address(*side)?).is_some_and(|ip| database.is_in(ip, payload))
             }
-            Self::Asn(side, database, asn) => {
-                (query.address(*side)?).is_some_and(|ip| database.is_from(ip, asn))
+            Self::Asn(side, database) => {
+                (query.address(*side)?).is_some_and(|ip| database.is_from(ip, payload))
             }
-            Self::RuleSet(side, name) => {
-                let Some(set) = query.lists.rule_sets.get(name) else {
+            Self::RuleSet(side) => {
+                let Some(set) = query.lists.rule_sets.get(payload) else {
                     return Ok(false);
                 };
                 if query.depth == MAX_DEPTH {
@@ -191,14 +203,14 @@ impl Matcher {
             Self::InName(names) => names.contains(&connection.in_name),
             Self::InUser(users) => users.contains(&connection.in_user),
             Self::RematchName(names) => names.contains(&connection.rematch_name),
-            Self::ProcessIs(field, name) => text::equal_fold(query.process(*field)?, name),
+            Self::ProcessIs(field) => text::equal_fold(query.process(*field)?, payload),
             Self::ProcessRegex(field, regex) => finds(regex, query.process(*field)?),
             Self::ProcessWildcard(field, pattern) => {
                 text::wildcard(pattern, &text::lower(query.process(*field)?))
             }
             Self::And(rules) => {
                 for rule in rules {
-                    if !rule.matcher.matches(query)? {
+                    if !rule.holds(query)? {
                         return Ok(false);
                     }
                 }
@@ -206,14 +218,14 @@ impl Matcher {
             }
             Self::Or(rules) => {
                 for rule in rules {
-                    if rule.matcher.matches(query)? {
+                    if rule.holds(query)? {
                         return Ok(true);
                     }
                 }
                 false
             }
-            Self::Not(rule) => !rule.matcher.matches(query)?,
-            Self::When(rule) => rule.matcher.matches(query)?,
+            Self::Not(rule) => !rule.holds(query)?,
+            Self::When(rule) => rule.holds(query)?,
         })
     }
 }
@@ -274,5 +286,19 @@ fn last_bits(bits: Bits, count: u8) -> u128 {
     match count {
         0 => 0,
         _ => bits.value & (u128::MAX >> (128 - u32::from(count))),
+    }
+}
+
+#[cfg(test)]
+pub mod tests {
+    use std::cell::Cell;
+
+    thread_local! {
+        /// How many rules this thread has compared, and how many places of a table it has looked at.
+        pub static TRIED: Cell<usize> = const { Cell::new(0) };
+    }
+
+    pub fn tried() -> usize {
+        TRIED.with(Cell::get)
     }
 }
