@@ -1,0 +1,123 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "usual": {
+    "dns": {
+      "default-nameserver": [
+        " 114.114.114.114:53 via ",
+        " 223.5.5.5:53 via ",
+        " 8.8.8.8:53 via ",
+        " 1.0.0.1:53 via "
+      ],
+      "fake-ip-ranges": [
+        "198.18.0.1/16"
+      ],
+      "nameserver": [
+        "https https://doh.pub:443/dns-query via ",
+        "tls 223.5.5.5:853 via "
+      ]
+    },
+    "groups": {
+      "GLOBAL": {
+        "all": [
+          "DIRECT",
+          "REJECT"
+        ],
+        "emptyFallback": "COMPATIBLE",
+        "hidden": false,
+        "icon": "",
+        "testUrl": "",
+        "type": "Selector"
+      }
+    },
+    "proxies": {
+      "COMPATIBLE": "Compatible",
+      "DIRECT": "Direct",
+      "PASS": "Pass",
+      "PASS-RULE": "PassRule",
+      "REJECT": "Reject",
+      "REJECT-DROP": "RejectDrop"
+    },
+    "sniffer": {},
+    "tun-addresses": [
+      "198.18.0.1/30",
+      "fdfe:dcba:9876::1/126"
+    ]
+  },
+  "profiles": {
+    "general/ipv6-off": {
+      "parts": {
+        "tun-addresses": [
+          "198.18.0.1/30"
+        ]
+      }
+    },
+    "general/ipv6-on": {
+      "parts": {
+        "tun-addresses": [
+          "198.18.0.1/30",
+          "2001:db8::1/126"
+        ]
+      }
+    },
+    "general/order-1": {
+      "error": "path is not subpath of home directory or SAFE_PATHS: ../x \n allowed paths: [$HOME]"
+    },
+    "general/order-2": {
+      "error": "proxy 0: missing type"
+    },
+    "general/order-3": {
+      "error": "'' has unset fields: behavior, type"
+    },
+    "general/order-4": {
+      "error": "rules[0] [x] error: format invalid"
+    },
+    "general/order-5": {
+      "error": "value format error, must be string or array"
+    },
+    "general/order-6": {
+      "error": "if DNS configuration is turned on, NameServer cannot be empty"
+    },
+    "general/order-7": {
+      "error": "tunnel proxy x not found"
+    },
+    "general/tunnel": {},
+    "general/tunnel-none": {},
+    "general/tunnel-unknown": {
+      "error": "tunnel proxy x not found"
+    },
+    "general/ui": {},
+    "general/ui-absolute": {
+      "error": "path is not subpath of home directory or SAFE_PATHS: /ui \n allowed paths: [$HOME]"
+    },
+    "general/ui-deep": {
+      "error": "path is not subpath of home directory or SAFE_PATHS: a/b/c/../../../.. \n allowed paths: [$HOME]"
+    },
+    "general/ui-dot": {},
+    "general/ui-dots": {},
+    "general/ui-name": {},
+    "general/ui-name-absolute": {
+      "error": "external UI name is not local: /b"
+    },
+    "general/ui-name-dot": {},
+    "general/ui-name-dots": {},
+    "general/ui-name-outside": {
+      "error": "external UI name is not local: ../b"
+    },
+    "general/ui-name-round": {
+      "error": "external UI name is not local: a/../../b"
+    },
+    "general/ui-outside": {
+      "error": "path is not subpath of home directory or SAFE_PATHS: ../ui \n allowed paths: [$HOME]"
+    },
+    "general/ui-round": {},
+    "general/users": {
+      "parts": {
+        "users": [
+          "a b",
+          "d e:f",
+          " "
+        ]
+      }
+    }
+  }
+}

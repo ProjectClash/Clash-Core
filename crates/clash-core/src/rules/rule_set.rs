@@ -50,6 +50,16 @@ impl Behavior {
             _ => error(format!("unsupported behavior type: {name}")),
         }
     }
+
+    /// Its name, as the API shows it.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Domain => "Domain",
+            Self::IpCidr => "IPCIDR",
+            Self::Classical => "Classical",
+        }
+    }
 }
 
 impl Format {

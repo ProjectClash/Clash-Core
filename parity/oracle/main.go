@@ -23,7 +23,7 @@ const module = "github.com/metacubex/mihomo"
 func main() {
 	log.SetFlags(0)
 	log.SetPrefix("oracle: ")
-	root := flag.String("root", "..", "directory that holds rules/ and profiles/, each with cases/ and answers/")
+	root := flag.String("root", "..", "directory that holds rules/, profiles/ and configs/, each with cases/ and answers/")
 	write := flag.Bool("write", false, "write the answers instead of comparing them")
 	flag.Parse()
 
@@ -38,10 +38,13 @@ func main() {
 	profiles, profilesErr := run(filepath.Join(*root, "profiles"), *write, func(path string) (any, int, error) {
 		return answerProfileFile(path, reference)
 	})
-	if err := errors.Join(rulesErr, profilesErr); err != nil {
+	configs, configsErr := run(filepath.Join(*root, "configs"), *write, func(path string) (any, int, error) {
+		return answerConfigFile(path, reference)
+	})
+	if err := errors.Join(rulesErr, profilesErr, configsErr); err != nil {
 		log.Fatal(err)
 	}
-	fmt.Printf("oracle: %d rules and %d profiles, answers of %s\n", rules, profiles, reference)
+	fmt.Printf("oracle: %d rules and %d profiles, answers of %s\n", rules, profiles+configs, reference)
 }
 
 // reference names the version this program was really built with.
@@ -76,6 +79,15 @@ func answerProfileFile(path, reference string) (any, int, error) {
 		return nil, 0, err
 	}
 	answers, err := answerProfiles(cases, reference)
+	return answers, len(cases.Profiles), err
+}
+
+func answerConfigFile(path, reference string) (any, int, error) {
+	cases := &ConfigCases{}
+	if err := readCases(path, cases); err != nil {
+		return nil, 0, err
+	}
+	answers, err := answerConfigs(cases, reference)
 	return answers, len(cases.Profiles), err
 }
 

@@ -1,0 +1,588 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "usual": {
+    "dns": {
+      "default-nameserver": [
+        " 114.114.114.114:53 via ",
+        " 223.5.5.5:53 via ",
+        " 8.8.8.8:53 via ",
+        " 1.0.0.1:53 via "
+      ],
+      "fake-ip-ranges": [
+        "198.18.0.1/16"
+      ],
+      "nameserver": [
+        "https https://doh.pub:443/dns-query via ",
+        "tls 223.5.5.5:853 via "
+      ]
+    },
+    "groups": {
+      "GLOBAL": {
+        "all": [
+          "DIRECT",
+          "REJECT"
+        ],
+        "emptyFallback": "COMPATIBLE",
+        "hidden": false,
+        "icon": "",
+        "testUrl": "",
+        "type": "Selector"
+      }
+    },
+    "proxies": {
+      "COMPATIBLE": "Compatible",
+      "DIRECT": "Direct",
+      "PASS": "Pass",
+      "PASS-RULE": "PassRule",
+      "REJECT": "Reject",
+      "REJECT-DROP": "RejectDrop"
+    },
+    "sniffer": {},
+    "tun-addresses": [
+      "198.18.0.1/30",
+      "fdfe:dcba:9876::1/126"
+    ]
+  },
+  "profiles": {
+    "proxies/built-in": {
+      "error": "proxy DIRECT is the duplicate name"
+    },
+    "proxies/built-in-pass": {
+      "error": "proxy PASS-RULE is the duplicate name"
+    },
+    "proxies/default": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "default"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop",
+          "default": "Direct"
+        }
+      }
+    },
+    "proxies/dialer": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "a",
+              "b",
+              "g"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          },
+          "g": {
+            "all": [
+              "a"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop",
+          "a": "Socks5",
+          "b": "Socks5"
+        }
+      }
+    },
+    "proxies/dialer-case": {
+      "error": "proxy [a] dialer-proxy [x] not found"
+    },
+    "proxies/dialer-circle": {
+      "one-of-errors": [
+        "proxy [a] has circular dialer-proxy dependency",
+        "proxy [b] has circular dialer-proxy dependency",
+        "proxy [c] has circular dialer-proxy dependency"
+      ]
+    },
+    "proxies/dialer-into-circle": {
+      "one-of-errors": [
+        "proxy [a] has circular dialer-proxy dependency",
+        "proxy [b] has circular dialer-proxy dependency",
+        "proxy [c] has circular dialer-proxy dependency"
+      ]
+    },
+    "proxies/dialer-itself": {
+      "error": "proxy [a] has circular dialer-proxy dependency"
+    },
+    "proxies/dialer-number": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "a",
+              "5"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "5": "Direct",
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop",
+          "a": "Socks5"
+        }
+      }
+    },
+    "proxies/dialer-of-direct": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "a",
+              "b",
+              "c",
+              "d"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop",
+          "a": "Direct",
+          "b": "Reject",
+          "c": "Dns",
+          "d": "Rematch"
+        }
+      }
+    },
+    "proxies/dialer-tree": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "a",
+              "b",
+              "c"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop",
+          "a": "Socks5",
+          "b": "Socks5",
+          "c": "Socks5"
+        }
+      }
+    },
+    "proxies/dialer-underscore": {
+      "error": "proxy [a] dialer-proxy [x] not found"
+    },
+    "proxies/dialer-unknown": {
+      "error": "proxy [a] dialer-proxy [b] not found"
+    },
+    "proxies/dns": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "d"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop",
+          "d": "Dns"
+        }
+      }
+    },
+    "proxies/five": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "a",
+              "b",
+              "HK 1",
+              "HK 2",
+              "US 1"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "HK 1": "Http",
+          "HK 2": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop",
+          "US 1": "Socks5",
+          "a": "Direct",
+          "b": "Socks5"
+        }
+      }
+    },
+    "proxies/global": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "GLOBAL"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        }
+      }
+    },
+    "proxies/name-case": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "x"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop",
+          "x": "Direct"
+        }
+      }
+    },
+    "proxies/name-empty": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              ""
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "": "Direct",
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop"
+        }
+      }
+    },
+    "proxies/name-float": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "1.5E+00"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "1.5E+00": "Direct",
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop"
+        }
+      }
+    },
+    "proxies/name-large": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "1E+30"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "1E+30": "Direct",
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop"
+        }
+      }
+    },
+    "proxies/name-null": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              ""
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "": "Direct",
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop"
+        }
+      }
+    },
+    "proxies/name-number": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "5"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "5": "Direct",
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop"
+        }
+      }
+    },
+    "proxies/name-small": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "1.25E-07"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "1.25E-07": "Direct",
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop"
+        }
+      }
+    },
+    "proxies/name-uint": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "18446744073709551615"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "18446744073709551615": "Direct",
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop"
+        }
+      }
+    },
+    "proxies/no-type": {
+      "error": "proxy 0: missing type"
+    },
+    "proxies/none": {},
+    "proxies/reject": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "r"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop",
+          "r": "Reject"
+        }
+      }
+    },
+    "proxies/second-bad": {
+      "error": "proxy 1: missing type"
+    },
+    "proxies/twice": {
+      "error": "proxy a is the duplicate name"
+    },
+    "proxies/type-case": {
+      "error": "proxy 0: unsupport proxy type: Direct"
+    },
+    "proxies/type-empty": {
+      "error": "proxy 0: unsupport proxy type: "
+    },
+    "proxies/type-null": {
+      "error": "proxy 0: missing type"
+    },
+    "proxies/type-number": {
+      "error": "proxy 0: missing type"
+    },
+    "proxies/type-unknown": {
+      "error": "proxy 0: unsupport proxy type: what"
+    }
+  }
+}

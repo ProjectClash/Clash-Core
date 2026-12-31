@@ -12,7 +12,7 @@ const REST: u8 = b'+';
 const LABEL: u8 = b'*';
 
 /// Checks a pattern and splits it into labels, or says in mihomo's words what is wrong with it.
-fn split(pattern: &str) -> Result<Vec<String>, String> {
+pub fn split(pattern: &str) -> Result<Vec<String>, String> {
     let wrong = |why: &str| Err(format!("invalid domain {}: {why}", text::quote(pattern)));
     if pattern.is_empty() {
         return wrong("domain is empty");
@@ -57,6 +57,10 @@ pub struct Builder {
 }
 
 impl Builder {
+    pub fn is_empty(&self) -> bool {
+        self.keys.is_empty()
+    }
+
     pub fn insert(&mut self, pattern: &str) -> Result<(), String> {
         let mut labels = split(pattern)?;
         if labels[0] == "+" {

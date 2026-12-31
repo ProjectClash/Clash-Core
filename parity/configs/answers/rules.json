@@ -1,0 +1,1302 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "files": {
+    "GeoSite.dat": "CmAKAkNOEhEIAhINY2hpbmEuZXhhbXBsZRIQCAMSDG9ubHkuZXhhbXBsZRIJEgdrZXl3b3JkEhcIARITXnJlWzAtOV0rXC5leGFtcGxlJBIRCAISDU1peGVkLkV4YW1wbGUKhwEKDGNhdGVnb3J5LWFkcxIYCAISC2Fkcy5leGFtcGxlGgcKA2FkcxABEiEIAhIMYm90aC5leGFtcGxlGgcKA2FkcxABGgYKAkNOEAESFggDEgpjbi5leGFtcGxlGgYKAmNuEAESEBIFdHJhY2saBwoDYWRzEAESEAgCEgxub25lLmV4YW1wbGUKQQoPZ2VvbG9jYXRpb24tIWNuEhsIAhIOYWJyb2FkLmV4YW1wbGUaBwoDIWNuEAESEQgCEg1hZ2Fpbi5leGFtcGxlCgcKBUVNUFRZChgKAmNuEhIIAhIOc2Vjb25kLmV4YW1wbGUKLgoEc3RhchISCAMSDiouc3Rhci5leGFtcGxlEhIIAhIOKi53aWRlLmV4YW1wbGUKFgoKYmFkLWRvbWFpbhIICAISBGEuLmIKIQoIYmFkLWZ1bGwSFQgDEhF0cmFpbGluZy5leGFtcGxlLgoYCgVzbGFzaBIPCAMSC2EuZXhhbXBsZS94ChIKCWJhZC1yZWdleBIFCAESASgKKAoJcngtZGlnaXRzEhsIARIXXmFkXGQrXC5yZWdleFwuZXhhbXBsZSQKIwoHcngtd29yZBIYCAESFF5cdytcLndvcmRcLmV4YW1wbGUkChYKCHJ4LXNwYWNlEgoIARIGXmFcc2IkCiYKDHJ4LW5vdC1kaWdpdBIWCAESEl5cRCtcLm5kXC5leGFtcGxlJAoiCgtyeC1ub3Qtd29yZBITCAESD154XFd5XC5leGFtcGxlJAomCgxyeC1ub3Qtc3BhY2USFggBEhJeXFMrXC5uc1wuZXhhbXBsZSQKHAoLcngtYm91bmRhcnkSDQgBEglcYmJvdW5kXGIKHgoOcngtbm8tYm91bmRhcnkSDAgBEghpblxCc2lkZQoqCghyeC1jbGFzcxIeCAESGl5bYS1jXGRdK1wuY2xhc3NcLmV4YW1wbGUkCikKDHJ4LWNsYXNzLW5vdBIZCAESFV5bXmEtY11cLmNuXC5leGFtcGxlJAo0Cg5yeC1jbGFzcy1wb3NpeBIiCAESHl5bWzphbHBoYTpdXStcLnBvc2l4XC5leGFtcGxlJAosChByeC1jbGFzcy1icmFja2V0EhgIARIUXltbYV0rXC5iclwuZXhhbXBsZSQKKwoMcngtY2xhc3MtYW5kEhsIARIXXlthJiZiXStcLmFuZFwuZXhhbXBsZSQKLwoOcngtY2xhc3MtdGlsZGUSHQgBEhleW2F+fmJdK1wudGlsZGVcLmV4YW1wbGUkCi8KDnJ4LWNsYXNzLW1pbnVzEh0IARIZXlthLS1iXStcLm1pbnVzXC5leGFtcGxlJAopCgpyeC1saXRlcmFsEhsIARIXXlxRYS5iXEVcLmxpdFwuZXhhbXBsZSQKKgoKcngtdW5pY29kZRIcCAESGF5ccHtIYW59K1wudW5pXC5leGFtcGxlJAofCgZyeC1hbnkSFQgBEhFeLlwuYW55XC5leGFtcGxlJAoiCgdyeC1mb2xkEhcIARITKD9pKV5GT0xEXC5leGFtcGxlJAojCgdyeC1sYXp5EhgIARIUXmErP1wubGF6eVwuZXhhbXBsZSQKMAoPcngtYWx0ZXJuYXRpdmVzEh0IARIZXihvbmV8dHdvKVwuYWx0XC5leGFtcGxlJAoqCghyeC1uYW1lZBIeCAESGl4oP1A8bj5hKVwubmFtZWRcLmV4YW1wbGUkChwKBnJ4LWVuZBISCAESDmVuZFwuZXhhbXBsZVx6CiAKCHJ4LXN0YXJ0EhQIARIQXEFzdGFydFwuZXhhbXBsZQogCghyeC11cHBlchIUCAESEF5VUFBFUlwuZXhhbXBsZSQKJgoMcngtbm90LWNsYXNzEhYIARISXltcRF1cLnhcLmV4YW1wbGUkCiIKBnJ4LWhleBIYCAESFF5ceDYxXC5oZXhcLmV4YW1wbGUkCicKCHJ4LWJyYWNlEhsIARIXXmF7LDJ9XC5icmFjZVwuZXhhbXBsZSQKHgoPcngtY2FyZXQtZG9sbGFyEgsIARIHXm11bHRpJA==",
+    "geoip.metadb": "AAABAADDAAACAADDAAADAACZAAAEAADDAAAFAADDAAAGAADDAAAHAADDAAAIAADDAAAJAADDAAAKAADDAAALAADDAAAMAADDAAANAADDAAAOAADDAAAPAADDAAAQAADDAAARAADDAAASAADDAAATAADDAAAUAADDAAAVAADDAAAWAADDAAAXAADDAAAYAADDAAAZAADDAAAaAADDAAAbAADDAAAcAADDAAAdAADDAAAeAADDAAAfAADDAAAgAADDAAAhAADDAAAiAADDAAAjAADDAAAkAADDAAAlAADDAAAmAADDAAAnAADDAAAoAADDAAApAADDAAAqAADDAAArAADDAAAsAADDAAAtAADDAAAuAADDAAAvAADDAAAwAADDAAAxAADDAAAyAADDAAAzAADDAAA0AADDAAA1AADDAAA2AADDAAA3AADDAAA4AADDAAA5AADDAAA6AADDAAA7AADDAAA8AADDAAA9AADDAAA+AADDAAA/AADDAABAAADDAABBAADDAABCAADDAABDAADDAABEAADDAABFAADDAABGAADDAABHAADDAABIAADDAABJAADDAABKAADDAABLAADDAABMAADDAABNAADDAABOAADDAABPAADDAABQAADDAABRAACKAABSAADDAABTAADDAABUAADDAABVAADDAABWAADDAABXAADDAABYAADDAABZAADDAABaAADDAABbAADDAABcAADDAABdAADDAABeAADDAABfAADDAABgAADDAADDAABhAADDAABiAABjAADDAABkAADDAABlAADDAABmAAB4AABnAADDAABoAADDAABpAADDAABqAADDAABrAADDAABsAADDAABtAADDAABuAADDAABvAADDAABwAADDAABxAADDAAByAADDAABzAADDAAB0AADDAAB1AADDAAB2AADDAADDAAB3AADTAADDAADDAAB5AAB6AADDAAB7AADDAAB8AADDAADDAAB9AADDAAB+AAB/AADDAACAAADDAADDAACBAADDAACCAACDAADDAADDAACEAADDAACFAACGAADDAACHAADDAADDAACIAACJAADDAADpAADDAADDAACLAADDAACMAADDAACNAADDAACOAADDAACPAADDAACQAADDAACRAADDAACSAADDAACTAADDAACUAADDAACVAADDAACWAADDAACXAADDAACYAADDAABgAACaAADDAACbAADDAACcAADDAACdAADDAACeAADDAACfAADDAACgAADDAAChAADDAACiAADDAACjAADDAACkAADDAAClAADCAADDAACmAACnAADDAACoAADDAACpAADDAACqAADDAACrAAC2AACsAADDAACtAADDAACuAADDAACvAADDAACwAADDAACxAADDAACyAADDAACzAADDAAC0AADDAAC1AADDAABgAADDAADDAAC3AAC4AADDAADDAAC5AADDAAC6AAC7AADDAADDAAC8AADDAAC9AADDAAC+AAC/AADDAADAAADDAADBAADDAADTAADDAABgAADDAAAAAAAAAAAAAAAAAAAAAOFHY291bnRyeeFIaXNvX2NvZGVCQ07hIAHhIApCVVOrze9NYXhNaW5kLmNvbelbYmluYXJ5X2Zvcm1hdF9tYWpvcl92ZXJzaW9uoQJbYmluYXJ5X2Zvcm1hdF9taW5vcl92ZXJzaW9uoEtidWlsZF9lcG9jaAECAU1kYXRhYmFzZV90eXBlUEdlb0xpdGUyLUNvdW50cnlLZGVzY3JpcHRpb27gSmlwX3ZlcnNpb26hBklsYW5ndWFnZXMABEpub2RlX2NvdW50wcNLcmVjb3JkX3NpemWhGA=="
+  },
+  "usual": {
+    "dns": {
+      "default-nameserver": [
+        " 114.114.114.114:53 via ",
+        " 223.5.5.5:53 via ",
+        " 8.8.8.8:53 via ",
+        " 1.0.0.1:53 via "
+      ],
+      "fake-ip-ranges": [
+        "198.18.0.1/16"
+      ],
+      "nameserver": [
+        "https https://doh.pub:443/dns-query via ",
+        "tls 223.5.5.5:853 via "
+      ]
+    },
+    "groups": {
+      "GLOBAL": {
+        "all": [
+          "DIRECT",
+          "REJECT"
+        ],
+        "emptyFallback": "COMPATIBLE",
+        "hidden": false,
+        "icon": "",
+        "testUrl": "",
+        "type": "Selector"
+      }
+    },
+    "hosts": {
+      "localhost": [
+        "127.0.0.1"
+      ]
+    },
+    "proxies": {
+      "COMPATIBLE": "Compatible",
+      "DIRECT": "Direct",
+      "PASS": "Pass",
+      "PASS-RULE": "PassRule",
+      "REJECT": "Reject",
+      "REJECT-DROP": "RejectDrop"
+    },
+    "sniffer": {},
+    "tun-addresses": [
+      "198.18.0.1/30",
+      "fdfe:dcba:9876::1/126"
+    ]
+  },
+  "profiles": {
+    "rules/line-00": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "a",
+              "b",
+              "HK 1",
+              "HK 2",
+              "US 1"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "HK 1": "Http",
+          "HK 2": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop",
+          "US 1": "Socks5",
+          "a": "Direct",
+          "b": "Socks5"
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "rules": [
+          "Match,,a"
+        ]
+      }
+    },
+    "rules/line-01": {
+      "error": "rules[0] [MATCH] error: format invalid"
+    },
+    "rules/line-02": {
+      "error": "rules[0] [] error: format invalid"
+    },
+    "rules/line-03": {
+      "error": "rules[0] [DOMAIN,a.example] error: format invalid"
+    },
+    "rules/line-04": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "a",
+              "b",
+              "HK 1",
+              "HK 2",
+              "US 1"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "HK 1": "Http",
+          "HK 2": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop",
+          "US 1": "Socks5",
+          "a": "Direct",
+          "b": "Socks5"
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "rules": [
+          "Domain,a.example,a"
+        ]
+      }
+    },
+    "rules/line-05": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "a",
+              "b",
+              "HK 1",
+              "HK 2",
+              "US 1"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "HK 1": "Http",
+          "HK 2": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop",
+          "US 1": "Socks5",
+          "a": "Direct",
+          "b": "Socks5"
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "rules": [
+          "Domain,a.example,a"
+        ]
+      }
+    },
+    "rules/line-06": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "a",
+              "b",
+              "HK 1",
+              "HK 2",
+              "US 1"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "HK 1": "Http",
+          "HK 2": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop",
+          "US 1": "Socks5",
+          "a": "Direct",
+          "b": "Socks5"
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "rules": [
+          "Domain,a.example,a"
+        ]
+      }
+    },
+    "rules/line-07": {
+      "error": "rules[0] [DOMAIN,a.example,x] error: proxy [x] not found"
+    },
+    "rules/line-08": {
+      "error": "rules[0] [DOMAIN,,a] error: missing subsequent parameters: DOMAIN"
+    },
+    "rules/line-09": {
+      "error": "rules[0] [WHAT,x,a] error: unsupported rule type: WHAT"
+    },
+    "rules/line-10": {
+      "error": "rules[0] [WHAT,x,y] error: proxy [y] not found"
+    },
+    "rules/line-11": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "a",
+              "b",
+              "HK 1",
+              "HK 2",
+              "US 1"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "HK 1": "Http",
+          "HK 2": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop",
+          "US 1": "Socks5",
+          "a": "Direct",
+          "b": "Socks5"
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "rules": [
+          "Domain,a.example,GLOBAL"
+        ]
+      }
+    },
+    "rules/line-12": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "a",
+              "b",
+              "HK 1",
+              "HK 2",
+              "US 1"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "HK 1": "Http",
+          "HK 2": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop",
+          "US 1": "Socks5",
+          "a": "Direct",
+          "b": "Socks5"
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "rules": [
+          "Domain,a.example,PASS-RULE"
+        ]
+      }
+    },
+    "rules/line-13": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "a",
+              "b",
+              "HK 1",
+              "HK 2",
+              "US 1"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "HK 1": "Http",
+          "HK 2": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop",
+          "US 1": "Socks5",
+          "a": "Direct",
+          "b": "Socks5"
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "rules": [
+          "RuleSet,names,a"
+        ]
+      }
+    },
+    "rules/line-14": {
+      "error": "rules[0] [RULE-SET,x,a] error: rule set [x] not found"
+    },
+    "rules/line-15": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "a",
+              "b",
+              "HK 1",
+              "HK 2",
+              "US 1"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "HK 1": "Http",
+          "HK 2": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop",
+          "US 1": "Socks5",
+          "a": "Direct",
+          "b": "Socks5"
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "rules": [
+          "RuleSet,later,a"
+        ]
+      }
+    },
+    "rules/line-16": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "a",
+              "b",
+              "HK 1",
+              "HK 2",
+              "US 1"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "HK 1": "Http",
+          "HK 2": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop",
+          "US 1": "Socks5",
+          "a": "Direct",
+          "b": "Socks5"
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "rules": [
+          "RuleSet,names,a"
+        ]
+      }
+    },
+    "rules/line-17": {
+      "error": "rules[0] [RULE-SET,NAMES,a] error: rule set [NAMES] not found"
+    },
+    "rules/line-18": {
+      "error": "rules[0] [AND,((RULE-SET,names),(RULE-SET,x)),a] error: rule set [x] not found"
+    },
+    "rules/line-19": {
+      "error": "rules[0] [NOT,((RULE-SET,y)),a] error: rule set [y] not found"
+    },
+    "rules/line-20": {
+      "error": "rules[0] [OR,((NOT,((RULE-SET,y))),(DOMAIN,a)),a] error: rule set [y] not found"
+    },
+    "rules/line-21": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "a",
+              "b",
+              "HK 1",
+              "HK 2",
+              "US 1"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "HK 1": "Http",
+          "HK 2": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop",
+          "US 1": "Socks5",
+          "a": "Direct",
+          "b": "Socks5"
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "rules": [
+          "GeoSite,cn,a"
+        ]
+      }
+    },
+    "rules/line-22": {
+      "error": "rules[0] [GEOSITE,nope,a] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: list nope not found in GeoSite.dat"
+    },
+    "rules/line-23": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "a",
+              "b",
+              "HK 1",
+              "HK 2",
+              "US 1"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "HK 1": "Http",
+          "HK 2": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop",
+          "US 1": "Socks5",
+          "a": "Direct",
+          "b": "Socks5"
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "rules": [
+          "GeoIP,cn,a"
+        ]
+      }
+    },
+    "rules/line-24": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "a",
+              "b",
+              "HK 1",
+              "HK 2",
+              "US 1"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "HK 1": "Http",
+          "HK 2": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop",
+          "US 1": "Socks5",
+          "a": "Direct",
+          "b": "Socks5"
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "rules": [
+          "GeoIP,lan,a"
+        ]
+      }
+    },
+    "rules/line-25": {
+      "error": "rules[0] [IP-CIDR,x,a] error: payloadRule error"
+    },
+    "rules/line-26": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "a",
+              "b",
+              "HK 1",
+              "HK 2",
+              "US 1"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "HK 1": "Http",
+          "HK 2": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop",
+          "US 1": "Socks5",
+          "a": "Direct",
+          "b": "Socks5"
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "rules": [
+          "IPCIDR,192.0.2.0/24,a"
+        ]
+      }
+    },
+    "rules/line-27": {
+      "error": "rules[0] [SUB-RULE,(DOMAIN,a.example),x] error: sub-rule [x] not found"
+    },
+    "rules/line-28": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "a",
+              "b",
+              "HK 1",
+              "HK 2",
+              "US 1"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "HK 1": "Http",
+          "HK 2": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop",
+          "US 1": "Socks5",
+          "a": "Direct",
+          "b": "Socks5"
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "rules": [
+          "SubRules,(DOMAIN,a.example),a"
+        ]
+      }
+    },
+    "rules/line-29": {
+      "error": "rules[0] [DOMAIN,a.example,a%] error: proxy [a%] not found"
+    },
+    "rules/line-30": {
+      "error": "rules[0] [DOMAIN,a.example,%s] error: proxy [%s] not found"
+    },
+    "rules/line-31": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "a",
+              "b",
+              "HK 1",
+              "HK 2",
+              "US 1"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "HK 1": "Http",
+          "HK 2": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop",
+          "US 1": "Socks5",
+          "a": "Direct",
+          "b": "Socks5"
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "rules": [
+          "Match,,a"
+        ]
+      }
+    },
+    "rules/line-32": {
+      "error": "rules[0] [DOMAIN-REGEX,(,a] error: error parsing regexp: missing closing ) in `(`"
+    },
+    "rules/line-33": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "a",
+              "b",
+              "HK 1",
+              "HK 2",
+              "US 1"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "HK 1": "Http",
+          "HK 2": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop",
+          "US 1": "Socks5",
+          "a": "Direct",
+          "b": "Socks5"
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "rules": [
+          "AND,(),a"
+        ]
+      }
+    },
+    "rules/map": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!map into string"
+    },
+    "rules/number": {
+      "error": "rules[0] [5] error: format invalid"
+    },
+    "rules/several": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "a",
+              "b",
+              "HK 1",
+              "HK 2",
+              "US 1"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "HK 1": "Http",
+          "HK 2": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop",
+          "US 1": "Socks5",
+          "a": "Direct",
+          "b": "Socks5"
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "rules": [
+          "Domain,a.example,a",
+          "IPCIDR,192.0.2.0/24,b",
+          "Match,,DIRECT"
+        ]
+      }
+    },
+    "rules/sub-bad-line": {
+      "error": "sub-rules[x][1] [DOMAIN,b] error: format invalid"
+    },
+    "rules/sub-circle": {
+      "one-of-errors": [
+        "sub-rule error: circular references [x->y->x]",
+        "sub-rule error: circular references [y->x->y]"
+      ]
+    },
+    "rules/sub-circle-of-three": {
+      "one-of-errors": [
+        "sub-rule error: circular references [x->y->z->x]",
+        "sub-rule error: circular references [y->z->x->y]",
+        "sub-rule error: circular references [z->x->y->z]"
+      ]
+    },
+    "rules/sub-diamond": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "a",
+              "b",
+              "HK 1",
+              "HK 2",
+              "US 1"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "HK 1": "Http",
+          "HK 2": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop",
+          "US 1": "Socks5",
+          "a": "Direct",
+          "b": "Socks5"
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "rules": [
+          "Match,,a"
+        ],
+        "sub-rules": {
+          "w": [
+            "Match,,a"
+          ],
+          "x": [
+            "SubRules,(NETWORK,tcp),y",
+            "SubRules,(NETWORK,tcp),z"
+          ],
+          "y": [
+            "SubRules,(NETWORK,tcp),w"
+          ],
+          "z": [
+            "SubRules,(NETWORK,tcp),w"
+          ]
+        }
+      }
+    },
+    "rules/sub-empty": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "a",
+              "b",
+              "HK 1",
+              "HK 2",
+              "US 1"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "HK 1": "Http",
+          "HK 2": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop",
+          "US 1": "Socks5",
+          "a": "Direct",
+          "b": "Socks5"
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "rules": [
+          "SubRules,(NETWORK,tcp),x"
+        ],
+        "sub-rules": {
+          "x": null
+        }
+      }
+    },
+    "rules/sub-empty-name": {
+      "error": "sub-rule name is empty"
+    },
+    "rules/sub-into-circle": {
+      "one-of-errors": [
+        "sub-rule error: circular references [x->y->y]",
+        "sub-rule error: circular references [y->y]"
+      ]
+    },
+    "rules/sub-itself": {
+      "error": "sub-rule error: circular references [x->x]"
+    },
+    "rules/sub-named-as-proxy": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "a",
+              "b",
+              "HK 1",
+              "HK 2",
+              "US 1"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "HK 1": "Http",
+          "HK 2": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop",
+          "US 1": "Socks5",
+          "a": "Direct",
+          "b": "Socks5"
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "rules": [
+          "SubRules,(NETWORK,tcp),a"
+        ],
+        "sub-rules": {
+          "a": [
+            "Match,,b"
+          ]
+        }
+      }
+    },
+    "rules/sub-nested": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "a",
+              "b",
+              "HK 1",
+              "HK 2",
+              "US 1"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "HK 1": "Http",
+          "HK 2": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop",
+          "US 1": "Socks5",
+          "a": "Direct",
+          "b": "Socks5"
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "rules": [
+          "Match,,a"
+        ],
+        "sub-rules": {
+          "x": [
+            "SubRules,(NETWORK,tcp),y"
+          ],
+          "y": [
+            "Match,,a"
+          ]
+        }
+      }
+    },
+    "rules/sub-null": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "a",
+              "b",
+              "HK 1",
+              "HK 2",
+              "US 1"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "HK 1": "Http",
+          "HK 2": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop",
+          "US 1": "Socks5",
+          "a": "Direct",
+          "b": "Socks5"
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "rules": [
+          "SubRules,(NETWORK,tcp),x"
+        ],
+        "sub-rules": {
+          "x": null
+        }
+      }
+    },
+    "rules/sub-one": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "a",
+              "b",
+              "HK 1",
+              "HK 2",
+              "US 1"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "HK 1": "Http",
+          "HK 2": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop",
+          "US 1": "Socks5",
+          "a": "Direct",
+          "b": "Socks5"
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "rules": [
+          "SubRules,(NETWORK,tcp),x",
+          "Match,,a"
+        ],
+        "sub-rules": {
+          "x": [
+            "Domain,a.example,a",
+            "Match,,b"
+          ]
+        }
+      }
+    },
+    "rules/sub-target-is-list": {
+      "error": "rules[0] [MATCH,x] error: proxy [x] not found"
+    },
+    "rules/sub-three-ways": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "a",
+              "b",
+              "HK 1",
+              "HK 2",
+              "US 1"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "HK 1": "Http",
+          "HK 2": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop",
+          "US 1": "Socks5",
+          "a": "Direct",
+          "b": "Socks5"
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "rules": [
+          "Match,,a"
+        ],
+        "sub-rules": {
+          "w": [
+            "Match,,a"
+          ],
+          "x": [
+            "SubRules,(NETWORK,tcp),w",
+            "SubRules,(NETWORK,tcp),w",
+            "SubRules,(NETWORK,tcp),w"
+          ],
+          "y": [
+            "SubRules,(NETWORK,tcp),w"
+          ]
+        }
+      }
+    },
+    "rules/sub-to-proxy": {
+      "error": "sub-rule[1:x] error: [a] not found"
+    },
+    "rules/sub-unknown": {
+      "error": "rules[0] [SUB-RULE,(NETWORK,tcp),y] error: sub-rule [y] not found"
+    },
+    "rules/sub-unknown-list": {
+      "error": "sub-rules[x][0] [SUB-RULE,(NETWORK,tcp),nope] error: sub-rule [nope] not found"
+    },
+    "rules/sub-unknown-proxy": {
+      "error": "sub-rules[x][0] [MATCH,nope] error: proxy [nope] not found"
+    },
+    "rules/sub-unknown-set": {
+      "error": "sub-rules[x][0] [RULE-SET,nope,a] error: rule set [nope] not found"
+    },
+    "rules/third-bad": {
+      "error": "rules[2] [MATCH,x] error: proxy [x] not found"
+    }
+  }
+}

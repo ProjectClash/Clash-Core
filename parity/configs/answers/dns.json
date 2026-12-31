@@ -1,0 +1,5038 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "files": {
+    "GeoSite.dat": "CmAKAkNOEhEIAhINY2hpbmEuZXhhbXBsZRIQCAMSDG9ubHkuZXhhbXBsZRIJEgdrZXl3b3JkEhcIARITXnJlWzAtOV0rXC5leGFtcGxlJBIRCAISDU1peGVkLkV4YW1wbGUKhwEKDGNhdGVnb3J5LWFkcxIYCAISC2Fkcy5leGFtcGxlGgcKA2FkcxABEiEIAhIMYm90aC5leGFtcGxlGgcKA2FkcxABGgYKAkNOEAESFggDEgpjbi5leGFtcGxlGgYKAmNuEAESEBIFdHJhY2saBwoDYWRzEAESEAgCEgxub25lLmV4YW1wbGUKQQoPZ2VvbG9jYXRpb24tIWNuEhsIAhIOYWJyb2FkLmV4YW1wbGUaBwoDIWNuEAESEQgCEg1hZ2Fpbi5leGFtcGxlCgcKBUVNUFRZChgKAmNuEhIIAhIOc2Vjb25kLmV4YW1wbGUKLgoEc3RhchISCAMSDiouc3Rhci5leGFtcGxlEhIIAhIOKi53aWRlLmV4YW1wbGUKFgoKYmFkLWRvbWFpbhIICAISBGEuLmIKIQoIYmFkLWZ1bGwSFQgDEhF0cmFpbGluZy5leGFtcGxlLgoYCgVzbGFzaBIPCAMSC2EuZXhhbXBsZS94ChIKCWJhZC1yZWdleBIFCAESASgKKAoJcngtZGlnaXRzEhsIARIXXmFkXGQrXC5yZWdleFwuZXhhbXBsZSQKIwoHcngtd29yZBIYCAESFF5cdytcLndvcmRcLmV4YW1wbGUkChYKCHJ4LXNwYWNlEgoIARIGXmFcc2IkCiYKDHJ4LW5vdC1kaWdpdBIWCAESEl5cRCtcLm5kXC5leGFtcGxlJAoiCgtyeC1ub3Qtd29yZBITCAESD154XFd5XC5leGFtcGxlJAomCgxyeC1ub3Qtc3BhY2USFggBEhJeXFMrXC5uc1wuZXhhbXBsZSQKHAoLcngtYm91bmRhcnkSDQgBEglcYmJvdW5kXGIKHgoOcngtbm8tYm91bmRhcnkSDAgBEghpblxCc2lkZQoqCghyeC1jbGFzcxIeCAESGl5bYS1jXGRdK1wuY2xhc3NcLmV4YW1wbGUkCikKDHJ4LWNsYXNzLW5vdBIZCAESFV5bXmEtY11cLmNuXC5leGFtcGxlJAo0Cg5yeC1jbGFzcy1wb3NpeBIiCAESHl5bWzphbHBoYTpdXStcLnBvc2l4XC5leGFtcGxlJAosChByeC1jbGFzcy1icmFja2V0EhgIARIUXltbYV0rXC5iclwuZXhhbXBsZSQKKwoMcngtY2xhc3MtYW5kEhsIARIXXlthJiZiXStcLmFuZFwuZXhhbXBsZSQKLwoOcngtY2xhc3MtdGlsZGUSHQgBEhleW2F+fmJdK1wudGlsZGVcLmV4YW1wbGUkCi8KDnJ4LWNsYXNzLW1pbnVzEh0IARIZXlthLS1iXStcLm1pbnVzXC5leGFtcGxlJAopCgpyeC1saXRlcmFsEhsIARIXXlxRYS5iXEVcLmxpdFwuZXhhbXBsZSQKKgoKcngtdW5pY29kZRIcCAESGF5ccHtIYW59K1wudW5pXC5leGFtcGxlJAofCgZyeC1hbnkSFQgBEhFeLlwuYW55XC5leGFtcGxlJAoiCgdyeC1mb2xkEhcIARITKD9pKV5GT0xEXC5leGFtcGxlJAojCgdyeC1sYXp5EhgIARIUXmErP1wubGF6eVwuZXhhbXBsZSQKMAoPcngtYWx0ZXJuYXRpdmVzEh0IARIZXihvbmV8dHdvKVwuYWx0XC5leGFtcGxlJAoqCghyeC1uYW1lZBIeCAESGl4oP1A8bj5hKVwubmFtZWRcLmV4YW1wbGUkChwKBnJ4LWVuZBISCAESDmVuZFwuZXhhbXBsZVx6CiAKCHJ4LXN0YXJ0EhQIARIQXEFzdGFydFwuZXhhbXBsZQogCghyeC11cHBlchIUCAESEF5VUFBFUlwuZXhhbXBsZSQKJgoMcngtbm90LWNsYXNzEhYIARISXltcRF1cLnhcLmV4YW1wbGUkCiIKBnJ4LWhleBIYCAESFF5ceDYxXC5oZXhcLmV4YW1wbGUkCicKCHJ4LWJyYWNlEhsIARIXXmF7LDJ9XC5icmFjZVwuZXhhbXBsZSQKHgoPcngtY2FyZXQtZG9sbGFyEgsIARIHXm11bHRpJA==",
+    "geoip.metadb": "AAABAADDAAACAADDAAADAACZAAAEAADDAAAFAADDAAAGAADDAAAHAADDAAAIAADDAAAJAADDAAAKAADDAAALAADDAAAMAADDAAANAADDAAAOAADDAAAPAADDAAAQAADDAAARAADDAAASAADDAAATAADDAAAUAADDAAAVAADDAAAWAADDAAAXAADDAAAYAADDAAAZAADDAAAaAADDAAAbAADDAAAcAADDAAAdAADDAAAeAADDAAAfAADDAAAgAADDAAAhAADDAAAiAADDAAAjAADDAAAkAADDAAAlAADDAAAmAADDAAAnAADDAAAoAADDAAApAADDAAAqAADDAAArAADDAAAsAADDAAAtAADDAAAuAADDAAAvAADDAAAwAADDAAAxAADDAAAyAADDAAAzAADDAAA0AADDAAA1AADDAAA2AADDAAA3AADDAAA4AADDAAA5AADDAAA6AADDAAA7AADDAAA8AADDAAA9AADDAAA+AADDAAA/AADDAABAAADDAABBAADDAABCAADDAABDAADDAABEAADDAABFAADDAABGAADDAABHAADDAABIAADDAABJAADDAABKAADDAABLAADDAABMAADDAABNAADDAABOAADDAABPAADDAABQAADDAABRAACKAABSAADDAABTAADDAABUAADDAABVAADDAABWAADDAABXAADDAABYAADDAABZAADDAABaAADDAABbAADDAABcAADDAABdAADDAABeAADDAABfAADDAABgAADDAADDAABhAADDAABiAABjAADDAABkAADDAABlAADDAABmAAB4AABnAADDAABoAADDAABpAADDAABqAADDAABrAADDAABsAADDAABtAADDAABuAADDAABvAADDAABwAADDAABxAADDAAByAADDAABzAADDAAB0AADDAAB1AADDAAB2AADDAADDAAB3AADTAADDAADDAAB5AAB6AADDAAB7AADDAAB8AADDAADDAAB9AADDAAB+AAB/AADDAACAAADDAADDAACBAADDAACCAACDAADDAADDAACEAADDAACFAACGAADDAACHAADDAADDAACIAACJAADDAADpAADDAADDAACLAADDAACMAADDAACNAADDAACOAADDAACPAADDAACQAADDAACRAADDAACSAADDAACTAADDAACUAADDAACVAADDAACWAADDAACXAADDAACYAADDAABgAACaAADDAACbAADDAACcAADDAACdAADDAACeAADDAACfAADDAACgAADDAAChAADDAACiAADDAACjAADDAACkAADDAAClAADCAADDAACmAACnAADDAACoAADDAACpAADDAACqAADDAACrAAC2AACsAADDAACtAADDAACuAADDAACvAADDAACwAADDAACxAADDAACyAADDAACzAADDAAC0AADDAAC1AADDAABgAADDAADDAAC3AAC4AADDAADDAAC5AADDAAC6AAC7AADDAADDAAC8AADDAAC9AADDAAC+AAC/AADDAADAAADDAADBAADDAADTAADDAABgAADDAAAAAAAAAAAAAAAAAAAAAOFHY291bnRyeeFIaXNvX2NvZGVCQ07hIAHhIApCVVOrze9NYXhNaW5kLmNvbelbYmluYXJ5X2Zvcm1hdF9tYWpvcl92ZXJzaW9uoQJbYmluYXJ5X2Zvcm1hdF9taW5vcl92ZXJzaW9uoEtidWlsZF9lcG9jaAECAU1kYXRhYmFzZV90eXBlUEdlb0xpdGUyLUNvdW50cnlLZGVzY3JpcHRpb27gSmlwX3ZlcnNpb26hBklsYW5ndWFnZXMABEpub2RlX2NvdW50wcNLcmVjb3JkX3NpemWhGA=="
+  },
+  "usual": {
+    "dns": {
+      "default-nameserver": [
+        " 114.114.114.114:53 via ",
+        " 223.5.5.5:53 via ",
+        " 8.8.8.8:53 via ",
+        " 1.0.0.1:53 via "
+      ],
+      "fake-ip-ranges": [
+        "198.18.0.1/16"
+      ],
+      "nameserver": [
+        "https https://doh.pub:443/dns-query via ",
+        "tls 223.5.5.5:853 via "
+      ]
+    },
+    "groups": {
+      "GLOBAL": {
+        "all": [
+          "DIRECT",
+          "REJECT"
+        ],
+        "emptyFallback": "COMPATIBLE",
+        "hidden": false,
+        "icon": "",
+        "testUrl": "",
+        "type": "Selector"
+      }
+    },
+    "hosts": {
+      "localhost": [
+        "127.0.0.1"
+      ]
+    },
+    "proxies": {
+      "COMPATIBLE": "Compatible",
+      "DIRECT": "Direct",
+      "PASS": "Pass",
+      "PASS-RULE": "PassRule",
+      "REJECT": "Reject",
+      "REJECT-DROP": "RejectDrop"
+    },
+    "sniffer": {},
+    "tun-addresses": [
+      "198.18.0.1/30",
+      "fdfe:dcba:9876::1/126"
+    ]
+  },
+  "profiles": {
+    "dns/default-00": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 192.0.2.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ]
+        }
+      }
+    },
+    "dns/default-01": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 192.0.2.1:54 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ]
+        }
+      }
+    },
+    "dns/default-02": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " [2001:db8::1]:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ]
+        }
+      }
+    },
+    "dns/default-03": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " [2001:db8::1]:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ]
+        }
+      }
+    },
+    "dns/default-04": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " [2001:db8::1]:54 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ]
+        }
+      }
+    },
+    "dns/default-05": {
+      "error": "DNS NameServer[0] format error: parse \"udp://[fe80::1%en0]\": invalid URL escape \"%en\""
+    },
+    "dns/default-06": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " [fe80::1%en0]:54 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ]
+        }
+      }
+    },
+    "dns/default-07": {
+      "error": "default nameserver should be pure IP"
+    },
+    "dns/default-08": {
+      "error": "default nameserver should be pure IP"
+    },
+    "dns/default-09": {
+      "error": "DNS NameServer[0] format error: parse \"udp://dns.example:x\": invalid port \":x\" after host"
+    },
+    "dns/default-10": {
+      "error": "DNS NameServer[0] format error: address dns.example:1:2: too many colons in address"
+    },
+    "dns/default-11": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 192.0.2.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ]
+        }
+      }
+    },
+    "dns/default-12": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 192.0.2.1:54 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ]
+        }
+      }
+    },
+    "dns/default-13": {
+      "error": "default nameserver should be pure IP"
+    },
+    "dns/default-14": {
+      "error": "default nameserver should be pure IP"
+    },
+    "dns/default-15": {
+      "error": "default nameserver should be pure IP"
+    },
+    "dns/default-16": {
+      "error": "default nameserver should be pure IP"
+    },
+    "dns/default-17": {
+      "error": "default nameserver should be pure IP"
+    },
+    "dns/default-18": {
+      "error": "default nameserver should be pure IP"
+    },
+    "dns/default-19": {
+      "error": "default nameserver should be pure IP"
+    },
+    "dns/default-20": {
+      "error": "default nameserver should be pure IP"
+    },
+    "dns/default-21": {
+      "error": "DNS NameServer[0] format error: parse \"http://dns.example:1:2/q\": invalid port \":1:2\" after host"
+    },
+    "dns/default-22": {
+      "error": "default nameserver should be pure IP"
+    },
+    "dns/default-23": {
+      "error": "default nameserver should be pure IP"
+    },
+    "dns/default-24": {
+      "error": "default nameserver should be pure IP"
+    },
+    "dns/default-25": {
+      "error": "default nameserver should be pure IP"
+    },
+    "dns/default-26": {
+      "error": "default nameserver should be pure IP"
+    },
+    "dns/default-27": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            "https https://[2001:db8::1]:443/q via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ]
+        }
+      }
+    },
+    "dns/default-28": {
+      "error": "default nameserver should be pure IP"
+    },
+    "dns/default-29": {
+      "error": "DNS NameServer[0] format error: parse \"https://[192.0.2.1]/q\": invalid IP-literal"
+    },
+    "dns/default-30": {
+      "error": "DNS NameServer[0] format error: parse \"https://dns.exa%6Dple/\": invalid URL escape \"%6D\""
+    },
+    "dns/default-31": {
+      "error": "DNS NameServer[0] format error: parse \"https://dns%2eexample/\": invalid URL escape \"%2e\""
+    },
+    "dns/default-32": {
+      "error": "DNS NameServer[0] format error: parse \"https://dns%zz/\": invalid URL escape \"%zz\""
+    },
+    "dns/default-33": {
+      "error": "DNS NameServer[0] format error: parse \"https://dns.example/%zz\": invalid URL escape \"%zz\""
+    },
+    "dns/default-34": {
+      "error": "DNS NameServer[0] format error: parse \"https://dns.example/#%zz\": invalid URL escape \"%zz\""
+    },
+    "dns/default-35": {
+      "error": "DNS NameServer[0] format error: parse \"https://exa mple/\": invalid character \" \" in host name"
+    },
+    "dns/default-36": {
+      "error": "default nameserver should be pure IP"
+    },
+    "dns/default-37": {
+      "error": "default nameserver should be pure IP"
+    },
+    "dns/default-38": {
+      "error": "default nameserver should be pure IP"
+    },
+    "dns/default-39": {
+      "error": "default nameserver should be pure IP"
+    },
+    "dns/default-40": {
+      "error": "default nameserver should be pure IP"
+    },
+    "dns/default-41": {
+      "error": "default nameserver should be pure IP"
+    },
+    "dns/default-42": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            "system  via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ]
+        }
+      }
+    },
+    "dns/default-43": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            "system  via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ]
+        }
+      }
+    },
+    "dns/default-44": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            "system  via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ]
+        }
+      }
+    },
+    "dns/default-45": {
+      "error": "default nameserver should be pure IP"
+    },
+    "dns/default-46": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            "system  via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ]
+        }
+      }
+    },
+    "dns/default-47": {
+      "error": "default nameserver should be pure IP"
+    },
+    "dns/default-48": {
+      "error": "DNS NameServer[0] format error: parse \"dhcp://some name\": invalid character \" \" in host name"
+    },
+    "dns/default-49": {
+      "error": "default nameserver should be pure IP"
+    },
+    "dns/default-50": {
+      "error": "default nameserver should be pure IP"
+    },
+    "dns/default-51": {
+      "error": "default nameserver should be pure IP"
+    },
+    "dns/default-52": {
+      "error": "DNS NameServer[0] format error: unsupported RCode type: what"
+    },
+    "dns/default-53": {
+      "error": "DNS NameServer[0] format error: unsupported RCode type: "
+    },
+    "dns/default-54": {
+      "error": "default nameserver should be pure IP"
+    },
+    "dns/default-55": {
+      "error": "default nameserver should be pure IP"
+    },
+    "dns/default-56": {
+      "error": "DNS NameServer[0] format error: missing Tailscale proxy name"
+    },
+    "dns/default-57": {
+      "error": "default nameserver should be pure IP"
+    },
+    "dns/default-58": {
+      "error": "DNS NameServer[0] format error: missing EasyTier proxy name"
+    },
+    "dns/default-59": {
+      "error": "DNS NameServer[0] unsupport scheme: what"
+    },
+    "dns/default-60": {
+      "error": "DNS NameServer[0] format error: parse \"://x\": missing protocol scheme"
+    },
+    "dns/default-61": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " :53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ]
+        }
+      }
+    },
+    "dns/default-62": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " :53 via a"
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ]
+        }
+      }
+    },
+    "dns/default-63": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 192.0.2.1:53 via DIRECT"
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ]
+        }
+      }
+    },
+    "dns/default-64": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 192.0.2.1:53 via  a=b c=d"
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ]
+        }
+      }
+    },
+    "dns/default-65": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 192.0.2.1:53 via x a=b=c"
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ]
+        }
+      }
+    },
+    "dns/default-66": {
+      "error": "default nameserver should be pure IP"
+    },
+    "dns/default-67": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 192.0.2.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ]
+        }
+      }
+    },
+    "dns/default-68": {
+      "error": "default nameserver should be pure IP"
+    },
+    "dns/default-69": {
+      "error": "default nameserver should be pure IP"
+    },
+    "dns/default-70": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 1host:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ]
+        }
+      }
+    },
+    "dns/default-71": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " *:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ]
+        }
+      }
+    },
+    "dns/default-72": {
+      "error": "DNS NameServer[0] format error: parse \"https://us er@dns.example/\": net/url: invalid userinfo"
+    },
+    "dns/default-73": {
+      "error": "default nameserver should be pure IP"
+    },
+    "dns/default-74": {
+      "error": "default nameserver should be pure IP"
+    },
+    "dns/default-75": {
+      "error": "DNS NameServer[0] format error: parse \"tls://[::1\": missing ']' in host"
+    },
+    "dns/default-76": {
+      "error": "DNS NameServer[0] format error: parse \"tls://a[::1]\": invalid IP-literal"
+    },
+    "dns/default-77": {
+      "error": "default nameserver should be pure IP"
+    },
+    "dns/default-78": {
+      "error": "default nameserver should be pure IP"
+    },
+    "dns/default-79": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " a<b:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ]
+        }
+      }
+    },
+    "dns/default-80": {
+      "error": "default nameserver should be pure IP"
+    },
+    "dns/default-81": {
+      "error": "DNS NameServer[0] format error: parse \"udp://\\x01\": net/url: invalid control character in URL"
+    },
+    "dns/default-82": {
+      "error": "DNS NameServer[0] format error: address fe80::1: too many colons in address"
+    },
+    "dns/default-83": {
+      "error": "default nameserver should be pure IP"
+    },
+    "dns/default-84": {
+      "error": "default nameserver should be pure IP"
+    },
+    "dns/default-85": {
+      "error": "default nameserver should be pure IP"
+    },
+    "dns/default-86": {
+      "error": "default nameserver should be pure IP"
+    },
+    "dns/default-87": {
+      "error": "default nameserver should be pure IP"
+    },
+    "dns/direct-server": {
+      "error": "DNS NameServer[0] unsupport scheme: x"
+    },
+    "dns/fake": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "www.msftncsi.com"
+          ]
+        }
+      }
+    },
+    "dns/fake-fallback": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "fallback": [
+            "https https://dns.example:443/q via ",
+            " dns.example:53 via ",
+            "tls a.example:1 via ",
+            " 192.0.2.1:53 via "
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "www.msftncsi.com",
+            "dns.example:53"
+          ]
+        }
+      }
+    },
+    "dns/fallback": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "fallback": [
+            " 192.0.2.1:53 via "
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ]
+        }
+      }
+    },
+    "dns/fallback-all": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "fallback": [
+            " 192.0.2.1:53 via "
+          ],
+          "fallback-addresses": [
+            [
+              "198.51.100.7",
+              "203.0.113.5",
+              "2001:db8:8000::1"
+            ],
+            [
+              "192.0.2.1",
+              "2001:db8::1",
+              "2001:db8:5::1",
+              "2001:db8:8000::1"
+            ]
+          ],
+          "fallback-names": [
+            [
+              "a.example",
+              "A.Example",
+              "b.example",
+              "x.a.example",
+              "y.x.a.example"
+            ],
+            [
+              "mixed.example",
+              "china.example",
+              "x.china.example",
+              "keyword.test"
+            ],
+            [
+              "ads.example"
+            ]
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ]
+        }
+      }
+    },
+    "dns/fallback-bad-name": {
+      "error": "DNS FallbackDomain[1] format error: invalid domain \"a..b\": label 2 is empty"
+    },
+    "dns/fallback-bad-net": {
+      "error": "DNS FallbackIP[1] format error: netip.ParsePrefix(\"192.0.2.1\"): no '/'"
+    },
+    "dns/fallback-bad-site": {
+      "error": "DNS FallbackGeosite[1] format error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: list nope not found in GeoSite.dat"
+    },
+    "dns/fallback-cn": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "fallback": [
+            " 192.0.2.1:53 via "
+          ],
+          "fallback-addresses": [
+            [
+              "198.51.100.7",
+              "203.0.113.5",
+              "2001:db8:8000::1"
+            ]
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ]
+        }
+      }
+    },
+    "dns/fallback-lan": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "fallback": [
+            " 192.0.2.1:53 via "
+          ],
+          "fallback-addresses": [
+            [
+              "192.0.2.1",
+              "198.51.100.7",
+              "203.0.113.5",
+              "2001:db8::1",
+              "2001:db8:5::1",
+              "2001:db8:8000::1",
+              "::ffff:192.0.2.1"
+            ]
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ]
+        }
+      }
+    },
+    "dns/fallback-no-code": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "fallback": [
+            " 192.0.2.1:53 via "
+          ],
+          "fallback-addresses": [
+            [
+              "192.0.2.1",
+              "198.51.100.7",
+              "203.0.113.5",
+              "2001:db8::1",
+              "2001:db8:5::1",
+              "2001:db8:8000::1",
+              "::ffff:192.0.2.1"
+            ]
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ]
+        }
+      }
+    },
+    "dns/fallback-not-cn": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "fallback": [
+            " 192.0.2.1:53 via "
+          ],
+          "fallback-addresses": [
+            [
+              "192.0.2.1",
+              "198.51.100.7",
+              "203.0.113.5",
+              "2001:db8::1",
+              "2001:db8:5::1",
+              "2001:db8:8000::1",
+              "::ffff:192.0.2.1"
+            ]
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ]
+        }
+      }
+    },
+    "dns/fallback-off": {},
+    "dns/fallback-us": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "fallback": [
+            " 192.0.2.1:53 via "
+          ],
+          "fallback-addresses": [
+            [
+              "192.0.2.1",
+              "203.0.113.5",
+              "2001:db8::1",
+              "2001:db8:5::1",
+              "2001:db8:8000::1",
+              "::ffff:192.0.2.1"
+            ]
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ]
+        }
+      }
+    },
+    "dns/filter-blacklist-00": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "a.example",
+            "A.Example",
+            "b.example",
+            "c.b.example"
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/filter-blacklist-01": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "localhost",
+            "test"
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/filter-blacklist-02": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "a.example",
+            "A.Example",
+            "b.example",
+            "set.example",
+            "mixed.example",
+            "spare.example",
+            "china.example",
+            "ads.example",
+            "none.example",
+            "keyword.test",
+            "dns.example",
+            "plus.example",
+            "dot.example",
+            "x.localhost",
+            "x.example",
+            "dns.example:53"
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/filter-blacklist-03": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "a.example",
+            "A.Example",
+            "mixed.example",
+            "china.example",
+            "x.china.example",
+            "keyword.test"
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/filter-blacklist-04": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "mixed.example",
+            "china.example",
+            "x.china.example",
+            "ads.example",
+            "none.example",
+            "keyword.test"
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/filter-blacklist-05": {
+      "error": "dns.fake-ip-filter[0] \"geosite:nope\": load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: list nope not found in GeoSite.dat"
+    },
+    "dns/filter-blacklist-06": {
+      "error": "dns.fake-ip-filter[0] \"geosite:\": load GeoSite data error, country code could not be empty"
+    },
+    "dns/filter-blacklist-07": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "a.example",
+            "A.Example",
+            "set.example",
+            "x.set.example"
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/filter-blacklist-08": {
+      "error": "dns.fake-ip-filter[0] \"rule-set:nets\": rule provider type error, expect domain,actual IPCIDR"
+    },
+    "dns/filter-blacklist-09": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "mixed.example"
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/filter-blacklist-10": {
+      "error": "dns.fake-ip-filter[0] \"rule-set:nope\": not found rule-set: nope"
+    },
+    "dns/filter-blacklist-11": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "a.example",
+            "A.Example",
+            "set.example",
+            "x.set.example",
+            "mixed.example",
+            "x.example"
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/filter-blacklist-12": {
+      "error": "dns.fake-ip-filter[0]: invalid domain \"a..b\": label 2 is empty"
+    },
+    "dns/filter-blacklist-13": {
+      "error": "dns.fake-ip-filter[1]: invalid domain \"a..b\": label 2 is empty"
+    },
+    "dns/filter-blacklist-14": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "mixed.example",
+            "china.example",
+            "x.china.example",
+            "keyword.test"
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/filter-blacklist-15": {
+      "error": "dns.fake-ip-filter[0]: invalid domain \"\": domain is empty"
+    },
+    "dns/filter-blacklist-16": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "spare.example"
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/filter-blacklist-17": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/filter-off": {},
+    "dns/filter-rule-00": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/filter-rule-01": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "a.example",
+            "A.Example",
+            "b.example",
+            "x.a.example",
+            "y.x.a.example",
+            "set.example",
+            "x.set.example",
+            "mixed.example",
+            "spare.example",
+            "china.example",
+            "x.china.example",
+            "ads.example",
+            "none.example",
+            "keyword.test",
+            "dns.example",
+            "plus.example",
+            "x.plus.example",
+            "dot.example",
+            "x.dot.example",
+            "c.b.example",
+            "b.x.example",
+            "localhost",
+            "x.localhost",
+            "test",
+            "x.example",
+            "www.msftncsi.com",
+            "dns.example:53"
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/filter-rule-02": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "a.example",
+            "A.Example"
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/filter-rule-03": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "keyword.test",
+            "localhost",
+            "x.localhost",
+            "test",
+            "www.msftncsi.com",
+            "dns.example:53"
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/filter-rule-04": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "a.example",
+            "A.Example"
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/filter-rule-05": {
+      "error": "dns.fake-ip-filter[0] [DOMAIN,a.example] error: invalid action '', must be 'fake-ip' or 'real-ip'"
+    },
+    "dns/filter-rule-06": {
+      "error": "dns.fake-ip-filter[0] [DOMAIN,a.example,DIRECT] error: invalid action 'direct', must be 'fake-ip' or 'real-ip'"
+    },
+    "dns/filter-rule-07": {
+      "error": "dns.fake-ip-filter[0] [a.example] error: invalid action '', must be 'fake-ip' or 'real-ip'"
+    },
+    "dns/filter-rule-08": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "a.example",
+            "A.Example",
+            "set.example",
+            "x.set.example"
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/filter-rule-09": {
+      "error": "dns.fake-ip-filter[0] [RULE-SET,nets,real-ip] error: rule-set behavior is IPCIDR, must be domain or classical"
+    },
+    "dns/filter-rule-10": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "mixed.example"
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/filter-rule-11": {
+      "error": "dns.fake-ip-filter[0] [RULE-SET,nope,real-ip] error: rule-set 'nope' not found"
+    },
+    "dns/filter-rule-12": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "mixed.example",
+            "china.example",
+            "x.china.example",
+            "keyword.test"
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/filter-rule-13": {
+      "error": "dns.fake-ip-filter[0] [GEOSITE,nope,real-ip] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: list nope not found in GeoSite.dat"
+    },
+    "dns/filter-rule-14": {
+      "error": "dns.fake-ip-filter[0] [IP-CIDR,192.0.2.0/24,real-ip] error: rule type 'IP-CIDR' not supported, only domain-based rules allowed"
+    },
+    "dns/filter-rule-15": {
+      "error": "dns.fake-ip-filter[0] [DST-PORT,80,real-ip] error: rule type 'DST-PORT' not supported, only domain-based rules allowed"
+    },
+    "dns/filter-rule-16": {
+      "error": "dns.fake-ip-filter[0] [WHAT,x,real-ip] error: unsupported rule type: WHAT"
+    },
+    "dns/filter-rule-17": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "a.example",
+            "A.Example",
+            "ads.example"
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/filter-rule-18": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "a.example",
+            "A.Example",
+            "b.example",
+            "x.a.example",
+            "y.x.a.example",
+            "set.example",
+            "x.set.example",
+            "mixed.example",
+            "spare.example",
+            "china.example",
+            "x.china.example",
+            "ads.example",
+            "none.example",
+            "dns.example",
+            "plus.example",
+            "x.plus.example",
+            "dot.example",
+            "x.dot.example",
+            "c.b.example",
+            "b.x.example",
+            "x.example"
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/filter-rule-19": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "a.example",
+            "A.Example",
+            "b.example",
+            "x.a.example",
+            "y.x.a.example",
+            "set.example",
+            "x.set.example",
+            "mixed.example",
+            "spare.example",
+            "china.example",
+            "x.china.example",
+            "ads.example",
+            "none.example",
+            "dns.example",
+            "plus.example",
+            "x.plus.example",
+            "dot.example",
+            "x.dot.example",
+            "c.b.example",
+            "b.x.example",
+            "x.example",
+            "dns.example:53"
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/filter-rule-20": {
+      "error": "dns.fake-ip-filter[0] [AND,((DOMAIN,a)),real-ip] error: rule type 'AND' not supported, only domain-based rules allowed"
+    },
+    "dns/filter-rule-21": {
+      "error": "dns.fake-ip-filter[0] [DOMAIN,,real-ip] error: missing subsequent parameters: DOMAIN"
+    },
+    "dns/filter-rule-22": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/filter-rule-23": {
+      "error": "dns.fake-ip-filter[0] [SUB-RULE,(DOMAIN,a.example),real-ip] error: rule type 'SUB-RULE' not supported, only domain-based rules allowed"
+    },
+    "dns/filter-rule-24": {
+      "error": "dns.fake-ip-filter[1] [WHAT,x,real-ip] error: unsupported rule type: WHAT"
+    },
+    "dns/filter-rule-25": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "a.example",
+            "A.Example",
+            "b.example",
+            "x.a.example",
+            "y.x.a.example",
+            "set.example",
+            "x.set.example",
+            "mixed.example",
+            "spare.example",
+            "china.example",
+            "x.china.example",
+            "ads.example",
+            "none.example",
+            "keyword.test",
+            "dns.example",
+            "plus.example",
+            "x.plus.example",
+            "dot.example",
+            "x.dot.example",
+            "c.b.example",
+            "b.x.example",
+            "localhost",
+            "x.localhost",
+            "test",
+            "x.example",
+            "www.msftncsi.com",
+            "dns.example:53"
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/filter-rule-26": {
+      "error": "dns.fake-ip-filter[0] [IP-CIDR,x,real-ip] error: payloadRule error"
+    },
+    "dns/filter-whitelist-00": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "x.a.example",
+            "y.x.a.example",
+            "set.example",
+            "x.set.example",
+            "mixed.example",
+            "spare.example",
+            "china.example",
+            "x.china.example",
+            "ads.example",
+            "none.example",
+            "keyword.test",
+            "dns.example",
+            "plus.example",
+            "x.plus.example",
+            "dot.example",
+            "x.dot.example",
+            "b.x.example",
+            "localhost",
+            "x.localhost",
+            "test",
+            "x.example",
+            "www.msftncsi.com",
+            "dns.example:53"
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/filter-whitelist-01": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "a.example",
+            "A.Example",
+            "b.example",
+            "x.a.example",
+            "y.x.a.example",
+            "set.example",
+            "x.set.example",
+            "mixed.example",
+            "spare.example",
+            "china.example",
+            "x.china.example",
+            "ads.example",
+            "none.example",
+            "keyword.test",
+            "dns.example",
+            "plus.example",
+            "x.plus.example",
+            "dot.example",
+            "x.dot.example",
+            "c.b.example",
+            "b.x.example",
+            "x.localhost",
+            "x.example",
+            "www.msftncsi.com",
+            "dns.example:53"
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/filter-whitelist-02": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "x.a.example",
+            "y.x.a.example",
+            "x.set.example",
+            "x.china.example",
+            "x.plus.example",
+            "x.dot.example",
+            "c.b.example",
+            "b.x.example",
+            "localhost",
+            "test",
+            "www.msftncsi.com"
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/filter-whitelist-03": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "b.example",
+            "x.a.example",
+            "y.x.a.example",
+            "set.example",
+            "x.set.example",
+            "spare.example",
+            "ads.example",
+            "none.example",
+            "dns.example",
+            "plus.example",
+            "x.plus.example",
+            "dot.example",
+            "x.dot.example",
+            "c.b.example",
+            "b.x.example",
+            "localhost",
+            "x.localhost",
+            "test",
+            "x.example",
+            "www.msftncsi.com",
+            "dns.example:53"
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/filter-whitelist-04": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "a.example",
+            "A.Example",
+            "b.example",
+            "x.a.example",
+            "y.x.a.example",
+            "set.example",
+            "x.set.example",
+            "spare.example",
+            "dns.example",
+            "plus.example",
+            "x.plus.example",
+            "dot.example",
+            "x.dot.example",
+            "c.b.example",
+            "b.x.example",
+            "localhost",
+            "x.localhost",
+            "test",
+            "x.example",
+            "www.msftncsi.com",
+            "dns.example:53"
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/filter-whitelist-05": {
+      "error": "dns.fake-ip-filter[0] \"geosite:nope\": load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: list nope not found in GeoSite.dat"
+    },
+    "dns/filter-whitelist-06": {
+      "error": "dns.fake-ip-filter[0] \"geosite:\": load GeoSite data error, country code could not be empty"
+    },
+    "dns/filter-whitelist-07": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "b.example",
+            "x.a.example",
+            "y.x.a.example",
+            "mixed.example",
+            "spare.example",
+            "china.example",
+            "x.china.example",
+            "ads.example",
+            "none.example",
+            "keyword.test",
+            "dns.example",
+            "plus.example",
+            "x.plus.example",
+            "dot.example",
+            "x.dot.example",
+            "c.b.example",
+            "b.x.example",
+            "localhost",
+            "x.localhost",
+            "test",
+            "x.example",
+            "www.msftncsi.com",
+            "dns.example:53"
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/filter-whitelist-08": {
+      "error": "dns.fake-ip-filter[0] \"rule-set:nets\": rule provider type error, expect domain,actual IPCIDR"
+    },
+    "dns/filter-whitelist-09": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "a.example",
+            "A.Example",
+            "b.example",
+            "x.a.example",
+            "y.x.a.example",
+            "set.example",
+            "x.set.example",
+            "spare.example",
+            "china.example",
+            "x.china.example",
+            "ads.example",
+            "none.example",
+            "keyword.test",
+            "dns.example",
+            "plus.example",
+            "x.plus.example",
+            "dot.example",
+            "x.dot.example",
+            "c.b.example",
+            "b.x.example",
+            "localhost",
+            "x.localhost",
+            "test",
+            "x.example",
+            "www.msftncsi.com",
+            "dns.example:53"
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/filter-whitelist-10": {
+      "error": "dns.fake-ip-filter[0] \"rule-set:nope\": not found rule-set: nope"
+    },
+    "dns/filter-whitelist-11": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "b.example",
+            "x.a.example",
+            "y.x.a.example",
+            "spare.example",
+            "china.example",
+            "x.china.example",
+            "ads.example",
+            "none.example",
+            "keyword.test",
+            "dns.example",
+            "plus.example",
+            "x.plus.example",
+            "dot.example",
+            "x.dot.example",
+            "c.b.example",
+            "b.x.example",
+            "localhost",
+            "x.localhost",
+            "test",
+            "www.msftncsi.com",
+            "dns.example:53"
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/filter-whitelist-12": {
+      "error": "dns.fake-ip-filter[0]: invalid domain \"a..b\": label 2 is empty"
+    },
+    "dns/filter-whitelist-13": {
+      "error": "dns.fake-ip-filter[1]: invalid domain \"a..b\": label 2 is empty"
+    },
+    "dns/filter-whitelist-14": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "a.example",
+            "A.Example",
+            "b.example",
+            "x.a.example",
+            "y.x.a.example",
+            "set.example",
+            "x.set.example",
+            "spare.example",
+            "ads.example",
+            "none.example",
+            "dns.example",
+            "plus.example",
+            "x.plus.example",
+            "dot.example",
+            "x.dot.example",
+            "c.b.example",
+            "b.x.example",
+            "localhost",
+            "x.localhost",
+            "test",
+            "x.example",
+            "www.msftncsi.com",
+            "dns.example:53"
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/filter-whitelist-15": {
+      "error": "dns.fake-ip-filter[0]: invalid domain \"\": domain is empty"
+    },
+    "dns/filter-whitelist-16": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "a.example",
+            "A.Example",
+            "b.example",
+            "x.a.example",
+            "y.x.a.example",
+            "set.example",
+            "x.set.example",
+            "mixed.example",
+            "china.example",
+            "x.china.example",
+            "ads.example",
+            "none.example",
+            "keyword.test",
+            "dns.example",
+            "plus.example",
+            "x.plus.example",
+            "dot.example",
+            "x.dot.example",
+            "c.b.example",
+            "b.x.example",
+            "localhost",
+            "x.localhost",
+            "test",
+            "x.example",
+            "www.msftncsi.com",
+            "dns.example:53"
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/filter-whitelist-17": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "a.example",
+            "A.Example",
+            "b.example",
+            "x.a.example",
+            "y.x.a.example",
+            "set.example",
+            "x.set.example",
+            "mixed.example",
+            "spare.example",
+            "china.example",
+            "x.china.example",
+            "ads.example",
+            "none.example",
+            "keyword.test",
+            "dns.example",
+            "plus.example",
+            "x.plus.example",
+            "dot.example",
+            "x.dot.example",
+            "c.b.example",
+            "b.x.example",
+            "localhost",
+            "x.localhost",
+            "test",
+            "x.example",
+            "www.msftncsi.com",
+            "dns.example:53"
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/h3": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via  h3",
+            " 223.5.5.5:53 via  h3",
+            " 8.8.8.8:53 via  h3",
+            " 1.0.0.1:53 via  h3"
+          ],
+          "direct-nameserver": [
+            "system  via  h3"
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://dns.example:443/ via  h3"
+          ]
+        }
+      }
+    },
+    "dns/no-default": {
+      "error": "default nameserver should have at least one nameserver"
+    },
+    "dns/off-and-empty": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ]
+        }
+      }
+    },
+    "dns/on-and-empty": {
+      "error": "if DNS configuration is turned on, NameServer cannot be empty"
+    },
+    "dns/policy-00": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "nameserver-policy": [
+            {
+              "pattern": "a.example",
+              "servers": [
+                " 192.0.2.7:53 via "
+              ]
+            }
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/policy-01": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "nameserver-policy": [
+            {
+              "pattern": "+.a.example",
+              "servers": [
+                " 192.0.2.7:53 via "
+              ]
+            }
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/policy-02": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "nameserver-policy": [
+            {
+              "pattern": "*.example",
+              "servers": [
+                " 192.0.2.7:53 via "
+              ]
+            }
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/policy-03": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "nameserver-policy": [
+            {
+              "pattern": "a.example",
+              "servers": [
+                " 192.0.2.7:53 via "
+              ]
+            },
+            {
+              "pattern": "b.example",
+              "servers": [
+                " 192.0.2.7:53 via "
+              ]
+            }
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/policy-04": {
+      "error": "dns.nameserver-policy[1]: invalid domain \" b.example\": leading whitespace is not allowed"
+    },
+    "dns/policy-05": {
+      "error": "dns.nameserver-policy[0]: invalid domain \"a..b\": label 2 is empty"
+    },
+    "dns/policy-06": {
+      "error": "dns.nameserver-policy[1]: invalid domain \"\": domain is empty"
+    },
+    "dns/policy-07": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "nameserver-policy": [
+            {
+              "names": [
+                "mixed.example",
+                "china.example",
+                "x.china.example",
+                "keyword.test"
+              ],
+              "servers": [
+                " 192.0.2.7:53 via "
+              ]
+            }
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/policy-08": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "nameserver-policy": [
+            {
+              "names": [
+                "mixed.example",
+                "china.example",
+                "x.china.example",
+                "keyword.test"
+              ],
+              "servers": [
+                " 192.0.2.7:53 via "
+              ]
+            }
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/policy-09": {
+      "error": "load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: list nope not found in GeoSite.dat"
+    },
+    "dns/policy-10": {
+      "error": "load GeoSite data error, country code could not be empty"
+    },
+    "dns/policy-11": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "nameserver-policy": [
+            {
+              "names": [
+                "mixed.example",
+                "china.example",
+                "x.china.example",
+                "keyword.test"
+              ],
+              "servers": [
+                " 192.0.2.7:53 via "
+              ]
+            },
+            {
+              "names": [
+                "ads.example"
+              ],
+              "servers": [
+                " 192.0.2.7:53 via "
+              ]
+            }
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/policy-12": {
+      "error": "load GeoSite data error, country code could not be empty"
+    },
+    "dns/policy-13": {
+      "error": "load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: list cn:x not found in GeoSite.dat"
+    },
+    "dns/policy-14": {
+      "error": "load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: list x not found in GeoSite.dat"
+    },
+    "dns/policy-15": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "nameserver-policy": [
+            {
+              "names": [
+                "mixed.example",
+                "china.example",
+                "x.china.example",
+                "keyword.test"
+              ],
+              "servers": [
+                " 192.0.2.7:53 via "
+              ]
+            },
+            {
+              "names": [
+                "ads.example",
+                "none.example"
+              ],
+              "servers": [
+                " 192.0.2.7:53 via "
+              ]
+            }
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/policy-16": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "nameserver-policy": [
+            {
+              "names": [
+                "a.example",
+                "A.Example",
+                "set.example",
+                "x.set.example"
+              ],
+              "servers": [
+                " 192.0.2.7:53 via "
+              ]
+            }
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/policy-17": {
+      "error": "rule provider type error, expect domain,actual IPCIDR"
+    },
+    "dns/policy-18": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "nameserver-policy": [
+            {
+              "names": [
+                "mixed.example"
+              ],
+              "servers": [
+                " 192.0.2.7:53 via "
+              ]
+            }
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/policy-19": {
+      "error": "not found rule-set: nope"
+    },
+    "dns/policy-20": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "nameserver-policy": [
+            {
+              "names": [
+                "a.example",
+                "A.Example",
+                "set.example",
+                "x.set.example"
+              ],
+              "servers": [
+                " 192.0.2.7:53 via "
+              ]
+            },
+            {
+              "names": [
+                "mixed.example"
+              ],
+              "servers": [
+                " 192.0.2.7:53 via "
+              ]
+            }
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/policy-21": {
+      "error": "not found rule-set: Names"
+    },
+    "dns/policy-22": {
+      "error": "not found rule-set: "
+    },
+    "dns/policy-23": {
+      "error": "not found rule-set: "
+    },
+    "dns/policy-24": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "nameserver-policy": [
+            {
+              "pattern": "a.example",
+              "servers": [
+                " 192.0.2.7:53 via "
+              ]
+            },
+            {
+              "names": [
+                "mixed.example",
+                "china.example",
+                "x.china.example",
+                "keyword.test"
+              ],
+              "servers": [
+                " 192.0.2.7:53 via "
+              ]
+            }
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/policy-25": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "nameserver-policy": [
+            {
+              "pattern": "a.example",
+              "servers": [
+                " 192.0.2.7:53 via "
+              ]
+            },
+            {
+              "names": [
+                "a.example",
+                "A.Example",
+                "set.example",
+                "x.set.example"
+              ],
+              "servers": [
+                " 192.0.2.7:53 via "
+              ]
+            }
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/policy-26": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "nameserver-policy": [
+            {
+              "pattern": "a.example",
+              "servers": [
+                " 192.0.2.7:53 via "
+              ]
+            },
+            {
+              "pattern": "GEOSITE:cn",
+              "servers": [
+                " 192.0.2.7:53 via "
+              ]
+            }
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/policy-27": {
+      "error": "dns.nameserver-policy[0]: invalid domain \"\": domain is empty"
+    },
+    "dns/policy-28": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "nameserver-policy": [
+            {
+              "names": [
+                "a.example",
+                "A.Example",
+                "b.example",
+                "x.a.example",
+                "y.x.a.example",
+                "set.example",
+                "x.set.example",
+                "spare.example",
+                "ads.example",
+                "none.example",
+                "dns.example",
+                "plus.example",
+                "x.plus.example",
+                "dot.example",
+                "x.dot.example",
+                "c.b.example",
+                "b.x.example",
+                "localhost",
+                "x.localhost",
+                "test",
+                "x.example",
+                "www.msftncsi.com",
+                "dns.example:53"
+              ],
+              "servers": [
+                " 192.0.2.7:53 via "
+              ]
+            }
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/policy-29": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "nameserver-policy": [
+            {
+              "servers": [
+                " 192.0.2.7:53 via "
+              ]
+            }
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/policy-30": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "nameserver-policy": [
+            {
+              "names": [
+                "spare.example"
+              ],
+              "servers": [
+                " 192.0.2.7:53 via "
+              ]
+            }
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/policy-bad-server": {
+      "error": "DNS NameServer[0] unsupport scheme: what"
+    },
+    "dns/policy-empty-list": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "nameserver-policy": [
+            {
+              "pattern": "a.example",
+              "servers": null
+            }
+          ]
+        }
+      }
+    },
+    "dns/policy-null": {
+      "error": "the reference crashes: runtime error: invalid memory address or nil pointer dereference"
+    },
+    "dns/policy-number": {
+      "error": "value format error, must be string or array"
+    },
+    "dns/policy-numbers": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "nameserver-policy": [
+            {
+              "pattern": "a.example",
+              "servers": [
+                " 5:53 via ",
+                " 1.5:53 via "
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "dns/policy-order": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "nameserver-policy": [
+            {
+              "names": [
+                "mixed.example",
+                "china.example",
+                "x.china.example",
+                "keyword.test"
+              ],
+              "servers": [
+                " 192.0.2.1:53 via "
+              ]
+            },
+            {
+              "pattern": "a.example",
+              "servers": [
+                " 192.0.2.2:53 via "
+              ]
+            },
+            {
+              "names": [
+                "a.example",
+                "A.Example",
+                "set.example",
+                "x.set.example"
+              ],
+              "servers": [
+                " 192.0.2.3:53 via "
+              ]
+            }
+          ]
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "dns/policy-respect": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via RULES",
+            "tls 223.5.5.5:853 via RULES"
+          ],
+          "nameserver-policy": [
+            {
+              "pattern": "a.example",
+              "servers": [
+                " 192.0.2.2:53 via RULES"
+              ]
+            }
+          ],
+          "proxy-server-nameserver": [
+            " 192.0.2.1:53 via "
+          ],
+          "proxy-server-nameserver-policy": [
+            {
+              "pattern": "b.example",
+              "servers": [
+                " 192.0.2.3:53 via "
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "dns/policy-second-bad": {
+      "error": "dns.nameserver-policy[1]: invalid domain \"b..example\": label 2 is empty"
+    },
+    "dns/policy-server-before-name": {
+      "error": "DNS NameServer[0] unsupport scheme: what"
+    },
+    "dns/policy-servers": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "nameserver-policy": [
+            {
+              "pattern": "a.example",
+              "servers": [
+                " 192.0.2.1:53 via ",
+                "tls dns.example:853 via "
+              ]
+            },
+            {
+              "pattern": "b.example",
+              "servers": [
+                "system  via "
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "dns/proxy-policy": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "proxy-server-nameserver": [
+            " 192.0.2.1:53 via "
+          ],
+          "proxy-server-nameserver-policy": [
+            {
+              "pattern": "a.example",
+              "servers": [
+                " 192.0.2.2:53 via "
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "dns/proxy-policy-alone": {
+      "error": "disallow empty `proxy-server-nameserver` when `proxy-server-nameserver-policy` is set"
+    },
+    "dns/proxy-policy-bad": {
+      "error": "dns.proxy-server-nameserver-policy[0]: invalid domain \"a..b\": label 2 is empty"
+    },
+    "dns/proxy-server": {
+      "error": "DNS NameServer[0] unsupport scheme: x"
+    },
+    "dns/range-00": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "www.msftncsi.com"
+          ]
+        }
+      }
+    },
+    "dns/range-01": {
+      "error": "netip.ParsePrefix(\"198.18.0.1\"): no '/'"
+    },
+    "dns/range-02": {
+      "error": "disallow `fake-ip-range` and `fake-ip-range6` both empty with fake-ip mode"
+    },
+    "dns/range-03": {
+      "error": "netip.ParsePrefix(\"x\"): no '/'"
+    },
+    "dns/range-04": {
+      "error": "dns.fake-ip-range must be a IPv4 prefix"
+    },
+    "dns/range-05": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.5/29"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "www.msftncsi.com"
+          ]
+        },
+        "tun-addresses": [
+          "198.18.0.5/30",
+          "fdfe:dcba:9876::1/126"
+        ]
+      }
+    },
+    "dns/range-06": {
+      "error": "ipnet don't have valid ip"
+    },
+    "dns/range-07": {
+      "error": "ipnet don't have valid ip"
+    },
+    "dns/range-08": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "0.0.0.0/0"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "www.msftncsi.com"
+          ]
+        },
+        "tun-addresses": [
+          "0.0.0.0/30",
+          "fdfe:dcba:9876::1/126"
+        ]
+      }
+    },
+    "dns/range-09": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "255.255.255.248/29"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "www.msftncsi.com"
+          ]
+        },
+        "tun-addresses": [
+          "255.255.255.248/30",
+          "fdfe:dcba:9876::1/126"
+        ]
+      }
+    },
+    "dns/range-10": {
+      "error": "netip.ParsePrefix(\"198.18.0.1/33\"): prefix length out of range"
+    },
+    "dns/range-off-00": {},
+    "dns/range-off-01": {
+      "error": "netip.ParsePrefix(\"198.18.0.1\"): no '/'"
+    },
+    "dns/range-off-02": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ]
+        }
+      }
+    },
+    "dns/range-off-03": {
+      "error": "netip.ParsePrefix(\"x\"): no '/'"
+    },
+    "dns/range-off-04": {
+      "error": "dns.fake-ip-range must be a IPv4 prefix"
+    },
+    "dns/range-off-05": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.5/29"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ]
+        },
+        "tun-addresses": [
+          "198.18.0.5/30",
+          "fdfe:dcba:9876::1/126"
+        ]
+      }
+    },
+    "dns/range-off-06": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.5/30"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ]
+        },
+        "tun-addresses": [
+          "198.18.0.5/30",
+          "fdfe:dcba:9876::1/126"
+        ]
+      }
+    },
+    "dns/range-off-07": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.5/32"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ]
+        },
+        "tun-addresses": [
+          "198.18.0.5/30",
+          "fdfe:dcba:9876::1/126"
+        ]
+      }
+    },
+    "dns/range-off-08": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "0.0.0.0/0"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ]
+        },
+        "tun-addresses": [
+          "0.0.0.0/30",
+          "fdfe:dcba:9876::1/126"
+        ]
+      }
+    },
+    "dns/range-off-09": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "255.255.255.248/29"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ]
+        },
+        "tun-addresses": [
+          "255.255.255.248/30",
+          "fdfe:dcba:9876::1/126"
+        ]
+      }
+    },
+    "dns/range-off-10": {
+      "error": "netip.ParsePrefix(\"198.18.0.1/33\"): prefix length out of range"
+    },
+    "dns/range6-0": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "2001:db8::1/64"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "www.msftncsi.com"
+          ]
+        }
+      }
+    },
+    "dns/range6-1": {
+      "error": "dns.fake-ip-range6 must be a IPv6 prefix"
+    },
+    "dns/range6-2": {
+      "error": "netip.ParsePrefix(\"x\"): no '/'"
+    },
+    "dns/range6-3": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "2001:db8::/125"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "www.msftncsi.com"
+          ]
+        }
+      }
+    },
+    "dns/range6-4": {
+      "error": "ipnet don't have valid ip"
+    },
+    "dns/range6-5": {
+      "error": "ipnet don't have valid ip"
+    },
+    "dns/range6-6": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "::ffff:192.0.2.0/120"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "www.msftncsi.com"
+          ]
+        }
+      }
+    },
+    "dns/range6-7": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "::/0"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "www.msftncsi.com"
+          ]
+        }
+      }
+    },
+    "dns/range6-bad-no-ipv6": {
+      "parts": {
+        "tun-addresses": [
+          "198.18.0.1/30"
+        ]
+      }
+    },
+    "dns/range6-no-ipv6": {
+      "error": "disallow `fake-ip-range` and `fake-ip-range6` both empty with fake-ip mode"
+    },
+    "dns/ranges": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16",
+            "2001:db8::/64"
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "www.msftncsi.com"
+          ]
+        }
+      }
+    },
+    "dns/respect": {
+      "error": "if “respect-rules” is turned on, “proxy-server-nameserver” cannot be empty"
+    },
+    "dns/respect-ok": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "direct-nameserver": [
+            " 192.0.2.3:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            " 192.0.2.1:53 via RULES",
+            " 192.0.2.2:53 via a"
+          ],
+          "proxy-server-nameserver": [
+            " 192.0.2.1:53 via "
+          ]
+        }
+      }
+    },
+    "dns/second-bad": {
+      "error": "DNS NameServer[1] unsupport scheme: what"
+    },
+    "dns/server-00": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            " 192.0.2.1:53 via "
+          ]
+        }
+      }
+    },
+    "dns/server-01": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            " 192.0.2.1:54 via "
+          ]
+        }
+      }
+    },
+    "dns/server-02": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            " [2001:db8::1]:53 via "
+          ]
+        }
+      }
+    },
+    "dns/server-03": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            " [2001:db8::1]:53 via "
+          ]
+        }
+      }
+    },
+    "dns/server-04": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            " [2001:db8::1]:54 via "
+          ]
+        }
+      }
+    },
+    "dns/server-05": {
+      "error": "DNS NameServer[0] format error: parse \"udp://[fe80::1%en0]\": invalid URL escape \"%en\""
+    },
+    "dns/server-06": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            " [fe80::1%en0]:54 via "
+          ]
+        }
+      }
+    },
+    "dns/server-07": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            " dns.example:53 via "
+          ]
+        }
+      }
+    },
+    "dns/server-08": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            " dns.example:54 via "
+          ]
+        }
+      }
+    },
+    "dns/server-09": {
+      "error": "DNS NameServer[0] format error: parse \"udp://dns.example:x\": invalid port \":x\" after host"
+    },
+    "dns/server-10": {
+      "error": "DNS NameServer[0] format error: address dns.example:1:2: too many colons in address"
+    },
+    "dns/server-11": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            " 192.0.2.1:53 via "
+          ]
+        }
+      }
+    },
+    "dns/server-12": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            " 192.0.2.1:54 via "
+          ]
+        }
+      }
+    },
+    "dns/server-13": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "tcp dns.example:53 via "
+          ]
+        }
+      }
+    },
+    "dns/server-14": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "tcp dns.example:53 via "
+          ]
+        }
+      }
+    },
+    "dns/server-15": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "tls dns.example:853 via "
+          ]
+        }
+      }
+    },
+    "dns/server-16": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "tls dns.example:1853 via DIRECT"
+          ]
+        }
+      }
+    },
+    "dns/server-17": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://dns.example:443/dns-query via "
+          ]
+        }
+      }
+    },
+    "dns/server-18": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://dns.example:443 via "
+          ]
+        }
+      }
+    },
+    "dns/server-19": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://dns.example:8443/q via d b=c"
+          ]
+        }
+      }
+    },
+    "dns/server-20": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https http://dns.example:80/q via "
+          ]
+        }
+      }
+    },
+    "dns/server-21": {
+      "error": "DNS NameServer[0] format error: parse \"http://dns.example:1:2/q\": invalid port \":1:2\" after host"
+    },
+    "dns/server-22": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://us%20er@dns.example:443/q via "
+          ]
+        }
+      }
+    },
+    "dns/server-23": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://user@dns.example:443/q via "
+          ]
+        }
+      }
+    },
+    "dns/server-24": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://@dns.example:443/ via "
+          ]
+        }
+      }
+    },
+    "dns/server-25": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://dns.example:443/a/b%20c via "
+          ]
+        }
+      }
+    },
+    "dns/server-26": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://dns.example:443/a%20b%28c%29%27%21%2A via "
+          ]
+        }
+      }
+    },
+    "dns/server-27": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://[2001:db8::1]:443/q via "
+          ]
+        }
+      }
+    },
+    "dns/server-28": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://[2001:db8::1%25en0]:443/q via "
+          ]
+        }
+      }
+    },
+    "dns/server-29": {
+      "error": "DNS NameServer[0] format error: parse \"https://[192.0.2.1]/q\": invalid IP-literal"
+    },
+    "dns/server-30": {
+      "error": "DNS NameServer[0] format error: parse \"https://dns.exa%6Dple/\": invalid URL escape \"%6D\""
+    },
+    "dns/server-31": {
+      "error": "DNS NameServer[0] format error: parse \"https://dns%2eexample/\": invalid URL escape \"%2e\""
+    },
+    "dns/server-32": {
+      "error": "DNS NameServer[0] format error: parse \"https://dns%zz/\": invalid URL escape \"%zz\""
+    },
+    "dns/server-33": {
+      "error": "DNS NameServer[0] format error: parse \"https://dns.example/%zz\": invalid URL escape \"%zz\""
+    },
+    "dns/server-34": {
+      "error": "DNS NameServer[0] format error: parse \"https://dns.example/#%zz\": invalid URL escape \"%zz\""
+    },
+    "dns/server-35": {
+      "error": "DNS NameServer[0] format error: parse \"https://exa mple/\": invalid character \" \" in host name"
+    },
+    "dns/server-36": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://dn%C3%A9.example:443/%C3%A9 via "
+          ]
+        }
+      }
+    },
+    "dns/server-37": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://:443/q via "
+          ]
+        }
+      }
+    },
+    "dns/server-38": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            " https: via "
+          ]
+        }
+      }
+    },
+    "dns/server-39": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://:443 via "
+          ]
+        }
+      }
+    },
+    "dns/server-40": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "quic dns.example:853 via "
+          ]
+        }
+      }
+    },
+    "dns/server-41": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "quic dns.example:1 via "
+          ]
+        }
+      }
+    },
+    "dns/server-42": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "system  via "
+          ]
+        }
+      }
+    },
+    "dns/server-43": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "system  via "
+          ]
+        }
+      }
+    },
+    "dns/server-44": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "system  via "
+          ]
+        }
+      }
+    },
+    "dns/server-45": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "dhcp en0 via "
+          ]
+        }
+      }
+    },
+    "dns/server-46": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "system  via "
+          ]
+        }
+      }
+    },
+    "dns/server-47": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "dhcp en0 via "
+          ]
+        }
+      }
+    },
+    "dns/server-48": {
+      "error": "DNS NameServer[0] format error: parse \"dhcp://some name\": invalid character \" \" in host name"
+    },
+    "dns/server-49": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "dhcp // via "
+          ]
+        }
+      }
+    },
+    "dns/server-50": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "rcode success via "
+          ]
+        }
+      }
+    },
+    "dns/server-51": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "rcode refused via "
+          ]
+        }
+      }
+    },
+    "dns/server-52": {
+      "error": "DNS NameServer[0] format error: unsupported RCode type: what"
+    },
+    "dns/server-53": {
+      "error": "DNS NameServer[0] format error: unsupported RCode type: "
+    },
+    "dns/server-54": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "tailscale node via "
+          ]
+        }
+      }
+    },
+    "dns/server-55": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "tailscale node via x"
+          ]
+        }
+      }
+    },
+    "dns/server-56": {
+      "error": "DNS NameServer[0] format error: missing Tailscale proxy name"
+    },
+    "dns/server-57": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "easytier node via "
+          ]
+        }
+      }
+    },
+    "dns/server-58": {
+      "error": "DNS NameServer[0] format error: missing EasyTier proxy name"
+    },
+    "dns/server-59": {
+      "error": "DNS NameServer[0] unsupport scheme: what"
+    },
+    "dns/server-60": {
+      "error": "DNS NameServer[0] format error: parse \"://x\": missing protocol scheme"
+    },
+    "dns/server-61": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            " :53 via "
+          ]
+        }
+      }
+    },
+    "dns/server-62": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            " :53 via a"
+          ]
+        }
+      }
+    },
+    "dns/server-63": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            " 192.0.2.1:53 via DIRECT"
+          ]
+        }
+      }
+    },
+    "dns/server-64": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            " 192.0.2.1:53 via  a=b c=d"
+          ]
+        }
+      }
+    },
+    "dns/server-65": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            " 192.0.2.1:53 via x a=b=c"
+          ]
+        }
+      }
+    },
+    "dns/server-66": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "tls dns.example:853 via  h3=true skip-cert-verify=true"
+          ]
+        }
+      }
+    },
+    "dns/server-67": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            " 192.0.2.1:53 via "
+          ]
+        }
+      }
+    },
+    "dns/server-68": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            " dns.example:53 via a"
+          ]
+        }
+      }
+    },
+    "dns/server-69": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://dns.example:443/q via a#b"
+          ]
+        }
+      }
+    },
+    "dns/server-70": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            " 1host:53 via "
+          ]
+        }
+      }
+    },
+    "dns/server-71": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            " *:53 via "
+          ]
+        }
+      }
+    },
+    "dns/server-72": {
+      "error": "DNS NameServer[0] format error: parse \"https://us er@dns.example/\": net/url: invalid userinfo"
+    },
+    "dns/server-73": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://dns.example:/q via "
+          ]
+        }
+      }
+    },
+    "dns/server-74": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            " dns.example: via "
+          ]
+        }
+      }
+    },
+    "dns/server-75": {
+      "error": "DNS NameServer[0] format error: parse \"tls://[::1\": missing ']' in host"
+    },
+    "dns/server-76": {
+      "error": "DNS NameServer[0] format error: parse \"tls://a[::1]\": invalid IP-literal"
+    },
+    "dns/server-77": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://dns.example:443/ via "
+          ]
+        }
+      }
+    },
+    "dns/server-78": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://<dns>:443/ via "
+          ]
+        }
+      }
+    },
+    "dns/server-79": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            " a<b:53 via "
+          ]
+        }
+      }
+    },
+    "dns/server-80": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://dns.example:443//x via "
+          ]
+        }
+      }
+    },
+    "dns/server-81": {
+      "error": "DNS NameServer[0] format error: parse \"udp://\\x01\": net/url: invalid control character in URL"
+    },
+    "dns/server-82": {
+      "error": "DNS NameServer[0] format error: address fe80::1: too many colons in address"
+    },
+    "dns/server-83": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            " dns.example:99999 via "
+          ]
+        }
+      }
+    },
+    "dns/server-84": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://%25:443/ via "
+          ]
+        }
+      }
+    },
+    "dns/server-85": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "tls DNS.Example:853 via "
+          ]
+        }
+      }
+    },
+    "dns/server-86": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://dns.example:443/;,/ via "
+          ]
+        }
+      }
+    },
+    "dns/server-87": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            "https https://dns.example:443/a%3Fb%23c%25 via "
+          ]
+        }
+      }
+    },
+    "dns/servers": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "nameserver": [
+            " 192.0.2.1:53 via ",
+            " 192.0.2.2:53 via ",
+            " 192.0.2.1:53 via a",
+            "tcp 192.0.2.1:53 via "
+          ]
+        }
+      }
+    }
+  }
+}

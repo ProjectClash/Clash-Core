@@ -1,0 +1,487 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "files": {
+    "GeoIP.dat": "CjgKAkNOEggKBMAAAgAQGBIICgTGM2QAEBkSFAoQIAENuAAAAAAAAAAAAAAAABAgEggKBMAAAgAQGQodCgdwcml2YXRlEggKBAoAAAAQCBIICgTAqAAAEBAKBwoFRU1QVFkKDQoDYWxsEgYKBAAAAAAKHgoGbWFwcGVkEhQKEAAAAAAAAAAAAAD//8sAcQAQeAoUCgh1bm1hc2tlZBIICgTLAHFjEBg=",
+    "GeoSite.dat": "CmAKAkNOEhEIAhINY2hpbmEuZXhhbXBsZRIQCAMSDG9ubHkuZXhhbXBsZRIJEgdrZXl3b3JkEhcIARITXnJlWzAtOV0rXC5leGFtcGxlJBIRCAISDU1peGVkLkV4YW1wbGUKhwEKDGNhdGVnb3J5LWFkcxIYCAISC2Fkcy5leGFtcGxlGgcKA2FkcxABEiEIAhIMYm90aC5leGFtcGxlGgcKA2FkcxABGgYKAkNOEAESFggDEgpjbi5leGFtcGxlGgYKAmNuEAESEBIFdHJhY2saBwoDYWRzEAESEAgCEgxub25lLmV4YW1wbGUKQQoPZ2VvbG9jYXRpb24tIWNuEhsIAhIOYWJyb2FkLmV4YW1wbGUaBwoDIWNuEAESEQgCEg1hZ2Fpbi5leGFtcGxlCgcKBUVNUFRZChgKAmNuEhIIAhIOc2Vjb25kLmV4YW1wbGUKLgoEc3RhchISCAMSDiouc3Rhci5leGFtcGxlEhIIAhIOKi53aWRlLmV4YW1wbGUKFgoKYmFkLWRvbWFpbhIICAISBGEuLmIKIQoIYmFkLWZ1bGwSFQgDEhF0cmFpbGluZy5leGFtcGxlLgoYCgVzbGFzaBIPCAMSC2EuZXhhbXBsZS94ChIKCWJhZC1yZWdleBIFCAESASgKKAoJcngtZGlnaXRzEhsIARIXXmFkXGQrXC5yZWdleFwuZXhhbXBsZSQKIwoHcngtd29yZBIYCAESFF5cdytcLndvcmRcLmV4YW1wbGUkChYKCHJ4LXNwYWNlEgoIARIGXmFcc2IkCiYKDHJ4LW5vdC1kaWdpdBIWCAESEl5cRCtcLm5kXC5leGFtcGxlJAoiCgtyeC1ub3Qtd29yZBITCAESD154XFd5XC5leGFtcGxlJAomCgxyeC1ub3Qtc3BhY2USFggBEhJeXFMrXC5uc1wuZXhhbXBsZSQKHAoLcngtYm91bmRhcnkSDQgBEglcYmJvdW5kXGIKHgoOcngtbm8tYm91bmRhcnkSDAgBEghpblxCc2lkZQoqCghyeC1jbGFzcxIeCAESGl5bYS1jXGRdK1wuY2xhc3NcLmV4YW1wbGUkCikKDHJ4LWNsYXNzLW5vdBIZCAESFV5bXmEtY11cLmNuXC5leGFtcGxlJAo0Cg5yeC1jbGFzcy1wb3NpeBIiCAESHl5bWzphbHBoYTpdXStcLnBvc2l4XC5leGFtcGxlJAosChByeC1jbGFzcy1icmFja2V0EhgIARIUXltbYV0rXC5iclwuZXhhbXBsZSQKKwoMcngtY2xhc3MtYW5kEhsIARIXXlthJiZiXStcLmFuZFwuZXhhbXBsZSQKLwoOcngtY2xhc3MtdGlsZGUSHQgBEhleW2F+fmJdK1wudGlsZGVcLmV4YW1wbGUkCi8KDnJ4LWNsYXNzLW1pbnVzEh0IARIZXlthLS1iXStcLm1pbnVzXC5leGFtcGxlJAopCgpyeC1saXRlcmFsEhsIARIXXlxRYS5iXEVcLmxpdFwuZXhhbXBsZSQKKgoKcngtdW5pY29kZRIcCAESGF5ccHtIYW59K1wudW5pXC5leGFtcGxlJAofCgZyeC1hbnkSFQgBEhFeLlwuYW55XC5leGFtcGxlJAoiCgdyeC1mb2xkEhcIARITKD9pKV5GT0xEXC5leGFtcGxlJAojCgdyeC1sYXp5EhgIARIUXmErP1wubGF6eVwuZXhhbXBsZSQKMAoPcngtYWx0ZXJuYXRpdmVzEh0IARIZXihvbmV8dHdvKVwuYWx0XC5leGFtcGxlJAoqCghyeC1uYW1lZBIeCAESGl4oP1A8bj5hKVwubmFtZWRcLmV4YW1wbGUkChwKBnJ4LWVuZBISCAESDmVuZFwuZXhhbXBsZVx6CiAKCHJ4LXN0YXJ0EhQIARIQXEFzdGFydFwuZXhhbXBsZQogCghyeC11cHBlchIUCAESEF5VUFBFUlwuZXhhbXBsZSQKJgoMcngtbm90LWNsYXNzEhYIARISXltcRF1cLnhcLmV4YW1wbGUkCiIKBnJ4LWhleBIYCAESFF5ceDYxXC5oZXhcLmV4YW1wbGUkCicKCHJ4LWJyYWNlEhsIARIXXmF7LDJ9XC5icmFjZVwuZXhhbXBsZSQKHgoPcngtY2FyZXQtZG9sbGFyEgsIARIHXm11bHRpJA==",
+    "geoip.metadb": "AAABAADDAAACAADDAAADAACZAAAEAADDAAAFAADDAAAGAADDAAAHAADDAAAIAADDAAAJAADDAAAKAADDAAALAADDAAAMAADDAAANAADDAAAOAADDAAAPAADDAAAQAADDAAARAADDAAASAADDAAATAADDAAAUAADDAAAVAADDAAAWAADDAAAXAADDAAAYAADDAAAZAADDAAAaAADDAAAbAADDAAAcAADDAAAdAADDAAAeAADDAAAfAADDAAAgAADDAAAhAADDAAAiAADDAAAjAADDAAAkAADDAAAlAADDAAAmAADDAAAnAADDAAAoAADDAAApAADDAAAqAADDAAArAADDAAAsAADDAAAtAADDAAAuAADDAAAvAADDAAAwAADDAAAxAADDAAAyAADDAAAzAADDAAA0AADDAAA1AADDAAA2AADDAAA3AADDAAA4AADDAAA5AADDAAA6AADDAAA7AADDAAA8AADDAAA9AADDAAA+AADDAAA/AADDAABAAADDAABBAADDAABCAADDAABDAADDAABEAADDAABFAADDAABGAADDAABHAADDAABIAADDAABJAADDAABKAADDAABLAADDAABMAADDAABNAADDAABOAADDAABPAADDAABQAADDAABRAACKAABSAADDAABTAADDAABUAADDAABVAADDAABWAADDAABXAADDAABYAADDAABZAADDAABaAADDAABbAADDAABcAADDAABdAADDAABeAADDAABfAADDAABgAADDAADDAABhAADDAABiAABjAADDAABkAADDAABlAADDAABmAAB4AABnAADDAABoAADDAABpAADDAABqAADDAABrAADDAABsAADDAABtAADDAABuAADDAABvAADDAABwAADDAABxAADDAAByAADDAABzAADDAAB0AADDAAB1AADDAAB2AADDAADDAAB3AADTAADDAADDAAB5AAB6AADDAAB7AADDAAB8AADDAADDAAB9AADDAAB+AAB/AADDAACAAADDAADDAACBAADDAACCAACDAADDAADDAACEAADDAACFAACGAADDAACHAADDAADDAACIAACJAADDAADpAADDAADDAACLAADDAACMAADDAACNAADDAACOAADDAACPAADDAACQAADDAACRAADDAACSAADDAACTAADDAACUAADDAACVAADDAACWAADDAACXAADDAACYAADDAABgAACaAADDAACbAADDAACcAADDAACdAADDAACeAADDAACfAADDAACgAADDAAChAADDAACiAADDAACjAADDAACkAADDAAClAADCAADDAACmAACnAADDAACoAADDAACpAADDAACqAADDAACrAAC2AACsAADDAACtAADDAACuAADDAACvAADDAACwAADDAACxAADDAACyAADDAACzAADDAAC0AADDAAC1AADDAABgAADDAADDAAC3AAC4AADDAADDAAC5AADDAAC6AAC7AADDAADDAAC8AADDAAC9AADDAAC+AAC/AADDAADAAADDAADBAADDAADTAADDAABgAADDAAAAAAAAAAAAAAAAAAAAAOFHY291bnRyeeFIaXNvX2NvZGVCQ07hIAHhIApCVVOrze9NYXhNaW5kLmNvbelbYmluYXJ5X2Zvcm1hdF9tYWpvcl92ZXJzaW9uoQJbYmluYXJ5X2Zvcm1hdF9taW5vcl92ZXJzaW9uoEtidWlsZF9lcG9jaAECAU1kYXRhYmFzZV90eXBlUEdlb0xpdGUyLUNvdW50cnlLZGVzY3JpcHRpb27gSmlwX3ZlcnNpb26hBklsYW5ndWFnZXMABEpub2RlX2NvdW50wcNLcmVjb3JkX3NpemWhGA=="
+  },
+  "usual": {
+    "dns": {
+      "default-nameserver": [
+        " 114.114.114.114:53 via ",
+        " 223.5.5.5:53 via ",
+        " 8.8.8.8:53 via ",
+        " 1.0.0.1:53 via "
+      ],
+      "fake-ip-ranges": [
+        "198.18.0.1/16"
+      ],
+      "nameserver": [
+        "https https://doh.pub:443/dns-query via ",
+        "tls 223.5.5.5:853 via "
+      ]
+    },
+    "groups": {
+      "GLOBAL": {
+        "all": [
+          "DIRECT",
+          "REJECT"
+        ],
+        "emptyFallback": "COMPATIBLE",
+        "hidden": false,
+        "icon": "",
+        "testUrl": "",
+        "type": "Selector"
+      }
+    },
+    "hosts": {
+      "localhost": [
+        "127.0.0.1"
+      ]
+    },
+    "proxies": {
+      "COMPATIBLE": "Compatible",
+      "DIRECT": "Direct",
+      "PASS": "Pass",
+      "PASS-RULE": "PassRule",
+      "REJECT": "Reject",
+      "REJECT-DROP": "RejectDrop"
+    },
+    "sniffer": {},
+    "tun-addresses": [
+      "198.18.0.1/30",
+      "fdfe:dcba:9876::1/126"
+    ]
+  },
+  "profiles": {
+    "dns/fake-fallback": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "fallback": [
+            "https https://dns.example:443/q via ",
+            " dns.example:53 via ",
+            "tls a.example:1 via ",
+            " 192.0.2.1:53 via "
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ],
+          "real-ip": [
+            "www.msftncsi.com",
+            "dns.example:53"
+          ]
+        }
+      }
+    },
+    "dns/fallback": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "fallback": [
+            " 192.0.2.1:53 via "
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ]
+        }
+      }
+    },
+    "dns/fallback-all": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "fallback": [
+            " 192.0.2.1:53 via "
+          ],
+          "fallback-addresses": [
+            [
+              "203.0.113.5",
+              "::ffff:192.0.2.1"
+            ],
+            [
+              "192.0.2.1",
+              "2001:db8::1",
+              "2001:db8:5::1",
+              "2001:db8:8000::1"
+            ]
+          ],
+          "fallback-names": [
+            [
+              "a.example",
+              "A.Example",
+              "b.example",
+              "x.a.example",
+              "y.x.a.example"
+            ],
+            [
+              "mixed.example",
+              "china.example",
+              "x.china.example",
+              "keyword.test"
+            ],
+            [
+              "ads.example"
+            ]
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ]
+        }
+      }
+    },
+    "dns/fallback-bad-name": {
+      "error": "DNS FallbackDomain[1] format error: invalid domain \"a..b\": label 2 is empty"
+    },
+    "dns/fallback-bad-net": {
+      "error": "DNS FallbackIP[1] format error: netip.ParsePrefix(\"192.0.2.1\"): no '/'"
+    },
+    "dns/fallback-bad-site": {
+      "error": "DNS FallbackGeosite[1] format error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: list nope not found in GeoSite.dat"
+    },
+    "dns/fallback-lan": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "fallback": [
+            " 192.0.2.1:53 via "
+          ],
+          "fallback-addresses": [
+            [
+              "192.0.2.1",
+              "198.51.100.7",
+              "203.0.113.5",
+              "2001:db8::1",
+              "2001:db8:5::1",
+              "2001:db8:8000::1",
+              "::ffff:192.0.2.1"
+            ]
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ]
+        }
+      }
+    },
+    "dns/fallback-no-code": {
+      "error": "load GeoIP dns fallback filter error, [GeoIP] country code could not be empty"
+    },
+    "dns/fallback-not-cn": {
+      "parts": {
+        "dns": {
+          "default-nameserver": [
+            " 114.114.114.114:53 via ",
+            " 223.5.5.5:53 via ",
+            " 8.8.8.8:53 via ",
+            " 1.0.0.1:53 via "
+          ],
+          "fake-ip-ranges": [
+            "198.18.0.1/16"
+          ],
+          "fallback": [
+            " 192.0.2.1:53 via "
+          ],
+          "fallback-addresses": [
+            [
+              "192.0.2.1",
+              "198.51.100.7",
+              "2001:db8::1",
+              "2001:db8:5::1",
+              "2001:db8:8000::1"
+            ]
+          ],
+          "nameserver": [
+            "https https://doh.pub:443/dns-query via ",
+            "tls 223.5.5.5:853 via "
+          ]
+        }
+      }
+    },
+    "dns/fallback-off": {},
+    "dns/fallback-us": {
+      "error": "load GeoIP dns fallback filter error, [GeoIP] failed to decode geodata file: GeoIP.dat, base error: country code us not found in GeoIP.dat"
+    },
+    "rules/line-23": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "a",
+              "b",
+              "HK 1",
+              "HK 2",
+              "US 1"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "HK 1": "Http",
+          "HK 2": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop",
+          "US 1": "Socks5",
+          "a": "Direct",
+          "b": "Socks5"
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "rules": [
+          "GeoIP,cn,a"
+        ]
+      }
+    },
+    "rules/line-24": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "a",
+              "b",
+              "HK 1",
+              "HK 2",
+              "US 1"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "HK 1": "Http",
+          "HK 2": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop",
+          "US 1": "Socks5",
+          "a": "Direct",
+          "b": "Socks5"
+        },
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "rules": [
+          "GeoIP,lan,a"
+        ]
+      }
+    },
+    "sniffer/skip-dst-address-03": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "skip-dst-address": [
+            [
+              "192.0.2.1",
+              "198.51.100.7",
+              "2001:db8::1",
+              "2001:db8:5::1",
+              "2001:db8:8000::1"
+            ]
+          ]
+        }
+      }
+    },
+    "sniffer/skip-dst-address-04": {
+      "error": "error in skip-dst-address, error:[GeoIP] failed to decode geodata file: GeoIP.dat, base error: country code us not found in GeoIP.dat"
+    },
+    "sniffer/skip-dst-address-05": {
+      "error": "error in skip-dst-address, error:[GeoIP] country code could not be empty"
+    },
+    "sniffer/skip-dst-address-06": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "skip-dst-address": [
+            [
+              "10.1.2.3",
+              "127.0.0.1",
+              "::1",
+              "fd00::1"
+            ]
+          ]
+        }
+      }
+    },
+    "sniffer/skip-dst-address-07": {
+      "error": "error in skip-dst-address, error:[GeoIP] failed to decode geodata file: GeoIP.dat, base error: country code nope not found in GeoIP.dat"
+    },
+    "sniffer/skip-dst-address-13": {
+      "error": "error in skip-dst-address, error:netip.ParsePrefix(\"192.0.2.0/33\"): prefix length out of range"
+    },
+    "sniffer/skip-dst-address-15": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "skip-dst-address": [
+            [
+              "203.0.113.5",
+              "10.1.2.3",
+              "127.0.0.1",
+              "::ffff:192.0.2.1",
+              "::1",
+              "fd00::1"
+            ]
+          ]
+        }
+      }
+    },
+    "sniffer/skip-src-address-03": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "skip-src-address": [
+            [
+              "192.0.2.1",
+              "198.51.100.7",
+              "2001:db8::1",
+              "2001:db8:5::1",
+              "2001:db8:8000::1"
+            ]
+          ]
+        }
+      }
+    },
+    "sniffer/skip-src-address-04": {
+      "error": "error in skip-src-address, error:[GeoIP] failed to decode geodata file: GeoIP.dat, base error: country code us not found in GeoIP.dat"
+    },
+    "sniffer/skip-src-address-05": {
+      "error": "error in skip-src-address, error:[GeoIP] country code could not be empty"
+    },
+    "sniffer/skip-src-address-06": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "skip-src-address": [
+            [
+              "10.1.2.3",
+              "127.0.0.1",
+              "::1",
+              "fd00::1"
+            ]
+          ]
+        }
+      }
+    },
+    "sniffer/skip-src-address-07": {
+      "error": "error in skip-src-address, error:[GeoIP] failed to decode geodata file: GeoIP.dat, base error: country code nope not found in GeoIP.dat"
+    },
+    "sniffer/skip-src-address-13": {
+      "error": "error in skip-src-address, error:netip.ParsePrefix(\"192.0.2.0/33\"): prefix length out of range"
+    },
+    "sniffer/skip-src-address-15": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "skip-src-address": [
+            [
+              "203.0.113.5",
+              "10.1.2.3",
+              "127.0.0.1",
+              "::ffff:192.0.2.1",
+              "::1",
+              "fd00::1"
+            ]
+          ]
+        }
+      }
+    }
+  }
+}

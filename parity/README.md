@@ -8,6 +8,9 @@ be the same.
   or a binary rule set, the oracle builds the file from a few made-up entries and puts it here too, in base64.
 - `profiles/` holds profiles in the same way: whole ones, and many with something odd or broken in them. The answers
   are the fields that differ from those of an empty profile, or the error.
+- `configs/` goes one step further: from each profile, everything it names is made, and the answers tell what came out.
+  Filters are tried on a list of names and addresses. Go picks which of several errors comes first by chance at times;
+  then all of them are listed, and one has to match.
 - `oracle/` asks the reference. Its `go.mod` says which version that is.
 
 CI asks again on every change and fails when an answer here is not the reference's. The run then shows the
@@ -20,12 +23,14 @@ one.
 
 An error of this core starts with its name, `Clash Core: `. What follows is compared word for word.
 
-`crates/clash-core/tests/rule_parity.rs` and `crates/clash-core/src/config/tests.rs` hold the Rust code to the answers. Each
-lists what is known to come out differently, with the reason; anything else that differs fails.
+`rule_parity.rs` and `config_parity.rs` in `crates/clash-core/tests/`, and `crates/clash-core/src/config/tests.rs`, hold
+the Rust code to the answers. Each lists what is known to come out differently, with the reason; anything else that differs
+fails. A profile that makes the reference crash has to be refused here, in words of our own.
 
 ## Not compared yet
 
-- What is made of the fields of a profile: proxies, groups, providers, DNS, listeners.
+- What belongs to one type of proxy or listener alone, such as its cipher.
+- `override` of proxy providers, and share links in place of a list of proxies.
 - Profiles encrypted with `age`.
 - What happens when a data file is missing: the reference downloads it.
 - The rule types that [ProjectClash/Clash](https://github.com/ProjectClash/Clash) adds to mihomo:

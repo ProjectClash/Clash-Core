@@ -1,0 +1,564 @@
+{
+  "geosite": [
+    {
+      "name": "CN",
+      "domains": [
+        {
+          "type": "domain",
+          "value": "china.example"
+        },
+        {
+          "type": "full",
+          "value": "only.example"
+        },
+        {
+          "type": "plain",
+          "value": "keyword"
+        },
+        {
+          "type": "regex",
+          "value": "^re[0-9]+\\.example$"
+        },
+        {
+          "type": "domain",
+          "value": "Mixed.Example"
+        }
+      ]
+    },
+    {
+      "name": "category-ads",
+      "domains": [
+        {
+          "type": "domain",
+          "value": "ads.example",
+          "attributes": [
+            "ads"
+          ]
+        },
+        {
+          "type": "domain",
+          "value": "both.example",
+          "attributes": [
+            "ads",
+            "CN"
+          ]
+        },
+        {
+          "type": "full",
+          "value": "cn.example",
+          "attributes": [
+            "cn"
+          ]
+        },
+        {
+          "type": "plain",
+          "value": "track",
+          "attributes": [
+            "ads"
+          ]
+        },
+        {
+          "type": "domain",
+          "value": "none.example"
+        }
+      ]
+    },
+    {
+      "name": "geolocation-!cn",
+      "domains": [
+        {
+          "type": "domain",
+          "value": "abroad.example",
+          "attributes": [
+            "!cn"
+          ]
+        },
+        {
+          "type": "domain",
+          "value": "again.example"
+        }
+      ]
+    },
+    {
+      "name": "EMPTY",
+      "domains": []
+    },
+    {
+      "name": "cn",
+      "domains": [
+        {
+          "type": "domain",
+          "value": "second.example"
+        }
+      ]
+    },
+    {
+      "name": "star",
+      "domains": [
+        {
+          "type": "full",
+          "value": "*.star.example"
+        },
+        {
+          "type": "domain",
+          "value": "*.wide.example"
+        }
+      ]
+    },
+    {
+      "name": "bad-domain",
+      "domains": [
+        {
+          "type": "domain",
+          "value": "a..b"
+        }
+      ]
+    },
+    {
+      "name": "bad-full",
+      "domains": [
+        {
+          "type": "full",
+          "value": "trailing.example."
+        }
+      ]
+    },
+    {
+      "name": "slash",
+      "domains": [
+        {
+          "type": "full",
+          "value": "a.example/x"
+        }
+      ]
+    },
+    {
+      "name": "bad-regex",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "("
+        }
+      ]
+    },
+    {
+      "name": "rx-digits",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^ad\\d+\\.regex\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-word",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^\\w+\\.word\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-space",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^a\\sb$"
+        }
+      ]
+    },
+    {
+      "name": "rx-not-digit",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^\\D+\\.nd\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-not-word",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^x\\Wy\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-not-space",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^\\S+\\.ns\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-boundary",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "\\bbound\\b"
+        }
+      ]
+    },
+    {
+      "name": "rx-no-boundary",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "in\\Bside"
+        }
+      ]
+    },
+    {
+      "name": "rx-class",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^[a-c\\d]+\\.class\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-class-not",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^[^a-c]\\.cn\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-class-posix",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^[[:alpha:]]+\\.posix\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-class-bracket",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^[[a]+\\.br\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-class-and",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^[a&&b]+\\.and\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-class-tilde",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^[a~~b]+\\.tilde\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-class-minus",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^[a--b]+\\.minus\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-literal",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^\\Qa.b\\E\\.lit\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-unicode",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^\\p{Han}+\\.uni\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-any",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^.\\.any\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-fold",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "(?i)^FOLD\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-lazy",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^a+?\\.lazy\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-alternatives",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^(one|two)\\.alt\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-named",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^(?P<n>a)\\.named\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-end",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "end\\.example\\z"
+        }
+      ]
+    },
+    {
+      "name": "rx-start",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "\\Astart\\.example"
+        }
+      ]
+    },
+    {
+      "name": "rx-upper",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^UPPER\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-not-class",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^[\\D]\\.x\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-hex",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^\\x61\\.hex\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-brace",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^a{,2}\\.brace\\.example$"
+        }
+      ]
+    },
+    {
+      "name": "rx-caret-dollar",
+      "domains": [
+        {
+          "type": "regex",
+          "value": "^multi$"
+        }
+      ]
+    }
+  ],
+  "country": {
+    "type": "GeoLite2-Country",
+    "ip-version": 6,
+    "record-size": 24,
+    "records": {
+      "192.0.2.0/24": {
+        "country": {
+          "iso_code": "CN"
+        }
+      },
+      "198.51.100.0/24": {
+        "country": {
+          "iso_code": "US"
+        }
+      },
+      "2001:db8::/33": {
+        "country": {
+          "iso_code": "CN"
+        }
+      }
+    }
+  },
+  "names": [
+    "a.example",
+    "A.Example",
+    "b.example",
+    "x.a.example",
+    "y.x.a.example",
+    "set.example",
+    "x.set.example",
+    "mixed.example",
+    "spare.example",
+    "china.example",
+    "x.china.example",
+    "ads.example",
+    "none.example",
+    "keyword.test",
+    "dns.example",
+    "plus.example",
+    "x.plus.example",
+    "dot.example",
+    "x.dot.example",
+    "c.b.example",
+    "b.x.example",
+    "localhost",
+    "x.localhost",
+    "test",
+    "x.example",
+    "www.msftncsi.com",
+    "dns.example:53"
+  ],
+  "addresses": [
+    "192.0.2.1",
+    "198.51.100.7",
+    "203.0.113.5",
+    "10.1.2.3",
+    "127.0.0.1",
+    "2001:db8::1",
+    "2001:db8:5::1",
+    "2001:db8:8000::1",
+    "::ffff:192.0.2.1",
+    "::1",
+    "fd00::1"
+  ],
+  "profiles": {
+    "sniffer/sniffing": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {sniffing: [tls, HTTP, Quic], port-whitelist: [443, 8000-9000]}\n",
+    "sniffer/sniffing-unknown": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {sniffing: [tls, x]}\n",
+    "sniffer/sniffing-twice": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {sniffing: [tls, tls]}\n",
+    "sniffer/sniffing-no-override": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {sniffing: [tls], override-destination: false}\n",
+    "sniffer/ports-bad": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {port-whitelist: [x]}\n",
+    "sniffer/ports-empty": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {sniffing: [tls], port-whitelist: ['', ' ', '80 - 90', '[80]']}\n",
+    "sniffer/ports-comma": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {sniffing: [tls], port-whitelist: ['80,90']}\n",
+    "sniffer/ports-star": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {sniffing: [tls], port-whitelist: ['*']}\n",
+    "sniffer/ports-many": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {sniffing: [tls], port-whitelist: [\"1\", \"1\", \"1\", \"1\", \"1\", \"1\", \"1\", \"1\", \"1\", \"1\", \"1\", \"1\", \"1\", \"1\", \"1\", \"1\", \"1\", \"1\", \"1\", \"1\", \"1\", \"1\", \"1\", \"1\", \"1\", \"1\", \"1\", \"1\", \"1\", \"1\", \"1\", \"1\", \"1\", \"1\", \"1\", \"1\", \"1\", \"1\", \"1\", \"1\"]}\n",
+    "sniffer/sniff": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {sniff: {TLS: {ports: [443]}, http: {ports: [80, 8080-8880], override-destination: false}, QUIC: ~}}\n",
+    "sniffer/sniff-default-override": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {override-destination: false, sniff: {TLS: {ports: [443]}, HTTP: {override-destination: true}}}\n",
+    "sniffer/sniff-unknown": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {sniff: {x: {ports: [443]}}}\n",
+    "sniffer/sniff-bad-port": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {sniff: {TLS: {ports: [x]}}}\n",
+    "sniffer/sniff-bad-port-unknown": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {sniff: {x: {ports: [y]}}}\n",
+    "sniffer/sniff-and-sniffing": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {sniff: {TLS: {}}, sniffing: [x], port-whitelist: [y]}\n",
+    "sniffer/sniff-empty": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {sniff: {}, sniffing: [http]}\n",
+    "sniffer/force-domain-00": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {force-domain: [\"a.example\", \"+.b.example\"]}\n",
+    "sniffer/force-domain-01": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {force-domain: [\"*\"]}\n",
+    "sniffer/force-domain-02": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {force-domain: [\"*.*\"]}\n",
+    "sniffer/force-domain-03": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {force-domain: [\"geosite:cn\", \"a.example\"]}\n",
+    "sniffer/force-domain-04": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {force-domain: [\"GeoSite:cn,category-ads\"]}\n",
+    "sniffer/force-domain-05": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {force-domain: [\"geosite:nope\"]}\n",
+    "sniffer/force-domain-06": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {force-domain: [\"geosite:\"]}\n",
+    "sniffer/force-domain-07": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {force-domain: [\"rule-set:names\"]}\n",
+    "sniffer/force-domain-08": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {force-domain: [\"rule-set:nets\"]}\n",
+    "sniffer/force-domain-09": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {force-domain: [\"rule-set:mixed\"]}\n",
+    "sniffer/force-domain-10": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {force-domain: [\"rule-set:nope\"]}\n",
+    "sniffer/force-domain-11": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {force-domain: [\"Rule-Set:names,mixed\", \"x.example\"]}\n",
+    "sniffer/force-domain-12": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {force-domain: [\"a..b\"]}\n",
+    "sniffer/force-domain-13": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {force-domain: [\"a.example\", \"a..b\"]}\n",
+    "sniffer/force-domain-14": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {force-domain: [\"geosite:cn:x\"]}\n",
+    "sniffer/force-domain-15": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {force-domain: [\"\"]}\n",
+    "sniffer/force-domain-16": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {force-domain: [\"rule-set:spare,later\"]}\n",
+    "sniffer/force-domain-17": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {force-domain: []}\n",
+    "sniffer/skip-domain-00": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-domain: [\"a.example\", \"+.b.example\"]}\n",
+    "sniffer/skip-domain-01": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-domain: [\"*\"]}\n",
+    "sniffer/skip-domain-02": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-domain: [\"*.*\"]}\n",
+    "sniffer/skip-domain-03": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-domain: [\"geosite:cn\", \"a.example\"]}\n",
+    "sniffer/skip-domain-04": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-domain: [\"GeoSite:cn,category-ads\"]}\n",
+    "sniffer/skip-domain-05": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-domain: [\"geosite:nope\"]}\n",
+    "sniffer/skip-domain-06": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-domain: [\"geosite:\"]}\n",
+    "sniffer/skip-domain-07": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-domain: [\"rule-set:names\"]}\n",
+    "sniffer/skip-domain-08": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-domain: [\"rule-set:nets\"]}\n",
+    "sniffer/skip-domain-09": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-domain: [\"rule-set:mixed\"]}\n",
+    "sniffer/skip-domain-10": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-domain: [\"rule-set:nope\"]}\n",
+    "sniffer/skip-domain-11": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-domain: [\"Rule-Set:names,mixed\", \"x.example\"]}\n",
+    "sniffer/skip-domain-12": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-domain: [\"a..b\"]}\n",
+    "sniffer/skip-domain-13": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-domain: [\"a.example\", \"a..b\"]}\n",
+    "sniffer/skip-domain-14": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-domain: [\"geosite:cn:x\"]}\n",
+    "sniffer/skip-domain-15": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-domain: [\"\"]}\n",
+    "sniffer/skip-domain-16": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-domain: [\"rule-set:spare,later\"]}\n",
+    "sniffer/skip-domain-17": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-domain: []}\n",
+    "sniffer/skip-src-address-00": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-src-address: [\"192.0.2.0/24\", \"2001:db8::/32\"]}\n",
+    "sniffer/skip-src-address-01": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-src-address: [\"192.0.2.1\"]}\n",
+    "sniffer/skip-src-address-02": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-src-address: [\"x\"]}\n",
+    "sniffer/skip-src-address-03": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-src-address: [\"geoip:cn\"]}\n",
+    "sniffer/skip-src-address-04": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-src-address: [\"GeoIP:CN,us\"]}\n",
+    "sniffer/skip-src-address-05": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-src-address: [\"geoip:\"]}\n",
+    "sniffer/skip-src-address-06": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-src-address: [\"geoip:lan\"]}\n",
+    "sniffer/skip-src-address-07": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-src-address: [\"geoip:nope\"]}\n",
+    "sniffer/skip-src-address-08": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-src-address: [\"rule-set:nets\"]}\n",
+    "sniffer/skip-src-address-09": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-src-address: [\"rule-set:names\"]}\n",
+    "sniffer/skip-src-address-10": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-src-address: [\"rule-set:mixed\"]}\n",
+    "sniffer/skip-src-address-11": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-src-address: [\"rule-set:nope\"]}\n",
+    "sniffer/skip-src-address-12": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-src-address: [\"Rule-Set:nets,mixed\", \"203.0.113.0/24\"]}\n",
+    "sniffer/skip-src-address-13": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-src-address: [\"geoip:cn\", \"192.0.2.0/33\"]}\n",
+    "sniffer/skip-src-address-14": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-src-address: [\"::ffff:192.0.2.0/120\"]}\n",
+    "sniffer/skip-src-address-15": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-src-address: [\"geoip:!cn\"]}\n",
+    "sniffer/skip-src-address-16": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-src-address: [\"\"]}\n",
+    "sniffer/skip-src-address-17": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-src-address: []}\n",
+    "sniffer/skip-dst-address-00": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-dst-address: [\"192.0.2.0/24\", \"2001:db8::/32\"]}\n",
+    "sniffer/skip-dst-address-01": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-dst-address: [\"192.0.2.1\"]}\n",
+    "sniffer/skip-dst-address-02": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-dst-address: [\"x\"]}\n",
+    "sniffer/skip-dst-address-03": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-dst-address: [\"geoip:cn\"]}\n",
+    "sniffer/skip-dst-address-04": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-dst-address: [\"GeoIP:CN,us\"]}\n",
+    "sniffer/skip-dst-address-05": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-dst-address: [\"geoip:\"]}\n",
+    "sniffer/skip-dst-address-06": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-dst-address: [\"geoip:lan\"]}\n",
+    "sniffer/skip-dst-address-07": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-dst-address: [\"geoip:nope\"]}\n",
+    "sniffer/skip-dst-address-08": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-dst-address: [\"rule-set:nets\"]}\n",
+    "sniffer/skip-dst-address-09": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-dst-address: [\"rule-set:names\"]}\n",
+    "sniffer/skip-dst-address-10": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-dst-address: [\"rule-set:mixed\"]}\n",
+    "sniffer/skip-dst-address-11": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-dst-address: [\"rule-set:nope\"]}\n",
+    "sniffer/skip-dst-address-12": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-dst-address: [\"Rule-Set:nets,mixed\", \"203.0.113.0/24\"]}\n",
+    "sniffer/skip-dst-address-13": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-dst-address: [\"geoip:cn\", \"192.0.2.0/33\"]}\n",
+    "sniffer/skip-dst-address-14": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-dst-address: [\"::ffff:192.0.2.0/120\"]}\n",
+    "sniffer/skip-dst-address-15": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-dst-address: [\"geoip:!cn\"]}\n",
+    "sniffer/skip-dst-address-16": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-dst-address: [\"\"]}\n",
+    "sniffer/skip-dst-address-17": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-dst-address: []}\n",
+    "sniffer/order": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {sniffing: [x], force-domain: ['a..b'], skip-src-address: [x], skip-domain: ['b..c']}\n",
+    "sniffer/order-2": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {force-domain: ['a..b'], skip-src-address: [x], skip-domain: ['b..c']}\n",
+    "sniffer/order-3": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-src-address: [x], skip-dst-address: [y], skip-domain: ['b..c']}\n",
+    "sniffer/order-4": "rule-providers:\n  names: {type: inline, behavior: domain, payload: [+.set.example, a.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24, '2001:db8:5::/48']}\n  mixed: {type: inline, behavior: classical, payload: ['DOMAIN-SUFFIX,mixed.example', 'IP-CIDR,198.51.100.0/24', 'DST-PORT,80']}\n  later: {type: http, behavior: domain, url: 'https://list.example/later'}\n  spare: {type: http, behavior: domain, url: 'https://list.example/spare', payload: [spare.example]}\nsniffer: {skip-dst-address: [y], skip-domain: ['b..c']}\n"
+  }
+}

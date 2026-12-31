@@ -1,0 +1,1249 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "files": {
+    "GeoSite.dat": "CmAKAkNOEhEIAhINY2hpbmEuZXhhbXBsZRIQCAMSDG9ubHkuZXhhbXBsZRIJEgdrZXl3b3JkEhcIARITXnJlWzAtOV0rXC5leGFtcGxlJBIRCAISDU1peGVkLkV4YW1wbGUKhwEKDGNhdGVnb3J5LWFkcxIYCAISC2Fkcy5leGFtcGxlGgcKA2FkcxABEiEIAhIMYm90aC5leGFtcGxlGgcKA2FkcxABGgYKAkNOEAESFggDEgpjbi5leGFtcGxlGgYKAmNuEAESEBIFdHJhY2saBwoDYWRzEAESEAgCEgxub25lLmV4YW1wbGUKQQoPZ2VvbG9jYXRpb24tIWNuEhsIAhIOYWJyb2FkLmV4YW1wbGUaBwoDIWNuEAESEQgCEg1hZ2Fpbi5leGFtcGxlCgcKBUVNUFRZChgKAmNuEhIIAhIOc2Vjb25kLmV4YW1wbGUKLgoEc3RhchISCAMSDiouc3Rhci5leGFtcGxlEhIIAhIOKi53aWRlLmV4YW1wbGUKFgoKYmFkLWRvbWFpbhIICAISBGEuLmIKIQoIYmFkLWZ1bGwSFQgDEhF0cmFpbGluZy5leGFtcGxlLgoYCgVzbGFzaBIPCAMSC2EuZXhhbXBsZS94ChIKCWJhZC1yZWdleBIFCAESASgKKAoJcngtZGlnaXRzEhsIARIXXmFkXGQrXC5yZWdleFwuZXhhbXBsZSQKIwoHcngtd29yZBIYCAESFF5cdytcLndvcmRcLmV4YW1wbGUkChYKCHJ4LXNwYWNlEgoIARIGXmFcc2IkCiYKDHJ4LW5vdC1kaWdpdBIWCAESEl5cRCtcLm5kXC5leGFtcGxlJAoiCgtyeC1ub3Qtd29yZBITCAESD154XFd5XC5leGFtcGxlJAomCgxyeC1ub3Qtc3BhY2USFggBEhJeXFMrXC5uc1wuZXhhbXBsZSQKHAoLcngtYm91bmRhcnkSDQgBEglcYmJvdW5kXGIKHgoOcngtbm8tYm91bmRhcnkSDAgBEghpblxCc2lkZQoqCghyeC1jbGFzcxIeCAESGl5bYS1jXGRdK1wuY2xhc3NcLmV4YW1wbGUkCikKDHJ4LWNsYXNzLW5vdBIZCAESFV5bXmEtY11cLmNuXC5leGFtcGxlJAo0Cg5yeC1jbGFzcy1wb3NpeBIiCAESHl5bWzphbHBoYTpdXStcLnBvc2l4XC5leGFtcGxlJAosChByeC1jbGFzcy1icmFja2V0EhgIARIUXltbYV0rXC5iclwuZXhhbXBsZSQKKwoMcngtY2xhc3MtYW5kEhsIARIXXlthJiZiXStcLmFuZFwuZXhhbXBsZSQKLwoOcngtY2xhc3MtdGlsZGUSHQgBEhleW2F+fmJdK1wudGlsZGVcLmV4YW1wbGUkCi8KDnJ4LWNsYXNzLW1pbnVzEh0IARIZXlthLS1iXStcLm1pbnVzXC5leGFtcGxlJAopCgpyeC1saXRlcmFsEhsIARIXXlxRYS5iXEVcLmxpdFwuZXhhbXBsZSQKKgoKcngtdW5pY29kZRIcCAESGF5ccHtIYW59K1wudW5pXC5leGFtcGxlJAofCgZyeC1hbnkSFQgBEhFeLlwuYW55XC5leGFtcGxlJAoiCgdyeC1mb2xkEhcIARITKD9pKV5GT0xEXC5leGFtcGxlJAojCgdyeC1sYXp5EhgIARIUXmErP1wubGF6eVwuZXhhbXBsZSQKMAoPcngtYWx0ZXJuYXRpdmVzEh0IARIZXihvbmV8dHdvKVwuYWx0XC5leGFtcGxlJAoqCghyeC1uYW1lZBIeCAESGl4oP1A8bj5hKVwubmFtZWRcLmV4YW1wbGUkChwKBnJ4LWVuZBISCAESDmVuZFwuZXhhbXBsZVx6CiAKCHJ4LXN0YXJ0EhQIARIQXEFzdGFydFwuZXhhbXBsZQogCghyeC11cHBlchIUCAESEF5VUFBFUlwuZXhhbXBsZSQKJgoMcngtbm90LWNsYXNzEhYIARISXltcRF1cLnhcLmV4YW1wbGUkCiIKBnJ4LWhleBIYCAESFF5ceDYxXC5oZXhcLmV4YW1wbGUkCicKCHJ4LWJyYWNlEhsIARIXXmF7LDJ9XC5icmFjZVwuZXhhbXBsZSQKHgoPcngtY2FyZXQtZG9sbGFyEgsIARIHXm11bHRpJA==",
+    "geoip.metadb": "AAABAADDAAACAADDAAADAACZAAAEAADDAAAFAADDAAAGAADDAAAHAADDAAAIAADDAAAJAADDAAAKAADDAAALAADDAAAMAADDAAANAADDAAAOAADDAAAPAADDAAAQAADDAAARAADDAAASAADDAAATAADDAAAUAADDAAAVAADDAAAWAADDAAAXAADDAAAYAADDAAAZAADDAAAaAADDAAAbAADDAAAcAADDAAAdAADDAAAeAADDAAAfAADDAAAgAADDAAAhAADDAAAiAADDAAAjAADDAAAkAADDAAAlAADDAAAmAADDAAAnAADDAAAoAADDAAApAADDAAAqAADDAAArAADDAAAsAADDAAAtAADDAAAuAADDAAAvAADDAAAwAADDAAAxAADDAAAyAADDAAAzAADDAAA0AADDAAA1AADDAAA2AADDAAA3AADDAAA4AADDAAA5AADDAAA6AADDAAA7AADDAAA8AADDAAA9AADDAAA+AADDAAA/AADDAABAAADDAABBAADDAABCAADDAABDAADDAABEAADDAABFAADDAABGAADDAABHAADDAABIAADDAABJAADDAABKAADDAABLAADDAABMAADDAABNAADDAABOAADDAABPAADDAABQAADDAABRAACKAABSAADDAABTAADDAABUAADDAABVAADDAABWAADDAABXAADDAABYAADDAABZAADDAABaAADDAABbAADDAABcAADDAABdAADDAABeAADDAABfAADDAABgAADDAADDAABhAADDAABiAABjAADDAABkAADDAABlAADDAABmAAB4AABnAADDAABoAADDAABpAADDAABqAADDAABrAADDAABsAADDAABtAADDAABuAADDAABvAADDAABwAADDAABxAADDAAByAADDAABzAADDAAB0AADDAAB1AADDAAB2AADDAADDAAB3AADTAADDAADDAAB5AAB6AADDAAB7AADDAAB8AADDAADDAAB9AADDAAB+AAB/AADDAACAAADDAADDAACBAADDAACCAACDAADDAADDAACEAADDAACFAACGAADDAACHAADDAADDAACIAACJAADDAADpAADDAADDAACLAADDAACMAADDAACNAADDAACOAADDAACPAADDAACQAADDAACRAADDAACSAADDAACTAADDAACUAADDAACVAADDAACWAADDAACXAADDAACYAADDAABgAACaAADDAACbAADDAACcAADDAACdAADDAACeAADDAACfAADDAACgAADDAAChAADDAACiAADDAACjAADDAACkAADDAAClAADCAADDAACmAACnAADDAACoAADDAACpAADDAACqAADDAACrAAC2AACsAADDAACtAADDAACuAADDAACvAADDAACwAADDAACxAADDAACyAADDAACzAADDAAC0AADDAAC1AADDAABgAADDAADDAAC3AAC4AADDAADDAAC5AADDAAC6AAC7AADDAADDAAC8AADDAAC9AADDAAC+AAC/AADDAADAAADDAADBAADDAADTAADDAABgAADDAAAAAAAAAAAAAAAAAAAAAOFHY291bnRyeeFIaXNvX2NvZGVCQ07hIAHhIApCVVOrze9NYXhNaW5kLmNvbelbYmluYXJ5X2Zvcm1hdF9tYWpvcl92ZXJzaW9uoQJbYmluYXJ5X2Zvcm1hdF9taW5vcl92ZXJzaW9uoEtidWlsZF9lcG9jaAECAU1kYXRhYmFzZV90eXBlUEdlb0xpdGUyLUNvdW50cnlLZGVzY3JpcHRpb27gSmlwX3ZlcnNpb26hBklsYW5ndWFnZXMABEpub2RlX2NvdW50wcNLcmVjb3JkX3NpemWhGA=="
+  },
+  "usual": {
+    "dns": {
+      "default-nameserver": [
+        " 114.114.114.114:53 via ",
+        " 223.5.5.5:53 via ",
+        " 8.8.8.8:53 via ",
+        " 1.0.0.1:53 via "
+      ],
+      "fake-ip-ranges": [
+        "198.18.0.1/16"
+      ],
+      "nameserver": [
+        "https https://doh.pub:443/dns-query via ",
+        "tls 223.5.5.5:853 via "
+      ]
+    },
+    "groups": {
+      "GLOBAL": {
+        "all": [
+          "DIRECT",
+          "REJECT"
+        ],
+        "emptyFallback": "COMPATIBLE",
+        "hidden": false,
+        "icon": "",
+        "testUrl": "",
+        "type": "Selector"
+      }
+    },
+    "hosts": {
+      "localhost": [
+        "127.0.0.1"
+      ]
+    },
+    "proxies": {
+      "COMPATIBLE": "Compatible",
+      "DIRECT": "Direct",
+      "PASS": "Pass",
+      "PASS-RULE": "PassRule",
+      "REJECT": "Reject",
+      "REJECT-DROP": "RejectDrop"
+    },
+    "sniffer": {},
+    "tun-addresses": [
+      "198.18.0.1/30",
+      "fdfe:dcba:9876::1/126"
+    ]
+  },
+  "profiles": {
+    "sniffer/force-domain-00": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "force-domain": [
+            [
+              "a.example",
+              "A.Example",
+              "b.example",
+              "c.b.example"
+            ]
+          ]
+        }
+      }
+    },
+    "sniffer/force-domain-01": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "force-domain": [
+            [
+              "localhost",
+              "test"
+            ]
+          ]
+        }
+      }
+    },
+    "sniffer/force-domain-02": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "force-domain": [
+            [
+              "a.example",
+              "A.Example",
+              "b.example",
+              "set.example",
+              "mixed.example",
+              "spare.example",
+              "china.example",
+              "ads.example",
+              "none.example",
+              "keyword.test",
+              "dns.example",
+              "plus.example",
+              "dot.example",
+              "x.localhost",
+              "x.example",
+              "dns.example:53"
+            ]
+          ]
+        }
+      }
+    },
+    "sniffer/force-domain-03": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "force-domain": [
+            [
+              "mixed.example",
+              "china.example",
+              "x.china.example",
+              "keyword.test"
+            ],
+            [
+              "a.example",
+              "A.Example"
+            ]
+          ]
+        }
+      }
+    },
+    "sniffer/force-domain-04": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "force-domain": [
+            [
+              "mixed.example",
+              "china.example",
+              "x.china.example",
+              "keyword.test"
+            ],
+            [
+              "ads.example",
+              "none.example"
+            ]
+          ]
+        }
+      }
+    },
+    "sniffer/force-domain-05": {
+      "error": "sniffer.force-domain[0] \"geosite:nope\": load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: list nope not found in GeoSite.dat"
+    },
+    "sniffer/force-domain-06": {
+      "error": "sniffer.force-domain[0] \"geosite:\": load GeoSite data error, country code could not be empty"
+    },
+    "sniffer/force-domain-07": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "force-domain": [
+            [
+              "a.example",
+              "A.Example",
+              "set.example",
+              "x.set.example"
+            ]
+          ]
+        }
+      }
+    },
+    "sniffer/force-domain-08": {
+      "error": "sniffer.force-domain[0] \"rule-set:nets\": rule provider type error, expect domain,actual IPCIDR"
+    },
+    "sniffer/force-domain-09": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "force-domain": [
+            [
+              "mixed.example"
+            ]
+          ]
+        }
+      }
+    },
+    "sniffer/force-domain-10": {
+      "error": "sniffer.force-domain[0] \"rule-set:nope\": not found rule-set: nope"
+    },
+    "sniffer/force-domain-11": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "force-domain": [
+            [
+              "a.example",
+              "A.Example",
+              "set.example",
+              "x.set.example"
+            ],
+            [
+              "mixed.example"
+            ],
+            [
+              "x.example"
+            ]
+          ]
+        }
+      }
+    },
+    "sniffer/force-domain-12": {
+      "error": "sniffer.force-domain[0]: invalid domain \"a..b\": label 2 is empty"
+    },
+    "sniffer/force-domain-13": {
+      "error": "sniffer.force-domain[1]: invalid domain \"a..b\": label 2 is empty"
+    },
+    "sniffer/force-domain-14": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "force-domain": [
+            [
+              "mixed.example",
+              "china.example",
+              "x.china.example",
+              "keyword.test"
+            ]
+          ]
+        }
+      }
+    },
+    "sniffer/force-domain-15": {
+      "error": "sniffer.force-domain[0]: invalid domain \"\": domain is empty"
+    },
+    "sniffer/force-domain-16": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "force-domain": [
+            [
+              "spare.example"
+            ],
+            []
+          ]
+        }
+      }
+    },
+    "sniffer/force-domain-17": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "sniffer/order": {
+      "error": "not find the sniffer[x]"
+    },
+    "sniffer/order-2": {
+      "error": "sniffer.force-domain[0]: invalid domain \"a..b\": label 2 is empty"
+    },
+    "sniffer/order-3": {
+      "error": "error in skip-src-address, error:netip.ParsePrefix(\"x\"): no '/'"
+    },
+    "sniffer/order-4": {
+      "error": "error in skip-dst-address, error:netip.ParsePrefix(\"y\"): no '/'"
+    },
+    "sniffer/ports-bad": {
+      "error": "invalid range: x"
+    },
+    "sniffer/ports-comma": {
+      "error": "invalid range: 80,90"
+    },
+    "sniffer/ports-empty": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "sniffers": {
+            "TLS": "0/80-90/80 override true"
+          }
+        }
+      }
+    },
+    "sniffer/ports-many": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "sniffers": {
+            "TLS": "1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1/1 override true"
+          }
+        }
+      }
+    },
+    "sniffer/ports-star": {
+      "error": "invalid range: *"
+    },
+    "sniffer/skip-domain-00": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "skip-domain": [
+            [
+              "a.example",
+              "A.Example",
+              "b.example",
+              "c.b.example"
+            ]
+          ]
+        }
+      }
+    },
+    "sniffer/skip-domain-01": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "skip-domain": [
+            [
+              "localhost",
+              "test"
+            ]
+          ]
+        }
+      }
+    },
+    "sniffer/skip-domain-02": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "skip-domain": [
+            [
+              "a.example",
+              "A.Example",
+              "b.example",
+              "set.example",
+              "mixed.example",
+              "spare.example",
+              "china.example",
+              "ads.example",
+              "none.example",
+              "keyword.test",
+              "dns.example",
+              "plus.example",
+              "dot.example",
+              "x.localhost",
+              "x.example",
+              "dns.example:53"
+            ]
+          ]
+        }
+      }
+    },
+    "sniffer/skip-domain-03": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "skip-domain": [
+            [
+              "mixed.example",
+              "china.example",
+              "x.china.example",
+              "keyword.test"
+            ],
+            [
+              "a.example",
+              "A.Example"
+            ]
+          ]
+        }
+      }
+    },
+    "sniffer/skip-domain-04": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "skip-domain": [
+            [
+              "mixed.example",
+              "china.example",
+              "x.china.example",
+              "keyword.test"
+            ],
+            [
+              "ads.example",
+              "none.example"
+            ]
+          ]
+        }
+      }
+    },
+    "sniffer/skip-domain-05": {
+      "error": "sniffer.skip-domain[0] \"geosite:nope\": load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: list nope not found in GeoSite.dat"
+    },
+    "sniffer/skip-domain-06": {
+      "error": "sniffer.skip-domain[0] \"geosite:\": load GeoSite data error, country code could not be empty"
+    },
+    "sniffer/skip-domain-07": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "skip-domain": [
+            [
+              "a.example",
+              "A.Example",
+              "set.example",
+              "x.set.example"
+            ]
+          ]
+        }
+      }
+    },
+    "sniffer/skip-domain-08": {
+      "error": "sniffer.skip-domain[0] \"rule-set:nets\": rule provider type error, expect domain,actual IPCIDR"
+    },
+    "sniffer/skip-domain-09": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "skip-domain": [
+            [
+              "mixed.example"
+            ]
+          ]
+        }
+      }
+    },
+    "sniffer/skip-domain-10": {
+      "error": "sniffer.skip-domain[0] \"rule-set:nope\": not found rule-set: nope"
+    },
+    "sniffer/skip-domain-11": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "skip-domain": [
+            [
+              "a.example",
+              "A.Example",
+              "set.example",
+              "x.set.example"
+            ],
+            [
+              "mixed.example"
+            ],
+            [
+              "x.example"
+            ]
+          ]
+        }
+      }
+    },
+    "sniffer/skip-domain-12": {
+      "error": "sniffer.skip-domain[0]: invalid domain \"a..b\": label 2 is empty"
+    },
+    "sniffer/skip-domain-13": {
+      "error": "sniffer.skip-domain[1]: invalid domain \"a..b\": label 2 is empty"
+    },
+    "sniffer/skip-domain-14": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "skip-domain": [
+            [
+              "mixed.example",
+              "china.example",
+              "x.china.example",
+              "keyword.test"
+            ]
+          ]
+        }
+      }
+    },
+    "sniffer/skip-domain-15": {
+      "error": "sniffer.skip-domain[0]: invalid domain \"\": domain is empty"
+    },
+    "sniffer/skip-domain-16": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "skip-domain": [
+            [
+              "spare.example"
+            ],
+            []
+          ]
+        }
+      }
+    },
+    "sniffer/skip-domain-17": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "sniffer/skip-dst-address-00": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "skip-dst-address": [
+            [
+              "192.0.2.1",
+              "2001:db8::1",
+              "2001:db8:5::1",
+              "2001:db8:8000::1"
+            ]
+          ]
+        }
+      }
+    },
+    "sniffer/skip-dst-address-01": {
+      "error": "error in skip-dst-address, error:netip.ParsePrefix(\"192.0.2.1\"): no '/'"
+    },
+    "sniffer/skip-dst-address-02": {
+      "error": "error in skip-dst-address, error:netip.ParsePrefix(\"x\"): no '/'"
+    },
+    "sniffer/skip-dst-address-03": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "skip-dst-address": [
+            [
+              "192.0.2.1",
+              "2001:db8::1",
+              "2001:db8:5::1",
+              "::ffff:192.0.2.1"
+            ]
+          ]
+        }
+      }
+    },
+    "sniffer/skip-dst-address-04": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "skip-dst-address": [
+            [
+              "192.0.2.1",
+              "2001:db8::1",
+              "2001:db8:5::1",
+              "::ffff:192.0.2.1"
+            ],
+            [
+              "198.51.100.7"
+            ]
+          ]
+        }
+      }
+    },
+    "sniffer/skip-dst-address-05": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "skip-dst-address": [
+            []
+          ]
+        }
+      }
+    },
+    "sniffer/skip-dst-address-06": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "skip-dst-address": [
+            [
+              "10.1.2.3",
+              "127.0.0.1",
+              "::1",
+              "fd00::1"
+            ]
+          ]
+        }
+      }
+    },
+    "sniffer/skip-dst-address-07": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "skip-dst-address": [
+            []
+          ]
+        }
+      }
+    },
+    "sniffer/skip-dst-address-08": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "skip-dst-address": [
+            [
+              "192.0.2.1",
+              "2001:db8:5::1"
+            ]
+          ]
+        }
+      }
+    },
+    "sniffer/skip-dst-address-09": {
+      "error": "error in skip-dst-address, error:rule provider type error, expect ipcidr,actual Domain"
+    },
+    "sniffer/skip-dst-address-10": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "skip-dst-address": [
+            [
+              "198.51.100.7"
+            ]
+          ]
+        }
+      }
+    },
+    "sniffer/skip-dst-address-11": {
+      "error": "error in skip-dst-address, error:not found rule-set: nope"
+    },
+    "sniffer/skip-dst-address-12": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "skip-dst-address": [
+            [
+              "192.0.2.1",
+              "2001:db8:5::1"
+            ],
+            [
+              "198.51.100.7"
+            ],
+            [
+              "203.0.113.5"
+            ]
+          ]
+        }
+      }
+    },
+    "sniffer/skip-dst-address-13": {
+      "error": "error in skip-dst-address, error:netip.ParsePrefix(\"192.0.2.0/33\"): prefix length out of range"
+    },
+    "sniffer/skip-dst-address-14": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "skip-dst-address": [
+            [
+              "::ffff:192.0.2.1"
+            ]
+          ]
+        }
+      }
+    },
+    "sniffer/skip-dst-address-15": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "skip-dst-address": [
+            []
+          ]
+        }
+      }
+    },
+    "sniffer/skip-dst-address-16": {
+      "error": "error in skip-dst-address, error:netip.ParsePrefix(\"\"): no '/'"
+    },
+    "sniffer/skip-dst-address-17": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "sniffer/skip-src-address-00": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "skip-src-address": [
+            [
+              "192.0.2.1",
+              "2001:db8::1",
+              "2001:db8:5::1",
+              "2001:db8:8000::1"
+            ]
+          ]
+        }
+      }
+    },
+    "sniffer/skip-src-address-01": {
+      "error": "error in skip-src-address, error:netip.ParsePrefix(\"192.0.2.1\"): no '/'"
+    },
+    "sniffer/skip-src-address-02": {
+      "error": "error in skip-src-address, error:netip.ParsePrefix(\"x\"): no '/'"
+    },
+    "sniffer/skip-src-address-03": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "skip-src-address": [
+            [
+              "192.0.2.1",
+              "2001:db8::1",
+              "2001:db8:5::1",
+              "::ffff:192.0.2.1"
+            ]
+          ]
+        }
+      }
+    },
+    "sniffer/skip-src-address-04": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "skip-src-address": [
+            [
+              "192.0.2.1",
+              "2001:db8::1",
+              "2001:db8:5::1",
+              "::ffff:192.0.2.1"
+            ],
+            [
+              "198.51.100.7"
+            ]
+          ]
+        }
+      }
+    },
+    "sniffer/skip-src-address-05": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "skip-src-address": [
+            []
+          ]
+        }
+      }
+    },
+    "sniffer/skip-src-address-06": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "skip-src-address": [
+            [
+              "10.1.2.3",
+              "127.0.0.1",
+              "::1",
+              "fd00::1"
+            ]
+          ]
+        }
+      }
+    },
+    "sniffer/skip-src-address-07": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "skip-src-address": [
+            []
+          ]
+        }
+      }
+    },
+    "sniffer/skip-src-address-08": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "skip-src-address": [
+            [
+              "192.0.2.1",
+              "2001:db8:5::1"
+            ]
+          ]
+        }
+      }
+    },
+    "sniffer/skip-src-address-09": {
+      "error": "error in skip-src-address, error:rule provider type error, expect ipcidr,actual Domain"
+    },
+    "sniffer/skip-src-address-10": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "skip-src-address": [
+            [
+              "198.51.100.7"
+            ]
+          ]
+        }
+      }
+    },
+    "sniffer/skip-src-address-11": {
+      "error": "error in skip-src-address, error:not found rule-set: nope"
+    },
+    "sniffer/skip-src-address-12": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "skip-src-address": [
+            [
+              "192.0.2.1",
+              "2001:db8:5::1"
+            ],
+            [
+              "198.51.100.7"
+            ],
+            [
+              "203.0.113.5"
+            ]
+          ]
+        }
+      }
+    },
+    "sniffer/skip-src-address-13": {
+      "error": "error in skip-src-address, error:netip.ParsePrefix(\"192.0.2.0/33\"): prefix length out of range"
+    },
+    "sniffer/skip-src-address-14": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "skip-src-address": [
+            [
+              "::ffff:192.0.2.1"
+            ]
+          ]
+        }
+      }
+    },
+    "sniffer/skip-src-address-15": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "skip-src-address": [
+            []
+          ]
+        }
+      }
+    },
+    "sniffer/skip-src-address-16": {
+      "error": "error in skip-src-address, error:netip.ParsePrefix(\"\"): no '/'"
+    },
+    "sniffer/skip-src-address-17": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        }
+      }
+    },
+    "sniffer/sniff": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "sniffers": {
+            "HTTP": "80/8080-8880 override false",
+            "QUIC": "* override true",
+            "TLS": "443 override true"
+          }
+        }
+      }
+    },
+    "sniffer/sniff-and-sniffing": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "sniffers": {
+            "TLS": "* override true"
+          }
+        }
+      }
+    },
+    "sniffer/sniff-bad-port": {
+      "error": "invalid range: x"
+    },
+    "sniffer/sniff-bad-port-unknown": {
+      "error": "invalid range: y"
+    },
+    "sniffer/sniff-default-override": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "sniffers": {
+            "HTTP": "* override true",
+            "TLS": "443 override false"
+          }
+        }
+      }
+    },
+    "sniffer/sniff-empty": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "sniffers": {
+            "HTTP": "* override true"
+          }
+        }
+      }
+    },
+    "sniffer/sniff-unknown": {
+      "error": "not find the sniffer[x]"
+    },
+    "sniffer/sniffing": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "sniffers": {
+            "HTTP": "443/8000-9000 override true",
+            "QUIC": "443/8000-9000 override true",
+            "TLS": "443/8000-9000 override true"
+          }
+        }
+      }
+    },
+    "sniffer/sniffing-no-override": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "sniffers": {
+            "TLS": "* override false"
+          }
+        }
+      }
+    },
+    "sniffer/sniffing-twice": {
+      "parts": {
+        "rule-providers": {
+          "later": "HTTP,Domain",
+          "mixed": "Inline,Classical",
+          "names": "Inline,Domain",
+          "nets": "Inline,IPCIDR",
+          "spare": "HTTP,Domain"
+        },
+        "sniffer": {
+          "sniffers": {
+            "TLS": "* override true"
+          }
+        }
+      }
+    },
+    "sniffer/sniffing-unknown": {
+      "error": "not find the sniffer[x]"
+    }
+  }
+}
