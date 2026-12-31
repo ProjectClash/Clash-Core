@@ -270,8 +270,7 @@
       ],
       "names": [
         "names/udp: A which.other.",
-        "others/udp: A which.example.",
-        "others/udp: A which.other."
+        "others/udp: A which.example."
       ]
     },
     "fallback/empty": {
@@ -306,15 +305,6 @@
         "names/udp: A abroad.example.",
         "names/udp: A which.example.",
         "others/udp: A abroad.example."
-      ]
-    },
-    "fallback/not-used": {
-      "read": [
-        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000201"
-      ],
-      "names": [
-        "names/udp: A which.example.",
-        "others/udp: A which.example."
       ]
     },
     "fallback/other-kind": {

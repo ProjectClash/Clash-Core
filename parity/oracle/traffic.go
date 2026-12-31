@@ -51,6 +51,9 @@ type TrafficAnswer struct {
 
 const patience = 7 * time.Second
 
+// settling is how long the core may take for what it does once a client has its answer.
+const settling = 500 * time.Millisecond
+
 func answerTraffic(cases *TrafficCases, reference string) (*TrafficAnswers, error) {
 	answers := &TrafficAnswers{Reference: reference, Cases: map[string]TrafficAnswer{}}
 	var mutex sync.Mutex
@@ -144,7 +147,7 @@ func answerScript(held TrafficCase) (answer TrafficAnswer, err error) {
 		waitForNames(world.fill("$DNS"))
 	}
 	answer.Read, err = world.play(held.Script)
-	time.Sleep(50 * time.Millisecond)
+	time.Sleep(settling)
 	world.mutex.Lock()
 	defer world.mutex.Unlock()
 	answer.Web = slices.Clone(world.asked)

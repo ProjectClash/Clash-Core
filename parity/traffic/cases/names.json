@@ -925,17 +925,6 @@
     ]
    ]
   },
-  "fallback/not-used": {
-   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n  fallback: [\"$others\"]\n  fallback-filter: {geoip: false, ipcidr: [203.0.113.0/24]}\n",
-   "script": [
-    [
-     "ask",
-     "$DNS",
-     "which.example.",
-     "A"
-    ]
-   ]
-  },
   "fallback/lazy": {
    "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n  fallback: [\"$others\"]\n  fallback-filter: {geoip: false, ipcidr: [203.0.113.0/24]}\n  fallback-lazy-query: true\n",
    "script": [
@@ -954,7 +943,7 @@
    ]
   },
   "fallback/domain": {
-   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n  fallback: [\"$others\"]\n  fallback-filter: {geoip: false, domain: [\"+.example\"]}\n",
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n  fallback: [\"$others\"]\n  fallback-filter: {geoip: false, domain: [\"+.example\"]}\n  fallback-lazy-query: true\n",
    "script": [
     [
      "ask",

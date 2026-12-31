@@ -22,6 +22,8 @@ mod common;
 use common::{names, read};
 
 const PATIENCE: Duration = Duration::from_secs(7);
+/// How long the core may take for what it does once a client has its answer.
+const SETTLING: Duration = Duration::from_millis(500);
 
 #[derive(Deserialize)]
 struct Cases {
@@ -440,7 +442,7 @@ async fn answer(case: Case) -> io::Result<Answer> {
     let core = Core::new(config).map_err(io::Error::other)?;
     core.open().await;
     let read = play(&world, &case.script).await?;
-    tokio::time::sleep(Duration::from_millis(50)).await;
+    tokio::time::sleep(SETTLING).await;
     let web = world.asked.lock().expect("no panic").clone();
     let mut names = world.looked.lock().expect("no panic").clone();
     names.sort_unstable();
