@@ -1,7 +1,7 @@
 # Parity
 
-This core has to do what the Go core does. Nobody judges that by reading: the same input goes to both, and the answers
-have to be the same.
+This core is compatible with mihomo. Nobody judges that by reading: the same input goes to both, and the answers have to
+be the same.
 
 - `rules/cases/` holds the input: connections, and rules to try on each of them. All of it is made up.
 - `rules/answers/` holds what the reference answers. No one writes these files by hand. Where the cases need geodata
