@@ -1,0 +1,489 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "files": {
+    "armor/behind": {
+      "error": "invalid armor: trailing data after armored file"
+    },
+    "armor/blank-behind": {
+      "text": "mode: direct\n"
+    },
+    "armor/cr-within": {
+      "error": "failed to read header: failed to parse header: failed to read line: invalid armor: illegal base64 data at input byte 61"
+    },
+    "armor/crcr": {
+      "error": "failed to read header: parsing age header: failed to read intro: invalid armor: invalid first line: \"-----BEGIN AGE ENCRYPTED FILE-----\\r\""
+    },
+    "armor/crlf": {
+      "text": "mode: direct\n"
+    },
+    "armor/cut-line": {
+      "error": "failed to read header: failed to parse header: failed to read line: invalid armor: illegal base64 data at input byte 60"
+    },
+    "armor/empty-line": {
+      "error": "failed to read header: failed to parse header: failed to read line: invalid armor: empty line in armored data"
+    },
+    "armor/first-line": {
+      "error": "failed to read header: parsing age header: failed to read intro: invalid armor: invalid first line: \"-----BEGIN AGE ENCRYPTED FILE----- \""
+    },
+    "armor/first-line-break": {
+      "error": "failed to read header: parsing age header: failed to read intro: invalid armor: unexpected EOF"
+    },
+    "armor/first-line-end": {
+      "error": "failed to read header: parsing age header: failed to read intro: invalid armor: unexpected EOF"
+    },
+    "armor/last-odd": {
+      "error": "invalid armor: invalid closing line: \"-----END\""
+    },
+    "armor/last-odd2": {
+      "error": "invalid armor: invalid closing line: \"a\\\"\\té\""
+    },
+    "armor/long-line": {
+      "error": "failed to read header: failed to parse header: failed to read line: invalid armor: column limit exceeded"
+    },
+    "armor/loose-bits": {
+      "error": "failed to read header: parsing age header: failed to read intro: invalid armor: illegal base64 data at input byte 2"
+    },
+    "armor/loose-bits2": {
+      "error": "failed to read header: parsing age header: failed to read intro: invalid armor: illegal base64 data at input byte 3"
+    },
+    "armor/much-behind": {
+      "text": "mode: direct\n"
+    },
+    "armor/no-end-break": {
+      "text": "mode: direct\n"
+    },
+    "armor/no-last": {
+      "error": "invalid armor: unexpected EOF"
+    },
+    "armor/no-last-break": {
+      "error": "invalid armor: unexpected EOF"
+    },
+    "armor/nothing-more": {
+      "error": "failed to read header: parsing age header: file is empty"
+    },
+    "armor/odd-letter": {
+      "error": "failed to read header: failed to parse header: failed to read line: invalid armor: illegal base64 data at input byte 0"
+    },
+    "armor/odd-letter-last": {
+      "error": "invalid armor: illegal base64 data at input byte 0"
+    },
+    "armor/one-byte": {
+      "error": "failed to read header: parsing age header: file is empty"
+    },
+    "armor/only-last": {
+      "error": "failed to read header: parsing age header: file is empty"
+    },
+    "armor/pad-more": {
+      "error": "failed to read header: parsing age header: failed to read intro: invalid armor: illegal base64 data at input byte 4"
+    },
+    "armor/pad-within": {
+      "error": "failed to read header: parsing age header: failed to read intro: invalid armor: illegal base64 data at input byte 4"
+    },
+    "armor/pad3": {
+      "error": "failed to read header: parsing age header: failed to read intro: invalid armor: illegal base64 data at input byte 1"
+    },
+    "armor/short-line": {
+      "error": "failed to read header: failed to parse header: failed to read line: invalid armor: invalid closing line: \"dkRzbFZiVSt5Qm9iWjVHVUNFNk5tdWMKLS0tIEtMTWxKSk1jTndVQU5aeVlEd2Vy\""
+    },
+    "armor/spaces": {
+      "error": "failed to read header: failed to parse header: failed to read line: invalid armor: illegal base64 data at input byte 63"
+    },
+    "armor/too-much-behind": {
+      "error": "invalid armor: too much trailing whitespace"
+    },
+    "armor/too-much-behind2": {
+      "error": "invalid armor: too much trailing whitespace"
+    },
+    "header/arrow": {
+      "error": "failed to read header: failed to parse header: malformed stanza opening line: \">\\n\""
+    },
+    "header/arrow2": {
+      "error": "failed to read header: failed to parse header: malformed stanza: \"->\\n\""
+    },
+    "header/arrow3": {
+      "error": "failed to read header: failed to parse header: malformed stanza: \"-> \\n\""
+    },
+    "header/arrow4": {
+      "error": "failed to read header: failed to parse header: malformed stanza: \"->x y\\n\""
+    },
+    "header/body-16": {
+      "error": "invalid X25519 recipient block: incorrect file key size"
+    },
+    "header/broken-word": {
+      "error": "failed to read header: failed to parse header: malformed stanza: \"-> X25519 nmh0cIAm6wsaWFEXql4gxxhJAiW2NJRtO4ZtMZNbXgc \\xff\\n\""
+    },
+    "header/cr-body": {
+      "error": "failed to read header: failed to parse header: parsing age header: malformed body line \"U/zIARDUp9a6cSwFagEevDslVbU+yBobZ5GUCE6Nmuc\\r\\n\": unexpected newline character"
+    },
+    "header/cut-body": {
+      "error": "failed to read header: failed to parse header: failed to read line: EOF"
+    },
+    "header/cut-body2": {
+      "error": "failed to read header: failed to parse header: failed to read line: EOF"
+    },
+    "header/cut-nonce": {
+      "error": "failed to read nonce: unexpected EOF"
+    },
+    "header/cut-payload": {
+      "error": "failed to decrypt and authenticate payload chunk, file may be corrupted or tampered with"
+    },
+    "header/cut-stanza": {
+      "error": "failed to read header: failed to parse header: failed to read line: EOF"
+    },
+    "header/double-space": {
+      "error": "failed to read header: failed to parse header: malformed stanza: \"->  X25519\\n\""
+    },
+    "header/empty": {
+      "error": "failed to read header: parsing age header: file is empty"
+    },
+    "header/empty-body": {
+      "error": "invalid X25519 recipient block: incorrect file key size"
+    },
+    "header/intro": {
+      "error": "failed to read header: parsing age header: unexpected intro: \"age-encryption.org/v2\\n\""
+    },
+    "header/intro-and-two": {
+      "error": "failed to read header: parsing age header: failed to read header: EOF"
+    },
+    "header/intro-odd": {
+      "error": "failed to read header: parsing age header: unexpected intro: \"a\\\"\\xffé\\n\""
+    },
+    "header/long-body": {
+      "error": "invalid X25519 recipient block: incorrect file key size"
+    },
+    "header/longer-body": {
+      "error": "failed to read header: failed to parse header: parsing age header: malformed body line \"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\\n\": too long"
+    },
+    "header/loose-body": {
+      "error": "failed to read header: failed to parse header: parsing age header: malformed body line \"U/zIARDUp9a6cSwFagEevDslVbU+yBobZ5GUCE6NmuB\\n\": illegal base64 data at input byte 42"
+    },
+    "header/mac-cut": {
+      "error": "failed to read header: failed to read header: EOF"
+    },
+    "header/mac-glued": {
+      "error": "failed to read header: parsing age header: malformed closing line: \"---x\\n\""
+    },
+    "header/mac-long": {
+      "error": "failed to read header: parsing age header: malformed closing line \"--- KLMlJJMcNwUANZyYDwer1iwZtf6Nl1DO8TREI5s8ayMAAAA\\n\": <nil>"
+    },
+    "header/mac-loose": {
+      "error": "failed to read header: parsing age header: malformed closing line \"--- KLMlJJMcNwUANZyYDwer1iwZtf6Nl1DO8TREI5s8ayB\\n\": illegal base64 data at input byte 42"
+    },
+    "header/mac-none": {
+      "error": "failed to read header: parsing age header: malformed closing line: \"---\\n\""
+    },
+    "header/mac-odd": {
+      "error": "failed to read header: parsing age header: malformed closing line \"--- *\\n\": illegal base64 data at input byte 0"
+    },
+    "header/mac-short": {
+      "error": "failed to read header: parsing age header: malformed closing line \"--- AAAA\\n\": <nil>"
+    },
+    "header/mac-space": {
+      "error": "failed to read header: parsing age header: malformed closing line: \"--- KLMlJJMcNwUANZyYDwer1iwZtf6Nl1DO8TREI5s8ayM \\n\""
+    },
+    "header/mac-wrong": {
+      "error": "bad header MAC"
+    },
+    "header/more-payload": {
+      "error": "failed to decrypt and authenticate payload chunk, file may be corrupted or tampered with"
+    },
+    "header/more-words": {
+      "error": "invalid X25519 recipient block"
+    },
+    "header/no-body": {
+      "error": "failed to read header: failed to parse header: malformed body line \"--- KLMlJJMcNwUANZyYDwer1iwZtf6Nl1DO8TREI5s8ayM\\n\": stanza ended without a short line\nnote: this might be a file encrypted with an old beta version of age or rage; use age v1.0.0-beta6 or rage to decrypt it"
+    },
+    "header/no-body2": {
+      "error": "failed to read header: failed to parse header: malformed body line \"-> X25519 nmh0cIAm6wsaWFEXql4gxxhJAiW2NJRtO4ZtMZNbXgc\\n\": stanza ended without a short line\nnote: this might be a file encrypted with an old beta version of age or rage; use age v1.0.0-beta6 or rage to decrypt it"
+    },
+    "header/no-intro-end": {
+      "error": "failed to read header: parsing age header: file is empty"
+    },
+    "header/no-nonce": {
+      "error": "failed to read nonce: EOF"
+    },
+    "header/no-payload": {
+      "error": "unexpected EOF"
+    },
+    "header/no-stanza": {
+      "error": "identity did not match any of the recipients: incorrect identity for recipient block"
+    },
+    "header/no-word": {
+      "error": "invalid X25519 recipient block"
+    },
+    "header/odd-body": {
+      "error": "failed to read header: failed to parse header: parsing age header: malformed body line \"*/zIARDUp9a6cSwFagEevDslVbU+yBobZ5GUCE6Nmuc\\n\": illegal base64 data at input byte 0"
+    },
+    "header/odd-point": {
+      "error": "failed to parse X25519 recipient: illegal base64 data at input byte 0"
+    },
+    "header/odd-word": {
+      "error": "failed to read header: failed to parse header: malformed stanza: \"-> X25519 nmh0cIAm6wsaWFEXql4gxxhJAiW2NJRtO4ZtMZNbXgc \\x01\\n\""
+    },
+    "header/odd-word2": {
+      "error": "failed to read header: failed to parse header: malformed stanza: \"-> X25519 nmh0cIAm6wsaWFEXql4gxxhJAiW2NJRtO4ZtMZNbXgc é\\n\""
+    },
+    "header/odd-word3": {
+      "error": "failed to read header: failed to parse header: malformed stanza: \"-> X25519 nmh0cIAm6wsaWFEXql4gxxhJAiW2NJRtO4ZtMZNbXgc a\\x01b\\n\""
+    },
+    "header/one-point": {
+      "error": "invalid X25519 recipient: crypto/ecdh: bad X25519 remote ECDH input: low order point"
+    },
+    "header/only-dashes": {
+      "error": "failed to read header: failed to read header: EOF"
+    },
+    "header/only-dashes2": {
+      "error": "failed to read header: failed to read header: EOF"
+    },
+    "header/only-intro": {
+      "error": "failed to read header: parsing age header: failed to read header: EOF"
+    },
+    "header/other-body": {
+      "error": "identity did not match any of the recipients: incorrect identity for recipient block"
+    },
+    "header/other-payload": {
+      "error": "failed to decrypt and authenticate payload chunk, file may be corrupted or tampered with"
+    },
+    "header/other-point": {
+      "error": "identity did not match any of the recipients: incorrect identity for recipient block"
+    },
+    "header/padded-body": {
+      "error": "failed to read header: failed to parse header: parsing age header: malformed body line \"U/zIARDUp9a6cSwFagEevDslVbU+yBobZ5GUCE6Nmuc=\\n\": illegal base64 data at input byte 43"
+    },
+    "header/seal-only": {
+      "error": "failed to decrypt and authenticate payload chunk, file may be corrupted or tampered with"
+    },
+    "header/short-point": {
+      "error": "invalid X25519 recipient block"
+    },
+    "header/twice": {
+      "error": "bad header MAC"
+    },
+    "header/unknown": {
+      "error": "identity did not match any of the recipients: incorrect identity for recipient block"
+    },
+    "header/unknown-too": {
+      "error": "bad header MAC"
+    },
+    "header/zero-point": {
+      "error": "invalid X25519 recipient: crypto/ecdh: bad X25519 remote ECDH input: low order point"
+    },
+    "header/zero-point-odd-body": {
+      "error": "invalid X25519 recipient: crypto/ecdh: bad X25519 remote ECDH input: low order point"
+    },
+    "hybrid/body": {
+      "error": "encrypted value has unexpected length"
+    },
+    "hybrid/lattice": {
+      "error": "identity did not match any of the recipients: incorrect identity for recipient block"
+    },
+    "hybrid/lattice-max": {
+      "error": "identity did not match any of the recipients: incorrect identity for recipient block"
+    },
+    "hybrid/odd": {
+      "error": "failed to parse mlkem768x25519 recipient: illegal base64 data at input byte 0"
+    },
+    "hybrid/short": {
+      "error": "invalid mlkem768x25519 recipient: invalid encapsulated key size"
+    },
+    "hybrid/tiny": {
+      "error": "invalid mlkem768x25519 recipient: invalid encapsulated key size"
+    },
+    "hybrid/words": {
+      "error": "invalid mlkem768x25519 recipient block"
+    },
+    "hybrid/zero": {
+      "error": "invalid mlkem768x25519 recipient: crypto/ecdh: bad X25519 remote ECDH input: low order point"
+    },
+    "key/0": {
+      "key": "error at line 1: malformed secret key: invalid X25519 secret key"
+    },
+    "key/31": {
+      "key": "error at line 1: malformed secret key: invalid X25519 secret key"
+    },
+    "key/33": {
+      "key": "error at line 1: malformed secret key: invalid X25519 secret key"
+    },
+    "key/before": {
+      "key": "error at line 1: unknown identity type: \" AGE-SECRET-KEY-1QYQSZQGPQYQSZQ\""
+    },
+    "key/behind": {
+      "key": "error at line 1: malformed secret key: invalid character data part: s[58]=32"
+    },
+    "key/blank": {
+      "key": "no identities found"
+    },
+    "key/checksum": {
+      "key": "error at line 1: malformed secret key: invalid checksum"
+    },
+    "key/comment": {
+      "key": "no identities found"
+    },
+    "key/digits1": {
+      "key": "error at line 1: malformed secret key: illegal zero padding"
+    },
+    "key/digits2": {
+      "key": "error at line 1: malformed secret key: invalid X25519 secret key"
+    },
+    "key/digits3": {
+      "key": "error at line 1: malformed secret key: illegal zero padding"
+    },
+    "key/empty": {
+      "key": "no identities found"
+    },
+    "key/kelvin": {
+      "key": "error at line 1: unknown identity type: \"AGE-SECRET-KEY-1QYQSZQGPQYQSZQGPQYQSZQGPQYQSZQGPQYQSZQGPQYQSZQGPQYQSZ9K4CN\""
+    },
+    "key/label": {
+      "key": "error at line 1: malformed secret key: invalid character human-readable part: s[16]=127"
+    },
+    "key/label-ok": {
+      "key": "error at line 1: malformed secret key: unknown type \"AGE-SECRET-KEY-1X\""
+    },
+    "key/label2": {
+      "key": "error at line 1: malformed secret key: invalid character human-readable part: s[17]=9"
+    },
+    "key/label3": {
+      "key": "error at line 1: malformed secret key: invalid character human-readable part: s[16]=201"
+    },
+    "key/letter": {
+      "key": "error at line 1: malformed secret key: invalid character data part: s[4]=98"
+    },
+    "key/letter2": {
+      "key": "error at line 1: malformed secret key: mixed case"
+    },
+    "key/lower": {
+      "key": "error at line 1: unknown identity type: \"age-secret-key-1qyqszqgpqyqszq\""
+    },
+    "key/mixed": {
+      "key": "error at line 1: malformed secret key: mixed case"
+    },
+    "key/one": {
+      "key": "error at line 1: malformed secret key: invalid checksum"
+    },
+    "key/pad": {
+      "key": "error at line 1: malformed secret key: non-zero padding"
+    },
+    "key/plugin": {
+      "key": "error at line 1: unknown identity type: \"AGE-PLUGIN-X-1QQ\""
+    },
+    "key/pq-ok": {
+      "error": "identity did not match any of the recipients: incorrect identity for recipient block"
+    },
+    "key/pq31": {
+      "key": "error at line 1: malformed secret key: invalid MLKEM768-X25519 secret key"
+    },
+    "key/quoted": {
+      "key": "error at line 1: unknown identity type: \"a\\\"b\\té\\x01\""
+    },
+    "key/second-line": {
+      "key": "error at line 2: unknown identity type: \"x\""
+    },
+    "key/short": {
+      "key": "error at line 1: malformed secret key: separator '1' at invalid position: pos=15, len=16"
+    },
+    "key/short2": {
+      "key": "error at line 1: malformed secret key: separator '1' at invalid position: pos=15, len=21"
+    },
+    "key/short3": {
+      "key": "error at line 1: malformed secret key: invalid checksum"
+    },
+    "key/space": {
+      "key": "error at line 1: malformed secret key: invalid character data part: s[4]=32"
+    },
+    "key/unknown": {
+      "key": "error at line 1: unknown identity type: \"AGE-SECRET-KEY-2X\""
+    },
+    "key/word": {
+      "key": "error at line 1: unknown identity type: \"x\""
+    },
+    "key/zeros": {
+      "key": "error at line 1: malformed secret key: invalid X25519 secret key"
+    },
+    "key/zeros5": {
+      "key": "error at line 1: malformed secret key: invalid X25519 secret key"
+    },
+    "key/zeros6": {
+      "key": "error at line 1: malformed secret key: illegal zero padding"
+    },
+    "opens/0-0": {
+      "text": "mode: direct\n"
+    },
+    "opens/1-0": {
+      "text": "mode: direct\n"
+    },
+    "opens/2-0": {
+      "text": "many"
+    },
+    "opens/2-1": {
+      "text": "many"
+    },
+    "opens/2-2": {
+      "text": "many"
+    },
+    "opens/3-0": {
+      "text": "many"
+    },
+    "opens/3-1": {
+      "text": "many"
+    },
+    "opens/4-0": {},
+    "opens/5-0": {
+      "text": "65536 bytes from \"abcde\" to \"zzzzz\""
+    },
+    "opens/6-0": {
+      "text": "80000 bytes from \"ababa\" to \"babab\""
+    },
+    "opens/comment": {
+      "text": "mode: direct\n"
+    },
+    "opens/no-key-needed": {
+      "text": "mode: rule\n"
+    },
+    "opens/not-encrypted": {
+      "text": "mode: rule\n"
+    },
+    "opens/second-key": {
+      "text": "mode: direct\n"
+    },
+    "opens/text-before": {
+      "text": "358 bytes from \"\\n----\" to \"----\\n\""
+    },
+    "opens/two-lines": {
+      "text": "mode: direct\n"
+    },
+    "payload/empty-last": {
+      "error": "last chunk is empty, try age v1.0.0, and please consider reporting this"
+    },
+    "payload/no-second": {
+      "error": "unexpected EOF"
+    },
+    "payload/odd-line-in-second": {
+      "error": "invalid armor: illegal base64 data at input byte 0"
+    },
+    "payload/whole-more": {
+      "error": "trailing data after end of encrypted file"
+    },
+    "payload/whole-odd-last-line": {
+      "error": "invalid armor: invalid closing line: \"x\""
+    },
+    "refused/hybrid-by-x": {
+      "error": "identity did not match any of the recipients: incorrect identity for recipient block"
+    },
+    "refused/no-key": {
+      "error": "no identities specified"
+    },
+    "refused/other": {
+      "error": "identity did not match any of the recipients: incorrect identity for recipient block"
+    },
+    "refused/other-hybrid": {
+      "error": "identity did not match any of the recipients: incorrect identity for recipient block"
+    },
+    "refused/other-kind": {
+      "error": "identity did not match any of the recipients: incorrect identity for recipient block"
+    },
+    "refused/others": {
+      "error": "no identity matched any of the recipients"
+    }
+  }
+}

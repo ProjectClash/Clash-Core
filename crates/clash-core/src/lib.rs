@@ -4,6 +4,7 @@
 mod names;
 
 mod addresses;
+pub mod age;
 mod base64;
 #[macro_use]
 pub mod config;

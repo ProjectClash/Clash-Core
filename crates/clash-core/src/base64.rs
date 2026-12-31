@@ -1,4 +1,4 @@
-//! Base64 as Go's `encoding/base64` reads it. Line breaks count for nothing, nor do bits that are left over.
+//! Base64 as Go's `encoding/base64` reads it. Line breaks count for nothing.
 
 /// Which letters stand for 62 and 63.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -18,8 +18,18 @@ pub struct Broken {
     pub before: Vec<u8>,
 }
 
-/// Reads a text that has to be padded with `=`, or must not be.
+/// Reads a text that has to be padded with `=`, or must not be. Bits that are left over count for nothing.
 pub fn decode(text: &[u8], letters: Letters, padded: bool) -> Result<Vec<u8>, Broken> {
+    read(text, letters, padded, false)
+}
+
+/// Reads a text in standard letters. Bits that are left over have to be zero. The error is in Go's words.
+pub fn decode_strictly(text: &[u8], padded: bool) -> Result<Vec<u8>, String> {
+    read(text, Letters::Standard, padded, true)
+        .map_err(|broken| format!("illegal base64 data at input byte {}", broken.at))
+}
+
+fn read(text: &[u8], letters: Letters, padded: bool, strict: bool) -> Result<Vec<u8>, Broken> {
     let digit = |byte: u8| {
         Some(match (byte, letters) {
             (b'A'..=b'Z', _) => byte - b'A',
@@ -67,6 +77,10 @@ pub fn decode(text: &[u8], letters: Letters, padded: bool) -> Result<Vec<u8>, Br
         }
         let group = (held << (6 * (4 - place))).to_be_bytes();
         bytes.extend(&group[1..place]);
+        if strict && group[place..].iter().any(|left| *left != 0) {
+            let at = wrong.unwrap_or(text.len()) - (4 - place);
+            return Err(Broken { at, before: bytes });
+        }
         match wrong {
             Some(at) => return Err(Broken { at, before: bytes }),
             None if place < 4 => return Ok(bytes),

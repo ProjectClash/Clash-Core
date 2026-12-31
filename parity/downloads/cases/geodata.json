@@ -1,0 +1,3077 @@
+{
+ "data": {
+  "geosite": [
+   {
+    "name": "CN",
+    "domains": [
+     {
+      "type": "domain",
+      "value": "cn.example",
+      "attributes": []
+     }
+    ]
+   },
+   {
+    "name": "ADS",
+    "domains": [
+     {
+      "type": "full",
+      "value": "ads.example",
+      "attributes": [
+       "x"
+      ]
+     }
+    ]
+   }
+  ],
+  "geoip": [
+   {
+    "name": "CN",
+    "prefixes": [
+     "192.0.2.0/24"
+    ]
+   },
+   {
+    "name": "US",
+    "prefixes": [
+     "198.51.100.0/24"
+    ]
+   }
+  ],
+  "country": {
+   "type": "GeoLite2-Country",
+   "ip-version": 6,
+   "record-size": 24,
+   "records": {
+    "192.0.2.0/24": {
+     "country": {
+      "iso_code": "CN"
+     }
+    },
+    "198.51.100.0/24": {
+     "country": {
+      "iso_code": "US"
+     }
+    },
+    "2001:db8::/33": {
+     "country": {
+      "iso_code": "CN"
+     }
+    }
+   }
+  },
+  "asn": {
+   "type": "Other",
+   "ip-version": 6,
+   "record-size": 24,
+   "records": {
+    "192.0.2.0/24": {
+     "autonomous_system_number": 64496,
+     "autonomous_system_organization": "Example"
+    },
+    "198.51.100.0/25": {
+     "autonomous_system_number": 64497
+    },
+    "2001:db8::/32": {
+     "autonomous_system_number": 64496,
+     "autonomous_system_organization": "Example"
+    },
+    "10.0.0.0/8": {
+     "autonomous_system_organization": "No number"
+    },
+    "203.0.113.128/25": {
+     "autonomous_system_number": "64496"
+    }
+   }
+  }
+ },
+ "profiles": {
+  "site/missing": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "site/there": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "GeoSite.dat"
+   },
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "site/there-other-case": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GEOSITE.DAT": "GeoSite.dat"
+   },
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "site/broken": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "site/empty": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:"
+   },
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "site/broken-other-case": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GEOSITE.DAT": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "site/broken-web": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s": [
+     "text:broken"
+    ]
+   }
+  },
+  "site/broken-web-once": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s": [
+     "text:broken",
+     "GeoSite.dat"
+    ]
+   }
+  },
+  "site/broken-both": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "text:broken"
+    ]
+   }
+  },
+  "site/lost": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s": [
+     "404:text:not found",
+     "GeoSite.dat"
+    ]
+   }
+  },
+  "site/lost-but-right": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s": [
+     "404:GeoSite.dat"
+    ]
+   }
+  },
+  "site/no-answer": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {},
+   "web": {}
+  },
+  "site/no-answer-broken": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {}
+  },
+  "site/cut": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s": [
+     "cut:GeoSite.dat"
+    ]
+   }
+  },
+  "site/cut-broken": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "cut:GeoSite.dat"
+    ]
+   }
+  },
+  "site/twice": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\", \"GEOSITE,ads,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "site/other-file": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s": [
+     "GeoIP.dat"
+    ]
+   }
+  },
+  "list/missing": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "list/there": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GeoIP.dat": "GeoIP.dat"
+   },
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "list/there-other-case": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GEOIP.DAT": "GeoIP.dat"
+   },
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "list/broken": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GeoIP.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "list/empty": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GeoIP.dat": "text:"
+   },
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "list/broken-other-case": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GEOIP.DAT": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "list/broken-web": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/i": [
+     "text:broken"
+    ]
+   }
+  },
+  "list/broken-web-once": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/i": [
+     "text:broken",
+     "GeoIP.dat"
+    ]
+   }
+  },
+  "list/broken-both": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GeoIP.dat": "text:broken"
+   },
+   "web": {
+    "/i": [
+     "text:broken"
+    ]
+   }
+  },
+  "list/lost": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/i": [
+     "404:text:not found",
+     "GeoIP.dat"
+    ]
+   }
+  },
+  "list/lost-but-right": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/i": [
+     "404:GeoIP.dat"
+    ]
+   }
+  },
+  "list/no-answer": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {},
+   "web": {}
+  },
+  "list/no-answer-broken": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GeoIP.dat": "text:broken"
+   },
+   "web": {}
+  },
+  "list/cut": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/i": [
+     "cut:GeoIP.dat"
+    ]
+   }
+  },
+  "list/cut-broken": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GeoIP.dat": "text:broken"
+   },
+   "web": {
+    "/i": [
+     "cut:GeoIP.dat"
+    ]
+   }
+  },
+  "list/twice": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\", \"GEOIP,us,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "list/other-file": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/i": [
+     "GeoSite.dat"
+    ]
+   }
+  },
+  "country/missing": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "country/there": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "geoip.metadb": "geoip.metadb"
+   },
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "country/there-other-case": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GEOIP.METADB": "geoip.metadb"
+   },
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "country/broken": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "geoip.metadb": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "country/empty": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "geoip.metadb": "text:"
+   },
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "country/broken-other-case": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GEOIP.METADB": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "country/broken-web": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/m": [
+     "text:broken"
+    ]
+   }
+  },
+  "country/broken-web-once": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/m": [
+     "text:broken",
+     "geoip.metadb"
+    ]
+   }
+  },
+  "country/broken-both": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "geoip.metadb": "text:broken"
+   },
+   "web": {
+    "/m": [
+     "text:broken"
+    ]
+   }
+  },
+  "country/lost": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/m": [
+     "404:text:not found",
+     "geoip.metadb"
+    ]
+   }
+  },
+  "country/lost-but-right": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/m": [
+     "404:geoip.metadb"
+    ]
+   }
+  },
+  "country/no-answer": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {},
+   "web": {}
+  },
+  "country/no-answer-broken": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "geoip.metadb": "text:broken"
+   },
+   "web": {}
+  },
+  "country/cut": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/m": [
+     "cut:geoip.metadb"
+    ]
+   }
+  },
+  "country/cut-broken": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "geoip.metadb": "text:broken"
+   },
+   "web": {
+    "/m": [
+     "cut:geoip.metadb"
+    ]
+   }
+  },
+  "country/twice": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOIP,us,DIRECT\", \"GEOIP,us,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "country/other-file": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/m": [
+     "GeoSite.dat"
+    ]
+   }
+  },
+  "asn/missing": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"IP-ASN,1,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "asn/there": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"IP-ASN,1,DIRECT\"]\n",
+   "home": {
+    "ASN.mmdb": "ASN.mmdb"
+   },
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "asn/there-other-case": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"IP-ASN,1,DIRECT\"]\n",
+   "home": {
+    "ASN.MMDB": "ASN.mmdb"
+   },
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "asn/broken": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"IP-ASN,1,DIRECT\"]\n",
+   "home": {
+    "ASN.mmdb": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "asn/empty": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"IP-ASN,1,DIRECT\"]\n",
+   "home": {
+    "ASN.mmdb": "text:"
+   },
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "asn/broken-other-case": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"IP-ASN,1,DIRECT\"]\n",
+   "home": {
+    "ASN.MMDB": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "asn/broken-web": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"IP-ASN,1,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/a": [
+     "text:broken"
+    ]
+   }
+  },
+  "asn/broken-web-once": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"IP-ASN,1,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/a": [
+     "text:broken",
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "asn/broken-both": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"IP-ASN,1,DIRECT\"]\n",
+   "home": {
+    "ASN.mmdb": "text:broken"
+   },
+   "web": {
+    "/a": [
+     "text:broken"
+    ]
+   }
+  },
+  "asn/lost": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"IP-ASN,1,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/a": [
+     "404:text:not found",
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "asn/lost-but-right": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"IP-ASN,1,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/a": [
+     "404:ASN.mmdb"
+    ]
+   }
+  },
+  "asn/no-answer": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"IP-ASN,1,DIRECT\"]\n",
+   "home": {},
+   "web": {}
+  },
+  "asn/no-answer-broken": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"IP-ASN,1,DIRECT\"]\n",
+   "home": {
+    "ASN.mmdb": "text:broken"
+   },
+   "web": {}
+  },
+  "asn/cut": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"IP-ASN,1,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/a": [
+     "cut:ASN.mmdb"
+    ]
+   }
+  },
+  "asn/cut-broken": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"IP-ASN,1,DIRECT\"]\n",
+   "home": {
+    "ASN.mmdb": "text:broken"
+   },
+   "web": {
+    "/a": [
+     "cut:ASN.mmdb"
+    ]
+   }
+  },
+  "asn/twice": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"IP-ASN,1,DIRECT\", \"IP-ASN,1,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "asn/other-file": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"IP-ASN,1,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/a": [
+     "GeoSite.dat"
+    ]
+   }
+  },
+  "site/unknown": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,nope,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "site/unknown-there": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,nope,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "GeoSite.dat"
+   },
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "site/no-name": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,!,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "site/attribute": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads@x,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "site/not": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,!ads,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "list/unknown": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,nope,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "list/lan": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,lan,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "country/lan": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOIP,lan,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "country/unknown": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOIP,nope,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "list/private-src": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"SRC-GEOIP,us,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "country/mmdb": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "Country.mmdb": "geoip.metadb"
+   },
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "country/db": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "geoip.db": "geoip.metadb"
+   },
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "country/two": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "geoip.db": "geoip.metadb",
+    "Country.mmdb": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "country/two-broken": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "geoip.db": "text:broken",
+    "Country.mmdb": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "country/list-there": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GeoIP.dat": "GeoIP.dat"
+   },
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "list/country-there": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "geoip.metadb": "geoip.metadb"
+   },
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "short/site-00": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:0:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-01": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:1:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-02": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:2:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-03": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:3:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-04": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:4:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-05": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:5:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-06": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:6:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-07": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:7:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-08": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:8:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-09": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:9:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-10": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:10:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-11": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:11:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-12": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:12:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-13": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:13:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-14": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:14:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-15": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:15:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-16": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:16:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-17": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:17:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-18": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:18:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-19": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:19:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-20": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:20:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-21": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:21:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-22": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:22:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-23": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:23:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-24": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:24:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-25": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:25:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-26": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:26:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-27": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:27:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-28": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:28:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-29": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:29:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-30": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:30:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-31": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:31:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-32": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:32:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-33": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:33:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-34": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:34:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-35": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:35:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-36": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:36:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-37": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:37:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-38": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:38:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-39": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:39:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-40": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:40:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-41": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:41:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-42": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:42:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-43": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:43:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-44": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:44:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-45": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:45:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-46": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:46:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-47": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:47:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-48": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:48:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-49": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:49:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-50": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:50:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-51": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:51:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-52": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:52:GeoSite.dat"
+    ]
+   }
+  },
+  "short/site-53": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "first:53:GeoSite.dat"
+    ]
+   }
+  },
+  "short/list-00": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GeoIP.dat": "text:broken"
+   },
+   "web": {
+    "/i": [
+     "first:0:GeoIP.dat"
+    ]
+   }
+  },
+  "short/list-01": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GeoIP.dat": "text:broken"
+   },
+   "web": {
+    "/i": [
+     "first:1:GeoIP.dat"
+    ]
+   }
+  },
+  "short/list-02": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GeoIP.dat": "text:broken"
+   },
+   "web": {
+    "/i": [
+     "first:2:GeoIP.dat"
+    ]
+   }
+  },
+  "short/list-03": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GeoIP.dat": "text:broken"
+   },
+   "web": {
+    "/i": [
+     "first:3:GeoIP.dat"
+    ]
+   }
+  },
+  "short/list-04": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GeoIP.dat": "text:broken"
+   },
+   "web": {
+    "/i": [
+     "first:4:GeoIP.dat"
+    ]
+   }
+  },
+  "short/list-05": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GeoIP.dat": "text:broken"
+   },
+   "web": {
+    "/i": [
+     "first:5:GeoIP.dat"
+    ]
+   }
+  },
+  "short/list-06": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GeoIP.dat": "text:broken"
+   },
+   "web": {
+    "/i": [
+     "first:6:GeoIP.dat"
+    ]
+   }
+  },
+  "short/list-07": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GeoIP.dat": "text:broken"
+   },
+   "web": {
+    "/i": [
+     "first:7:GeoIP.dat"
+    ]
+   }
+  },
+  "short/list-08": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GeoIP.dat": "text:broken"
+   },
+   "web": {
+    "/i": [
+     "first:8:GeoIP.dat"
+    ]
+   }
+  },
+  "short/list-09": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GeoIP.dat": "text:broken"
+   },
+   "web": {
+    "/i": [
+     "first:9:GeoIP.dat"
+    ]
+   }
+  },
+  "short/list-10": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GeoIP.dat": "text:broken"
+   },
+   "web": {
+    "/i": [
+     "first:10:GeoIP.dat"
+    ]
+   }
+  },
+  "short/list-11": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GeoIP.dat": "text:broken"
+   },
+   "web": {
+    "/i": [
+     "first:11:GeoIP.dat"
+    ]
+   }
+  },
+  "short/list-12": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GeoIP.dat": "text:broken"
+   },
+   "web": {
+    "/i": [
+     "first:12:GeoIP.dat"
+    ]
+   }
+  },
+  "short/list-13": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GeoIP.dat": "text:broken"
+   },
+   "web": {
+    "/i": [
+     "first:13:GeoIP.dat"
+    ]
+   }
+  },
+  "short/list-14": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GeoIP.dat": "text:broken"
+   },
+   "web": {
+    "/i": [
+     "first:14:GeoIP.dat"
+    ]
+   }
+  },
+  "short/list-15": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GeoIP.dat": "text:broken"
+   },
+   "web": {
+    "/i": [
+     "first:15:GeoIP.dat"
+    ]
+   }
+  },
+  "short/list-16": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GeoIP.dat": "text:broken"
+   },
+   "web": {
+    "/i": [
+     "first:16:GeoIP.dat"
+    ]
+   }
+  },
+  "short/list-17": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GeoIP.dat": "text:broken"
+   },
+   "web": {
+    "/i": [
+     "first:17:GeoIP.dat"
+    ]
+   }
+  },
+  "short/list-18": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GeoIP.dat": "text:broken"
+   },
+   "web": {
+    "/i": [
+     "first:18:GeoIP.dat"
+    ]
+   }
+  },
+  "short/list-19": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GeoIP.dat": "text:broken"
+   },
+   "web": {
+    "/i": [
+     "first:19:GeoIP.dat"
+    ]
+   }
+  },
+  "short/list-20": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GeoIP.dat": "text:broken"
+   },
+   "web": {
+    "/i": [
+     "first:20:GeoIP.dat"
+    ]
+   }
+  },
+  "short/list-21": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GeoIP.dat": "text:broken"
+   },
+   "web": {
+    "/i": [
+     "first:21:GeoIP.dat"
+    ]
+   }
+  },
+  "short/list-22": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GeoIP.dat": "text:broken"
+   },
+   "web": {
+    "/i": [
+     "first:22:GeoIP.dat"
+    ]
+   }
+  },
+  "short/list-23": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GeoIP.dat": "text:broken"
+   },
+   "web": {
+    "/i": [
+     "first:23:GeoIP.dat"
+    ]
+   }
+  },
+  "short/list-24": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GeoIP.dat": "text:broken"
+   },
+   "web": {
+    "/i": [
+     "first:24:GeoIP.dat"
+    ]
+   }
+  },
+  "short/list-25": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GeoIP.dat": "text:broken"
+   },
+   "web": {
+    "/i": [
+     "first:25:GeoIP.dat"
+    ]
+   }
+  },
+  "short/list-26": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GeoIP.dat": "text:broken"
+   },
+   "web": {
+    "/i": [
+     "first:26:GeoIP.dat"
+    ]
+   }
+  },
+  "short/list-27": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GeoIP.dat": "text:broken"
+   },
+   "web": {
+    "/i": [
+     "first:27:GeoIP.dat"
+    ]
+   }
+  },
+  "short/list-28": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GeoIP.dat": "text:broken"
+   },
+   "web": {
+    "/i": [
+     "first:28:GeoIP.dat"
+    ]
+   }
+  },
+  "short/list-29": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GeoIP.dat": "text:broken"
+   },
+   "web": {
+    "/i": [
+     "first:29:GeoIP.dat"
+    ]
+   }
+  },
+  "short/list-30": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GeoIP.dat": "text:broken"
+   },
+   "web": {
+    "/i": [
+     "first:30:GeoIP.dat"
+    ]
+   }
+  },
+  "short/list-31": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GeoIP.dat": "text:broken"
+   },
+   "web": {
+    "/i": [
+     "first:31:GeoIP.dat"
+    ]
+   }
+  },
+  "short/list-32": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOIP,us,DIRECT\"]\n",
+   "home": {
+    "GeoIP.dat": "text:broken"
+   },
+   "web": {
+    "/i": [
+     "first:32:GeoIP.dat"
+    ]
+   }
+  },
+  "none/no-rule": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"MATCH,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "none/domain": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"DOMAIN,a.example,DIRECT\"]\n",
+   "home": {
+    "GeoSite.dat": "text:broken"
+   },
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "many/all": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\", \"GEOIP,us,DIRECT\", \"IP-ASN,1,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "many/all-lists": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ngeodata-mode: true\nrules: [\"GEOSITE,ads,DIRECT\", \"GEOIP,us,DIRECT\", \"IP-ASN,1,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "many/later-fails": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"GEOSITE,ads,DIRECT\", \"GEOIP,us,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ]
+   }
+  },
+  "many/first-wrong": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"NOPE\", \"GEOSITE,ads,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "logic/and": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"AND,((GEOSITE,ads),(GEOIP,us)),DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "src/asn": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrules: [\"SRC-IP-ASN,1,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "address/00": {
+   "profile": "geox-url: {geosite: \"$WEB/s?a=b\"}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s?a=b": [
+     "GeoSite.dat"
+    ],
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/a%20b": [
+     "GeoSite.dat"
+    ],
+    "/": [
+     "GeoSite.dat"
+    ],
+    "/s?": [
+     "GeoSite.dat"
+    ]
+   }
+  },
+  "address/01": {
+   "profile": "geox-url: {geosite: \"$WEB/s#x\"}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s?a=b": [
+     "GeoSite.dat"
+    ],
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/a%20b": [
+     "GeoSite.dat"
+    ],
+    "/": [
+     "GeoSite.dat"
+    ],
+    "/s?": [
+     "GeoSite.dat"
+    ]
+   }
+  },
+  "address/02": {
+   "profile": "geox-url: {geosite: \"$WEB/a%20b\"}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s?a=b": [
+     "GeoSite.dat"
+    ],
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/a%20b": [
+     "GeoSite.dat"
+    ],
+    "/": [
+     "GeoSite.dat"
+    ],
+    "/s?": [
+     "GeoSite.dat"
+    ]
+   }
+  },
+  "address/03": {
+   "profile": "geox-url: {geosite: \"$WEB/a b\"}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s?a=b": [
+     "GeoSite.dat"
+    ],
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/a%20b": [
+     "GeoSite.dat"
+    ],
+    "/": [
+     "GeoSite.dat"
+    ],
+    "/s?": [
+     "GeoSite.dat"
+    ]
+   }
+  },
+  "address/04": {
+   "profile": "geox-url: {geosite: \"$WEB\"}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s?a=b": [
+     "GeoSite.dat"
+    ],
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/a%20b": [
+     "GeoSite.dat"
+    ],
+    "/": [
+     "GeoSite.dat"
+    ],
+    "/s?": [
+     "GeoSite.dat"
+    ]
+   }
+  },
+  "address/05": {
+   "profile": "geox-url: {geosite: \"$WEB/\"}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s?a=b": [
+     "GeoSite.dat"
+    ],
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/a%20b": [
+     "GeoSite.dat"
+    ],
+    "/": [
+     "GeoSite.dat"
+    ],
+    "/s?": [
+     "GeoSite.dat"
+    ]
+   }
+  },
+  "address/06": {
+   "profile": "geox-url: {geosite: \"\"}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s?a=b": [
+     "GeoSite.dat"
+    ],
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/a%20b": [
+     "GeoSite.dat"
+    ],
+    "/": [
+     "GeoSite.dat"
+    ],
+    "/s?": [
+     "GeoSite.dat"
+    ]
+   }
+  },
+  "address/07": {
+   "profile": "geox-url: {geosite: \"x\"}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s?a=b": [
+     "GeoSite.dat"
+    ],
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/a%20b": [
+     "GeoSite.dat"
+    ],
+    "/": [
+     "GeoSite.dat"
+    ],
+    "/s?": [
+     "GeoSite.dat"
+    ]
+   }
+  },
+  "address/08": {
+   "profile": "geox-url: {geosite: \"/s\"}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s?a=b": [
+     "GeoSite.dat"
+    ],
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/a%20b": [
+     "GeoSite.dat"
+    ],
+    "/": [
+     "GeoSite.dat"
+    ],
+    "/s?": [
+     "GeoSite.dat"
+    ]
+   }
+  },
+  "address/09": {
+   "profile": "geox-url: {geosite: \"ftp://server.example/s\"}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s?a=b": [
+     "GeoSite.dat"
+    ],
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/a%20b": [
+     "GeoSite.dat"
+    ],
+    "/": [
+     "GeoSite.dat"
+    ],
+    "/s?": [
+     "GeoSite.dat"
+    ]
+   }
+  },
+  "address/10": {
+   "profile": "geox-url: {geosite: \"http:///s\"}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s?a=b": [
+     "GeoSite.dat"
+    ],
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/a%20b": [
+     "GeoSite.dat"
+    ],
+    "/": [
+     "GeoSite.dat"
+    ],
+    "/s?": [
+     "GeoSite.dat"
+    ]
+   }
+  },
+  "address/11": {
+   "profile": "geox-url: {geosite: \"http://\"}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s?a=b": [
+     "GeoSite.dat"
+    ],
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/a%20b": [
+     "GeoSite.dat"
+    ],
+    "/": [
+     "GeoSite.dat"
+    ],
+    "/s?": [
+     "GeoSite.dat"
+    ]
+   }
+  },
+  "address/12": {
+   "profile": "geox-url: {geosite: \"http:x\"}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s?a=b": [
+     "GeoSite.dat"
+    ],
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/a%20b": [
+     "GeoSite.dat"
+    ],
+    "/": [
+     "GeoSite.dat"
+    ],
+    "/s?": [
+     "GeoSite.dat"
+    ]
+   }
+  },
+  "address/13": {
+   "profile": "geox-url: {geosite: \":x\"}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s?a=b": [
+     "GeoSite.dat"
+    ],
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/a%20b": [
+     "GeoSite.dat"
+    ],
+    "/": [
+     "GeoSite.dat"
+    ],
+    "/s?": [
+     "GeoSite.dat"
+    ]
+   }
+  },
+  "address/14": {
+   "profile": "geox-url: {geosite: \"http://a b/\"}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s?a=b": [
+     "GeoSite.dat"
+    ],
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/a%20b": [
+     "GeoSite.dat"
+    ],
+    "/": [
+     "GeoSite.dat"
+    ],
+    "/s?": [
+     "GeoSite.dat"
+    ]
+   }
+  },
+  "address/15": {
+   "profile": "geox-url: {geosite: \"http://[::1/\"}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s?a=b": [
+     "GeoSite.dat"
+    ],
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/a%20b": [
+     "GeoSite.dat"
+    ],
+    "/": [
+     "GeoSite.dat"
+    ],
+    "/s?": [
+     "GeoSite.dat"
+    ]
+   }
+  },
+  "address/16": {
+   "profile": "geox-url: {geosite: \"HTTP://127.0.0.1:0/\"}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s?a=b": [
+     "GeoSite.dat"
+    ],
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/a%20b": [
+     "GeoSite.dat"
+    ],
+    "/": [
+     "GeoSite.dat"
+    ],
+    "/s?": [
+     "GeoSite.dat"
+    ]
+   }
+  },
+  "address/17": {
+   "profile": "geox-url: {geosite: \"$WEB/%zz\"}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s?a=b": [
+     "GeoSite.dat"
+    ],
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/a%20b": [
+     "GeoSite.dat"
+    ],
+    "/": [
+     "GeoSite.dat"
+    ],
+    "/s?": [
+     "GeoSite.dat"
+    ]
+   }
+  },
+  "address/18": {
+   "profile": "geox-url: {geosite: \"$WEB/s?\"}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s?a=b": [
+     "GeoSite.dat"
+    ],
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/a%20b": [
+     "GeoSite.dat"
+    ],
+    "/": [
+     "GeoSite.dat"
+    ],
+    "/s?": [
+     "GeoSite.dat"
+    ]
+   }
+  },
+  "address/19": {
+   "profile": "geox-url: {geosite: \"file:///etc/x\"}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s?a=b": [
+     "GeoSite.dat"
+    ],
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/a%20b": [
+     "GeoSite.dat"
+    ],
+    "/": [
+     "GeoSite.dat"
+    ],
+    "/s?": [
+     "GeoSite.dat"
+    ]
+   }
+  },
+  "address/20": {
+   "profile": "geox-url: {geosite: \"//server.example/x\"}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s?a=b": [
+     "GeoSite.dat"
+    ],
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/a%20b": [
+     "GeoSite.dat"
+    ],
+    "/": [
+     "GeoSite.dat"
+    ],
+    "/s?": [
+     "GeoSite.dat"
+    ]
+   }
+  },
+  "address/login": {
+   "profile": "geox-url: {geosite: \"$LOGIN/s\"}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "address/login-no-answer": {
+   "profile": "geox-url: {geosite: \"$LOGIN/s\"}\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {},
+   "web": {}
+  },
+  "agent/0": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nglobal-ua: \"\"\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "agent/1": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nglobal-ua: me\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "agent/2": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nglobal-ua: \"a\\tb\"\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "agent/3": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nglobal-ua: \"a\\nb\"\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "agent/4": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nglobal-ua: \"a\\x7fb\"\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "agent/5": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nglobal-ua: \"é\"\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "agent/6": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nglobal-ua: ~\nrules: [\"GEOSITE,ads,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "dns/policy": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ndns: {enable: true, nameserver: [192.0.2.1], nameserver-policy: {\"geosite:ads\": 192.0.2.2}}\nrules: [\"MATCH,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "dns/filter": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ndns: {enable: true, nameserver: [192.0.2.1], fallback: [192.0.2.2], fallback-filter: {geoip: true, geoip-code: us, geosite: [ads]}}\nrules: [\"MATCH,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "dns/fake": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\ndns: {enable: true, enhanced-mode: fake-ip, nameserver: [192.0.2.1], fake-ip-filter: [\"geosite:ads\"]}\nrules: [\"MATCH,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "sniffer/skip": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nsniffer: {enable: true, sniff: {HTTP: {}}, skip-domain: [\"geosite:ads\"], skip-src-address: [\"geoip:us\"]}\nrules: [\"MATCH,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "provider/inline": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrule-providers: {a: {type: inline, behavior: classical, payload: [\"GEOSITE,ads\"]}}\nrules: [\"MATCH,DIRECT\"]\n",
+   "home": {},
+   "web": {
+    "/s": [
+     "GeoSite.dat"
+    ],
+    "/i": [
+     "GeoIP.dat"
+    ],
+    "/m": [
+     "geoip.metadb"
+    ],
+    "/a": [
+     "ASN.mmdb"
+    ]
+   }
+  },
+  "provider/inline-broken": {
+   "profile": "geox-url: {geosite: $WEB/s, geoip: $WEB/i, mmdb: $WEB/m, asn: $WEB/a}\nrule-providers: {a: {type: inline, behavior: classical, payload: [\"GEOSITE,ads\"]}}\nrules: [\"MATCH,DIRECT\"]\n",
+   "home": {},
+   "web": {}
+  }
+ }
+}

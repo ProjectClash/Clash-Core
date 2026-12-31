@@ -17,6 +17,8 @@ pub struct Url {
     /// What stands behind `?`, as it is written.
     pub query: String,
     pub fragment: String,
+    /// Whether there is a `?` with nothing behind it.
+    asks_nothing: bool,
     /// Path and fragment as they are written.
     written: (String, String),
     /// Whether the path follows the scheme with one slash.
@@ -84,6 +86,7 @@ impl Url {
         url.scheme = scheme.to_ascii_lowercase();
         let (rest, query) = rest.split_once('?').unwrap_or((rest, ""));
         query.clone_into(&mut url.query);
+        url.asks_nothing = query.is_empty() && text.ends_with('?');
         if !rest.starts_with('/') {
             if !scheme.is_empty() {
                 rest.clone_into(&mut url.opaque);
@@ -156,6 +159,16 @@ impl Url {
     /// The password of the user, if there is a colon.
     pub fn password(&self) -> Option<&str> {
         self.user.as_ref()?.1.as_deref()
+    }
+
+    /// The URL as an error may show it.
+    pub fn without_password(&self) -> String {
+        let name = escape(self.user_name(), Part::User);
+        let shown = self.to_string();
+        match self.password() {
+            Some(_) => shown.replacen(&self.login(), &format!("{name}:***"), 1),
+            None => shown,
+        }
     }
 
     /// The user as a URL has it: name, colon and password, with what means something escaped.
@@ -247,7 +260,7 @@ impl std::fmt::Display for Url {
             f.write_str(&escape(&self.host, Part::Host))?;
             f.write_str(&path)?;
         }
-        if !self.query.is_empty() {
+        if !self.query.is_empty() || self.asks_nothing {
             write!(f, "?{}", self.query)?;
         }
         if !self.fragment.is_empty() {

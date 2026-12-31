@@ -16,7 +16,8 @@ use super::raw::{MaybeAddress, Ordered, Prefix, Profile, Tunnel};
 use super::share_links;
 use super::{Bytes, IpVersion, Map, ProxyKind, ProxyOptions, Value};
 use super::{Outbound, ProxyProvider, Surroundings};
-use crate::rules::text::quote;
+use crate::age::{self, Keys};
+use crate::rules::text::{quote, quote_bytes};
 
 /// What an error says behind the name of this core.
 fn said(why: &crate::Error) -> String {
@@ -688,5 +689,132 @@ fn expressions_do_what_they_do_in_the_reference() {
         "{} of {count}:\n{}",
         wrong.len(),
         shown.join("\n")
+    );
+}
+
+#[derive(Deserialize)]
+struct AgeCases {
+    files: BTreeMap<String, AgeFile>,
+}
+
+#[derive(Deserialize)]
+struct AgeFile {
+    keys: Vec<Vec<String>>,
+    text: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct AgeAnswers {
+    files: BTreeMap<String, AgeAnswer>,
+}
+
+#[derive(Debug, Default, Deserialize, PartialEq)]
+#[serde(default)]
+struct AgeAnswer {
+    key: String,
+    error: String,
+    text: String,
+}
+
+fn open_file(file: &AgeFile) -> AgeAnswer {
+    let mut keys = Keys::default();
+    for parts in &file.keys {
+        match Keys::read(&parts.concat()) {
+            Ok(more) => keys = keys.and(&more),
+            Err(why) => {
+                return AgeAnswer {
+                    key: why.0,
+                    ..AgeAnswer::default()
+                };
+            }
+        }
+    }
+    match age::decrypt(file.text.join("\n").as_bytes(), &keys) {
+        Err(why) => AgeAnswer {
+            error: why.0.replacen("decrypt config error: ", "", 1),
+            ..AgeAnswer::default()
+        },
+        Ok(text) => {
+            let end = text.len().saturating_sub(5);
+            let text = match text.len() {
+                0..=100 => String::from_utf8_lossy(&text).into_owned(),
+                length => {
+                    let (from, to) = (quote_bytes(&text[..5]), quote_bytes(&text[end..]));
+                    format!("{length} bytes from {from} to {to}")
+                }
+            };
+            AgeAnswer {
+                text,
+                ..AgeAnswer::default()
+            }
+        }
+    }
+}
+
+#[test]
+fn encrypted_files_open_as_in_the_reference() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../parity/age");
+    let (mut count, mut wrong) = (0, Vec::new());
+    for entry in std::fs::read_dir(root.join("cases")).expect("cases") {
+        let file = entry.expect("an entry").file_name();
+        let cases: AgeCases = read(&root.join("cases").join(&file));
+        let answers: AgeAnswers = read(&root.join("answers").join(&file));
+        assert!(cases.files.keys().eq(answers.files.keys()));
+        for (name, file) in &cases.files {
+            count += 1;
+            let (got, want) = (open_file(file), &answers.files[name]);
+            if got != *want {
+                wrong.push(format!("{name}\n  got  {got:?}\n  want {want:?}"));
+            }
+        }
+    }
+    assert!(count > 100, "only {count}");
+    let shown = wrong.iter().take(20).cloned().collect::<Vec<_>>();
+    assert!(
+        wrong.is_empty(),
+        "{} of {count}:\n{}",
+        wrong.len(),
+        shown.join("\n")
+    );
+}
+
+/// Opens with the key that the profile names, or with one of the core's own.
+#[test]
+fn profiles_and_providers_may_be_encrypted() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../parity/age/cases/files.json");
+    let cases: AgeCases = read(&root);
+    let file = &cases.files["opens/0-0"];
+    let (text, key) = (file.text.join("\n"), file.keys[0].concat());
+    let keys = Keys::read(&key).expect("a key");
+    let profile = Profile::read_encrypted(text.as_bytes(), &keys).expect("a profile");
+    assert_eq!(profile.mode.name(), "direct");
+    let refused = Profile::read(text.as_bytes()).expect_err("no key");
+    assert_eq!(
+        said(&refused),
+        "decrypt config error: no identities specified"
+    );
+
+    let read = |own: &str, keys: &Keys| {
+        let mut fields = Map::<Value>::default();
+        for (name, value) in [("type", "file"), ("path", "a.txt"), ("age-secret-key", own)] {
+            fields.set(name, value);
+        }
+        let surroundings = Surroundings {
+            keys: keys.clone(),
+            ..Surroundings::default()
+        };
+        let provider = ProxyProvider::read("test", &fields, &surroundings).expect("a provider");
+        said(
+            &provider
+                .read_file(text.as_bytes())
+                .expect_err("it holds no proxies"),
+        )
+    };
+    let opened = "file must have a `proxies` field";
+    assert_eq!(read(&key, &Keys::default()), opened);
+    assert_eq!(read("", &keys), opened);
+    assert_eq!(
+        read("", &Keys::default()),
+        "decrypt config error: no identities specified"
     );
 }

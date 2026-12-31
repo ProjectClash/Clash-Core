@@ -7,6 +7,7 @@ use std::sync::Arc;
 use super::fields::{self, Names};
 use super::{Map, Value};
 use crate::Error;
+use crate::age::Keys;
 use crate::error::error;
 use crate::geo::Geo;
 use crate::rules::{Behavior, Format, RuleSet};
@@ -20,6 +21,8 @@ pub struct Surroundings {
     pub safe_paths: Vec<PathBuf>,
     /// The geodata.
     pub geo: Geo,
+    /// Keys that open the files of proxy providers, besides those the profile names.
+    pub keys: Keys,
     /// The addresses of this machine, or `None` if they are not known. Without one of IPv6 that others can reach, the
     /// core hands out none itself.
     pub addresses: Option<Vec<IpAddr>>,
@@ -202,7 +205,7 @@ impl RuleProvider {
     pub(super) fn read(
         name: &str,
         map: &Map<Value>,
-        surroundings: &Surroundings,
+        (surroundings, geo): (&Surroundings, &Geo),
         warn: &mut dyn FnMut(String),
     ) -> Result<Self, Error> {
         let mut fields = RuleProviderFields::default();
@@ -219,7 +222,7 @@ impl RuleProvider {
             return error(format!("unsupported vehicle type: {}", fields.kind));
         };
         let payload = fields.payload.iter().map(String::as_str);
-        let rules = RuleSet::from_entries(payload, behavior, &surroundings.geo, warn);
+        let rules = RuleSet::from_entries(payload, behavior, geo, warn);
         Ok(Self {
             name: name.to_owned(),
             behavior,

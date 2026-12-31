@@ -1,0 +1,1706 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "files": {
+    "ASN.mmdb": "AAABAADeAAACAADeAAADAAC1AAAEAADeAAAFAADeAAAGAADeAAAHAADeAAAIAADeAAAJAADeAAAKAADeAAALAADeAAAMAADeAAANAADeAAAOAADeAAAPAADeAAAQAADeAAARAADeAAASAADeAAATAADeAAAUAADeAAAVAADeAAAWAADeAAAXAADeAAAYAADeAAAZAADeAAAaAADeAAAbAADeAAAcAADeAAAdAADeAAAeAADeAAAfAADeAAAgAADeAAAhAADeAAAiAADeAAAjAADeAAAkAADeAAAlAADeAAAmAADeAAAnAADeAAAoAADeAAApAADeAAAqAADeAAArAADeAAAsAADeAAAtAADeAAAuAADeAAAvAADeAAAwAADeAAAxAADeAAAyAADeAAAzAADeAAA0AADeAAA1AADeAAA2AADeAAA3AADeAAA4AADeAAA5AADeAAA6AADeAAA7AADeAAA8AADeAAA9AADeAAA+AADeAAA/AADeAABAAADeAABBAADeAABCAADeAABDAADeAABEAADeAABFAADeAABGAADeAABHAADeAABIAADeAABJAADeAABKAADeAABLAADeAABMAADeAABNAADeAABOAADeAABPAADeAABQAADeAABRAACmAABSAADeAABTAADeAABUAADeAABVAADeAABWAADeAABXAADeAABYAADeAABZAADeAABaAADeAABbAADeAABcAADeAABdAADeAABeAADeAABfAADeAABgAADeAABhAABoAABiAADeAABjAADeAABkAADeAADeAABlAABmAADeAADeAABnAADuAADeAADeAABpAABqAADeAABrAADeAABsAACSAABtAAB/AABuAADeAABvAADeAABwAADeAABxAADeAAByAADeAABzAADeAAB0AADeAAB1AADeAAB2AADeAAB3AADeAAB4AADeAAB5AADeAAB6AADeAAB7AADeAAB8AADeAAB9AADeAADeAAB+AAEZAADeAADeAACAAACBAADeAACCAADeAACDAADeAADeAACEAADeAACFAACGAADeAACHAADeAADeAACIAADeAACJAACKAADeAADeAACLAADeAACMAACNAADeAACOAADeAADeAACPAACQAADeAACRAADeAAFAAADeAACTAADeAADeAACUAADeAACVAACWAADeAACXAADeAACYAADeAACZAADeAACaAADeAACbAADeAACcAADeAACdAADeAACeAADeAADeAACfAADeAACgAADeAAChAACiAADeAACjAADeAACkAADeAADeAAClAADeAAFGAADeAACnAADeAACoAADeAACpAADeAACqAADeAACrAADeAACsAADeAACtAADeAACuAADeAACvAADeAACwAADeAACxAADeAACyAADeAACzAADeAAC0AADeAABgAAC2AADeAAC3AADeAAC4AADeAAC5AADeAAC6AADeAAC7AADeAAC8AADeAAC9AADeAAC+AADeAAC/AADeAADAAADeAADBAADdAADeAADCAADDAADeAADEAADeAADFAADeAADGAADeAADHAADSAADIAADeAADJAADeAADKAADeAADLAADeAADMAADeAADNAADeAADOAADeAADPAADeAADQAADeAADRAADeAABgAADeAADeAADTAADUAADeAADeAADVAADeAADWAADXAADeAADeAADYAADeAADZAADeAADaAADbAADeAADcAADeAAEZAADeAABgAADeAAAAAAAAAAAAAAAAAAAAAOFdAWF1dG9ub21vdXNfc3lzdGVtX29yZ2FuaXphdGlvbklObyBudW1iZXLiWGF1dG9ub21vdXNfc3lzdGVtX251bWJlcsL78CABR0V4YW1wbGXhICzC+/HhICxFNjQ0OTarze9NYXhNaW5kLmNvbelbYmluYXJ5X2Zvcm1hdF9tYWpvcl92ZXJzaW9uoQJbYmluYXJ5X2Zvcm1hdF9taW5vcl92ZXJzaW9uoEtidWlsZF9lcG9jaAECAU1kYXRhYmFzZV90eXBlRU90aGVyS2Rlc2NyaXB0aW9u4EppcF92ZXJzaW9uoQZJbGFuZ3VhZ2VzAARKbm9kZV9jb3VudMHeS3JlY29yZF9zaXploRg=",
+    "GeoIP.dat": "Cg4KAkNOEggKBMAAAgAQGAoOCgJVUxIICgTGM2QAEBg=",
+    "GeoSite.dat": "ChQKAkNOEg4IAhIKY24uZXhhbXBsZQodCgNBRFMSFggDEgthZHMuZXhhbXBsZRoFCgF4EAE=",
+    "geoip.metadb": "AAABAADDAAACAADDAAADAACZAAAEAADDAAAFAADDAAAGAADDAAAHAADDAAAIAADDAAAJAADDAAAKAADDAAALAADDAAAMAADDAAANAADDAAAOAADDAAAPAADDAAAQAADDAAARAADDAAASAADDAAATAADDAAAUAADDAAAVAADDAAAWAADDAAAXAADDAAAYAADDAAAZAADDAAAaAADDAAAbAADDAAAcAADDAAAdAADDAAAeAADDAAAfAADDAAAgAADDAAAhAADDAAAiAADDAAAjAADDAAAkAADDAAAlAADDAAAmAADDAAAnAADDAAAoAADDAAApAADDAAAqAADDAAArAADDAAAsAADDAAAtAADDAAAuAADDAAAvAADDAAAwAADDAAAxAADDAAAyAADDAAAzAADDAAA0AADDAAA1AADDAAA2AADDAAA3AADDAAA4AADDAAA5AADDAAA6AADDAAA7AADDAAA8AADDAAA9AADDAAA+AADDAAA/AADDAABAAADDAABBAADDAABCAADDAABDAADDAABEAADDAABFAADDAABGAADDAABHAADDAABIAADDAABJAADDAABKAADDAABLAADDAABMAADDAABNAADDAABOAADDAABPAADDAABQAADDAABRAACKAABSAADDAABTAADDAABUAADDAABVAADDAABWAADDAABXAADDAABYAADDAABZAADDAABaAADDAABbAADDAABcAADDAABdAADDAABeAADDAABfAADDAABgAADDAADDAABhAADDAABiAABjAADDAABkAADDAABlAADDAABmAAB4AABnAADDAABoAADDAABpAADDAABqAADDAABrAADDAABsAADDAABtAADDAABuAADDAABvAADDAABwAADDAABxAADDAAByAADDAABzAADDAAB0AADDAAB1AADDAAB2AADDAADDAAB3AADTAADDAADDAAB5AAB6AADDAAB7AADDAAB8AADDAADDAAB9AADDAAB+AAB/AADDAACAAADDAADDAACBAADDAACCAACDAADDAADDAACEAADDAACFAACGAADDAACHAADDAADDAACIAACJAADDAADpAADDAADDAACLAADDAACMAADDAACNAADDAACOAADDAACPAADDAACQAADDAACRAADDAACSAADDAACTAADDAACUAADDAACVAADDAACWAADDAACXAADDAACYAADDAABgAACaAADDAACbAADDAACcAADDAACdAADDAACeAADDAACfAADDAACgAADDAAChAADDAACiAADDAACjAADDAACkAADDAAClAADCAADDAACmAACnAADDAACoAADDAACpAADDAACqAADDAACrAAC2AACsAADDAACtAADDAACuAADDAACvAADDAACwAADDAACxAADDAACyAADDAACzAADDAAC0AADDAAC1AADDAABgAADDAADDAAC3AAC4AADDAADDAAC5AADDAAC6AAC7AADDAADDAAC8AADDAAC9AADDAAC+AAC/AADDAADAAADDAADBAADDAADTAADDAABgAADDAAAAAAAAAAAAAAAAAAAAAOFHY291bnRyeeFIaXNvX2NvZGVCQ07hIAHhIApCVVOrze9NYXhNaW5kLmNvbelbYmluYXJ5X2Zvcm1hdF9tYWpvcl92ZXJzaW9uoQJbYmluYXJ5X2Zvcm1hdF9taW5vcl92ZXJzaW9uoEtidWlsZF9lcG9jaAECAU1kYXRhYmFzZV90eXBlUEdlb0xpdGUyLUNvdW50cnlLZGVzY3JpcHRpb27gSmlwX3ZlcnNpb26hBklsYW5ndWFnZXMABEpub2RlX2NvdW50wcNLcmVjb3JkX3NpemWhGA=="
+  },
+  "profiles": {
+    "address/00": {
+      "asked": [
+        "GET /s?a=b as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "GeoSite.dat"
+      }
+    },
+    "address/01": {
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "GeoSite.dat"
+      }
+    },
+    "address/02": {
+      "asked": [
+        "GET /a%20b as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "GeoSite.dat"
+      }
+    },
+    "address/03": {
+      "asked": [
+        "GET /a%20b as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "GeoSite.dat"
+      }
+    },
+    "address/04": {
+      "asked": [
+        "GET / as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "GeoSite.dat"
+      }
+    },
+    "address/05": {
+      "asked": [
+        "GET / as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "GeoSite.dat"
+      }
+    },
+    "address/06": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: can't download GeoSite.dat: Get \"\": unsupported protocol scheme \"\""
+    },
+    "address/07": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: can't download GeoSite.dat: Get \"x\": unsupported protocol scheme \"\""
+    },
+    "address/08": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: can't download GeoSite.dat: Get \"/s\": unsupported protocol scheme \"\""
+    },
+    "address/09": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: can't download GeoSite.dat: Get \"ftp://server.example/s\": unsupported protocol scheme \"ftp\""
+    },
+    "address/10": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: can't download GeoSite.dat: Get \"http:///s\": http: no Host in request URL"
+    },
+    "address/11": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: can't download GeoSite.dat: Get \"http:\": http: no Host in request URL"
+    },
+    "address/12": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: can't download GeoSite.dat: Get \"http:x\": http: no Host in request URL"
+    },
+    "address/13": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: can't download GeoSite.dat: parse \":x\": missing protocol scheme"
+    },
+    "address/14": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: can't download GeoSite.dat: parse \"http://a b/\": invalid character \" \" in host name"
+    },
+    "address/15": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: can't download GeoSite.dat: parse \"http://[::1/\": missing ']' in host"
+    },
+    "address/16": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: can't download GeoSite.dat: Get \"http://127.0.0.1:0/\": dial tcp 127.0.0.1:0: connect: connection refused"
+    },
+    "address/17": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: can't download GeoSite.dat: parse \"$WEB/%zz\": invalid URL escape \"%zz\""
+    },
+    "address/18": {
+      "asked": [
+        "GET /s? as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "GeoSite.dat"
+      }
+    },
+    "address/19": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: can't download GeoSite.dat: Get \"file:///etc/x\": unsupported protocol scheme \"file\""
+    },
+    "address/20": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: can't download GeoSite.dat: Get \"//server.example/x\": unsupported protocol scheme \"\""
+    },
+    "address/login": {
+      "asked": [
+        "GET /s as clash.meta/1.10.0 by me with p@w"
+      ],
+      "home": {
+        "GeoSite.dat": "GeoSite.dat"
+      }
+    },
+    "address/login-no-answer": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: can't download GeoSite.dat: Get \"$HIDDEN/s\": EOF",
+      "asked": [
+        "GET /s as clash.meta/1.10.0 by me with p@w"
+      ]
+    },
+    "agent/0": {
+      "asked": [
+        "GET /s as "
+      ],
+      "home": {
+        "GeoSite.dat": "GeoSite.dat"
+      }
+    },
+    "agent/1": {
+      "asked": [
+        "GET /s as me"
+      ],
+      "home": {
+        "GeoSite.dat": "GeoSite.dat"
+      }
+    },
+    "agent/2": {
+      "asked": [
+        "GET /s as a\tb"
+      ],
+      "home": {
+        "GeoSite.dat": "GeoSite.dat"
+      }
+    },
+    "agent/3": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: can't download GeoSite.dat: Get \"$WEB/s\": net/http: invalid header field value for \"User-Agent\""
+    },
+    "agent/4": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: can't download GeoSite.dat: Get \"$WEB/s\": net/http: invalid header field value for \"User-Agent\""
+    },
+    "agent/5": {
+      "asked": [
+        "GET /s as é"
+      ],
+      "home": {
+        "GeoSite.dat": "GeoSite.dat"
+      }
+    },
+    "agent/6": {
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "GeoSite.dat"
+      }
+    },
+    "asn/broken": {
+      "asked": [
+        "GET /a as clash.meta/1.10.0"
+      ],
+      "home": {
+        "ASN.mmdb": "ASN.mmdb"
+      }
+    },
+    "asn/broken-both": {
+      "asked": [
+        "GET /a as clash.meta/1.10.0"
+      ],
+      "home": {
+        "ASN.mmdb": "text:broken"
+      }
+    },
+    "asn/broken-other-case": {
+      "asked": [
+        "GET /a as clash.meta/1.10.0"
+      ],
+      "home": {
+        "ASN.MMDB": "ASN.mmdb"
+      }
+    },
+    "asn/broken-web": {
+      "asked": [
+        "GET /a as clash.meta/1.10.0",
+        "GET /a as clash.meta/1.10.0"
+      ],
+      "home": {
+        "ASN.mmdb": "text:broken"
+      }
+    },
+    "asn/broken-web-once": {
+      "asked": [
+        "GET /a as clash.meta/1.10.0",
+        "GET /a as clash.meta/1.10.0"
+      ],
+      "home": {
+        "ASN.mmdb": "ASN.mmdb"
+      }
+    },
+    "asn/cut": {
+      "error": "rules[0] [IP-ASN,1,DIRECT] error: can't download ASN.mmdb: unexpected EOF",
+      "asked": [
+        "GET /a as clash.meta/1.10.0"
+      ],
+      "home": {
+        "ASN.mmdb": "809 bytes"
+      }
+    },
+    "asn/cut-broken": {
+      "error": "rules[0] [IP-ASN,1,DIRECT] error: can't download ASN: unexpected EOF",
+      "asked": [
+        "GET /a as clash.meta/1.10.0"
+      ],
+      "home": {
+        "ASN.mmdb": "809 bytes"
+      }
+    },
+    "asn/empty": {
+      "asked": [
+        "GET /a as clash.meta/1.10.0"
+      ],
+      "home": {
+        "ASN.mmdb": "ASN.mmdb"
+      }
+    },
+    "asn/lost": {
+      "asked": [
+        "GET /a as clash.meta/1.10.0",
+        "GET /a as clash.meta/1.10.0"
+      ],
+      "home": {
+        "ASN.mmdb": "ASN.mmdb"
+      }
+    },
+    "asn/lost-but-right": {
+      "asked": [
+        "GET /a as clash.meta/1.10.0"
+      ],
+      "home": {
+        "ASN.mmdb": "ASN.mmdb"
+      }
+    },
+    "asn/missing": {
+      "asked": [
+        "GET /a as clash.meta/1.10.0"
+      ],
+      "home": {
+        "ASN.mmdb": "ASN.mmdb"
+      }
+    },
+    "asn/no-answer": {
+      "error": "rules[0] [IP-ASN,1,DIRECT] error: can't download ASN.mmdb: Get \"$WEB/a\": EOF",
+      "asked": [
+        "GET /a as clash.meta/1.10.0"
+      ]
+    },
+    "asn/no-answer-broken": {
+      "error": "rules[0] [IP-ASN,1,DIRECT] error: can't download ASN: Get \"$WEB/a\": EOF",
+      "asked": [
+        "GET /a as clash.meta/1.10.0"
+      ]
+    },
+    "asn/other-file": {
+      "asked": [
+        "GET /a as clash.meta/1.10.0",
+        "GET /a as clash.meta/1.10.0"
+      ],
+      "home": {
+        "ASN.mmdb": "GeoSite.dat"
+      }
+    },
+    "asn/there": {
+      "home": {
+        "ASN.mmdb": "ASN.mmdb"
+      }
+    },
+    "asn/there-other-case": {
+      "home": {
+        "ASN.MMDB": "ASN.mmdb"
+      }
+    },
+    "asn/twice": {
+      "asked": [
+        "GET /a as clash.meta/1.10.0"
+      ],
+      "home": {
+        "ASN.mmdb": "ASN.mmdb"
+      }
+    },
+    "country/broken": {
+      "asked": [
+        "GET /m as clash.meta/1.10.0"
+      ],
+      "home": {
+        "geoip.metadb": "geoip.metadb"
+      }
+    },
+    "country/broken-both": {
+      "asked": [
+        "GET /m as clash.meta/1.10.0"
+      ],
+      "home": {
+        "geoip.metadb": "text:broken"
+      }
+    },
+    "country/broken-other-case": {
+      "asked": [
+        "GET /m as clash.meta/1.10.0"
+      ],
+      "home": {
+        "geoip.metadb": "geoip.metadb"
+      }
+    },
+    "country/broken-web": {
+      "asked": [
+        "GET /m as clash.meta/1.10.0",
+        "GET /m as clash.meta/1.10.0"
+      ],
+      "home": {
+        "geoip.metadb": "text:broken"
+      }
+    },
+    "country/broken-web-once": {
+      "asked": [
+        "GET /m as clash.meta/1.10.0",
+        "GET /m as clash.meta/1.10.0"
+      ],
+      "home": {
+        "geoip.metadb": "geoip.metadb"
+      }
+    },
+    "country/cut": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: can't download MMDB: unexpected EOF",
+      "asked": [
+        "GET /m as clash.meta/1.10.0"
+      ],
+      "home": {
+        "geoip.metadb": "701 bytes"
+      }
+    },
+    "country/cut-broken": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: can't download MMDB: unexpected EOF",
+      "asked": [
+        "GET /m as clash.meta/1.10.0"
+      ],
+      "home": {
+        "geoip.metadb": "701 bytes"
+      }
+    },
+    "country/db": {
+      "home": {
+        "geoip.db": "geoip.metadb"
+      }
+    },
+    "country/empty": {
+      "asked": [
+        "GET /m as clash.meta/1.10.0"
+      ],
+      "home": {
+        "geoip.metadb": "geoip.metadb"
+      }
+    },
+    "country/lan": {},
+    "country/list-there": {
+      "asked": [
+        "GET /m as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "GeoIP.dat",
+        "geoip.metadb": "geoip.metadb"
+      }
+    },
+    "country/lost": {
+      "asked": [
+        "GET /m as clash.meta/1.10.0",
+        "GET /m as clash.meta/1.10.0"
+      ],
+      "home": {
+        "geoip.metadb": "geoip.metadb"
+      }
+    },
+    "country/lost-but-right": {
+      "asked": [
+        "GET /m as clash.meta/1.10.0"
+      ],
+      "home": {
+        "geoip.metadb": "geoip.metadb"
+      }
+    },
+    "country/missing": {
+      "asked": [
+        "GET /m as clash.meta/1.10.0"
+      ],
+      "home": {
+        "geoip.metadb": "geoip.metadb"
+      }
+    },
+    "country/mmdb": {
+      "home": {
+        "Country.mmdb": "geoip.metadb"
+      }
+    },
+    "country/no-answer": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: can't download MMDB: Get \"$WEB/m\": EOF",
+      "asked": [
+        "GET /m as clash.meta/1.10.0"
+      ]
+    },
+    "country/no-answer-broken": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: can't download MMDB: Get \"$WEB/m\": EOF",
+      "asked": [
+        "GET /m as clash.meta/1.10.0"
+      ]
+    },
+    "country/other-file": {
+      "asked": [
+        "GET /m as clash.meta/1.10.0",
+        "GET /m as clash.meta/1.10.0"
+      ],
+      "home": {
+        "geoip.metadb": "GeoSite.dat"
+      }
+    },
+    "country/there": {
+      "home": {
+        "geoip.metadb": "geoip.metadb"
+      }
+    },
+    "country/there-other-case": {
+      "home": {
+        "GEOIP.METADB": "geoip.metadb"
+      }
+    },
+    "country/twice": {
+      "asked": [
+        "GET /m as clash.meta/1.10.0"
+      ],
+      "home": {
+        "geoip.metadb": "geoip.metadb"
+      }
+    },
+    "country/two": {
+      "asked": [
+        "GET /m as clash.meta/1.10.0"
+      ],
+      "home": {
+        "geoip.db": "geoip.metadb"
+      }
+    },
+    "country/two-broken": {
+      "asked": [
+        "GET /m as clash.meta/1.10.0"
+      ],
+      "home": {
+        "geoip.db": "geoip.metadb"
+      }
+    },
+    "country/unknown": {
+      "asked": [
+        "GET /m as clash.meta/1.10.0"
+      ],
+      "home": {
+        "geoip.metadb": "geoip.metadb"
+      }
+    },
+    "dns/fake": {
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "GeoSite.dat"
+      }
+    },
+    "dns/filter": {
+      "asked": [
+        "GET /m as clash.meta/1.10.0",
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "GeoSite.dat",
+        "geoip.metadb": "geoip.metadb"
+      }
+    },
+    "dns/policy": {
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "GeoSite.dat"
+      }
+    },
+    "list/broken": {
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "GeoIP.dat"
+      }
+    },
+    "list/broken-both": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: [GeoIP] failed to decode geodata file: GeoIP.dat, base error: proto: cannot parse invalid wire-format data",
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "text:broken"
+      }
+    },
+    "list/broken-other-case": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: [GeoIP] failed to decode geodata file: GEOIP.DAT, base error: failed to open file: $HOME/GEOIP.DAT, base error: open $HOME/GEOIP.DAT: no such file or directory",
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "GeoIP.dat"
+      }
+    },
+    "list/broken-web": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: [GeoIP] failed to decode geodata file: GeoIP.dat, base error: proto: cannot parse invalid wire-format data",
+      "asked": [
+        "GET /i as clash.meta/1.10.0",
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "text:broken"
+      }
+    },
+    "list/broken-web-once": {
+      "asked": [
+        "GET /i as clash.meta/1.10.0",
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "GeoIP.dat"
+      }
+    },
+    "list/country-there": {
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "GeoIP.dat",
+        "geoip.metadb": "geoip.metadb"
+      }
+    },
+    "list/cut": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: can't download GeoIP.dat: unexpected EOF",
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "16 bytes"
+      }
+    },
+    "list/cut-broken": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: can't download GeoIP.dat: unexpected EOF",
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "16 bytes"
+      }
+    },
+    "list/empty": {
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "GeoIP.dat"
+      }
+    },
+    "list/lan": {},
+    "list/lost": {
+      "asked": [
+        "GET /i as clash.meta/1.10.0",
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "GeoIP.dat"
+      }
+    },
+    "list/lost-but-right": {
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "GeoIP.dat"
+      }
+    },
+    "list/missing": {
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "GeoIP.dat"
+      }
+    },
+    "list/no-answer": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: can't download GeoIP.dat: Get \"$WEB/i\": EOF",
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ]
+    },
+    "list/no-answer-broken": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: can't download GeoIP.dat: Get \"$WEB/i\": EOF",
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ]
+    },
+    "list/other-file": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: [GeoIP] failed to decode geodata file: GeoIP.dat, base error: country code us not found in GeoIP.dat",
+      "asked": [
+        "GET /i as clash.meta/1.10.0",
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "GeoSite.dat"
+      }
+    },
+    "list/private-src": {
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "GeoIP.dat"
+      }
+    },
+    "list/there": {
+      "home": {
+        "GeoIP.dat": "GeoIP.dat"
+      }
+    },
+    "list/there-other-case": {
+      "home": {
+        "GEOIP.DAT": "GeoIP.dat"
+      }
+    },
+    "list/twice": {
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "GeoIP.dat"
+      }
+    },
+    "list/unknown": {
+      "error": "rules[0] [GEOIP,nope,DIRECT] error: [GeoIP] failed to decode geodata file: GeoIP.dat, base error: country code nope not found in GeoIP.dat",
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "GeoIP.dat"
+      }
+    },
+    "logic/and": {
+      "asked": [
+        "GET /s as clash.meta/1.10.0",
+        "GET /m as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "GeoSite.dat",
+        "geoip.metadb": "geoip.metadb"
+      }
+    },
+    "many/all": {
+      "asked": [
+        "GET /s as clash.meta/1.10.0",
+        "GET /m as clash.meta/1.10.0",
+        "GET /a as clash.meta/1.10.0"
+      ],
+      "home": {
+        "ASN.mmdb": "ASN.mmdb",
+        "GeoSite.dat": "GeoSite.dat",
+        "geoip.metadb": "geoip.metadb"
+      }
+    },
+    "many/all-lists": {
+      "asked": [
+        "GET /s as clash.meta/1.10.0",
+        "GET /i as clash.meta/1.10.0",
+        "GET /a as clash.meta/1.10.0"
+      ],
+      "home": {
+        "ASN.mmdb": "ASN.mmdb",
+        "GeoIP.dat": "GeoIP.dat",
+        "GeoSite.dat": "GeoSite.dat"
+      }
+    },
+    "many/first-wrong": {
+      "error": "rules[0] [NOPE] error: format invalid"
+    },
+    "many/later-fails": {
+      "error": "rules[1] [GEOIP,us,DIRECT] error: can't download MMDB: Get \"$WEB/m\": EOF",
+      "asked": [
+        "GET /s as clash.meta/1.10.0",
+        "GET /m as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "GeoSite.dat"
+      }
+    },
+    "none/domain": {
+      "home": {
+        "GeoSite.dat": "text:broken"
+      }
+    },
+    "none/no-rule": {},
+    "provider/inline": {
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "GeoSite.dat"
+      }
+    },
+    "provider/inline-broken": {
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ]
+    },
+    "short/list-00": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: [GeoIP] failed to decode geodata file: GeoIP.dat, base error: country code us not found in GeoIP.dat",
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "0 bytes"
+      }
+    },
+    "short/list-01": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: [GeoIP] failed to decode geodata file: GeoIP.dat, base error: country code us not found in GeoIP.dat",
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "1 bytes"
+      }
+    },
+    "short/list-02": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: [GeoIP] failed to decode geodata file: GeoIP.dat, base error: country code us not found in GeoIP.dat",
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "2 bytes"
+      }
+    },
+    "short/list-03": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: [GeoIP] failed to decode geodata file: GeoIP.dat, base error: country code us not found in GeoIP.dat",
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "3 bytes"
+      }
+    },
+    "short/list-04": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: [GeoIP] failed to decode geodata file: GeoIP.dat, base error: country code us not found in GeoIP.dat",
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "4 bytes"
+      }
+    },
+    "short/list-05": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: [GeoIP] failed to decode geodata file: GeoIP.dat, base error: proto: cannot parse invalid wire-format data",
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "5 bytes"
+      }
+    },
+    "short/list-06": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: [GeoIP] failed to decode geodata file: GeoIP.dat, base error: country code us not found in GeoIP.dat",
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "6 bytes"
+      }
+    },
+    "short/list-07": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: [GeoIP] failed to decode geodata file: GeoIP.dat, base error: country code us not found in GeoIP.dat",
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "7 bytes"
+      }
+    },
+    "short/list-08": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: [GeoIP] failed to decode geodata file: GeoIP.dat, base error: country code us not found in GeoIP.dat",
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "8 bytes"
+      }
+    },
+    "short/list-09": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: [GeoIP] failed to decode geodata file: GeoIP.dat, base error: country code us not found in GeoIP.dat",
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "9 bytes"
+      }
+    },
+    "short/list-10": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: [GeoIP] failed to decode geodata file: GeoIP.dat, base error: country code us not found in GeoIP.dat",
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "10 bytes"
+      }
+    },
+    "short/list-11": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: [GeoIP] failed to decode geodata file: GeoIP.dat, base error: country code us not found in GeoIP.dat",
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "11 bytes"
+      }
+    },
+    "short/list-12": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: [GeoIP] failed to decode geodata file: GeoIP.dat, base error: country code us not found in GeoIP.dat",
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "12 bytes"
+      }
+    },
+    "short/list-13": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: [GeoIP] failed to decode geodata file: GeoIP.dat, base error: country code us not found in GeoIP.dat",
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "13 bytes"
+      }
+    },
+    "short/list-14": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: [GeoIP] failed to decode geodata file: GeoIP.dat, base error: country code us not found in GeoIP.dat",
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "14 bytes"
+      }
+    },
+    "short/list-15": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: [GeoIP] failed to decode geodata file: GeoIP.dat, base error: country code us not found in GeoIP.dat",
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "15 bytes"
+      }
+    },
+    "short/list-16": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: [GeoIP] failed to decode geodata file: GeoIP.dat, base error: country code us not found in GeoIP.dat",
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "16 bytes"
+      }
+    },
+    "short/list-17": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: [GeoIP] failed to decode geodata file: GeoIP.dat, base error: country code us not found in GeoIP.dat",
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "17 bytes"
+      }
+    },
+    "short/list-18": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: [GeoIP] failed to decode geodata file: GeoIP.dat, base error: country code us not found in GeoIP.dat",
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "18 bytes"
+      }
+    },
+    "short/list-19": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: [GeoIP] failed to decode geodata file: GeoIP.dat, base error: country code us not found in GeoIP.dat",
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "19 bytes"
+      }
+    },
+    "short/list-20": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: [GeoIP] failed to decode geodata file: GeoIP.dat, base error: country code us not found in GeoIP.dat",
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "20 bytes"
+      }
+    },
+    "short/list-21": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: [GeoIP] failed to decode geodata file: GeoIP.dat, base error: proto: cannot parse invalid wire-format data",
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "21 bytes"
+      }
+    },
+    "short/list-22": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: [GeoIP] failed to decode geodata file: GeoIP.dat, base error: proto: cannot parse invalid wire-format data",
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "22 bytes"
+      }
+    },
+    "short/list-23": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: [GeoIP] failed to decode geodata file: GeoIP.dat, base error: proto: cannot parse invalid wire-format data",
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "23 bytes"
+      }
+    },
+    "short/list-24": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: [GeoIP] failed to decode geodata file: GeoIP.dat, base error: proto: cannot parse invalid wire-format data",
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "24 bytes"
+      }
+    },
+    "short/list-25": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: [GeoIP] failed to decode geodata file: GeoIP.dat, base error: proto: cannot parse invalid wire-format data",
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "25 bytes"
+      }
+    },
+    "short/list-26": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: [GeoIP] failed to decode geodata file: GeoIP.dat, base error: proto: cannot parse invalid wire-format data",
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "26 bytes"
+      }
+    },
+    "short/list-27": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: [GeoIP] failed to decode geodata file: GeoIP.dat, base error: proto: cannot parse invalid wire-format data",
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "27 bytes"
+      }
+    },
+    "short/list-28": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: [GeoIP] failed to decode geodata file: GeoIP.dat, base error: proto: cannot parse invalid wire-format data",
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "28 bytes"
+      }
+    },
+    "short/list-29": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: [GeoIP] failed to decode geodata file: GeoIP.dat, base error: proto: cannot parse invalid wire-format data",
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "29 bytes"
+      }
+    },
+    "short/list-30": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: [GeoIP] failed to decode geodata file: GeoIP.dat, base error: proto: cannot parse invalid wire-format data",
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "30 bytes"
+      }
+    },
+    "short/list-31": {
+      "error": "rules[0] [GEOIP,us,DIRECT] error: [GeoIP] failed to decode geodata file: GeoIP.dat, base error: proto: cannot parse invalid wire-format data",
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "31 bytes"
+      }
+    },
+    "short/list-32": {
+      "asked": [
+        "GET /i as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoIP.dat": "GeoIP.dat"
+      }
+    },
+    "short/site-00": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: list ads not found in GeoSite.dat",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "0 bytes"
+      }
+    },
+    "short/site-01": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: list ads not found in GeoSite.dat",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "1 bytes"
+      }
+    },
+    "short/site-02": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: list ads not found in GeoSite.dat",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "2 bytes"
+      }
+    },
+    "short/site-03": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: list ads not found in GeoSite.dat",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "3 bytes"
+      }
+    },
+    "short/site-04": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: list ads not found in GeoSite.dat",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "4 bytes"
+      }
+    },
+    "short/site-05": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: proto: cannot parse invalid wire-format data",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "5 bytes"
+      }
+    },
+    "short/site-06": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: list ads not found in GeoSite.dat",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "6 bytes"
+      }
+    },
+    "short/site-07": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: list ads not found in GeoSite.dat",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "7 bytes"
+      }
+    },
+    "short/site-08": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: list ads not found in GeoSite.dat",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "8 bytes"
+      }
+    },
+    "short/site-09": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: list ads not found in GeoSite.dat",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "9 bytes"
+      }
+    },
+    "short/site-10": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: list ads not found in GeoSite.dat",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "10 bytes"
+      }
+    },
+    "short/site-11": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: list ads not found in GeoSite.dat",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "11 bytes"
+      }
+    },
+    "short/site-12": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: list ads not found in GeoSite.dat",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "12 bytes"
+      }
+    },
+    "short/site-13": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: list ads not found in GeoSite.dat",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "13 bytes"
+      }
+    },
+    "short/site-14": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: list ads not found in GeoSite.dat",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "14 bytes"
+      }
+    },
+    "short/site-15": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: list ads not found in GeoSite.dat",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "15 bytes"
+      }
+    },
+    "short/site-16": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: list ads not found in GeoSite.dat",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "16 bytes"
+      }
+    },
+    "short/site-17": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: list ads not found in GeoSite.dat",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "17 bytes"
+      }
+    },
+    "short/site-18": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: list ads not found in GeoSite.dat",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "18 bytes"
+      }
+    },
+    "short/site-19": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: list ads not found in GeoSite.dat",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "19 bytes"
+      }
+    },
+    "short/site-20": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: list ads not found in GeoSite.dat",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "20 bytes"
+      }
+    },
+    "short/site-21": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: list ads not found in GeoSite.dat",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "21 bytes"
+      }
+    },
+    "short/site-22": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: list ads not found in GeoSite.dat",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "22 bytes"
+      }
+    },
+    "short/site-23": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: list ads not found in GeoSite.dat",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "23 bytes"
+      }
+    },
+    "short/site-24": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: list ads not found in GeoSite.dat",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "24 bytes"
+      }
+    },
+    "short/site-25": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: list ads not found in GeoSite.dat",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "25 bytes"
+      }
+    },
+    "short/site-26": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: list ads not found in GeoSite.dat",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "26 bytes"
+      }
+    },
+    "short/site-27": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: proto: cannot parse invalid wire-format data",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "27 bytes"
+      }
+    },
+    "short/site-28": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: proto: cannot parse invalid wire-format data",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "28 bytes"
+      }
+    },
+    "short/site-29": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: proto: cannot parse invalid wire-format data",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "29 bytes"
+      }
+    },
+    "short/site-30": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: proto: cannot parse invalid wire-format data",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "30 bytes"
+      }
+    },
+    "short/site-31": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: proto: cannot parse invalid wire-format data",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "31 bytes"
+      }
+    },
+    "short/site-32": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: proto: cannot parse invalid wire-format data",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "32 bytes"
+      }
+    },
+    "short/site-33": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: proto: cannot parse invalid wire-format data",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "33 bytes"
+      }
+    },
+    "short/site-34": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: proto: cannot parse invalid wire-format data",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "34 bytes"
+      }
+    },
+    "short/site-35": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: proto: cannot parse invalid wire-format data",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "35 bytes"
+      }
+    },
+    "short/site-36": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: proto: cannot parse invalid wire-format data",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "36 bytes"
+      }
+    },
+    "short/site-37": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: proto: cannot parse invalid wire-format data",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "37 bytes"
+      }
+    },
+    "short/site-38": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: proto: cannot parse invalid wire-format data",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "38 bytes"
+      }
+    },
+    "short/site-39": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: proto: cannot parse invalid wire-format data",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "39 bytes"
+      }
+    },
+    "short/site-40": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: proto: cannot parse invalid wire-format data",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "40 bytes"
+      }
+    },
+    "short/site-41": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: proto: cannot parse invalid wire-format data",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "41 bytes"
+      }
+    },
+    "short/site-42": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: proto: cannot parse invalid wire-format data",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "42 bytes"
+      }
+    },
+    "short/site-43": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: proto: cannot parse invalid wire-format data",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "43 bytes"
+      }
+    },
+    "short/site-44": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: proto: cannot parse invalid wire-format data",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "44 bytes"
+      }
+    },
+    "short/site-45": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: proto: cannot parse invalid wire-format data",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "45 bytes"
+      }
+    },
+    "short/site-46": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: proto: cannot parse invalid wire-format data",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "46 bytes"
+      }
+    },
+    "short/site-47": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: proto: cannot parse invalid wire-format data",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "47 bytes"
+      }
+    },
+    "short/site-48": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: proto: cannot parse invalid wire-format data",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "48 bytes"
+      }
+    },
+    "short/site-49": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: proto: cannot parse invalid wire-format data",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "49 bytes"
+      }
+    },
+    "short/site-50": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: proto: cannot parse invalid wire-format data",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "50 bytes"
+      }
+    },
+    "short/site-51": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: proto: cannot parse invalid wire-format data",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "51 bytes"
+      }
+    },
+    "short/site-52": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: proto: cannot parse invalid wire-format data",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "52 bytes"
+      }
+    },
+    "short/site-53": {
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "GeoSite.dat"
+      }
+    },
+    "site/attribute": {
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "GeoSite.dat"
+      }
+    },
+    "site/broken": {
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "GeoSite.dat"
+      }
+    },
+    "site/broken-both": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: proto: cannot parse invalid wire-format data",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "text:broken"
+      }
+    },
+    "site/broken-other-case": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GEOSITE.DAT, base error: failed to open file: $HOME/GEOSITE.DAT, base error: open $HOME/GEOSITE.DAT: no such file or directory",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "GeoSite.dat"
+      }
+    },
+    "site/broken-web": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: proto: cannot parse invalid wire-format data",
+      "asked": [
+        "GET /s as clash.meta/1.10.0",
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "text:broken"
+      }
+    },
+    "site/broken-web-once": {
+      "asked": [
+        "GET /s as clash.meta/1.10.0",
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "GeoSite.dat"
+      }
+    },
+    "site/cut": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: can't download GeoSite.dat: unexpected EOF",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "26 bytes"
+      }
+    },
+    "site/cut-broken": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: can't download GeoSite.dat: unexpected EOF",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "26 bytes"
+      }
+    },
+    "site/empty": {
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "GeoSite.dat"
+      }
+    },
+    "site/lost": {
+      "asked": [
+        "GET /s as clash.meta/1.10.0",
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "GeoSite.dat"
+      }
+    },
+    "site/lost-but-right": {
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "GeoSite.dat"
+      }
+    },
+    "site/missing": {
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "GeoSite.dat"
+      }
+    },
+    "site/no-answer": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: can't download GeoSite.dat: Get \"$WEB/s\": EOF",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ]
+    },
+    "site/no-answer-broken": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: can't download GeoSite.dat: Get \"$WEB/s\": EOF",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ]
+    },
+    "site/no-name": {
+      "error": "rules[0] [GEOSITE,!,DIRECT] error: load GeoSite data error, country code could not be empty",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "GeoSite.dat"
+      }
+    },
+    "site/not": {
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "GeoSite.dat"
+      }
+    },
+    "site/other-file": {
+      "error": "rules[0] [GEOSITE,ads,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: list ads not found in GeoSite.dat",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "GeoIP.dat"
+      }
+    },
+    "site/there": {
+      "home": {
+        "GeoSite.dat": "GeoSite.dat"
+      }
+    },
+    "site/there-other-case": {
+      "home": {
+        "GEOSITE.DAT": "GeoSite.dat"
+      }
+    },
+    "site/twice": {
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "GeoSite.dat"
+      }
+    },
+    "site/unknown": {
+      "error": "rules[0] [GEOSITE,nope,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: list nope not found in GeoSite.dat",
+      "asked": [
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "GeoSite.dat"
+      }
+    },
+    "site/unknown-there": {
+      "error": "rules[0] [GEOSITE,nope,DIRECT] error: load GeoSite data error, failed to decode geodata file: GeoSite.dat, base error: list nope not found in GeoSite.dat",
+      "home": {
+        "GeoSite.dat": "GeoSite.dat"
+      }
+    },
+    "sniffer/skip": {
+      "asked": [
+        "GET /m as clash.meta/1.10.0",
+        "GET /s as clash.meta/1.10.0"
+      ],
+      "home": {
+        "GeoSite.dat": "GeoSite.dat",
+        "geoip.metadb": "geoip.metadb"
+      }
+    },
+    "src/asn": {
+      "asked": [
+        "GET /a as clash.meta/1.10.0"
+      ],
+      "home": {
+        "ASN.mmdb": "ASN.mmdb"
+      }
+    }
+  }
+}
