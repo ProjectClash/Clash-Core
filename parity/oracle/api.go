@@ -26,6 +26,10 @@ var (
 func steady(key string, value any) any {
 	switch value := value.(type) {
 	case map[string]any:
+		// The usual one is there if the machine has an address of IPv6. The scripts are played as on one without.
+		if all, ok := value["inet6-address"].([]any); ok && len(all) == 1 && all[0] == "fdfe:dcba:9876::1/126" {
+			delete(value, "inet6-address")
+		}
 		for key, inner := range value {
 			value[key] = steady(key, inner)
 		}
