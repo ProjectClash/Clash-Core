@@ -131,6 +131,14 @@ fn connection(input: &Input) -> Connection {
     }
 }
 
+/// What an error says behind the name of this core.
+fn said(why: &clash_core::Error) -> String {
+    let text = why.to_string();
+    text.strip_prefix("Clash Core: ")
+        .expect("our name")
+        .to_owned()
+}
+
 fn bytes(base64: &str) -> Vec<u8> {
     let digits = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let (mut bytes, mut value, mut bits) = (Vec::new(), 0_u32, 0);
@@ -183,7 +191,7 @@ fn rule_set(file: &RuleSetFile, data: &str, geo: &Geo) -> (RuleSetAnswer, Option
             (answer, Some(set))
         }
         Err(why) => {
-            answer.error = why.to_string();
+            answer.error = said(&why);
             // Without a behavior or a format there is no provider, and the profile is refused.
             let behavior = Behavior::from_name(&file.behavior).ok();
             let set = behavior.filter(|_| Format::from_name(&file.format).is_ok());
@@ -230,7 +238,7 @@ fn answer(
         Err(why) => {
             return Answer {
                 rule: line.to_owned(),
-                error: why.to_string(),
+                error: said(&why),
                 ..Answer::default()
             };
         }
@@ -351,8 +359,7 @@ fn nesting_has_an_end() {
         "NOT,((".repeat(5_000),
         "))".repeat(5_000)
     );
-    let why = Rule::parse(&line, &Geo::default())
-        .expect_err("too deep")
-        .to_string();
+    let why = Rule::parse(&line, &Geo::default()).expect_err("too deep");
+    let why = said(&why);
     assert_eq!(why, "logic rules are nested too deep");
 }

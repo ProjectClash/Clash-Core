@@ -1,10 +1,16 @@
 //! Clash core, written in Rust.
 
 mod addresses;
+#[macro_use]
+pub mod config;
 mod domains;
+mod error;
 pub mod geo;
+mod net;
 pub mod rules;
 mod yaml;
+
+pub use error::Error;
 
 /// The version of this core, as published.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

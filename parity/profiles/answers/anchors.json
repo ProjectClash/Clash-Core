@@ -1,0 +1,135 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "profiles": {
+    "anchors/again": {
+      "fields": {
+        "port": 2
+      }
+    },
+    "anchors/laughs": {
+      "error": "yaml: document contains excessive aliasing"
+    },
+    "anchors/map": {
+      "fields": {
+        "proxy-providers": {
+          "a": {
+            "interval": 300,
+            "type": "http"
+          },
+          "b": {
+            "interval": 300,
+            "type": "http"
+          }
+        }
+      }
+    },
+    "anchors/scalar": {
+      "fields": {
+        "mixed-port": 7890,
+        "port": 7890,
+        "socks-port": 7890
+      }
+    },
+    "anchors/unknown": {
+      "error": "yaml: unknown anchor 'p' referenced"
+    },
+    "merge/alias-of-word": {
+      "error": "yaml: map merge requires map or sequence of maps as the value"
+    },
+    "merge/bad-value": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `maybe` into bool"
+    },
+    "merge/list": {
+      "fields": {
+        "proxies": [
+          {
+            "a": 1,
+            "b": 1,
+            "c": 2,
+            "name": "n"
+          },
+          {
+            "a": 1,
+            "b": 2,
+            "c": 3
+          },
+          {
+            "z": 1
+          }
+        ]
+      }
+    },
+    "merge/list-of-words": {
+      "error": "yaml: map merge requires map or sequence of maps as the value"
+    },
+    "merge/map": {
+      "fields": {
+        "proxy-providers": {
+          "a": {
+            "interval": 300,
+            "type": "http",
+            "url": "u"
+          },
+          "b": {
+            "interval": 5,
+            "type": "http",
+            "url": "v"
+          }
+        }
+      }
+    },
+    "merge/nested": {
+      "fields": {
+        "proxies": [
+          {
+            "a": 1,
+            "b": 2,
+            "name": "n"
+          }
+        ]
+      }
+    },
+    "merge/not-a-map": {
+      "error": "yaml: map merge requires map or sequence of maps as the value"
+    },
+    "merge/null": {
+      "error": "yaml: map merge requires map or sequence of maps as the value"
+    },
+    "merge/quoted": {
+      "fields": {
+        "proxies": [
+          {
+            "<<": {
+              "a": 1
+            }
+          }
+        ]
+      }
+    },
+    "merge/root": {
+      "fields": {
+        "port": 2,
+        "secret": "a"
+      }
+    },
+    "merge/struct": {
+      "fields": {
+        "dns": {
+          "enable": true,
+          "listen": "b"
+        }
+      }
+    },
+    "merge/struct-order": {
+      "fields": {
+        "dns": {
+          "enable": true,
+          "listen": "b"
+        }
+      }
+    },
+    "merge/twice": {
+      "error": "yaml: unmarshal errors:\n  line 2: mapping key \"<<\" already defined at line 2"
+    }
+  }
+}

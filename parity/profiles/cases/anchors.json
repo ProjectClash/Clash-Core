@@ -1,0 +1,22 @@
+{
+  "profiles": {
+    "anchors/scalar": "port: &p 7890\nsocks-port: *p\nmixed-port: *p\n",
+    "anchors/map": "x: &d {interval: 300, type: http}\nproxy-providers: {a: *d, b: *d}\n",
+    "anchors/unknown": "port: *p\n",
+    "anchors/again": "x: &a 1\ny: &a 2\nport: *a\n",
+    "merge/map": "x: &d {interval: 300, type: http}\nproxy-providers:\n  a: {<<: *d, url: u}\n  b: {url: v, interval: 5, <<: *d}\n",
+    "merge/list": "x: &d {a: 1, b: 1}\ny: &e {b: 2, c: 2}\nproxies:\n  - {<<: [*d, *e], name: n}\n  - {<<: [*e, *d], c: 3}\n  - {<<: {z: 1}}\n",
+    "merge/nested": "x: &d {a: 1, b: 1}\ny: &e {<<: *d, b: 2}\nproxies:\n  - {<<: *e, name: n}\n",
+    "merge/struct": "x: &d {enable: true, listen: a}\ndns: {<<: *d, listen: b}\n",
+    "merge/struct-order": "x: &d {enable: true, listen: a}\ndns: {listen: b, <<: *d}\n",
+    "merge/root": "x: &d {port: 1, secret: a}\n<<: *d\nport: 2\n",
+    "merge/not-a-map": "dns: {<<: 5}\n",
+    "merge/list-of-words": "dns: {<<: [a]}\n",
+    "merge/quoted": "proxies: [{'<<': {a: 1}}]\n",
+    "merge/twice": "x: &d {a: 1}\nproxies: [{<<: *d, <<: *d}]\n",
+    "merge/alias-of-word": "x: &d a\ndns: {<<: *d}\n",
+    "merge/null": "dns: {<<: ~, enable: true}\n",
+    "merge/bad-value": "x: &d {enable: maybe}\ndns: {<<: *d}\n",
+    "anchors/laughs": "a: &a [x,x,x,x,x,x,x,x,x]\nb: &b [*a,*a,*a,*a,*a,*a,*a,*a,*a]\nc: &c [*b,*b,*b,*b,*b,*b,*b,*b,*b]\nd: &d [*c,*c,*c,*c,*c,*c,*c,*c,*c]\ne: &e [*d,*d,*d,*d,*d,*d,*d,*d,*d]\nf: &f [*e,*e,*e,*e,*e,*e,*e,*e,*e]\ng: &g [*f,*f,*f,*f,*f,*f,*f,*f,*f]\nh: &h [*g,*g,*g,*g,*g,*g,*g,*g,*g]\nhosts: {x: *h}\n"
+  }
+}

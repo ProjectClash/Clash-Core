@@ -1,0 +1,1319 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "profiles": {
+    "bool/binary": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!int `0b11` into bool"
+    },
+    "bool/block": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `a\nb\n` into bool"
+    },
+    "bool/date": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!timestamp `2020-01-01` into bool"
+    },
+    "bool/empty": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `` into bool"
+    },
+    "bool/exactly-ten": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `abcdefghij` into bool"
+    },
+    "bool/exponent": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!float `1e3` into bool"
+    },
+    "bool/float": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!float `1.9` into bool"
+    },
+    "bool/hex": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!int `0x1F` into bool"
+    },
+    "bool/huge": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!int `1844674...` into bool"
+    },
+    "bool/huger": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!float `1e30` into bool"
+    },
+    "bool/inf": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!float `.inf` into bool"
+    },
+    "bool/large": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!int `9999999...` into bool"
+    },
+    "bool/list": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!seq into bool"
+    },
+    "bool/long": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `abcdefg...` into bool"
+    },
+    "bool/map": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!map into bool"
+    },
+    "bool/merge-word": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!merge `<<` into bool"
+    },
+    "bool/mixed-list": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!seq into bool"
+    },
+    "bool/nan": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!float `.nan` into bool"
+    },
+    "bool/negative": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!int `-1` into bool"
+    },
+    "bool/nothing": {},
+    "bool/null": {},
+    "bool/octal": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!int `0o17` into bool"
+    },
+    "bool/off": {},
+    "bool/old-octal": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!int `017` into bool"
+    },
+    "bool/plain": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!int `12` into bool"
+    },
+    "bool/plus": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!int `+7` into bool"
+    },
+    "bool/quoted": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `12` into bool"
+    },
+    "bool/tag-binary": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!binary `aGk=` into bool"
+    },
+    "bool/tag-binary-bad": {
+      "error": "yaml: !!binary value contains invalid base64 data"
+    },
+    "bool/tag-bool": {
+      "fields": {
+        "allow-lan": true
+      }
+    },
+    "bool/tag-float": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!float `3` into bool"
+    },
+    "bool/tag-int": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!int `12` into bool"
+    },
+    "bool/tag-int-word": {
+      "error": "yaml: cannot decode !!str `x` as a !!int"
+    },
+    "bool/tag-null": {
+      "error": "yaml: cannot decode !!str `x` as a !!null"
+    },
+    "bool/tag-own": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !x `5` into bool"
+    },
+    "bool/tag-seq": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!seq into bool"
+    },
+    "bool/tag-str": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `12` into bool"
+    },
+    "bool/tilde": {},
+    "bool/tru": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `tru` into bool"
+    },
+    "bool/true": {
+      "fields": {
+        "allow-lan": true
+      }
+    },
+    "bool/underscore": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!int `1_000` into bool"
+    },
+    "bool/whole-float": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!float `3.0` into bool"
+    },
+    "bool/word": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `abc` into bool"
+    },
+    "bool/y": {
+      "fields": {
+        "allow-lan": true
+      }
+    },
+    "bool/yes": {
+      "fields": {
+        "allow-lan": true
+      }
+    },
+    "i64/binary": {
+      "fields": {
+        "tun": {
+          "udp-timeout": 3
+        }
+      }
+    },
+    "i64/block": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `a\nb\n` into int64"
+    },
+    "i64/date": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!timestamp `2020-01-01` into int64"
+    },
+    "i64/empty": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `` into int64"
+    },
+    "i64/exactly-ten": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `abcdefghij` into int64"
+    },
+    "i64/exponent": {
+      "fields": {
+        "tun": {
+          "udp-timeout": 1000
+        }
+      }
+    },
+    "i64/float": {
+      "fields": {
+        "tun": {
+          "udp-timeout": 1
+        }
+      }
+    },
+    "i64/hex": {
+      "fields": {
+        "tun": {
+          "udp-timeout": 31
+        }
+      }
+    },
+    "i64/huge": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!int `1844674...` into int64"
+    },
+    "i64/huger": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!float `1e30` into int64"
+    },
+    "i64/inf": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!float `.inf` into int64"
+    },
+    "i64/large": {
+      "fields": {
+        "tun": {
+          "udp-timeout": 99999999999
+        }
+      }
+    },
+    "i64/list": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!seq into int64"
+    },
+    "i64/long": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `abcdefg...` into int64"
+    },
+    "i64/map": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!map into int64"
+    },
+    "i64/merge-word": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!merge `<<` into int64"
+    },
+    "i64/mixed-list": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!seq into int64"
+    },
+    "i64/nan": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!float `.nan` into int64"
+    },
+    "i64/negative": {
+      "fields": {
+        "tun": {
+          "udp-timeout": -1
+        }
+      }
+    },
+    "i64/nothing": {},
+    "i64/null": {},
+    "i64/octal": {
+      "fields": {
+        "tun": {
+          "udp-timeout": 15
+        }
+      }
+    },
+    "i64/off": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `Off` into int64"
+    },
+    "i64/old-octal": {
+      "fields": {
+        "tun": {
+          "udp-timeout": 15
+        }
+      }
+    },
+    "i64/plain": {
+      "fields": {
+        "tun": {
+          "udp-timeout": 12
+        }
+      }
+    },
+    "i64/plus": {
+      "fields": {
+        "tun": {
+          "udp-timeout": 7
+        }
+      }
+    },
+    "i64/quoted": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `12` into int64"
+    },
+    "i64/tag-binary": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!binary `aGk=` into int64"
+    },
+    "i64/tag-binary-bad": {
+      "error": "yaml: !!binary value contains invalid base64 data"
+    },
+    "i64/tag-bool": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!bool `true` into int64"
+    },
+    "i64/tag-float": {
+      "fields": {
+        "tun": {
+          "udp-timeout": 3
+        }
+      }
+    },
+    "i64/tag-int": {
+      "fields": {
+        "tun": {
+          "udp-timeout": 12
+        }
+      }
+    },
+    "i64/tag-int-word": {
+      "error": "yaml: cannot decode !!str `x` as a !!int"
+    },
+    "i64/tag-null": {
+      "error": "yaml: cannot decode !!str `x` as a !!null"
+    },
+    "i64/tag-own": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !x `5` into int64"
+    },
+    "i64/tag-seq": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!seq into int64"
+    },
+    "i64/tag-str": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `12` into int64"
+    },
+    "i64/tilde": {},
+    "i64/tru": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `tru` into int64"
+    },
+    "i64/true": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!bool `true` into int64"
+    },
+    "i64/underscore": {
+      "fields": {
+        "tun": {
+          "udp-timeout": 1000
+        }
+      }
+    },
+    "i64/whole-float": {
+      "fields": {
+        "tun": {
+          "udp-timeout": 3
+        }
+      }
+    },
+    "i64/word": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `abc` into int64"
+    },
+    "i64/y": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `y` into int64"
+    },
+    "i64/yes": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `yes` into int64"
+    },
+    "int/binary": {
+      "fields": {
+        "port": 3
+      }
+    },
+    "int/block": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `a\nb\n` into int"
+    },
+    "int/date": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!timestamp `2020-01-01` into int"
+    },
+    "int/empty": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `` into int"
+    },
+    "int/exactly-ten": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `abcdefghij` into int"
+    },
+    "int/exponent": {
+      "fields": {
+        "port": 1000
+      }
+    },
+    "int/float": {
+      "fields": {
+        "port": 1
+      }
+    },
+    "int/hex": {
+      "fields": {
+        "port": 31
+      }
+    },
+    "int/huge": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!int `1844674...` into int"
+    },
+    "int/huger": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!float `1e30` into int"
+    },
+    "int/inf": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!float `.inf` into int"
+    },
+    "int/large": {
+      "fields": {
+        "port": 99999999999
+      }
+    },
+    "int/list": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!seq into int"
+    },
+    "int/long": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `abcdefg...` into int"
+    },
+    "int/map": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!map into int"
+    },
+    "int/merge-word": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!merge `<<` into int"
+    },
+    "int/mixed-list": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!seq into int"
+    },
+    "int/nan": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!float `.nan` into int"
+    },
+    "int/negative": {
+      "fields": {
+        "port": -1
+      }
+    },
+    "int/nothing": {},
+    "int/null": {},
+    "int/octal": {
+      "fields": {
+        "port": 15
+      }
+    },
+    "int/off": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `Off` into int"
+    },
+    "int/old-octal": {
+      "fields": {
+        "port": 15
+      }
+    },
+    "int/plain": {
+      "fields": {
+        "port": 12
+      }
+    },
+    "int/plus": {
+      "fields": {
+        "port": 7
+      }
+    },
+    "int/quoted": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `12` into int"
+    },
+    "int/tag-binary": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!binary `aGk=` into int"
+    },
+    "int/tag-binary-bad": {
+      "error": "yaml: !!binary value contains invalid base64 data"
+    },
+    "int/tag-bool": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!bool `true` into int"
+    },
+    "int/tag-float": {
+      "fields": {
+        "port": 3
+      }
+    },
+    "int/tag-int": {
+      "fields": {
+        "port": 12
+      }
+    },
+    "int/tag-int-word": {
+      "error": "yaml: cannot decode !!str `x` as a !!int"
+    },
+    "int/tag-null": {
+      "error": "yaml: cannot decode !!str `x` as a !!null"
+    },
+    "int/tag-own": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !x `5` into int"
+    },
+    "int/tag-seq": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!seq into int"
+    },
+    "int/tag-str": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `12` into int"
+    },
+    "int/tilde": {},
+    "int/tru": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `tru` into int"
+    },
+    "int/true": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!bool `true` into int"
+    },
+    "int/underscore": {
+      "fields": {
+        "port": 1000
+      }
+    },
+    "int/whole-float": {
+      "fields": {
+        "port": 3
+      }
+    },
+    "int/word": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `abc` into int"
+    },
+    "int/y": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `y` into int"
+    },
+    "int/yes": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `yes` into int"
+    },
+    "string/binary": {
+      "fields": {
+        "secret": "0b11"
+      }
+    },
+    "string/block": {
+      "fields": {
+        "secret": "a\nb\n"
+      }
+    },
+    "string/date": {
+      "fields": {
+        "secret": "2020-01-01"
+      }
+    },
+    "string/empty": {},
+    "string/exactly-ten": {
+      "fields": {
+        "secret": "abcdefghij"
+      }
+    },
+    "string/exponent": {
+      "fields": {
+        "secret": "1e3"
+      }
+    },
+    "string/float": {
+      "fields": {
+        "secret": "1.9"
+      }
+    },
+    "string/hex": {
+      "fields": {
+        "secret": "0x1F"
+      }
+    },
+    "string/huge": {
+      "fields": {
+        "secret": "18446744073709551615"
+      }
+    },
+    "string/huger": {
+      "fields": {
+        "secret": "1e30"
+      }
+    },
+    "string/inf": {
+      "fields": {
+        "secret": ".inf"
+      }
+    },
+    "string/large": {
+      "fields": {
+        "secret": "99999999999"
+      }
+    },
+    "string/list": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!seq into string"
+    },
+    "string/long": {
+      "fields": {
+        "secret": "abcdefghijklmnop"
+      }
+    },
+    "string/map": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!map into string"
+    },
+    "string/merge-word": {
+      "fields": {
+        "secret": "<<"
+      }
+    },
+    "string/mixed-list": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!seq into string"
+    },
+    "string/nan": {
+      "fields": {
+        "secret": ".nan"
+      }
+    },
+    "string/negative": {
+      "fields": {
+        "secret": "-1"
+      }
+    },
+    "string/nothing": {},
+    "string/null": {},
+    "string/octal": {
+      "fields": {
+        "secret": "0o17"
+      }
+    },
+    "string/off": {
+      "fields": {
+        "secret": "Off"
+      }
+    },
+    "string/old-octal": {
+      "fields": {
+        "secret": "017"
+      }
+    },
+    "string/plain": {
+      "fields": {
+        "secret": "12"
+      }
+    },
+    "string/plus": {
+      "fields": {
+        "secret": "+7"
+      }
+    },
+    "string/quoted": {
+      "fields": {
+        "secret": "12"
+      }
+    },
+    "string/tag-binary": {
+      "fields": {
+        "secret": "hi"
+      }
+    },
+    "string/tag-binary-bad": {
+      "error": "yaml: !!binary value contains invalid base64 data"
+    },
+    "string/tag-bool": {
+      "fields": {
+        "secret": "true"
+      }
+    },
+    "string/tag-float": {
+      "fields": {
+        "secret": "3"
+      }
+    },
+    "string/tag-int": {
+      "fields": {
+        "secret": "12"
+      }
+    },
+    "string/tag-int-word": {
+      "error": "yaml: cannot decode !!str `x` as a !!int"
+    },
+    "string/tag-null": {
+      "error": "yaml: cannot decode !!str `x` as a !!null"
+    },
+    "string/tag-own": {
+      "fields": {
+        "secret": "5"
+      }
+    },
+    "string/tag-seq": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!seq into string"
+    },
+    "string/tag-str": {
+      "fields": {
+        "secret": "12"
+      }
+    },
+    "string/tilde": {},
+    "string/tru": {
+      "fields": {
+        "secret": "tru"
+      }
+    },
+    "string/true": {
+      "fields": {
+        "secret": "true"
+      }
+    },
+    "string/underscore": {
+      "fields": {
+        "secret": "1_000"
+      }
+    },
+    "string/whole-float": {
+      "fields": {
+        "secret": "3.0"
+      }
+    },
+    "string/word": {
+      "fields": {
+        "secret": "abc"
+      }
+    },
+    "string/y": {
+      "fields": {
+        "secret": "y"
+      }
+    },
+    "string/yes": {
+      "fields": {
+        "secret": "yes"
+      }
+    },
+    "strings/binary": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!int `0b11` into []string"
+    },
+    "strings/block": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `a\nb\n` into []string"
+    },
+    "strings/date": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!timestamp `2020-01-01` into []string"
+    },
+    "strings/empty": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `` into []string"
+    },
+    "strings/exactly-ten": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `abcdefghij` into []string"
+    },
+    "strings/exponent": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!float `1e3` into []string"
+    },
+    "strings/float": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!float `1.9` into []string"
+    },
+    "strings/hex": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!int `0x1F` into []string"
+    },
+    "strings/huge": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!int `1844674...` into []string"
+    },
+    "strings/huger": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!float `1e30` into []string"
+    },
+    "strings/inf": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!float `.inf` into []string"
+    },
+    "strings/large": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!int `9999999...` into []string"
+    },
+    "strings/list": {
+      "fields": {
+        "authentication": [
+          "1",
+          "2"
+        ]
+      }
+    },
+    "strings/long": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `abcdefg...` into []string"
+    },
+    "strings/map": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!map into []string"
+    },
+    "strings/merge-word": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!merge `<<` into []string"
+    },
+    "strings/mixed-list": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!seq into string"
+    },
+    "strings/nan": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!float `.nan` into []string"
+    },
+    "strings/negative": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!int `-1` into []string"
+    },
+    "strings/nothing": {},
+    "strings/null": {},
+    "strings/octal": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!int `0o17` into []string"
+    },
+    "strings/off": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `Off` into []string"
+    },
+    "strings/old-octal": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!int `017` into []string"
+    },
+    "strings/plain": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!int `12` into []string"
+    },
+    "strings/plus": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!int `+7` into []string"
+    },
+    "strings/quoted": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `12` into []string"
+    },
+    "strings/tag-binary": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!binary `aGk=` into []string"
+    },
+    "strings/tag-binary-bad": {
+      "error": "yaml: !!binary value contains invalid base64 data"
+    },
+    "strings/tag-bool": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!bool `true` into []string"
+    },
+    "strings/tag-float": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!float `3` into []string"
+    },
+    "strings/tag-int": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!int `12` into []string"
+    },
+    "strings/tag-int-word": {
+      "error": "yaml: cannot decode !!str `x` as a !!int"
+    },
+    "strings/tag-null": {
+      "error": "yaml: cannot decode !!str `x` as a !!null"
+    },
+    "strings/tag-own": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !x `5` into []string"
+    },
+    "strings/tag-seq": {
+      "fields": {
+        "authentication": [
+          "1"
+        ]
+      }
+    },
+    "strings/tag-str": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `12` into []string"
+    },
+    "strings/tilde": {},
+    "strings/tru": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `tru` into []string"
+    },
+    "strings/true": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!bool `true` into []string"
+    },
+    "strings/underscore": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!int `1_000` into []string"
+    },
+    "strings/whole-float": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!float `3.0` into []string"
+    },
+    "strings/word": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `abc` into []string"
+    },
+    "strings/y": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `y` into []string"
+    },
+    "strings/yes": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `yes` into []string"
+    },
+    "u16s/binary": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!int `0b11` into []uint16"
+    },
+    "u16s/block": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `a\nb\n` into []uint16"
+    },
+    "u16s/date": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!timestamp `2020-01-01` into []uint16"
+    },
+    "u16s/empty": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `` into []uint16"
+    },
+    "u16s/exactly-ten": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `abcdefghij` into []uint16"
+    },
+    "u16s/exponent": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!float `1e3` into []uint16"
+    },
+    "u16s/float": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!float `1.9` into []uint16"
+    },
+    "u16s/hex": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!int `0x1F` into []uint16"
+    },
+    "u16s/huge": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!int `1844674...` into []uint16"
+    },
+    "u16s/huger": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!float `1e30` into []uint16"
+    },
+    "u16s/inf": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!float `.inf` into []uint16"
+    },
+    "u16s/large": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!int `9999999...` into []uint16"
+    },
+    "u16s/list": {
+      "fields": {
+        "tun": {
+          "exclude-src-port": [
+            1,
+            2
+          ]
+        }
+      }
+    },
+    "u16s/long": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `abcdefg...` into []uint16"
+    },
+    "u16s/map": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!map into []uint16"
+    },
+    "u16s/merge-word": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!merge `<<` into []uint16"
+    },
+    "u16s/mixed-list": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `a` into uint16\n  line 2: cannot unmarshal !!seq into uint16\n  line 2: cannot unmarshal !!str `c` into uint16"
+    },
+    "u16s/nan": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!float `.nan` into []uint16"
+    },
+    "u16s/negative": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!int `-1` into []uint16"
+    },
+    "u16s/nothing": {},
+    "u16s/null": {},
+    "u16s/octal": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!int `0o17` into []uint16"
+    },
+    "u16s/off": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `Off` into []uint16"
+    },
+    "u16s/old-octal": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!int `017` into []uint16"
+    },
+    "u16s/plain": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!int `12` into []uint16"
+    },
+    "u16s/plus": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!int `+7` into []uint16"
+    },
+    "u16s/quoted": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `12` into []uint16"
+    },
+    "u16s/tag-binary": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!binary `aGk=` into []uint16"
+    },
+    "u16s/tag-binary-bad": {
+      "error": "yaml: !!binary value contains invalid base64 data"
+    },
+    "u16s/tag-bool": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!bool `true` into []uint16"
+    },
+    "u16s/tag-float": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!float `3` into []uint16"
+    },
+    "u16s/tag-int": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!int `12` into []uint16"
+    },
+    "u16s/tag-int-word": {
+      "error": "yaml: cannot decode !!str `x` as a !!int"
+    },
+    "u16s/tag-null": {
+      "error": "yaml: cannot decode !!str `x` as a !!null"
+    },
+    "u16s/tag-own": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !x `5` into []uint16"
+    },
+    "u16s/tag-seq": {
+      "fields": {
+        "tun": {
+          "exclude-src-port": [
+            1
+          ]
+        }
+      }
+    },
+    "u16s/tag-str": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `12` into []uint16"
+    },
+    "u16s/tilde": {},
+    "u16s/tru": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `tru` into []uint16"
+    },
+    "u16s/true": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!bool `true` into []uint16"
+    },
+    "u16s/underscore": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!int `1_000` into []uint16"
+    },
+    "u16s/whole-float": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!float `3.0` into []uint16"
+    },
+    "u16s/word": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `abc` into []uint16"
+    },
+    "u16s/y": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `y` into []uint16"
+    },
+    "u16s/yes": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `yes` into []uint16"
+    },
+    "u32/binary": {
+      "fields": {
+        "tun": {
+          "mtu": 3
+        }
+      }
+    },
+    "u32/block": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `a\nb\n` into uint32"
+    },
+    "u32/date": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!timestamp `2020-01-01` into uint32"
+    },
+    "u32/empty": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `` into uint32"
+    },
+    "u32/exactly-ten": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `abcdefghij` into uint32"
+    },
+    "u32/exponent": {
+      "fields": {
+        "tun": {
+          "mtu": 1000
+        }
+      }
+    },
+    "u32/float": {
+      "fields": {
+        "tun": {
+          "mtu": 1
+        }
+      }
+    },
+    "u32/hex": {
+      "fields": {
+        "tun": {
+          "mtu": 31
+        }
+      }
+    },
+    "u32/huge": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!int `1844674...` into uint32"
+    },
+    "u32/huger": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!float `1e30` into uint32"
+    },
+    "u32/inf": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!float `.inf` into uint32"
+    },
+    "u32/large": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!int `9999999...` into uint32"
+    },
+    "u32/list": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!seq into uint32"
+    },
+    "u32/long": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `abcdefg...` into uint32"
+    },
+    "u32/map": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!map into uint32"
+    },
+    "u32/merge-word": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!merge `<<` into uint32"
+    },
+    "u32/mixed-list": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!seq into uint32"
+    },
+    "u32/nan": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!float `.nan` into uint32"
+    },
+    "u32/negative": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!int `-1` into uint32"
+    },
+    "u32/nothing": {},
+    "u32/null": {},
+    "u32/octal": {
+      "fields": {
+        "tun": {
+          "mtu": 15
+        }
+      }
+    },
+    "u32/off": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `Off` into uint32"
+    },
+    "u32/old-octal": {
+      "fields": {
+        "tun": {
+          "mtu": 15
+        }
+      }
+    },
+    "u32/plain": {
+      "fields": {
+        "tun": {
+          "mtu": 12
+        }
+      }
+    },
+    "u32/plus": {
+      "fields": {
+        "tun": {
+          "mtu": 7
+        }
+      }
+    },
+    "u32/quoted": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `12` into uint32"
+    },
+    "u32/tag-binary": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!binary `aGk=` into uint32"
+    },
+    "u32/tag-binary-bad": {
+      "error": "yaml: !!binary value contains invalid base64 data"
+    },
+    "u32/tag-bool": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!bool `true` into uint32"
+    },
+    "u32/tag-float": {
+      "fields": {
+        "tun": {
+          "mtu": 3
+        }
+      }
+    },
+    "u32/tag-int": {
+      "fields": {
+        "tun": {
+          "mtu": 12
+        }
+      }
+    },
+    "u32/tag-int-word": {
+      "error": "yaml: cannot decode !!str `x` as a !!int"
+    },
+    "u32/tag-null": {
+      "error": "yaml: cannot decode !!str `x` as a !!null"
+    },
+    "u32/tag-own": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !x `5` into uint32"
+    },
+    "u32/tag-seq": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!seq into uint32"
+    },
+    "u32/tag-str": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `12` into uint32"
+    },
+    "u32/tilde": {},
+    "u32/tru": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `tru` into uint32"
+    },
+    "u32/true": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!bool `true` into uint32"
+    },
+    "u32/underscore": {
+      "fields": {
+        "tun": {
+          "mtu": 1000
+        }
+      }
+    },
+    "u32/whole-float": {
+      "fields": {
+        "tun": {
+          "mtu": 3
+        }
+      }
+    },
+    "u32/word": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `abc` into uint32"
+    },
+    "u32/y": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `y` into uint32"
+    },
+    "u32/yes": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `yes` into uint32"
+    },
+    "uint/binary": {
+      "fields": {
+        "dns": {
+          "ipv6-timeout": 3
+        }
+      }
+    },
+    "uint/block": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `a\nb\n` into uint"
+    },
+    "uint/date": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!timestamp `2020-01-01` into uint"
+    },
+    "uint/empty": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `` into uint"
+    },
+    "uint/exactly-ten": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `abcdefghij` into uint"
+    },
+    "uint/exponent": {
+      "fields": {
+        "dns": {
+          "ipv6-timeout": 1000
+        }
+      }
+    },
+    "uint/float": {
+      "fields": {
+        "dns": {
+          "ipv6-timeout": 1
+        }
+      }
+    },
+    "uint/hex": {
+      "fields": {
+        "dns": {
+          "ipv6-timeout": 31
+        }
+      }
+    },
+    "uint/huge": {
+      "fields": {
+        "dns": {
+          "ipv6-timeout": 18446744073709551615
+        }
+      }
+    },
+    "uint/huger": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!float `1e30` into uint"
+    },
+    "uint/inf": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!float `.inf` into uint"
+    },
+    "uint/large": {
+      "fields": {
+        "dns": {
+          "ipv6-timeout": 99999999999
+        }
+      }
+    },
+    "uint/list": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!seq into uint"
+    },
+    "uint/long": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `abcdefg...` into uint"
+    },
+    "uint/map": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!map into uint"
+    },
+    "uint/merge-word": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!merge `<<` into uint"
+    },
+    "uint/mixed-list": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!seq into uint"
+    },
+    "uint/nan": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!float `.nan` into uint"
+    },
+    "uint/negative": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!int `-1` into uint"
+    },
+    "uint/nothing": {},
+    "uint/null": {},
+    "uint/octal": {
+      "fields": {
+        "dns": {
+          "ipv6-timeout": 15
+        }
+      }
+    },
+    "uint/off": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `Off` into uint"
+    },
+    "uint/old-octal": {
+      "fields": {
+        "dns": {
+          "ipv6-timeout": 15
+        }
+      }
+    },
+    "uint/plain": {
+      "fields": {
+        "dns": {
+          "ipv6-timeout": 12
+        }
+      }
+    },
+    "uint/plus": {
+      "fields": {
+        "dns": {
+          "ipv6-timeout": 7
+        }
+      }
+    },
+    "uint/quoted": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `12` into uint"
+    },
+    "uint/tag-binary": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!binary `aGk=` into uint"
+    },
+    "uint/tag-binary-bad": {
+      "error": "yaml: !!binary value contains invalid base64 data"
+    },
+    "uint/tag-bool": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!bool `true` into uint"
+    },
+    "uint/tag-float": {
+      "fields": {
+        "dns": {
+          "ipv6-timeout": 3
+        }
+      }
+    },
+    "uint/tag-int": {
+      "fields": {
+        "dns": {
+          "ipv6-timeout": 12
+        }
+      }
+    },
+    "uint/tag-int-word": {
+      "error": "yaml: cannot decode !!str `x` as a !!int"
+    },
+    "uint/tag-null": {
+      "error": "yaml: cannot decode !!str `x` as a !!null"
+    },
+    "uint/tag-own": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !x `5` into uint"
+    },
+    "uint/tag-seq": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!seq into uint"
+    },
+    "uint/tag-str": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `12` into uint"
+    },
+    "uint/tilde": {},
+    "uint/tru": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `tru` into uint"
+    },
+    "uint/true": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!bool `true` into uint"
+    },
+    "uint/underscore": {
+      "fields": {
+        "dns": {
+          "ipv6-timeout": 1000
+        }
+      }
+    },
+    "uint/whole-float": {
+      "fields": {
+        "dns": {
+          "ipv6-timeout": 3
+        }
+      }
+    },
+    "uint/word": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `abc` into uint"
+    },
+    "uint/y": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `y` into uint"
+    },
+    "uint/yes": {
+      "error": "yaml: unmarshal errors:\n  line 2: cannot unmarshal !!str `yes` into uint"
+    }
+  }
+}

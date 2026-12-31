@@ -66,19 +66,15 @@ type Answer struct {
 	FindsProcess []string `json:"finds-process,omitempty"`
 }
 
-func readCases(path string) (*Cases, error) {
+func readCases(path string, cases any) error {
 	file, err := os.Open(path)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer file.Close()
 	decoder := json.NewDecoder(file)
 	decoder.DisallowUnknownFields()
-	cases := &Cases{}
-	if err := decoder.Decode(cases); err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
-	}
-	return cases, nil
+	return decoder.Decode(cases)
 }
 
 func answer(cases *Cases, reference string) (*Answers, error) {

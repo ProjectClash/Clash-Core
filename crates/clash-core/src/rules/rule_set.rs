@@ -1,6 +1,5 @@
 //! The files of `rule-providers`.
 
-use std::fmt;
 use std::io::Read;
 use std::net::{IpAddr, Ipv6Addr};
 
@@ -9,10 +8,12 @@ use ruzstd::decoding::StreamingDecoder;
 use super::matcher::{Query, Side};
 use super::parse::{self, Fields};
 use super::{Need, Rule, RuleList, text};
+use crate::Error;
 use crate::addresses::AddressSet;
+use crate::config::decode::read_into;
 use crate::domains::{self, DomainSet};
+use crate::error::error;
 use crate::geo::Geo;
-use crate::yaml::{self, Kind, Node};
 
 /// What the entries of a rule set are.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -36,28 +37,12 @@ pub enum Format {
     Mrs,
 }
 
-/// Why a rule set cannot be used, in mihomo's words.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct RuleSetError(String);
-
-impl fmt::Display for RuleSetError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-
-impl std::error::Error for RuleSetError {}
-
-fn error<T>(message: impl Into<String>) -> Result<T, RuleSetError> {
-    Err(RuleSetError(message.into()))
-}
-
 impl Behavior {
     /// Finds one by its name in a profile.
     ///
     /// # Errors
     /// Returns that there is none with this name.
-    pub fn from_name(name: &str) -> Result<Self, RuleSetError> {
+    pub fn from_name(name: &str) -> Result<Self, Error> {
         match name {
             "domain" => Ok(Self::Domain),
             "ipcidr" => Ok(Self::IpCidr),
@@ -72,7 +57,7 @@ impl Format {
     ///
     /// # Errors
     /// Returns that there is none with this name.
-    pub fn from_name(name: &str) -> Result<Self, RuleSetError> {
+    pub fn from_name(name: &str) -> Result<Self, Error> {
         match name {
             "" | "yaml" => Ok(Self::Yaml),
             "text" => Ok(Self::Text),
@@ -107,7 +92,7 @@ impl RuleSet {
         format: Format,
         geo: &Geo,
         warn: &mut dyn FnMut(String),
-    ) -> Result<Self, RuleSetError> {
+    ) -> Result<Self, Error> {
         let mut entries = Collector::new(behavior, geo, warn);
         match format {
             Format::Mrs => return binary(file, behavior),
@@ -247,7 +232,7 @@ fn lines(file: &[u8]) -> impl Iterator<Item = &[u8]> {
 
 /// Reads a YAML file line by line, each as if it was the only one below the key. So a broken line costs no more than
 /// itself, and a large file no more memory than its entries.
-fn from_yaml(file: &[u8], entries: &mut Collector<'_>) -> Result<(), RuleSetError> {
+fn from_yaml(file: &[u8], entries: &mut Collector<'_>) -> Result<(), Error> {
     let mut document: Vec<u8> = Vec::new();
     let mut head = 0;
     let mut found = Payload::default();
@@ -262,7 +247,7 @@ fn from_yaml(file: &[u8], entries: &mut Collector<'_>) -> Result<(), RuleSetErro
             document.clear();
             document.extend_from_slice(line);
             document.extend_from_slice(b"  - ''");
-            if found.read(&document).is_some() && found.has_any() {
+            if read_into(&document, &mut found).is_ok() && found.has_any() {
                 head = line.len();
             }
             continue;
@@ -275,7 +260,7 @@ fn from_yaml(file: &[u8], entries: &mut Collector<'_>) -> Result<(), RuleSetErro
             continue;
         }
         document.extend_from_slice(line);
-        if found.read(&document).is_some() {
+        if read_into(&document, &mut found).is_ok() {
             entries.insert(found.first());
         }
     }
@@ -301,38 +286,15 @@ fn simple_item(line: &[u8]) -> Option<&str> {
     is_plain.then_some(item)
 }
 
-/// The two lists a file may have. They keep what an earlier line gave them, as they do in mihomo.
-#[derive(Default)]
-struct Payload {
-    payload: Vec<String>,
-    rules: Vec<String>,
+settings! {
+    /// The two lists a file may have. They keep what an earlier line gave them, as they do in mihomo.
+    Payload as "provider.RulePayload" {
+        payload: Vec<String> = "payload",
+        rules: Vec<String> = "rules",
+    }
 }
 
 impl Payload {
-    /// Returns `None` when the document is not what mihomo can read into its lists.
-    fn read(&mut self, document: &[u8]) -> Option<()> {
-        let Some(root) = yaml::read(document).ok()? else {
-            return Some(());
-        };
-        let Kind::Map(pairs) = &root.kind else {
-            return (root.tag == "!!null").then_some(());
-        };
-        let mut seen = Vec::new();
-        for (key, value) in pairs {
-            let key = key.text()?;
-            if seen.contains(&key) {
-                return None;
-            }
-            match key.as_str() {
-                "payload" => self.payload = strings(value)?,
-                "rules" => self.rules = strings(value)?,
-                _ => {}
-            }
-            seen.push(key);
-        }
-        Some(())
-    }
-
     fn has_any(&self) -> bool {
         !self.payload.is_empty() || !self.rules.is_empty()
     }
@@ -342,15 +304,7 @@ impl Payload {
     }
 }
 
-fn strings(node: &Node) -> Option<Vec<String>> {
-    match &node.kind {
-        Kind::List(items) => items.iter().map(|item| item.text()).collect(),
-        Kind::Scalar(_) if node.tag == "!!null" => Some(Vec::new()),
-        _ => None,
-    }
-}
-
-fn binary(file: &[u8], behavior: Behavior) -> Result<RuleSet, RuleSetError> {
+fn binary(file: &[u8], behavior: Behavior) -> Result<RuleSet, Error> {
     /// More than this no window of the reference's writer is, and its reader takes no more either.
     const MAX_WINDOW: u64 = 64 << 20;
     if behavior == Behavior::Classical {
@@ -363,7 +317,7 @@ fn binary(file: &[u8], behavior: Behavior) -> Result<RuleSet, RuleSetError> {
         return error("invalid input: magic number mismatch");
     }
     let content = StreamingDecoder::new_with_max_window_size(file, MAX_WINDOW)
-        .map_err(|why| RuleSetError(why.to_string()))?;
+        .map_err(|why| Error(why.to_string()))?;
     let mut content = Content(content);
 
     if content.array()? != *b"MRS\x01" {
@@ -407,7 +361,7 @@ fn binary(file: &[u8], behavior: Behavior) -> Result<RuleSet, RuleSetError> {
 struct Content<R>(R);
 
 impl<R: Read> Content<R> {
-    fn array<const N: usize>(&mut self) -> Result<[u8; N], RuleSetError> {
+    fn array<const N: usize>(&mut self) -> Result<[u8; N], Error> {
         let mut bytes = [0; N];
         let mut filled = 0;
         while filled < N {
@@ -421,7 +375,7 @@ impl<R: Read> Content<R> {
     }
 
     /// Reads a number of bytes. Memory grows with what is there, not with what the file claims.
-    fn bytes(&mut self, length: u64) -> Result<Vec<u8>, RuleSetError> {
+    fn bytes(&mut self, length: u64) -> Result<Vec<u8>, Error> {
         let mut bytes = Vec::new();
         let read = (self.0.by_ref().take(length)).read_to_end(&mut bytes);
         match read {
@@ -432,14 +386,14 @@ impl<R: Read> Content<R> {
         }
     }
 
-    fn length(&mut self) -> Result<u64, RuleSetError> {
+    fn length(&mut self) -> Result<u64, Error> {
         match u64::try_from(i64::from_be_bytes(self.array()?)) {
             Ok(length @ 1..) => Ok(length),
             _ => error("length is invalid"),
         }
     }
 
-    fn words(&mut self) -> Result<Vec<u64>, RuleSetError> {
+    fn words(&mut self) -> Result<Vec<u64>, Error> {
         let length = self.length()?;
         (0..length)
             .map(|_| self.array().map(u64::from_be_bytes))
@@ -475,8 +429,8 @@ mod tests {
             };
             simple += 1;
             let mut found = Payload::default();
-            let read = found.read(format!("payload:\n{line}").as_bytes());
-            assert_eq!(read.map(|()| found.first()), Some(entry), "{line}");
+            let read = read_into(format!("payload:\n{line}").as_bytes(), &mut found);
+            assert_eq!(read.map(|()| found.first()), Ok(entry), "{line}");
         }
         assert!(simple > 10_000, "only {simple} lines were simple");
     }

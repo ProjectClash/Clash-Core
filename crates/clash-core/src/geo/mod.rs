@@ -8,24 +8,13 @@ use std::collections::HashMap;
 use std::fmt;
 use std::sync::{Arc, Mutex, PoisonError};
 
+use crate::Error;
 use crate::addresses::AddressSet;
 pub(crate) use lists::SiteMatcher;
 pub(crate) use mmdb::Database;
 
 /// The bytes of a file: read into memory, or mapped, which keeps them out of the memory a system counts.
 pub type Data = Arc<dyn AsRef<[u8]> + Send + Sync>;
-
-/// Why a data file, or a list in it, cannot be used.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct GeoError(pub(crate) String);
-
-impl fmt::Display for GeoError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-
-impl std::error::Error for GeoError {}
 
 /// The data files that rules may ask for. Those that are missing are only missed by the rules that need them.
 #[derive(Default)]
@@ -75,7 +64,7 @@ impl Geo {
     ///
     /// # Errors
     /// Returns why the file is no such database.
-    pub fn with_countries(mut self, file: Data) -> Result<Self, GeoError> {
+    pub fn with_countries(mut self, file: Data) -> Result<Self, Error> {
         self.countries = Some(Arc::new(Database::open(file)?));
         Ok(self)
     }
@@ -84,15 +73,15 @@ impl Geo {
     ///
     /// # Errors
     /// Returns why the file is no such database.
-    pub fn with_asn(mut self, file: Data) -> Result<Self, GeoError> {
+    pub fn with_asn(mut self, file: Data) -> Result<Self, Error> {
         self.asn = Some(Arc::new(Database::open(file)?));
         Ok(self)
     }
 
     /// Finds what `GEOSITE` names: `list`, `!list`, `list@attribute`. Returns whether the answer is to be turned round.
-    pub(crate) fn sites(&self, name: &str) -> Result<(Arc<SiteMatcher>, bool), GeoError> {
+    pub(crate) fn sites(&self, name: &str) -> Result<(Arc<SiteMatcher>, bool), Error> {
         let (name, not) = negated(name);
-        let error = |why: String| Err(GeoError(format!("load GeoSite data error, {why}")));
+        let error = |why: String| Err(Error(format!("load GeoSite data error, {why}")));
         if name.is_empty() {
             return error("country code could not be empty".to_owned());
         }
@@ -125,11 +114,11 @@ impl Geo {
     }
 
     /// Finds what `GEOIP` names, in lower case. Returns whether the answer is to be turned round.
-    pub(crate) fn countries(&self, name: &str) -> Result<(Countries, bool), GeoError> {
+    pub(crate) fn countries(&self, name: &str) -> Result<(Countries, bool), Error> {
         let Some(file) = &self.addresses else {
             return match &self.countries {
                 Some(database) => Ok((Countries::Database(Arc::clone(database)), false)),
-                None => Err(GeoError("there is no database of countries".to_owned())),
+                None => Err(Error("there is no database of countries".to_owned())),
             };
         };
         let (name, not) = negated(name);
@@ -141,14 +130,14 @@ impl Geo {
             return Ok((Countries::List(Arc::clone(list)), not));
         }
         let list = lists::addresses((**file).as_ref(), name)
-            .map_err(|why| GeoError(format!("[GeoIP] {why}")))?;
+            .map_err(|why| Error(format!("[GeoIP] {why}")))?;
         let list = Arc::new(list);
         lists.insert(name.to_owned(), Arc::clone(&list));
         Ok((Countries::List(list), not))
     }
 
-    pub(crate) fn asn(&self) -> Result<Arc<Database>, GeoError> {
-        (self.asn.clone()).ok_or_else(|| GeoError("there is no database of networks".to_owned()))
+    pub(crate) fn asn(&self) -> Result<Arc<Database>, Error> {
+        (self.asn.clone()).ok_or_else(|| Error("there is no database of networks".to_owned()))
     }
 }
 

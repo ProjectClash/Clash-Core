@@ -6,6 +6,8 @@ be the same.
 - `rules/cases/` holds the input: connections, and rules to try on each of them. All of it is made up.
 - `rules/answers/` holds what the reference answers. No one writes these files by hand. Where the cases need geodata
   or a binary rule set, the oracle builds the file from a few made-up entries and puts it here too, in base64.
+- `profiles/` holds profiles in the same way: whole ones, and many with something odd or broken in them. The answers
+  are the fields that differ from those of an empty profile, or the error.
 - `oracle/` asks the reference. Its `go.mod` says which version that is.
 
 CI asks again on every change and fails when an answer here is not the reference's. The run then shows the
@@ -16,11 +18,15 @@ An answer tells more than which target won: how a rule was read, the words it wa
 the address of the host or the owner of the connection. Asking when the reference does not costs a DNS query, or leaks
 one.
 
-`crates/clash-core/tests/rule_parity.rs` holds the Rust code to the answers. It lists each rule that is known to come
-out differently, with the reason; anything else that differs fails.
+An error of this core starts with its name, `Clash Core: `. What follows is compared word for word.
+
+`crates/clash-core/tests/rule_parity.rs` and `crates/clash-core/src/config/tests.rs` hold the Rust code to the answers. Each
+lists what is known to come out differently, with the reason; anything else that differs fails.
 
 ## Not compared yet
 
+- What is made of the fields of a profile: proxies, groups, providers, DNS, listeners.
+- Profiles encrypted with `age`.
 - What happens when a data file is missing: the reference downloads it.
 - The rule types that [ProjectClash/Clash](https://github.com/ProjectClash/Clash) adds to mihomo:
   `SOURCE-APP-SIGNING-ID`, `SOURCE-APP-TEAM-ID`, `PROTOCOL`, `SUBNET` and `CELLULAR-RADIO`.

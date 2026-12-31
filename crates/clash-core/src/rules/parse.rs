@@ -1,4 +1,3 @@
-use std::fmt;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::ops::RangeInclusive;
 
@@ -6,29 +5,9 @@ use fancy_regex::Regex;
 
 use super::matcher::{Matcher, Port, Process, Ranges, Side};
 use super::{Inbound, Network, Rule, RuleType, pattern, text};
-use crate::geo::{Countries, Geo, GeoError};
-
-/// Why a rule was refused, in mihomo's words, since apps show them as they are.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct RuleError(pub(super) String);
-
-impl fmt::Display for RuleError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-
-impl std::error::Error for RuleError {}
-
-impl From<GeoError> for RuleError {
-    fn from(why: GeoError) -> Self {
-        Self(why.0)
-    }
-}
-
-fn error<T>(message: impl Into<String>) -> Result<T, RuleError> {
-    Err(RuleError(message.into()))
-}
+use crate::Error;
+use crate::error::error;
+use crate::geo::{Countries, Geo};
 
 const PAYLOAD: &str = "payloadRule error";
 const MAX_RANGES: usize = 28;
@@ -41,7 +20,7 @@ impl Rule {
     ///
     /// # Errors
     /// Returns why mihomo refuses the line too, or that `geo` lacks the file it needs.
-    pub fn parse(line: &str, geo: &Geo) -> Result<Self, RuleError> {
+    pub fn parse(line: &str, geo: &Geo) -> Result<Self, Error> {
         let fields = Fields::split(line, true);
         if fields.target.is_empty() {
             return error("format invalid");
@@ -94,7 +73,7 @@ impl<'a> Fields<'a> {
     }
 }
 
-pub(super) fn parse(fields: Fields<'_>, geo: &Geo, depth: usize) -> Result<Rule, RuleError> {
+pub(super) fn parse(fields: Fields<'_>, geo: &Geo, depth: usize) -> Result<Rule, Error> {
     let Fields {
         kind,
         payload,
@@ -186,7 +165,7 @@ pub(super) fn parse(fields: Fields<'_>, geo: &Geo, depth: usize) -> Result<Rule,
         "IN-PORT" => (T::InPort, M::Port(Port::Inbound, some_ranges(&payload)?)),
         "DSCP" => {
             let ranges = ranges::<u8>(&payload)
-                .map_err(|why| RuleError(format!("parse DSCP rule fail: {why}")))?;
+                .map_err(|why| Error(format!("parse DSCP rule fail: {}", why.0)))?;
             if ranges.0.iter().any(|range| *range.end() > 63) {
                 return error("DSCP couldn't be negative or exceed 63");
             }
@@ -312,7 +291,7 @@ fn joined(rules: &[Rule], by: &str) -> String {
 ///
 /// What stands outside the inner parentheses is not looked at, as in mihomo. So `(DOMAIN,example.com)`, one pair short,
 /// is no condition at all, and an `AND` of it matches everything.
-fn logic(payload: &str, geo: &Geo, depth: usize) -> Result<Vec<Rule>, RuleError> {
+fn logic(payload: &str, geo: &Geo, depth: usize) -> Result<Vec<Rule>, Error> {
     if depth == MAX_DEPTH {
         return error("logic rules are nested too deep");
     }
@@ -355,7 +334,7 @@ fn logic(payload: &str, geo: &Geo, depth: usize) -> Result<Vec<Rule>, RuleError>
         .collect()
 }
 
-fn list(payload: &str, what: &str) -> Result<Box<[String]>, RuleError> {
+fn list(payload: &str, what: &str) -> Result<Box<[String]>, Error> {
     payload
         .split('/')
         .map(|name| match name.trim() {
@@ -365,7 +344,7 @@ fn list(payload: &str, what: &str) -> Result<Box<[String]>, RuleError> {
         .collect()
 }
 
-pub(super) fn prefix(payload: &str) -> Result<(IpAddr, u8), RuleError> {
+pub(super) fn prefix(payload: &str) -> Result<(IpAddr, u8), Error> {
     let parse = || {
         let (ip, bits) = payload.rsplit_once('/')?;
         let (ip, width) = if ip.contains(':') {
@@ -381,23 +360,23 @@ pub(super) fn prefix(payload: &str) -> Result<(IpAddr, u8), RuleError> {
             .filter(|bits| plain && *bits <= width)?;
         Some((ip, bits))
     };
-    parse().ok_or_else(|| RuleError(PAYLOAD.to_owned()))
+    parse().ok_or_else(|| Error(PAYLOAD.to_owned()))
 }
 
 fn some_ranges<T: TryFrom<u64> + PartialOrd + Copy + Default>(
     payload: &str,
-) -> Result<Ranges<T>, RuleError> {
+) -> Result<Ranges<T>, Error> {
     match ranges(payload) {
         Ok(ranges) if ranges.0.is_empty() => error(PAYLOAD),
         Ok(ranges) => Ok(ranges),
-        Err(why) => error(format!("{PAYLOAD}, {why}")),
+        Err(why) => error(format!("{PAYLOAD}, {}", why.0)),
     }
 }
 
 /// Reads `80/443/8000-9000`. Nothing and `*` give no ranges.
 fn ranges<T: TryFrom<u64> + PartialOrd + Copy + Default>(
     payload: &str,
-) -> Result<Ranges<T>, RuleError> {
+) -> Result<Ranges<T>, Error> {
     let payload = payload.trim();
     if payload.is_empty() || payload == "*" {
         return Ok(Ranges(Box::default()));
@@ -417,7 +396,7 @@ fn ranges<T: TryFrom<u64> + PartialOrd + Copy + Default>(
 
 fn range<T: TryFrom<u64> + PartialOrd + Copy + Default>(
     item: &str,
-) -> Result<RangeInclusive<T>, RuleError> {
+) -> Result<RangeInclusive<T>, Error> {
     let item = item.trim();
     if item.is_empty() {
         return Ok(T::default()..=T::default());
@@ -439,6 +418,6 @@ fn range<T: TryFrom<u64> + PartialOrd + Copy + Default>(
     }
 }
 
-fn regex(pattern: &str) -> Result<Box<Regex>, RuleError> {
-    pattern::compile(pattern).map(Box::new).map_err(RuleError)
+fn regex(pattern: &str) -> Result<Box<Regex>, Error> {
+    pattern::compile(pattern).map(Box::new).map_err(Error)
 }
