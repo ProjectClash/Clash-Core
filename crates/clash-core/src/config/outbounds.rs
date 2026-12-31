@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use super::fields::{self, Names};
 use super::groups::{Group, members_first};
+use super::proxy_options::{ProxyOptions, SingMux};
 use super::proxy_providers::ProxyProvider;
 use super::raw::Profile;
 use super::{Map, Surroundings, Value};
@@ -84,18 +85,10 @@ pub struct Proxy {
     pub name: String,
     /// What it speaks.
     pub kind: ProxyKind,
-    /// The proxy or group its own connections go through. Empty for none.
-    pub dialer_proxy: String,
-    /// All that the profile says of it.
-    pub fields: Map<Value>,
-}
-
-fields! {
-    /// What is read of every proxy alike.
-    Common as "outbound.BasicOption" {
-        name: String = must "name",
-        dialer_proxy: String = "dialer-proxy",
-    }
+    /// What it is told.
+    pub options: ProxyOptions,
+    /// How several connections share one to its server.
+    pub smux: Option<Box<SingMux>>,
 }
 
 impl Proxy {
@@ -103,8 +96,8 @@ impl Proxy {
         Self {
             name: name.to_owned(),
             kind,
-            dialer_proxy: String::new(),
-            fields: Map::default(),
+            options: ProxyOptions::None,
+            smux: None,
         }
     }
 
@@ -119,19 +112,35 @@ impl Proxy {
         let Some(kind) = ProxyKind::from_name(kind) else {
             return error(format!("unsupport proxy type: {kind}"));
         };
-        let mut common = Common::default();
-        fields::read(fields, Names::AnyDash, &mut common).map_err(Error)?;
-        use ProxyKind as K;
-        // These open no connection to a server, or leave the way to it to the system.
-        if matches!(kind, K::Direct | K::Dns | K::Reject | K::Rematch) {
-            common.dialer_proxy.clear();
+        let options = ProxyOptions::read(kind, fields).map_err(Error)?;
+        let name = options.common().map(|(name, _)| name.to_owned());
+        let mut smux = None;
+        if let Some(Value::Map(fields)) = fields.get("smux") {
+            fields::read(
+                fields,
+                Names::AnyDash,
+                &mut **smux.insert(Box::<SingMux>::default()),
+            )
+            .map_err(Error)?;
         }
         Ok(Self {
-            name: common.name,
+            name: name.unwrap_or_default(),
             kind,
-            dialer_proxy: common.dialer_proxy,
-            fields: fields.clone(),
+            options,
+            smux,
         })
+    }
+
+    /// The proxy or group its own connections go through, if the profile names one.
+    #[must_use]
+    pub fn dialer(&self) -> Option<&str> {
+        use ProxyKind as K;
+        // These open no connection to a server, or leave the way to it to the system.
+        if matches!(self.kind, K::Direct | K::Dns | K::Reject | K::Rematch) {
+            return None;
+        }
+        let (_, common) = self.options.common()?;
+        Some(common.dialer_proxy.as_str()).filter(|name| !name.is_empty())
     }
 }
 
@@ -252,10 +261,8 @@ impl Outbounds {
     /// Checks that `dialer-proxy` names something, and that no proxy gets to itself that way.
     fn check_dialers(&self, order: &[String]) -> Result<(), Error> {
         let next = |name: &str| match self.by_name.get(name)? {
-            Outbound::Proxy(proxy) if !proxy.dialer_proxy.is_empty() => {
-                Some(proxy.dialer_proxy.as_str())
-            }
-            _ => None,
+            Outbound::Proxy(proxy) => proxy.dialer(),
+            Outbound::Group(_) => None,
         };
         for name in order {
             if let Some(dialer) = next(name)

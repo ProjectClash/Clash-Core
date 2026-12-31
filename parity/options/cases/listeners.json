@@ -1,0 +1,7426 @@
+{
+ "options": {
+  "socks/none": {
+   "type": "socks",
+   "fields": {}
+  },
+  "socks/all": {
+   "type": "socks",
+   "fields": {
+    "users": [
+     {
+      "username": "text 40",
+      "password": "text 41"
+     },
+     {
+      "username": "text 43",
+      "password": "text 44"
+     }
+    ],
+    "udp": true,
+    "certificate": "text 46",
+    "private-key": "text 47",
+    "client-auth-type": "text 48",
+    "client-auth-cert": "text 49",
+    "ech-key": "text 50",
+    "reality-config": {
+     "dest": "text 52",
+     "private-key": "text 53",
+     "short-id": [
+      "text 55",
+      "text 56"
+     ],
+     "server-names": [
+      "text 58",
+      "text 59"
+     ],
+     "max-time-difference": 60,
+     "proxy": "text 61",
+     "limit-fallback-upload": {
+      "after-bytes": 63,
+      "bytes-per-sec": 64,
+      "burst-bytes-per-sec": 65
+     },
+     "limit-fallback-download": {
+      "after-bytes": 67,
+      "bytes-per-sec": 68,
+      "burst-bytes-per-sec": 69
+     }
+    },
+    "name": "text 70",
+    "listen": "text 71",
+    "port": "text 72",
+    "rule": "text 73",
+    "proxy": "text 74",
+    "routing-mark": 75
+   }
+  },
+  "socks/other-kinds": {
+   "type": "socks",
+   "fields": {
+    "users": [
+     {
+      "username": -78,
+      "password": 79.5
+     },
+     {
+      "username": "",
+      "password": 82.5
+     }
+    ],
+    "udp": 1,
+    "certificate": 84.5,
+    "private-key": 85.5,
+    "client-auth-type": -86,
+    "client-auth-cert": 87,
+    "ech-key": 88,
+    "reality-config": {
+     "dest": -90,
+     "private-key": "",
+     "short-id": [
+      3,
+      4.5
+     ],
+     "server-names": [
+      6.5,
+      -7
+     ],
+     "max-time-difference": "8",
+     "proxy": 9,
+     "limit-fallback-upload": {
+      "after-bytes": 11.75,
+      "bytes-per-sec": 12.75,
+      "burst-bytes-per-sec": "0xd"
+     },
+     "limit-fallback-download": {
+      "after-bytes": 15.75,
+      "bytes-per-sec": "0x10",
+      "burst-bytes-per-sec": "0x11"
+     }
+    },
+    "name": -18,
+    "listen": 19.5,
+    "port": "",
+    "rule": 21.5,
+    "proxy": 22,
+    "routing-mark": "0x17"
+   }
+  },
+  "socks/wrong": {
+   "type": "socks",
+   "fields": {
+    "users": 5,
+    "udp": -1,
+    "certificate": "70000",
+    "private-key": -1,
+    "client-auth-type": true,
+    "client-auth-cert": true,
+    "ech-key": -1,
+    "reality-config": 5,
+    "name": "zz",
+    "listen": true,
+    "port": [
+     1
+    ],
+    "rule": "70000",
+    "proxy": "-1",
+    "routing-mark": "70000"
+   }
+  },
+  "socks/wrong-again": {
+   "type": "socks",
+   "fields": {
+    "users": {
+     "a": 1
+    },
+    "udp": "99999999999999999999",
+    "certificate": "zz",
+    "private-key": {
+     "a": 1
+    },
+    "client-auth-type": "zz",
+    "client-auth-cert": "99999999999999999999",
+    "ech-key": "99999999999999999999",
+    "reality-config": [
+     1
+    ],
+    "name": -1,
+    "listen": {
+     "a": 1
+    },
+    "port": true,
+    "rule": {
+     "a": 1
+    },
+    "proxy": "zz",
+    "routing-mark": "99999999999999999999"
+   }
+  },
+  "socks/nulls": {
+   "type": "socks",
+   "fields": {
+    "users": null,
+    "udp": null,
+    "certificate": null,
+    "private-key": null,
+    "client-auth-type": null,
+    "client-auth-cert": null,
+    "ech-key": null,
+    "reality-config": null,
+    "name": null,
+    "listen": null,
+    "port": null,
+    "rule": null,
+    "proxy": null,
+    "routing-mark": null
+   }
+  },
+  "socks/needed": {
+   "type": "socks",
+   "fields": {
+    "name": "text 24"
+   }
+  },
+  "socks/other-names": {
+   "type": "socks",
+   "fields": {
+    "Users": [
+     {
+      "username": "text 27",
+      "password": "text 28"
+     },
+     {
+      "username": "text 30",
+      "password": "text 31"
+     }
+    ],
+    "udp": true,
+    "certificate": "text 33",
+    "private_key": "text 34",
+    "Client-Auth-Type": "text 35",
+    "client_auth_cert": "text 36",
+    "Ech-Key": "text 37",
+    "REALITY-CONFIG": {
+     "dest": "text 39",
+     "private-key": "text 40",
+     "short-id": [
+      "text 42",
+      "text 43"
+     ],
+     "server-names": [
+      "text 45",
+      "text 46"
+     ],
+     "max-time-difference": 47,
+     "proxy": "text 48",
+     "limit-fallback-upload": {
+      "after-bytes": 50,
+      "bytes-per-sec": 51,
+      "burst-bytes-per-sec": 52
+     },
+     "limit-fallback-download": {
+      "after-bytes": 54,
+      "bytes-per-sec": 55,
+      "burst-bytes-per-sec": 56
+     }
+    },
+    "name": "text 57",
+    "listen": "text 58",
+    "PORT": "text 59",
+    "rule": "text 60",
+    "proxy": "text 61",
+    "Routing-Mark": 62
+   }
+  },
+  "socks/empty": {
+   "type": "socks",
+   "fields": {
+    "users": null,
+    "udp": 0,
+    "certificate": "",
+    "private-key": "",
+    "client-auth-type": "",
+    "client-auth-cert": "",
+    "ech-key": "",
+    "reality-config": null,
+    "name": "",
+    "listen": "",
+    "port": "",
+    "rule": "",
+    "proxy": "",
+    "routing-mark": 0
+   }
+  },
+  "http/none": {
+   "type": "http",
+   "fields": {}
+  },
+  "http/all": {
+   "type": "http",
+   "fields": {
+    "users": [
+     {
+      "username": "text 65",
+      "password": "text 66"
+     },
+     {
+      "username": "text 68",
+      "password": "text 69"
+     }
+    ],
+    "certificate": "text 70",
+    "private-key": "text 71",
+    "client-auth-type": "text 72",
+    "client-auth-cert": "text 73",
+    "ech-key": "text 74",
+    "reality-config": {
+     "dest": "text 76",
+     "private-key": "text 77",
+     "short-id": [
+      "text 79",
+      "text 80"
+     ],
+     "server-names": [
+      "text 82",
+      "text 83"
+     ],
+     "max-time-difference": 84,
+     "proxy": "text 85",
+     "limit-fallback-upload": {
+      "after-bytes": 87,
+      "bytes-per-sec": 88,
+      "burst-bytes-per-sec": 89
+     },
+     "limit-fallback-download": {
+      "after-bytes": 1,
+      "bytes-per-sec": 2,
+      "burst-bytes-per-sec": 3
+     }
+    },
+    "name": "text 4",
+    "listen": "text 5",
+    "port": "text 6",
+    "rule": "text 7",
+    "proxy": "text 8",
+    "routing-mark": 9
+   }
+  },
+  "http/other-kinds": {
+   "type": "http",
+   "fields": {
+    "users": [
+     {
+      "username": 12,
+      "password": -13
+     },
+     {
+      "username": 15.5,
+      "password": -16
+     }
+    ],
+    "certificate": 17,
+    "private-key": -18,
+    "client-auth-type": 19,
+    "client-auth-cert": "",
+    "ech-key": "",
+    "reality-config": {
+     "dest": -23,
+     "private-key": 24.5,
+     "short-id": [
+      26,
+      -27
+     ],
+     "server-names": [
+      -29,
+      30
+     ],
+     "max-time-difference": "31",
+     "proxy": 32,
+     "limit-fallback-upload": {
+      "after-bytes": "34",
+      "bytes-per-sec": "35",
+      "burst-bytes-per-sec": "0x24"
+     },
+     "limit-fallback-download": {
+      "after-bytes": 38.75,
+      "bytes-per-sec": "0x27",
+      "burst-bytes-per-sec": "40"
+     }
+    },
+    "name": 41,
+    "listen": -42,
+    "port": 43.5,
+    "rule": 44,
+    "proxy": 45.5,
+    "routing-mark": "46"
+   }
+  },
+  "http/wrong": {
+   "type": "http",
+   "fields": {
+    "users": "!",
+    "certificate": -1,
+    "private-key": -1,
+    "client-auth-type": [
+     1
+    ],
+    "client-auth-cert": "70000",
+    "ech-key": "-1",
+    "reality-config": {
+     "x": 1
+    },
+    "name": -1,
+    "listen": "zz",
+    "port": [
+     1
+    ],
+    "rule": "-1",
+    "proxy": [
+     1
+    ],
+    "routing-mark": {
+     "a": 1
+    }
+   }
+  },
+  "http/wrong-again": {
+   "type": "http",
+   "fields": {
+    "users": [
+     {
+      "a": "b"
+     }
+    ],
+    "certificate": -1,
+    "private-key": "70000",
+    "client-auth-type": "-1",
+    "client-auth-cert": "99999999999999999999",
+    "ech-key": "70000",
+    "reality-config": "a",
+    "name": [
+     1
+    ],
+    "listen": -1,
+    "port": -1,
+    "rule": [
+     1
+    ],
+    "proxy": "-1",
+    "routing-mark": -1
+   }
+  },
+  "http/nulls": {
+   "type": "http",
+   "fields": {
+    "users": null,
+    "certificate": null,
+    "private-key": null,
+    "client-auth-type": null,
+    "client-auth-cert": null,
+    "ech-key": null,
+    "reality-config": null,
+    "name": null,
+    "listen": null,
+    "port": null,
+    "rule": null,
+    "proxy": null,
+    "routing-mark": null
+   }
+  },
+  "http/needed": {
+   "type": "http",
+   "fields": {
+    "name": "text 47"
+   }
+  },
+  "http/other-names": {
+   "type": "http",
+   "fields": {
+    "USERS": [
+     {
+      "username": "text 50",
+      "password": "text 51"
+     },
+     {
+      "username": "text 53",
+      "password": "text 54"
+     }
+    ],
+    "CERTIFICATE": "text 55",
+    "PRIVATE-KEY": "text 56",
+    "CLIENT-AUTH-TYPE": "text 57",
+    "CLIENT-AUTH-CERT": "text 58",
+    "ECH-KEY": "text 59",
+    "Reality-Config": {
+     "dest": "text 61",
+     "private-key": "text 62",
+     "short-id": [
+      "text 64",
+      "text 65"
+     ],
+     "server-names": [
+      "text 67",
+      "text 68"
+     ],
+     "max-time-difference": 69,
+     "proxy": "text 70",
+     "limit-fallback-upload": {
+      "after-bytes": 72,
+      "bytes-per-sec": 73,
+      "burst-bytes-per-sec": 74
+     },
+     "limit-fallback-download": {
+      "after-bytes": 76,
+      "bytes-per-sec": 77,
+      "burst-bytes-per-sec": 78
+     }
+    },
+    "NAME": "text 79",
+    "listen": "text 80",
+    "port": "text 81",
+    "rule": "text 82",
+    "proxy": "text 83",
+    "Routing-Mark": 84
+   }
+  },
+  "http/empty": {
+   "type": "http",
+   "fields": {
+    "users": null,
+    "certificate": "",
+    "private-key": "",
+    "client-auth-type": "",
+    "client-auth-cert": "",
+    "ech-key": "",
+    "reality-config": null,
+    "name": "",
+    "listen": "",
+    "port": "",
+    "rule": "",
+    "proxy": "",
+    "routing-mark": 0
+   }
+  },
+  "tproxy/none": {
+   "type": "tproxy",
+   "fields": {}
+  },
+  "tproxy/all": {
+   "type": "tproxy",
+   "fields": {
+    "udp": true,
+    "name": "text 86",
+    "listen": "text 87",
+    "port": "text 88",
+    "rule": "text 89",
+    "proxy": "text 90",
+    "routing-mark": 1
+   }
+  },
+  "tproxy/other-kinds": {
+   "type": "tproxy",
+   "fields": {
+    "udp": false,
+    "name": -3,
+    "listen": 4.5,
+    "port": -5,
+    "rule": 6.5,
+    "proxy": "",
+    "routing-mark": "8"
+   }
+  },
+  "tproxy/wrong": {
+   "type": "tproxy",
+   "fields": {
+    "udp": "99999999999999999999",
+    "name": "70000",
+    "listen": "99999999999999999999",
+    "port": -1,
+    "rule": "99999999999999999999",
+    "proxy": "zz",
+    "routing-mark": "99999999999999999999"
+   }
+  },
+  "tproxy/wrong-again": {
+   "type": "tproxy",
+   "fields": {
+    "udp": [
+     1
+    ],
+    "name": "70000",
+    "listen": {
+     "a": 1
+    },
+    "port": -1,
+    "rule": "zz",
+    "proxy": true,
+    "routing-mark": "-1"
+   }
+  },
+  "tproxy/nulls": {
+   "type": "tproxy",
+   "fields": {
+    "udp": null,
+    "name": null,
+    "listen": null,
+    "port": null,
+    "rule": null,
+    "proxy": null,
+    "routing-mark": null
+   }
+  },
+  "tproxy/needed": {
+   "type": "tproxy",
+   "fields": {
+    "name": "text 9"
+   }
+  },
+  "tproxy/other-names": {
+   "type": "tproxy",
+   "fields": {
+    "UDP": true,
+    "NAME": "text 11",
+    "Listen": "text 12",
+    "PORT": "text 13",
+    "RULE": "text 14",
+    "PROXY": "text 15",
+    "Routing-Mark": 16
+   }
+  },
+  "tproxy/empty": {
+   "type": "tproxy",
+   "fields": {
+    "udp": 0,
+    "name": "",
+    "listen": "",
+    "port": "",
+    "rule": "",
+    "proxy": "",
+    "routing-mark": 0
+   }
+  },
+  "redir/none": {
+   "type": "redir",
+   "fields": {}
+  },
+  "redir/all": {
+   "type": "redir",
+   "fields": {
+    "name": "text 17",
+    "listen": "text 18",
+    "port": "text 19",
+    "rule": "text 20",
+    "proxy": "text 21",
+    "routing-mark": 22
+   }
+  },
+  "redir/other-kinds": {
+   "type": "redir",
+   "fields": {
+    "name": -23,
+    "listen": -24,
+    "port": 25.5,
+    "rule": 26.5,
+    "proxy": -27,
+    "routing-mark": "28"
+   }
+  },
+  "redir/wrong": {
+   "type": "redir",
+   "fields": {
+    "name": "zz",
+    "listen": [
+     1
+    ],
+    "port": -1,
+    "rule": true,
+    "proxy": "70000",
+    "routing-mark": "70000"
+   }
+  },
+  "redir/wrong-again": {
+   "type": "redir",
+   "fields": {
+    "name": true,
+    "listen": -1,
+    "port": "-1",
+    "rule": "70000",
+    "proxy": true,
+    "routing-mark": -1
+   }
+  },
+  "redir/nulls": {
+   "type": "redir",
+   "fields": {
+    "name": null,
+    "listen": null,
+    "port": null,
+    "rule": null,
+    "proxy": null,
+    "routing-mark": null
+   }
+  },
+  "redir/needed": {
+   "type": "redir",
+   "fields": {
+    "name": "text 29"
+   }
+  },
+  "redir/other-names": {
+   "type": "redir",
+   "fields": {
+    "NAME": "text 30",
+    "LISTEN": "text 31",
+    "Port": "text 32",
+    "Rule": "text 33",
+    "PROXY": "text 34",
+    "ROUTING-MARK": 35
+   }
+  },
+  "redir/empty": {
+   "type": "redir",
+   "fields": {
+    "name": "",
+    "listen": "",
+    "port": "",
+    "rule": "",
+    "proxy": "",
+    "routing-mark": 0
+   }
+  },
+  "mixed/none": {
+   "type": "mixed",
+   "fields": {}
+  },
+  "mixed/all": {
+   "type": "mixed",
+   "fields": {
+    "users": [
+     {
+      "username": "text 38",
+      "password": "text 39"
+     },
+     {
+      "username": "text 41",
+      "password": "text 42"
+     }
+    ],
+    "udp": true,
+    "certificate": "text 44",
+    "private-key": "text 45",
+    "client-auth-type": "text 46",
+    "client-auth-cert": "text 47",
+    "ech-key": "text 48",
+    "reality-config": {
+     "dest": "text 50",
+     "private-key": "text 51",
+     "short-id": [
+      "text 53",
+      "text 54"
+     ],
+     "server-names": [
+      "text 56",
+      "text 57"
+     ],
+     "max-time-difference": 58,
+     "proxy": "text 59",
+     "limit-fallback-upload": {
+      "after-bytes": 61,
+      "bytes-per-sec": 62,
+      "burst-bytes-per-sec": 63
+     },
+     "limit-fallback-download": {
+      "after-bytes": 65,
+      "bytes-per-sec": 66,
+      "burst-bytes-per-sec": 67
+     }
+    },
+    "name": "text 68",
+    "listen": "text 69",
+    "port": "text 70",
+    "rule": "text 71",
+    "proxy": "text 72",
+    "routing-mark": 73
+   }
+  },
+  "mixed/other-kinds": {
+   "type": "mixed",
+   "fields": {
+    "users": [
+     {
+      "username": "",
+      "password": 77.5
+     },
+     {
+      "username": 79,
+      "password": -80
+     }
+    ],
+    "udp": false,
+    "certificate": "",
+    "private-key": "",
+    "client-auth-type": "",
+    "client-auth-cert": -85,
+    "ech-key": 86,
+    "reality-config": {
+     "dest": 88.5,
+     "private-key": 89,
+     "short-id": [
+      1.5,
+      ""
+     ],
+     "server-names": [
+      -4,
+      -5
+     ],
+     "max-time-difference": 6.75,
+     "proxy": -7,
+     "limit-fallback-upload": {
+      "after-bytes": 9.75,
+      "bytes-per-sec": 10.75,
+      "burst-bytes-per-sec": "0xb"
+     },
+     "limit-fallback-download": {
+      "after-bytes": 13.75,
+      "bytes-per-sec": 14.75,
+      "burst-bytes-per-sec": 15.75
+     }
+    },
+    "name": -16,
+    "listen": -17,
+    "port": "",
+    "rule": 19.5,
+    "proxy": -20,
+    "routing-mark": 21.75
+   }
+  },
+  "mixed/wrong": {
+   "type": "mixed",
+   "fields": {
+    "users": 5,
+    "udp": {
+     "a": 1
+    },
+    "certificate": -1,
+    "private-key": [
+     1
+    ],
+    "client-auth-type": "70000",
+    "client-auth-cert": true,
+    "ech-key": "zz",
+    "reality-config": [
+     1
+    ],
+    "name": "70000",
+    "listen": true,
+    "port": [
+     1
+    ],
+    "rule": true,
+    "proxy": -1,
+    "routing-mark": [
+     1
+    ]
+   }
+  },
+  "mixed/wrong-again": {
+   "type": "mixed",
+   "fields": {
+    "users": true,
+    "udp": "70000",
+    "certificate": "zz",
+    "private-key": "-1",
+    "client-auth-type": "zz",
+    "client-auth-cert": "99999999999999999999",
+    "ech-key": [
+     1
+    ],
+    "reality-config": "a",
+    "name": "zz",
+    "listen": [
+     1
+    ],
+    "port": "zz",
+    "rule": "99999999999999999999",
+    "proxy": "zz",
+    "routing-mark": -1
+   }
+  },
+  "mixed/nulls": {
+   "type": "mixed",
+   "fields": {
+    "users": null,
+    "udp": null,
+    "certificate": null,
+    "private-key": null,
+    "client-auth-type": null,
+    "client-auth-cert": null,
+    "ech-key": null,
+    "reality-config": null,
+    "name": null,
+    "listen": null,
+    "port": null,
+    "rule": null,
+    "proxy": null,
+    "routing-mark": null
+   }
+  },
+  "mixed/needed": {
+   "type": "mixed",
+   "fields": {
+    "name": "text 22"
+   }
+  },
+  "mixed/other-names": {
+   "type": "mixed",
+   "fields": {
+    "USERS": [
+     {
+      "username": "text 25",
+      "password": "text 26"
+     },
+     {
+      "username": "text 28",
+      "password": "text 29"
+     }
+    ],
+    "UDP": true,
+    "certificate": "text 31",
+    "Private-Key": "text 32",
+    "client_auth_type": "text 33",
+    "CLIENT-AUTH-CERT": "text 34",
+    "ech_key": "text 35",
+    "reality_config": {
+     "dest": "text 37",
+     "private-key": "text 38",
+     "short-id": [
+      "text 40",
+      "text 41"
+     ],
+     "server-names": [
+      "text 43",
+      "text 44"
+     ],
+     "max-time-difference": 45,
+     "proxy": "text 46",
+     "limit-fallback-upload": {
+      "after-bytes": 48,
+      "bytes-per-sec": 49,
+      "burst-bytes-per-sec": 50
+     },
+     "limit-fallback-download": {
+      "after-bytes": 52,
+      "bytes-per-sec": 53,
+      "burst-bytes-per-sec": 54
+     }
+    },
+    "Name": "text 55",
+    "Listen": "text 56",
+    "Port": "text 57",
+    "rule": "text 58",
+    "proxy": "text 59",
+    "ROUTING-MARK": 60
+   }
+  },
+  "mixed/empty": {
+   "type": "mixed",
+   "fields": {
+    "users": null,
+    "udp": 0,
+    "certificate": "",
+    "private-key": "",
+    "client-auth-type": "",
+    "client-auth-cert": "",
+    "ech-key": "",
+    "reality-config": null,
+    "name": "",
+    "listen": "",
+    "port": "",
+    "rule": "",
+    "proxy": "",
+    "routing-mark": 0
+   }
+  },
+  "tunnel/none": {
+   "type": "tunnel",
+   "fields": {}
+  },
+  "tunnel/all": {
+   "type": "tunnel",
+   "fields": {
+    "network": [
+     "text 62",
+     "text 63"
+    ],
+    "target": "text 64",
+    "name": "text 65",
+    "listen": "text 66",
+    "port": "text 67",
+    "rule": "text 68",
+    "proxy": "text 69",
+    "routing-mark": 70
+   }
+  },
+  "tunnel/other-kinds": {
+   "type": "tunnel",
+   "fields": {
+    "network": [
+     -72,
+     -73
+    ],
+    "target": 74,
+    "name": 75,
+    "listen": -76,
+    "port": -77,
+    "rule": "",
+    "proxy": 79,
+    "routing-mark": "0x50"
+   }
+  },
+  "tunnel/wrong": {
+   "type": "tunnel",
+   "fields": {
+    "network": "a",
+    "target": [
+     1
+    ],
+    "name": -1,
+    "listen": {
+     "a": 1
+    },
+    "port": {
+     "a": 1
+    },
+    "rule": {
+     "a": 1
+    },
+    "proxy": "70000",
+    "routing-mark": "zz"
+   }
+  },
+  "tunnel/wrong-again": {
+   "type": "tunnel",
+   "fields": {
+    "network": [
+     [
+      "x"
+     ]
+    ],
+    "target": "-1",
+    "name": [
+     1
+    ],
+    "listen": "zz",
+    "port": true,
+    "rule": "zz",
+    "proxy": {
+     "a": 1
+    },
+    "routing-mark": -1
+   }
+  },
+  "tunnel/nulls": {
+   "type": "tunnel",
+   "fields": {
+    "network": null,
+    "target": null,
+    "name": null,
+    "listen": null,
+    "port": null,
+    "rule": null,
+    "proxy": null,
+    "routing-mark": null
+   }
+  },
+  "tunnel/needed": {
+   "type": "tunnel",
+   "fields": {
+    "network": [
+     "text 82",
+     "text 83"
+    ],
+    "target": "text 84",
+    "name": "text 85"
+   }
+  },
+  "tunnel/other-names": {
+   "type": "tunnel",
+   "fields": {
+    "network": [
+     "text 87",
+     "text 88"
+    ],
+    "TARGET": "text 89",
+    "name": "text 90",
+    "LISTEN": "text 1",
+    "PORT": "text 2",
+    "Rule": "text 3",
+    "PROXY": "text 4",
+    "routing_mark": 5
+   }
+  },
+  "tunnel/empty": {
+   "type": "tunnel",
+   "fields": {
+    "network": [],
+    "target": "",
+    "name": "",
+    "listen": "",
+    "port": "",
+    "rule": "",
+    "proxy": "",
+    "routing-mark": 0
+   }
+  },
+  "tun/none": {
+   "type": "tun",
+   "fields": {}
+  },
+  "tun/all": {
+   "type": "tun",
+   "fields": {
+    "device": "text 6",
+    "stack": "gvisor",
+    "dns-mode": "text 8",
+    "dns-hijack": [
+     "text 10",
+     "text 11"
+    ],
+    "auto-route": true,
+    "auto-detect-interface": true,
+    "mtu": 14,
+    "gso": true,
+    "gso-max-size": 16,
+    "inet4-address": [
+     "192.0.2.18/28",
+     "192.0.2.19/28"
+    ],
+    "inet6-address": [
+     "192.0.2.21/28",
+     "192.0.2.22/28"
+    ],
+    "iproute2-table-index": 23,
+    "iproute2-rule-index": 24,
+    "auto-redirect": true,
+    "auto-redirect-input-mark": 26,
+    "auto-redirect-output-mark": 27,
+    "auto-redirect-iproute2-fallback-rule-index": 28,
+    "loopback-address": [
+     "192.0.2.30",
+     "192.0.2.31"
+    ],
+    "strict-route": true,
+    "route-address": [
+     "192.0.2.34/28",
+     "192.0.2.35/28"
+    ],
+    "route-address-set": [
+     "text 37",
+     "text 38"
+    ],
+    "route-exclude-address": [
+     "192.0.2.40/28",
+     "192.0.2.41/28"
+    ],
+    "route-exclude-address-set": [
+     "text 43",
+     "text 44"
+    ],
+    "include-interface": [
+     "text 46",
+     "text 47"
+    ],
+    "exclude-interface": [
+     "text 49",
+     "text 50"
+    ],
+    "include-uid": [
+     52,
+     53
+    ],
+    "include-uid-range": [
+     "text 55",
+     "text 56"
+    ],
+    "exclude-uid": [
+     58,
+     59
+    ],
+    "exclude-uid-range": [
+     "text 61",
+     "text 62"
+    ],
+    "exclude-src-port": [
+     64,
+     65
+    ],
+    "exclude-src-port-range": [
+     "text 67",
+     "text 68"
+    ],
+    "exclude-dst-port": [
+     70,
+     71
+    ],
+    "exclude-dst-port-range": [
+     "text 73",
+     "text 74"
+    ],
+    "include-android-user": [
+     76,
+     77
+    ],
+    "include-package": [
+     "text 79",
+     "text 80"
+    ],
+    "exclude-package": [
+     "text 82",
+     "text 83"
+    ],
+    "include-mac-address": [
+     "text 85",
+     "text 86"
+    ],
+    "exclude-mac-address": [
+     "text 88",
+     "text 89"
+    ],
+    "endpoint-independent-nat": true,
+    "udp-timeout": 1,
+    "icmp-timeout": 2,
+    "disable-icmp-forwarding": true,
+    "congestion-controller": "text 4",
+    "file-descriptor": 5,
+    "inet4-route-address": [
+     "192.0.2.7/28",
+     "192.0.2.8/28"
+    ],
+    "inet6-route-address": [
+     "192.0.2.10/28",
+     "192.0.2.11/28"
+    ],
+    "inet4-route-exclude-address": [
+     "192.0.2.13/28",
+     "192.0.2.14/28"
+    ],
+    "inet6-route-exclude-address": [
+     "192.0.2.16/28",
+     "192.0.2.17/28"
+    ],
+    "recvmsgx": true,
+    "sendmsgx": true,
+    "processors-per-channel": 20,
+    "name": "text 21",
+    "listen": "text 22",
+    "port": "text 23",
+    "rule": "text 24",
+    "proxy": "text 25",
+    "routing-mark": 26
+   }
+  },
+  "tun/other-kinds": {
+   "type": "tun",
+   "fields": {
+    "device": 27,
+    "stack": "System",
+    "dns-mode": 29.5,
+    "dns-hijack": [
+     31,
+     32
+    ],
+    "auto-route": 1,
+    "auto-detect-interface": false,
+    "mtu": "35",
+    "gso": 0,
+    "gso-max-size": "0x25",
+    "inet4-address": [
+     "192.0.2.39/28",
+     "192.0.2.40/28"
+    ],
+    "inet6-address": [
+     "192.0.2.42/28",
+     "192.0.2.43/28"
+    ],
+    "iproute2-table-index": 44.75,
+    "iproute2-rule-index": 45.75,
+    "auto-redirect": 1,
+    "auto-redirect-input-mark": 47.75,
+    "auto-redirect-output-mark": "0x30",
+    "auto-redirect-iproute2-fallback-rule-index": "49",
+    "loopback-address": [
+     "192.0.2.51",
+     "192.0.2.52"
+    ],
+    "strict-route": false,
+    "route-address": [
+     "192.0.2.55/28",
+     "192.0.2.56/28"
+    ],
+    "route-address-set": [
+     "",
+     59.5
+    ],
+    "route-exclude-address": [
+     "192.0.2.61/28",
+     "192.0.2.62/28"
+    ],
+    "route-exclude-address-set": [
+     64.5,
+     ""
+    ],
+    "include-interface": [
+     67.5,
+     ""
+    ],
+    "exclude-interface": [
+     "",
+     71.5
+    ],
+    "include-uid": [
+     "0x49",
+     74.75
+    ],
+    "include-uid-range": [
+     "",
+     -77
+    ],
+    "exclude-uid": [
+     79.75,
+     80.75
+    ],
+    "exclude-uid-range": [
+     "",
+     -83
+    ],
+    "exclude-src-port": [
+     "0x55",
+     "86"
+    ],
+    "exclude-src-port-range": [
+     -88,
+     89.5
+    ],
+    "exclude-dst-port": [
+     "0x1",
+     "0x2"
+    ],
+    "exclude-dst-port-range": [
+     "",
+     -5
+    ],
+    "include-android-user": [
+     "7",
+     "0x8"
+    ],
+    "include-package": [
+     10,
+     11
+    ],
+    "exclude-package": [
+     13,
+     14
+    ],
+    "include-mac-address": [
+     "",
+     17.5
+    ],
+    "exclude-mac-address": [
+     "",
+     20.5
+    ],
+    "endpoint-independent-nat": 0,
+    "udp-timeout": "0x16",
+    "icmp-timeout": "23",
+    "disable-icmp-forwarding": 0,
+    "congestion-controller": "",
+    "file-descriptor": "0x1a",
+    "inet4-route-address": [
+     "192.0.2.28/28",
+     "192.0.2.29/28"
+    ],
+    "inet6-route-address": [
+     "192.0.2.31/28",
+     "192.0.2.32/28"
+    ],
+    "inet4-route-exclude-address": [
+     "192.0.2.34/28",
+     "192.0.2.35/28"
+    ],
+    "inet6-route-exclude-address": [
+     "192.0.2.37/28",
+     "192.0.2.38/28"
+    ],
+    "recvmsgx": 0,
+    "sendmsgx": false,
+    "processors-per-channel": "0x29",
+    "name": "",
+    "listen": -43,
+    "port": "",
+    "rule": 45.5,
+    "proxy": 46,
+    "routing-mark": 47.75
+   }
+  },
+  "tun/wrong": {
+   "type": "tun",
+   "fields": {
+    "device": "99999999999999999999",
+    "stack": -1,
+    "dns-mode": {
+     "a": 1
+    },
+    "dns-hijack": [
+     {
+      "a": "b"
+     }
+    ],
+    "auto-route": true,
+    "auto-detect-interface": "99999999999999999999",
+    "mtu": "99999999999999999999",
+    "gso": "70000",
+    "gso-max-size": -1,
+    "inet4-address": [
+     [
+      "x"
+     ]
+    ],
+    "inet6-address": [
+     [
+      "x"
+     ]
+    ],
+    "iproute2-table-index": "70000",
+    "iproute2-rule-index": true,
+    "auto-redirect": "zz",
+    "auto-redirect-input-mark": {
+     "a": 1
+    },
+    "auto-redirect-output-mark": -1,
+    "auto-redirect-iproute2-fallback-rule-index": true,
+    "loopback-address": [
+     [
+      "x"
+     ]
+    ],
+    "strict-route": "zz",
+    "route-address": true,
+    "route-address-set": 5,
+    "route-exclude-address": "!",
+    "route-exclude-address-set": [
+     {
+      "a": "b"
+     }
+    ],
+    "include-interface": "!",
+    "exclude-interface": "!",
+    "include-uid": true,
+    "include-uid-range": [
+     {
+      "a": "b"
+     }
+    ],
+    "exclude-uid": {
+     "a": 1
+    },
+    "exclude-uid-range": "!",
+    "exclude-src-port": [
+     {
+      "a": "b"
+     }
+    ],
+    "exclude-src-port-range": true,
+    "exclude-dst-port": true,
+    "exclude-dst-port-range": [
+     {
+      "a": "b"
+     }
+    ],
+    "include-android-user": true,
+    "include-package": "a",
+    "exclude-package": 5,
+    "include-mac-address": {
+     "a": 1
+    },
+    "exclude-mac-address": 5,
+    "endpoint-independent-nat": "-1",
+    "udp-timeout": {
+     "a": 1
+    },
+    "icmp-timeout": "-1",
+    "disable-icmp-forwarding": "zz",
+    "congestion-controller": "99999999999999999999",
+    "file-descriptor": "-1",
+    "inet4-route-address": "a",
+    "inet6-route-address": 5,
+    "inet4-route-exclude-address": 5,
+    "inet6-route-exclude-address": [
+     {
+      "a": "b"
+     }
+    ],
+    "recvmsgx": "99999999999999999999",
+    "sendmsgx": "70000",
+    "processors-per-channel": {
+     "a": 1
+    },
+    "name": "99999999999999999999",
+    "listen": "-1",
+    "port": "99999999999999999999",
+    "rule": "70000",
+    "proxy": {
+     "a": 1
+    },
+    "routing-mark": "70000"
+   }
+  },
+  "tun/wrong-again": {
+   "type": "tun",
+   "fields": {
+    "device": "70000",
+    "stack": "zz",
+    "dns-mode": "zz",
+    "dns-hijack": "a",
+    "auto-route": "zz",
+    "auto-detect-interface": -1,
+    "mtu": "70000",
+    "gso": true,
+    "gso-max-size": -1,
+    "inet4-address": [
+     [
+      "x"
+     ]
+    ],
+    "inet6-address": 5,
+    "iproute2-table-index": "-1",
+    "iproute2-rule-index": "99999999999999999999",
+    "auto-redirect": [
+     1
+    ],
+    "auto-redirect-input-mark": true,
+    "auto-redirect-output-mark": [
+     1
+    ],
+    "auto-redirect-iproute2-fallback-rule-index": "99999999999999999999",
+    "loopback-address": "a",
+    "strict-route": "zz",
+    "route-address": 5,
+    "route-address-set": [
+     {
+      "a": "b"
+     }
+    ],
+    "route-exclude-address": [
+     [
+      "x"
+     ]
+    ],
+    "route-exclude-address-set": 5,
+    "include-interface": 5,
+    "exclude-interface": 5,
+    "include-uid": "!",
+    "include-uid-range": 5,
+    "exclude-uid": true,
+    "exclude-uid-range": {
+     "a": 1
+    },
+    "exclude-src-port": "a",
+    "exclude-src-port-range": [
+     [
+      "x"
+     ]
+    ],
+    "exclude-dst-port": [
+     {
+      "a": "b"
+     }
+    ],
+    "exclude-dst-port-range": {
+     "a": 1
+    },
+    "include-android-user": true,
+    "include-package": "a",
+    "exclude-package": "!",
+    "include-mac-address": "!",
+    "exclude-mac-address": {
+     "a": 1
+    },
+    "endpoint-independent-nat": "99999999999999999999",
+    "udp-timeout": -1,
+    "icmp-timeout": [
+     1
+    ],
+    "disable-icmp-forwarding": "70000",
+    "congestion-controller": "-1",
+    "file-descriptor": -1,
+    "inet4-route-address": "a",
+    "inet6-route-address": [
+     {
+      "a": "b"
+     }
+    ],
+    "inet4-route-exclude-address": true,
+    "inet6-route-exclude-address": 5,
+    "recvmsgx": "-1",
+    "sendmsgx": "-1",
+    "processors-per-channel": "99999999999999999999",
+    "name": -1,
+    "listen": true,
+    "port": "-1",
+    "rule": "zz",
+    "proxy": true,
+    "routing-mark": -1
+   }
+  },
+  "tun/nulls": {
+   "type": "tun",
+   "fields": {
+    "device": null,
+    "stack": null,
+    "dns-mode": null,
+    "dns-hijack": null,
+    "auto-route": null,
+    "auto-detect-interface": null,
+    "mtu": null,
+    "gso": null,
+    "gso-max-size": null,
+    "inet4-address": null,
+    "inet6-address": null,
+    "iproute2-table-index": null,
+    "iproute2-rule-index": null,
+    "auto-redirect": null,
+    "auto-redirect-input-mark": null,
+    "auto-redirect-output-mark": null,
+    "auto-redirect-iproute2-fallback-rule-index": null,
+    "loopback-address": null,
+    "strict-route": null,
+    "route-address": null,
+    "route-address-set": null,
+    "route-exclude-address": null,
+    "route-exclude-address-set": null,
+    "include-interface": null,
+    "exclude-interface": null,
+    "include-uid": null,
+    "include-uid-range": null,
+    "exclude-uid": null,
+    "exclude-uid-range": null,
+    "exclude-src-port": null,
+    "exclude-src-port-range": null,
+    "exclude-dst-port": null,
+    "exclude-dst-port-range": null,
+    "include-android-user": null,
+    "include-package": null,
+    "exclude-package": null,
+    "include-mac-address": null,
+    "exclude-mac-address": null,
+    "endpoint-independent-nat": null,
+    "udp-timeout": null,
+    "icmp-timeout": null,
+    "disable-icmp-forwarding": null,
+    "congestion-controller": null,
+    "file-descriptor": null,
+    "inet4-route-address": null,
+    "inet6-route-address": null,
+    "inet4-route-exclude-address": null,
+    "inet6-route-exclude-address": null,
+    "recvmsgx": null,
+    "sendmsgx": null,
+    "processors-per-channel": null,
+    "name": null,
+    "listen": null,
+    "port": null,
+    "rule": null,
+    "proxy": null,
+    "routing-mark": null
+   }
+  },
+  "tun/needed": {
+   "type": "tun",
+   "fields": {
+    "name": "text 48"
+   }
+  },
+  "tun/other-names": {
+   "type": "tun",
+   "fields": {
+    "Device": "text 49",
+    "STACK": "gvisor",
+    "dns_mode": "text 51",
+    "DNS-HIJACK": [
+     "text 53",
+     "text 54"
+    ],
+    "AUTO-ROUTE": true,
+    "auto_detect_interface": true,
+    "mtu": 57,
+    "gso": true,
+    "Gso-Max-Size": 59,
+    "inet4_address": [
+     "192.0.2.61/28",
+     "192.0.2.62/28"
+    ],
+    "inet6_address": [
+     "192.0.2.64/28",
+     "192.0.2.65/28"
+    ],
+    "Iproute2-Table-Index": 66,
+    "IPROUTE2-RULE-INDEX": 67,
+    "AUTO-REDIRECT": true,
+    "Auto-Redirect-Input-Mark": 69,
+    "Auto-Redirect-Output-Mark": 70,
+    "auto_redirect_iproute2_fallback_rule_index": 71,
+    "loopback_address": [
+     "192.0.2.73",
+     "192.0.2.74"
+    ],
+    "Strict-Route": true,
+    "route_address": [
+     "192.0.2.77/28",
+     "192.0.2.78/28"
+    ],
+    "route_address_set": [
+     "text 80",
+     "text 81"
+    ],
+    "route_exclude_address": [
+     "192.0.2.83/28",
+     "192.0.2.84/28"
+    ],
+    "ROUTE-EXCLUDE-ADDRESS-SET": [
+     "text 86",
+     "text 87"
+    ],
+    "INCLUDE-INTERFACE": [
+     "text 89",
+     "text 90"
+    ],
+    "exclude_interface": [
+     "text 2",
+     "text 3"
+    ],
+    "include_uid": [
+     5,
+     6
+    ],
+    "include_uid_range": [
+     "text 8",
+     "text 9"
+    ],
+    "EXCLUDE-UID": [
+     11,
+     12
+    ],
+    "Exclude-Uid-Range": [
+     "text 14",
+     "text 15"
+    ],
+    "EXCLUDE-SRC-PORT": [
+     17,
+     18
+    ],
+    "Exclude-Src-Port-Range": [
+     "text 20",
+     "text 21"
+    ],
+    "EXCLUDE-DST-PORT": [
+     23,
+     24
+    ],
+    "Exclude-Dst-Port-Range": [
+     "text 26",
+     "text 27"
+    ],
+    "INCLUDE-ANDROID-USER": [
+     29,
+     30
+    ],
+    "include_package": [
+     "text 32",
+     "text 33"
+    ],
+    "Exclude-Package": [
+     "text 35",
+     "text 36"
+    ],
+    "INCLUDE-MAC-ADDRESS": [
+     "text 38",
+     "text 39"
+    ],
+    "Exclude-Mac-Address": [
+     "text 41",
+     "text 42"
+    ],
+    "endpoint_independent_nat": true,
+    "Udp-Timeout": 44,
+    "icmp_timeout": 45,
+    "disable_icmp_forwarding": true,
+    "congestion_controller": "text 47",
+    "FILE-DESCRIPTOR": 48,
+    "INET4-ROUTE-ADDRESS": [
+     "192.0.2.50/28",
+     "192.0.2.51/28"
+    ],
+    "INET6-ROUTE-ADDRESS": [
+     "192.0.2.53/28",
+     "192.0.2.54/28"
+    ],
+    "INET4-ROUTE-EXCLUDE-ADDRESS": [
+     "192.0.2.56/28",
+     "192.0.2.57/28"
+    ],
+    "Inet6-Route-Exclude-Address": [
+     "192.0.2.59/28",
+     "192.0.2.60/28"
+    ],
+    "RECVMSGX": true,
+    "SENDMSGX": true,
+    "processors_per_channel": 63,
+    "NAME": "text 64",
+    "LISTEN": "text 65",
+    "Port": "text 66",
+    "rule": "text 67",
+    "PROXY": "text 68",
+    "Routing-Mark": 69
+   }
+  },
+  "tun/empty": {
+   "type": "tun",
+   "fields": {
+    "device": "",
+    "stack": null,
+    "dns-mode": "",
+    "dns-hijack": [],
+    "auto-route": 0,
+    "auto-detect-interface": 0,
+    "mtu": 0,
+    "gso": 0,
+    "gso-max-size": 0,
+    "inet4-address": [],
+    "inet6-address": [],
+    "iproute2-table-index": 0,
+    "iproute2-rule-index": 0,
+    "auto-redirect": 0,
+    "auto-redirect-input-mark": 0,
+    "auto-redirect-output-mark": 0,
+    "auto-redirect-iproute2-fallback-rule-index": 0,
+    "loopback-address": [],
+    "strict-route": 0,
+    "route-address": [],
+    "route-address-set": [],
+    "route-exclude-address": [],
+    "route-exclude-address-set": [],
+    "include-interface": [],
+    "exclude-interface": [],
+    "include-uid": [],
+    "include-uid-range": [],
+    "exclude-uid": [],
+    "exclude-uid-range": [],
+    "exclude-src-port": [],
+    "exclude-src-port-range": [],
+    "exclude-dst-port": [],
+    "exclude-dst-port-range": [],
+    "include-android-user": [],
+    "include-package": [],
+    "exclude-package": [],
+    "include-mac-address": [],
+    "exclude-mac-address": [],
+    "endpoint-independent-nat": 0,
+    "udp-timeout": 0,
+    "icmp-timeout": 0,
+    "disable-icmp-forwarding": 0,
+    "congestion-controller": "",
+    "file-descriptor": 0,
+    "inet4-route-address": [],
+    "inet6-route-address": [],
+    "inet4-route-exclude-address": [],
+    "inet6-route-exclude-address": [],
+    "recvmsgx": 0,
+    "sendmsgx": 0,
+    "processors-per-channel": 0,
+    "name": "",
+    "listen": "",
+    "port": "",
+    "rule": "",
+    "proxy": "",
+    "routing-mark": 0
+   }
+  },
+  "shadowsocks/none": {
+   "type": "shadowsocks",
+   "fields": {}
+  },
+  "shadowsocks/all": {
+   "type": "shadowsocks",
+   "fields": {
+    "password": "text 70",
+    "users": {
+     "k0": "text 72",
+     "k1": "text 73"
+    },
+    "cipher": "text 74",
+    "udp": true,
+    "mux-option": {
+     "padding": true,
+     "brutal": {
+      "enabled": true,
+      "up": "text 80",
+      "down": "text 81"
+     }
+    },
+    "shadow-tls": {
+     "enable": true,
+     "version": 84,
+     "password": "text 85",
+     "users": [
+      {
+       "name": "text 88",
+       "password": "text 89"
+      },
+      {
+       "name": "text 1",
+       "password": "text 2"
+      }
+     ],
+     "handshake": {
+      "dest": "text 4",
+      "proxy": "text 5"
+     },
+     "handshake-for-server-name": {
+      "k0": {
+       "dest": "text 8",
+       "proxy": "text 9"
+      },
+      "k1": {
+       "dest": "text 11",
+       "proxy": "text 12"
+      }
+     },
+     "strict-mode": true,
+     "wildcard-sni": "text 14"
+    },
+    "res-tls": {
+     "enable": true,
+     "dest": "text 17",
+     "password": "text 18",
+     "restls-script": "text 19",
+     "min-record-len": 20,
+     "rate-limit": 21,
+     "proxy": "text 22"
+    },
+    "jls-config": {
+     "enable": true,
+     "users": [
+      {
+       "username": "text 27",
+       "password": "text 28"
+      },
+      {
+       "username": "text 30",
+       "password": "text 31"
+      }
+     ],
+     "sni": "text 32",
+     "dest": "text 33",
+     "alpn": [
+      "text 35",
+      "text 36"
+     ],
+     "proxy": "text 37",
+     "rate-limit": 38
+    },
+    "kcp-tun": {
+     "enable": true,
+     "key": "text 41",
+     "crypt": "text 42",
+     "mode": "text 43",
+     "conn": 44,
+     "autoexpire": 45,
+     "scavengettl": 46,
+     "mtu": 47,
+     "ratelimit": 48,
+     "sndwnd": 49,
+     "rcvwnd": 50,
+     "datashard": 51,
+     "parityshard": 52,
+     "dscp": 53,
+     "nocomp": true,
+     "acknodelay": true,
+     "nodelay": 56,
+     "interval": 57,
+     "resend": 58,
+     "nc": 59,
+     "sockbuf": 60,
+     "smuxver": 61,
+     "smuxbuf": 62,
+     "framesize": 63,
+     "streambuf": 64,
+     "keepalive": 65
+    },
+    "simple-obfs": {
+     "enable": true,
+     "mode": "text 68"
+    },
+    "name": "text 69",
+    "listen": "text 70",
+    "port": "text 71",
+    "rule": "text 72",
+    "proxy": "text 73",
+    "routing-mark": 74
+   }
+  },
+  "shadowsocks/other-kinds": {
+   "type": "shadowsocks",
+   "fields": {
+    "password": -75,
+    "users": {
+     "k0": 77.5,
+     "k1": ""
+    },
+    "cipher": 79,
+    "udp": false,
+    "mux-option": {
+     "padding": false,
+     "brutal": {
+      "enabled": false,
+      "up": "",
+      "down": -86
+     }
+    },
+    "shadow-tls": {
+     "enable": 0,
+     "version": "89",
+     "password": -90,
+     "users": [
+      {
+       "name": 3.5,
+       "password": 4.5
+      },
+      {
+       "name": -6,
+       "password": 7
+      }
+     ],
+     "handshake": {
+      "dest": -9,
+      "proxy": 10.5
+     },
+     "handshake-for-server-name": {
+      "k0": {
+       "dest": 13.5,
+       "proxy": 14
+      },
+      "k1": {
+       "dest": 16.5,
+       "proxy": ""
+      }
+     },
+     "strict-mode": 0,
+     "wildcard-sni": 19.5
+    },
+    "res-tls": {
+     "enable": false,
+     "dest": "",
+     "password": "",
+     "restls-script": 24,
+     "min-record-len": 25.75,
+     "rate-limit": 26.75,
+     "proxy": -27
+    },
+    "jls-config": {
+     "enable": 0,
+     "users": [
+      {
+       "username": "",
+       "password": 33.5
+      },
+      {
+       "username": 35.5,
+       "password": -36
+      }
+     ],
+     "sni": -37,
+     "dest": 38,
+     "alpn": [
+      -40,
+      41.5
+     ],
+     "proxy": "",
+     "rate-limit": "0x2b"
+    },
+    "kcp-tun": {
+     "enable": 0,
+     "key": -46,
+     "crypt": 47.5,
+     "mode": 48.5,
+     "conn": "49",
+     "autoexpire": 50.75,
+     "scavengettl": "0x33",
+     "mtu": "0x34",
+     "ratelimit": "0x35",
+     "sndwnd": "54",
+     "rcvwnd": "0x37",
+     "datashard": 56.75,
+     "parityshard": "57",
+     "dscp": "0x3a",
+     "nocomp": 1,
+     "acknodelay": 0,
+     "nodelay": "0x3d",
+     "interval": 62.75,
+     "resend": "63",
+     "nc": 64.75,
+     "sockbuf": "65",
+     "smuxver": 66.75,
+     "smuxbuf": 67.75,
+     "framesize": "68",
+     "streambuf": "0x45",
+     "keepalive": "70"
+    },
+    "simple-obfs": {
+     "enable": false,
+     "mode": ""
+    },
+    "name": "",
+    "listen": "",
+    "port": -76,
+    "rule": -77,
+    "proxy": 78,
+    "routing-mark": "79"
+   }
+  },
+  "shadowsocks/wrong": {
+   "type": "shadowsocks",
+   "fields": {
+    "password": "-1",
+    "users": "a",
+    "cipher": [
+     1
+    ],
+    "udp": "zz",
+    "mux-option": "a",
+    "shadow-tls": {
+     "x": 1
+    },
+    "res-tls": {},
+    "jls-config": 5,
+    "kcp-tun": "a",
+    "simple-obfs": {
+     "x": 1
+    },
+    "name": "zz",
+    "listen": "70000",
+    "port": true,
+    "rule": "99999999999999999999",
+    "proxy": true,
+    "routing-mark": "zz"
+   }
+  },
+  "shadowsocks/wrong-again": {
+   "type": "shadowsocks",
+   "fields": {
+    "password": "zz",
+    "users": [
+     1
+    ],
+    "cipher": {
+     "a": 1
+    },
+    "udp": "70000",
+    "mux-option": "a",
+    "shadow-tls": 5,
+    "res-tls": "a",
+    "jls-config": "a",
+    "kcp-tun": {},
+    "simple-obfs": 5,
+    "name": "99999999999999999999",
+    "listen": "70000",
+    "port": "-1",
+    "rule": "zz",
+    "proxy": [
+     1
+    ],
+    "routing-mark": "zz"
+   }
+  },
+  "shadowsocks/nulls": {
+   "type": "shadowsocks",
+   "fields": {
+    "password": null,
+    "users": null,
+    "cipher": null,
+    "udp": null,
+    "mux-option": null,
+    "shadow-tls": null,
+    "res-tls": null,
+    "jls-config": null,
+    "kcp-tun": null,
+    "simple-obfs": null,
+    "name": null,
+    "listen": null,
+    "port": null,
+    "rule": null,
+    "proxy": null,
+    "routing-mark": null
+   }
+  },
+  "shadowsocks/needed": {
+   "type": "shadowsocks",
+   "fields": {
+    "cipher": "text 80",
+    "name": "text 81"
+   }
+  },
+  "shadowsocks/other-names": {
+   "type": "shadowsocks",
+   "fields": {
+    "PASSWORD": "text 82",
+    "USERS": {
+     "k0": "text 84",
+     "k1": "text 85"
+    },
+    "cipher": "text 86",
+    "udp": true,
+    "MUX-OPTION": {
+     "padding": true,
+     "brutal": {
+      "enabled": true,
+      "up": "text 2",
+      "down": "text 3"
+     }
+    },
+    "Shadow-Tls": {
+     "enable": true,
+     "version": 6,
+     "password": "text 7",
+     "users": [
+      {
+       "name": "text 10",
+       "password": "text 11"
+      },
+      {
+       "name": "text 13",
+       "password": "text 14"
+      }
+     ],
+     "handshake": {
+      "dest": "text 16",
+      "proxy": "text 17"
+     },
+     "handshake-for-server-name": {
+      "k0": {
+       "dest": "text 20",
+       "proxy": "text 21"
+      },
+      "k1": {
+       "dest": "text 23",
+       "proxy": "text 24"
+      }
+     },
+     "strict-mode": true,
+     "wildcard-sni": "text 26"
+    },
+    "res_tls": {
+     "enable": true,
+     "dest": "text 29",
+     "password": "text 30",
+     "restls-script": "text 31",
+     "min-record-len": 32,
+     "rate-limit": 33,
+     "proxy": "text 34"
+    },
+    "Jls-Config": {
+     "enable": true,
+     "users": [
+      {
+       "username": "text 39",
+       "password": "text 40"
+      },
+      {
+       "username": "text 42",
+       "password": "text 43"
+      }
+     ],
+     "sni": "text 44",
+     "dest": "text 45",
+     "alpn": [
+      "text 47",
+      "text 48"
+     ],
+     "proxy": "text 49",
+     "rate-limit": 50
+    },
+    "Kcp-Tun": {
+     "enable": true,
+     "key": "text 53",
+     "crypt": "text 54",
+     "mode": "text 55",
+     "conn": 56,
+     "autoexpire": 57,
+     "scavengettl": 58,
+     "mtu": 59,
+     "ratelimit": 60,
+     "sndwnd": 61,
+     "rcvwnd": 62,
+     "datashard": 63,
+     "parityshard": 64,
+     "dscp": 65,
+     "nocomp": true,
+     "acknodelay": true,
+     "nodelay": 68,
+     "interval": 69,
+     "resend": 70,
+     "nc": 71,
+     "sockbuf": 72,
+     "smuxver": 73,
+     "smuxbuf": 74,
+     "framesize": 75,
+     "streambuf": 76,
+     "keepalive": 77
+    },
+    "Simple-Obfs": {
+     "enable": true,
+     "mode": "text 80"
+    },
+    "NAME": "text 81",
+    "listen": "text 82",
+    "port": "text 83",
+    "rule": "text 84",
+    "Proxy": "text 85",
+    "ROUTING-MARK": 86
+   }
+  },
+  "shadowsocks/empty": {
+   "type": "shadowsocks",
+   "fields": {
+    "password": "",
+    "users": {},
+    "cipher": "",
+    "udp": 0,
+    "mux-option": null,
+    "shadow-tls": null,
+    "res-tls": null,
+    "jls-config": null,
+    "kcp-tun": null,
+    "simple-obfs": null,
+    "name": "",
+    "listen": "",
+    "port": "",
+    "rule": "",
+    "proxy": "",
+    "routing-mark": 0
+   }
+  },
+  "snell/none": {
+   "type": "snell",
+   "fields": {}
+  },
+  "snell/all": {
+   "type": "snell",
+   "fields": {
+    "psk": "text 87",
+    "version": 88,
+    "mode": "text 89",
+    "udp": true,
+    "obfs-opts": {
+     "Mode": "text 2",
+     "Host": "text 3"
+    },
+    "shadow-tls": {
+     "enable": true,
+     "version": 6,
+     "password": "text 7",
+     "users": [
+      {
+       "name": "text 10",
+       "password": "text 11"
+      },
+      {
+       "name": "text 13",
+       "password": "text 14"
+      }
+     ],
+     "handshake": {
+      "dest": "text 16",
+      "proxy": "text 17"
+     },
+     "handshake-for-server-name": {
+      "k0": {
+       "dest": "text 20",
+       "proxy": "text 21"
+      },
+      "k1": {
+       "dest": "text 23",
+       "proxy": "text 24"
+      }
+     },
+     "strict-mode": true,
+     "wildcard-sni": "text 26"
+    },
+    "res-tls": {
+     "enable": true,
+     "dest": "text 29",
+     "password": "text 30",
+     "restls-script": "text 31",
+     "min-record-len": 32,
+     "rate-limit": 33,
+     "proxy": "text 34"
+    },
+    "jls-config": {
+     "enable": true,
+     "users": [
+      {
+       "username": "text 39",
+       "password": "text 40"
+      },
+      {
+       "username": "text 42",
+       "password": "text 43"
+      }
+     ],
+     "sni": "text 44",
+     "dest": "text 45",
+     "alpn": [
+      "text 47",
+      "text 48"
+     ],
+     "proxy": "text 49",
+     "rate-limit": 50
+    },
+    "name": "text 51",
+    "listen": "text 52",
+    "port": "text 53",
+    "rule": "text 54",
+    "proxy": "text 55",
+    "routing-mark": 56
+   }
+  },
+  "snell/other-kinds": {
+   "type": "snell",
+   "fields": {
+    "psk": -57,
+    "version": "0x3a",
+    "mode": -59,
+    "udp": 0,
+    "obfs-opts": {
+     "Mode": 62,
+     "Host": 63.5
+    },
+    "shadow-tls": {
+     "enable": 0,
+     "version": "66",
+     "password": 67.5,
+     "users": [
+      {
+       "name": -70,
+       "password": 71
+      },
+      {
+       "name": -73,
+       "password": ""
+      }
+     ],
+     "handshake": {
+      "dest": -76,
+      "proxy": -77
+     },
+     "handshake-for-server-name": {
+      "k0": {
+       "dest": "",
+       "proxy": 81.5
+      },
+      "k1": {
+       "dest": "",
+       "proxy": 84
+      }
+     },
+     "strict-mode": 1,
+     "wildcard-sni": 86.5
+    },
+    "res-tls": {
+     "enable": 1,
+     "dest": -89,
+     "password": 90,
+     "restls-script": 1.5,
+     "min-record-len": 2.75,
+     "rate-limit": 3.75,
+     "proxy": 4
+    },
+    "jls-config": {
+     "enable": 0,
+     "users": [
+      {
+       "username": 9,
+       "password": -10
+      },
+      {
+       "username": "",
+       "password": 13.5
+      }
+     ],
+     "sni": 14.5,
+     "dest": 15,
+     "alpn": [
+      -17,
+      -18
+     ],
+     "proxy": "",
+     "rate-limit": 20.75
+    },
+    "name": -21,
+    "listen": 22.5,
+    "port": 23,
+    "rule": 24,
+    "proxy": 25,
+    "routing-mark": 26.75
+   }
+  },
+  "snell/wrong": {
+   "type": "snell",
+   "fields": {
+    "psk": true,
+    "version": "zz",
+    "mode": "99999999999999999999",
+    "udp": [
+     1
+    ],
+    "obfs-opts": 5,
+    "shadow-tls": [
+     1
+    ],
+    "res-tls": [
+     1
+    ],
+    "jls-config": {},
+    "name": "70000",
+    "listen": true,
+    "port": -1,
+    "rule": -1,
+    "proxy": "zz",
+    "routing-mark": {
+     "a": 1
+    }
+   }
+  },
+  "snell/wrong-again": {
+   "type": "snell",
+   "fields": {
+    "psk": "99999999999999999999",
+    "version": {
+     "a": 1
+    },
+    "mode": "70000",
+    "udp": {
+     "a": 1
+    },
+    "obfs-opts": {
+     "x": 1
+    },
+    "shadow-tls": "a",
+    "res-tls": 5,
+    "jls-config": {
+     "x": 1
+    },
+    "name": "-1",
+    "listen": "70000",
+    "port": [
+     1
+    ],
+    "rule": [
+     1
+    ],
+    "proxy": [
+     1
+    ],
+    "routing-mark": {
+     "a": 1
+    }
+   }
+  },
+  "snell/nulls": {
+   "type": "snell",
+   "fields": {
+    "psk": null,
+    "version": null,
+    "mode": null,
+    "udp": null,
+    "obfs-opts": null,
+    "shadow-tls": null,
+    "res-tls": null,
+    "jls-config": null,
+    "name": null,
+    "listen": null,
+    "port": null,
+    "rule": null,
+    "proxy": null,
+    "routing-mark": null
+   }
+  },
+  "snell/needed": {
+   "type": "snell",
+   "fields": {
+    "psk": "text 27",
+    "name": "text 28"
+   }
+  },
+  "snell/other-names": {
+   "type": "snell",
+   "fields": {
+    "psk": "text 29",
+    "Version": 30,
+    "Mode": "text 31",
+    "UDP": true,
+    "obfs_opts": {
+     "Mode": "text 34",
+     "Host": "text 35"
+    },
+    "Shadow-Tls": {
+     "enable": true,
+     "version": 38,
+     "password": "text 39",
+     "users": [
+      {
+       "name": "text 42",
+       "password": "text 43"
+      },
+      {
+       "name": "text 45",
+       "password": "text 46"
+      }
+     ],
+     "handshake": {
+      "dest": "text 48",
+      "proxy": "text 49"
+     },
+     "handshake-for-server-name": {
+      "k0": {
+       "dest": "text 52",
+       "proxy": "text 53"
+      },
+      "k1": {
+       "dest": "text 55",
+       "proxy": "text 56"
+      }
+     },
+     "strict-mode": true,
+     "wildcard-sni": "text 58"
+    },
+    "res_tls": {
+     "enable": true,
+     "dest": "text 61",
+     "password": "text 62",
+     "restls-script": "text 63",
+     "min-record-len": 64,
+     "rate-limit": 65,
+     "proxy": "text 66"
+    },
+    "JLS-CONFIG": {
+     "enable": true,
+     "users": [
+      {
+       "username": "text 71",
+       "password": "text 72"
+      },
+      {
+       "username": "text 74",
+       "password": "text 75"
+      }
+     ],
+     "sni": "text 76",
+     "dest": "text 77",
+     "alpn": [
+      "text 79",
+      "text 80"
+     ],
+     "proxy": "text 81",
+     "rate-limit": 82
+    },
+    "name": "text 83",
+    "Listen": "text 84",
+    "Port": "text 85",
+    "Rule": "text 86",
+    "PROXY": "text 87",
+    "routing_mark": 88
+   }
+  },
+  "snell/empty": {
+   "type": "snell",
+   "fields": {
+    "psk": "",
+    "version": 0,
+    "mode": "",
+    "udp": 0,
+    "obfs-opts": null,
+    "shadow-tls": null,
+    "res-tls": null,
+    "jls-config": null,
+    "name": "",
+    "listen": "",
+    "port": "",
+    "rule": "",
+    "proxy": "",
+    "routing-mark": 0
+   }
+  },
+  "vmess/none": {
+   "type": "vmess",
+   "fields": {}
+  },
+  "vmess/all": {
+   "type": "vmess",
+   "fields": {
+    "users": [
+     {
+      "username": "text 1",
+      "uuid": "text 2",
+      "alterId": 3
+     },
+     {
+      "username": "text 5",
+      "uuid": "text 6",
+      "alterId": 7
+     }
+    ],
+    "ws-path": "text 8",
+    "grpc-service-name": "text 9",
+    "certificate": "text 10",
+    "private-key": "text 11",
+    "client-auth-type": "text 12",
+    "client-auth-cert": "text 13",
+    "ech-key": "text 14",
+    "shadow-tls": {
+     "enable": true,
+     "version": 17,
+     "password": "text 18",
+     "users": [
+      {
+       "name": "text 21",
+       "password": "text 22"
+      },
+      {
+       "name": "text 24",
+       "password": "text 25"
+      }
+     ],
+     "handshake": {
+      "dest": "text 27",
+      "proxy": "text 28"
+     },
+     "handshake-for-server-name": {
+      "k0": {
+       "dest": "text 31",
+       "proxy": "text 32"
+      },
+      "k1": {
+       "dest": "text 34",
+       "proxy": "text 35"
+      }
+     },
+     "strict-mode": true,
+     "wildcard-sni": "text 37"
+    },
+    "res-tls": {
+     "enable": true,
+     "dest": "text 40",
+     "password": "text 41",
+     "restls-script": "text 42",
+     "min-record-len": 43,
+     "rate-limit": 44,
+     "proxy": "text 45"
+    },
+    "jls-config": {
+     "enable": true,
+     "users": [
+      {
+       "username": "text 50",
+       "password": "text 51"
+      },
+      {
+       "username": "text 53",
+       "password": "text 54"
+      }
+     ],
+     "sni": "text 55",
+     "dest": "text 56",
+     "alpn": [
+      "text 58",
+      "text 59"
+     ],
+     "proxy": "text 60",
+     "rate-limit": 61
+    },
+    "reality-config": {
+     "dest": "text 63",
+     "private-key": "text 64",
+     "short-id": [
+      "text 66",
+      "text 67"
+     ],
+     "server-names": [
+      "text 69",
+      "text 70"
+     ],
+     "max-time-difference": 71,
+     "proxy": "text 72",
+     "limit-fallback-upload": {
+      "after-bytes": 74,
+      "bytes-per-sec": 75,
+      "burst-bytes-per-sec": 76
+     },
+     "limit-fallback-download": {
+      "after-bytes": 78,
+      "bytes-per-sec": 79,
+      "burst-bytes-per-sec": 80
+     }
+    },
+    "tlsmirror-config": {
+     "primary-key": "text 82",
+     "dest": "text 83",
+     "proxy": "text 84",
+     "explicit-nonce-ciphersuites": [
+      86,
+      87
+     ],
+     "defer-instance-derived-write-time": {
+      "base-nanoseconds": 89,
+      "uniform-random-multiplier-nanoseconds": 90
+     },
+     "transport-layer-padding": {
+      "enabled": true
+     },
+     "connection-enrolment": {
+      "primary-ingress-outbound": "text 5",
+      "primary-egress-outbound": "text 6"
+     },
+     "sequence-watermarking-enabled": true
+    },
+    "mekya-config": {
+     "enable": true,
+     "url": "text 10",
+     "h2-pool-size": 11,
+     "max-write-delay": 12,
+     "max-request-size": 13,
+     "polling-interval-initial": 14,
+     "max-write-size": 15,
+     "max-write-duration-ms": 16,
+     "max-simultaneous-write-connection": 17,
+     "packet-writing-buffer": 18,
+     "kcp": {
+      "enable": true,
+      "mtu": 21,
+      "tti": 22,
+      "uplink-capacity": 23,
+      "downlink-capacity": 24,
+      "congestion": true,
+      "write-buffer": 26,
+      "read-buffer": 27,
+      "seed": "text 28",
+      "header": "text 29"
+     }
+    },
+    "mkcp-config": {
+     "enable": true,
+     "mtu": 32,
+     "tti": 33,
+     "uplink-capacity": 34,
+     "downlink-capacity": 35,
+     "congestion": true,
+     "write-buffer": 37,
+     "read-buffer": 38,
+     "seed": "text 39",
+     "header": "text 40"
+    },
+    "mux-option": {
+     "padding": true,
+     "brutal": {
+      "enabled": true,
+      "up": "text 45",
+      "down": "text 46"
+     }
+    },
+    "name": "text 47",
+    "listen": "text 48",
+    "port": "text 49",
+    "rule": "text 50",
+    "proxy": "text 51",
+    "routing-mark": 52
+   }
+  },
+  "vmess/other-kinds": {
+   "type": "vmess",
+   "fields": {
+    "users": [
+     {
+      "username": -55,
+      "uuid": 56,
+      "alterId": 57.75
+     },
+     {
+      "username": 59,
+      "uuid": "",
+      "alterId": 61.75
+     }
+    ],
+    "ws-path": -62,
+    "grpc-service-name": 63.5,
+    "certificate": 64,
+    "private-key": 65,
+    "client-auth-type": -66,
+    "client-auth-cert": 67,
+    "ech-key": -68,
+    "shadow-tls": {
+     "enable": 0,
+     "version": 71.75,
+     "password": 72,
+     "users": [
+      {
+       "name": 75.5,
+       "password": ""
+      },
+      {
+       "name": -78,
+       "password": -79
+      }
+     ],
+     "handshake": {
+      "dest": 81,
+      "proxy": 82.5
+     },
+     "handshake-for-server-name": {
+      "k0": {
+       "dest": 85.5,
+       "proxy": -86
+      },
+      "k1": {
+       "dest": 88.5,
+       "proxy": ""
+      }
+     },
+     "strict-mode": false,
+     "wildcard-sni": -1
+    },
+    "res-tls": {
+     "enable": 1,
+     "dest": -4,
+     "password": -5,
+     "restls-script": 6,
+     "min-record-len": "7",
+     "rate-limit": "8",
+     "proxy": 9
+    },
+    "jls-config": {
+     "enable": 0,
+     "users": [
+      {
+       "username": -14,
+       "password": -15
+      },
+      {
+       "username": 17,
+       "password": -18
+      }
+     ],
+     "sni": -19,
+     "dest": 20.5,
+     "alpn": [
+      22,
+      ""
+     ],
+     "proxy": "",
+     "rate-limit": "0x19"
+    },
+    "reality-config": {
+     "dest": 27,
+     "private-key": 28.5,
+     "short-id": [
+      30,
+      31
+     ],
+     "server-names": [
+      -33,
+      -34
+     ],
+     "max-time-difference": "35",
+     "proxy": 36,
+     "limit-fallback-upload": {
+      "after-bytes": "38",
+      "bytes-per-sec": "39",
+      "burst-bytes-per-sec": "0x28"
+     },
+     "limit-fallback-download": {
+      "after-bytes": 42.75,
+      "bytes-per-sec": "43",
+      "burst-bytes-per-sec": "44"
+     }
+    },
+    "tlsmirror-config": {
+     "primary-key": -46,
+     "dest": -47,
+     "proxy": 48.5,
+     "explicit-nonce-ciphersuites": [
+      50.75,
+      "51"
+     ],
+     "defer-instance-derived-write-time": {
+      "base-nanoseconds": 53.75,
+      "uniform-random-multiplier-nanoseconds": "0x36"
+     },
+     "transport-layer-padding": {
+      "enabled": 1
+     },
+     "connection-enrolment": {
+      "primary-ingress-outbound": 59,
+      "primary-egress-outbound": 60.5
+     },
+     "sequence-watermarking-enabled": 0
+    },
+    "mekya-config": {
+     "enable": 0,
+     "url": 64,
+     "h2-pool-size": "65",
+     "max-write-delay": "66",
+     "max-request-size": "67",
+     "polling-interval-initial": "0x44",
+     "max-write-size": "0x45",
+     "max-write-duration-ms": "0x46",
+     "max-simultaneous-write-connection": "71",
+     "packet-writing-buffer": "72",
+     "kcp": {
+      "enable": 0,
+      "mtu": "75",
+      "tti": "76",
+      "uplink-capacity": "77",
+      "downlink-capacity": "78",
+      "congestion": false,
+      "write-buffer": 80.75,
+      "read-buffer": "0x51",
+      "seed": 82,
+      "header": 83
+     }
+    },
+    "mkcp-config": {
+     "enable": 0,
+     "mtu": "86",
+     "tti": 87.75,
+     "uplink-capacity": "0x58",
+     "downlink-capacity": 89.75,
+     "congestion": 1,
+     "write-buffer": "0x1",
+     "read-buffer": "0x2",
+     "seed": 3,
+     "header": -4
+    },
+    "mux-option": {
+     "padding": false,
+     "brutal": {
+      "enabled": 1,
+      "up": 9.5,
+      "down": ""
+     }
+    },
+    "name": 11,
+    "listen": 12.5,
+    "port": -13,
+    "rule": "",
+    "proxy": "",
+    "routing-mark": "16"
+   }
+  },
+  "vmess/wrong": {
+   "type": "vmess",
+   "fields": {
+    "users": 5,
+    "ws-path": "99999999999999999999",
+    "grpc-service-name": [
+     1
+    ],
+    "certificate": "70000",
+    "private-key": "zz",
+    "client-auth-type": "-1",
+    "client-auth-cert": "-1",
+    "ech-key": "99999999999999999999",
+    "shadow-tls": {
+     "x": 1
+    },
+    "res-tls": {
+     "x": 1
+    },
+    "jls-config": "a",
+    "reality-config": "a",
+    "tlsmirror-config": [
+     1
+    ],
+    "mekya-config": 5,
+    "mkcp-config": 5,
+    "mux-option": 5,
+    "name": "70000",
+    "listen": true,
+    "port": "70000",
+    "rule": [
+     1
+    ],
+    "proxy": "-1",
+    "routing-mark": "-1"
+   }
+  },
+  "vmess/wrong-again": {
+   "type": "vmess",
+   "fields": {
+    "users": true,
+    "ws-path": -1,
+    "grpc-service-name": "-1",
+    "certificate": "-1",
+    "private-key": {
+     "a": 1
+    },
+    "client-auth-type": true,
+    "client-auth-cert": -1,
+    "ech-key": "-1",
+    "shadow-tls": [
+     1
+    ],
+    "res-tls": "a",
+    "jls-config": [
+     1
+    ],
+    "reality-config": {},
+    "tlsmirror-config": {
+     "x": 1
+    },
+    "mekya-config": "a",
+    "mkcp-config": "a",
+    "mux-option": {},
+    "name": "-1",
+    "listen": "-1",
+    "port": "99999999999999999999",
+    "rule": "70000",
+    "proxy": "zz",
+    "routing-mark": -1
+   }
+  },
+  "vmess/nulls": {
+   "type": "vmess",
+   "fields": {
+    "users": null,
+    "ws-path": null,
+    "grpc-service-name": null,
+    "certificate": null,
+    "private-key": null,
+    "client-auth-type": null,
+    "client-auth-cert": null,
+    "ech-key": null,
+    "shadow-tls": null,
+    "res-tls": null,
+    "jls-config": null,
+    "reality-config": null,
+    "tlsmirror-config": null,
+    "mekya-config": null,
+    "mkcp-config": null,
+    "mux-option": null,
+    "name": null,
+    "listen": null,
+    "port": null,
+    "rule": null,
+    "proxy": null,
+    "routing-mark": null
+   }
+  },
+  "vmess/needed": {
+   "type": "vmess",
+   "fields": {
+    "users": [
+     {
+      "username": "text 19",
+      "uuid": "text 20",
+      "alterId": 21
+     },
+     {
+      "username": "text 23",
+      "uuid": "text 24",
+      "alterId": 25
+     }
+    ],
+    "name": "text 26"
+   }
+  },
+  "vmess/other-names": {
+   "type": "vmess",
+   "fields": {
+    "Users": [
+     {
+      "username": "text 29",
+      "uuid": "text 30",
+      "alterId": 31
+     },
+     {
+      "username": "text 33",
+      "uuid": "text 34",
+      "alterId": 35
+     }
+    ],
+    "WS-PATH": "text 36",
+    "GRPC-SERVICE-NAME": "text 37",
+    "certificate": "text 38",
+    "private_key": "text 39",
+    "client_auth_type": "text 40",
+    "Client-Auth-Cert": "text 41",
+    "ECH-KEY": "text 42",
+    "shadow_tls": {
+     "enable": true,
+     "version": 45,
+     "password": "text 46",
+     "users": [
+      {
+       "name": "text 49",
+       "password": "text 50"
+      },
+      {
+       "name": "text 52",
+       "password": "text 53"
+      }
+     ],
+     "handshake": {
+      "dest": "text 55",
+      "proxy": "text 56"
+     },
+     "handshake-for-server-name": {
+      "k0": {
+       "dest": "text 59",
+       "proxy": "text 60"
+      },
+      "k1": {
+       "dest": "text 62",
+       "proxy": "text 63"
+      }
+     },
+     "strict-mode": true,
+     "wildcard-sni": "text 65"
+    },
+    "res_tls": {
+     "enable": true,
+     "dest": "text 68",
+     "password": "text 69",
+     "restls-script": "text 70",
+     "min-record-len": 71,
+     "rate-limit": 72,
+     "proxy": "text 73"
+    },
+    "JLS-CONFIG": {
+     "enable": true,
+     "users": [
+      {
+       "username": "text 78",
+       "password": "text 79"
+      },
+      {
+       "username": "text 81",
+       "password": "text 82"
+      }
+     ],
+     "sni": "text 83",
+     "dest": "text 84",
+     "alpn": [
+      "text 86",
+      "text 87"
+     ],
+     "proxy": "text 88",
+     "rate-limit": 89
+    },
+    "reality_config": {
+     "dest": "text 1",
+     "private-key": "text 2",
+     "short-id": [
+      "text 4",
+      "text 5"
+     ],
+     "server-names": [
+      "text 7",
+      "text 8"
+     ],
+     "max-time-difference": 9,
+     "proxy": "text 10",
+     "limit-fallback-upload": {
+      "after-bytes": 12,
+      "bytes-per-sec": 13,
+      "burst-bytes-per-sec": 14
+     },
+     "limit-fallback-download": {
+      "after-bytes": 16,
+      "bytes-per-sec": 17,
+      "burst-bytes-per-sec": 18
+     }
+    },
+    "TLSMIRROR-CONFIG": {
+     "primary-key": "text 20",
+     "dest": "text 21",
+     "proxy": "text 22",
+     "explicit-nonce-ciphersuites": [
+      24,
+      25
+     ],
+     "defer-instance-derived-write-time": {
+      "base-nanoseconds": 27,
+      "uniform-random-multiplier-nanoseconds": 28
+     },
+     "transport-layer-padding": {
+      "enabled": true
+     },
+     "connection-enrolment": {
+      "primary-ingress-outbound": "text 33",
+      "primary-egress-outbound": "text 34"
+     },
+     "sequence-watermarking-enabled": true
+    },
+    "Mekya-Config": {
+     "enable": true,
+     "url": "text 38",
+     "h2-pool-size": 39,
+     "max-write-delay": 40,
+     "max-request-size": 41,
+     "polling-interval-initial": 42,
+     "max-write-size": 43,
+     "max-write-duration-ms": 44,
+     "max-simultaneous-write-connection": 45,
+     "packet-writing-buffer": 46,
+     "kcp": {
+      "enable": true,
+      "mtu": 49,
+      "tti": 50,
+      "uplink-capacity": 51,
+      "downlink-capacity": 52,
+      "congestion": true,
+      "write-buffer": 54,
+      "read-buffer": 55,
+      "seed": "text 56",
+      "header": "text 57"
+     }
+    },
+    "mkcp_config": {
+     "enable": true,
+     "mtu": 60,
+     "tti": 61,
+     "uplink-capacity": 62,
+     "downlink-capacity": 63,
+     "congestion": true,
+     "write-buffer": 65,
+     "read-buffer": 66,
+     "seed": "text 67",
+     "header": "text 68"
+    },
+    "mux_option": {
+     "padding": true,
+     "brutal": {
+      "enabled": true,
+      "up": "text 73",
+      "down": "text 74"
+     }
+    },
+    "Name": "text 75",
+    "Listen": "text 76",
+    "PORT": "text 77",
+    "RULE": "text 78",
+    "PROXY": "text 79",
+    "Routing-Mark": 80
+   }
+  },
+  "vmess/empty": {
+   "type": "vmess",
+   "fields": {
+    "users": [],
+    "ws-path": "",
+    "grpc-service-name": "",
+    "certificate": "",
+    "private-key": "",
+    "client-auth-type": "",
+    "client-auth-cert": "",
+    "ech-key": "",
+    "shadow-tls": null,
+    "res-tls": null,
+    "jls-config": null,
+    "reality-config": null,
+    "tlsmirror-config": null,
+    "mekya-config": null,
+    "mkcp-config": null,
+    "mux-option": null,
+    "name": "",
+    "listen": "",
+    "port": "",
+    "rule": "",
+    "proxy": "",
+    "routing-mark": 0
+   }
+  },
+  "vless/none": {
+   "type": "vless",
+   "fields": {}
+  },
+  "vless/all": {
+   "type": "vless",
+   "fields": {
+    "users": [
+     {
+      "username": "text 83",
+      "uuid": "text 84",
+      "flow": "text 85"
+     },
+     {
+      "username": "text 87",
+      "uuid": "text 88",
+      "flow": "text 89"
+     }
+    ],
+    "decryption": "text 90",
+    "ws-path": "text 1",
+    "xhttp-config": {
+     "path": "text 3",
+     "host": "text 4",
+     "mode": "text 5",
+     "x-padding-bytes": "text 6",
+     "x-padding-obfs-mode": true,
+     "x-padding-key": "text 8",
+     "x-padding-header": "text 9",
+     "x-padding-placement": "text 10",
+     "x-padding-method": "text 11",
+     "uplink-http-method": "text 12",
+     "session-placement": "text 13",
+     "session-key": "text 14",
+     "seq-placement": "text 15",
+     "seq-key": "text 16",
+     "uplink-data-placement": "text 17",
+     "uplink-data-key": "text 18",
+     "uplink-chunk-size": "text 19",
+     "no-sse-header": true,
+     "sc-stream-up-server-secs": "text 21",
+     "sc-max-buffered-posts": "text 22",
+     "sc-max-each-post-bytes": "text 23"
+    },
+    "grpc-service-name": "text 24",
+    "certificate": "text 25",
+    "private-key": "text 26",
+    "client-auth-type": "text 27",
+    "client-auth-cert": "text 28",
+    "ech-key": "text 29",
+    "allow-insecure": true,
+    "shadow-tls": {
+     "enable": true,
+     "version": 33,
+     "password": "text 34",
+     "users": [
+      {
+       "name": "text 37",
+       "password": "text 38"
+      },
+      {
+       "name": "text 40",
+       "password": "text 41"
+      }
+     ],
+     "handshake": {
+      "dest": "text 43",
+      "proxy": "text 44"
+     },
+     "handshake-for-server-name": {
+      "k0": {
+       "dest": "text 47",
+       "proxy": "text 48"
+      },
+      "k1": {
+       "dest": "text 50",
+       "proxy": "text 51"
+      }
+     },
+     "strict-mode": true,
+     "wildcard-sni": "text 53"
+    },
+    "res-tls": {
+     "enable": true,
+     "dest": "text 56",
+     "password": "text 57",
+     "restls-script": "text 58",
+     "min-record-len": 59,
+     "rate-limit": 60,
+     "proxy": "text 61"
+    },
+    "jls-config": {
+     "enable": true,
+     "users": [
+      {
+       "username": "text 66",
+       "password": "text 67"
+      },
+      {
+       "username": "text 69",
+       "password": "text 70"
+      }
+     ],
+     "sni": "text 71",
+     "dest": "text 72",
+     "alpn": [
+      "text 74",
+      "text 75"
+     ],
+     "proxy": "text 76",
+     "rate-limit": 77
+    },
+    "reality-config": {
+     "dest": "text 79",
+     "private-key": "text 80",
+     "short-id": [
+      "text 82",
+      "text 83"
+     ],
+     "server-names": [
+      "text 85",
+      "text 86"
+     ],
+     "max-time-difference": 87,
+     "proxy": "text 88",
+     "limit-fallback-upload": {
+      "after-bytes": 90,
+      "bytes-per-sec": 1,
+      "burst-bytes-per-sec": 2
+     },
+     "limit-fallback-download": {
+      "after-bytes": 4,
+      "bytes-per-sec": 5,
+      "burst-bytes-per-sec": 6
+     }
+    },
+    "mux-option": {
+     "padding": true,
+     "brutal": {
+      "enabled": true,
+      "up": "text 11",
+      "down": "text 12"
+     }
+    },
+    "name": "text 13",
+    "listen": "text 14",
+    "port": "text 15",
+    "rule": "text 16",
+    "proxy": "text 17",
+    "routing-mark": 18
+   }
+  },
+  "vless/other-kinds": {
+   "type": "vless",
+   "fields": {
+    "users": [
+     {
+      "username": 21,
+      "uuid": "",
+      "flow": -23
+     },
+     {
+      "username": "",
+      "uuid": 26.5,
+      "flow": 27.5
+     }
+    ],
+    "decryption": -28,
+    "ws-path": 29.5,
+    "xhttp-config": {
+     "path": -31,
+     "host": -32,
+     "mode": 33.5,
+     "x-padding-bytes": "",
+     "x-padding-obfs-mode": 0,
+     "x-padding-key": "",
+     "x-padding-header": 37.5,
+     "x-padding-placement": -38,
+     "x-padding-method": -39,
+     "uplink-http-method": "",
+     "session-placement": 41,
+     "session-key": 42,
+     "seq-placement": -43,
+     "seq-key": 44,
+     "uplink-data-placement": -45,
+     "uplink-data-key": "",
+     "uplink-chunk-size": 47.5,
+     "no-sse-header": false,
+     "sc-stream-up-server-secs": 49.5,
+     "sc-max-buffered-posts": 50,
+     "sc-max-each-post-bytes": ""
+    },
+    "grpc-service-name": -52,
+    "certificate": 53.5,
+    "private-key": "",
+    "client-auth-type": 55,
+    "client-auth-cert": 56.5,
+    "ech-key": "",
+    "allow-insecure": 0,
+    "shadow-tls": {
+     "enable": 0,
+     "version": 61.75,
+     "password": 62.5,
+     "users": [
+      {
+       "name": "",
+       "password": 66
+      },
+      {
+       "name": "",
+       "password": ""
+      }
+     ],
+     "handshake": {
+      "dest": 71.5,
+      "proxy": 72
+     },
+     "handshake-for-server-name": {
+      "k0": {
+       "dest": 75,
+       "proxy": 76
+      },
+      "k1": {
+       "dest": "",
+       "proxy": ""
+      }
+     },
+     "strict-mode": 0,
+     "wildcard-sni": -81
+    },
+    "res-tls": {
+     "enable": false,
+     "dest": "",
+     "password": 85,
+     "restls-script": 86.5,
+     "min-record-len": 87.75,
+     "rate-limit": "88",
+     "proxy": 89
+    },
+    "jls-config": {
+     "enable": 0,
+     "users": [
+      {
+       "username": -4,
+       "password": -5
+      },
+      {
+       "username": 7,
+       "password": ""
+      }
+     ],
+     "sni": -9,
+     "dest": 10.5,
+     "alpn": [
+      -12,
+      13.5
+     ],
+     "proxy": 14,
+     "rate-limit": 15.75
+    },
+    "reality-config": {
+     "dest": "",
+     "private-key": 18,
+     "short-id": [
+      "",
+      ""
+     ],
+     "server-names": [
+      23.5,
+      24.5
+     ],
+     "max-time-difference": 25.75,
+     "proxy": -26,
+     "limit-fallback-upload": {
+      "after-bytes": "0x1c",
+      "bytes-per-sec": 29.75,
+      "burst-bytes-per-sec": "30"
+     },
+     "limit-fallback-download": {
+      "after-bytes": "0x20",
+      "bytes-per-sec": 33.75,
+      "burst-bytes-per-sec": "34"
+     }
+    },
+    "mux-option": {
+     "padding": 1,
+     "brutal": {
+      "enabled": false,
+      "up": 39,
+      "down": -40
+     }
+    },
+    "name": 41.5,
+    "listen": -42,
+    "port": 43.5,
+    "rule": 44,
+    "proxy": 45.5,
+    "routing-mark": 46.75
+   }
+  },
+  "vless/wrong": {
+   "type": "vless",
+   "fields": {
+    "users": true,
+    "decryption": -1,
+    "ws-path": "zz",
+    "xhttp-config": [
+     1
+    ],
+    "grpc-service-name": "99999999999999999999",
+    "certificate": "70000",
+    "private-key": true,
+    "client-auth-type": -1,
+    "client-auth-cert": "70000",
+    "ech-key": "-1",
+    "allow-insecure": {
+     "a": 1
+    },
+    "shadow-tls": [
+     1
+    ],
+    "res-tls": [
+     1
+    ],
+    "jls-config": {},
+    "reality-config": [
+     1
+    ],
+    "mux-option": {},
+    "name": "70000",
+    "listen": "99999999999999999999",
+    "port": {
+     "a": 1
+    },
+    "rule": true,
+    "proxy": "70000",
+    "routing-mark": "-1"
+   }
+  },
+  "vless/wrong-again": {
+   "type": "vless",
+   "fields": {
+    "users": [
+     {
+      "a": "b"
+     }
+    ],
+    "decryption": "zz",
+    "ws-path": -1,
+    "xhttp-config": "a",
+    "grpc-service-name": "zz",
+    "certificate": "99999999999999999999",
+    "private-key": "70000",
+    "client-auth-type": "-1",
+    "client-auth-cert": {
+     "a": 1
+    },
+    "ech-key": "99999999999999999999",
+    "allow-insecure": "-1",
+    "shadow-tls": [
+     1
+    ],
+    "res-tls": {},
+    "jls-config": {
+     "x": 1
+    },
+    "reality-config": [
+     1
+    ],
+    "mux-option": "a",
+    "name": "99999999999999999999",
+    "listen": "70000",
+    "port": [
+     1
+    ],
+    "rule": [
+     1
+    ],
+    "proxy": "99999999999999999999",
+    "routing-mark": -1
+   }
+  },
+  "vless/nulls": {
+   "type": "vless",
+   "fields": {
+    "users": null,
+    "decryption": null,
+    "ws-path": null,
+    "xhttp-config": null,
+    "grpc-service-name": null,
+    "certificate": null,
+    "private-key": null,
+    "client-auth-type": null,
+    "client-auth-cert": null,
+    "ech-key": null,
+    "allow-insecure": null,
+    "shadow-tls": null,
+    "res-tls": null,
+    "jls-config": null,
+    "reality-config": null,
+    "mux-option": null,
+    "name": null,
+    "listen": null,
+    "port": null,
+    "rule": null,
+    "proxy": null,
+    "routing-mark": null
+   }
+  },
+  "vless/needed": {
+   "type": "vless",
+   "fields": {
+    "users": [
+     {
+      "username": "text 49",
+      "uuid": "text 50",
+      "flow": "text 51"
+     },
+     {
+      "username": "text 53",
+      "uuid": "text 54",
+      "flow": "text 55"
+     }
+    ],
+    "name": "text 56"
+   }
+  },
+  "vless/other-names": {
+   "type": "vless",
+   "fields": {
+    "Users": [
+     {
+      "username": "text 59",
+      "uuid": "text 60",
+      "flow": "text 61"
+     },
+     {
+      "username": "text 63",
+      "uuid": "text 64",
+      "flow": "text 65"
+     }
+    ],
+    "decryption": "text 66",
+    "ws_path": "text 67",
+    "XHTTP-CONFIG": {
+     "path": "text 69",
+     "host": "text 70",
+     "mode": "text 71",
+     "x-padding-bytes": "text 72",
+     "x-padding-obfs-mode": true,
+     "x-padding-key": "text 74",
+     "x-padding-header": "text 75",
+     "x-padding-placement": "text 76",
+     "x-padding-method": "text 77",
+     "uplink-http-method": "text 78",
+     "session-placement": "text 79",
+     "session-key": "text 80",
+     "seq-placement": "text 81",
+     "seq-key": "text 82",
+     "uplink-data-placement": "text 83",
+     "uplink-data-key": "text 84",
+     "uplink-chunk-size": "text 85",
+     "no-sse-header": true,
+     "sc-stream-up-server-secs": "text 87",
+     "sc-max-buffered-posts": "text 88",
+     "sc-max-each-post-bytes": "text 89"
+    },
+    "GRPC-SERVICE-NAME": "text 90",
+    "Certificate": "text 1",
+    "PRIVATE-KEY": "text 2",
+    "Client-Auth-Type": "text 3",
+    "Client-Auth-Cert": "text 4",
+    "ech_key": "text 5",
+    "Allow-Insecure": true,
+    "SHADOW-TLS": {
+     "enable": true,
+     "version": 9,
+     "password": "text 10",
+     "users": [
+      {
+       "name": "text 13",
+       "password": "text 14"
+      },
+      {
+       "name": "text 16",
+       "password": "text 17"
+      }
+     ],
+     "handshake": {
+      "dest": "text 19",
+      "proxy": "text 20"
+     },
+     "handshake-for-server-name": {
+      "k0": {
+       "dest": "text 23",
+       "proxy": "text 24"
+      },
+      "k1": {
+       "dest": "text 26",
+       "proxy": "text 27"
+      }
+     },
+     "strict-mode": true,
+     "wildcard-sni": "text 29"
+    },
+    "res_tls": {
+     "enable": true,
+     "dest": "text 32",
+     "password": "text 33",
+     "restls-script": "text 34",
+     "min-record-len": 35,
+     "rate-limit": 36,
+     "proxy": "text 37"
+    },
+    "JLS-CONFIG": {
+     "enable": true,
+     "users": [
+      {
+       "username": "text 42",
+       "password": "text 43"
+      },
+      {
+       "username": "text 45",
+       "password": "text 46"
+      }
+     ],
+     "sni": "text 47",
+     "dest": "text 48",
+     "alpn": [
+      "text 50",
+      "text 51"
+     ],
+     "proxy": "text 52",
+     "rate-limit": 53
+    },
+    "Reality-Config": {
+     "dest": "text 55",
+     "private-key": "text 56",
+     "short-id": [
+      "text 58",
+      "text 59"
+     ],
+     "server-names": [
+      "text 61",
+      "text 62"
+     ],
+     "max-time-difference": 63,
+     "proxy": "text 64",
+     "limit-fallback-upload": {
+      "after-bytes": 66,
+      "bytes-per-sec": 67,
+      "burst-bytes-per-sec": 68
+     },
+     "limit-fallback-download": {
+      "after-bytes": 70,
+      "bytes-per-sec": 71,
+      "burst-bytes-per-sec": 72
+     }
+    },
+    "MUX-OPTION": {
+     "padding": true,
+     "brutal": {
+      "enabled": true,
+      "up": "text 77",
+      "down": "text 78"
+     }
+    },
+    "Name": "text 79",
+    "Listen": "text 80",
+    "Port": "text 81",
+    "Rule": "text 82",
+    "PROXY": "text 83",
+    "routing_mark": 84
+   }
+  },
+  "vless/empty": {
+   "type": "vless",
+   "fields": {
+    "users": [],
+    "decryption": "",
+    "ws-path": "",
+    "xhttp-config": null,
+    "grpc-service-name": "",
+    "certificate": "",
+    "private-key": "",
+    "client-auth-type": "",
+    "client-auth-cert": "",
+    "ech-key": "",
+    "allow-insecure": 0,
+    "shadow-tls": null,
+    "res-tls": null,
+    "jls-config": null,
+    "reality-config": null,
+    "mux-option": null,
+    "name": "",
+    "listen": "",
+    "port": "",
+    "rule": "",
+    "proxy": "",
+    "routing-mark": 0
+   }
+  },
+  "trojan/none": {
+   "type": "trojan",
+   "fields": {}
+  },
+  "trojan/all": {
+   "type": "trojan",
+   "fields": {
+    "users": [
+     {
+      "username": "text 87",
+      "password": "text 88"
+     },
+     {
+      "username": "text 90",
+      "password": "text 1"
+     }
+    ],
+    "ws-path": "text 2",
+    "grpc-service-name": "text 3",
+    "certificate": "text 4",
+    "private-key": "text 5",
+    "client-auth-type": "text 6",
+    "client-auth-cert": "text 7",
+    "ech-key": "text 8",
+    "allow-insecure": true,
+    "shadow-tls": {
+     "enable": true,
+     "version": 12,
+     "password": "text 13",
+     "users": [
+      {
+       "name": "text 16",
+       "password": "text 17"
+      },
+      {
+       "name": "text 19",
+       "password": "text 20"
+      }
+     ],
+     "handshake": {
+      "dest": "text 22",
+      "proxy": "text 23"
+     },
+     "handshake-for-server-name": {
+      "k0": {
+       "dest": "text 26",
+       "proxy": "text 27"
+      },
+      "k1": {
+       "dest": "text 29",
+       "proxy": "text 30"
+      }
+     },
+     "strict-mode": true,
+     "wildcard-sni": "text 32"
+    },
+    "res-tls": {
+     "enable": true,
+     "dest": "text 35",
+     "password": "text 36",
+     "restls-script": "text 37",
+     "min-record-len": 38,
+     "rate-limit": 39,
+     "proxy": "text 40"
+    },
+    "jls-config": {
+     "enable": true,
+     "users": [
+      {
+       "username": "text 45",
+       "password": "text 46"
+      },
+      {
+       "username": "text 48",
+       "password": "text 49"
+      }
+     ],
+     "sni": "text 50",
+     "dest": "text 51",
+     "alpn": [
+      "text 53",
+      "text 54"
+     ],
+     "proxy": "text 55",
+     "rate-limit": 56
+    },
+    "reality-config": {
+     "dest": "text 58",
+     "private-key": "text 59",
+     "short-id": [
+      "text 61",
+      "text 62"
+     ],
+     "server-names": [
+      "text 64",
+      "text 65"
+     ],
+     "max-time-difference": 66,
+     "proxy": "text 67",
+     "limit-fallback-upload": {
+      "after-bytes": 69,
+      "bytes-per-sec": 70,
+      "burst-bytes-per-sec": 71
+     },
+     "limit-fallback-download": {
+      "after-bytes": 73,
+      "bytes-per-sec": 74,
+      "burst-bytes-per-sec": 75
+     }
+    },
+    "mux-option": {
+     "padding": true,
+     "brutal": {
+      "enabled": true,
+      "up": "text 80",
+      "down": "text 81"
+     }
+    },
+    "ss-option": {
+     "enabled": true,
+     "method": "text 84",
+     "password": "text 85"
+    },
+    "name": "text 86",
+    "listen": "text 87",
+    "port": "text 88",
+    "rule": "text 89",
+    "proxy": "text 90",
+    "routing-mark": 1
+   }
+  },
+  "trojan/other-kinds": {
+   "type": "trojan",
+   "fields": {
+    "users": [
+     {
+      "username": "",
+      "password": 5.5
+     },
+     {
+      "username": "",
+      "password": ""
+     }
+    ],
+    "ws-path": "",
+    "grpc-service-name": 10.5,
+    "certificate": 11.5,
+    "private-key": -12,
+    "client-auth-type": -13,
+    "client-auth-cert": "",
+    "ech-key": 15.5,
+    "allow-insecure": 1,
+    "shadow-tls": {
+     "enable": 1,
+     "version": 19.75,
+     "password": 20,
+     "users": [
+      {
+       "name": "",
+       "password": 24
+      },
+      {
+       "name": 26,
+       "password": -27
+      }
+     ],
+     "handshake": {
+      "dest": "",
+      "proxy": ""
+     },
+     "handshake-for-server-name": {
+      "k0": {
+       "dest": -33,
+       "proxy": 34.5
+      },
+      "k1": {
+       "dest": -36,
+       "proxy": -37
+      }
+     },
+     "strict-mode": 1,
+     "wildcard-sni": -39
+    },
+    "res-tls": {
+     "enable": false,
+     "dest": 42,
+     "password": 43.5,
+     "restls-script": 44,
+     "min-record-len": "0x2d",
+     "rate-limit": "0x2e",
+     "proxy": ""
+    },
+    "jls-config": {
+     "enable": 0,
+     "users": [
+      {
+       "username": -52,
+       "password": ""
+      },
+      {
+       "username": 55.5,
+       "password": 56
+      }
+     ],
+     "sni": 57.5,
+     "dest": -58,
+     "alpn": [
+      -60,
+      61.5
+     ],
+     "proxy": 62,
+     "rate-limit": 63.75
+    },
+    "reality-config": {
+     "dest": 65,
+     "private-key": 66.5,
+     "short-id": [
+      68,
+      69
+     ],
+     "server-names": [
+      71,
+      72.5
+     ],
+     "max-time-difference": "73",
+     "proxy": 74,
+     "limit-fallback-upload": {
+      "after-bytes": 76.75,
+      "bytes-per-sec": "0x4d",
+      "burst-bytes-per-sec": "78"
+     },
+     "limit-fallback-download": {
+      "after-bytes": 80.75,
+      "bytes-per-sec": 81.75,
+      "burst-bytes-per-sec": "0x52"
+     }
+    },
+    "mux-option": {
+     "padding": 1,
+     "brutal": {
+      "enabled": 0,
+      "up": 87,
+      "down": 88
+     }
+    },
+    "ss-option": {
+     "enabled": false,
+     "method": "",
+     "password": 2
+    },
+    "name": "",
+    "listen": -4,
+    "port": 5.5,
+    "rule": 6.5,
+    "proxy": 7.5,
+    "routing-mark": "0x8"
+   }
+  },
+  "trojan/wrong": {
+   "type": "trojan",
+   "fields": {
+    "users": [
+     [
+      "x"
+     ]
+    ],
+    "ws-path": true,
+    "grpc-service-name": true,
+    "certificate": true,
+    "private-key": "99999999999999999999",
+    "client-auth-type": [
+     1
+    ],
+    "client-auth-cert": true,
+    "ech-key": "zz",
+    "allow-insecure": [
+     1
+    ],
+    "shadow-tls": {
+     "x": 1
+    },
+    "res-tls": [
+     1
+    ],
+    "jls-config": {},
+    "reality-config": [
+     1
+    ],
+    "mux-option": "a",
+    "ss-option": [
+     1
+    ],
+    "name": {
+     "a": 1
+    },
+    "listen": {
+     "a": 1
+    },
+    "port": "-1",
+    "rule": "-1",
+    "proxy": "-1",
+    "routing-mark": true
+   }
+  },
+  "trojan/wrong-again": {
+   "type": "trojan",
+   "fields": {
+    "users": [
+     {
+      "a": "b"
+     }
+    ],
+    "ws-path": [
+     1
+    ],
+    "grpc-service-name": -1,
+    "certificate": -1,
+    "private-key": "99999999999999999999",
+    "client-auth-type": {
+     "a": 1
+    },
+    "client-auth-cert": "70000",
+    "ech-key": "zz",
+    "allow-insecure": "-1",
+    "shadow-tls": {},
+    "res-tls": {
+     "x": 1
+    },
+    "jls-config": {},
+    "reality-config": 5,
+    "mux-option": [
+     1
+    ],
+    "ss-option": {
+     "x": 1
+    },
+    "name": true,
+    "listen": {
+     "a": 1
+    },
+    "port": "-1",
+    "rule": "zz",
+    "proxy": "99999999999999999999",
+    "routing-mark": true
+   }
+  },
+  "trojan/nulls": {
+   "type": "trojan",
+   "fields": {
+    "users": null,
+    "ws-path": null,
+    "grpc-service-name": null,
+    "certificate": null,
+    "private-key": null,
+    "client-auth-type": null,
+    "client-auth-cert": null,
+    "ech-key": null,
+    "allow-insecure": null,
+    "shadow-tls": null,
+    "res-tls": null,
+    "jls-config": null,
+    "reality-config": null,
+    "mux-option": null,
+    "ss-option": null,
+    "name": null,
+    "listen": null,
+    "port": null,
+    "rule": null,
+    "proxy": null,
+    "routing-mark": null
+   }
+  },
+  "trojan/needed": {
+   "type": "trojan",
+   "fields": {
+    "users": [
+     {
+      "username": "text 11",
+      "password": "text 12"
+     },
+     {
+      "username": "text 14",
+      "password": "text 15"
+     }
+    ],
+    "name": "text 16"
+   }
+  },
+  "trojan/other-names": {
+   "type": "trojan",
+   "fields": {
+    "USERS": [
+     {
+      "username": "text 19",
+      "password": "text 20"
+     },
+     {
+      "username": "text 22",
+      "password": "text 23"
+     }
+    ],
+    "Ws-Path": "text 24",
+    "Grpc-Service-Name": "text 25",
+    "CERTIFICATE": "text 26",
+    "private_key": "text 27",
+    "CLIENT-AUTH-TYPE": "text 28",
+    "Client-Auth-Cert": "text 29",
+    "Ech-Key": "text 30",
+    "ALLOW-INSECURE": true,
+    "shadow_tls": {
+     "enable": true,
+     "version": 34,
+     "password": "text 35",
+     "users": [
+      {
+       "name": "text 38",
+       "password": "text 39"
+      },
+      {
+       "name": "text 41",
+       "password": "text 42"
+      }
+     ],
+     "handshake": {
+      "dest": "text 44",
+      "proxy": "text 45"
+     },
+     "handshake-for-server-name": {
+      "k0": {
+       "dest": "text 48",
+       "proxy": "text 49"
+      },
+      "k1": {
+       "dest": "text 51",
+       "proxy": "text 52"
+      }
+     },
+     "strict-mode": true,
+     "wildcard-sni": "text 54"
+    },
+    "RES-TLS": {
+     "enable": true,
+     "dest": "text 57",
+     "password": "text 58",
+     "restls-script": "text 59",
+     "min-record-len": 60,
+     "rate-limit": 61,
+     "proxy": "text 62"
+    },
+    "Jls-Config": {
+     "enable": true,
+     "users": [
+      {
+       "username": "text 67",
+       "password": "text 68"
+      },
+      {
+       "username": "text 70",
+       "password": "text 71"
+      }
+     ],
+     "sni": "text 72",
+     "dest": "text 73",
+     "alpn": [
+      "text 75",
+      "text 76"
+     ],
+     "proxy": "text 77",
+     "rate-limit": 78
+    },
+    "Reality-Config": {
+     "dest": "text 80",
+     "private-key": "text 81",
+     "short-id": [
+      "text 83",
+      "text 84"
+     ],
+     "server-names": [
+      "text 86",
+      "text 87"
+     ],
+     "max-time-difference": 88,
+     "proxy": "text 89",
+     "limit-fallback-upload": {
+      "after-bytes": 1,
+      "bytes-per-sec": 2,
+      "burst-bytes-per-sec": 3
+     },
+     "limit-fallback-download": {
+      "after-bytes": 5,
+      "bytes-per-sec": 6,
+      "burst-bytes-per-sec": 7
+     }
+    },
+    "mux_option": {
+     "padding": true,
+     "brutal": {
+      "enabled": true,
+      "up": "text 12",
+      "down": "text 13"
+     }
+    },
+    "Ss-Option": {
+     "enabled": true,
+     "method": "text 16",
+     "password": "text 17"
+    },
+    "NAME": "text 18",
+    "Listen": "text 19",
+    "Port": "text 20",
+    "Rule": "text 21",
+    "Proxy": "text 22",
+    "ROUTING-MARK": 23
+   }
+  },
+  "trojan/empty": {
+   "type": "trojan",
+   "fields": {
+    "users": [],
+    "ws-path": "",
+    "grpc-service-name": "",
+    "certificate": "",
+    "private-key": "",
+    "client-auth-type": "",
+    "client-auth-cert": "",
+    "ech-key": "",
+    "allow-insecure": 0,
+    "shadow-tls": null,
+    "res-tls": null,
+    "jls-config": null,
+    "reality-config": null,
+    "mux-option": null,
+    "ss-option": null,
+    "name": "",
+    "listen": "",
+    "port": "",
+    "rule": "",
+    "proxy": "",
+    "routing-mark": 0
+   }
+  },
+  "hysteria2/none": {
+   "type": "hysteria2",
+   "fields": {}
+  },
+  "hysteria2/all": {
+   "type": "hysteria2",
+   "fields": {
+    "users": {
+     "k0": "text 25",
+     "k1": "text 26"
+    },
+    "obfs": "text 27",
+    "obfs-password": "text 28",
+    "obfs-min-packet-size": 29,
+    "obfs-max-packet-size": 30,
+    "certificate": "text 31",
+    "private-key": "text 32",
+    "client-auth-type": "text 33",
+    "client-auth-cert": "text 34",
+    "ech-key": "text 35",
+    "max-idle-time": 36,
+    "alpn": [
+     "text 38",
+     "text 39"
+    ],
+    "up": "text 40",
+    "down": "text 41",
+    "ignore-client-bandwidth": true,
+    "masquerade": "text 43",
+    "cwnd": 44,
+    "bbr-profile": "text 45",
+    "udp-mtu": 46,
+    "mux-option": {
+     "padding": true,
+     "brutal": {
+      "enabled": true,
+      "up": "text 51",
+      "down": "text 52"
+     }
+    },
+    "realm-opts": {
+     "enable": true,
+     "server-url": "text 55",
+     "token": "text 56",
+     "realm-id": "text 57",
+     "stun-servers": [
+      "text 59",
+      "text 60"
+     ],
+     "sni": "text 61",
+     "skip-cert-verify": true,
+     "name-cert-verify": "text 63",
+     "fingerprint": "text 64",
+     "certificate": "text 65",
+     "private-key": "text 66",
+     "alpn": [
+      "text 68",
+      "text 69"
+     ],
+     "proxy": "text 70"
+    },
+    "initial-stream-receive-window": 71,
+    "max-stream-receive-window": 72,
+    "initial-connection-receive-window": 73,
+    "max-connection-receive-window": 74,
+    "name": "text 75",
+    "listen": "text 76",
+    "port": "text 77",
+    "rule": "text 78",
+    "proxy": "text 79",
+    "routing-mark": 80
+   }
+  },
+  "hysteria2/other-kinds": {
+   "type": "hysteria2",
+   "fields": {
+    "users": {
+     "k0": 82,
+     "k1": 83.5
+    },
+    "obfs": -84,
+    "obfs-password": "",
+    "obfs-min-packet-size": "86",
+    "obfs-max-packet-size": "0x57",
+    "certificate": 88.5,
+    "private-key": 89.5,
+    "client-auth-type": -90,
+    "client-auth-cert": 1.5,
+    "ech-key": 2.5,
+    "max-idle-time": 3.75,
+    "alpn": [
+     5,
+     6
+    ],
+    "up": -7,
+    "down": 8.5,
+    "ignore-client-bandwidth": 0,
+    "masquerade": 10,
+    "cwnd": "0xb",
+    "bbr-profile": "",
+    "udp-mtu": "13",
+    "mux-option": {
+     "padding": 0,
+     "brutal": {
+      "enabled": 1,
+      "up": -18,
+      "down": 19.5
+     }
+    },
+    "realm-opts": {
+     "enable": 0,
+     "server-url": "",
+     "token": 23,
+     "realm-id": 24.5,
+     "stun-servers": [
+      26.5,
+      ""
+     ],
+     "sni": -28,
+     "skip-cert-verify": 1,
+     "name-cert-verify": 30.5,
+     "fingerprint": "",
+     "certificate": -32,
+     "private-key": 33.5,
+     "alpn": [
+      35.5,
+      36
+     ],
+     "proxy": -37
+    },
+    "initial-stream-receive-window": "0x26",
+    "max-stream-receive-window": 39.75,
+    "initial-connection-receive-window": "0x28",
+    "max-connection-receive-window": 41.75,
+    "name": "",
+    "listen": -43,
+    "port": "",
+    "rule": -45,
+    "proxy": -46,
+    "routing-mark": "47"
+   }
+  },
+  "hysteria2/wrong": {
+   "type": "hysteria2",
+   "fields": {
+    "users": "a",
+    "obfs": true,
+    "obfs-password": "-1",
+    "obfs-min-packet-size": [
+     1
+    ],
+    "obfs-max-packet-size": [
+     1
+    ],
+    "certificate": {
+     "a": 1
+    },
+    "private-key": "70000",
+    "client-auth-type": [
+     1
+    ],
+    "client-auth-cert": true,
+    "ech-key": {
+     "a": 1
+    },
+    "max-idle-time": -1,
+    "alpn": 5,
+    "up": "70000",
+    "down": "70000",
+    "ignore-client-bandwidth": true,
+    "masquerade": [
+     1
+    ],
+    "cwnd": true,
+    "bbr-profile": true,
+    "udp-mtu": -1,
+    "mux-option": {},
+    "realm-opts": "a",
+    "initial-stream-receive-window": {
+     "a": 1
+    },
+    "max-stream-receive-window": "zz",
+    "initial-connection-receive-window": true,
+    "max-connection-receive-window": "70000",
+    "name": "70000",
+    "listen": "70000",
+    "port": {
+     "a": 1
+    },
+    "rule": [
+     1
+    ],
+    "proxy": "70000",
+    "routing-mark": "zz"
+   }
+  },
+  "hysteria2/wrong-again": {
+   "type": "hysteria2",
+   "fields": {
+    "users": {
+     "a": [
+      "b",
+      {}
+     ]
+    },
+    "obfs": true,
+    "obfs-password": "70000",
+    "obfs-min-packet-size": "70000",
+    "obfs-max-packet-size": "zz",
+    "certificate": {
+     "a": 1
+    },
+    "private-key": "70000",
+    "client-auth-type": "-1",
+    "client-auth-cert": {
+     "a": 1
+    },
+    "ech-key": true,
+    "max-idle-time": true,
+    "alpn": "a",
+    "up": "-1",
+    "down": true,
+    "ignore-client-bandwidth": [
+     1
+    ],
+    "masquerade": true,
+    "cwnd": {
+     "a": 1
+    },
+    "bbr-profile": true,
+    "udp-mtu": [
+     1
+    ],
+    "mux-option": "a",
+    "realm-opts": {},
+    "initial-stream-receive-window": [
+     1
+    ],
+    "max-stream-receive-window": "-1",
+    "initial-connection-receive-window": true,
+    "max-connection-receive-window": true,
+    "name": [
+     1
+    ],
+    "listen": "-1",
+    "port": "99999999999999999999",
+    "rule": [
+     1
+    ],
+    "proxy": "zz",
+    "routing-mark": "70000"
+   }
+  },
+  "hysteria2/nulls": {
+   "type": "hysteria2",
+   "fields": {
+    "users": null,
+    "obfs": null,
+    "obfs-password": null,
+    "obfs-min-packet-size": null,
+    "obfs-max-packet-size": null,
+    "certificate": null,
+    "private-key": null,
+    "client-auth-type": null,
+    "client-auth-cert": null,
+    "ech-key": null,
+    "max-idle-time": null,
+    "alpn": null,
+    "up": null,
+    "down": null,
+    "ignore-client-bandwidth": null,
+    "masquerade": null,
+    "cwnd": null,
+    "bbr-profile": null,
+    "udp-mtu": null,
+    "mux-option": null,
+    "realm-opts": null,
+    "initial-stream-receive-window": null,
+    "max-stream-receive-window": null,
+    "initial-connection-receive-window": null,
+    "max-connection-receive-window": null,
+    "name": null,
+    "listen": null,
+    "port": null,
+    "rule": null,
+    "proxy": null,
+    "routing-mark": null
+   }
+  },
+  "hysteria2/needed": {
+   "type": "hysteria2",
+   "fields": {
+    "certificate": "text 48",
+    "private-key": "text 49",
+    "name": "text 50"
+   }
+  },
+  "hysteria2/other-names": {
+   "type": "hysteria2",
+   "fields": {
+    "USERS": {
+     "k0": "text 52",
+     "k1": "text 53"
+    },
+    "obfs": "text 54",
+    "OBFS-PASSWORD": "text 55",
+    "Obfs-Min-Packet-Size": 56,
+    "OBFS-MAX-PACKET-SIZE": 57,
+    "CERTIFICATE": "text 58",
+    "PRIVATE-KEY": "text 59",
+    "Client-Auth-Type": "text 60",
+    "CLIENT-AUTH-CERT": "text 61",
+    "Ech-Key": "text 62",
+    "Max-Idle-Time": 63,
+    "alpn": [
+     "text 65",
+     "text 66"
+    ],
+    "UP": "text 67",
+    "Down": "text 68",
+    "ignore_client_bandwidth": true,
+    "MASQUERADE": "text 70",
+    "CWND": 71,
+    "BBR-PROFILE": "text 72",
+    "Udp-Mtu": 73,
+    "Mux-Option": {
+     "padding": true,
+     "brutal": {
+      "enabled": true,
+      "up": "text 78",
+      "down": "text 79"
+     }
+    },
+    "REALM-OPTS": {
+     "enable": true,
+     "server-url": "text 82",
+     "token": "text 83",
+     "realm-id": "text 84",
+     "stun-servers": [
+      "text 86",
+      "text 87"
+     ],
+     "sni": "text 88",
+     "skip-cert-verify": true,
+     "name-cert-verify": "text 90",
+     "fingerprint": "text 1",
+     "certificate": "text 2",
+     "private-key": "text 3",
+     "alpn": [
+      "text 5",
+      "text 6"
+     ],
+     "proxy": "text 7"
+    },
+    "Initial-Stream-Receive-Window": 8,
+    "Max-Stream-Receive-Window": 9,
+    "Initial-Connection-Receive-Window": 10,
+    "Max-Connection-Receive-Window": 11,
+    "Name": "text 12",
+    "Listen": "text 13",
+    "PORT": "text 14",
+    "Rule": "text 15",
+    "PROXY": "text 16",
+    "Routing-Mark": 17
+   }
+  },
+  "hysteria2/empty": {
+   "type": "hysteria2",
+   "fields": {
+    "users": {},
+    "obfs": "",
+    "obfs-password": "",
+    "obfs-min-packet-size": 0,
+    "obfs-max-packet-size": 0,
+    "certificate": "",
+    "private-key": "",
+    "client-auth-type": "",
+    "client-auth-cert": "",
+    "ech-key": "",
+    "max-idle-time": 0,
+    "alpn": [],
+    "up": "",
+    "down": "",
+    "ignore-client-bandwidth": 0,
+    "masquerade": "",
+    "cwnd": 0,
+    "bbr-profile": "",
+    "udp-mtu": 0,
+    "mux-option": null,
+    "realm-opts": null,
+    "initial-stream-receive-window": 0,
+    "max-stream-receive-window": 0,
+    "initial-connection-receive-window": 0,
+    "max-connection-receive-window": 0,
+    "name": "",
+    "listen": "",
+    "port": "",
+    "rule": "",
+    "proxy": "",
+    "routing-mark": 0
+   }
+  },
+  "hysteria2-realm/none": {
+   "type": "hysteria2-realm",
+   "fields": {}
+  },
+  "hysteria2-realm/all": {
+   "type": "hysteria2-realm",
+   "fields": {
+    "token": "text 18",
+    "max-realms": 19,
+    "max-realms-per-ip": 20,
+    "trusted-proxy-header": "text 21",
+    "realm-name-pattern": "text 22",
+    "certificate": "text 23",
+    "private-key": "text 24",
+    "client-auth-type": "text 25",
+    "client-auth-cert": "text 26",
+    "ech-key": "text 27",
+    "alpn": [
+     "text 29",
+     "text 30"
+    ],
+    "name": "text 31",
+    "listen": "text 32",
+    "port": "text 33",
+    "rule": "text 34",
+    "proxy": "text 35",
+    "routing-mark": 36
+   }
+  },
+  "hysteria2-realm/other-kinds": {
+   "type": "hysteria2-realm",
+   "fields": {
+    "token": 37.5,
+    "max-realms": 38.75,
+    "max-realms-per-ip": 39.75,
+    "trusted-proxy-header": 40,
+    "realm-name-pattern": -41,
+    "certificate": 42,
+    "private-key": -43,
+    "client-auth-type": "",
+    "client-auth-cert": -45,
+    "ech-key": 46,
+    "alpn": [
+     -48,
+     ""
+    ],
+    "name": 50,
+    "listen": 51,
+    "port": 52.5,
+    "rule": 53,
+    "proxy": 54,
+    "routing-mark": "0x37"
+   }
+  },
+  "hysteria2-realm/wrong": {
+   "type": "hysteria2-realm",
+   "fields": {
+    "token": true,
+    "max-realms": {
+     "a": 1
+    },
+    "max-realms-per-ip": {
+     "a": 1
+    },
+    "trusted-proxy-header": -1,
+    "realm-name-pattern": "99999999999999999999",
+    "certificate": "99999999999999999999",
+    "private-key": "99999999999999999999",
+    "client-auth-type": "99999999999999999999",
+    "client-auth-cert": "zz",
+    "ech-key": "70000",
+    "alpn": [
+     [
+      "x"
+     ]
+    ],
+    "name": -1,
+    "listen": true,
+    "port": [
+     1
+    ],
+    "rule": {
+     "a": 1
+    },
+    "proxy": {
+     "a": 1
+    },
+    "routing-mark": [
+     1
+    ]
+   }
+  },
+  "hysteria2-realm/wrong-again": {
+   "type": "hysteria2-realm",
+   "fields": {
+    "token": {
+     "a": 1
+    },
+    "max-realms": true,
+    "max-realms-per-ip": "-1",
+    "trusted-proxy-header": "70000",
+    "realm-name-pattern": "-1",
+    "certificate": true,
+    "private-key": {
+     "a": 1
+    },
+    "client-auth-type": [
+     1
+    ],
+    "client-auth-cert": [
+     1
+    ],
+    "ech-key": [
+     1
+    ],
+    "alpn": [
+     {
+      "a": "b"
+     }
+    ],
+    "name": "zz",
+    "listen": "-1",
+    "port": [
+     1
+    ],
+    "rule": "zz",
+    "proxy": "99999999999999999999",
+    "routing-mark": "70000"
+   }
+  },
+  "hysteria2-realm/nulls": {
+   "type": "hysteria2-realm",
+   "fields": {
+    "token": null,
+    "max-realms": null,
+    "max-realms-per-ip": null,
+    "trusted-proxy-header": null,
+    "realm-name-pattern": null,
+    "certificate": null,
+    "private-key": null,
+    "client-auth-type": null,
+    "client-auth-cert": null,
+    "ech-key": null,
+    "alpn": null,
+    "name": null,
+    "listen": null,
+    "port": null,
+    "rule": null,
+    "proxy": null,
+    "routing-mark": null
+   }
+  },
+  "hysteria2-realm/needed": {
+   "type": "hysteria2-realm",
+   "fields": {
+    "token": "text 56",
+    "name": "text 57"
+   }
+  },
+  "hysteria2-realm/other-names": {
+   "type": "hysteria2-realm",
+   "fields": {
+    "token": "text 58",
+    "Max-Realms": 59,
+    "MAX-REALMS-PER-IP": 60,
+    "trusted_proxy_header": "text 61",
+    "realm_name_pattern": "text 62",
+    "certificate": "text 63",
+    "PRIVATE-KEY": "text 64",
+    "client_auth_type": "text 65",
+    "client_auth_cert": "text 66",
+    "ECH-KEY": "text 67",
+    "ALPN": [
+     "text 69",
+     "text 70"
+    ],
+    "name": "text 71",
+    "LISTEN": "text 72",
+    "Port": "text 73",
+    "Rule": "text 74",
+    "proxy": "text 75",
+    "Routing-Mark": 76
+   }
+  },
+  "hysteria2-realm/empty": {
+   "type": "hysteria2-realm",
+   "fields": {
+    "token": "",
+    "max-realms": 0,
+    "max-realms-per-ip": 0,
+    "trusted-proxy-header": "",
+    "realm-name-pattern": "",
+    "certificate": "",
+    "private-key": "",
+    "client-auth-type": "",
+    "client-auth-cert": "",
+    "ech-key": "",
+    "alpn": [],
+    "name": "",
+    "listen": "",
+    "port": "",
+    "rule": "",
+    "proxy": "",
+    "routing-mark": 0
+   }
+  },
+  "tuic/none": {
+   "type": "tuic",
+   "fields": {}
+  },
+  "tuic/all": {
+   "type": "tuic",
+   "fields": {
+    "token": [
+     "text 78",
+     "text 79"
+    ],
+    "users": {
+     "k0": "text 81",
+     "k1": "text 82"
+    },
+    "certificate": "text 83",
+    "private-key": "text 84",
+    "client-auth-type": "text 85",
+    "client-auth-cert": "text 86",
+    "ech-key": "text 87",
+    "congestion-controller": "text 88",
+    "max-idle-time": 89,
+    "authentication-timeout": 90,
+    "alpn": [
+     "text 2",
+     "text 3"
+    ],
+    "max-udp-relay-packet-size": 4,
+    "cwnd": 5,
+    "bbr-profile": "text 6",
+    "mux-option": {
+     "padding": true,
+     "brutal": {
+      "enabled": true,
+      "up": "text 11",
+      "down": "text 12"
+     }
+    },
+    "name": "text 13",
+    "listen": "text 14",
+    "port": "text 15",
+    "rule": "text 16",
+    "proxy": "text 17",
+    "routing-mark": 18
+   }
+  },
+  "tuic/other-kinds": {
+   "type": "tuic",
+   "fields": {
+    "token": [
+     20.5,
+     21.5
+    ],
+    "users": {
+     "k0": -23,
+     "k1": 24
+    },
+    "certificate": "",
+    "private-key": 26,
+    "client-auth-type": 27.5,
+    "client-auth-cert": -28,
+    "ech-key": 29.5,
+    "congestion-controller": 30.5,
+    "max-idle-time": "31",
+    "authentication-timeout": "32",
+    "alpn": [
+     34.5,
+     35
+    ],
+    "max-udp-relay-packet-size": "0x24",
+    "cwnd": "37",
+    "bbr-profile": 38,
+    "mux-option": {
+     "padding": 1,
+     "brutal": {
+      "enabled": 0,
+      "up": "",
+      "down": 44.5
+     }
+    },
+    "name": 45.5,
+    "listen": 46,
+    "port": 47,
+    "rule": "",
+    "proxy": -49,
+    "routing-mark": "50"
+   }
+  },
+  "tuic/wrong": {
+   "type": "tuic",
+   "fields": {
+    "token": [
+     [
+      "x"
+     ]
+    ],
+    "users": "a",
+    "certificate": true,
+    "private-key": "-1",
+    "client-auth-type": {
+     "a": 1
+    },
+    "client-auth-cert": true,
+    "ech-key": true,
+    "congestion-controller": "99999999999999999999",
+    "max-idle-time": [
+     1
+    ],
+    "authentication-timeout": "99999999999999999999",
+    "alpn": {
+     "a": 1
+    },
+    "max-udp-relay-packet-size": {
+     "a": 1
+    },
+    "cwnd": "zz",
+    "bbr-profile": "70000",
+    "mux-option": {
+     "x": 1
+    },
+    "name": "zz",
+    "listen": "99999999999999999999",
+    "port": "-1",
+    "rule": true,
+    "proxy": -1,
+    "routing-mark": "99999999999999999999"
+   }
+  },
+  "tuic/wrong-again": {
+   "type": "tuic",
+   "fields": {
+    "token": "a",
+    "users": "a",
+    "certificate": true,
+    "private-key": "99999999999999999999",
+    "client-auth-type": "zz",
+    "client-auth-cert": {
+     "a": 1
+    },
+    "ech-key": {
+     "a": 1
+    },
+    "congestion-controller": "-1",
+    "max-idle-time": "99999999999999999999",
+    "authentication-timeout": {
+     "a": 1
+    },
+    "alpn": "a",
+    "max-udp-relay-packet-size": {
+     "a": 1
+    },
+    "cwnd": [
+     1
+    ],
+    "bbr-profile": {
+     "a": 1
+    },
+    "mux-option": [
+     1
+    ],
+    "name": {
+     "a": 1
+    },
+    "listen": "zz",
+    "port": {
+     "a": 1
+    },
+    "rule": "70000",
+    "proxy": "99999999999999999999",
+    "routing-mark": "70000"
+   }
+  },
+  "tuic/nulls": {
+   "type": "tuic",
+   "fields": {
+    "token": null,
+    "users": null,
+    "certificate": null,
+    "private-key": null,
+    "client-auth-type": null,
+    "client-auth-cert": null,
+    "ech-key": null,
+    "congestion-controller": null,
+    "max-idle-time": null,
+    "authentication-timeout": null,
+    "alpn": null,
+    "max-udp-relay-packet-size": null,
+    "cwnd": null,
+    "bbr-profile": null,
+    "mux-option": null,
+    "name": null,
+    "listen": null,
+    "port": null,
+    "rule": null,
+    "proxy": null,
+    "routing-mark": null
+   }
+  },
+  "tuic/needed": {
+   "type": "tuic",
+   "fields": {
+    "certificate": "text 51",
+    "private-key": "text 52",
+    "name": "text 53"
+   }
+  },
+  "tuic/other-names": {
+   "type": "tuic",
+   "fields": {
+    "TOKEN": [
+     "text 55",
+     "text 56"
+    ],
+    "USERS": {
+     "k0": "text 58",
+     "k1": "text 59"
+    },
+    "certificate": "text 60",
+    "private_key": "text 61",
+    "client_auth_type": "text 62",
+    "client_auth_cert": "text 63",
+    "Ech-Key": "text 64",
+    "Congestion-Controller": "text 65",
+    "MAX-IDLE-TIME": 66,
+    "authentication_timeout": 67,
+    "Alpn": [
+     "text 69",
+     "text 70"
+    ],
+    "MAX-UDP-RELAY-PACKET-SIZE": 71,
+    "cwnd": 72,
+    "bbr_profile": "text 73",
+    "mux_option": {
+     "padding": true,
+     "brutal": {
+      "enabled": true,
+      "up": "text 78",
+      "down": "text 79"
+     }
+    },
+    "NAME": "text 80",
+    "LISTEN": "text 81",
+    "port": "text 82",
+    "RULE": "text 83",
+    "PROXY": "text 84",
+    "ROUTING-MARK": 85
+   }
+  },
+  "tuic/empty": {
+   "type": "tuic",
+   "fields": {
+    "token": [],
+    "users": {},
+    "certificate": "",
+    "private-key": "",
+    "client-auth-type": "",
+    "client-auth-cert": "",
+    "ech-key": "",
+    "congestion-controller": "",
+    "max-idle-time": 0,
+    "authentication-timeout": 0,
+    "alpn": [],
+    "max-udp-relay-packet-size": 0,
+    "cwnd": 0,
+    "bbr-profile": "",
+    "mux-option": null,
+    "name": "",
+    "listen": "",
+    "port": "",
+    "rule": "",
+    "proxy": "",
+    "routing-mark": 0
+   }
+  },
+  "shadowquic/none": {
+   "type": "shadowquic",
+   "fields": {}
+  },
+  "shadowquic/all": {
+   "type": "shadowquic",
+   "fields": {
+    "users": [
+     {
+      "username": "text 88",
+      "password": "text 89"
+     },
+     {
+      "username": "text 1",
+      "password": "text 2"
+     }
+    ],
+    "jls-upstream": {
+     "addr": "text 4",
+     "sni": "text 5",
+     "proxy": "text 6",
+     "rate-limit": 7
+    },
+    "alpn": [
+     "text 9",
+     "text 10"
+    ],
+    "quic-versions": [
+     "text 12",
+     "text 13"
+    ],
+    "zero-rtt": true,
+    "congestion-controller": "text 15",
+    "up": "text 16",
+    "down": "text 17",
+    "ignore-client-bandwidth": true,
+    "max-idle-time": 19,
+    "max-datagram-frame-size": 20,
+    "recv-window-conn": 21,
+    "recv-window": 22,
+    "disable-mtu-discovery": true,
+    "cwnd": 24,
+    "bbr-profile": "text 25",
+    "mux-option": {
+     "padding": true,
+     "brutal": {
+      "enabled": true,
+      "up": "text 30",
+      "down": "text 31"
+     }
+    },
+    "name": "text 32",
+    "listen": "text 33",
+    "port": "text 34",
+    "rule": "text 35",
+    "proxy": "text 36",
+    "routing-mark": 37
+   }
+  },
+  "shadowquic/other-kinds": {
+   "type": "shadowquic",
+   "fields": {
+    "users": [
+     {
+      "username": 40.5,
+      "password": 41.5
+     },
+     {
+      "username": 43.5,
+      "password": 44
+     }
+    ],
+    "jls-upstream": {
+     "addr": -46,
+     "sni": 47,
+     "proxy": 48,
+     "rate-limit": "49"
+    },
+    "alpn": [
+     51.5,
+     52.5
+    ],
+    "quic-versions": [
+     -54,
+     55
+    ],
+    "zero-rtt": 1,
+    "congestion-controller": "",
+    "up": 58,
+    "down": 59,
+    "ignore-client-bandwidth": 0,
+    "max-idle-time": 61.75,
+    "max-datagram-frame-size": "0x3e",
+    "recv-window-conn": "63",
+    "recv-window": "0x40",
+    "disable-mtu-discovery": false,
+    "cwnd": "66",
+    "bbr-profile": 67,
+    "mux-option": {
+     "padding": 1,
+     "brutal": {
+      "enabled": 0,
+      "up": 72,
+      "down": 73.5
+     }
+    },
+    "name": -74,
+    "listen": 75.5,
+    "port": 76.5,
+    "rule": -77,
+    "proxy": -78,
+    "routing-mark": 79.75
+   }
+  },
+  "shadowquic/wrong": {
+   "type": "shadowquic",
+   "fields": {
+    "users": true,
+    "jls-upstream": [
+     1
+    ],
+    "alpn": 5,
+    "quic-versions": 5,
+    "zero-rtt": "zz",
+    "congestion-controller": {
+     "a": 1
+    },
+    "up": true,
+    "down": "zz",
+    "ignore-client-bandwidth": "99999999999999999999",
+    "max-idle-time": "-1",
+    "max-datagram-frame-size": [
+     1
+    ],
+    "recv-window-conn": true,
+    "recv-window": true,
+    "disable-mtu-discovery": true,
+    "cwnd": "-1",
+    "bbr-profile": -1,
+    "mux-option": 5,
+    "name": "70000",
+    "listen": "99999999999999999999",
+    "port": [
+     1
+    ],
+    "rule": [
+     1
+    ],
+    "proxy": {
+     "a": 1
+    },
+    "routing-mark": "-1"
+   }
+  },
+  "shadowquic/wrong-again": {
+   "type": "shadowquic",
+   "fields": {
+    "users": true,
+    "jls-upstream": [
+     1
+    ],
+    "alpn": "!",
+    "quic-versions": 5,
+    "zero-rtt": [
+     1
+    ],
+    "congestion-controller": "70000",
+    "up": "70000",
+    "down": "70000",
+    "ignore-client-bandwidth": {
+     "a": 1
+    },
+    "max-idle-time": {
+     "a": 1
+    },
+    "max-datagram-frame-size": "70000",
+    "recv-window-conn": "70000",
+    "recv-window": {
+     "a": 1
+    },
+    "disable-mtu-discovery": "-1",
+    "cwnd": {
+     "a": 1
+    },
+    "bbr-profile": "70000",
+    "mux-option": {},
+    "name": "zz",
+    "listen": true,
+    "port": "-1",
+    "rule": "70000",
+    "proxy": [
+     1
+    ],
+    "routing-mark": {
+     "a": 1
+    }
+   }
+  },
+  "shadowquic/nulls": {
+   "type": "shadowquic",
+   "fields": {
+    "users": null,
+    "jls-upstream": null,
+    "alpn": null,
+    "quic-versions": null,
+    "zero-rtt": null,
+    "congestion-controller": null,
+    "up": null,
+    "down": null,
+    "ignore-client-bandwidth": null,
+    "max-idle-time": null,
+    "max-datagram-frame-size": null,
+    "recv-window-conn": null,
+    "recv-window": null,
+    "disable-mtu-discovery": null,
+    "cwnd": null,
+    "bbr-profile": null,
+    "mux-option": null,
+    "name": null,
+    "listen": null,
+    "port": null,
+    "rule": null,
+    "proxy": null,
+    "routing-mark": null
+   }
+  },
+  "shadowquic/needed": {
+   "type": "shadowquic",
+   "fields": {
+    "jls-upstream": {
+     "addr": "text 81",
+     "sni": "text 82",
+     "proxy": "text 83",
+     "rate-limit": 84
+    },
+    "name": "text 85"
+   }
+  },
+  "shadowquic/other-names": {
+   "type": "shadowquic",
+   "fields": {
+    "USERS": [
+     {
+      "username": "text 88",
+      "password": "text 89"
+     },
+     {
+      "username": "text 1",
+      "password": "text 2"
+     }
+    ],
+    "JLS-UPSTREAM": {
+     "addr": "text 4",
+     "sni": "text 5",
+     "proxy": "text 6",
+     "rate-limit": 7
+    },
+    "alpn": [
+     "text 9",
+     "text 10"
+    ],
+    "quic_versions": [
+     "text 12",
+     "text 13"
+    ],
+    "zero_rtt": true,
+    "congestion_controller": "text 15",
+    "UP": "text 16",
+    "down": "text 17",
+    "Ignore-Client-Bandwidth": true,
+    "MAX-IDLE-TIME": 19,
+    "MAX-DATAGRAM-FRAME-SIZE": 20,
+    "Recv-Window-Conn": 21,
+    "RECV-WINDOW": 22,
+    "disable_mtu_discovery": true,
+    "Cwnd": 24,
+    "BBR-PROFILE": "text 25",
+    "Mux-Option": {
+     "padding": true,
+     "brutal": {
+      "enabled": true,
+      "up": "text 30",
+      "down": "text 31"
+     }
+    },
+    "Name": "text 32",
+    "listen": "text 33",
+    "PORT": "text 34",
+    "RULE": "text 35",
+    "proxy": "text 36",
+    "Routing-Mark": 37
+   }
+  },
+  "shadowquic/empty": {
+   "type": "shadowquic",
+   "fields": {
+    "users": [],
+    "jls-upstream": null,
+    "alpn": [],
+    "quic-versions": [],
+    "zero-rtt": 0,
+    "congestion-controller": "",
+    "up": "",
+    "down": "",
+    "ignore-client-bandwidth": 0,
+    "max-idle-time": 0,
+    "max-datagram-frame-size": 0,
+    "recv-window-conn": 0,
+    "recv-window": 0,
+    "disable-mtu-discovery": 0,
+    "cwnd": 0,
+    "bbr-profile": "",
+    "mux-option": null,
+    "name": "",
+    "listen": "",
+    "port": "",
+    "rule": "",
+    "proxy": "",
+    "routing-mark": 0
+   }
+  },
+  "anytls/none": {
+   "type": "anytls",
+   "fields": {}
+  },
+  "anytls/all": {
+   "type": "anytls",
+   "fields": {
+    "users": {
+     "k0": "text 39",
+     "k1": "text 40"
+    },
+    "certificate": "text 41",
+    "private-key": "text 42",
+    "client-auth-type": "text 43",
+    "client-auth-cert": "text 44",
+    "ech-key": "text 45",
+    "shadow-tls": {
+     "enable": true,
+     "version": 48,
+     "password": "text 49",
+     "users": [
+      {
+       "name": "text 52",
+       "password": "text 53"
+      },
+      {
+       "name": "text 55",
+       "password": "text 56"
+      }
+     ],
+     "handshake": {
+      "dest": "text 58",
+      "proxy": "text 59"
+     },
+     "handshake-for-server-name": {
+      "k0": {
+       "dest": "text 62",
+       "proxy": "text 63"
+      },
+      "k1": {
+       "dest": "text 65",
+       "proxy": "text 66"
+      }
+     },
+     "strict-mode": true,
+     "wildcard-sni": "text 68"
+    },
+    "res-tls": {
+     "enable": true,
+     "dest": "text 71",
+     "password": "text 72",
+     "restls-script": "text 73",
+     "min-record-len": 74,
+     "rate-limit": 75,
+     "proxy": "text 76"
+    },
+    "jls-config": {
+     "enable": true,
+     "users": [
+      {
+       "username": "text 81",
+       "password": "text 82"
+      },
+      {
+       "username": "text 84",
+       "password": "text 85"
+      }
+     ],
+     "sni": "text 86",
+     "dest": "text 87",
+     "alpn": [
+      "text 89",
+      "text 90"
+     ],
+     "proxy": "text 1",
+     "rate-limit": 2
+    },
+    "allow-insecure": true,
+    "padding-scheme": "text 4",
+    "name": "text 5",
+    "listen": "text 6",
+    "port": "text 7",
+    "rule": "text 8",
+    "proxy": "text 9",
+    "routing-mark": 10
+   }
+  },
+  "anytls/other-kinds": {
+   "type": "anytls",
+   "fields": {
+    "users": {
+     "k0": 12,
+     "k1": -13
+    },
+    "certificate": -14,
+    "private-key": 15.5,
+    "client-auth-type": -16,
+    "client-auth-cert": 17,
+    "ech-key": 18,
+    "shadow-tls": {
+     "enable": 0,
+     "version": 21.75,
+     "password": "",
+     "users": [
+      {
+       "name": "",
+       "password": -26
+      },
+      {
+       "name": 28,
+       "password": ""
+      }
+     ],
+     "handshake": {
+      "dest": 31.5,
+      "proxy": 32
+     },
+     "handshake-for-server-name": {
+      "k0": {
+       "dest": -35,
+       "proxy": 36.5
+      },
+      "k1": {
+       "dest": 38.5,
+       "proxy": 39
+      }
+     },
+     "strict-mode": 1,
+     "wildcard-sni": ""
+    },
+    "res-tls": {
+     "enable": 0,
+     "dest": 44.5,
+     "password": -45,
+     "restls-script": 46,
+     "min-record-len": "0x2f",
+     "rate-limit": "0x30",
+     "proxy": 49
+    },
+    "jls-config": {
+     "enable": false,
+     "users": [
+      {
+       "username": "",
+       "password": 55
+      },
+      {
+       "username": -57,
+       "password": ""
+      }
+     ],
+     "sni": -59,
+     "dest": 60.5,
+     "alpn": [
+      -62,
+      ""
+     ],
+     "proxy": 64.5,
+     "rate-limit": "0x41"
+    },
+    "allow-insecure": 1,
+    "padding-scheme": 67.5,
+    "name": -68,
+    "listen": -69,
+    "port": 70,
+    "rule": "",
+    "proxy": 72,
+    "routing-mark": 73.75
+   }
+  },
+  "anytls/wrong": {
+   "type": "anytls",
+   "fields": {
+    "users": [
+     1
+    ],
+    "certificate": [
+     1
+    ],
+    "private-key": "99999999999999999999",
+    "client-auth-type": "70000",
+    "client-auth-cert": "zz",
+    "ech-key": true,
+    "shadow-tls": [
+     1
+    ],
+    "res-tls": [
+     1
+    ],
+    "jls-config": {
+     "x": 1
+    },
+    "allow-insecure": true,
+    "padding-scheme": {
+     "a": 1
+    },
+    "name": "-1",
+    "listen": [
+     1
+    ],
+    "port": "zz",
+    "rule": [
+     1
+    ],
+    "proxy": -1,
+    "routing-mark": "70000"
+   }
+  },
+  "anytls/wrong-again": {
+   "type": "anytls",
+   "fields": {
+    "users": [
+     1
+    ],
+    "certificate": {
+     "a": 1
+    },
+    "private-key": "70000",
+    "client-auth-type": -1,
+    "client-auth-cert": "70000",
+    "ech-key": true,
+    "shadow-tls": {
+     "x": 1
+    },
+    "res-tls": 5,
+    "jls-config": 5,
+    "allow-insecure": "70000",
+    "padding-scheme": true,
+    "name": "99999999999999999999",
+    "listen": "70000",
+    "port": "99999999999999999999",
+    "rule": true,
+    "proxy": -1,
+    "routing-mark": [
+     1
+    ]
+   }
+  },
+  "anytls/nulls": {
+   "type": "anytls",
+   "fields": {
+    "users": null,
+    "certificate": null,
+    "private-key": null,
+    "client-auth-type": null,
+    "client-auth-cert": null,
+    "ech-key": null,
+    "shadow-tls": null,
+    "res-tls": null,
+    "jls-config": null,
+    "allow-insecure": null,
+    "padding-scheme": null,
+    "name": null,
+    "listen": null,
+    "port": null,
+    "rule": null,
+    "proxy": null,
+    "routing-mark": null
+   }
+  },
+  "anytls/needed": {
+   "type": "anytls",
+   "fields": {
+    "name": "text 74"
+   }
+  },
+  "anytls/other-names": {
+   "type": "anytls",
+   "fields": {
+    "users": {
+     "k0": "text 76",
+     "k1": "text 77"
+    },
+    "CERTIFICATE": "text 78",
+    "private_key": "text 79",
+    "client_auth_type": "text 80",
+    "Client-Auth-Cert": "text 81",
+    "Ech-Key": "text 82",
+    "SHADOW-TLS": {
+     "enable": true,
+     "version": 85,
+     "password": "text 86",
+     "users": [
+      {
+       "name": "text 89",
+       "password": "text 90"
+      },
+      {
+       "name": "text 2",
+       "password": "text 3"
+      }
+     ],
+     "handshake": {
+      "dest": "text 5",
+      "proxy": "text 6"
+     },
+     "handshake-for-server-name": {
+      "k0": {
+       "dest": "text 9",
+       "proxy": "text 10"
+      },
+      "k1": {
+       "dest": "text 12",
+       "proxy": "text 13"
+      }
+     },
+     "strict-mode": true,
+     "wildcard-sni": "text 15"
+    },
+    "Res-Tls": {
+     "enable": true,
+     "dest": "text 18",
+     "password": "text 19",
+     "restls-script": "text 20",
+     "min-record-len": 21,
+     "rate-limit": 22,
+     "proxy": "text 23"
+    },
+    "jls_config": {
+     "enable": true,
+     "users": [
+      {
+       "username": "text 28",
+       "password": "text 29"
+      },
+      {
+       "username": "text 31",
+       "password": "text 32"
+      }
+     ],
+     "sni": "text 33",
+     "dest": "text 34",
+     "alpn": [
+      "text 36",
+      "text 37"
+     ],
+     "proxy": "text 38",
+     "rate-limit": 39
+    },
+    "ALLOW-INSECURE": true,
+    "PADDING-SCHEME": "text 41",
+    "NAME": "text 42",
+    "LISTEN": "text 43",
+    "Port": "text 44",
+    "rule": "text 45",
+    "Proxy": "text 46",
+    "routing_mark": 47
+   }
+  },
+  "anytls/empty": {
+   "type": "anytls",
+   "fields": {
+    "users": {},
+    "certificate": "",
+    "private-key": "",
+    "client-auth-type": "",
+    "client-auth-cert": "",
+    "ech-key": "",
+    "shadow-tls": null,
+    "res-tls": null,
+    "jls-config": null,
+    "allow-insecure": 0,
+    "padding-scheme": "",
+    "name": "",
+    "listen": "",
+    "port": "",
+    "rule": "",
+    "proxy": "",
+    "routing-mark": 0
+   }
+  },
+  "mieru/none": {
+   "type": "mieru",
+   "fields": {}
+  },
+  "mieru/all": {
+   "type": "mieru",
+   "fields": {
+    "transport": "text 48",
+    "users": {
+     "k0": "text 50",
+     "k1": "text 51"
+    },
+    "traffic-pattern": "text 52",
+    "user-hint-is-mandatory": true,
+    "tcp-idle-timeout": 54,
+    "name": "text 55",
+    "listen": "text 56",
+    "port": "text 57",
+    "rule": "text 58",
+    "proxy": "text 59",
+    "routing-mark": 60
+   }
+  },
+  "mieru/other-kinds": {
+   "type": "mieru",
+   "fields": {
+    "transport": "",
+    "users": {
+     "k0": "",
+     "k1": -64
+    },
+    "traffic-pattern": 65.5,
+    "user-hint-is-mandatory": 1,
+    "tcp-idle-timeout": "0x43",
+    "name": 68,
+    "listen": 69.5,
+    "port": "",
+    "rule": -71,
+    "proxy": -72,
+    "routing-mark": "0x49"
+   }
+  },
+  "mieru/wrong": {
+   "type": "mieru",
+   "fields": {
+    "transport": "zz",
+    "users": {
+     "a": null
+    },
+    "traffic-pattern": [
+     1
+    ],
+    "user-hint-is-mandatory": "zz",
+    "tcp-idle-timeout": true,
+    "name": "-1",
+    "listen": "zz",
+    "port": {
+     "a": 1
+    },
+    "rule": "70000",
+    "proxy": "-1",
+    "routing-mark": "99999999999999999999"
+   }
+  },
+  "mieru/wrong-again": {
+   "type": "mieru",
+   "fields": {
+    "transport": true,
+    "users": [
+     1
+    ],
+    "traffic-pattern": "99999999999999999999",
+    "user-hint-is-mandatory": "-1",
+    "tcp-idle-timeout": {
+     "a": 1
+    },
+    "name": [
+     1
+    ],
+    "listen": "-1",
+    "port": {
+     "a": 1
+    },
+    "rule": [
+     1
+    ],
+    "proxy": "99999999999999999999",
+    "routing-mark": {
+     "a": 1
+    }
+   }
+  },
+  "mieru/nulls": {
+   "type": "mieru",
+   "fields": {
+    "transport": null,
+    "users": null,
+    "traffic-pattern": null,
+    "user-hint-is-mandatory": null,
+    "tcp-idle-timeout": null,
+    "name": null,
+    "listen": null,
+    "port": null,
+    "rule": null,
+    "proxy": null,
+    "routing-mark": null
+   }
+  },
+  "mieru/needed": {
+   "type": "mieru",
+   "fields": {
+    "transport": "text 74",
+    "users": {
+     "k0": "text 76",
+     "k1": "text 77"
+    },
+    "name": "text 78"
+   }
+  },
+  "mieru/other-names": {
+   "type": "mieru",
+   "fields": {
+    "transport": "text 79",
+    "USERS": {
+     "k0": "text 81",
+     "k1": "text 82"
+    },
+    "TRAFFIC-PATTERN": "text 83",
+    "user_hint_is_mandatory": true,
+    "TCP-IDLE-TIMEOUT": 85,
+    "Name": "text 86",
+    "listen": "text 87",
+    "port": "text 88",
+    "Rule": "text 89",
+    "Proxy": "text 90",
+    "Routing-Mark": 1
+   }
+  },
+  "mieru/empty": {
+   "type": "mieru",
+   "fields": {
+    "transport": "",
+    "users": {},
+    "traffic-pattern": "",
+    "user-hint-is-mandatory": 0,
+    "tcp-idle-timeout": 0,
+    "name": "",
+    "listen": "",
+    "port": "",
+    "rule": "",
+    "proxy": "",
+    "routing-mark": 0
+   }
+  },
+  "sudoku/none": {
+   "type": "sudoku",
+   "fields": {}
+  },
+  "sudoku/all": {
+   "type": "sudoku",
+   "fields": {
+    "key": "text 2",
+    "aead-method": "text 3",
+    "table-type": "text 4",
+    "handshake-timeout": 6,
+    "enable-pure-downlink": true,
+    "custom-table": "text 9",
+    "custom-tables": [
+     "text 11",
+     "text 12"
+    ],
+    "disable-http-mask": true,
+    "http-mask-mode": "text 14",
+    "path-root": "text 15",
+    "fallback": "text 16",
+    "httpmask": {
+     "disable": true,
+     "mode": "text 20",
+     "path-root": "text 21"
+    },
+    "users": [
+     {
+      "key": "text 24",
+      "alias": "text 25"
+     },
+     {
+      "key": "text 27",
+      "alias": "text 28"
+     }
+    ],
+    "padding-rate": 29.25,
+    "udp-mode": "text 30",
+    "mux-option": {
+     "padding": true,
+     "brutal": {
+      "enabled": true,
+      "up": "text 35",
+      "down": "text 36"
+     }
+    },
+    "name": "text 37",
+    "listen": "text 38",
+    "port": "text 39",
+    "rule": "text 40",
+    "proxy": "text 41",
+    "routing-mark": 42
+   }
+  },
+  "sudoku/other-kinds": {
+   "type": "sudoku",
+   "fields": {
+    "key": 43,
+    "aead-method": "",
+    "table-type": -45,
+    "handshake-timeout": 47.75,
+    "enable-pure-downlink": false,
+    "custom-table": 50.5,
+    "custom-tables": [
+     -52,
+     ""
+    ],
+    "disable-http-mask": 1,
+    "http-mask-mode": 55.5,
+    "path-root": "",
+    "fallback": -57,
+    "httpmask": {
+     "disable": false,
+     "mode": 61.5,
+     "path-root": -62
+    },
+    "users": [
+     {
+      "key": "",
+      "alias": 66.5
+     },
+     {
+      "key": 68.5,
+      "alias": 69
+     }
+    ],
+    "padding-rate": 70,
+    "udp-mode": "",
+    "mux-option": {
+     "padding": 1,
+     "brutal": {
+      "enabled": false,
+      "up": 76.5,
+      "down": 77
+     }
+    },
+    "name": "",
+    "listen": "",
+    "port": 80.5,
+    "rule": -81,
+    "proxy": "",
+    "routing-mark": 83.75
+   }
+  },
+  "sudoku/wrong": {
+   "type": "sudoku",
+   "fields": {
+    "key": true,
+    "aead-method": "-1",
+    "table-type": {
+     "a": 1
+    },
+    "handshake-timeout": true,
+    "enable-pure-downlink": "-1",
+    "custom-table": "-1",
+    "custom-tables": "!",
+    "disable-http-mask": true,
+    "http-mask-mode": -1,
+    "path-root": -1,
+    "fallback": "-1",
+    "httpmask": {},
+    "users": true,
+    "padding-rate": -1,
+    "udp-mode": "zz",
+    "mux-option": 5,
+    "name": true,
+    "listen": "99999999999999999999",
+    "port": {
+     "a": 1
+    },
+    "rule": [
+     1
+    ],
+    "proxy": "zz",
+    "routing-mark": "-1"
+   }
+  },
+  "sudoku/wrong-again": {
+   "type": "sudoku",
+   "fields": {
+    "key": "-1",
+    "aead-method": {
+     "a": 1
+    },
+    "table-type": "70000",
+    "handshake-timeout": "70000",
+    "enable-pure-downlink": -1,
+    "custom-table": -1,
+    "custom-tables": 5,
+    "disable-http-mask": "-1",
+    "http-mask-mode": -1,
+    "path-root": "zz",
+    "fallback": "70000",
+    "httpmask": "a",
+    "users": [
+     {
+      "a": "b"
+     }
+    ],
+    "padding-rate": "zz",
+    "udp-mode": "-1",
+    "mux-option": [
+     1
+    ],
+    "name": {
+     "a": 1
+    },
+    "listen": "99999999999999999999",
+    "port": true,
+    "rule": true,
+    "proxy": true,
+    "routing-mark": -1
+   }
+  },
+  "sudoku/nulls": {
+   "type": "sudoku",
+   "fields": {
+    "key": null,
+    "aead-method": null,
+    "table-type": null,
+    "handshake-timeout": null,
+    "enable-pure-downlink": null,
+    "custom-table": null,
+    "custom-tables": null,
+    "disable-http-mask": null,
+    "http-mask-mode": null,
+    "path-root": null,
+    "fallback": null,
+    "httpmask": null,
+    "users": null,
+    "padding-rate": null,
+    "udp-mode": null,
+    "mux-option": null,
+    "name": null,
+    "listen": null,
+    "port": null,
+    "rule": null,
+    "proxy": null,
+    "routing-mark": null
+   }
+  },
+  "sudoku/needed": {
+   "type": "sudoku",
+   "fields": {
+    "key": "text 84",
+    "name": "text 85"
+   }
+  },
+  "sudoku/other-names": {
+   "type": "sudoku",
+   "fields": {
+    "key": "text 86",
+    "Aead-Method": "text 87",
+    "table_type": "text 88",
+    "HANDSHAKE-TIMEOUT": 90,
+    "ENABLE-PURE-DOWNLINK": true,
+    "Custom-Table": "text 3",
+    "custom_tables": [
+     "text 5",
+     "text 6"
+    ],
+    "Disable-Http-Mask": true,
+    "Http-Mask-Mode": "text 8",
+    "PATH-ROOT": "text 9",
+    "FALLBACK": "text 10",
+    "HTTPMASK": {
+     "disable": true,
+     "mode": "text 14",
+     "path-root": "text 15"
+    },
+    "Users": [
+     {
+      "key": "text 18",
+      "alias": "text 19"
+     },
+     {
+      "key": "text 21",
+      "alias": "text 22"
+     }
+    ],
+    "Padding-Rate": 23.25,
+    "udp_mode": "text 24",
+    "Mux-Option": {
+     "padding": true,
+     "brutal": {
+      "enabled": true,
+      "up": "text 29",
+      "down": "text 30"
+     }
+    },
+    "Name": "text 31",
+    "listen": "text 32",
+    "PORT": "text 33",
+    "RULE": "text 34",
+    "PROXY": "text 35",
+    "ROUTING-MARK": 36
+   }
+  },
+  "sudoku/empty": {
+   "type": "sudoku",
+   "fields": {
+    "key": "",
+    "aead-method": "",
+    "table-type": "",
+    "handshake-timeout": 0,
+    "enable-pure-downlink": 0,
+    "custom-table": "",
+    "custom-tables": [],
+    "disable-http-mask": 0,
+    "http-mask-mode": "",
+    "path-root": "",
+    "fallback": "",
+    "httpmask": null,
+    "users": [],
+    "padding-rate": null,
+    "udp-mode": "",
+    "mux-option": null,
+    "name": "",
+    "listen": "",
+    "port": "",
+    "rule": "",
+    "proxy": "",
+    "routing-mark": 0
+   }
+  },
+  "trusttunnel/none": {
+   "type": "trusttunnel",
+   "fields": {}
+  },
+  "trusttunnel/all": {
+   "type": "trusttunnel",
+   "fields": {
+    "users": [
+     {
+      "username": "text 39",
+      "password": "text 40"
+     },
+     {
+      "username": "text 42",
+      "password": "text 43"
+     }
+    ],
+    "certificate": "text 44",
+    "private-key": "text 45",
+    "client-auth-type": "text 46",
+    "client-auth-cert": "text 47",
+    "ech-key": "text 48",
+    "network": [
+     "text 50",
+     "text 51"
+    ],
+    "congestion-controller": "text 52",
+    "cwnd": 53,
+    "bbr-profile": "text 54",
+    "name": "text 55",
+    "listen": "text 56",
+    "port": "text 57",
+    "rule": "text 58",
+    "proxy": "text 59",
+    "routing-mark": 60
+   }
+  },
+  "trusttunnel/other-kinds": {
+   "type": "trusttunnel",
+   "fields": {
+    "users": [
+     {
+      "username": 63,
+      "password": -64
+     },
+     {
+      "username": 66,
+      "password": -67
+     }
+    ],
+    "certificate": -68,
+    "private-key": -69,
+    "client-auth-type": 70.5,
+    "client-auth-cert": -71,
+    "ech-key": 72,
+    "network": [
+     74,
+     75
+    ],
+    "congestion-controller": 76,
+    "cwnd": "77",
+    "bbr-profile": -78,
+    "name": -79,
+    "listen": "",
+    "port": 81.5,
+    "rule": 82,
+    "proxy": 83.5,
+    "routing-mark": 84.75
+   }
+  },
+  "trusttunnel/wrong": {
+   "type": "trusttunnel",
+   "fields": {
+    "users": 5,
+    "certificate": "-1",
+    "private-key": "70000",
+    "client-auth-type": "99999999999999999999",
+    "client-auth-cert": -1,
+    "ech-key": [
+     1
+    ],
+    "network": "a",
+    "congestion-controller": "99999999999999999999",
+    "cwnd": "zz",
+    "bbr-profile": "99999999999999999999",
+    "name": {
+     "a": 1
+    },
+    "listen": {
+     "a": 1
+    },
+    "port": [
+     1
+    ],
+    "rule": "99999999999999999999",
+    "proxy": "zz",
+    "routing-mark": -1
+   }
+  },
+  "trusttunnel/wrong-again": {
+   "type": "trusttunnel",
+   "fields": {
+    "users": 5,
+    "certificate": "70000",
+    "private-key": "zz",
+    "client-auth-type": true,
+    "client-auth-cert": [
+     1
+    ],
+    "ech-key": "zz",
+    "network": true,
+    "congestion-controller": "-1",
+    "cwnd": "-1",
+    "bbr-profile": "99999999999999999999",
+    "name": [
+     1
+    ],
+    "listen": true,
+    "port": "99999999999999999999",
+    "rule": {
+     "a": 1
+    },
+    "proxy": "70000",
+    "routing-mark": {
+     "a": 1
+    }
+   }
+  },
+  "trusttunnel/nulls": {
+   "type": "trusttunnel",
+   "fields": {
+    "users": null,
+    "certificate": null,
+    "private-key": null,
+    "client-auth-type": null,
+    "client-auth-cert": null,
+    "ech-key": null,
+    "network": null,
+    "congestion-controller": null,
+    "cwnd": null,
+    "bbr-profile": null,
+    "name": null,
+    "listen": null,
+    "port": null,
+    "rule": null,
+    "proxy": null,
+    "routing-mark": null
+   }
+  },
+  "trusttunnel/needed": {
+   "type": "trusttunnel",
+   "fields": {
+    "certificate": "text 85",
+    "private-key": "text 86",
+    "name": "text 87"
+   }
+  },
+  "trusttunnel/other-names": {
+   "type": "trusttunnel",
+   "fields": {
+    "USERS": [
+     {
+      "username": "text 90",
+      "password": "text 1"
+     },
+     {
+      "username": "text 3",
+      "password": "text 4"
+     }
+    ],
+    "Certificate": "text 5",
+    "PRIVATE-KEY": "text 6",
+    "CLIENT-AUTH-TYPE": "text 7",
+    "Client-Auth-Cert": "text 8",
+    "ech_key": "text 9",
+    "network": [
+     "text 11",
+     "text 12"
+    ],
+    "CONGESTION-CONTROLLER": "text 13",
+    "Cwnd": 14,
+    "BBR-PROFILE": "text 15",
+    "Name": "text 16",
+    "listen": "text 17",
+    "Port": "text 18",
+    "rule": "text 19",
+    "PROXY": "text 20",
+    "ROUTING-MARK": 21
+   }
+  },
+  "trusttunnel/empty": {
+   "type": "trusttunnel",
+   "fields": {
+    "users": null,
+    "certificate": "",
+    "private-key": "",
+    "client-auth-type": "",
+    "client-auth-cert": "",
+    "ech-key": "",
+    "network": [],
+    "congestion-controller": "",
+    "cwnd": 0,
+    "bbr-profile": "",
+    "name": "",
+    "listen": "",
+    "port": "",
+    "rule": "",
+    "proxy": "",
+    "routing-mark": 0
+   }
+  },
+  "naive/none": {
+   "type": "naive",
+   "fields": {}
+  },
+  "naive/all": {
+   "type": "naive",
+   "fields": {
+    "users": [
+     {
+      "username": "text 24",
+      "password": "text 25"
+     },
+     {
+      "username": "text 27",
+      "password": "text 28"
+     }
+    ],
+    "certificate": "text 29",
+    "private-key": "text 30",
+    "client-auth-type": "text 31",
+    "client-auth-cert": "text 32",
+    "ech-key": "text 33",
+    "network": [
+     "text 35",
+     "text 36"
+    ],
+    "congestion-controller": "text 37",
+    "cwnd": 38,
+    "bbr-profile": "text 39",
+    "name": "text 40",
+    "listen": "text 41",
+    "port": "text 42",
+    "rule": "text 43",
+    "proxy": "text 44",
+    "routing-mark": 45
+   }
+  },
+  "naive/other-kinds": {
+   "type": "naive",
+   "fields": {
+    "users": [
+     {
+      "username": -48,
+      "password": -49
+     },
+     {
+      "username": 51,
+      "password": ""
+     }
+    ],
+    "certificate": -53,
+    "private-key": 54.5,
+    "client-auth-type": "",
+    "client-auth-cert": 56.5,
+    "ech-key": 57,
+    "network": [
+     59,
+     -60
+    ],
+    "congestion-controller": 61,
+    "cwnd": "62",
+    "bbr-profile": 63.5,
+    "name": -64,
+    "listen": "",
+    "port": -66,
+    "rule": -67,
+    "proxy": -68,
+    "routing-mark": 69.75
+   }
+  },
+  "naive/wrong": {
+   "type": "naive",
+   "fields": {
+    "users": [
+     {
+      "a": "b"
+     }
+    ],
+    "certificate": "99999999999999999999",
+    "private-key": "zz",
+    "client-auth-type": "zz",
+    "client-auth-cert": [
+     1
+    ],
+    "ech-key": true,
+    "network": {
+     "a": 1
+    },
+    "congestion-controller": -1,
+    "cwnd": "99999999999999999999",
+    "bbr-profile": "-1",
+    "name": -1,
+    "listen": "99999999999999999999",
+    "port": [
+     1
+    ],
+    "rule": -1,
+    "proxy": {
+     "a": 1
+    },
+    "routing-mark": "99999999999999999999"
+   }
+  },
+  "naive/wrong-again": {
+   "type": "naive",
+   "fields": {
+    "users": "a",
+    "certificate": -1,
+    "private-key": true,
+    "client-auth-type": "zz",
+    "client-auth-cert": "zz",
+    "ech-key": true,
+    "network": {
+     "a": 1
+    },
+    "congestion-controller": [
+     1
+    ],
+    "cwnd": true,
+    "bbr-profile": -1,
+    "name": {
+     "a": 1
+    },
+    "listen": -1,
+    "port": "70000",
+    "rule": "99999999999999999999",
+    "proxy": {
+     "a": 1
+    },
+    "routing-mark": {
+     "a": 1
+    }
+   }
+  },
+  "naive/nulls": {
+   "type": "naive",
+   "fields": {
+    "users": null,
+    "certificate": null,
+    "private-key": null,
+    "client-auth-type": null,
+    "client-auth-cert": null,
+    "ech-key": null,
+    "network": null,
+    "congestion-controller": null,
+    "cwnd": null,
+    "bbr-profile": null,
+    "name": null,
+    "listen": null,
+    "port": null,
+    "rule": null,
+    "proxy": null,
+    "routing-mark": null
+   }
+  },
+  "naive/needed": {
+   "type": "naive",
+   "fields": {
+    "users": [
+     {
+      "username": "text 72",
+      "password": "text 73"
+     },
+     {
+      "username": "text 75",
+      "password": "text 76"
+     }
+    ],
+    "name": "text 77"
+   }
+  },
+  "naive/other-names": {
+   "type": "naive",
+   "fields": {
+    "Users": [
+     {
+      "username": "text 80",
+      "password": "text 81"
+     },
+     {
+      "username": "text 83",
+      "password": "text 84"
+     }
+    ],
+    "CERTIFICATE": "text 85",
+    "Private-Key": "text 86",
+    "client_auth_type": "text 87",
+    "client_auth_cert": "text 88",
+    "ech_key": "text 89",
+    "NETWORK": [
+     "text 1",
+     "text 2"
+    ],
+    "congestion_controller": "text 3",
+    "Cwnd": 4,
+    "Bbr-Profile": "text 5",
+    "NAME": "text 6",
+    "listen": "text 7",
+    "port": "text 8",
+    "rule": "text 9",
+    "Proxy": "text 10",
+    "routing_mark": 11
+   }
+  },
+  "naive/empty": {
+   "type": "naive",
+   "fields": {
+    "users": null,
+    "certificate": "",
+    "private-key": "",
+    "client-auth-type": "",
+    "client-auth-cert": "",
+    "ech-key": "",
+    "network": [],
+    "congestion-controller": "",
+    "cwnd": 0,
+    "bbr-profile": "",
+    "name": "",
+    "listen": "",
+    "port": "",
+    "rule": "",
+    "proxy": "",
+    "routing-mark": 0
+   }
+  },
+  "tun/route-address-00": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "route-address": [
+     "192.0.2.0/24"
+    ]
+   }
+  },
+  "tun/route-address-01": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "route-address": [
+     ""
+    ]
+   }
+  },
+  "tun/route-address-02": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "route-address": [
+     "x"
+    ]
+   }
+  },
+  "tun/route-address-03": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "route-address": [
+     5
+    ]
+   }
+  },
+  "tun/route-address-04": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "route-address": [
+     1.5
+    ]
+   }
+  },
+  "tun/route-address-05": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "route-address": [
+     true
+    ]
+   }
+  },
+  "tun/route-address-06": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "route-address": [
+     [
+      1
+     ]
+    ]
+   }
+  },
+  "tun/route-address-07": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "route-address": [
+     {
+      "a": 1
+     }
+    ]
+   }
+  },
+  "tun/route-address-08": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "route-address": [
+     {
+      "ip": 1
+     }
+    ]
+   }
+  },
+  "tun/route-address-09": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "route-address": [
+     {
+      "bitsPlusOne": 1,
+      "ip": 2
+     }
+    ]
+   }
+  },
+  "tun/route-address-10": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "route-address": [
+     {
+      "IP": 1
+     }
+    ]
+   }
+  },
+  "tun/route-address-11": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "route-address": [
+     {
+      "addr": 1
+     }
+    ]
+   }
+  },
+  "tun/route-address-12": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "route-address": [
+     {
+      "addr": 1,
+      "z": 2
+     }
+    ]
+   }
+  },
+  "tun/route-address-13": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "route-address": [
+     {
+      "1": 2
+     }
+    ]
+   }
+  },
+  "tun/route-address-14": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "route-address": [
+     null
+    ]
+   }
+  },
+  "tun/route-address-15": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "route-address": [
+     "::1/64"
+    ]
+   }
+  },
+  "tun/route-address-16": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "route-address": [
+     "::1"
+    ]
+   }
+  },
+  "tun/route-address-18": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "route-address": [
+     "192.0.2.1"
+    ]
+   }
+  },
+  "tun/loopback-address-00": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "loopback-address": [
+     "192.0.2.0/24"
+    ]
+   }
+  },
+  "tun/loopback-address-01": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "loopback-address": [
+     ""
+    ]
+   }
+  },
+  "tun/loopback-address-02": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "loopback-address": [
+     "x"
+    ]
+   }
+  },
+  "tun/loopback-address-03": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "loopback-address": [
+     5
+    ]
+   }
+  },
+  "tun/loopback-address-04": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "loopback-address": [
+     1.5
+    ]
+   }
+  },
+  "tun/loopback-address-05": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "loopback-address": [
+     true
+    ]
+   }
+  },
+  "tun/loopback-address-06": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "loopback-address": [
+     [
+      1
+     ]
+    ]
+   }
+  },
+  "tun/loopback-address-07": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "loopback-address": [
+     {
+      "a": 1
+     }
+    ]
+   }
+  },
+  "tun/loopback-address-08": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "loopback-address": [
+     {
+      "ip": 1
+     }
+    ]
+   }
+  },
+  "tun/loopback-address-09": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "loopback-address": [
+     {
+      "bitsPlusOne": 1,
+      "ip": 2
+     }
+    ]
+   }
+  },
+  "tun/loopback-address-10": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "loopback-address": [
+     {
+      "IP": 1
+     }
+    ]
+   }
+  },
+  "tun/loopback-address-11": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "loopback-address": [
+     {
+      "addr": 1
+     }
+    ]
+   }
+  },
+  "tun/loopback-address-12": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "loopback-address": [
+     {
+      "addr": 1,
+      "z": 2
+     }
+    ]
+   }
+  },
+  "tun/loopback-address-13": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "loopback-address": [
+     {
+      "1": 2
+     }
+    ]
+   }
+  },
+  "tun/loopback-address-14": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "loopback-address": [
+     null
+    ]
+   }
+  },
+  "tun/loopback-address-15": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "loopback-address": [
+     "::1/64"
+    ]
+   }
+  },
+  "tun/loopback-address-16": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "loopback-address": [
+     "::1"
+    ]
+   }
+  },
+  "tun/loopback-address-17": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "loopback-address": [
+     "fe80::1%en0"
+    ]
+   }
+  },
+  "tun/loopback-address-18": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "loopback-address": [
+     "192.0.2.1"
+    ]
+   }
+  },
+  "tun/stack-0": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "stack": "gvisor"
+   }
+  },
+  "tun/stack-1": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "stack": "SYSTEM"
+   }
+  },
+  "tun/stack-2": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "stack": "mixed"
+   }
+  },
+  "tun/stack-3": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "stack": "x"
+   }
+  },
+  "tun/stack-4": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "stack": ""
+   }
+  },
+  "tun/stack-5": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "stack": 5
+   }
+  },
+  "tun/stack-6": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "stack": true
+   }
+  },
+  "tun/stack-7": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "stack": [
+     1
+    ]
+   }
+  },
+  "tun/stack-8": {
+   "type": "tun",
+   "fields": {
+    "name": "a",
+    "stack": null
+   }
+  },
+  "snell/obfs-0": {
+   "type": "snell",
+   "fields": {
+    "name": "a",
+    "psk": "b",
+    "obfs-opts": {
+     "mode": "x",
+     "host": "y"
+    }
+   }
+  },
+  "snell/obfs-1": {
+   "type": "snell",
+   "fields": {
+    "name": "a",
+    "psk": "b",
+    "obfs-opts": {
+     "mode": "x"
+    }
+   }
+  },
+  "snell/obfs-2": {
+   "type": "snell",
+   "fields": {
+    "name": "a",
+    "psk": "b",
+    "obfs-opts": {}
+   }
+  },
+  "snell/obfs-3": {
+   "type": "snell",
+   "fields": {
+    "name": "a",
+    "psk": "b",
+    "obfs-opts": {
+     "Mode": "x",
+     "HOST": "y"
+    }
+   }
+  },
+  "snell/obfs-4": {
+   "type": "snell",
+   "fields": {
+    "name": "a",
+    "psk": "b",
+    "obfs-opts": "x"
+   }
+  }
+ }
+}

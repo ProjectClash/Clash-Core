@@ -1,0 +1,5196 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "options": {
+    "anytls/all": {
+      "fields": {
+        "alpn": [
+          "text 76",
+          "text 77"
+        ],
+        "certificate": "text 7",
+        "client-fingerprint": "text 3",
+        "client-metadata": "text 10",
+        "dialer-proxy": "text 20",
+        "disable-reuse": true,
+        "ech-opts": {
+          "config": "text 81",
+          "enable": true,
+          "query-server-name": "text 82"
+        },
+        "fingerprint": "text 6",
+        "idle-session-check-interval": 11,
+        "idle-session-timeout": 12,
+        "interface-name": "text 17",
+        "ip-version": "dual",
+        "jls-opts": {
+          "password": "text 2",
+          "username": "text 1"
+        },
+        "min-idle-session": 13,
+        "mptcp": true,
+        "name": "text 71",
+        "name-cert-verify": "text 5",
+        "password": "text 74",
+        "port": 73,
+        "private-key": "text 8",
+        "restls-opts": {
+          "password": "text 87",
+          "restls-script": "text 89",
+          "version-hint": "text 88"
+        },
+        "routing-mark": 18,
+        "server": "text 72",
+        "shadow-tls-opts": {
+          "password": "text 84",
+          "version": 85
+        },
+        "skip-cert-verify": true,
+        "sni": "text 78",
+        "tfo": true,
+        "udp": true
+      }
+    },
+    "anytls/empty": {
+      "fields": {
+        "alpn": [],
+        "ip-version": "dual"
+      }
+    },
+    "anytls/needed": {
+      "fields": {
+        "ip-version": "dual",
+        "name": "text 61",
+        "password": "text 64",
+        "port": 63,
+        "server": "text 62"
+      }
+    },
+    "anytls/none": {
+      "error": "'' has unset fields: name, password, port, server"
+    },
+    "anytls/nulls": {
+      "fields": {
+        "ip-version": "dual"
+      }
+    },
+    "anytls/other-kinds": {
+      "fields": {
+        "alpn": [
+          "26",
+          "-27"
+        ],
+        "certificate": "-47",
+        "client-metadata": "50",
+        "dialer-proxy": "-60",
+        "disable-reuse": true,
+        "ech-opts": {
+          "query-server-name": "32"
+        },
+        "idle-session-check-interval": 51,
+        "idle-session-timeout": 52,
+        "interface-name": "57",
+        "ip-version": "dual",
+        "jls-opts": {
+          "password": "4.25E+01",
+          "username": "41"
+        },
+        "min-idle-session": 53,
+        "mptcp": true,
+        "name": "21",
+        "name-cert-verify": "-45",
+        "password": "2.45E+01",
+        "port": 23,
+        "private-key": "-48",
+        "restls-opts": {
+          "password": "3.75E+01",
+          "version-hint": "3.85E+01"
+        },
+        "routing-mark": 58,
+        "server": "22",
+        "shadow-tls-opts": {
+          "version": 35
+        },
+        "sni": "2.85E+01",
+        "tfo": true
+      }
+    },
+    "anytls/other-names": {
+      "fields": {
+        "alpn": [
+          "text 70",
+          "text 71"
+        ],
+        "certificate": "text 1",
+        "client-fingerprint": "text 87",
+        "client-metadata": "text 4",
+        "dialer-proxy": "text 14",
+        "disable-reuse": true,
+        "ech-opts": {
+          "config": "text 75",
+          "enable": true,
+          "query-server-name": "text 76"
+        },
+        "fingerprint": "text 90",
+        "idle-session-check-interval": 5,
+        "idle-session-timeout": 6,
+        "interface-name": "text 11",
+        "ip-version": "ipv6-prefer",
+        "jls-opts": {
+          "password": "text 86",
+          "username": "text 85"
+        },
+        "min-idle-session": 7,
+        "mptcp": true,
+        "name": "text 65",
+        "name-cert-verify": "text 89",
+        "password": "text 68",
+        "port": 67,
+        "private-key": "text 2",
+        "restls-opts": {
+          "password": "text 81",
+          "restls-script": "text 83",
+          "version-hint": "text 82"
+        },
+        "routing-mark": 12,
+        "server": "text 66",
+        "shadow-tls-opts": {
+          "password": "text 78",
+          "version": 79
+        },
+        "skip-cert-verify": true,
+        "sni": "text 72",
+        "tfo": true,
+        "udp": true
+      }
+    },
+    "anytls/wrong": {
+      "error": "'server' expected type 'string', got unconvertible type 'map[string]interface {}','password' expected type 'string', got unconvertible type '[]interface {}','alpn[0]' expected type 'string', got unconvertible type 'map[string]interface {}','sni' expected type 'string', got unconvertible type 'map[string]interface {}','shadow-tls-opts' expected a map, got 'slice','restls-opts' expected a map, got 'slice','jls-opts' expected a map, got 'int','skip-cert-verify' expected type 'bool', got unconvertible type 'map[string]interface {}','private-key' expected type 'string', got unconvertible type 'bool','udp' expected type 'bool', got unconvertible type '[]interface {}',cannot parse 'idle-session-timeout' as int: strconv.ParseInt: parsing \"zz\": invalid syntax,'disable-reuse' expected type 'bool', got unconvertible type 'string','tfo' expected type 'bool', got unconvertible type 'string','mptcp' expected type 'bool', got unconvertible type 'string','routing-mark' expected type 'int', got unconvertible type 'bool','dialer-proxy' expected type 'string', got unconvertible type '[]interface {}'"
+    },
+    "anytls/wrong-again": {
+      "error": "'alpn' is not a slice,'ech-opts' expected a map, got 'string','shadow-tls-opts' expected a map, got 'slice','jls-opts' has unset fields: password, username,'client-fingerprint' expected type 'string', got unconvertible type 'map[string]interface {}','skip-cert-verify' expected type 'bool', got unconvertible type 'string','name-cert-verify' expected type 'string', got unconvertible type '[]interface {}','fingerprint' expected type 'string', got unconvertible type 'bool','udp' expected type 'bool', got unconvertible type 'map[string]interface {}','idle-session-check-interval' expected type 'int', got unconvertible type 'bool','disable-reuse' expected type 'bool', got unconvertible type 'string','interface-name' expected type 'string', got unconvertible type 'map[string]interface {}'"
+    },
+    "direct/all": {
+      "fields": {
+        "dialer-proxy": "text 40",
+        "interface-name": "text 37",
+        "ip-version": "ipv6-prefer",
+        "mptcp": true,
+        "name": "text 34",
+        "routing-mark": 38,
+        "tfo": true
+      }
+    },
+    "direct/empty": {
+      "fields": {
+        "ip-version": "dual"
+      }
+    },
+    "direct/ip-version-00": {
+      "fields": {
+        "ip-version": "dual",
+        "name": "a"
+      }
+    },
+    "direct/ip-version-01": {
+      "fields": {
+        "ip-version": "ipv4",
+        "name": "a"
+      }
+    },
+    "direct/ip-version-02": {
+      "fields": {
+        "ip-version": "ipv6",
+        "name": "a"
+      }
+    },
+    "direct/ip-version-03": {
+      "fields": {
+        "ip-version": "ipv4-prefer",
+        "name": "a"
+      }
+    },
+    "direct/ip-version-04": {
+      "fields": {
+        "ip-version": "ipv6-prefer",
+        "name": "a"
+      }
+    },
+    "direct/ip-version-05": {
+      "fields": {
+        "ip-version": "dual",
+        "name": "a"
+      }
+    },
+    "direct/ip-version-06": {
+      "fields": {
+        "ip-version": "dual",
+        "name": "a"
+      }
+    },
+    "direct/ip-version-07": {
+      "fields": {
+        "ip-version": "dual",
+        "name": "a"
+      }
+    },
+    "direct/ip-version-08": {
+      "fields": {
+        "ip-version": "dual",
+        "name": "a"
+      }
+    },
+    "direct/ip-version-09": {
+      "error": "'ip-version' expected type 'constant.DNSPrefer', got unconvertible type 'bool'"
+    },
+    "direct/ip-version-10": {
+      "error": "'ip-version' expected type 'constant.DNSPrefer', got unconvertible type '[]interface {}'"
+    },
+    "direct/ip-version-11": {
+      "error": "'ip-version' expected type 'constant.DNSPrefer', got unconvertible type 'map[string]interface {}'"
+    },
+    "direct/ip-version-12": {
+      "fields": {
+        "ip-version": "dual",
+        "name": "a"
+      }
+    },
+    "direct/needed": {
+      "fields": {
+        "ip-version": "dual",
+        "name": "text 48"
+      }
+    },
+    "direct/none": {
+      "error": "'' has unset fields: name"
+    },
+    "direct/nulls": {
+      "fields": {
+        "ip-version": "dual"
+      }
+    },
+    "direct/other-kinds": {
+      "fields": {
+        "ip-version": "ipv4",
+        "name": "41",
+        "routing-mark": 45,
+        "tfo": true
+      }
+    },
+    "direct/other-names": {
+      "fields": {
+        "dialer-proxy": "text 55",
+        "interface-name": "text 52",
+        "ip-version": "ipv4",
+        "mptcp": true,
+        "name": "text 49",
+        "routing-mark": 53,
+        "tfo": true
+      }
+    },
+    "direct/wrong": {
+      "error": "'tfo' expected type 'bool', got unconvertible type 'map[string]interface {}','mptcp' expected type 'bool', got unconvertible type '[]interface {}','interface-name' expected type 'string', got unconvertible type '[]interface {}','routing-mark' expected type 'int', got unconvertible type 'bool','dialer-proxy' expected type 'string', got unconvertible type '[]interface {}'"
+    },
+    "direct/wrong-again": {
+      "error": "'tfo' expected type 'bool', got unconvertible type 'string','mptcp' expected type 'bool', got unconvertible type 'map[string]interface {}','interface-name' expected type 'string', got unconvertible type 'bool','routing-mark' expected type 'int', got unconvertible type '[]interface {}'"
+    },
+    "dns/all": {
+      "fields": {
+        "dialer-proxy": "text 62",
+        "interface-name": "text 59",
+        "ip-version": "dual",
+        "mptcp": true,
+        "name": "text 56",
+        "routing-mark": 60,
+        "tfo": true
+      }
+    },
+    "dns/empty": {
+      "fields": {
+        "ip-version": "dual"
+      }
+    },
+    "dns/needed": {
+      "fields": {
+        "ip-version": "dual",
+        "name": "text 70"
+      }
+    },
+    "dns/none": {
+      "error": "'' has unset fields: name"
+    },
+    "dns/nulls": {
+      "fields": {
+        "ip-version": "dual"
+      }
+    },
+    "dns/other-kinds": {
+      "fields": {
+        "interface-name": "6.65E+01",
+        "ip-version": "ipv6-prefer",
+        "name": "-63",
+        "routing-mark": 67
+      }
+    },
+    "dns/other-names": {
+      "fields": {
+        "dialer-proxy": "text 77",
+        "interface-name": "text 74",
+        "ip-version": "ipv6-prefer",
+        "mptcp": true,
+        "name": "text 71",
+        "routing-mark": 75,
+        "tfo": true
+      }
+    },
+    "dns/wrong": {
+      "error": "'name' expected type 'string', got unconvertible type '[]interface {}','mptcp' expected type 'bool', got unconvertible type '[]interface {}','routing-mark' expected type 'int', got unconvertible type '[]interface {}','dialer-proxy' expected type 'string', got unconvertible type '[]interface {}'"
+    },
+    "dns/wrong-again": {
+      "error": "'name' expected type 'string', got unconvertible type 'map[string]interface {}','tfo' expected type 'bool', got unconvertible type 'string','mptcp' expected type 'bool', got unconvertible type 'string','routing-mark' expected type 'int', got unconvertible type 'map[string]interface {}','ip-version' expected type 'constant.DNSPrefer', got unconvertible type '[]interface {}'"
+    },
+    "easytier/all": {
+      "fields": {
+        "accept-dns": true,
+        "dhcp": true,
+        "dialer-proxy": "text 62",
+        "disable-kcp-input": true,
+        "disable-p2p": true,
+        "disable-quic-input": true,
+        "enable-encryption": true,
+        "enable-exit-node": true,
+        "enable-kcp-proxy": true,
+        "enable-quic-proxy": true,
+        "encryption-algorithm": "text 36",
+        "exit-nodes": [
+          "text 22",
+          "text 23"
+        ],
+        "hostname": "text 7",
+        "instance-name": "text 27",
+        "interface-name": "text 59",
+        "ip-version": "dual",
+        "ipv4": "text 8",
+        "latency-first": true,
+        "listeners": [
+          "text 14",
+          "text 15"
+        ],
+        "local-private-key": "text 55",
+        "local-public-key": "text 56",
+        "mapped-listeners": [
+          "text 19",
+          "text 20"
+        ],
+        "mptcp": true,
+        "mtu": 51,
+        "name": "text 4",
+        "network-name": "text 5",
+        "network-secret": "text 6",
+        "no-listener": true,
+        "peers": [
+          "text 11",
+          "text 12"
+        ],
+        "private-mode": true,
+        "proxy-networks": [
+          "text 25",
+          "text 26"
+        ],
+        "routing-mark": 60,
+        "secure-mode": true,
+        "state-dir": "text 28",
+        "tfo": true,
+        "tld-dns-zone": "text 52",
+        "udp": true
+      }
+    },
+    "easytier/empty": {
+      "fields": {
+        "accept-dns": false,
+        "disable-kcp-input": false,
+        "disable-p2p": false,
+        "disable-quic-input": false,
+        "enable-encryption": false,
+        "enable-exit-node": false,
+        "enable-kcp-proxy": false,
+        "enable-quic-proxy": false,
+        "exit-nodes": [],
+        "ip-version": "dual",
+        "latency-first": false,
+        "listeners": [],
+        "mapped-listeners": [],
+        "no-listener": false,
+        "peers": [],
+        "private-mode": false,
+        "proxy-networks": [],
+        "secure-mode": false
+      }
+    },
+    "easytier/needed": {
+      "fields": {
+        "ip-version": "dual",
+        "name": "text 32"
+      }
+    },
+    "easytier/none": {
+      "error": "'' has unset fields: name"
+    },
+    "easytier/nulls": {
+      "fields": {
+        "ip-version": "dual"
+      }
+    },
+    "easytier/other-kinds": {
+      "fields": {
+        "accept-dns": false,
+        "dialer-proxy": "31",
+        "disable-kcp-input": true,
+        "disable-p2p": false,
+        "disable-quic-input": false,
+        "enable-encryption": true,
+        "enable-exit-node": true,
+        "enable-kcp-proxy": false,
+        "enable-quic-proxy": true,
+        "encryption-algorithm": "-5",
+        "exit-nodes": [
+          "",
+          "8.25E+01"
+        ],
+        "hostname": "6.65E+01",
+        "instance-name": "8.65E+01",
+        "ip-version": "dual",
+        "latency-first": false,
+        "listeners": [
+          "73",
+          "74"
+        ],
+        "local-public-key": "2.55E+01",
+        "mapped-listeners": [
+          "7.85E+01",
+          "7.95E+01"
+        ],
+        "mptcp": true,
+        "mtu": 20,
+        "name": "-63",
+        "network-secret": "65",
+        "no-listener": false,
+        "peers": [
+          "-70",
+          ""
+        ],
+        "private-mode": false,
+        "proxy-networks": [
+          "",
+          "-85"
+        ],
+        "routing-mark": 29,
+        "secure-mode": false,
+        "state-dir": "8.75E+01",
+        "tld-dns-zone": "2.15E+01"
+      }
+    },
+    "easytier/other-names": {
+      "fields": {
+        "accept-dns": true,
+        "dhcp": true,
+        "dialer-proxy": "text 1",
+        "disable-kcp-input": true,
+        "disable-p2p": true,
+        "disable-quic-input": true,
+        "enable-encryption": true,
+        "enable-exit-node": true,
+        "enable-kcp-proxy": true,
+        "enable-quic-proxy": true,
+        "encryption-algorithm": "text 65",
+        "exit-nodes": [
+          "text 51",
+          "text 52"
+        ],
+        "hostname": "text 36",
+        "instance-name": "text 56",
+        "interface-name": "text 88",
+        "ip-version": "ipv4",
+        "ipv4": "text 37",
+        "latency-first": true,
+        "listeners": [
+          "text 43",
+          "text 44"
+        ],
+        "local-private-key": "text 84",
+        "local-public-key": "text 85",
+        "mapped-listeners": [
+          "text 48",
+          "text 49"
+        ],
+        "mptcp": true,
+        "mtu": 80,
+        "name": "text 33",
+        "network-name": "text 34",
+        "network-secret": "text 35",
+        "no-listener": true,
+        "peers": [
+          "text 40",
+          "text 41"
+        ],
+        "private-mode": true,
+        "proxy-networks": [
+          "text 54",
+          "text 55"
+        ],
+        "routing-mark": 89,
+        "secure-mode": true,
+        "state-dir": "text 57",
+        "tfo": true,
+        "tld-dns-zone": "text 81",
+        "udp": true
+      }
+    },
+    "easytier/wrong": {
+      "error": "'name' expected type 'string', got unconvertible type 'bool','network-secret' expected type 'string', got unconvertible type 'bool','hostname' expected type 'string', got unconvertible type 'map[string]interface {}','ipv4' expected type 'string', got unconvertible type 'bool','dhcp' expected type 'bool', got unconvertible type 'string','peers[0]' expected type 'string', got unconvertible type 'map[string]interface {}','listeners' is not a slice,'mapped-listeners[0]' expected type 'string', got unconvertible type '[]interface {}','exit-nodes[0]' expected type 'string', got unconvertible type 'map[string]interface {}','proxy-networks' is not a slice,'state-dir' expected type 'string', got unconvertible type 'bool','udp' expected type 'bool', got unconvertible type 'string','enable-exit-node' expected type 'bool', got unconvertible type 'map[string]interface {}','enable-encryption' expected type 'bool', got unconvertible type 'map[string]interface {}','private-mode' expected type 'bool', got unconvertible type 'map[string]interface {}','latency-first' expected type 'bool', got unconvertible type 'string','disable-p2p' expected type 'bool', got unconvertible type 'string','enable-kcp-proxy' expected type 'bool', got unconvertible type 'map[string]interface {}','disable-kcp-input' expected type 'bool', got unconvertible type 'map[string]interface {}','enable-quic-proxy' expected type 'bool', got unconvertible type 'string','disable-quic-input' expected type 'bool', got unconvertible type 'string',cannot parse 'mtu' as int: strconv.ParseInt: parsing \"zz\": invalid syntax,'tld-dns-zone' expected type 'string', got unconvertible type 'bool','secure-mode' expected type 'bool', got unconvertible type 'string','local-private-key' expected type 'string', got unconvertible type 'map[string]interface {}','mptcp' expected type 'bool', got unconvertible type '[]interface {}','routing-mark' expected type 'int', got unconvertible type 'bool','ip-version' expected type 'constant.DNSPrefer', got unconvertible type '[]interface {}'"
+    },
+    "easytier/wrong-again": {
+      "error": "'name' expected type 'string', got unconvertible type '[]interface {}','network-name' expected type 'string', got unconvertible type '[]interface {}','network-secret' expected type 'string', got unconvertible type 'bool','dhcp' expected type 'bool', got unconvertible type 'map[string]interface {}','peers[0]' expected type 'string', got unconvertible type 'map[string]interface {}','listeners' is not a slice,'no-listener' expected type 'bool', got unconvertible type 'string','mapped-listeners' is not a slice,'exit-nodes[0]' expected type 'string', got unconvertible type '[]interface {}','proxy-networks' is not a slice,'instance-name' expected type 'string', got unconvertible type 'bool','state-dir' expected type 'string', got unconvertible type 'map[string]interface {}','accept-dns' expected type 'bool', got unconvertible type 'string','encryption-algorithm' expected type 'string', got unconvertible type '[]interface {}','private-mode' expected type 'bool', got unconvertible type 'string','latency-first' expected type 'bool', got unconvertible type 'map[string]interface {}','enable-quic-proxy' expected type 'bool', got unconvertible type 'string','disable-quic-input' expected type 'bool', got unconvertible type '[]interface {}','tld-dns-zone' expected type 'string', got unconvertible type 'map[string]interface {}','local-public-key' expected type 'string', got unconvertible type 'map[string]interface {}','tfo' expected type 'bool', got unconvertible type '[]interface {}','ip-version' expected type 'constant.DNSPrefer', got unconvertible type 'bool'"
+    },
+    "gost-relay/all": {
+      "fields": {
+        "certificate": "text 56",
+        "client-fingerprint": "text 58",
+        "dialer-proxy": "text 64",
+        "fingerprint": "text 55",
+        "forward": true,
+        "interface-name": "text 61",
+        "ip-version": "ipv4",
+        "mptcp": true,
+        "mux": true,
+        "name": "text 37",
+        "name-cert-verify": "text 54",
+        "password": "text 52",
+        "port": 39,
+        "private-key": "text 57",
+        "routing-mark": 62,
+        "server": "text 38",
+        "skip-cert-verify": true,
+        "sni": "text 50",
+        "tfo": true,
+        "tls": true,
+        "udp": true,
+        "username": "text 51",
+        "ws": true,
+        "ws-opts": {
+          "headers": {
+            "k0": "text 46",
+            "k1": "text 47"
+          },
+          "path": "text 44"
+        }
+      }
+    },
+    "gost-relay/empty": {
+      "fields": {
+        "ip-version": "dual"
+      }
+    },
+    "gost-relay/needed": {
+      "fields": {
+        "ip-version": "dual",
+        "name": "text 3",
+        "port": 5,
+        "server": "text 4"
+      }
+    },
+    "gost-relay/none": {
+      "error": "'' has unset fields: name, port, server"
+    },
+    "gost-relay/nulls": {
+      "fields": {
+        "ip-version": "dual"
+      }
+    },
+    "gost-relay/other-kinds": {
+      "fields": {
+        "certificate": "-84",
+        "client-fingerprint": "-86",
+        "dialer-proxy": "2",
+        "fingerprint": "8.35E+01",
+        "forward": true,
+        "ip-version": "ipv4",
+        "mptcp": true,
+        "mux": true,
+        "name": "6.55E+01",
+        "name-cert-verify": "82",
+        "password": "-80",
+        "port": 67,
+        "routing-mark": 90,
+        "server": "6.65E+01",
+        "sni": "-78",
+        "ws": true,
+        "ws-opts": {
+          "headers": {
+            "k0": "-74",
+            "k1": ""
+          },
+          "path": "-72"
+        }
+      }
+    },
+    "gost-relay/other-names": {
+      "fields": {
+        "certificate": "text 25",
+        "client-fingerprint": "text 27",
+        "dialer-proxy": "text 33",
+        "fingerprint": "text 24",
+        "forward": true,
+        "interface-name": "text 30",
+        "ip-version": "dual",
+        "mptcp": true,
+        "mux": true,
+        "name": "text 6",
+        "name-cert-verify": "text 23",
+        "password": "text 21",
+        "port": 8,
+        "private-key": "text 26",
+        "routing-mark": 31,
+        "server": "text 7",
+        "skip-cert-verify": true,
+        "sni": "text 19",
+        "tfo": true,
+        "tls": true,
+        "udp": true,
+        "username": "text 20",
+        "ws": true,
+        "ws-opts": {
+          "headers": {
+            "k0": "text 15",
+            "k1": "text 16"
+          },
+          "path": "text 13"
+        }
+      }
+    },
+    "gost-relay/wrong": {
+      "error": "'port' expected type 'int', got unconvertible type 'bool','forward' expected type 'bool', got unconvertible type 'string','udp' expected type 'bool', got unconvertible type 'string','ws' expected type 'bool', got unconvertible type 'string','tls' expected type 'bool', got unconvertible type '[]interface {}','mux' expected type 'bool', got unconvertible type 'string','certificate' expected type 'string', got unconvertible type '[]interface {}','tfo' expected type 'bool', got unconvertible type 'string','mptcp' expected type 'bool', got unconvertible type 'string'"
+    },
+    "gost-relay/wrong-again": {
+      "error": "'server' expected type 'string', got unconvertible type 'map[string]interface {}',cannot parse 'port' as int: strconv.ParseInt: parsing \"zz\": invalid syntax,'udp' expected type 'bool', got unconvertible type '[]interface {}','ws' expected type 'bool', got unconvertible type '[]interface {}','tls' expected type 'bool', got unconvertible type '[]interface {}','sni' expected type 'string', got unconvertible type 'map[string]interface {}','skip-cert-verify' expected type 'bool', got unconvertible type 'string','name-cert-verify' expected type 'string', got unconvertible type '[]interface {}','fingerprint' expected type 'string', got unconvertible type 'bool','tfo' expected type 'bool', got unconvertible type 'map[string]interface {}','ip-version' expected type 'constant.DNSPrefer', got unconvertible type 'bool'"
+    },
+    "http/all": {
+      "fields": {
+        "certificate": "text 6",
+        "dialer-proxy": "text 16",
+        "fingerprint": "text 5",
+        "headers": {
+          "k0": "text 9",
+          "k1": "text 10"
+        },
+        "interface-name": "text 13",
+        "ip-version": "dual",
+        "mptcp": true,
+        "name": "text 86",
+        "name-cert-verify": "text 4",
+        "password": "text 90",
+        "port": 88,
+        "private-key": "text 7",
+        "routing-mark": 14,
+        "server": "text 87",
+        "skip-cert-verify": true,
+        "sni": "text 2",
+        "tfo": true,
+        "tls": true,
+        "username": "text 89"
+      }
+    },
+    "http/empty": {
+      "fields": {
+        "headers": {},
+        "ip-version": "dual"
+      }
+    },
+    "http/needed": {
+      "fields": {
+        "ip-version": "dual",
+        "name": "text 38",
+        "port": 40,
+        "server": "text 39"
+      }
+    },
+    "http/none": {
+      "error": "'' has unset fields: name, port, server"
+    },
+    "http/nulls": {
+      "fields": {
+        "ip-version": "dual"
+      }
+    },
+    "http/other-kinds": {
+      "fields": {
+        "certificate": "2.75E+01",
+        "dialer-proxy": "-37",
+        "headers": {
+          "k0": "30",
+          "k1": "-31"
+        },
+        "ip-version": "dual",
+        "mptcp": true,
+        "name": "1.75E+01",
+        "name-cert-verify": "2.55E+01",
+        "port": 19,
+        "private-key": "2.85E+01",
+        "routing-mark": 35,
+        "server": "18",
+        "sni": "-23",
+        "tfo": true,
+        "username": "2.05E+01"
+      }
+    },
+    "http/other-names": {
+      "fields": {
+        "certificate": "text 51",
+        "dialer-proxy": "text 61",
+        "fingerprint": "text 50",
+        "headers": {
+          "k0": "text 54",
+          "k1": "text 55"
+        },
+        "interface-name": "text 58",
+        "ip-version": "dual",
+        "mptcp": true,
+        "name": "text 41",
+        "name-cert-verify": "text 49",
+        "password": "text 45",
+        "port": 43,
+        "private-key": "text 52",
+        "routing-mark": 59,
+        "server": "text 42",
+        "skip-cert-verify": true,
+        "sni": "text 47",
+        "tfo": true,
+        "tls": true,
+        "username": "text 44"
+      }
+    },
+    "http/smux": {
+      "fields": {
+        "brutal-opts": {
+          "enabled": true,
+          "up": "5"
+        },
+        "enabled": true,
+        "protocol": "h2mux"
+      }
+    },
+    "http/wrong": {
+      "error": "'server' expected type 'string', got unconvertible type '[]interface {}','password' expected type 'string', got unconvertible type 'map[string]interface {}','tls' expected type 'bool', got unconvertible type 'map[string]interface {}','headers' expected a map, got 'string','tfo' expected type 'bool', got unconvertible type 'string','mptcp' expected type 'bool', got unconvertible type 'string','routing-mark' expected type 'int', got unconvertible type 'map[string]interface {}'"
+    },
+    "http/wrong-again": {
+      "error": "'server' expected type 'string', got unconvertible type '[]interface {}',cannot parse 'port' as int: strconv.ParseInt: parsing \"zz\": invalid syntax,'tls' expected type 'bool', got unconvertible type 'string','skip-cert-verify' expected type 'bool', got unconvertible type 'string','fingerprint' expected type 'string', got unconvertible type '[]interface {}','certificate' expected type 'string', got unconvertible type '[]interface {}','private-key' expected type 'string', got unconvertible type 'map[string]interface {}','headers' expected a map, got 'slice','tfo' expected type 'bool', got unconvertible type 'string','interface-name' expected type 'string', got unconvertible type 'bool','routing-mark' expected type 'int', got unconvertible type '[]interface {}','dialer-proxy' expected type 'string', got unconvertible type 'bool'"
+    },
+    "hysteria/all": {
+      "fields": {
+        "alpn": [
+          "text 23",
+          "text 24"
+        ],
+        "auth": "text 9",
+        "auth-str": "text 10",
+        "certificate": "text 20",
+        "dialer-proxy": "text 35",
+        "disable-mtu-discovery": true,
+        "down": "text 7",
+        "down-speed": 8,
+        "ech-opts": {
+          "config": "text 15",
+          "enable": true,
+          "query-server-name": "text 16"
+        },
+        "fast-open": true,
+        "fingerprint": "text 19",
+        "hop-interval": 29,
+        "interface-name": "text 32",
+        "ip-version": "ipv6-prefer",
+        "mptcp": true,
+        "name": "text 89",
+        "name-cert-verify": "text 18",
+        "obfs": "text 11",
+        "obfs-protocol": "text 4",
+        "port": 1,
+        "ports": "text 2",
+        "private-key": "text 21",
+        "protocol": "text 3",
+        "recv-window": 26,
+        "recv-window-conn": 25,
+        "routing-mark": 33,
+        "server": "text 90",
+        "skip-cert-verify": true,
+        "sni": "text 12",
+        "tfo": true,
+        "up": "text 5",
+        "up-speed": 6
+      }
+    },
+    "hysteria/empty": {
+      "fields": {
+        "alpn": [],
+        "ip-version": "dual"
+      }
+    },
+    "hysteria/needed": {
+      "fields": {
+        "down": "text 76",
+        "ip-version": "dual",
+        "name": "text 73",
+        "server": "text 74",
+        "up": "text 75"
+      }
+    },
+    "hysteria/none": {
+      "error": "'' has unset fields: down, name, server, up"
+    },
+    "hysteria/nulls": {
+      "fields": {
+        "ip-version": "dual"
+      }
+    },
+    "hysteria/other-kinds": {
+      "fields": {
+        "alpn": [
+          "6.05E+01",
+          "-61"
+        ],
+        "auth": "-46",
+        "auth-str": "-47",
+        "certificate": "5.75E+01",
+        "disable-mtu-discovery": true,
+        "down-speed": 45,
+        "ech-opts": {
+          "config": "52",
+          "enable": true,
+          "query-server-name": "53"
+        },
+        "hop-interval": 66,
+        "interface-name": "6.95E+01",
+        "ip-version": "ipv6-prefer",
+        "mptcp": true,
+        "name": "-36",
+        "name-cert-verify": "-55",
+        "obfs": "48",
+        "obfs-protocol": "-41",
+        "port": 38,
+        "ports": "-39",
+        "private-key": "58",
+        "protocol": "4.05E+01",
+        "recv-window": 63,
+        "recv-window-conn": 62,
+        "routing-mark": 70,
+        "server": "-37",
+        "tfo": true,
+        "up": "4.25E+01",
+        "up-speed": 43
+      }
+    },
+    "hysteria/other-names": {
+      "fields": {
+        "alpn": [
+          "text 11",
+          "text 12"
+        ],
+        "auth": "text 87",
+        "auth-str": "text 88",
+        "certificate": "text 8",
+        "dialer-proxy": "text 23",
+        "disable-mtu-discovery": true,
+        "down": "text 85",
+        "down-speed": 86,
+        "ech-opts": {
+          "config": "text 3",
+          "enable": true,
+          "query-server-name": "text 4"
+        },
+        "fast-open": true,
+        "fingerprint": "text 7",
+        "hop-interval": 17,
+        "interface-name": "text 20",
+        "ip-version": "ipv4",
+        "mptcp": true,
+        "name": "text 77",
+        "name-cert-verify": "text 6",
+        "obfs": "text 89",
+        "obfs-protocol": "text 82",
+        "port": 79,
+        "ports": "text 80",
+        "private-key": "text 9",
+        "protocol": "text 81",
+        "recv-window": 14,
+        "recv-window-conn": 13,
+        "routing-mark": 21,
+        "server": "text 78",
+        "skip-cert-verify": true,
+        "sni": "text 90",
+        "tfo": true,
+        "up": "text 83",
+        "up-speed": 84
+      }
+    },
+    "hysteria/wrong": {
+      "error": "'server' expected type 'string', got unconvertible type '[]interface {}','port' expected type 'int', got unconvertible type 'map[string]interface {}','protocol' expected type 'string', got unconvertible type 'bool','obfs-protocol' expected type 'string', got unconvertible type '[]interface {}','down-speed' expected type 'int', got unconvertible type '[]interface {}','auth' expected type 'string', got unconvertible type 'bool','obfs' expected type 'string', got unconvertible type '[]interface {}','sni' expected type 'string', got unconvertible type 'bool','ech-opts' expected a map, got 'string','alpn' is not a slice,'recv-window-conn' expected type 'int', got unconvertible type 'bool','recv-window' expected type 'int', got unconvertible type '[]interface {}','disable-mtu-discovery' expected type 'bool', got unconvertible type 'string','fast-open' expected type 'bool', got unconvertible type 'string','hop-interval' expected type 'int', got unconvertible type 'map[string]interface {}','tfo' expected type 'bool', got unconvertible type 'string','mptcp' expected type 'bool', got unconvertible type 'map[string]interface {}',cannot parse 'routing-mark' as int: strconv.ParseInt: parsing \"zz\": invalid syntax,'ip-version' expected type 'constant.DNSPrefer', got unconvertible type 'map[string]interface {}'"
+    },
+    "hysteria/wrong-again": {
+      "error": "'up' expected type 'string', got unconvertible type '[]interface {}',cannot parse 'up-speed' as int: strconv.ParseInt: parsing \"99999999999999999999\": value out of range,'auth-str' expected type 'string', got unconvertible type '[]interface {}','sni' expected type 'string', got unconvertible type 'bool','skip-cert-verify' expected type 'bool', got unconvertible type 'string','name-cert-verify' expected type 'string', got unconvertible type 'bool','fingerprint' expected type 'string', got unconvertible type '[]interface {}','alpn' is not a slice,'recv-window-conn' expected type 'int', got unconvertible type 'map[string]interface {}','recv-window' expected type 'int', got unconvertible type 'map[string]interface {}','disable-mtu-discovery' expected type 'bool', got unconvertible type 'string','tfo' expected type 'bool', got unconvertible type 'string','mptcp' expected type 'bool', got unconvertible type 'string','interface-name' expected type 'string', got unconvertible type '[]interface {}','routing-mark' expected type 'int', got unconvertible type '[]interface {}'"
+    },
+    "hysteria2/all": {
+      "fields": {
+        "alpn": [
+          "text 47",
+          "text 48"
+        ],
+        "bbr-profile": "text 50",
+        "certificate": "text 44",
+        "cwnd": 49,
+        "dialer-proxy": "text 79",
+        "down": "text 30",
+        "ech-opts": {
+          "config": "text 39",
+          "enable": true,
+          "query-server-name": "text 40"
+        },
+        "fingerprint": "text 43",
+        "handshake-timeout": 52,
+        "hop-interval": "text 28",
+        "initial-connection-receive-window": 72,
+        "initial-stream-receive-window": 70,
+        "interface-name": "text 76",
+        "ip-version": "ipv6-prefer",
+        "max-connection-receive-window": 73,
+        "max-stream-receive-window": 71,
+        "mptcp": true,
+        "name": "text 24",
+        "name-cert-verify": "text 42",
+        "obfs": "text 32",
+        "obfs-max-packet-size": 35,
+        "obfs-min-packet-size": 34,
+        "obfs-password": "text 33",
+        "password": "text 31",
+        "port": 26,
+        "ports": "text 27",
+        "private-key": "text 45",
+        "realm-opts": {
+          "alpn": [
+            "text 68",
+            "text 69"
+          ],
+          "certificate": "text 65",
+          "enable": true,
+          "fingerprint": "text 64",
+          "name-cert-verify": "text 63",
+          "private-key": "text 66",
+          "realm-id": "text 57",
+          "server-url": "text 55",
+          "skip-cert-verify": true,
+          "sni": "text 61",
+          "stun-servers": [
+            "text 59",
+            "text 60"
+          ],
+          "token": "text 56"
+        },
+        "routing-mark": 77,
+        "server": "text 25",
+        "skip-cert-verify": true,
+        "sni": "text 36",
+        "tfo": true,
+        "udp-mtu": 51,
+        "up": "text 29"
+      }
+    },
+    "hysteria2/empty": {
+      "fields": {
+        "alpn": [],
+        "ip-version": "dual"
+      }
+    },
+    "hysteria2/needed": {
+      "fields": {
+        "ip-version": "dual",
+        "name": "text 46",
+        "server": "text 47"
+      }
+    },
+    "hysteria2/none": {
+      "error": "'' has unset fields: name, server"
+    },
+    "hysteria2/nulls": {
+      "fields": {
+        "ip-version": "dual"
+      }
+    },
+    "hysteria2/other-kinds": {
+      "fields": {
+        "alpn": [
+          "",
+          "1.45E+01"
+        ],
+        "certificate": "10",
+        "cwnd": 15,
+        "dialer-proxy": "45",
+        "ech-opts": {
+          "config": "-5",
+          "query-server-name": "6"
+        },
+        "fingerprint": "9.5E+00",
+        "handshake-timeout": 18,
+        "hop-interval": "-84",
+        "initial-connection-receive-window": 38,
+        "initial-stream-receive-window": 36,
+        "interface-name": "4.25E+01",
+        "ip-version": "dual",
+        "max-connection-receive-window": 39,
+        "max-stream-receive-window": 37,
+        "mptcp": true,
+        "name-cert-verify": "8",
+        "obfs-max-packet-size": 1,
+        "obfs-min-packet-size": 90,
+        "obfs-password": "8.95E+01",
+        "password": "-87",
+        "port": 82,
+        "ports": "-83",
+        "realm-opts": {
+          "alpn": [
+            "",
+            ""
+          ],
+          "enable": true,
+          "name-cert-verify": "29",
+          "private-key": "-32",
+          "realm-id": "2.35E+01",
+          "skip-cert-verify": true,
+          "sni": "-27",
+          "stun-servers": [
+            "",
+            ""
+          ]
+        },
+        "routing-mark": 43,
+        "server": "-81",
+        "sni": "-2",
+        "tfo": true,
+        "udp-mtu": 17,
+        "up": "85"
+      }
+    },
+    "hysteria2/other-names": {
+      "fields": {
+        "alpn": [
+          "text 71",
+          "text 72"
+        ],
+        "bbr-profile": "text 74",
+        "certificate": "text 68",
+        "cwnd": 73,
+        "dialer-proxy": "text 13",
+        "down": "text 54",
+        "ech-opts": {
+          "config": "text 63",
+          "enable": true,
+          "query-server-name": "text 64"
+        },
+        "fingerprint": "text 67",
+        "handshake-timeout": 76,
+        "hop-interval": "text 52",
+        "initial-connection-receive-window": 6,
+        "initial-stream-receive-window": 4,
+        "interface-name": "text 10",
+        "ip-version": "ipv6-prefer",
+        "max-connection-receive-window": 7,
+        "max-stream-receive-window": 5,
+        "mptcp": true,
+        "name": "text 48",
+        "name-cert-verify": "text 66",
+        "obfs": "text 56",
+        "obfs-max-packet-size": 59,
+        "obfs-min-packet-size": 58,
+        "obfs-password": "text 57",
+        "password": "text 55",
+        "port": 50,
+        "ports": "text 51",
+        "private-key": "text 69",
+        "realm-opts": {
+          "alpn": [
+            "text 2",
+            "text 3"
+          ],
+          "certificate": "text 89",
+          "enable": true,
+          "fingerprint": "text 88",
+          "name-cert-verify": "text 87",
+          "private-key": "text 90",
+          "realm-id": "text 81",
+          "server-url": "text 79",
+          "skip-cert-verify": true,
+          "sni": "text 85",
+          "stun-servers": [
+            "text 83",
+            "text 84"
+          ],
+          "token": "text 80"
+        },
+        "routing-mark": 11,
+        "server": "text 49",
+        "skip-cert-verify": true,
+        "sni": "text 60",
+        "tfo": true,
+        "udp-mtu": 75,
+        "up": "text 53"
+      }
+    },
+    "hysteria2/wrong": {
+      "error": "'server' expected type 'string', got unconvertible type '[]interface {}','port' expected type 'int', got unconvertible type '[]interface {}','hop-interval' expected type 'string', got unconvertible type 'map[string]interface {}','down' expected type 'string', got unconvertible type 'map[string]interface {}','password' expected type 'string', got unconvertible type '[]interface {}','obfs-min-packet-size' expected type 'int', got unconvertible type '[]interface {}','obfs-max-packet-size' expected type 'int', got unconvertible type 'map[string]interface {}','sni' expected type 'string', got unconvertible type 'map[string]interface {}','ech-opts' expected a map, got 'int','skip-cert-verify' expected type 'bool', got unconvertible type 'string','private-key' expected type 'string', got unconvertible type 'bool','alpn' is not a slice,cannot parse 'udp-mtu' as int: strconv.ParseInt: parsing \"zz\": invalid syntax,cannot parse 'initial-stream-receive-window' as int: strconv.ParseUint: parsing \"99999999999999999999\": value out of range,cannot parse 'initial-connection-receive-window' as int: strconv.ParseUint: parsing \"zz\": invalid syntax,cannot parse 'max-connection-receive-window' as int: strconv.ParseUint: parsing \"99999999999999999999\": value out of range,'tfo' expected type 'bool', got unconvertible type 'string','routing-mark' expected type 'int', got unconvertible type 'bool'"
+    },
+    "hysteria2/wrong-again": {
+      "error": "'name' expected type 'string', got unconvertible type '[]interface {}','server' expected type 'string', got unconvertible type 'bool',cannot parse 'port' as int: strconv.ParseInt: parsing \"zz\": invalid syntax,'obfs-min-packet-size' expected type 'int', got unconvertible type 'map[string]interface {}','obfs-max-packet-size' expected type 'int', got unconvertible type '[]interface {}','skip-cert-verify' expected type 'bool', got unconvertible type 'map[string]interface {}','alpn' is not a slice,'realm-opts' expected a map, got 'string','max-stream-receive-window' expected type 'uint64', got unconvertible type 'bool',cannot parse 'initial-connection-receive-window' as int: strconv.ParseUint: parsing \"zz\": invalid syntax,'max-connection-receive-window' expected type 'uint64', got unconvertible type '[]interface {}','tfo' expected type 'bool', got unconvertible type 'string','mptcp' expected type 'bool', got unconvertible type 'string','ip-version' expected type 'constant.DNSPrefer', got unconvertible type '[]interface {}','dialer-proxy' expected type 'string', got unconvertible type '[]interface {}'"
+    },
+    "masque/all": {
+      "fields": {
+        "bbr-profile": "text 60",
+        "congestion-controller": "text 58",
+        "cwnd": 59,
+        "dialer-proxy": "text 73",
+        "dns": [
+          "text 66",
+          "text 67"
+        ],
+        "handshake-timeout": 54,
+        "interface-name": "text 70",
+        "ip": "text 48",
+        "ip-stack": {
+          "congestion-controller": "text 63",
+          "mode": "text 62"
+        },
+        "ip-version": "dual",
+        "ipv6": "text 49",
+        "mptcp": true,
+        "mtu": 52,
+        "name": "text 43",
+        "name-cert-verify": "text 56",
+        "network": "text 57",
+        "port": 45,
+        "private-key": "text 46",
+        "public-key": "text 47",
+        "remote-dns-resolve": true,
+        "routing-mark": 71,
+        "server": "text 44",
+        "skip-cert-verify": true,
+        "sni": "text 51",
+        "tfo": true,
+        "udp": true,
+        "uri": "text 50"
+      }
+    },
+    "masque/empty": {
+      "fields": {
+        "dns": [],
+        "ip-version": "dual"
+      }
+    },
+    "masque/needed": {
+      "fields": {
+        "ip-version": "dual",
+        "name": "text 15",
+        "port": 17,
+        "private-key": "text 18",
+        "public-key": "text 19",
+        "server": "text 16"
+      }
+    },
+    "masque/none": {
+      "error": "'' has unset fields: name, port, private-key, public-key, server"
+    },
+    "masque/nulls": {
+      "fields": {
+        "ip-version": "dual"
+      }
+    },
+    "masque/other-kinds": {
+      "fields": {
+        "bbr-profile": "1",
+        "congestion-controller": "-89",
+        "cwnd": 90,
+        "dialer-proxy": "1.45E+01",
+        "dns": [
+          "",
+          ""
+        ],
+        "handshake-timeout": 85,
+        "interface-name": "11",
+        "ip": "-79",
+        "ip-stack": {
+          "congestion-controller": "-4",
+          "mode": "-3"
+        },
+        "ip-version": "dual",
+        "mptcp": true,
+        "mtu": 83,
+        "name": "74",
+        "name-cert-verify": "8.75E+01",
+        "port": 76,
+        "private-key": "-77",
+        "public-key": "7.85E+01",
+        "routing-mark": 12,
+        "server": "7.55E+01",
+        "skip-cert-verify": true,
+        "sni": "8.25E+01",
+        "uri": "81"
+      }
+    },
+    "masque/other-names": {
+      "fields": {
+        "bbr-profile": "text 37",
+        "congestion-controller": "text 35",
+        "cwnd": 36,
+        "dialer-proxy": "text 50",
+        "dns": [
+          "text 43",
+          "text 44"
+        ],
+        "handshake-timeout": 31,
+        "interface-name": "text 47",
+        "ip": "text 25",
+        "ip-stack": {
+          "congestion-controller": "text 40",
+          "mode": "text 39"
+        },
+        "ip-version": "dual",
+        "ipv6": "text 26",
+        "mptcp": true,
+        "mtu": 29,
+        "name": "text 20",
+        "name-cert-verify": "text 33",
+        "network": "text 34",
+        "port": 22,
+        "private-key": "text 23",
+        "public-key": "text 24",
+        "remote-dns-resolve": true,
+        "routing-mark": 48,
+        "server": "text 21",
+        "skip-cert-verify": true,
+        "sni": "text 28",
+        "tfo": true,
+        "udp": true,
+        "uri": "text 27"
+      }
+    },
+    "masque/wrong": {
+      "error": "'name' expected type 'string', got unconvertible type '[]interface {}','server' expected type 'string', got unconvertible type 'map[string]interface {}',cannot parse 'port' as int: strconv.ParseInt: parsing \"99999999999999999999\": value out of range,'private-key' expected type 'string', got unconvertible type 'map[string]interface {}','public-key' expected type 'string', got unconvertible type '[]interface {}','ipv6' expected type 'string', got unconvertible type 'bool','uri' expected type 'string', got unconvertible type '[]interface {}','mtu' expected type 'int', got unconvertible type 'map[string]interface {}','udp' expected type 'bool', got unconvertible type 'string','skip-cert-verify' expected type 'bool', got unconvertible type 'string','name-cert-verify' expected type 'string', got unconvertible type 'map[string]interface {}','network' expected type 'string', got unconvertible type '[]interface {}','cwnd' expected type 'int', got unconvertible type 'map[string]interface {}','remote-dns-resolve' expected type 'bool', got unconvertible type 'string','dns' is not a slice,'tfo' expected type 'bool', got unconvertible type 'map[string]interface {}','mptcp' expected type 'bool', got unconvertible type 'string'"
+    },
+    "masque/wrong-again": {
+      "error": "'name' expected type 'string', got unconvertible type 'bool','server' expected type 'string', got unconvertible type 'map[string]interface {}',cannot parse 'port' as int: strconv.ParseInt: parsing \"99999999999999999999\": value out of range,'public-key' expected type 'string', got unconvertible type 'bool','ipv6' expected type 'string', got unconvertible type 'bool',cannot parse 'mtu' as int: strconv.ParseInt: parsing \"99999999999999999999\": value out of range,'udp' expected type 'bool', got unconvertible type 'string','skip-cert-verify' expected type 'bool', got unconvertible type 'string','name-cert-verify' expected type 'string', got unconvertible type '[]interface {}','network' expected type 'string', got unconvertible type 'bool','cwnd' expected type 'int', got unconvertible type 'bool','bbr-profile' expected type 'string', got unconvertible type 'bool','remote-dns-resolve' expected type 'bool', got unconvertible type 'string','dns[0]' expected type 'string', got unconvertible type '[]interface {}','tfo' expected type 'bool', got unconvertible type 'string','mptcp' expected type 'bool', got unconvertible type '[]interface {}',cannot parse 'routing-mark' as int: strconv.ParseInt: parsing \"zz\": invalid syntax,'ip-version' expected type 'constant.DNSPrefer', got unconvertible type 'bool'"
+    },
+    "mieru/all": {
+      "fields": {
+        "dialer-proxy": "text 31",
+        "handshake-mode": "text 24",
+        "interface-name": "text 28",
+        "ip-version": "dual",
+        "mptcp": true,
+        "multiplexing": "text 23",
+        "name": "text 15",
+        "password": "text 22",
+        "port": 17,
+        "port-range": "text 18",
+        "routing-mark": 29,
+        "server": "text 16",
+        "tfo": true,
+        "traffic-pattern": "text 25",
+        "transport": "text 19",
+        "udp": true,
+        "username": "text 21"
+      }
+    },
+    "mieru/empty": {
+      "fields": {
+        "ip-version": "dual"
+      }
+    },
+    "mieru/needed": {
+      "fields": {
+        "ip-version": "dual",
+        "name": "text 49",
+        "password": "text 53",
+        "server": "text 50",
+        "transport": "text 51",
+        "username": "text 52"
+      }
+    },
+    "mieru/none": {
+      "error": "'' has unset fields: name, password, server, transport, username"
+    },
+    "mieru/nulls": {
+      "fields": {
+        "ip-version": "dual"
+      }
+    },
+    "mieru/other-kinds": {
+      "fields": {
+        "dialer-proxy": "48",
+        "handshake-mode": "-41",
+        "interface-name": "4.55E+01",
+        "ip-version": "ipv4",
+        "mptcp": true,
+        "multiplexing": "40",
+        "name": "-32",
+        "port": 34,
+        "routing-mark": 46,
+        "server": "-33",
+        "traffic-pattern": "4.25E+01",
+        "transport": "3.65E+01",
+        "udp": true,
+        "username": "3.85E+01"
+      }
+    },
+    "mieru/other-names": {
+      "fields": {
+        "dialer-proxy": "text 70",
+        "handshake-mode": "text 63",
+        "interface-name": "text 67",
+        "ip-version": "ipv6-prefer",
+        "mptcp": true,
+        "multiplexing": "text 62",
+        "name": "text 54",
+        "password": "text 61",
+        "port": 56,
+        "port-range": "text 57",
+        "routing-mark": 68,
+        "server": "text 55",
+        "tfo": true,
+        "traffic-pattern": "text 64",
+        "transport": "text 58",
+        "udp": true,
+        "username": "text 60"
+      }
+    },
+    "mieru/wrong": {
+      "error": "'name' expected type 'string', got unconvertible type '[]interface {}','server' expected type 'string', got unconvertible type 'bool','port-range' expected type 'string', got unconvertible type 'bool','udp' expected type 'bool', got unconvertible type 'string','password' expected type 'string', got unconvertible type 'map[string]interface {}','tfo' expected type 'bool', got unconvertible type '[]interface {}','interface-name' expected type 'string', got unconvertible type 'bool',cannot parse 'routing-mark' as int: strconv.ParseInt: parsing \"zz\": invalid syntax,'dialer-proxy' expected type 'string', got unconvertible type 'map[string]interface {}'"
+    },
+    "mieru/wrong-again": {
+      "error": "'name' expected type 'string', got unconvertible type '[]interface {}','server' expected type 'string', got unconvertible type '[]interface {}','port' expected type 'int', got unconvertible type '[]interface {}','udp' expected type 'bool', got unconvertible type 'string','username' expected type 'string', got unconvertible type 'map[string]interface {}','multiplexing' expected type 'string', got unconvertible type 'map[string]interface {}','handshake-mode' expected type 'string', got unconvertible type 'map[string]interface {}','interface-name' expected type 'string', got unconvertible type 'map[string]interface {}'"
+    },
+    "naive/all": {
+      "fields": {
+        "ca": "text 81",
+        "dialer-proxy": "text 90",
+        "ech-opts": {
+          "config": "text 75",
+          "enable": true,
+          "query-server-name": "text 76"
+        },
+        "extra-headers": "text 78",
+        "idle-timeout": 79,
+        "insecure-concurrency": 77,
+        "interface-name": "text 87",
+        "ip-version": "dual",
+        "mptcp": true,
+        "name": "text 66",
+        "password": "text 70",
+        "port": 68,
+        "protocol": "text 71",
+        "routing-mark": 88,
+        "server": "text 67",
+        "sni": "text 72",
+        "tfo": true,
+        "tunnel-timeout": 80,
+        "udp": true,
+        "udp-over-tcp": true,
+        "udp-over-tcp-version": 84,
+        "username": "text 69"
+      }
+    },
+    "naive/empty": {
+      "fields": {
+        "ip-version": "dual"
+      }
+    },
+    "naive/needed": {
+      "fields": {
+        "ip-version": "dual",
+        "name": "text 26",
+        "port": 28,
+        "server": "text 27"
+      }
+    },
+    "naive/none": {
+      "error": "'' has unset fields: name, port, server"
+    },
+    "naive/nulls": {
+      "fields": {
+        "ip-version": "dual"
+      }
+    },
+    "naive/other-kinds": {
+      "fields": {
+        "dialer-proxy": "25",
+        "ech-opts": {
+          "enable": true,
+          "query-server-name": "1.15E+01"
+        },
+        "extra-headers": "-13",
+        "idle-timeout": 14,
+        "insecure-concurrency": 12,
+        "interface-name": "22",
+        "ip-version": "ipv4",
+        "name": "1",
+        "password": "5",
+        "port": 3,
+        "protocol": "6",
+        "routing-mark": 23,
+        "server": "2.5E+00",
+        "sni": "-7",
+        "tfo": true,
+        "tunnel-timeout": 15,
+        "udp-over-tcp": true,
+        "udp-over-tcp-version": 19,
+        "username": "4"
+      }
+    },
+    "naive/other-names": {
+      "fields": {
+        "ca": "text 44",
+        "dialer-proxy": "text 53",
+        "ech-opts": {
+          "config": "text 38",
+          "enable": true,
+          "query-server-name": "text 39"
+        },
+        "extra-headers": "text 41",
+        "idle-timeout": 42,
+        "insecure-concurrency": 40,
+        "interface-name": "text 50",
+        "ip-version": "dual",
+        "mptcp": true,
+        "name": "text 29",
+        "password": "text 33",
+        "port": 31,
+        "protocol": "text 34",
+        "routing-mark": 51,
+        "server": "text 30",
+        "sni": "text 35",
+        "tfo": true,
+        "tunnel-timeout": 43,
+        "udp": true,
+        "udp-over-tcp": true,
+        "udp-over-tcp-version": 47,
+        "username": "text 32"
+      }
+    },
+    "naive/wrong": {
+      "error": "'password' expected type 'string', got unconvertible type '[]interface {}','protocol' expected type 'string', got unconvertible type '[]interface {}','ech-opts' expected a map, got 'int','insecure-concurrency' expected type 'int', got unconvertible type 'bool',cannot parse 'idle-timeout' as int: strconv.ParseInt: parsing \"99999999999999999999\": value out of range,cannot parse 'tunnel-timeout' as int: strconv.ParseInt: parsing \"zz\": invalid syntax,'ca' expected type 'string', got unconvertible type '[]interface {}','udp' expected type 'bool', got unconvertible type 'string','udp-over-tcp' expected type 'bool', got unconvertible type 'map[string]interface {}','udp-over-tcp-version' expected type 'int', got unconvertible type 'map[string]interface {}','ip-version' expected type 'constant.DNSPrefer', got unconvertible type '[]interface {}','dialer-proxy' expected type 'string', got unconvertible type '[]interface {}'"
+    },
+    "naive/wrong-again": {
+      "error": "'name' expected type 'string', got unconvertible type 'bool','port' expected type 'int', got unconvertible type '[]interface {}','password' expected type 'string', got unconvertible type '[]interface {}','protocol' expected type 'string', got unconvertible type 'bool','sni' expected type 'string', got unconvertible type 'bool','ech-opts' expected a map, got 'int','insecure-concurrency' expected type 'int', got unconvertible type '[]interface {}',cannot parse 'idle-timeout' as int: strconv.ParseInt: parsing \"zz\": invalid syntax,'ca' expected type 'string', got unconvertible type '[]interface {}','udp' expected type 'bool', got unconvertible type 'string','udp-over-tcp' expected type 'bool', got unconvertible type 'string','tfo' expected type 'bool', got unconvertible type 'string','mptcp' expected type 'bool', got unconvertible type 'string','interface-name' expected type 'string', got unconvertible type 'map[string]interface {}','routing-mark' expected type 'int', got unconvertible type 'bool','dialer-proxy' expected type 'string', got unconvertible type 'bool'"
+    },
+    "openvpn/all": {
+      "fields": {
+        "auth": "text 64",
+        "ca": "text 66",
+        "cert": "text 67",
+        "cipher": "text 59",
+        "comp-lzo": "text 65",
+        "data-ciphers": [
+          "text 61",
+          "text 62"
+        ],
+        "data-ciphers-fallback": "text 63",
+        "dev": "text 58",
+        "dialer-proxy": "text 7",
+        "dns": [
+          "text 90",
+          "text 1"
+        ],
+        "handshake-timeout": 82,
+        "interface-name": "text 4",
+        "ip-stack": {
+          "congestion-controller": "text 87",
+          "mode": "text 86"
+        },
+        "ip-version": "dual",
+        "key": "text 68",
+        "key-direction": "text 70",
+        "mptcp": true,
+        "mtu": 83,
+        "name": "text 54",
+        "password": "text 74",
+        "peer-info": {
+          "k0": "text 76",
+          "k1": "text 77"
+        },
+        "ping": 78,
+        "ping-restart": 79,
+        "port": 56,
+        "proto": "text 57",
+        "remote-dns-resolve": true,
+        "routing-mark": 5,
+        "server": "text 55",
+        "tfo": true,
+        "tls-auth": "text 69",
+        "tls-crypt": "text 71",
+        "tls-crypt-v2": "text 72",
+        "tran-window": 81,
+        "udp": true,
+        "username": "text 73"
+      }
+    },
+    "openvpn/empty": {
+      "fields": {
+        "data-ciphers": [],
+        "dns": [],
+        "ip-version": "dual",
+        "peer-info": {},
+        "tran-window": 0
+      }
+    },
+    "openvpn/needed": {
+      "fields": {
+        "ca": "text 55",
+        "ip-version": "dual",
+        "name": "text 52",
+        "port": 54,
+        "server": "text 53"
+      }
+    },
+    "openvpn/none": {
+      "error": "'' has unset fields: ca, name, port, server"
+    },
+    "openvpn/nulls": {
+      "fields": {
+        "ip-version": "dual"
+      }
+    },
+    "openvpn/other-kinds": {
+      "fields": {
+        "auth": "1.85E+01",
+        "cert": "21",
+        "comp-lzo": "-19",
+        "data-ciphers": [
+          "-15",
+          ""
+        ],
+        "data-ciphers-fallback": "1.75E+01",
+        "dev": "-12",
+        "dialer-proxy": "-51",
+        "dns": [
+          "-44",
+          ""
+        ],
+        "handshake-timeout": 36,
+        "interface-name": "-48",
+        "ip-stack": {
+          "congestion-controller": "4.15E+01",
+          "mode": "-40"
+        },
+        "ip-version": "dual",
+        "key": "2.25E+01",
+        "key-direction": "2.45E+01",
+        "mtu": 37,
+        "name": "8",
+        "password": "28",
+        "peer-info": {
+          "k0": "-30",
+          "k1": "3.15E+01"
+        },
+        "ping": 32,
+        "ping-restart": 33,
+        "port": 10,
+        "proto": "1.15E+01",
+        "routing-mark": 49,
+        "server": "9",
+        "tls-auth": "23",
+        "tls-crypt": "-25",
+        "tls-crypt-v2": "-26",
+        "tran-window": 35,
+        "udp": true,
+        "username": "-27"
+      }
+    },
+    "openvpn/other-names": {
+      "fields": {
+        "auth": "text 66",
+        "ca": "text 68",
+        "cert": "text 69",
+        "cipher": "text 61",
+        "comp-lzo": "text 67",
+        "data-ciphers": [
+          "text 63",
+          "text 64"
+        ],
+        "data-ciphers-fallback": "text 65",
+        "dev": "text 60",
+        "dialer-proxy": "text 9",
+        "dns": [
+          "text 2",
+          "text 3"
+        ],
+        "handshake-timeout": 84,
+        "interface-name": "text 6",
+        "ip-stack": {
+          "congestion-controller": "text 89",
+          "mode": "text 88"
+        },
+        "ip-version": "ipv4",
+        "key": "text 70",
+        "key-direction": "text 72",
+        "mptcp": true,
+        "mtu": 85,
+        "name": "text 56",
+        "password": "text 76",
+        "peer-info": {
+          "k0": "text 78",
+          "k1": "text 79"
+        },
+        "ping": 80,
+        "ping-restart": 81,
+        "port": 58,
+        "proto": "text 59",
+        "remote-dns-resolve": true,
+        "routing-mark": 7,
+        "server": "text 57",
+        "tfo": true,
+        "tls-auth": "text 71",
+        "tls-crypt": "text 73",
+        "tls-crypt-v2": "text 74",
+        "tran-window": 83,
+        "udp": true,
+        "username": "text 75"
+      }
+    },
+    "openvpn/wrong": {
+      "error": "'name' expected type 'string', got unconvertible type 'bool',cannot parse 'port' as int: strconv.ParseInt: parsing \"zz\": invalid syntax,'data-ciphers[0]' expected type 'string', got unconvertible type '[]interface {}','data-ciphers-fallback' expected type 'string', got unconvertible type 'bool','comp-lzo' expected type 'string', got unconvertible type 'bool','cert' expected type 'string', got unconvertible type 'map[string]interface {}','key' expected type 'string', got unconvertible type 'map[string]interface {}','tls-crypt' expected type 'string', got unconvertible type '[]interface {}','password' expected type 'string', got unconvertible type '[]interface {}','peer-info[a]' expected type 'string', got unconvertible type '[]interface {}','ping' expected type 'int', got unconvertible type 'map[string]interface {}',cannot parse 'ping-restart' as int: strconv.ParseInt: parsing \"zz\": invalid syntax,'tran-window' expected type 'int', got unconvertible type 'bool','mtu' expected type 'int', got unconvertible type 'bool','udp' expected type 'bool', got unconvertible type 'map[string]interface {}','ip-stack' expected a map, got 'string','dns' is not a slice,'tfo' expected type 'bool', got unconvertible type 'string','interface-name' expected type 'string', got unconvertible type 'map[string]interface {}',cannot parse 'routing-mark' as int: strconv.ParseInt: parsing \"99999999999999999999\": value out of range,'ip-version' expected type 'constant.DNSPrefer', got unconvertible type 'map[string]interface {}','dialer-proxy' expected type 'string', got unconvertible type 'bool'"
+    },
+    "openvpn/wrong-again": {
+      "error": "'data-ciphers' is not a slice,'cert' expected type 'string', got unconvertible type '[]interface {}','tls-crypt' expected type 'string', got unconvertible type '[]interface {}','username' expected type 'string', got unconvertible type 'bool',filed peer-info[a] invalid,'ping' expected type 'int', got unconvertible type 'map[string]interface {}',cannot parse 'ping-restart' as int: strconv.ParseInt: parsing \"zz\": invalid syntax,cannot parse 'tran-window' as int: strconv.ParseInt: parsing \"99999999999999999999\": value out of range,'handshake-timeout' expected type 'int', got unconvertible type 'map[string]interface {}',cannot parse 'mtu' as int: strconv.ParseInt: parsing \"99999999999999999999\": value out of range,'ip-stack' expected a map, got 'string','remote-dns-resolve' expected type 'bool', got unconvertible type 'string','dns' is not a slice,'tfo' expected type 'bool', got unconvertible type 'string','mptcp' expected type 'bool', got unconvertible type 'string','interface-name' expected type 'string', got unconvertible type 'bool',cannot parse 'routing-mark' as int: strconv.ParseInt: parsing \"99999999999999999999\": value out of range"
+    },
+    "reject/all": {
+      "fields": {
+        "dialer-proxy": "text 84",
+        "interface-name": "text 81",
+        "ip-version": "ipv6-prefer",
+        "mptcp": true,
+        "name": "text 78",
+        "routing-mark": 82,
+        "tfo": true
+      }
+    },
+    "reject/empty": {
+      "fields": {
+        "ip-version": "dual"
+      }
+    },
+    "reject/needed": {
+      "fields": {
+        "ip-version": "dual",
+        "name": "text 2"
+      }
+    },
+    "reject/none": {
+      "error": "'' has unset fields: name"
+    },
+    "reject/nulls": {
+      "fields": {
+        "ip-version": "dual"
+      }
+    },
+    "reject/other-kinds": {
+      "fields": {
+        "dialer-proxy": "1",
+        "ip-version": "ipv4",
+        "mptcp": true,
+        "name": "-85",
+        "routing-mark": 89
+      }
+    },
+    "reject/other-names": {
+      "fields": {
+        "dialer-proxy": "text 9",
+        "interface-name": "text 6",
+        "ip-version": "dual",
+        "mptcp": true,
+        "name": "text 3",
+        "routing-mark": 7,
+        "tfo": true
+      }
+    },
+    "reject/wrong": {
+      "error": "'name' expected type 'string', got unconvertible type 'map[string]interface {}','mptcp' expected type 'bool', got unconvertible type 'map[string]interface {}','ip-version' expected type 'constant.DNSPrefer', got unconvertible type '[]interface {}'"
+    },
+    "reject/wrong-again": {
+      "error": "'name' expected type 'string', got unconvertible type 'bool','tfo' expected type 'bool', got unconvertible type 'string','mptcp' expected type 'bool', got unconvertible type 'string','interface-name' expected type 'string', got unconvertible type '[]interface {}','dialer-proxy' expected type 'string', got unconvertible type 'map[string]interface {}'"
+    },
+    "rematch/all": {
+      "fields": {
+        "dialer-proxy": "text 20",
+        "interface-name": "text 17",
+        "ip-version": "ipv4",
+        "mptcp": true,
+        "name": "text 10",
+        "routing-mark": 18,
+        "target-rematch-name": "text 12",
+        "target-sub-rule": "text 14",
+        "tfo": true
+      }
+    },
+    "rematch/empty": {
+      "fields": {
+        "ip-version": "dual"
+      }
+    },
+    "rematch/needed": {
+      "fields": {
+        "ip-version": "dual",
+        "name": "text 32"
+      }
+    },
+    "rematch/none": {
+      "error": "'' has unset fields: name"
+    },
+    "rematch/nulls": {
+      "fields": {
+        "ip-version": "dual"
+      }
+    },
+    "rematch/other-kinds": {
+      "fields": {
+        "dialer-proxy": "3.15E+01",
+        "interface-name": "28",
+        "ip-version": "dual",
+        "name": "21",
+        "routing-mark": 29,
+        "target-rematch-name": "23",
+        "target-sub-rule": "25",
+        "tfo": true
+      }
+    },
+    "rematch/other-names": {
+      "fields": {
+        "dialer-proxy": "text 43",
+        "interface-name": "text 40",
+        "ip-version": "dual",
+        "mptcp": true,
+        "name": "text 33",
+        "routing-mark": 41,
+        "target-rematch-name": "text 35",
+        "target-sub-rule": "text 37",
+        "tfo": true
+      }
+    },
+    "rematch/wrong": {
+      "error": "'target-sub-rule' expected type 'string', got unconvertible type '[]interface {}'"
+    },
+    "rematch/wrong-again": {
+      "error": "'name' expected type 'string', got unconvertible type 'map[string]interface {}','tfo' expected type 'bool', got unconvertible type 'string','mptcp' expected type 'bool', got unconvertible type 'string'"
+    },
+    "shadowquic/all": {
+      "fields": {
+        "alpn": [
+          "text 38",
+          "text 39"
+        ],
+        "bbr-profile": "text 50",
+        "congestion-controller": "text 46",
+        "cwnd": 49,
+        "dialer-proxy": "text 61",
+        "disable-mtu-discovery": true,
+        "down": "text 48",
+        "interface-name": "text 58",
+        "ip-version": "dual",
+        "keep-alive-interval": 45,
+        "max-datagram-frame-size": 54,
+        "max-open-streams": 55,
+        "mptcp": true,
+        "name": "text 31",
+        "password": "text 35",
+        "port": 33,
+        "quic-versions": [
+          "text 41",
+          "text 42"
+        ],
+        "recv-window": 52,
+        "recv-window-conn": 51,
+        "routing-mark": 59,
+        "server": "text 32",
+        "sni": "text 36",
+        "tfo": true,
+        "udp-over-stream": true,
+        "up": "text 47",
+        "username": "text 34",
+        "zero-rtt": true
+      }
+    },
+    "shadowquic/empty": {
+      "fields": {
+        "alpn": [],
+        "ip-version": "dual",
+        "quic-versions": []
+      }
+    },
+    "shadowquic/needed": {
+      "fields": {
+        "ip-version": "dual",
+        "name": "text 3",
+        "port": 5,
+        "server": "text 4"
+      }
+    },
+    "shadowquic/none": {
+      "error": "'' has unset fields: name, port, server"
+    },
+    "shadowquic/nulls": {
+      "fields": {
+        "ip-version": "dual"
+      }
+    },
+    "shadowquic/other-kinds": {
+      "fields": {
+        "alpn": [
+          "69",
+          ""
+        ],
+        "bbr-profile": "8.15E+01",
+        "congestion-controller": "-77",
+        "cwnd": 80,
+        "dialer-proxy": "2.5E+00",
+        "down": "-79",
+        "interface-name": "89",
+        "ip-version": "dual",
+        "keep-alive-interval": 76,
+        "max-datagram-frame-size": 85,
+        "max-open-streams": 86,
+        "password": "-66",
+        "port": 64,
+        "quic-versions": [
+          "",
+          "73"
+        ],
+        "recv-window": 83,
+        "recv-window-conn": 82,
+        "routing-mark": 90,
+        "server": "63",
+        "sni": "6.75E+01",
+        "udp-over-stream": true,
+        "up": "-78"
+      }
+    },
+    "shadowquic/other-names": {
+      "fields": {
+        "alpn": [
+          "text 13",
+          "text 14"
+        ],
+        "bbr-profile": "text 25",
+        "congestion-controller": "text 21",
+        "cwnd": 24,
+        "dialer-proxy": "text 36",
+        "disable-mtu-discovery": true,
+        "down": "text 23",
+        "interface-name": "text 33",
+        "ip-version": "ipv6-prefer",
+        "keep-alive-interval": 20,
+        "max-datagram-frame-size": 29,
+        "max-open-streams": 30,
+        "mptcp": true,
+        "name": "text 6",
+        "password": "text 10",
+        "port": 8,
+        "quic-versions": [
+          "text 16",
+          "text 17"
+        ],
+        "recv-window": 27,
+        "recv-window-conn": 26,
+        "routing-mark": 34,
+        "server": "text 7",
+        "sni": "text 11",
+        "tfo": true,
+        "udp-over-stream": true,
+        "up": "text 22",
+        "username": "text 9",
+        "zero-rtt": true
+      }
+    },
+    "shadowquic/wrong": {
+      "error": "'port' expected type 'int', got unconvertible type 'bool','sni' expected type 'string', got unconvertible type 'map[string]interface {}','alpn[0]' expected type 'string', got unconvertible type 'map[string]interface {}','quic-versions[0]' expected type 'string', got unconvertible type '[]interface {}','zero-rtt' expected type 'bool', got unconvertible type '[]interface {}',cannot parse 'keep-alive-interval' as int: strconv.ParseInt: parsing \"99999999999999999999\": value out of range,'cwnd' expected type 'int', got unconvertible type '[]interface {}','bbr-profile' expected type 'string', got unconvertible type '[]interface {}','recv-window-conn' expected type 'int', got unconvertible type 'map[string]interface {}','disable-mtu-discovery' expected type 'bool', got unconvertible type 'string',cannot parse 'max-open-streams' as int: strconv.ParseInt: parsing \"99999999999999999999\": value out of range,'tfo' expected type 'bool', got unconvertible type 'map[string]interface {}','ip-version' expected type 'constant.DNSPrefer', got unconvertible type 'bool'"
+    },
+    "shadowquic/wrong-again": {
+      "error": "'server' expected type 'string', got unconvertible type 'bool',cannot parse 'port' as int: strconv.ParseInt: parsing \"zz\": invalid syntax,'password' expected type 'string', got unconvertible type 'map[string]interface {}','sni' expected type 'string', got unconvertible type 'bool','alpn' is not a slice,'quic-versions[0]' expected type 'string', got unconvertible type 'map[string]interface {}','zero-rtt' expected type 'bool', got unconvertible type 'string',cannot parse 'cwnd' as int: strconv.ParseInt: parsing \"zz\": invalid syntax,'recv-window' expected type 'int', got unconvertible type 'bool','disable-mtu-discovery' expected type 'bool', got unconvertible type 'string',cannot parse 'max-open-streams' as int: strconv.ParseInt: parsing \"99999999999999999999\": value out of range,'tfo' expected type 'bool', got unconvertible type 'string','mptcp' expected type 'bool', got unconvertible type 'string','routing-mark' expected type 'int', got unconvertible type '[]interface {}'"
+    },
+    "smux/all": {
+      "fields": {
+        "brutal-opts": {
+          "down": "text 13",
+          "enabled": true,
+          "up": "text 12"
+        },
+        "enabled": true,
+        "max-connections": 4,
+        "max-streams": 6,
+        "min-streams": 5,
+        "only-tcp": true,
+        "padding": true,
+        "protocol": "text 3",
+        "statistic": true
+      }
+    },
+    "smux/empty": {},
+    "smux/needed": {},
+    "smux/none": {},
+    "smux/nulls": {},
+    "smux/other-kinds": {
+      "fields": {
+        "brutal-opts": {
+          "down": "2.55E+01",
+          "up": "24"
+        },
+        "max-connections": 16,
+        "max-streams": 18,
+        "min-streams": 17,
+        "statistic": true
+      }
+    },
+    "smux/other-names": {
+      "fields": {
+        "brutal-opts": {
+          "down": "text 37",
+          "enabled": true,
+          "up": "text 36"
+        },
+        "enabled": true,
+        "max-connections": 28,
+        "max-streams": 30,
+        "min-streams": 29,
+        "only-tcp": true,
+        "padding": true,
+        "protocol": "text 27",
+        "statistic": true
+      }
+    },
+    "smux/wrong": {
+      "error": "'protocol' expected type 'string', got unconvertible type 'bool',cannot parse 'max-connections' as int: strconv.ParseInt: parsing \"99999999999999999999\": value out of range,cannot parse 'min-streams' as int: strconv.ParseInt: parsing \"zz\": invalid syntax,'max-streams' expected type 'int', got unconvertible type '[]interface {}','statistic' expected type 'bool', got unconvertible type 'string'"
+    },
+    "smux/wrong-again": {
+      "error": "'padding' expected type 'bool', got unconvertible type '[]interface {}','only-tcp' expected type 'bool', got unconvertible type 'string','brutal-opts' expected a map, got 'slice'"
+    },
+    "snell/all": {
+      "fields": {
+        "client-fingerprint": "text 36",
+        "dialer-proxy": "text 42",
+        "interface-name": "text 39",
+        "ip-version": "ipv6-prefer",
+        "mode": "text 32",
+        "mptcp": true,
+        "name": "text 24",
+        "obfs-opts": {
+          "k0": true,
+          "k1": true
+        },
+        "port": 26,
+        "psk": "text 27",
+        "reuse": true,
+        "routing-mark": 40,
+        "server": "text 25",
+        "tfo": true,
+        "udp": true,
+        "userkey": "text 28",
+        "version": 30
+      }
+    },
+    "snell/empty": {
+      "fields": {
+        "ip-version": "dual",
+        "obfs-opts": {}
+      }
+    },
+    "snell/needed": {
+      "fields": {
+        "ip-version": "dual",
+        "name": "text 62",
+        "port": 64,
+        "psk": "text 65",
+        "server": "text 63"
+      }
+    },
+    "snell/none": {
+      "error": "'' has unset fields: name, port, psk, server"
+    },
+    "snell/nulls": {
+      "fields": {
+        "ip-version": "dual"
+      }
+    },
+    "snell/other-kinds": {
+      "fields": {
+        "client-fingerprint": "-55",
+        "dialer-proxy": "61",
+        "interface-name": "-58",
+        "ip-version": "ipv6-prefer",
+        "mode": "5.15E+01",
+        "obfs-opts": {
+          "k0": [
+            1,
+            "y"
+          ],
+          "k1": 1.5
+        },
+        "port": 45,
+        "psk": "46",
+        "routing-mark": 59,
+        "server": "4.45E+01",
+        "userkey": "47",
+        "version": 49
+      }
+    },
+    "snell/other-names": {
+      "fields": {
+        "client-fingerprint": "text 78",
+        "dialer-proxy": "text 84",
+        "interface-name": "text 81",
+        "ip-version": "ipv6-prefer",
+        "mode": "text 74",
+        "mptcp": true,
+        "name": "text 66",
+        "obfs-opts": {
+          "k0": true,
+          "k1": {
+            "z": null
+          }
+        },
+        "port": 68,
+        "psk": "text 69",
+        "reuse": true,
+        "routing-mark": 82,
+        "server": "text 67",
+        "tfo": true,
+        "udp": true,
+        "userkey": "text 70",
+        "version": 72
+      }
+    },
+    "snell/wrong": {
+      "error": "'port' expected type 'int', got unconvertible type '[]interface {}','psk' expected type 'string', got unconvertible type '[]interface {}','userkey' expected type 'string', got unconvertible type 'bool','udp' expected type 'bool', got unconvertible type 'string','reuse' expected type 'bool', got unconvertible type 'map[string]interface {}','obfs-opts' expected a map, got 'slice','routing-mark' expected type 'int', got unconvertible type '[]interface {}'"
+    },
+    "snell/wrong-again": {
+      "error": "'port' expected type 'int', got unconvertible type 'bool','psk' expected type 'string', got unconvertible type '[]interface {}','udp' expected type 'bool', got unconvertible type 'map[string]interface {}','version' expected type 'int', got unconvertible type 'bool','reuse' expected type 'bool', got unconvertible type 'string','mode' expected type 'string', got unconvertible type 'bool',filed obfs-opts[a] invalid,'client-fingerprint' expected type 'string', got unconvertible type 'bool','mptcp' expected type 'bool', got unconvertible type 'string','interface-name' expected type 'string', got unconvertible type 'bool',cannot parse 'routing-mark' as int: strconv.ParseInt: parsing \"99999999999999999999\": value out of range,'dialer-proxy' expected type 'string', got unconvertible type 'map[string]interface {}'"
+    },
+    "socks5/all": {
+      "fields": {
+        "certificate": "text 39",
+        "dialer-proxy": "text 46",
+        "fingerprint": "text 38",
+        "interface-name": "text 43",
+        "ip-version": "ipv6-prefer",
+        "mptcp": true,
+        "name": "text 29",
+        "name-cert-verify": "text 37",
+        "password": "text 33",
+        "port": 31,
+        "private-key": "text 40",
+        "routing-mark": 44,
+        "server": "text 30",
+        "skip-cert-verify": true,
+        "tfo": true,
+        "tls": true,
+        "udp": true,
+        "username": "text 32"
+      }
+    },
+    "socks5/empty": {
+      "fields": {
+        "ip-version": "dual"
+      }
+    },
+    "socks5/needed": {
+      "fields": {
+        "ip-version": "dual",
+        "name": "text 65",
+        "port": 67,
+        "server": "text 66"
+      }
+    },
+    "socks5/none": {
+      "error": "'' has unset fields: name, port, server"
+    },
+    "socks5/nulls": {
+      "fields": {
+        "ip-version": "dual"
+      }
+    },
+    "socks5/other-kinds": {
+      "fields": {
+        "certificate": "57",
+        "dialer-proxy": "6.45E+01",
+        "ip-version": "ipv4",
+        "mptcp": true,
+        "name": "47",
+        "port": 49,
+        "private-key": "-58",
+        "routing-mark": 62,
+        "skip-cert-verify": true,
+        "tfo": true
+      }
+    },
+    "socks5/other-names": {
+      "fields": {
+        "certificate": "text 78",
+        "dialer-proxy": "text 85",
+        "fingerprint": "text 77",
+        "interface-name": "text 82",
+        "ip-version": "dual",
+        "mptcp": true,
+        "name": "text 68",
+        "name-cert-verify": "text 76",
+        "password": "text 72",
+        "port": 70,
+        "private-key": "text 79",
+        "routing-mark": 83,
+        "server": "text 69",
+        "skip-cert-verify": true,
+        "tfo": true,
+        "tls": true,
+        "udp": true,
+        "username": "text 71"
+      }
+    },
+    "socks5/wrong": {
+      "error": "'name' expected type 'string', got unconvertible type '[]interface {}','server' expected type 'string', got unconvertible type 'map[string]interface {}','port' expected type 'int', got unconvertible type '[]interface {}','password' expected type 'string', got unconvertible type 'map[string]interface {}','udp' expected type 'bool', got unconvertible type '[]interface {}','skip-cert-verify' expected type 'bool', got unconvertible type 'map[string]interface {}','name-cert-verify' expected type 'string', got unconvertible type 'bool','routing-mark' expected type 'int', got unconvertible type 'map[string]interface {}','ip-version' expected type 'constant.DNSPrefer', got unconvertible type 'map[string]interface {}'"
+    },
+    "socks5/wrong-again": {
+      "error": "'password' expected type 'string', got unconvertible type 'map[string]interface {}','tls' expected type 'bool', got unconvertible type 'string','udp' expected type 'bool', got unconvertible type 'map[string]interface {}','private-key' expected type 'string', got unconvertible type '[]interface {}','routing-mark' expected type 'int', got unconvertible type '[]interface {}','dialer-proxy' expected type 'string', got unconvertible type 'map[string]interface {}'"
+    },
+    "ss/all": {
+      "fields": {
+        "cipher": "text 6",
+        "client-fingerprint": "text 14",
+        "dialer-proxy": "text 20",
+        "interface-name": "text 17",
+        "ip-version": "dual",
+        "mptcp": true,
+        "name": "text 2",
+        "password": "text 5",
+        "plugin": "text 8",
+        "plugin-opts": {
+          "k0": [
+            1,
+            "y"
+          ],
+          "k1": "x"
+        },
+        "port": 4,
+        "routing-mark": 18,
+        "server": "text 3",
+        "tfo": true,
+        "udp": true,
+        "udp-over-tcp": true,
+        "udp-over-tcp-version": 13
+      }
+    },
+    "ss/empty": {
+      "fields": {
+        "ip-version": "dual",
+        "plugin-opts": {}
+      }
+    },
+    "ss/needed": {
+      "fields": {
+        "cipher": "text 44",
+        "ip-version": "dual",
+        "name": "text 40",
+        "password": "text 43",
+        "port": 42,
+        "server": "text 41"
+      }
+    },
+    "ss/none": {
+      "error": "'' has unset fields: cipher, name, password, port, server"
+    },
+    "ss/nulls": {
+      "fields": {
+        "ip-version": "dual"
+      }
+    },
+    "ss/other-kinds": {
+      "fields": {
+        "cipher": "2.55E+01",
+        "dialer-proxy": "39",
+        "interface-name": "-36",
+        "ip-version": "dual",
+        "mptcp": true,
+        "name": "21",
+        "password": "24",
+        "plugin": "27",
+        "plugin-opts": {
+          "k0": true,
+          "k1": "x"
+        },
+        "port": 23,
+        "routing-mark": 37,
+        "server": "22",
+        "udp-over-tcp": true,
+        "udp-over-tcp-version": 32
+      }
+    },
+    "ss/other-names": {
+      "fields": {
+        "cipher": "text 49",
+        "client-fingerprint": "text 57",
+        "dialer-proxy": "text 63",
+        "interface-name": "text 60",
+        "ip-version": "dual",
+        "mptcp": true,
+        "name": "text 45",
+        "password": "text 48",
+        "plugin": "text 51",
+        "plugin-opts": {
+          "k0": [
+            1,
+            "y"
+          ],
+          "k1": 1.5
+        },
+        "port": 47,
+        "routing-mark": 61,
+        "server": "text 46",
+        "tfo": true,
+        "udp": true,
+        "udp-over-tcp": true,
+        "udp-over-tcp-version": 56
+      }
+    },
+    "ss/wrong": {
+      "error": "'name' expected type 'string', got unconvertible type 'map[string]interface {}','server' expected type 'string', got unconvertible type 'bool','port' expected type 'int', got unconvertible type '[]interface {}','cipher' expected type 'string', got unconvertible type '[]interface {}','plugin' expected type 'string', got unconvertible type '[]interface {}','plugin-opts' expected a map, got 'slice','udp-over-tcp' expected type 'bool', got unconvertible type 'string','tfo' expected type 'bool', got unconvertible type 'map[string]interface {}','mptcp' expected type 'bool', got unconvertible type 'string','routing-mark' expected type 'int', got unconvertible type 'map[string]interface {}','ip-version' expected type 'constant.DNSPrefer', got unconvertible type 'bool'"
+    },
+    "ss/wrong-again": {
+      "error": "'name' expected type 'string', got unconvertible type 'map[string]interface {}','server' expected type 'string', got unconvertible type 'map[string]interface {}','port' expected type 'int', got unconvertible type '[]interface {}','password' expected type 'string', got unconvertible type 'bool','udp' expected type 'bool', got unconvertible type 'string','udp-over-tcp' expected type 'bool', got unconvertible type 'string','mptcp' expected type 'bool', got unconvertible type 'string','interface-name' expected type 'string', got unconvertible type 'bool','routing-mark' expected type 'int', got unconvertible type 'map[string]interface {}'"
+    },
+    "ssh/all": {
+      "fields": {
+        "dialer-proxy": "text 62",
+        "host-key": [
+          "text 52",
+          "text 53"
+        ],
+        "host-key-algorithms": [
+          "text 55",
+          "text 56"
+        ],
+        "interface-name": "text 59",
+        "ip-version": "ipv4",
+        "mptcp": true,
+        "name": "text 44",
+        "password": "text 48",
+        "port": 46,
+        "private-key": "text 49",
+        "private-key-passphrase": "text 50",
+        "routing-mark": 60,
+        "server": "text 45",
+        "tfo": true,
+        "username": "text 47"
+      }
+    },
+    "ssh/empty": {
+      "fields": {
+        "host-key": [],
+        "host-key-algorithms": [],
+        "ip-version": "dual"
+      }
+    },
+    "ssh/needed": {
+      "fields": {
+        "ip-version": "dual",
+        "name": "text 82",
+        "port": 84,
+        "server": "text 83",
+        "username": "text 85"
+      }
+    },
+    "ssh/none": {
+      "error": "'' has unset fields: name, port, server, username"
+    },
+    "ssh/nulls": {
+      "fields": {
+        "ip-version": "dual"
+      }
+    },
+    "ssh/other-kinds": {
+      "fields": {
+        "host-key": [
+          "",
+          "-72"
+        ],
+        "host-key-algorithms": [
+          "",
+          "7.55E+01"
+        ],
+        "interface-name": "7.85E+01",
+        "ip-version": "dual",
+        "mptcp": true,
+        "name": "-63",
+        "password": "-67",
+        "port": 65,
+        "routing-mark": 79,
+        "server": "6.45E+01"
+      }
+    },
+    "ssh/other-names": {
+      "fields": {
+        "dialer-proxy": "text 14",
+        "host-key": [
+          "text 4",
+          "text 5"
+        ],
+        "host-key-algorithms": [
+          "text 7",
+          "text 8"
+        ],
+        "interface-name": "text 11",
+        "ip-version": "dual",
+        "mptcp": true,
+        "name": "text 86",
+        "password": "text 90",
+        "port": 88,
+        "private-key": "text 1",
+        "private-key-passphrase": "text 2",
+        "routing-mark": 12,
+        "server": "text 87",
+        "tfo": true,
+        "username": "text 89"
+      }
+    },
+    "ssh/wrong": {
+      "error": "'server' expected type 'string', got unconvertible type '[]interface {}',cannot parse 'port' as int: strconv.ParseInt: parsing \"99999999999999999999\": value out of range,'host-key' is not a slice,'host-key-algorithms[0]' expected type 'string', got unconvertible type '[]interface {}','tfo' expected type 'bool', got unconvertible type 'map[string]interface {}','mptcp' expected type 'bool', got unconvertible type 'string','routing-mark' expected type 'int', got unconvertible type 'bool','ip-version' expected type 'constant.DNSPrefer', got unconvertible type 'bool'"
+    },
+    "ssh/wrong-again": {
+      "error": "'name' expected type 'string', got unconvertible type '[]interface {}','username' expected type 'string', got unconvertible type 'bool','private-key' expected type 'string', got unconvertible type '[]interface {}','host-key' is not a slice,'host-key-algorithms[0]' expected type 'string', got unconvertible type '[]interface {}','tfo' expected type 'bool', got unconvertible type 'map[string]interface {}','interface-name' expected type 'string', got unconvertible type 'map[string]interface {}','routing-mark' expected type 'int', got unconvertible type 'bool'"
+    },
+    "ssr/all": {
+      "fields": {
+        "cipher": "text 68",
+        "dialer-proxy": "text 79",
+        "interface-name": "text 76",
+        "ip-version": "dual",
+        "mptcp": true,
+        "name": "text 64",
+        "obfs": "text 69",
+        "obfs-param": "text 70",
+        "password": "text 67",
+        "port": 66,
+        "protocol": "text 71",
+        "protocol-param": "text 72",
+        "routing-mark": 77,
+        "server": "text 65",
+        "tfo": true,
+        "udp": true
+      }
+    },
+    "ssr/empty": {
+      "fields": {
+        "ip-version": "dual"
+      }
+    },
+    "ssr/needed": {
+      "fields": {
+        "cipher": "text 10",
+        "ip-version": "dual",
+        "name": "text 6",
+        "obfs": "text 11",
+        "password": "text 9",
+        "port": 8,
+        "protocol": "text 12",
+        "server": "text 7"
+      }
+    },
+    "ssr/none": {
+      "error": "'' has unset fields: cipher, name, obfs, password, port, protocol, server"
+    },
+    "ssr/nulls": {
+      "fields": {
+        "ip-version": "dual"
+      }
+    },
+    "ssr/other-kinds": {
+      "fields": {
+        "cipher": "84",
+        "dialer-proxy": "5.5E+00",
+        "interface-name": "2.5E+00",
+        "ip-version": "dual",
+        "name": "8.05E+01",
+        "obfs": "85",
+        "obfs-param": "8.65E+01",
+        "port": 82,
+        "protocol-param": "88",
+        "routing-mark": 3,
+        "udp": true
+      }
+    },
+    "ssr/other-names": {
+      "fields": {
+        "cipher": "text 17",
+        "dialer-proxy": "text 28",
+        "interface-name": "text 25",
+        "ip-version": "ipv6-prefer",
+        "mptcp": true,
+        "name": "text 13",
+        "obfs": "text 18",
+        "obfs-param": "text 19",
+        "password": "text 16",
+        "port": 15,
+        "protocol": "text 20",
+        "protocol-param": "text 21",
+        "routing-mark": 26,
+        "server": "text 14",
+        "tfo": true,
+        "udp": true
+      }
+    },
+    "ssr/wrong": {
+      "error": "'port' expected type 'int', got unconvertible type '[]interface {}','obfs-param' expected type 'string', got unconvertible type 'map[string]interface {}','protocol-param' expected type 'string', got unconvertible type '[]interface {}','tfo' expected type 'bool', got unconvertible type 'string','mptcp' expected type 'bool', got unconvertible type 'string','interface-name' expected type 'string', got unconvertible type 'bool'"
+    },
+    "ssr/wrong-again": {
+      "error": "'name' expected type 'string', got unconvertible type 'map[string]interface {}','tfo' expected type 'bool', got unconvertible type 'string','routing-mark' expected type 'int', got unconvertible type 'map[string]interface {}'"
+    },
+    "sudoku/all": {
+      "fields": {
+        "aead-method": "text 19",
+        "conns": 46,
+        "custom-table": "text 40",
+        "custom-tables": [
+          "text 42",
+          "text 43"
+        ],
+        "dialer-proxy": "text 52",
+        "enable-pure-downlink": true,
+        "http-mask": true,
+        "http-mask-host": "text 28",
+        "http-mask-mode": "text 26",
+        "http-mask-multiplex": "text 31",
+        "http-mask-tls": true,
+        "httpmask": {
+          "disable": true,
+          "host": "text 37",
+          "mode": "text 35",
+          "multiplex": "text 39",
+          "path-root": "text 38",
+          "tls": true
+        },
+        "interface-name": "text 49",
+        "ip-version": "ipv6-prefer",
+        "key": "text 18",
+        "mptcp": true,
+        "multiplex": "text 30",
+        "name": "text 15",
+        "padding-rate": 20.25,
+        "path-root": "text 29",
+        "port": 17,
+        "routing-mark": 50,
+        "server": "text 16",
+        "server-key": "text 44",
+        "table-type": "text 21",
+        "tfo": true,
+        "udp-mode": "text 45"
+      }
+    },
+    "sudoku/empty": {
+      "fields": {
+        "custom-tables": [],
+        "enable-pure-downlink": false,
+        "http-mask": false,
+        "ip-version": "dual"
+      }
+    },
+    "sudoku/needed": {
+      "fields": {
+        "ip-version": "dual",
+        "key": "text 4",
+        "name": "text 1",
+        "port": 3,
+        "server": "text 2"
+      }
+    },
+    "sudoku/none": {
+      "error": "'' has unset fields: key, name, port, server"
+    },
+    "sudoku/nulls": {
+      "fields": {
+        "ip-version": "dual"
+      }
+    },
+    "sudoku/other-kinds": {
+      "fields": {
+        "aead-method": "5.75E+01",
+        "conns": 84,
+        "custom-table": "7.85E+01",
+        "custom-tables": [
+          "",
+          "81"
+        ],
+        "dialer-proxy": "9.05E+01",
+        "enable-pure-downlink": true,
+        "http-mask": false,
+        "http-mask-host": "6.65E+01",
+        "http-mask-mode": "-64",
+        "http-mask-multiplex": "69",
+        "httpmask": {
+          "host": "75",
+          "multiplex": "7.75E+01",
+          "path-root": "7.65E+01"
+        },
+        "interface-name": "8.75E+01",
+        "ip-version": "ipv6-prefer",
+        "multiplex": "68",
+        "name": "-53",
+        "padding-rate": 58,
+        "path-root": "-67",
+        "port": 55,
+        "routing-mark": 88,
+        "server": "54",
+        "server-key": "82",
+        "table-type": "-59",
+        "tfo": true
+      }
+    },
+    "sudoku/other-names": {
+      "fields": {
+        "aead-method": "text 9",
+        "conns": 36,
+        "custom-table": "text 30",
+        "custom-tables": [
+          "text 32",
+          "text 33"
+        ],
+        "dialer-proxy": "text 42",
+        "enable-pure-downlink": true,
+        "http-mask": true,
+        "http-mask-host": "text 18",
+        "http-mask-mode": "text 16",
+        "http-mask-multiplex": "text 21",
+        "http-mask-tls": true,
+        "httpmask": {
+          "disable": true,
+          "host": "text 27",
+          "mode": "text 25",
+          "multiplex": "text 29",
+          "path-root": "text 28",
+          "tls": true
+        },
+        "interface-name": "text 39",
+        "ip-version": "ipv6-prefer",
+        "key": "text 8",
+        "mptcp": true,
+        "multiplex": "text 20",
+        "name": "text 5",
+        "padding-rate": 10.25,
+        "path-root": "text 19",
+        "port": 7,
+        "routing-mark": 40,
+        "server": "text 6",
+        "server-key": "text 34",
+        "table-type": "text 11",
+        "tfo": true,
+        "udp-mode": "text 35"
+      }
+    },
+    "sudoku/rate-00": {
+      "fields": {
+        "ip-version": "dual",
+        "key": "c",
+        "name": "a",
+        "padding-rate": 10.5,
+        "port": 1,
+        "server": "b"
+      }
+    },
+    "sudoku/rate-01": {
+      "error": "cannot parse 'padding-rate' as int: strconv.ParseFloat: parsing \"_1\": invalid syntax"
+    },
+    "sudoku/rate-02": {
+      "error": "cannot parse 'padding-rate' as int: strconv.ParseFloat: parsing \"1_\": invalid syntax"
+    },
+    "sudoku/rate-03": {
+      "error": "cannot parse 'padding-rate' as int: strconv.ParseFloat: parsing \"1__0\": invalid syntax"
+    },
+    "sudoku/rate-04": {
+      "error": "cannot parse 'padding-rate' as int: strconv.ParseFloat: parsing \"1e400\": value out of range"
+    },
+    "sudoku/rate-05": {
+      "error": "cannot parse 'padding-rate' as int: strconv.ParseFloat: parsing \"x\": invalid syntax"
+    },
+    "sudoku/rate-06": {
+      "error": "cannot parse 'padding-rate' as int: strconv.ParseFloat: parsing \"\": invalid syntax"
+    },
+    "sudoku/rate-07": {
+      "fields": {
+        "ip-version": "dual",
+        "key": "c",
+        "name": "a",
+        "padding-rate": 0.5,
+        "port": 1,
+        "server": "b"
+      }
+    },
+    "sudoku/rate-08": {
+      "fields": {
+        "ip-version": "dual",
+        "key": "c",
+        "name": "a",
+        "padding-rate": 5,
+        "port": 1,
+        "server": "b"
+      }
+    },
+    "sudoku/rate-09": {
+      "fields": {
+        "ip-version": "dual",
+        "key": "c",
+        "name": "a",
+        "padding-rate": 1.5,
+        "port": 1,
+        "server": "b"
+      }
+    },
+    "sudoku/rate-10": {
+      "error": "cannot parse 'padding-rate' as int: strconv.ParseFloat: parsing \" 1\": invalid syntax"
+    },
+    "sudoku/rate-11": {
+      "error": "'padding-rate' expected type 'float64', got unconvertible type 'bool'"
+    },
+    "sudoku/rate-12": {
+      "error": "'padding-rate' expected type 'float64', got unconvertible type '[]interface {}'"
+    },
+    "sudoku/rate-13": {
+      "error": "'padding-rate' expected type 'float64', got unconvertible type 'map[string]interface {}'"
+    },
+    "sudoku/rate-14": {
+      "fields": {
+        "ip-version": "dual",
+        "key": "c",
+        "name": "a",
+        "padding-rate": 18446744073709552000,
+        "port": 1,
+        "server": "b"
+      }
+    },
+    "sudoku/rate-15": {
+      "fields": {
+        "ip-version": "dual",
+        "key": "c",
+        "name": "a",
+        "padding-rate": 100000,
+        "port": 1,
+        "server": "b"
+      }
+    },
+    "sudoku/rate-16": {
+      "error": "cannot parse 'padding-rate' as int: strconv.ParseFloat: parsing \"1._5\": invalid syntax"
+    },
+    "sudoku/wrong": {
+      "error": "'name' expected type 'string', got unconvertible type '[]interface {}','key' expected type 'string', got unconvertible type '[]interface {}','table-type' expected type 'string', got unconvertible type 'map[string]interface {}','enable-pure-downlink' expected type 'bool', got unconvertible type 'map[string]interface {}','http-mask-mode' expected type 'string', got unconvertible type 'bool','path-root' expected type 'string', got unconvertible type '[]interface {}','http-mask-multiplex' expected type 'string', got unconvertible type 'map[string]interface {}','custom-tables[0]' expected type 'string', got unconvertible type '[]interface {}','server-key' expected type 'string', got unconvertible type '[]interface {}','conns' expected type 'int', got unconvertible type '[]interface {}','mptcp' expected type 'bool', got unconvertible type 'map[string]interface {}','interface-name' expected type 'string', got unconvertible type 'bool',cannot parse 'routing-mark' as int: strconv.ParseInt: parsing \"zz\": invalid syntax,'dialer-proxy' expected type 'string', got unconvertible type 'map[string]interface {}'"
+    },
+    "sudoku/wrong-again": {
+      "error": "'port' expected type 'int', got unconvertible type '[]interface {}','key' expected type 'string', got unconvertible type '[]interface {}','aead-method' expected type 'string', got unconvertible type 'map[string]interface {}','padding-rate' expected type 'float64', got unconvertible type 'bool','enable-pure-downlink' expected type 'bool', got unconvertible type '[]interface {}','http-mask' expected type 'bool', got unconvertible type 'string','http-mask-mode' expected type 'string', got unconvertible type 'bool','http-mask-tls' expected type 'bool', got unconvertible type 'string','http-mask-host' expected type 'string', got unconvertible type 'map[string]interface {}','multiplex' expected type 'string', got unconvertible type 'map[string]interface {}','httpmask' expected a map, got 'string','custom-tables' is not a slice,cannot parse 'conns' as int: strconv.ParseInt: parsing \"99999999999999999999\": value out of range,'tfo' expected type 'bool', got unconvertible type 'map[string]interface {}','mptcp' expected type 'bool', got unconvertible type 'map[string]interface {}','interface-name' expected type 'string', got unconvertible type 'map[string]interface {}','dialer-proxy' expected type 'string', got unconvertible type 'bool'"
+    },
+    "tailscale/all": {
+      "fields": {
+        "accept-routes": true,
+        "advertise-tags": [
+          "text 18",
+          "text 19"
+        ],
+        "auth-key": "text 12",
+        "control-url": "text 13",
+        "dialer-proxy": "text 30",
+        "ephemeral": true,
+        "exit-node": "text 22",
+        "exit-node-allow-lan-access": true,
+        "hostname": "text 11",
+        "interface-name": "text 27",
+        "ip-version": "dual",
+        "mptcp": true,
+        "name": "text 10",
+        "routing-mark": 28,
+        "state-dir": "text 14",
+        "tfo": true,
+        "udp": true
+      }
+    },
+    "tailscale/empty": {
+      "fields": {
+        "accept-routes": false,
+        "advertise-tags": [],
+        "exit-node-allow-lan-access": false,
+        "ip-version": "dual"
+      }
+    },
+    "tailscale/needed": {
+      "fields": {
+        "ip-version": "dual",
+        "name": "text 52"
+      }
+    },
+    "tailscale/none": {
+      "error": "'' has unset fields: name"
+    },
+    "tailscale/nulls": {
+      "fields": {
+        "ip-version": "dual"
+      }
+    },
+    "tailscale/other-kinds": {
+      "fields": {
+        "accept-routes": false,
+        "advertise-tags": [
+          "3.95E+01",
+          ""
+        ],
+        "auth-key": "3.35E+01",
+        "control-url": "34",
+        "exit-node": "43",
+        "exit-node-allow-lan-access": false,
+        "hostname": "-32",
+        "ip-version": "ipv6-prefer",
+        "mptcp": true,
+        "routing-mark": 49,
+        "state-dir": "3.55E+01"
+      }
+    },
+    "tailscale/other-names": {
+      "fields": {
+        "accept-routes": true,
+        "advertise-tags": [
+          "text 61",
+          "text 62"
+        ],
+        "auth-key": "text 55",
+        "control-url": "text 56",
+        "dialer-proxy": "text 73",
+        "ephemeral": true,
+        "exit-node": "text 65",
+        "exit-node-allow-lan-access": true,
+        "hostname": "text 54",
+        "interface-name": "text 70",
+        "ip-version": "ipv6-prefer",
+        "mptcp": true,
+        "name": "text 53",
+        "routing-mark": 71,
+        "state-dir": "text 57",
+        "tfo": true,
+        "udp": true
+      }
+    },
+    "tailscale/wrong": {
+      "error": "'name' expected type 'string', got unconvertible type 'bool','hostname' expected type 'string', got unconvertible type '[]interface {}','udp' expected type 'bool', got unconvertible type 'string','advertise-tags' is not a slice,'accept-routes' expected type 'bool', got unconvertible type '[]interface {}','mptcp' expected type 'bool', got unconvertible type 'string','interface-name' expected type 'string', got unconvertible type 'map[string]interface {}','routing-mark' expected type 'int', got unconvertible type 'bool'"
+    },
+    "tailscale/wrong-again": {
+      "error": "'control-url' expected type 'string', got unconvertible type 'bool','state-dir' expected type 'string', got unconvertible type 'bool','ephemeral' expected type 'bool', got unconvertible type '[]interface {}','udp' expected type 'bool', got unconvertible type 'string','advertise-tags' is not a slice,'exit-node-allow-lan-access' expected type 'bool', got unconvertible type 'string','tfo' expected type 'bool', got unconvertible type 'string','routing-mark' expected type 'int', got unconvertible type 'map[string]interface {}'"
+    },
+    "trojan/all": {
+      "fields": {
+        "alpn": [
+          "text 90",
+          "text 1"
+        ],
+        "certificate": "text 6",
+        "client-fingerprint": "text 48",
+        "dialer-proxy": "text 54",
+        "ech-opts": {
+          "config": "text 12",
+          "enable": true,
+          "query-server-name": "text 13"
+        },
+        "fingerprint": "text 5",
+        "grpc-opts": {
+          "grpc-service-name": "text 29",
+          "grpc-user-agent": "text 30",
+          "max-connections": 32,
+          "max-streams": 34,
+          "min-streams": 33,
+          "ping-interval": 31
+        },
+        "interface-name": "text 51",
+        "ip-version": "ipv6-prefer",
+        "jls-opts": {
+          "password": "text 23",
+          "username": "text 22"
+        },
+        "mptcp": true,
+        "name": "text 85",
+        "name-cert-verify": "text 4",
+        "network": "text 9",
+        "password": "text 88",
+        "port": 87,
+        "private-key": "text 7",
+        "reality-opts": {
+          "public-key": "text 25",
+          "short-id": "text 26",
+          "support-x25519mlkem768": true
+        },
+        "restls-opts": {
+          "password": "text 18",
+          "restls-script": "text 20",
+          "version-hint": "text 19"
+        },
+        "routing-mark": 52,
+        "server": "text 86",
+        "shadow-tls-opts": {
+          "password": "text 15",
+          "version": 16
+        },
+        "skip-cert-verify": true,
+        "sni": "text 2",
+        "ss-opts": {
+          "enabled": true,
+          "method": "text 46",
+          "password": "text 47"
+        },
+        "tfo": true,
+        "udp": true,
+        "ws-opts": {
+          "early-data-header-name": "text 41",
+          "headers": {
+            "k0": "text 38",
+            "k1": "text 39"
+          },
+          "max-early-data": 40,
+          "path": "text 36",
+          "v2ray-http-upgrade": true,
+          "v2ray-http-upgrade-fast-open": true
+        }
+      }
+    },
+    "trojan/empty": {
+      "fields": {
+        "alpn": [],
+        "ip-version": "dual"
+      }
+    },
+    "trojan/needed": {
+      "fields": {
+        "ip-version": "dual",
+        "name": "text 25",
+        "password": "text 28",
+        "port": 27,
+        "server": "text 26"
+      }
+    },
+    "trojan/none": {
+      "error": "'' has unset fields: name, password, port, server"
+    },
+    "trojan/nulls": {
+      "fields": {
+        "ip-version": "dual"
+      }
+    },
+    "trojan/other-kinds": {
+      "fields": {
+        "alpn": [
+          "60",
+          "61"
+        ],
+        "dialer-proxy": "24",
+        "ech-opts": {
+          "config": "7.25E+01"
+        },
+        "fingerprint": "-65",
+        "grpc-opts": {
+          "grpc-service-name": "-89",
+          "max-connections": 2,
+          "max-streams": 4,
+          "min-streams": 3,
+          "ping-interval": 1
+        },
+        "ip-version": "dual",
+        "jls-opts": {
+          "password": "8.35E+01",
+          "username": "82"
+        },
+        "name-cert-verify": "-64",
+        "password": "5.85E+01",
+        "port": 57,
+        "private-key": "67",
+        "reality-opts": {
+          "short-id": "86"
+        },
+        "restls-opts": {
+          "password": "78",
+          "restls-script": "8.05E+01",
+          "version-hint": "79"
+        },
+        "routing-mark": 22,
+        "shadow-tls-opts": {
+          "password": "-75",
+          "version": 76
+        },
+        "sni": "-62",
+        "ss-opts": {
+          "password": "17"
+        },
+        "tfo": true,
+        "ws-opts": {
+          "headers": {
+            "k0": "",
+            "k1": "-9"
+          },
+          "max-early-data": 10,
+          "path": "6",
+          "v2ray-http-upgrade": true
+        }
+      }
+    },
+    "trojan/other-names": {
+      "fields": {
+        "alpn": [
+          "text 34",
+          "text 35"
+        ],
+        "certificate": "text 40",
+        "client-fingerprint": "text 82",
+        "dialer-proxy": "text 88",
+        "ech-opts": {
+          "config": "text 46",
+          "enable": true,
+          "query-server-name": "text 47"
+        },
+        "fingerprint": "text 39",
+        "grpc-opts": {
+          "grpc-service-name": "text 63",
+          "grpc-user-agent": "text 64",
+          "max-connections": 66,
+          "max-streams": 68,
+          "min-streams": 67,
+          "ping-interval": 65
+        },
+        "interface-name": "text 85",
+        "ip-version": "ipv6-prefer",
+        "jls-opts": {
+          "password": "text 57",
+          "username": "text 56"
+        },
+        "mptcp": true,
+        "name": "text 29",
+        "name-cert-verify": "text 38",
+        "network": "text 43",
+        "password": "text 32",
+        "port": 31,
+        "private-key": "text 41",
+        "reality-opts": {
+          "public-key": "text 59",
+          "short-id": "text 60",
+          "support-x25519mlkem768": true
+        },
+        "restls-opts": {
+          "password": "text 52",
+          "restls-script": "text 54",
+          "version-hint": "text 53"
+        },
+        "routing-mark": 86,
+        "server": "text 30",
+        "shadow-tls-opts": {
+          "password": "text 49",
+          "version": 50
+        },
+        "skip-cert-verify": true,
+        "sni": "text 36",
+        "ss-opts": {
+          "enabled": true,
+          "method": "text 80",
+          "password": "text 81"
+        },
+        "tfo": true,
+        "udp": true,
+        "ws-opts": {
+          "early-data-header-name": "text 75",
+          "headers": {
+            "k0": "text 72",
+            "k1": "text 73"
+          },
+          "max-early-data": 74,
+          "path": "text 70",
+          "v2ray-http-upgrade": true,
+          "v2ray-http-upgrade-fast-open": true
+        }
+      }
+    },
+    "trojan/wrong": {
+      "error": "'server' expected type 'string', got unconvertible type 'map[string]interface {}','port' expected type 'int', got unconvertible type '[]interface {}','alpn' is not a slice,'sni' expected type 'string', got unconvertible type 'map[string]interface {}','private-key' expected type 'string', got unconvertible type '[]interface {}','udp' expected type 'bool', got unconvertible type 'string','ech-opts' expected a map, got 'slice','shadow-tls-opts' expected a map, got 'slice','restls-opts' expected a map, got 'string','jls-opts' has unset fields: password, username,'reality-opts' expected a map, got 'string','grpc-opts' expected a map, got 'string','ws-opts' expected a map, got 'int','ss-opts' expected a map, got 'string','tfo' expected type 'bool', got unconvertible type 'string','mptcp' expected type 'bool', got unconvertible type 'string'"
+    },
+    "trojan/wrong-again": {
+      "error": "'port' expected type 'int', got unconvertible type '[]interface {}','alpn' is not a slice,'udp' expected type 'bool', got unconvertible type 'map[string]interface {}','network' expected type 'string', got unconvertible type 'bool','shadow-tls-opts' expected a map, got 'int','restls-opts' expected a map, got 'int','jls-opts' has unset fields: password, username,'reality-opts' expected a map, got 'string','grpc-opts' expected a map, got 'string','tfo' expected type 'bool', got unconvertible type 'string','mptcp' expected type 'bool', got unconvertible type 'string','interface-name' expected type 'string', got unconvertible type 'map[string]interface {}','routing-mark' expected type 'int', got unconvertible type 'map[string]interface {}','dialer-proxy' expected type 'string', got unconvertible type 'map[string]interface {}'"
+    },
+    "trusttunnel/all": {
+      "fields": {
+        "alpn": [
+          "text 57",
+          "text 58"
+        ],
+        "bbr-profile": "text 75",
+        "certificate": "text 68",
+        "client-fingerprint": "text 64",
+        "congestion-controller": "text 73",
+        "cwnd": 74,
+        "dialer-proxy": "text 84",
+        "ech-opts": {
+          "config": "text 62",
+          "enable": true,
+          "query-server-name": "text 63"
+        },
+        "fingerprint": "text 67",
+        "health-check": true,
+        "interface-name": "text 81",
+        "ip-version": "dual",
+        "max-connections": 76,
+        "max-streams": 78,
+        "min-streams": 77,
+        "mptcp": true,
+        "name": "text 51",
+        "name-cert-verify": "text 66",
+        "password": "text 55",
+        "port": 53,
+        "private-key": "text 69",
+        "quic": true,
+        "routing-mark": 82,
+        "server": "text 52",
+        "skip-cert-verify": true,
+        "sni": "text 59",
+        "tfo": true,
+        "udp": true,
+        "username": "text 54"
+      }
+    },
+    "trusttunnel/empty": {
+      "fields": {
+        "alpn": [],
+        "ip-version": "dual"
+      }
+    },
+    "trusttunnel/needed": {
+      "fields": {
+        "ip-version": "dual",
+        "name": "text 29",
+        "port": 31,
+        "server": "text 30"
+      }
+    },
+    "trusttunnel/none": {
+      "error": "'' has unset fields: name, port, server"
+    },
+    "trusttunnel/nulls": {
+      "fields": {
+        "ip-version": "dual"
+      }
+    },
+    "trusttunnel/other-kinds": {
+      "fields": {
+        "alpn": [
+          "1",
+          ""
+        ],
+        "bbr-profile": "19",
+        "client-fingerprint": "8",
+        "congestion-controller": "1.75E+01",
+        "cwnd": 18,
+        "ech-opts": {
+          "config": "-6"
+        },
+        "fingerprint": "11",
+        "health-check": true,
+        "interface-name": "2.55E+01",
+        "ip-version": "dual",
+        "max-connections": 20,
+        "max-streams": 22,
+        "min-streams": 21,
+        "name": "8.55E+01",
+        "password": "8.95E+01",
+        "port": 87,
+        "routing-mark": 26,
+        "server": "-86",
+        "skip-cert-verify": true,
+        "sni": "3.5E+00",
+        "username": "-88"
+      }
+    },
+    "trusttunnel/other-names": {
+      "fields": {
+        "alpn": [
+          "text 38",
+          "text 39"
+        ],
+        "bbr-profile": "text 56",
+        "certificate": "text 49",
+        "client-fingerprint": "text 45",
+        "congestion-controller": "text 54",
+        "cwnd": 55,
+        "dialer-proxy": "text 65",
+        "ech-opts": {
+          "config": "text 43",
+          "enable": true,
+          "query-server-name": "text 44"
+        },
+        "fingerprint": "text 48",
+        "health-check": true,
+        "interface-name": "text 62",
+        "ip-version": "dual",
+        "max-connections": 57,
+        "max-streams": 59,
+        "min-streams": 58,
+        "mptcp": true,
+        "name": "text 32",
+        "name-cert-verify": "text 47",
+        "password": "text 36",
+        "port": 34,
+        "private-key": "text 50",
+        "quic": true,
+        "routing-mark": 63,
+        "server": "text 33",
+        "skip-cert-verify": true,
+        "sni": "text 40",
+        "tfo": true,
+        "udp": true,
+        "username": "text 35"
+      }
+    },
+    "trusttunnel/wrong": {
+      "error": "'port' expected type 'int', got unconvertible type '[]interface {}','alpn' is not a slice,'ech-opts' expected a map, got 'int','skip-cert-verify' expected type 'bool', got unconvertible type 'string','certificate' expected type 'string', got unconvertible type 'bool','private-key' expected type 'string', got unconvertible type 'map[string]interface {}','cwnd' expected type 'int', got unconvertible type 'bool','max-connections' expected type 'int', got unconvertible type '[]interface {}','min-streams' expected type 'int', got unconvertible type '[]interface {}','max-streams' expected type 'int', got unconvertible type '[]interface {}','tfo' expected type 'bool', got unconvertible type 'string','mptcp' expected type 'bool', got unconvertible type 'string',cannot parse 'routing-mark' as int: strconv.ParseInt: parsing \"99999999999999999999\": value out of range"
+    },
+    "trusttunnel/wrong-again": {
+      "error": "'username' expected type 'string', got unconvertible type '[]interface {}','alpn' is not a slice,'sni' expected type 'string', got unconvertible type '[]interface {}','ech-opts' expected a map, got 'string','client-fingerprint' expected type 'string', got unconvertible type 'bool','skip-cert-verify' expected type 'bool', got unconvertible type 'map[string]interface {}','health-check' expected type 'bool', got unconvertible type 'string','quic' expected type 'bool', got unconvertible type 'string','max-connections' expected type 'int', got unconvertible type 'map[string]interface {}',cannot parse 'min-streams' as int: strconv.ParseInt: parsing \"zz\": invalid syntax,'interface-name' expected type 'string', got unconvertible type 'map[string]interface {}',cannot parse 'routing-mark' as int: strconv.ParseInt: parsing \"99999999999999999999\": value out of range,'dialer-proxy' expected type 'string', got unconvertible type 'map[string]interface {}'"
+    },
+    "tuic/all": {
+      "fields": {
+        "alpn": [
+          "text 88",
+          "text 89"
+        ],
+        "bbr-profile": "text 9",
+        "certificate": "text 13",
+        "congestion-controller": "text 3",
+        "cwnd": 8,
+        "dialer-proxy": "text 31",
+        "disable-mtu-discovery": true,
+        "disable-sni": true,
+        "ech-opts": {
+          "config": "text 22",
+          "enable": true,
+          "query-server-name": "text 23"
+        },
+        "fast-open": true,
+        "fingerprint": "text 12",
+        "heartbeat-interval": 86,
+        "interface-name": "text 28",
+        "ip": "text 85",
+        "ip-version": "dual",
+        "max-datagram-frame-size": 18,
+        "max-open-streams": 7,
+        "max-udp-relay-packet-size": 5,
+        "mptcp": true,
+        "name": "text 79",
+        "name-cert-verify": "text 11",
+        "password": "text 84",
+        "port": 81,
+        "private-key": "text 14",
+        "recv-window": 16,
+        "recv-window-conn": 15,
+        "reduce-rtt": true,
+        "request-timeout": 1,
+        "routing-mark": 29,
+        "server": "text 80",
+        "skip-cert-verify": true,
+        "sni": "text 19",
+        "tfo": true,
+        "token": "text 82",
+        "udp-over-stream": true,
+        "udp-over-stream-version": 25,
+        "udp-relay-mode": "text 2",
+        "uuid": "text 83"
+      }
+    },
+    "tuic/empty": {
+      "fields": {
+        "alpn": [],
+        "ip-version": "dual"
+      }
+    },
+    "tuic/needed": {
+      "fields": {
+        "ip-version": "dual",
+        "name": "text 75",
+        "port": 77,
+        "server": "text 76"
+      }
+    },
+    "tuic/none": {
+      "error": "'' has unset fields: name, port, server"
+    },
+    "tuic/nulls": {
+      "fields": {
+        "ip-version": "dual"
+      }
+    },
+    "tuic/other-kinds": {
+      "fields": {
+        "alpn": [
+          "41",
+          "-42"
+        ],
+        "bbr-profile": "52",
+        "certificate": "56",
+        "congestion-controller": "-46",
+        "cwnd": 51,
+        "dialer-proxy": "74",
+        "ech-opts": {
+          "config": "6.55E+01",
+          "query-server-name": "-66"
+        },
+        "heartbeat-interval": 39,
+        "ip": "3.85E+01",
+        "ip-version": "ipv4",
+        "max-datagram-frame-size": 61,
+        "max-open-streams": 50,
+        "max-udp-relay-packet-size": 48,
+        "mptcp": true,
+        "name": "3.25E+01",
+        "name-cert-verify": "5.45E+01",
+        "password": "37",
+        "port": 34,
+        "recv-window": 59,
+        "recv-window-conn": 58,
+        "request-timeout": 44,
+        "routing-mark": 72,
+        "server": "33",
+        "skip-cert-verify": true,
+        "sni": "6.25E+01",
+        "token": "35",
+        "udp-over-stream-version": 68,
+        "udp-relay-mode": "4.55E+01"
+      }
+    },
+    "tuic/other-names": {
+      "fields": {
+        "alpn": [
+          "text 87",
+          "text 88"
+        ],
+        "bbr-profile": "text 8",
+        "certificate": "text 12",
+        "congestion-controller": "text 2",
+        "cwnd": 7,
+        "dialer-proxy": "text 30",
+        "disable-mtu-discovery": true,
+        "disable-sni": true,
+        "ech-opts": {
+          "config": "text 21",
+          "enable": true,
+          "query-server-name": "text 22"
+        },
+        "fast-open": true,
+        "fingerprint": "text 11",
+        "heartbeat-interval": 85,
+        "interface-name": "text 27",
+        "ip": "text 84",
+        "ip-version": "dual",
+        "max-datagram-frame-size": 17,
+        "max-open-streams": 6,
+        "max-udp-relay-packet-size": 4,
+        "mptcp": true,
+        "name": "text 78",
+        "name-cert-verify": "text 10",
+        "password": "text 83",
+        "port": 80,
+        "private-key": "text 13",
+        "recv-window": 15,
+        "recv-window-conn": 14,
+        "reduce-rtt": true,
+        "request-timeout": 90,
+        "routing-mark": 28,
+        "server": "text 79",
+        "skip-cert-verify": true,
+        "sni": "text 18",
+        "tfo": true,
+        "token": "text 81",
+        "udp-over-stream": true,
+        "udp-over-stream-version": 24,
+        "udp-relay-mode": "text 1",
+        "uuid": "text 82"
+      }
+    },
+    "tuic/wrong": {
+      "error": "'server' expected type 'string', got unconvertible type 'map[string]interface {}','uuid' expected type 'string', got unconvertible type 'map[string]interface {}','heartbeat-interval' expected type 'int', got unconvertible type 'map[string]interface {}','alpn' is not a slice,'reduce-rtt' expected type 'bool', got unconvertible type '[]interface {}','udp-relay-mode' expected type 'string', got unconvertible type 'bool','disable-sni' expected type 'bool', got unconvertible type 'string','fast-open' expected type 'bool', got unconvertible type 'string','cwnd' expected type 'int', got unconvertible type 'bool','skip-cert-verify' expected type 'bool', got unconvertible type 'string','name-cert-verify' expected type 'string', got unconvertible type '[]interface {}','disable-mtu-discovery' expected type 'bool', got unconvertible type 'string','ech-opts' expected a map, got 'slice',cannot parse 'udp-over-stream-version' as int: strconv.ParseInt: parsing \"zz\": invalid syntax,'mptcp' expected type 'bool', got unconvertible type 'string','interface-name' expected type 'string', got unconvertible type 'bool','routing-mark' expected type 'int', got unconvertible type 'bool'"
+    },
+    "tuic/wrong-again": {
+      "error": "'port' expected type 'int', got unconvertible type 'bool','ip' expected type 'string', got unconvertible type 'bool','alpn' is not a slice,'reduce-rtt' expected type 'bool', got unconvertible type 'string','request-timeout' expected type 'int', got unconvertible type 'map[string]interface {}','congestion-controller' expected type 'string', got unconvertible type 'map[string]interface {}','fast-open' expected type 'bool', got unconvertible type 'string',cannot parse 'max-open-streams' as int: strconv.ParseInt: parsing \"zz\": invalid syntax,cannot parse 'cwnd' as int: strconv.ParseInt: parsing \"99999999999999999999\": value out of range,'skip-cert-verify' expected type 'bool', got unconvertible type 'string','fingerprint' expected type 'string', got unconvertible type 'bool','certificate' expected type 'string', got unconvertible type 'map[string]interface {}','private-key' expected type 'string', got unconvertible type 'map[string]interface {}',cannot parse 'recv-window-conn' as int: strconv.ParseInt: parsing \"99999999999999999999\": value out of range,'recv-window' expected type 'int', got unconvertible type 'bool','disable-mtu-discovery' expected type 'bool', got unconvertible type 'string','sni' expected type 'string', got unconvertible type '[]interface {}','ech-opts' expected a map, got 'string','udp-over-stream' expected type 'bool', got unconvertible type 'string','mptcp' expected type 'bool', got unconvertible type 'string','routing-mark' expected type 'int', got unconvertible type '[]interface {}'"
+    },
+    "vless/all": {
+      "fields": {
+        "alpn": [
+          "text 15",
+          "text 16"
+        ],
+        "certificate": "text 2",
+        "client-fingerprint": "text 5",
+        "dialer-proxy": "text 11",
+        "ech-opts": {
+          "config": "text 25",
+          "enable": true,
+          "query-server-name": "text 26"
+        },
+        "encryption": "text 21",
+        "fingerprint": "text 1",
+        "flow": "text 12",
+        "grpc-opts": {
+          "grpc-service-name": "text 59",
+          "grpc-user-agent": "text 60",
+          "max-connections": 62,
+          "max-streams": 64,
+          "min-streams": 63,
+          "ping-interval": 61
+        },
+        "h2-opts": {
+          "host": [
+            "text 55",
+            "text 56"
+          ],
+          "path": "text 57"
+        },
+        "http-opts": {
+          "headers": {
+            "k0": [
+              "text 48",
+              "text 49"
+            ],
+            "k1": [
+              "text 51",
+              "text 52"
+            ]
+          },
+          "method": "text 42",
+          "path": [
+            "text 44",
+            "text 45"
+          ]
+        },
+        "interface-name": "text 8",
+        "ip-version": "dual",
+        "jls-opts": {
+          "password": "text 36",
+          "username": "text 35"
+        },
+        "mptcp": true,
+        "name": "text 8",
+        "name-cert-verify": "text 90",
+        "network": "text 22",
+        "packet-addr": true,
+        "packet-encoding": "text 20",
+        "port": 10,
+        "private-key": "text 3",
+        "reality-opts": {
+          "public-key": "text 38",
+          "short-id": "text 39",
+          "support-x25519mlkem768": true
+        },
+        "restls-opts": {
+          "password": "text 31",
+          "restls-script": "text 33",
+          "version-hint": "text 32"
+        },
+        "routing-mark": 9,
+        "server": "text 9",
+        "servername": "text 4",
+        "shadow-tls-opts": {
+          "password": "text 28",
+          "version": 29
+        },
+        "skip-cert-verify": true,
+        "tfo": true,
+        "tls": true,
+        "udp": true,
+        "uuid": "text 11",
+        "ws-headers": {
+          "k0": "text 87",
+          "k1": "text 88"
+        },
+        "ws-opts": {
+          "early-data-header-name": "text 71",
+          "headers": {
+            "k0": "text 68",
+            "k1": "text 69"
+          },
+          "max-early-data": 70,
+          "path": "text 66",
+          "v2ray-http-upgrade": true,
+          "v2ray-http-upgrade-fast-open": true
+        },
+        "xhttp-opts": {
+          "download-settings": {
+            "alpn": [
+              "text 47",
+              "text 48"
+            ],
+            "certificate": "text 79",
+            "client-fingerprint": "text 85",
+            "ech-opts": {
+              "config": "text 52",
+              "enable": true,
+              "query-server-name": "text 53"
+            },
+            "fingerprint": "text 77",
+            "headers": {
+              "k0": "text 27",
+              "k1": "text 28"
+            },
+            "host": "text 24",
+            "jls-opts": {
+              "password": "text 66",
+              "username": "text 65"
+            },
+            "max-receive-buffer-per-stream": 38,
+            "name-cert-verify": "text 75",
+            "path": "text 22",
+            "port": 42,
+            "private-key": "text 81",
+            "reality-opts": {
+              "public-key": "text 69",
+              "short-id": "text 70",
+              "support-x25519mlkem768": true
+            },
+            "restls-opts": {
+              "password": "text 60",
+              "restls-script": "text 62",
+              "version-hint": "text 61"
+            },
+            "reuse-settings": {
+              "c-max-reuse-times": "text 33",
+              "h-keep-alive-period": 36,
+              "h-max-request-times": "text 34",
+              "h-max-reusable-secs": "text 35",
+              "max-concurrency": "text 31",
+              "max-connections": "text 32"
+            },
+            "server": "text 40",
+            "servername": "text 83",
+            "shadow-tls-opts": {
+              "password": "text 56",
+              "version": 57
+            },
+            "skip-cert-verify": true,
+            "tls": true
+          },
+          "headers": {
+            "k0": "text 79",
+            "k1": "text 80"
+          },
+          "host": "text 76",
+          "max-receive-buffer-per-stream": 10,
+          "mode": "text 77",
+          "no-grpc-header": true,
+          "path": "text 75",
+          "reuse-settings": {
+            "c-max-reuse-times": "text 15",
+            "h-keep-alive-period": 18,
+            "h-max-request-times": "text 16",
+            "h-max-reusable-secs": "text 17",
+            "max-concurrency": "text 13",
+            "max-connections": "text 14"
+          },
+          "sc-max-each-post-bytes": "text 8",
+          "sc-min-posts-interval-ms": "text 9",
+          "seq-key": "text 4",
+          "seq-placement": "text 3",
+          "session-key": "text 90",
+          "session-length": "text 2",
+          "session-placement": "text 89",
+          "session-table": "text 1",
+          "uplink-chunk-size": "text 7",
+          "uplink-data-key": "text 6",
+          "uplink-data-placement": "text 5",
+          "uplink-http-method": "text 88",
+          "x-padding-bytes": "text 82",
+          "x-padding-header": "text 85",
+          "x-padding-key": "text 84",
+          "x-padding-method": "text 87",
+          "x-padding-obfs-mode": true,
+          "x-padding-placement": "text 86"
+        },
+        "xudp": true
+      }
+    },
+    "vless/empty": {
+      "fields": {
+        "alpn": [],
+        "ip-version": "dual",
+        "ws-headers": {}
+      }
+    },
+    "vless/needed": {
+      "fields": {
+        "ip-version": "dual",
+        "name": "text 16",
+        "port": 18,
+        "server": "text 17",
+        "uuid": "text 19"
+      }
+    },
+    "vless/none": {
+      "error": "'' has unset fields: name, port, server, uuid"
+    },
+    "vless/nulls": {
+      "fields": {
+        "ip-version": "dual"
+      }
+    },
+    "vless/other-kinds": {
+      "fields": {
+        "alpn": [
+          "-19",
+          ""
+        ],
+        "certificate": "6",
+        "client-fingerprint": "9",
+        "dialer-proxy": "1.55E+01",
+        "ech-opts": {
+          "query-server-name": "3.05E+01"
+        },
+        "encryption": "25",
+        "flow": "16",
+        "grpc-opts": {
+          "grpc-user-agent": "64",
+          "max-connections": 66,
+          "max-streams": 68,
+          "min-streams": 67,
+          "ping-interval": 65
+        },
+        "h2-opts": {
+          "host": [
+            "5.95E+01",
+            "-60"
+          ],
+          "path": "61"
+        },
+        "http-opts": {
+          "headers": {
+            "k0": [
+              "52",
+              "-53"
+            ],
+            "k1": [
+              "5.55E+01",
+              "5.65E+01"
+            ]
+          },
+          "method": "4.65E+01",
+          "path": [
+            "48",
+            "-49"
+          ]
+        },
+        "ip-version": "ipv6-prefer",
+        "name": "12",
+        "name-cert-verify": "4.5E+00",
+        "network": "26",
+        "packet-addr": true,
+        "packet-encoding": "24",
+        "port": 14,
+        "reality-opts": {
+          "short-id": "43"
+        },
+        "restls-opts": {
+          "password": "-35",
+          "restls-script": "-37",
+          "version-hint": "-36"
+        },
+        "routing-mark": 13,
+        "servername": "-8",
+        "shadow-tls-opts": {
+          "password": "32",
+          "version": 33
+        },
+        "skip-cert-verify": true,
+        "tfo": true,
+        "uuid": "15",
+        "ws-headers": {
+          "k0": "",
+          "k1": "2.5E+00"
+        },
+        "ws-opts": {
+          "early-data-header-name": "7.55E+01",
+          "headers": {
+            "k0": "",
+            "k1": "7.35E+01"
+          },
+          "max-early-data": 74,
+          "path": "-70"
+        },
+        "xhttp-opts": {
+          "download-settings": {
+            "alpn": [
+              "",
+              "52"
+            ],
+            "certificate": "8.35E+01",
+            "client-fingerprint": "8.95E+01",
+            "ech-opts": {
+              "config": "56",
+              "enable": true,
+              "query-server-name": "5.75E+01"
+            },
+            "fingerprint": "81",
+            "headers": {
+              "k0": "",
+              "k1": "3.25E+01"
+            },
+            "host": "",
+            "jls-opts": {
+              "password": "7.05E+01",
+              "username": "69"
+            },
+            "max-receive-buffer-per-stream": 42,
+            "name-cert-verify": "79",
+            "path": "",
+            "port": 46,
+            "private-key": "-85",
+            "reality-opts": {
+              "short-id": "7.45E+01",
+              "support-x25519mlkem768": true
+            },
+            "restls-opts": {
+              "password": "64"
+            },
+            "reuse-settings": {
+              "c-max-reuse-times": "3.75E+01",
+              "h-keep-alive-period": 40,
+              "h-max-reusable-secs": "3.95E+01",
+              "max-concurrency": "-35"
+            },
+            "server": "44",
+            "servername": "-87",
+            "shadow-tls-opts": {
+              "password": "6.05E+01",
+              "version": 61
+            },
+            "skip-cert-verify": false,
+            "tls": false
+          },
+          "headers": {
+            "k0": "8.35E+01",
+            "k1": "84"
+          },
+          "host": "80",
+          "max-receive-buffer-per-stream": 14,
+          "mode": "-81",
+          "reuse-settings": {
+            "h-keep-alive-period": 22,
+            "h-max-request-times": "20",
+            "h-max-reusable-secs": "-21"
+          },
+          "sc-max-each-post-bytes": "12",
+          "sc-min-posts-interval-ms": "1.35E+01",
+          "seq-key": "8.5E+00",
+          "seq-placement": "-7",
+          "session-key": "-4",
+          "session-length": "6",
+          "session-placement": "-3",
+          "session-table": "5",
+          "uplink-chunk-size": "1.15E+01",
+          "uplink-data-key": "-10",
+          "uplink-data-placement": "9.5E+00",
+          "x-padding-bytes": "86",
+          "x-padding-header": "89",
+          "x-padding-method": "1.5E+00"
+        }
+      }
+    },
+    "vless/other-names": {
+      "fields": {
+        "alpn": [
+          "text 27",
+          "text 28"
+        ],
+        "certificate": "text 14",
+        "client-fingerprint": "text 17",
+        "dialer-proxy": "text 23",
+        "ech-opts": {
+          "config": "text 37",
+          "enable": true,
+          "query-server-name": "text 38"
+        },
+        "encryption": "text 33",
+        "fingerprint": "text 13",
+        "flow": "text 24",
+        "grpc-opts": {
+          "grpc-service-name": "text 71",
+          "grpc-user-agent": "text 72",
+          "max-connections": 74,
+          "max-streams": 76,
+          "min-streams": 75,
+          "ping-interval": 73
+        },
+        "h2-opts": {
+          "host": [
+            "text 67",
+            "text 68"
+          ],
+          "path": "text 69"
+        },
+        "http-opts": {
+          "headers": {
+            "k0": [
+              "text 60",
+              "text 61"
+            ],
+            "k1": [
+              "text 63",
+              "text 64"
+            ]
+          },
+          "method": "text 54",
+          "path": [
+            "text 56",
+            "text 57"
+          ]
+        },
+        "interface-name": "text 20",
+        "ip-version": "dual",
+        "jls-opts": {
+          "password": "text 48",
+          "username": "text 47"
+        },
+        "mptcp": true,
+        "name": "text 20",
+        "name-cert-verify": "text 12",
+        "network": "text 34",
+        "packet-addr": true,
+        "packet-encoding": "text 32",
+        "port": 22,
+        "private-key": "text 15",
+        "reality-opts": {
+          "public-key": "text 50",
+          "short-id": "text 51",
+          "support-x25519mlkem768": true
+        },
+        "restls-opts": {
+          "password": "text 43",
+          "restls-script": "text 45",
+          "version-hint": "text 44"
+        },
+        "routing-mark": 21,
+        "server": "text 21",
+        "servername": "text 16",
+        "shadow-tls-opts": {
+          "password": "text 40",
+          "version": 41
+        },
+        "skip-cert-verify": true,
+        "tfo": true,
+        "tls": true,
+        "udp": true,
+        "uuid": "text 23",
+        "ws-headers": {
+          "k0": "text 9",
+          "k1": "text 10"
+        },
+        "ws-opts": {
+          "early-data-header-name": "text 83",
+          "headers": {
+            "k0": "text 80",
+            "k1": "text 81"
+          },
+          "max-early-data": 82,
+          "path": "text 78",
+          "v2ray-http-upgrade": true,
+          "v2ray-http-upgrade-fast-open": true
+        },
+        "xhttp-opts": {
+          "download-settings": {
+            "alpn": [
+              "text 59",
+              "text 60"
+            ],
+            "certificate": "text 1",
+            "client-fingerprint": "text 7",
+            "ech-opts": {
+              "config": "text 64",
+              "enable": true,
+              "query-server-name": "text 65"
+            },
+            "fingerprint": "text 89",
+            "headers": {
+              "k0": "text 39",
+              "k1": "text 40"
+            },
+            "host": "text 36",
+            "jls-opts": {
+              "password": "text 78",
+              "username": "text 77"
+            },
+            "max-receive-buffer-per-stream": 50,
+            "name-cert-verify": "text 87",
+            "path": "text 34",
+            "port": 54,
+            "private-key": "text 3",
+            "reality-opts": {
+              "public-key": "text 81",
+              "short-id": "text 82",
+              "support-x25519mlkem768": true
+            },
+            "restls-opts": {
+              "password": "text 72",
+              "restls-script": "text 74",
+              "version-hint": "text 73"
+            },
+            "reuse-settings": {
+              "c-max-reuse-times": "text 45",
+              "h-keep-alive-period": 48,
+              "h-max-request-times": "text 46",
+              "h-max-reusable-secs": "text 47",
+              "max-concurrency": "text 43",
+              "max-connections": "text 44"
+            },
+            "server": "text 52",
+            "servername": "text 5",
+            "shadow-tls-opts": {
+              "password": "text 68",
+              "version": 69
+            },
+            "skip-cert-verify": true,
+            "tls": true
+          },
+          "headers": {
+            "k0": "text 1",
+            "k1": "text 2"
+          },
+          "host": "text 88",
+          "max-receive-buffer-per-stream": 22,
+          "mode": "text 89",
+          "no-grpc-header": true,
+          "path": "text 87",
+          "reuse-settings": {
+            "c-max-reuse-times": "text 27",
+            "h-keep-alive-period": 30,
+            "h-max-request-times": "text 28",
+            "h-max-reusable-secs": "text 29",
+            "max-concurrency": "text 25",
+            "max-connections": "text 26"
+          },
+          "sc-max-each-post-bytes": "text 20",
+          "sc-min-posts-interval-ms": "text 21",
+          "seq-key": "text 16",
+          "seq-placement": "text 15",
+          "session-key": "text 12",
+          "session-length": "text 14",
+          "session-placement": "text 11",
+          "session-table": "text 13",
+          "uplink-chunk-size": "text 19",
+          "uplink-data-key": "text 18",
+          "uplink-data-placement": "text 17",
+          "uplink-http-method": "text 10",
+          "x-padding-bytes": "text 4",
+          "x-padding-header": "text 7",
+          "x-padding-key": "text 6",
+          "x-padding-method": "text 9",
+          "x-padding-obfs-mode": true,
+          "x-padding-placement": "text 8"
+        },
+        "xudp": true
+      }
+    },
+    "vless/wrong": {
+      "error": "'server' expected type 'string', got unconvertible type '[]interface {}',cannot parse 'port' as int: strconv.ParseInt: parsing \"zz\": invalid syntax,'tls' expected type 'bool', got unconvertible type 'string','alpn' is not a slice,'udp' expected type 'bool', got unconvertible type 'string','packet-addr' expected type 'bool', got unconvertible type 'string','xudp' expected type 'bool', got unconvertible type 'string','network' expected type 'string', got unconvertible type 'bool','ech-opts' expected a map, got 'slice','jls-opts' has unset fields: password, username,'reality-opts' expected a map, got 'string','http-opts' expected a map, got 'int','h2-opts' expected a map, got 'int','grpc-opts' expected a map, got 'string','ws-opts' expected a map, got 'int','ws-headers[a]' expected type 'string', got unconvertible type '[]interface {}','client-fingerprint' expected type 'string', got unconvertible type 'bool','mptcp' expected type 'bool', got unconvertible type 'map[string]interface {}','ip-version' expected type 'constant.DNSPrefer', got unconvertible type 'map[string]interface {}'"
+    },
+    "vless/wrong-again": {
+      "error": "'name' expected type 'string', got unconvertible type 'bool',cannot parse 'port' as int: strconv.ParseInt: parsing \"99999999999999999999\": value out of range,'uuid' expected type 'string', got unconvertible type 'bool','flow' expected type 'string', got unconvertible type '[]interface {}','tls' expected type 'bool', got unconvertible type 'string','alpn' is not a slice,'udp' expected type 'bool', got unconvertible type 'string','xudp' expected type 'bool', got unconvertible type 'string','network' expected type 'string', got unconvertible type '[]interface {}','shadow-tls-opts' expected a map, got 'slice','jls-opts' expected a map, got 'slice','reality-opts' expected a map, got 'int','grpc-opts' expected a map, got 'int','ws-opts' expected a map, got 'string','xhttp-opts' expected a map, got 'slice','ws-headers' expected a map, got 'slice','skip-cert-verify' expected type 'bool', got unconvertible type 'string','servername' expected type 'string', got unconvertible type '[]interface {}','tfo' expected type 'bool', got unconvertible type '[]interface {}','mptcp' expected type 'bool', got unconvertible type 'string','ip-version' expected type 'constant.DNSPrefer', got unconvertible type '[]interface {}','dialer-proxy' expected type 'string', got unconvertible type 'map[string]interface {}'"
+    },
+    "vmess/all": {
+      "fields": {
+        "alpn": [
+          "text 72",
+          "text 73"
+        ],
+        "alterId": 66,
+        "authenticated-length": true,
+        "certificate": "text 77",
+        "cipher": "text 67",
+        "client-fingerprint": "text 65",
+        "dialer-proxy": "text 71",
+        "ech-opts": {
+          "config": "text 82",
+          "enable": true,
+          "query-server-name": "text 83"
+        },
+        "fingerprint": "text 76",
+        "global-padding": true,
+        "grpc-opts": {
+          "grpc-service-name": "text 45",
+          "grpc-user-agent": "text 46",
+          "max-connections": 48,
+          "max-streams": 50,
+          "min-streams": 49,
+          "ping-interval": 47
+        },
+        "h2-opts": {
+          "host": [
+            "text 41",
+            "text 42"
+          ],
+          "path": "text 43"
+        },
+        "http-opts": {
+          "headers": {
+            "k0": [
+              "text 34",
+              "text 35"
+            ],
+            "k1": [
+              "text 37",
+              "text 38"
+            ]
+          },
+          "method": "text 28",
+          "path": [
+            "text 30",
+            "text 31"
+          ]
+        },
+        "interface-name": "text 68",
+        "ip-version": "ipv6-prefer",
+        "jls-opts": {
+          "password": "text 3",
+          "username": "text 2"
+        },
+        "mekya-opts": {
+          "h2-pool-size": 89,
+          "kcp": {
+            "congestion": true,
+            "downlink-capacity": 11,
+            "header": "text 16",
+            "mtu": 8,
+            "read-buffer": 14,
+            "seed": "text 15",
+            "tti": 9,
+            "uplink-capacity": 10,
+            "write-buffer": 13
+          },
+          "max-request-size": 1,
+          "max-simultaneous-write-connection": 5,
+          "max-write-delay": 90,
+          "max-write-duration-ms": 4,
+          "max-write-size": 3,
+          "packet-writing-buffer": 6,
+          "polling-interval-initial": 2,
+          "url": "text 88"
+        },
+        "mkcp-opts": {
+          "congestion": true,
+          "downlink-capacity": 21,
+          "header": "text 26",
+          "mtu": 18,
+          "read-buffer": 24,
+          "seed": "text 25",
+          "tti": 19,
+          "uplink-capacity": 20,
+          "write-buffer": 23
+        },
+        "mptcp": true,
+        "name": "text 62",
+        "name-cert-verify": "text 75",
+        "network": "text 69",
+        "packet-addr": true,
+        "packet-encoding": "text 62",
+        "port": 64,
+        "private-key": "text 78",
+        "reality-opts": {
+          "public-key": "text 5",
+          "short-id": "text 6",
+          "support-x25519mlkem768": true
+        },
+        "restls-opts": {
+          "password": "text 88",
+          "restls-script": "text 90",
+          "version-hint": "text 89"
+        },
+        "routing-mark": 69,
+        "server": "text 63",
+        "servername": "text 79",
+        "shadow-tls-opts": {
+          "password": "text 85",
+          "version": 86
+        },
+        "skip-cert-verify": true,
+        "tfo": true,
+        "tls": true,
+        "tlsmirror-opts": {
+          "connection-enrolment": {
+            "primary-egress-outbound": "text 21",
+            "primary-ingress-outbound": "text 20"
+          },
+          "defer-instance-derived-write-time": {
+            "base-nanoseconds": 14,
+            "uniform-random-multiplier-nanoseconds": 15
+          },
+          "embedded-traffic-generator": {
+            "steps": [
+              {
+                "connection-ready": true,
+                "connection-recall-exit": true,
+                "h2-do-not-wait-for-download-finish": true,
+                "headers": [
+                  {
+                    "name": "text 31",
+                    "value": "text 32",
+                    "values": [
+                      "text 34",
+                      "text 35"
+                    ]
+                  },
+                  {
+                    "name": "text 37",
+                    "value": "text 38",
+                    "values": [
+                      "text 40",
+                      "text 41"
+                    ]
+                  }
+                ],
+                "host": "text 26",
+                "method": "text 28",
+                "name": "text 25",
+                "next-step": [
+                  {
+                    "goto-location": 45,
+                    "weight": 44
+                  },
+                  {
+                    "goto-location": 48,
+                    "weight": 47
+                  }
+                ],
+                "path": "text 27",
+                "wait-time": {
+                  "base-nanoseconds": 52,
+                  "uniform-random-multiplier-nanoseconds": 53
+                }
+              },
+              {
+                "connection-ready": true,
+                "connection-recall-exit": true,
+                "h2-do-not-wait-for-download-finish": true,
+                "headers": [
+                  {
+                    "name": "text 62",
+                    "value": "text 63",
+                    "values": [
+                      "text 65",
+                      "text 66"
+                    ]
+                  },
+                  {
+                    "name": "text 68",
+                    "value": "text 69",
+                    "values": [
+                      "text 71",
+                      "text 72"
+                    ]
+                  }
+                ],
+                "host": "text 57",
+                "method": "text 59",
+                "name": "text 56",
+                "next-step": [
+                  {
+                    "goto-location": 76,
+                    "weight": 75
+                  },
+                  {
+                    "goto-location": 79,
+                    "weight": 78
+                  }
+                ],
+                "path": "text 58",
+                "wait-time": {
+                  "base-nanoseconds": 83,
+                  "uniform-random-multiplier-nanoseconds": 84
+                }
+              }
+            ]
+          },
+          "explicit-nonce-ciphersuites": [
+            11,
+            12
+          ],
+          "primary-key": "text 9",
+          "sequence-watermarking-enabled": true,
+          "transport-layer-padding": {
+            "enabled": true
+          }
+        },
+        "udp": true,
+        "uuid": "text 65",
+        "ws-opts": {
+          "early-data-header-name": "text 57",
+          "headers": {
+            "k0": "text 54",
+            "k1": "text 55"
+          },
+          "max-early-data": 56,
+          "path": "text 52",
+          "v2ray-http-upgrade": true,
+          "v2ray-http-upgrade-fast-open": true
+        },
+        "xudp": true
+      }
+    },
+    "vmess/empty": {
+      "fields": {
+        "alpn": [],
+        "ip-version": "dual"
+      }
+    },
+    "vmess/needed": {
+      "fields": {
+        "alterId": 86,
+        "cipher": "text 87",
+        "ip-version": "dual",
+        "name": "text 82",
+        "port": 84,
+        "server": "text 83",
+        "uuid": "text 85"
+      }
+    },
+    "vmess/none": {
+      "error": "'' has unset fields: alterId, cipher, name, port, server, uuid"
+    },
+    "vmess/nulls": {
+      "fields": {
+        "ip-version": "dual"
+      }
+    },
+    "vmess/other-kinds": {
+      "fields": {
+        "alpn": [
+          "82",
+          "83"
+        ],
+        "alterId": 76,
+        "certificate": "87",
+        "cipher": "-77",
+        "client-fingerprint": "75",
+        "dialer-proxy": "-81",
+        "ech-opts": {
+          "config": "2",
+          "query-server-name": "3"
+        },
+        "fingerprint": "86",
+        "global-padding": true,
+        "grpc-opts": {
+          "grpc-service-name": "55",
+          "grpc-user-agent": "-56",
+          "max-connections": 58,
+          "max-streams": 60,
+          "min-streams": 59,
+          "ping-interval": 57
+        },
+        "h2-opts": {
+          "host": [
+            "51",
+            "52"
+          ],
+          "path": "5.35E+01"
+        },
+        "http-opts": {
+          "headers": {
+            "k0": [
+              "-44",
+              ""
+            ],
+            "k1": [
+              "47",
+              "4.85E+01"
+            ]
+          },
+          "method": "38",
+          "path": [
+            "4.05E+01",
+            "41"
+          ]
+        },
+        "interface-name": "7.85E+01",
+        "ip-version": "dual",
+        "jls-opts": {
+          "password": "-13",
+          "username": "1.25E+01"
+        },
+        "mekya-opts": {
+          "h2-pool-size": 9,
+          "kcp": {
+            "congestion": true,
+            "downlink-capacity": 21,
+            "header": "-26",
+            "mtu": 18,
+            "read-buffer": 24,
+            "seed": "25",
+            "tti": 19,
+            "uplink-capacity": 20,
+            "write-buffer": 23
+          },
+          "max-request-size": 11,
+          "max-simultaneous-write-connection": 15,
+          "max-write-delay": 10,
+          "max-write-duration-ms": 14,
+          "max-write-size": 13,
+          "packet-writing-buffer": 16,
+          "polling-interval-initial": 12
+        },
+        "mkcp-opts": {
+          "downlink-capacity": 31,
+          "header": "3.65E+01",
+          "mtu": 28,
+          "read-buffer": 34,
+          "tti": 29,
+          "uplink-capacity": 30,
+          "write-buffer": 33
+        },
+        "mptcp": true,
+        "name": "72",
+        "packet-encoding": "72",
+        "port": 74,
+        "private-key": "-88",
+        "reality-opts": {
+          "public-key": "1.55E+01"
+        },
+        "restls-opts": {
+          "password": "8",
+          "version-hint": "9"
+        },
+        "routing-mark": 79,
+        "servername": "-89",
+        "shadow-tls-opts": {
+          "version": 6
+        },
+        "tfo": true,
+        "tlsmirror-opts": {
+          "connection-enrolment": {
+            "primary-ingress-outbound": "-30"
+          },
+          "defer-instance-derived-write-time": {
+            "base-nanoseconds": 24,
+            "uniform-random-multiplier-nanoseconds": 25
+          },
+          "embedded-traffic-generator": {
+            "steps": [
+              {
+                "h2-do-not-wait-for-download-finish": true,
+                "headers": [
+                  {
+                    "value": "4.25E+01",
+                    "values": [
+                      "44",
+                      "-45"
+                    ]
+                  },
+                  {
+                    "value": "48",
+                    "values": [
+                      "-50",
+                      "5.15E+01"
+                    ]
+                  }
+                ],
+                "name": "-35",
+                "next-step": [
+                  {
+                    "goto-location": 55,
+                    "weight": 54
+                  },
+                  {
+                    "goto-location": 58,
+                    "weight": 57
+                  }
+                ],
+                "path": "37",
+                "wait-time": {
+                  "base-nanoseconds": 62,
+                  "uniform-random-multiplier-nanoseconds": 63
+                }
+              },
+              {
+                "headers": [
+                  {
+                    "value": "-73",
+                    "values": [
+                      "-75",
+                      "-76"
+                    ]
+                  },
+                  {
+                    "values": [
+                      "8.15E+01",
+                      ""
+                    ]
+                  }
+                ],
+                "host": "-67",
+                "next-step": [
+                  {
+                    "goto-location": 86,
+                    "weight": 85
+                  },
+                  {
+                    "goto-location": 89,
+                    "weight": 88
+                  }
+                ],
+                "path": "68",
+                "wait-time": {
+                  "base-nanoseconds": 3,
+                  "uniform-random-multiplier-nanoseconds": 4
+                }
+              }
+            ]
+          },
+          "explicit-nonce-ciphersuites": [
+            21,
+            22
+          ]
+        },
+        "udp": true,
+        "uuid": "75",
+        "ws-opts": {
+          "early-data-header-name": "-67",
+          "headers": {
+            "k0": "6.45E+01",
+            "k1": ""
+          },
+          "max-early-data": 66,
+          "path": "62",
+          "v2ray-http-upgrade": true
+        },
+        "xudp": true
+      }
+    },
+    "vmess/other-names": {
+      "fields": {
+        "alpn": [
+          "text 8",
+          "text 9"
+        ],
+        "alterId": 2,
+        "authenticated-length": true,
+        "certificate": "text 13",
+        "cipher": "text 3",
+        "client-fingerprint": "text 1",
+        "dialer-proxy": "text 7",
+        "ech-opts": {
+          "config": "text 18",
+          "enable": true,
+          "query-server-name": "text 19"
+        },
+        "fingerprint": "text 12",
+        "global-padding": true,
+        "grpc-opts": {
+          "grpc-service-name": "text 71",
+          "grpc-user-agent": "text 72",
+          "max-connections": 74,
+          "max-streams": 76,
+          "min-streams": 75,
+          "ping-interval": 73
+        },
+        "h2-opts": {
+          "host": [
+            "text 67",
+            "text 68"
+          ],
+          "path": "text 69"
+        },
+        "http-opts": {
+          "headers": {
+            "k0": [
+              "text 60",
+              "text 61"
+            ],
+            "k1": [
+              "text 63",
+              "text 64"
+            ]
+          },
+          "method": "text 54",
+          "path": [
+            "text 56",
+            "text 57"
+          ]
+        },
+        "interface-name": "text 4",
+        "ip-version": "ipv4",
+        "jls-opts": {
+          "password": "text 29",
+          "username": "text 28"
+        },
+        "mekya-opts": {
+          "h2-pool-size": 25,
+          "kcp": {
+            "congestion": true,
+            "downlink-capacity": 37,
+            "header": "text 42",
+            "mtu": 34,
+            "read-buffer": 40,
+            "seed": "text 41",
+            "tti": 35,
+            "uplink-capacity": 36,
+            "write-buffer": 39
+          },
+          "max-request-size": 27,
+          "max-simultaneous-write-connection": 31,
+          "max-write-delay": 26,
+          "max-write-duration-ms": 30,
+          "max-write-size": 29,
+          "packet-writing-buffer": 32,
+          "polling-interval-initial": 28,
+          "url": "text 24"
+        },
+        "mkcp-opts": {
+          "congestion": true,
+          "downlink-capacity": 47,
+          "header": "text 52",
+          "mtu": 44,
+          "read-buffer": 50,
+          "seed": "text 51",
+          "tti": 45,
+          "uplink-capacity": 46,
+          "write-buffer": 49
+        },
+        "mptcp": true,
+        "name": "text 88",
+        "name-cert-verify": "text 11",
+        "network": "text 5",
+        "packet-addr": true,
+        "packet-encoding": "text 88",
+        "port": 90,
+        "private-key": "text 14",
+        "reality-opts": {
+          "public-key": "text 31",
+          "short-id": "text 32",
+          "support-x25519mlkem768": true
+        },
+        "restls-opts": {
+          "password": "text 24",
+          "restls-script": "text 26",
+          "version-hint": "text 25"
+        },
+        "routing-mark": 5,
+        "server": "text 89",
+        "servername": "text 15",
+        "shadow-tls-opts": {
+          "password": "text 21",
+          "version": 22
+        },
+        "skip-cert-verify": true,
+        "tfo": true,
+        "tls": true,
+        "tlsmirror-opts": {
+          "connection-enrolment": {
+            "primary-egress-outbound": "text 47",
+            "primary-ingress-outbound": "text 46"
+          },
+          "defer-instance-derived-write-time": {
+            "base-nanoseconds": 40,
+            "uniform-random-multiplier-nanoseconds": 41
+          },
+          "embedded-traffic-generator": {
+            "steps": [
+              {
+                "connection-ready": true,
+                "connection-recall-exit": true,
+                "h2-do-not-wait-for-download-finish": true,
+                "headers": [
+                  {
+                    "name": "text 57",
+                    "value": "text 58",
+                    "values": [
+                      "text 60",
+                      "text 61"
+                    ]
+                  },
+                  {
+                    "name": "text 63",
+                    "value": "text 64",
+                    "values": [
+                      "text 66",
+                      "text 67"
+                    ]
+                  }
+                ],
+                "host": "text 52",
+                "method": "text 54",
+                "name": "text 51",
+                "next-step": [
+                  {
+                    "goto-location": 71,
+                    "weight": 70
+                  },
+                  {
+                    "goto-location": 74,
+                    "weight": 73
+                  }
+                ],
+                "path": "text 53",
+                "wait-time": {
+                  "base-nanoseconds": 78,
+                  "uniform-random-multiplier-nanoseconds": 79
+                }
+              },
+              {
+                "connection-ready": true,
+                "connection-recall-exit": true,
+                "h2-do-not-wait-for-download-finish": true,
+                "headers": [
+                  {
+                    "name": "text 88",
+                    "value": "text 89",
+                    "values": [
+                      "text 1",
+                      "text 2"
+                    ]
+                  },
+                  {
+                    "name": "text 4",
+                    "value": "text 5",
+                    "values": [
+                      "text 7",
+                      "text 8"
+                    ]
+                  }
+                ],
+                "host": "text 83",
+                "method": "text 85",
+                "name": "text 82",
+                "next-step": [
+                  {
+                    "goto-location": 12,
+                    "weight": 11
+                  },
+                  {
+                    "goto-location": 15,
+                    "weight": 14
+                  }
+                ],
+                "path": "text 84",
+                "wait-time": {
+                  "base-nanoseconds": 19,
+                  "uniform-random-multiplier-nanoseconds": 20
+                }
+              }
+            ]
+          },
+          "explicit-nonce-ciphersuites": [
+            37,
+            38
+          ],
+          "primary-key": "text 35",
+          "sequence-watermarking-enabled": true,
+          "transport-layer-padding": {
+            "enabled": true
+          }
+        },
+        "udp": true,
+        "uuid": "text 1",
+        "ws-opts": {
+          "early-data-header-name": "text 83",
+          "headers": {
+            "k0": "text 80",
+            "k1": "text 81"
+          },
+          "max-early-data": 82,
+          "path": "text 78",
+          "v2ray-http-upgrade": true,
+          "v2ray-http-upgrade-fast-open": true
+        },
+        "xudp": true
+      }
+    },
+    "vmess/wrong": {
+      "error": "cannot parse 'port' as int: strconv.ParseInt: parsing \"zz\": invalid syntax,'cipher' expected type 'string', got unconvertible type '[]interface {}','udp' expected type 'bool', got unconvertible type 'string','network' expected type 'string', got unconvertible type '[]interface {}','tls' expected type 'bool', got unconvertible type '[]interface {}','alpn' is not a slice,'fingerprint' expected type 'string', got unconvertible type 'bool','private-key' expected type 'string', got unconvertible type 'map[string]interface {}','jls-opts' has unset fields: password, username,'reality-opts' expected a map, got 'slice','tlsmirror-opts' expected a map, got 'int','mekya-opts' expected a map, got 'int','mkcp-opts' expected a map, got 'slice','http-opts' expected a map, got 'int','h2-opts' expected a map, got 'int','ws-opts' expected a map, got 'slice','packet-addr' expected type 'bool', got unconvertible type '[]interface {}','xudp' expected type 'bool', got unconvertible type 'string','packet-encoding' expected type 'string', got unconvertible type '[]interface {}','global-padding' expected type 'bool', got unconvertible type 'map[string]interface {}','authenticated-length' expected type 'bool', got unconvertible type 'string','tfo' expected type 'bool', got unconvertible type 'string','mptcp' expected type 'bool', got unconvertible type '[]interface {}','interface-name' expected type 'string', got unconvertible type 'map[string]interface {}','dialer-proxy' expected type 'string', got unconvertible type 'bool'"
+    },
+    "vmess/wrong-again": {
+      "error": "'server' expected type 'string', got unconvertible type '[]interface {}',cannot parse 'alterId' as int: strconv.ParseInt: parsing \"zz\": invalid syntax,'udp' expected type 'bool', got unconvertible type 'string','network' expected type 'string', got unconvertible type '[]interface {}','tls' expected type 'bool', got unconvertible type 'string','alpn' is not a slice,'fingerprint' expected type 'string', got unconvertible type 'bool','certificate' expected type 'string', got unconvertible type '[]interface {}','servername' expected type 'string', got unconvertible type 'bool','ech-opts' expected a map, got 'slice','shadow-tls-opts' expected a map, got 'int','restls-opts' expected a map, got 'string','jls-opts' expected a map, got 'slice','reality-opts' has unset fields: public-key,'tlsmirror-opts' expected a map, got 'string','mkcp-opts' expected a map, got 'slice','h2-opts' expected a map, got 'int','grpc-opts' expected a map, got 'int','packet-addr' expected type 'bool', got unconvertible type '[]interface {}','xudp' expected type 'bool', got unconvertible type 'map[string]interface {}','global-padding' expected type 'bool', got unconvertible type 'map[string]interface {}','authenticated-length' expected type 'bool', got unconvertible type 'string','tfo' expected type 'bool', got unconvertible type '[]interface {}','mptcp' expected type 'bool', got unconvertible type 'string','interface-name' expected type 'string', got unconvertible type '[]interface {}',cannot parse 'routing-mark' as int: strconv.ParseInt: parsing \"99999999999999999999\": value out of range,'dialer-proxy' expected type 'string', got unconvertible type 'bool'"
+    },
+    "wireguard/all": {
+      "fields": {
+        "allowed-ips": [
+          "text 3",
+          "text 4"
+        ],
+        "amnezia-wg-option": {
+          "content-padding-addition": "text 49",
+          "disable-cookies": true,
+          "h1": "text 35",
+          "h2": "text 36",
+          "h3": "text 37",
+          "h4": "text 38",
+          "header-protection-key": "text 48",
+          "i1": "text 39",
+          "i2": "text 40",
+          "i3": "text 41",
+          "i4": "text 42",
+          "i5": "text 43",
+          "itime": 47,
+          "j1": "text 44",
+          "j2": "text 45",
+          "j3": "text 46",
+          "jc": 28,
+          "jmax": 30,
+          "jmin": 29,
+          "keepalive-timeout": "text 53",
+          "max-handshake-attempts": "text 54",
+          "random-trailers": true,
+          "reject-after-time": "text 52",
+          "rekey-after-time": "text 50",
+          "rekey-timeout": "text 51",
+          "s1": 31,
+          "s2": 32,
+          "s3": 33,
+          "s4": 34,
+          "version": 27
+        },
+        "dialer-proxy": "text 86",
+        "dns": [
+          "text 78",
+          "text 79"
+        ],
+        "interface-name": "text 83",
+        "ip": "text 15",
+        "ip-stack": {
+          "congestion-controller": "text 24",
+          "mode": "text 23"
+        },
+        "ip-version": "ipv6-prefer",
+        "ipv6": "text 16",
+        "mptcp": true,
+        "mtu": 19,
+        "name": "text 14",
+        "peers": [
+          {
+            "allowed-ips": [
+              "text 65",
+              "text 66"
+            ],
+            "port": 60,
+            "pre-shared-key": "text 62",
+            "public-key": "text 61",
+            "reserved": [
+              1,
+              2,
+              3
+            ],
+            "server": "text 59"
+          },
+          {
+            "allowed-ips": [
+              "text 74",
+              "text 75"
+            ],
+            "port": 69,
+            "pre-shared-key": "text 71",
+            "public-key": "text 70",
+            "reserved": [
+              1,
+              2,
+              3
+            ],
+            "server": "text 68"
+          }
+        ],
+        "persistent-keepalive": 21,
+        "port": 88,
+        "pre-shared-key": "text 90",
+        "private-key": "text 17",
+        "public-key": "text 89",
+        "refresh-server-ip-interval": 80,
+        "remote-dns-resolve": true,
+        "reserved": [
+          1,
+          2,
+          3
+        ],
+        "routing-mark": 84,
+        "server": "text 87",
+        "tfo": true,
+        "udp": true,
+        "workers": 18
+      }
+    },
+    "wireguard/empty": {
+      "fields": {
+        "allowed-ips": [],
+        "dns": [],
+        "ip-version": "dual",
+        "peers": [],
+        "reserved": []
+      }
+    },
+    "wireguard/needed": {
+      "fields": {
+        "ip-version": "dual",
+        "name": "text 86",
+        "private-key": "text 87"
+      }
+    },
+    "wireguard/none": {
+      "error": "'' has unset fields: name, private-key"
+    },
+    "wireguard/nulls": {
+      "fields": {
+        "ip-version": "dual"
+      }
+    },
+    "wireguard/other-kinds": {
+      "fields": {
+        "allowed-ips": [
+          "8.45E+01",
+          "-85"
+        ],
+        "amnezia-wg-option": {
+          "content-padding-addition": "40",
+          "disable-cookies": true,
+          "h3": "-28",
+          "h4": "-29",
+          "header-protection-key": "39",
+          "i1": "30",
+          "i2": "31",
+          "i3": "32",
+          "i4": "33",
+          "itime": 38,
+          "j1": "-35",
+          "j2": "-36",
+          "j3": "-37",
+          "jc": 19,
+          "jmax": 21,
+          "jmin": 20,
+          "keepalive-timeout": "-44",
+          "rekey-after-time": "-41",
+          "rekey-timeout": "-42",
+          "s1": 22,
+          "s2": 23,
+          "s3": 24,
+          "s4": 25,
+          "version": 18
+        },
+        "dialer-proxy": "77",
+        "dns": [
+          "69",
+          "7.05E+01"
+        ],
+        "interface-name": "74",
+        "ip": "6",
+        "ip-stack": {
+          "congestion-controller": "1.55E+01",
+          "mode": "-14"
+        },
+        "ip-version": "dual",
+        "ipv6": "-7",
+        "mptcp": true,
+        "mtu": 10,
+        "name": "-5",
+        "peers": [
+          {
+            "allowed-ips": [
+              "",
+              "57"
+            ],
+            "port": 51,
+            "pre-shared-key": "53",
+            "public-key": "5.25E+01",
+            "reserved": [
+              1,
+              2,
+              3
+            ],
+            "server": "5.05E+01"
+          },
+          {
+            "allowed-ips": [
+              "",
+              "-66"
+            ],
+            "port": 60,
+            "pre-shared-key": "62",
+            "reserved": [
+              1,
+              2,
+              3
+            ]
+          }
+        ],
+        "persistent-keepalive": 12,
+        "port": 79,
+        "pre-shared-key": "8.15E+01",
+        "private-key": "-8",
+        "refresh-server-ip-interval": 71,
+        "remote-dns-resolve": true,
+        "reserved": [
+          1,
+          2,
+          3
+        ],
+        "routing-mark": 75,
+        "server": "7.85E+01",
+        "udp": true,
+        "workers": 9
+      }
+    },
+    "wireguard/other-names": {
+      "fields": {
+        "allowed-ips": [
+          "text 77",
+          "text 78"
+        ],
+        "amnezia-wg-option": {
+          "content-padding-addition": "text 33",
+          "disable-cookies": true,
+          "h1": "text 19",
+          "h2": "text 20",
+          "h3": "text 21",
+          "h4": "text 22",
+          "header-protection-key": "text 32",
+          "i1": "text 23",
+          "i2": "text 24",
+          "i3": "text 25",
+          "i4": "text 26",
+          "i5": "text 27",
+          "itime": 31,
+          "j1": "text 28",
+          "j2": "text 29",
+          "j3": "text 30",
+          "jc": 12,
+          "jmax": 14,
+          "jmin": 13,
+          "keepalive-timeout": "text 37",
+          "max-handshake-attempts": "text 38",
+          "random-trailers": true,
+          "reject-after-time": "text 36",
+          "rekey-after-time": "text 34",
+          "rekey-timeout": "text 35",
+          "s1": 15,
+          "s2": 16,
+          "s3": 17,
+          "s4": 18,
+          "version": 11
+        },
+        "dialer-proxy": "text 70",
+        "dns": [
+          "text 62",
+          "text 63"
+        ],
+        "interface-name": "text 67",
+        "ip": "text 89",
+        "ip-stack": {
+          "congestion-controller": "text 8",
+          "mode": "text 7"
+        },
+        "ip-version": "ipv4",
+        "ipv6": "text 90",
+        "mptcp": true,
+        "mtu": 3,
+        "name": "text 88",
+        "peers": [
+          {
+            "allowed-ips": [
+              "text 49",
+              "text 50"
+            ],
+            "port": 44,
+            "pre-shared-key": "text 46",
+            "public-key": "text 45",
+            "reserved": [
+              1,
+              2,
+              3
+            ],
+            "server": "text 43"
+          },
+          {
+            "allowed-ips": [
+              "text 58",
+              "text 59"
+            ],
+            "port": 53,
+            "pre-shared-key": "text 55",
+            "public-key": "text 54",
+            "reserved": [
+              1,
+              2,
+              3
+            ],
+            "server": "text 52"
+          }
+        ],
+        "persistent-keepalive": 5,
+        "port": 72,
+        "pre-shared-key": "text 74",
+        "private-key": "text 1",
+        "public-key": "text 73",
+        "refresh-server-ip-interval": 64,
+        "remote-dns-resolve": true,
+        "reserved": [
+          1,
+          2,
+          3
+        ],
+        "routing-mark": 68,
+        "server": "text 71",
+        "tfo": true,
+        "udp": true,
+        "workers": 2
+      }
+    },
+    "wireguard/reserved-00": {
+      "error": "'' has unset fields: private-key"
+    },
+    "wireguard/reserved-01": {
+      "error": "'' has unset fields: private-key"
+    },
+    "wireguard/reserved-02": {
+      "error": "'' has unset fields: private-key"
+    },
+    "wireguard/reserved-03": {
+      "error": "'' has unset fields: private-key"
+    },
+    "wireguard/reserved-04": {
+      "error": "try decode 'reserved' by base64 error: illegal base64 data at input byte 0,'' has unset fields: private-key"
+    },
+    "wireguard/reserved-05": {
+      "error": "try decode 'reserved' by base64 error: illegal base64 data at input byte 0,'' has unset fields: private-key"
+    },
+    "wireguard/reserved-06": {
+      "error": "try decode 'reserved' by base64 error: illegal base64 data at input byte 4,'' has unset fields: private-key"
+    },
+    "wireguard/reserved-07": {
+      "error": "try decode 'reserved' by base64 error: illegal base64 data at input byte 0,'' has unset fields: private-key"
+    },
+    "wireguard/reserved-08": {
+      "error": "try decode 'reserved' by base64 error: illegal base64 data at input byte 0,'' has unset fields: private-key"
+    },
+    "wireguard/reserved-09": {
+      "error": "try decode 'reserved' by base64 error: illegal base64 data at input byte 3,'' has unset fields: private-key"
+    },
+    "wireguard/reserved-10": {
+      "error": "try decode 'reserved' by base64 error: illegal base64 data at input byte 2,'' has unset fields: private-key"
+    },
+    "wireguard/reserved-11": {
+      "error": "try decode 'reserved' by base64 error: illegal base64 data at input byte 4,'' has unset fields: private-key"
+    },
+    "wireguard/reserved-12": {
+      "error": "try decode 'reserved' by base64 error: illegal base64 data at input byte 4,'' has unset fields: private-key"
+    },
+    "wireguard/reserved-13": {
+      "error": "try decode 'reserved' by base64 error: illegal base64 data at input byte 1,'' has unset fields: private-key"
+    },
+    "wireguard/reserved-14": {
+      "error": "'' has unset fields: private-key"
+    },
+    "wireguard/reserved-15": {
+      "error": "'' has unset fields: private-key"
+    },
+    "wireguard/reserved-16": {
+      "error": "'' has unset fields: private-key"
+    },
+    "wireguard/reserved-17": {
+      "error": "'' has unset fields: private-key"
+    },
+    "wireguard/reserved-18": {
+      "error": "try decode 'reserved' by base64 error: illegal base64 data at input byte 4,'' has unset fields: private-key"
+    },
+    "wireguard/reserved-19": {
+      "error": "try decode 'reserved' by base64 error: illegal base64 data at input byte 5,'' has unset fields: private-key"
+    },
+    "wireguard/reserved-20": {
+      "error": "try decode 'reserved' by base64 error: illegal base64 data at input byte 0,'' has unset fields: private-key"
+    },
+    "wireguard/reserved-21": {
+      "error": "'' has unset fields: private-key"
+    },
+    "wireguard/reserved-22": {
+      "error": "'' has unset fields: private-key"
+    },
+    "wireguard/reserved-23": {
+      "error": "'' has unset fields: private-key"
+    },
+    "wireguard/reserved-24": {
+      "error": "cannot parse 'reserved[0]' as int: strconv.ParseUint: parsing \"x\": invalid syntax,'' has unset fields: private-key"
+    },
+    "wireguard/reserved-25": {
+      "error": "'reserved' is not a slice,'' has unset fields: private-key"
+    },
+    "wireguard/reserved-26": {
+      "error": "'reserved' is not a slice,'' has unset fields: private-key"
+    },
+    "wireguard/reserved-27": {
+      "error": "try decode 'reserved' by base64 error: illegal base64 data at input byte 4,'' has unset fields: private-key"
+    },
+    "wireguard/reserved-28": {
+      "error": "try decode 'reserved' by base64 error: illegal base64 data at input byte 4,'' has unset fields: private-key"
+    },
+    "wireguard/reserved-29": {
+      "error": "try decode 'reserved' by base64 error: illegal base64 data at input byte 5,'' has unset fields: private-key"
+    },
+    "wireguard/reserved-30": {
+      "error": "try decode 'reserved' by base64 error: illegal base64 data at input byte 7,'' has unset fields: private-key"
+    },
+    "wireguard/wrong": {
+      "error": "'name' expected type 'string', got unconvertible type 'map[string]interface {}','ip' expected type 'string', got unconvertible type '[]interface {}','workers' expected type 'int', got unconvertible type 'bool','mtu' expected type 'int', got unconvertible type 'bool','udp' expected type 'bool', got unconvertible type 'string','ip-stack' expected a map, got 'int','peers' is not a slice,'dns' is not a slice,'tfo' expected type 'bool', got unconvertible type 'string','mptcp' expected type 'bool', got unconvertible type '[]interface {}','interface-name' expected type 'string', got unconvertible type '[]interface {}','ip-version' expected type 'constant.DNSPrefer', got unconvertible type 'bool','server' expected type 'string', got unconvertible type 'bool','public-key' expected type 'string', got unconvertible type 'map[string]interface {}','reserved' is not a slice,'allowed-ips' is not a slice"
+    },
+    "wireguard/wrong-again": {
+      "error": "'name' expected type 'string', got unconvertible type '[]interface {}','ip' expected type 'string', got unconvertible type 'map[string]interface {}','ipv6' expected type 'string', got unconvertible type 'map[string]interface {}',cannot parse 'mtu' as int: strconv.ParseInt: parsing \"zz\": invalid syntax,'udp' expected type 'bool', got unconvertible type '[]interface {}','persistent-keepalive' expected type 'int', got unconvertible type '[]interface {}','ip-stack' expected a map, got 'string','amnezia-wg-option' expected a map, got 'int','remote-dns-resolve' expected type 'bool', got unconvertible type '[]interface {}','dns[0]' expected type 'string', got unconvertible type 'map[string]interface {}','refresh-server-ip-interval' expected type 'int', got unconvertible type 'map[string]interface {}','tfo' expected type 'bool', got unconvertible type '[]interface {}','mptcp' expected type 'bool', got unconvertible type 'map[string]interface {}','routing-mark' expected type 'int', got unconvertible type 'bool','ip-version' expected type 'constant.DNSPrefer', got unconvertible type 'map[string]interface {}','server' expected type 'string', got unconvertible type 'map[string]interface {}','port' expected type 'int', got unconvertible type 'bool','public-key' expected type 'string', got unconvertible type 'bool','pre-shared-key' expected type 'string', got unconvertible type 'bool',try decode 'reserved' by base64 error: illegal base64 data at input byte 0,'allowed-ips' is not a slice"
+    },
+    "zerotier/all": {
+      "fields": {
+        "dialer-proxy": "text 19",
+        "dns": [
+          "text 87",
+          "text 88"
+        ],
+        "encrypted-hello": true,
+        "identity-secret": "text 77",
+        "interface-name": "text 16",
+        "ip-stack": {
+          "congestion-controller": "text 82",
+          "mode": "text 81"
+        },
+        "ip-version": "dual",
+        "low-bandwidth": true,
+        "mptcp": true,
+        "mtu": 79,
+        "name": "text 74",
+        "network": "text 75",
+        "orbit": [
+          {
+            "seed": "text 8",
+            "world": "text 7"
+          },
+          {
+            "seed": "text 11",
+            "world": "text 10"
+          }
+        ],
+        "physical-mtu": 83,
+        "planet": "text 78",
+        "primary-port": 1,
+        "remote-dns-resolve": true,
+        "remote-trace-level": 13,
+        "remote-trace-target": "text 12",
+        "routing-mark": 17,
+        "secondary-port": 2,
+        "state-dir": "text 76",
+        "tcp-fallback-mode": "text 3",
+        "tcp-fallback-relay": "text 4",
+        "tfo": true,
+        "udp": true
+      }
+    },
+    "zerotier/empty": {
+      "fields": {
+        "dns": [],
+        "ip-version": "dual",
+        "orbit": []
+      }
+    },
+    "zerotier/needed": {
+      "fields": {
+        "ip-version": "dual",
+        "name": "text 56",
+        "network": "text 57"
+      }
+    },
+    "zerotier/none": {
+      "error": "'' has unset fields: name, network"
+    },
+    "zerotier/nulls": {
+      "fields": {
+        "ip-version": "dual"
+      }
+    },
+    "zerotier/other-kinds": {
+      "fields": {
+        "dialer-proxy": "5.55E+01",
+        "dns": [
+          "33",
+          "34"
+        ],
+        "identity-secret": "2.35E+01",
+        "interface-name": "5.25E+01",
+        "ip-stack": {
+          "congestion-controller": "2.85E+01",
+          "mode": "2.75E+01"
+        },
+        "ip-version": "dual",
+        "mptcp": true,
+        "mtu": 25,
+        "network": "21",
+        "orbit": [
+          {
+            "world": "43"
+          },
+          {}
+        ],
+        "physical-mtu": 29,
+        "primary-port": 37,
+        "remote-dns-resolve": true,
+        "remote-trace-level": 49,
+        "remote-trace-target": "-48",
+        "routing-mark": 53,
+        "secondary-port": 38,
+        "state-dir": "-22",
+        "tcp-fallback-mode": "3.95E+01",
+        "tcp-fallback-relay": "4.05E+01"
+      }
+    },
+    "zerotier/other-names": {
+      "fields": {
+        "dialer-proxy": "text 3",
+        "dns": [
+          "text 71",
+          "text 72"
+        ],
+        "encrypted-hello": true,
+        "identity-secret": "text 61",
+        "interface-name": "text 90",
+        "ip-stack": {
+          "congestion-controller": "text 66",
+          "mode": "text 65"
+        },
+        "ip-version": "ipv4",
+        "low-bandwidth": true,
+        "mptcp": true,
+        "mtu": 63,
+        "name": "text 58",
+        "network": "text 59",
+        "orbit": [
+          {
+            "seed": "text 82",
+            "world": "text 81"
+          },
+          {
+            "seed": "text 85",
+            "world": "text 84"
+          }
+        ],
+        "physical-mtu": 67,
+        "planet": "text 62",
+        "primary-port": 75,
+        "remote-dns-resolve": true,
+        "remote-trace-level": 87,
+        "remote-trace-target": "text 86",
+        "routing-mark": 1,
+        "secondary-port": 76,
+        "state-dir": "text 60",
+        "tcp-fallback-mode": "text 77",
+        "tcp-fallback-relay": "text 78",
+        "tfo": true,
+        "udp": true
+      }
+    },
+    "zerotier/wrong": {
+      "error": "'name' expected type 'string', got unconvertible type 'bool','network' expected type 'string', got unconvertible type 'map[string]interface {}','identity-secret' expected type 'string', got unconvertible type '[]interface {}','planet' expected type 'string', got unconvertible type '[]interface {}','ip-stack' expected a map, got 'int',cannot parse 'physical-mtu' as int: strconv.ParseInt: parsing \"99999999999999999999\": value out of range,'remote-dns-resolve' expected type 'bool', got unconvertible type 'string','dns[0]' expected type 'string', got unconvertible type 'map[string]interface {}','low-bandwidth' expected type 'bool', got unconvertible type 'string','encrypted-hello' expected type 'bool', got unconvertible type 'map[string]interface {}',cannot parse 'primary-port' as int: strconv.ParseInt: parsing \"99999999999999999999\": value out of range,'orbit[0]' has unset fields: seed, world,'dialer-proxy' expected type 'string', got unconvertible type 'bool'"
+    },
+    "zerotier/wrong-again": {
+      "error": "'name' expected type 'string', got unconvertible type '[]interface {}','network' expected type 'string', got unconvertible type '[]interface {}','state-dir' expected type 'string', got unconvertible type 'map[string]interface {}','planet' expected type 'string', got unconvertible type '[]interface {}','mtu' expected type 'int', got unconvertible type 'bool','udp' expected type 'bool', got unconvertible type 'string','remote-dns-resolve' expected type 'bool', got unconvertible type 'string','dns' is not a slice,'low-bandwidth' expected type 'bool', got unconvertible type 'map[string]interface {}','encrypted-hello' expected type 'bool', got unconvertible type 'string','primary-port' expected type 'int', got unconvertible type 'bool',cannot parse 'secondary-port' as int: strconv.ParseInt: parsing \"zz\": invalid syntax,'orbit[0]' has unset fields: seed, world,'remote-trace-level' expected type 'uint64', got unconvertible type 'map[string]interface {}','tfo' expected type 'bool', got unconvertible type '[]interface {}','mptcp' expected type 'bool', got unconvertible type 'string','routing-mark' expected type 'int', got unconvertible type 'bool','ip-version' expected type 'constant.DNSPrefer', got unconvertible type 'bool'"
+    }
+  }
+}

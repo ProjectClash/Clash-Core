@@ -11,7 +11,9 @@ mod dns;
 mod filters;
 mod groups;
 mod hosts;
+pub mod listeners;
 mod outbounds;
+pub mod proxy_options;
 mod proxy_providers;
 pub mod raw;
 mod sniffer;
@@ -20,15 +22,18 @@ mod sources;
 pub(crate) mod tests;
 mod value;
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::net::{IpAddr, Ipv4Addr};
 use std::sync::Arc;
 
 pub use dns::{Dns, FakeIpRange, NameServer, Policy, PolicyNames, RealIp, Transport};
+pub use fields::{Bytes, IpVersion};
 pub use filters::{AddressFilter, NameFilter};
 pub use groups::{Group, GroupKind, Strategy};
 pub use hosts::{HostValue, Hosts};
+pub use listeners::Listener;
 pub use outbounds::{Outbound, Outbounds, Proxy, ProxyKind};
+pub use proxy_options::ProxyOptions;
 pub use proxy_providers::{HealthCheck, ProxyProvider};
 pub use sniffer::{Protocol, Sniff, Sniffer};
 pub use sources::{RuleProvider, Source, Surroundings};
@@ -48,6 +53,8 @@ pub struct Config {
     pub outbounds: Outbounds,
     /// The rules, in order.
     pub rules: RuleList,
+    /// The ways in, beside those of the general ports.
+    pub listeners: Vec<Listener>,
     /// What the rules and filters know by name.
     pub lists: Lists,
     /// Where the rule sets come from.
@@ -82,6 +89,8 @@ impl Config {
         let mut warn = |why| warnings.push(why);
         surroundings.check_ui(&profile.external_ui, &profile.external_ui_name)?;
         let outbounds = Outbounds::read(&profile, surroundings)?;
+
+        let listeners = listeners(&profile.listeners)?;
 
         let mut rule_providers = BTreeMap::new();
         for (name, map) in profile.rule_providers.iter() {
@@ -126,6 +135,7 @@ impl Config {
             profile,
             outbounds,
             rules: RuleList::new(rules),
+            listeners,
             lists: Lists {
                 sub_rules,
                 rule_sets,
@@ -139,6 +149,21 @@ impl Config {
             warnings,
         })
     }
+}
+
+fn listeners(all: &[Map<Value>]) -> Result<Vec<Listener>, Error> {
+    let mut names = HashSet::new();
+    let mut read = Vec::with_capacity(all.len());
+    for (at, fields) in all.iter().enumerate() {
+        let listener =
+            Listener::read(fields).map_err(|why| Error(format!("listener {at}: {}", why.0)))?;
+        let name = listener.name();
+        if !names.insert(name.to_owned()) {
+            return error(format!("listener {name} is the duplicate name"));
+        }
+        read.push(listener);
+    }
+    Ok(read)
 }
 
 fn rules(

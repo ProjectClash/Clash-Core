@@ -583,15 +583,19 @@ impl Decode for Prefix {
     }
 }
 
-impl Decode for Option<Address> {
+/// An address. The empty text gives none.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct MaybeAddress(pub Option<Address>);
+
+impl Decode for MaybeAddress {
     fn name() -> String {
         "netip.Addr".to_owned()
     }
 
     fn decode(&mut self, node: &Node, decoder: &mut Decoder) -> Result<bool, Fatal> {
         read_address(self, node, decoder, |text| match text {
-            "" => Ok(None),
-            _ => net::address(text).map(Some),
+            "" => Ok(Self(None)),
+            _ => net::address(text).map(|address| Self(Some(address))),
         })
     }
 }

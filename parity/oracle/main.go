@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"strings"
 
 	mihomolog "github.com/metacubex/mihomo/log"
 )
@@ -23,7 +24,7 @@ const module = "github.com/metacubex/mihomo"
 func main() {
 	log.SetFlags(0)
 	log.SetPrefix("oracle: ")
-	root := flag.String("root", "..", "directory that holds rules/, profiles/ and configs/, each with cases/ and answers/")
+	root := flag.String("root", "..", "directory that holds rules/, profiles/, configs/ and options/, each with cases/ and answers/")
 	write := flag.Bool("write", false, "write the answers instead of comparing them")
 	flag.Parse()
 
@@ -41,10 +42,14 @@ func main() {
 	configs, configsErr := run(filepath.Join(*root, "configs"), *write, func(path string) (any, int, error) {
 		return answerConfigFile(path, reference)
 	})
-	if err := errors.Join(rulesErr, profilesErr, configsErr); err != nil {
+	options, optionsErr := run(filepath.Join(*root, "options"), *write, func(path string) (any, int, error) {
+		return answerOptionFile(path, reference)
+	})
+	if err := errors.Join(rulesErr, profilesErr, configsErr, optionsErr); err != nil {
 		log.Fatal(err)
 	}
-	fmt.Printf("oracle: %d rules and %d profiles, answers of %s\n", rules, profiles+configs, reference)
+	fmt.Printf("oracle: %d rules, %d profiles and %d proxies and listeners, answers of %s\n",
+		rules, profiles+configs, options, reference)
 }
 
 // reference names the version this program was really built with.
@@ -80,6 +85,19 @@ func answerProfileFile(path, reference string) (any, int, error) {
 	}
 	answers, err := answerProfiles(cases, reference)
 	return answers, len(cases.Profiles), err
+}
+
+func answerOptionFile(path, reference string) (any, int, error) {
+	cases := &OptionCases{}
+	if err := readCases(path, cases); err != nil {
+		return nil, 0, err
+	}
+	makers, tag := proxyOptions, "proxy"
+	if strings.HasSuffix(path, "listeners.json") {
+		makers, tag = listenerOptions, "inbound"
+	}
+	answers, err := answerOptions(cases, reference, makers, tag)
+	return answers, len(cases.Options), err
 }
 
 func answerConfigFile(path, reference string) (any, int, error) {

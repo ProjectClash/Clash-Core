@@ -9,7 +9,7 @@ use std::path::Path;
 
 use clash_core::config::raw::Profile;
 use clash_core::config::{
-    AddressFilter, Config, Group, GroupKind, HostValue, NameFilter, NameServer, Outbound,
+    AddressFilter, Config, Group, GroupKind, HostValue, Listener, NameFilter, NameServer, Outbound,
     Outbounds, Policy, PolicyNames, Surroundings,
 };
 use clash_core::rules::{Lists, RuleList};
@@ -98,6 +98,23 @@ fn group(group: &Group, outbounds: &Outbounds) -> Value {
         fields["fixed"] = "".into();
     }
     fields
+}
+
+/// The name, and every address the listener will take.
+fn listener(listener: &Listener) -> (&str, String) {
+    let mut host = listener.address.ip.to_string();
+    if let Some(zone) = &listener.address.zone {
+        host = format!("{host}%{zone}");
+    }
+    if listener.address.ip.is_ipv6() {
+        host = format!("[{host}]");
+    }
+    let ports = listener.ports.0.iter().cloned().flatten();
+    let mut all: Vec<_> = ports.map(|port| format!("{host}:{port}")).collect();
+    if all.is_empty() {
+        all.push(format!("{host}:0"));
+    }
+    (listener.name(), all.join(","))
 }
 
 fn rules(list: &RuleList) -> Vec<String> {
@@ -201,6 +218,7 @@ fn parts(config: &Config, cases: &Cases) -> Value {
             (name, text)
         })
         .collect();
+    let listeners: BTreeMap<_, _> = config.listeners.iter().map(listener).collect();
     let sub_rules: BTreeMap<_, _> = (config.lists.sub_rules.iter())
         .map(|(name, list)| (name, rules(list)))
         .collect();
@@ -253,6 +271,7 @@ fn parts(config: &Config, cases: &Cases) -> Value {
         "proxies": proxies,
         "groups": groups,
         "providers": providers,
+        "listeners": listeners,
         "rule-providers": rule_providers,
         "rules": rules(&config.rules),
         "sub-rules": sub_rules,

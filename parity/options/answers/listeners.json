@@ -1,0 +1,4855 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "options": {
+    "anytls/all": {
+      "fields": {
+        "allow-insecure": true,
+        "certificate": "text 41",
+        "client-auth-cert": "text 44",
+        "client-auth-type": "text 43",
+        "ech-key": "text 45",
+        "jls-config": {
+          "alpn": [
+            "text 89",
+            "text 90"
+          ],
+          "dest": "text 87",
+          "enable": true,
+          "proxy": "text 1",
+          "rate-limit": 2,
+          "sni": "text 86",
+          "users": [
+            {
+              "password": "text 82",
+              "username": "text 81"
+            },
+            {
+              "password": "text 85",
+              "username": "text 84"
+            }
+          ]
+        },
+        "listen": "text 6",
+        "name": "text 5",
+        "padding-scheme": "text 4",
+        "port": "text 7",
+        "private-key": "text 42",
+        "proxy": "text 9",
+        "res-tls": {
+          "dest": "text 71",
+          "enable": true,
+          "min-record-len": 74,
+          "password": "text 72",
+          "proxy": "text 76",
+          "rate-limit": 75,
+          "restls-script": "text 73"
+        },
+        "routing-mark": 10,
+        "rule": "text 8",
+        "shadow-tls": {
+          "enable": true,
+          "handshake": {
+            "dest": "text 58",
+            "proxy": "text 59"
+          },
+          "handshake-for-server-name": {
+            "k0": {
+              "dest": "text 62",
+              "proxy": "text 63"
+            },
+            "k1": {
+              "dest": "text 65",
+              "proxy": "text 66"
+            }
+          },
+          "password": "text 49",
+          "strict-mode": true,
+          "users": [
+            {
+              "name": "text 52",
+              "password": "text 53"
+            },
+            {
+              "name": "text 55",
+              "password": "text 56"
+            }
+          ],
+          "version": 48,
+          "wildcard-sni": "text 68"
+        },
+        "users": {
+          "k0": "text 39",
+          "k1": "text 40"
+        }
+      }
+    },
+    "anytls/empty": {
+      "fields": {
+        "users": {}
+      }
+    },
+    "anytls/needed": {
+      "fields": {
+        "name": "text 74"
+      }
+    },
+    "anytls/none": {
+      "error": "'' has unset fields: name"
+    },
+    "anytls/nulls": {},
+    "anytls/other-kinds": {
+      "fields": {
+        "allow-insecure": true,
+        "certificate": "-14",
+        "client-auth-cert": "17",
+        "client-auth-type": "-16",
+        "ech-key": "18",
+        "jls-config": {
+          "alpn": [
+            "-62",
+            ""
+          ],
+          "dest": "6.05E+01",
+          "proxy": "6.45E+01",
+          "rate-limit": 65,
+          "sni": "-59",
+          "users": [
+            {
+              "password": "55"
+            },
+            {
+              "username": "-57"
+            }
+          ]
+        },
+        "listen": "-69",
+        "name": "-68",
+        "padding-scheme": "6.75E+01",
+        "port": "70",
+        "private-key": "1.55E+01",
+        "proxy": "72",
+        "res-tls": {
+          "dest": "4.45E+01",
+          "min-record-len": 47,
+          "password": "-45",
+          "proxy": "49",
+          "rate-limit": 48,
+          "restls-script": "46"
+        },
+        "routing-mark": 73,
+        "shadow-tls": {
+          "handshake": {
+            "dest": "3.15E+01",
+            "proxy": "32"
+          },
+          "handshake-for-server-name": {
+            "k0": {
+              "dest": "-35",
+              "proxy": "3.65E+01"
+            },
+            "k1": {
+              "dest": "3.85E+01",
+              "proxy": "39"
+            }
+          },
+          "strict-mode": true,
+          "users": [
+            {
+              "password": "-26"
+            },
+            {
+              "name": "28"
+            }
+          ],
+          "version": 21
+        },
+        "users": {
+          "k0": "12",
+          "k1": "-13"
+        }
+      }
+    },
+    "anytls/other-names": {
+      "fields": {
+        "allow-insecure": true,
+        "certificate": "text 78",
+        "client-auth-cert": "text 81",
+        "client-auth-type": "text 80",
+        "ech-key": "text 82",
+        "jls-config": {
+          "alpn": [
+            "text 36",
+            "text 37"
+          ],
+          "dest": "text 34",
+          "enable": true,
+          "proxy": "text 38",
+          "rate-limit": 39,
+          "sni": "text 33",
+          "users": [
+            {
+              "password": "text 29",
+              "username": "text 28"
+            },
+            {
+              "password": "text 32",
+              "username": "text 31"
+            }
+          ]
+        },
+        "listen": "text 43",
+        "name": "text 42",
+        "padding-scheme": "text 41",
+        "port": "text 44",
+        "private-key": "text 79",
+        "proxy": "text 46",
+        "res-tls": {
+          "dest": "text 18",
+          "enable": true,
+          "min-record-len": 21,
+          "password": "text 19",
+          "proxy": "text 23",
+          "rate-limit": 22,
+          "restls-script": "text 20"
+        },
+        "routing-mark": 47,
+        "rule": "text 45",
+        "shadow-tls": {
+          "enable": true,
+          "handshake": {
+            "dest": "text 5",
+            "proxy": "text 6"
+          },
+          "handshake-for-server-name": {
+            "k0": {
+              "dest": "text 9",
+              "proxy": "text 10"
+            },
+            "k1": {
+              "dest": "text 12",
+              "proxy": "text 13"
+            }
+          },
+          "password": "text 86",
+          "strict-mode": true,
+          "users": [
+            {
+              "name": "text 89",
+              "password": "text 90"
+            },
+            {
+              "name": "text 2",
+              "password": "text 3"
+            }
+          ],
+          "version": 85,
+          "wildcard-sni": "text 15"
+        },
+        "users": {
+          "k0": "text 76",
+          "k1": "text 77"
+        }
+      }
+    },
+    "anytls/wrong": {
+      "error": "'users' expected a map, got 'slice','certificate' expected type 'string', got unconvertible type '[]interface {}','ech-key' expected type 'string', got unconvertible type 'bool','shadow-tls' expected a map, got 'slice','res-tls' expected a map, got 'slice','jls-config' has unset fields: dest, enable, users,'padding-scheme' expected type 'string', got unconvertible type 'map[string]interface {}','listen' expected type 'string', got unconvertible type '[]interface {}','rule' expected type 'string', got unconvertible type '[]interface {}'"
+    },
+    "anytls/wrong-again": {
+      "error": "'users' expected a map, got 'slice','certificate' expected type 'string', got unconvertible type 'map[string]interface {}','ech-key' expected type 'string', got unconvertible type 'bool','shadow-tls' has unset fields: enable,'res-tls' expected a map, got 'int','jls-config' expected a map, got 'int','allow-insecure' expected type 'bool', got unconvertible type 'string','padding-scheme' expected type 'string', got unconvertible type 'bool','rule' expected type 'string', got unconvertible type 'bool','routing-mark' expected type 'int', got unconvertible type '[]interface {}'"
+    },
+    "http/all": {
+      "fields": {
+        "certificate": "text 70",
+        "client-auth-cert": "text 73",
+        "client-auth-type": "text 72",
+        "ech-key": "text 74",
+        "listen": "text 5",
+        "name": "text 4",
+        "port": "text 6",
+        "private-key": "text 71",
+        "proxy": "text 8",
+        "reality-config": {
+          "dest": "text 76",
+          "limit-fallback-download": {
+            "after-bytes": 1,
+            "burst-bytes-per-sec": 3,
+            "bytes-per-sec": 2
+          },
+          "limit-fallback-upload": {
+            "after-bytes": 87,
+            "burst-bytes-per-sec": 89,
+            "bytes-per-sec": 88
+          },
+          "max-time-difference": 84,
+          "private-key": "text 77",
+          "proxy": "text 85",
+          "server-names": [
+            "text 82",
+            "text 83"
+          ],
+          "short-id": [
+            "text 79",
+            "text 80"
+          ]
+        },
+        "routing-mark": 9,
+        "rule": "text 7",
+        "users": [
+          {
+            "password": "text 66",
+            "username": "text 65"
+          },
+          {
+            "password": "text 69",
+            "username": "text 68"
+          }
+        ]
+      }
+    },
+    "http/empty": {},
+    "http/needed": {
+      "fields": {
+        "name": "text 47"
+      }
+    },
+    "http/none": {
+      "error": "'' has unset fields: name"
+    },
+    "http/nulls": {},
+    "http/other-kinds": {
+      "fields": {
+        "certificate": "17",
+        "client-auth-type": "19",
+        "listen": "-42",
+        "name": "41",
+        "port": "4.35E+01",
+        "private-key": "-18",
+        "proxy": "4.55E+01",
+        "reality-config": {
+          "dest": "-23",
+          "limit-fallback-download": {
+            "after-bytes": 38,
+            "burst-bytes-per-sec": 40,
+            "bytes-per-sec": 39
+          },
+          "limit-fallback-upload": {
+            "after-bytes": 34,
+            "burst-bytes-per-sec": 36,
+            "bytes-per-sec": 35
+          },
+          "max-time-difference": 31,
+          "private-key": "2.45E+01",
+          "proxy": "32",
+          "server-names": [
+            "-29",
+            "30"
+          ],
+          "short-id": [
+            "26",
+            "-27"
+          ]
+        },
+        "routing-mark": 46,
+        "rule": "44",
+        "users": [
+          {
+            "password": "-13",
+            "username": "12"
+          },
+          {
+            "password": "-16",
+            "username": "1.55E+01"
+          }
+        ]
+      }
+    },
+    "http/other-names": {
+      "fields": {
+        "certificate": "text 55",
+        "client-auth-cert": "text 58",
+        "client-auth-type": "text 57",
+        "ech-key": "text 59",
+        "listen": "text 80",
+        "name": "text 79",
+        "port": "text 81",
+        "private-key": "text 56",
+        "proxy": "text 83",
+        "reality-config": {
+          "dest": "text 61",
+          "limit-fallback-download": {
+            "after-bytes": 76,
+            "burst-bytes-per-sec": 78,
+            "bytes-per-sec": 77
+          },
+          "limit-fallback-upload": {
+            "after-bytes": 72,
+            "burst-bytes-per-sec": 74,
+            "bytes-per-sec": 73
+          },
+          "max-time-difference": 69,
+          "private-key": "text 62",
+          "proxy": "text 70",
+          "server-names": [
+            "text 67",
+            "text 68"
+          ],
+          "short-id": [
+            "text 64",
+            "text 65"
+          ]
+        },
+        "routing-mark": 84,
+        "rule": "text 82",
+        "users": [
+          {
+            "password": "text 51",
+            "username": "text 50"
+          },
+          {
+            "password": "text 54",
+            "username": "text 53"
+          }
+        ]
+      }
+    },
+    "http/wrong": {
+      "error": "'users' is not a slice,'client-auth-type' expected type 'string', got unconvertible type '[]interface {}','reality-config' has unset fields: dest, private-key, server-names, short-id,'port' expected type 'string', got unconvertible type '[]interface {}','proxy' expected type 'string', got unconvertible type '[]interface {}','routing-mark' expected type 'int', got unconvertible type 'map[string]interface {}'"
+    },
+    "http/wrong-again": {
+      "error": "'users[0]' has unset fields: password, username,'reality-config' expected a map, got 'string','name' expected type 'string', got unconvertible type '[]interface {}','rule' expected type 'string', got unconvertible type '[]interface {}'"
+    },
+    "hysteria2-realm/all": {
+      "fields": {
+        "alpn": [
+          "text 29",
+          "text 30"
+        ],
+        "certificate": "text 23",
+        "client-auth-cert": "text 26",
+        "client-auth-type": "text 25",
+        "ech-key": "text 27",
+        "listen": "text 32",
+        "max-realms": 19,
+        "max-realms-per-ip": 20,
+        "name": "text 31",
+        "port": "text 33",
+        "private-key": "text 24",
+        "proxy": "text 35",
+        "realm-name-pattern": "text 22",
+        "routing-mark": 36,
+        "rule": "text 34",
+        "token": "text 18",
+        "trusted-proxy-header": "text 21"
+      }
+    },
+    "hysteria2-realm/empty": {
+      "fields": {
+        "alpn": []
+      }
+    },
+    "hysteria2-realm/needed": {
+      "fields": {
+        "alpn": [
+          "h2",
+          "http/1.1"
+        ],
+        "max-realms": 65536,
+        "max-realms-per-ip": 4,
+        "name": "text 57",
+        "realm-name-pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+        "token": "text 56"
+      }
+    },
+    "hysteria2-realm/none": {
+      "error": "'' has unset fields: name, token"
+    },
+    "hysteria2-realm/nulls": {
+      "fields": {
+        "alpn": [
+          "h2",
+          "http/1.1"
+        ],
+        "max-realms": 65536,
+        "max-realms-per-ip": 4,
+        "realm-name-pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+      }
+    },
+    "hysteria2-realm/other-kinds": {
+      "fields": {
+        "alpn": [
+          "-48",
+          ""
+        ],
+        "certificate": "42",
+        "client-auth-cert": "-45",
+        "ech-key": "46",
+        "listen": "51",
+        "max-realms": 38,
+        "max-realms-per-ip": 39,
+        "name": "50",
+        "port": "5.25E+01",
+        "private-key": "-43",
+        "proxy": "54",
+        "realm-name-pattern": "-41",
+        "routing-mark": 55,
+        "rule": "53",
+        "token": "3.75E+01",
+        "trusted-proxy-header": "40"
+      }
+    },
+    "hysteria2-realm/other-names": {
+      "fields": {
+        "alpn": [
+          "text 69",
+          "text 70"
+        ],
+        "certificate": "text 63",
+        "client-auth-cert": "text 66",
+        "client-auth-type": "text 65",
+        "ech-key": "text 67",
+        "listen": "text 72",
+        "max-realms": 59,
+        "max-realms-per-ip": 60,
+        "name": "text 71",
+        "port": "text 73",
+        "private-key": "text 64",
+        "proxy": "text 75",
+        "realm-name-pattern": "text 62",
+        "routing-mark": 76,
+        "rule": "text 74",
+        "token": "text 58",
+        "trusted-proxy-header": "text 61"
+      }
+    },
+    "hysteria2-realm/wrong": {
+      "error": "'token' expected type 'string', got unconvertible type 'bool','max-realms' expected type 'int', got unconvertible type 'map[string]interface {}','max-realms-per-ip' expected type 'int', got unconvertible type 'map[string]interface {}','alpn[0]' expected type 'string', got unconvertible type '[]interface {}','listen' expected type 'string', got unconvertible type 'bool','port' expected type 'string', got unconvertible type '[]interface {}','rule' expected type 'string', got unconvertible type 'map[string]interface {}','proxy' expected type 'string', got unconvertible type 'map[string]interface {}','routing-mark' expected type 'int', got unconvertible type '[]interface {}'"
+    },
+    "hysteria2-realm/wrong-again": {
+      "error": "'token' expected type 'string', got unconvertible type 'map[string]interface {}','max-realms' expected type 'int', got unconvertible type 'bool','certificate' expected type 'string', got unconvertible type 'bool','private-key' expected type 'string', got unconvertible type 'map[string]interface {}','client-auth-type' expected type 'string', got unconvertible type '[]interface {}','client-auth-cert' expected type 'string', got unconvertible type '[]interface {}','ech-key' expected type 'string', got unconvertible type '[]interface {}','alpn[0]' expected type 'string', got unconvertible type 'map[string]interface {}','port' expected type 'string', got unconvertible type '[]interface {}'"
+    },
+    "hysteria2/all": {
+      "fields": {
+        "alpn": [
+          "text 38",
+          "text 39"
+        ],
+        "bbr-profile": "text 45",
+        "certificate": "text 31",
+        "client-auth-cert": "text 34",
+        "client-auth-type": "text 33",
+        "cwnd": 44,
+        "down": "text 41",
+        "ech-key": "text 35",
+        "ignore-client-bandwidth": true,
+        "initial-connection-receive-window": 73,
+        "initial-stream-receive-window": 71,
+        "listen": "text 76",
+        "masquerade": "text 43",
+        "max-connection-receive-window": 74,
+        "max-idle-time": 36,
+        "max-stream-receive-window": 72,
+        "mux-option": {
+          "brutal": {
+            "down": "text 52",
+            "enabled": true,
+            "up": "text 51"
+          },
+          "padding": true
+        },
+        "name": "text 75",
+        "obfs": "text 27",
+        "obfs-max-packet-size": 30,
+        "obfs-min-packet-size": 29,
+        "obfs-password": "text 28",
+        "port": "text 77",
+        "private-key": "text 32",
+        "proxy": "text 79",
+        "realm-opts": {
+          "alpn": [
+            "text 68",
+            "text 69"
+          ],
+          "certificate": "text 65",
+          "enable": true,
+          "fingerprint": "text 64",
+          "name-cert-verify": "text 63",
+          "private-key": "text 66",
+          "proxy": "text 70",
+          "realm-id": "text 57",
+          "server-url": "text 55",
+          "skip-cert-verify": true,
+          "sni": "text 61",
+          "stun-servers": [
+            "text 59",
+            "text 60"
+          ],
+          "token": "text 56"
+        },
+        "routing-mark": 80,
+        "rule": "text 78",
+        "udp-mtu": 46,
+        "up": "text 40",
+        "users": {
+          "k0": "text 25",
+          "k1": "text 26"
+        }
+      }
+    },
+    "hysteria2/empty": {
+      "fields": {
+        "alpn": [],
+        "users": {}
+      }
+    },
+    "hysteria2/needed": {
+      "fields": {
+        "certificate": "text 48",
+        "name": "text 50",
+        "private-key": "text 49"
+      }
+    },
+    "hysteria2/none": {
+      "error": "'' has unset fields: certificate, name, private-key"
+    },
+    "hysteria2/nulls": {},
+    "hysteria2/other-kinds": {
+      "fields": {
+        "alpn": [
+          "5",
+          "6"
+        ],
+        "certificate": "8.85E+01",
+        "client-auth-cert": "1.5E+00",
+        "client-auth-type": "-90",
+        "cwnd": 11,
+        "down": "8.5E+00",
+        "ech-key": "2.5E+00",
+        "initial-connection-receive-window": 40,
+        "initial-stream-receive-window": 38,
+        "listen": "-43",
+        "masquerade": "10",
+        "max-connection-receive-window": 41,
+        "max-idle-time": 3,
+        "max-stream-receive-window": 39,
+        "mux-option": {
+          "brutal": {
+            "down": "1.95E+01",
+            "enabled": true,
+            "up": "-18"
+          }
+        },
+        "obfs": "-84",
+        "obfs-max-packet-size": 87,
+        "obfs-min-packet-size": 86,
+        "private-key": "8.95E+01",
+        "proxy": "-46",
+        "realm-opts": {
+          "alpn": [
+            "3.55E+01",
+            "36"
+          ],
+          "certificate": "-32",
+          "name-cert-verify": "3.05E+01",
+          "private-key": "3.35E+01",
+          "proxy": "-37",
+          "realm-id": "2.45E+01",
+          "skip-cert-verify": true,
+          "sni": "-28",
+          "stun-servers": [
+            "2.65E+01",
+            ""
+          ],
+          "token": "23"
+        },
+        "routing-mark": 47,
+        "rule": "-45",
+        "udp-mtu": 13,
+        "up": "-7",
+        "users": {
+          "k0": "82",
+          "k1": "8.35E+01"
+        }
+      }
+    },
+    "hysteria2/other-names": {
+      "fields": {
+        "alpn": [
+          "text 65",
+          "text 66"
+        ],
+        "bbr-profile": "text 72",
+        "certificate": "text 58",
+        "client-auth-cert": "text 61",
+        "client-auth-type": "text 60",
+        "cwnd": 71,
+        "down": "text 68",
+        "ech-key": "text 62",
+        "ignore-client-bandwidth": true,
+        "initial-connection-receive-window": 10,
+        "initial-stream-receive-window": 8,
+        "listen": "text 13",
+        "masquerade": "text 70",
+        "max-connection-receive-window": 11,
+        "max-idle-time": 63,
+        "max-stream-receive-window": 9,
+        "mux-option": {
+          "brutal": {
+            "down": "text 79",
+            "enabled": true,
+            "up": "text 78"
+          },
+          "padding": true
+        },
+        "name": "text 12",
+        "obfs": "text 54",
+        "obfs-max-packet-size": 57,
+        "obfs-min-packet-size": 56,
+        "obfs-password": "text 55",
+        "port": "text 14",
+        "private-key": "text 59",
+        "proxy": "text 16",
+        "realm-opts": {
+          "alpn": [
+            "text 5",
+            "text 6"
+          ],
+          "certificate": "text 2",
+          "enable": true,
+          "fingerprint": "text 1",
+          "name-cert-verify": "text 90",
+          "private-key": "text 3",
+          "proxy": "text 7",
+          "realm-id": "text 84",
+          "server-url": "text 82",
+          "skip-cert-verify": true,
+          "sni": "text 88",
+          "stun-servers": [
+            "text 86",
+            "text 87"
+          ],
+          "token": "text 83"
+        },
+        "routing-mark": 17,
+        "rule": "text 15",
+        "udp-mtu": 73,
+        "up": "text 67",
+        "users": {
+          "k0": "text 52",
+          "k1": "text 53"
+        }
+      }
+    },
+    "hysteria2/wrong": {
+      "error": "'users' expected a map, got 'string','obfs' expected type 'string', got unconvertible type 'bool','obfs-min-packet-size' expected type 'int', got unconvertible type '[]interface {}','obfs-max-packet-size' expected type 'int', got unconvertible type '[]interface {}','certificate' expected type 'string', got unconvertible type 'map[string]interface {}','client-auth-type' expected type 'string', got unconvertible type '[]interface {}','client-auth-cert' expected type 'string', got unconvertible type 'bool','ech-key' expected type 'string', got unconvertible type 'map[string]interface {}','alpn' is not a slice,'masquerade' expected type 'string', got unconvertible type '[]interface {}','cwnd' expected type 'int', got unconvertible type 'bool','bbr-profile' expected type 'string', got unconvertible type 'bool','realm-opts' expected a map, got 'string','initial-stream-receive-window' expected type 'uint64', got unconvertible type 'map[string]interface {}',cannot parse 'max-stream-receive-window' as int: strconv.ParseUint: parsing \"zz\": invalid syntax,'initial-connection-receive-window' expected type 'uint64', got unconvertible type 'bool','port' expected type 'string', got unconvertible type 'map[string]interface {}','rule' expected type 'string', got unconvertible type '[]interface {}',cannot parse 'routing-mark' as int: strconv.ParseInt: parsing \"zz\": invalid syntax"
+    },
+    "hysteria2/wrong-again": {
+      "error": "'users[a]' expected type 'string', got unconvertible type '[]interface {}','obfs' expected type 'string', got unconvertible type 'bool',cannot parse 'obfs-max-packet-size' as int: strconv.ParseInt: parsing \"zz\": invalid syntax,'certificate' expected type 'string', got unconvertible type 'map[string]interface {}','client-auth-cert' expected type 'string', got unconvertible type 'map[string]interface {}','ech-key' expected type 'string', got unconvertible type 'bool','max-idle-time' expected type 'int', got unconvertible type 'bool','alpn' is not a slice,'down' expected type 'string', got unconvertible type 'bool','ignore-client-bandwidth' expected type 'bool', got unconvertible type '[]interface {}','masquerade' expected type 'string', got unconvertible type 'bool','cwnd' expected type 'int', got unconvertible type 'map[string]interface {}','bbr-profile' expected type 'string', got unconvertible type 'bool','udp-mtu' expected type 'int', got unconvertible type '[]interface {}','mux-option' expected a map, got 'string','initial-stream-receive-window' expected type 'uint64', got unconvertible type '[]interface {}',cannot parse 'max-stream-receive-window' as int: strconv.ParseUint: parsing \"-1\": invalid syntax,'initial-connection-receive-window' expected type 'uint64', got unconvertible type 'bool','max-connection-receive-window' expected type 'uint64', got unconvertible type 'bool','name' expected type 'string', got unconvertible type '[]interface {}','rule' expected type 'string', got unconvertible type '[]interface {}'"
+    },
+    "mieru/all": {
+      "fields": {
+        "listen": "text 56",
+        "name": "text 55",
+        "port": "text 57",
+        "proxy": "text 59",
+        "routing-mark": 60,
+        "rule": "text 58",
+        "tcp-idle-timeout": 54,
+        "traffic-pattern": "text 52",
+        "transport": "text 48",
+        "user-hint-is-mandatory": true,
+        "users": {
+          "k0": "text 50",
+          "k1": "text 51"
+        }
+      }
+    },
+    "mieru/empty": {
+      "fields": {
+        "users": {}
+      }
+    },
+    "mieru/needed": {
+      "fields": {
+        "name": "text 78",
+        "transport": "text 74",
+        "users": {
+          "k0": "text 76",
+          "k1": "text 77"
+        }
+      }
+    },
+    "mieru/none": {
+      "error": "'' has unset fields: name, transport, users"
+    },
+    "mieru/nulls": {},
+    "mieru/other-kinds": {
+      "fields": {
+        "listen": "6.95E+01",
+        "name": "68",
+        "proxy": "-72",
+        "routing-mark": 73,
+        "rule": "-71",
+        "tcp-idle-timeout": 67,
+        "traffic-pattern": "6.55E+01",
+        "user-hint-is-mandatory": true,
+        "users": {
+          "k0": "",
+          "k1": "-64"
+        }
+      }
+    },
+    "mieru/other-names": {
+      "fields": {
+        "listen": "text 87",
+        "name": "text 86",
+        "port": "text 88",
+        "proxy": "text 90",
+        "routing-mark": 1,
+        "rule": "text 89",
+        "tcp-idle-timeout": 85,
+        "traffic-pattern": "text 83",
+        "transport": "text 79",
+        "user-hint-is-mandatory": true,
+        "users": {
+          "k0": "text 81",
+          "k1": "text 82"
+        }
+      }
+    },
+    "mieru/wrong": {
+      "error": "filed users[a] invalid,'traffic-pattern' expected type 'string', got unconvertible type '[]interface {}','user-hint-is-mandatory' expected type 'bool', got unconvertible type 'string','tcp-idle-timeout' expected type 'int', got unconvertible type 'bool','port' expected type 'string', got unconvertible type 'map[string]interface {}',cannot parse 'routing-mark' as int: strconv.ParseInt: parsing \"99999999999999999999\": value out of range"
+    },
+    "mieru/wrong-again": {
+      "error": "'transport' expected type 'string', got unconvertible type 'bool','users' expected a map, got 'slice','user-hint-is-mandatory' expected type 'bool', got unconvertible type 'string','tcp-idle-timeout' expected type 'int', got unconvertible type 'map[string]interface {}','name' expected type 'string', got unconvertible type '[]interface {}','port' expected type 'string', got unconvertible type 'map[string]interface {}','rule' expected type 'string', got unconvertible type '[]interface {}','routing-mark' expected type 'int', got unconvertible type 'map[string]interface {}'"
+    },
+    "mixed/all": {
+      "fields": {
+        "certificate": "text 44",
+        "client-auth-cert": "text 47",
+        "client-auth-type": "text 46",
+        "ech-key": "text 48",
+        "listen": "text 69",
+        "name": "text 68",
+        "port": "text 70",
+        "private-key": "text 45",
+        "proxy": "text 72",
+        "reality-config": {
+          "dest": "text 50",
+          "limit-fallback-download": {
+            "after-bytes": 65,
+            "burst-bytes-per-sec": 67,
+            "bytes-per-sec": 66
+          },
+          "limit-fallback-upload": {
+            "after-bytes": 61,
+            "burst-bytes-per-sec": 63,
+            "bytes-per-sec": 62
+          },
+          "max-time-difference": 58,
+          "private-key": "text 51",
+          "proxy": "text 59",
+          "server-names": [
+            "text 56",
+            "text 57"
+          ],
+          "short-id": [
+            "text 53",
+            "text 54"
+          ]
+        },
+        "routing-mark": 73,
+        "rule": "text 71",
+        "udp": true,
+        "users": [
+          {
+            "password": "text 39",
+            "username": "text 38"
+          },
+          {
+            "password": "text 42",
+            "username": "text 41"
+          }
+        ]
+      }
+    },
+    "mixed/empty": {},
+    "mixed/needed": {
+      "fields": {
+        "name": "text 22",
+        "udp": true
+      }
+    },
+    "mixed/none": {
+      "error": "'' has unset fields: name"
+    },
+    "mixed/nulls": {
+      "fields": {
+        "udp": true
+      }
+    },
+    "mixed/other-kinds": {
+      "fields": {
+        "client-auth-cert": "-85",
+        "ech-key": "86",
+        "listen": "-17",
+        "name": "-16",
+        "proxy": "-20",
+        "reality-config": {
+          "dest": "8.85E+01",
+          "limit-fallback-download": {
+            "after-bytes": 13,
+            "burst-bytes-per-sec": 15,
+            "bytes-per-sec": 14
+          },
+          "limit-fallback-upload": {
+            "after-bytes": 9,
+            "burst-bytes-per-sec": 11,
+            "bytes-per-sec": 10
+          },
+          "max-time-difference": 6,
+          "private-key": "89",
+          "proxy": "-7",
+          "server-names": [
+            "-4",
+            "-5"
+          ],
+          "short-id": [
+            "1.5E+00",
+            ""
+          ]
+        },
+        "routing-mark": 21,
+        "rule": "1.95E+01",
+        "users": [
+          {
+            "password": "7.75E+01"
+          },
+          {
+            "password": "-80",
+            "username": "79"
+          }
+        ]
+      }
+    },
+    "mixed/other-names": {
+      "fields": {
+        "certificate": "text 31",
+        "client-auth-cert": "text 34",
+        "client-auth-type": "text 33",
+        "ech-key": "text 35",
+        "listen": "text 56",
+        "name": "text 55",
+        "port": "text 57",
+        "private-key": "text 32",
+        "proxy": "text 59",
+        "reality-config": {
+          "dest": "text 37",
+          "limit-fallback-download": {
+            "after-bytes": 52,
+            "burst-bytes-per-sec": 54,
+            "bytes-per-sec": 53
+          },
+          "limit-fallback-upload": {
+            "after-bytes": 48,
+            "burst-bytes-per-sec": 50,
+            "bytes-per-sec": 49
+          },
+          "max-time-difference": 45,
+          "private-key": "text 38",
+          "proxy": "text 46",
+          "server-names": [
+            "text 43",
+            "text 44"
+          ],
+          "short-id": [
+            "text 40",
+            "text 41"
+          ]
+        },
+        "routing-mark": 60,
+        "rule": "text 58",
+        "udp": true,
+        "users": [
+          {
+            "password": "text 26",
+            "username": "text 25"
+          },
+          {
+            "password": "text 29",
+            "username": "text 28"
+          }
+        ]
+      }
+    },
+    "mixed/wrong": {
+      "error": "'users' is not a slice,'udp' expected type 'bool', got unconvertible type 'map[string]interface {}','private-key' expected type 'string', got unconvertible type '[]interface {}','client-auth-cert' expected type 'string', got unconvertible type 'bool','reality-config' expected a map, got 'slice','listen' expected type 'string', got unconvertible type 'bool','port' expected type 'string', got unconvertible type '[]interface {}','rule' expected type 'string', got unconvertible type 'bool','routing-mark' expected type 'int', got unconvertible type '[]interface {}'"
+    },
+    "mixed/wrong-again": {
+      "error": "'users' is not a slice,'udp' expected type 'bool', got unconvertible type 'string','ech-key' expected type 'string', got unconvertible type '[]interface {}','reality-config' expected a map, got 'string','listen' expected type 'string', got unconvertible type '[]interface {}'"
+    },
+    "naive/all": {
+      "fields": {
+        "bbr-profile": "text 39",
+        "certificate": "text 29",
+        "client-auth-cert": "text 32",
+        "client-auth-type": "text 31",
+        "congestion-controller": "text 37",
+        "cwnd": 38,
+        "ech-key": "text 33",
+        "listen": "text 41",
+        "name": "text 40",
+        "network": [
+          "text 35",
+          "text 36"
+        ],
+        "port": "text 42",
+        "private-key": "text 30",
+        "proxy": "text 44",
+        "routing-mark": 45,
+        "rule": "text 43",
+        "users": [
+          {
+            "password": "text 25",
+            "username": "text 24"
+          },
+          {
+            "password": "text 28",
+            "username": "text 27"
+          }
+        ]
+      }
+    },
+    "naive/empty": {
+      "fields": {
+        "network": []
+      }
+    },
+    "naive/needed": {
+      "fields": {
+        "name": "text 77",
+        "users": [
+          {
+            "password": "text 73",
+            "username": "text 72"
+          },
+          {
+            "password": "text 76",
+            "username": "text 75"
+          }
+        ]
+      }
+    },
+    "naive/none": {
+      "error": "'' has unset fields: name, users"
+    },
+    "naive/nulls": {},
+    "naive/other-kinds": {
+      "fields": {
+        "bbr-profile": "6.35E+01",
+        "certificate": "-53",
+        "client-auth-cert": "5.65E+01",
+        "congestion-controller": "61",
+        "cwnd": 62,
+        "ech-key": "57",
+        "name": "-64",
+        "network": [
+          "59",
+          "-60"
+        ],
+        "port": "-66",
+        "private-key": "5.45E+01",
+        "proxy": "-68",
+        "routing-mark": 69,
+        "rule": "-67",
+        "users": [
+          {
+            "password": "-49",
+            "username": "-48"
+          },
+          {
+            "username": "51"
+          }
+        ]
+      }
+    },
+    "naive/other-names": {
+      "fields": {
+        "bbr-profile": "text 5",
+        "certificate": "text 85",
+        "client-auth-cert": "text 88",
+        "client-auth-type": "text 87",
+        "congestion-controller": "text 3",
+        "cwnd": 4,
+        "ech-key": "text 89",
+        "listen": "text 7",
+        "name": "text 6",
+        "network": [
+          "text 1",
+          "text 2"
+        ],
+        "port": "text 8",
+        "private-key": "text 86",
+        "proxy": "text 10",
+        "routing-mark": 11,
+        "rule": "text 9",
+        "users": [
+          {
+            "password": "text 81",
+            "username": "text 80"
+          },
+          {
+            "password": "text 84",
+            "username": "text 83"
+          }
+        ]
+      }
+    },
+    "naive/wrong": {
+      "error": "'users[0]' has unset fields: password, username,'client-auth-cert' expected type 'string', got unconvertible type '[]interface {}','ech-key' expected type 'string', got unconvertible type 'bool','network' is not a slice,cannot parse 'cwnd' as int: strconv.ParseInt: parsing \"99999999999999999999\": value out of range,'port' expected type 'string', got unconvertible type '[]interface {}','proxy' expected type 'string', got unconvertible type 'map[string]interface {}',cannot parse 'routing-mark' as int: strconv.ParseInt: parsing \"99999999999999999999\": value out of range"
+    },
+    "naive/wrong-again": {
+      "error": "'users' is not a slice,'private-key' expected type 'string', got unconvertible type 'bool','ech-key' expected type 'string', got unconvertible type 'bool','network' is not a slice,'congestion-controller' expected type 'string', got unconvertible type '[]interface {}','cwnd' expected type 'int', got unconvertible type 'bool','name' expected type 'string', got unconvertible type 'map[string]interface {}','proxy' expected type 'string', got unconvertible type 'map[string]interface {}','routing-mark' expected type 'int', got unconvertible type 'map[string]interface {}'"
+    },
+    "redir/all": {
+      "fields": {
+        "listen": "text 18",
+        "name": "text 17",
+        "port": "text 19",
+        "proxy": "text 21",
+        "routing-mark": 22,
+        "rule": "text 20"
+      }
+    },
+    "redir/empty": {},
+    "redir/needed": {
+      "fields": {
+        "name": "text 29"
+      }
+    },
+    "redir/none": {
+      "error": "'' has unset fields: name"
+    },
+    "redir/nulls": {},
+    "redir/other-kinds": {
+      "fields": {
+        "listen": "-24",
+        "name": "-23",
+        "port": "2.55E+01",
+        "proxy": "-27",
+        "routing-mark": 28,
+        "rule": "2.65E+01"
+      }
+    },
+    "redir/other-names": {
+      "fields": {
+        "listen": "text 31",
+        "name": "text 30",
+        "port": "text 32",
+        "proxy": "text 34",
+        "routing-mark": 35,
+        "rule": "text 33"
+      }
+    },
+    "redir/wrong": {
+      "error": "'listen' expected type 'string', got unconvertible type '[]interface {}','rule' expected type 'string', got unconvertible type 'bool'"
+    },
+    "redir/wrong-again": {
+      "error": "'name' expected type 'string', got unconvertible type 'bool','proxy' expected type 'string', got unconvertible type 'bool'"
+    },
+    "shadowquic/all": {
+      "fields": {
+        "alpn": [
+          "text 9",
+          "text 10"
+        ],
+        "bbr-profile": "text 25",
+        "congestion-controller": "text 15",
+        "cwnd": 24,
+        "disable-mtu-discovery": true,
+        "down": "text 17",
+        "ignore-client-bandwidth": true,
+        "jls-upstream": {
+          "addr": "text 4",
+          "proxy": "text 6",
+          "rate-limit": 7,
+          "sni": "text 5"
+        },
+        "listen": "text 33",
+        "max-datagram-frame-size": 20,
+        "max-idle-time": 19,
+        "mux-option": {
+          "brutal": {
+            "down": "text 31",
+            "enabled": true,
+            "up": "text 30"
+          },
+          "padding": true
+        },
+        "name": "text 32",
+        "port": "text 34",
+        "proxy": "text 36",
+        "quic-versions": [
+          "text 12",
+          "text 13"
+        ],
+        "recv-window": 22,
+        "recv-window-conn": 21,
+        "routing-mark": 37,
+        "rule": "text 35",
+        "up": "text 16",
+        "users": [
+          {
+            "password": "text 89",
+            "username": "text 88"
+          },
+          {
+            "password": "text 2",
+            "username": "text 1"
+          }
+        ],
+        "zero-rtt": true
+      }
+    },
+    "shadowquic/empty": {
+      "fields": {
+        "alpn": [],
+        "quic-versions": [],
+        "users": []
+      }
+    },
+    "shadowquic/needed": {
+      "fields": {
+        "alpn": [
+          "h3"
+        ],
+        "congestion-controller": "bbr",
+        "jls-upstream": {
+          "addr": "text 81",
+          "proxy": "text 83",
+          "rate-limit": 84,
+          "sni": "text 82"
+        },
+        "max-datagram-frame-size": 1400,
+        "max-idle-time": 30000,
+        "name": "text 85",
+        "zero-rtt": true
+      }
+    },
+    "shadowquic/none": {
+      "error": "'' has unset fields: jls-upstream, name"
+    },
+    "shadowquic/nulls": {
+      "fields": {
+        "alpn": [
+          "h3"
+        ],
+        "congestion-controller": "bbr",
+        "max-datagram-frame-size": 1400,
+        "max-idle-time": 30000,
+        "zero-rtt": true
+      }
+    },
+    "shadowquic/other-kinds": {
+      "fields": {
+        "alpn": [
+          "5.15E+01",
+          "5.25E+01"
+        ],
+        "bbr-profile": "67",
+        "cwnd": 66,
+        "down": "59",
+        "jls-upstream": {
+          "addr": "-46",
+          "proxy": "48",
+          "rate-limit": 49,
+          "sni": "47"
+        },
+        "listen": "7.55E+01",
+        "max-datagram-frame-size": 62,
+        "max-idle-time": 61,
+        "mux-option": {
+          "brutal": {
+            "down": "7.35E+01",
+            "up": "72"
+          },
+          "padding": true
+        },
+        "name": "-74",
+        "port": "7.65E+01",
+        "proxy": "-78",
+        "quic-versions": [
+          "-54",
+          "55"
+        ],
+        "recv-window": 64,
+        "recv-window-conn": 63,
+        "routing-mark": 79,
+        "rule": "-77",
+        "up": "58",
+        "users": [
+          {
+            "password": "4.15E+01",
+            "username": "4.05E+01"
+          },
+          {
+            "password": "44",
+            "username": "4.35E+01"
+          }
+        ],
+        "zero-rtt": true
+      }
+    },
+    "shadowquic/other-names": {
+      "fields": {
+        "alpn": [
+          "text 9",
+          "text 10"
+        ],
+        "bbr-profile": "text 25",
+        "congestion-controller": "text 15",
+        "cwnd": 24,
+        "disable-mtu-discovery": true,
+        "down": "text 17",
+        "ignore-client-bandwidth": true,
+        "jls-upstream": {
+          "addr": "text 4",
+          "proxy": "text 6",
+          "rate-limit": 7,
+          "sni": "text 5"
+        },
+        "listen": "text 33",
+        "max-datagram-frame-size": 20,
+        "max-idle-time": 19,
+        "mux-option": {
+          "brutal": {
+            "down": "text 31",
+            "enabled": true,
+            "up": "text 30"
+          },
+          "padding": true
+        },
+        "name": "text 32",
+        "port": "text 34",
+        "proxy": "text 36",
+        "quic-versions": [
+          "text 12",
+          "text 13"
+        ],
+        "recv-window": 22,
+        "recv-window-conn": 21,
+        "routing-mark": 37,
+        "rule": "text 35",
+        "up": "text 16",
+        "users": [
+          {
+            "password": "text 89",
+            "username": "text 88"
+          },
+          {
+            "password": "text 2",
+            "username": "text 1"
+          }
+        ],
+        "zero-rtt": true
+      }
+    },
+    "shadowquic/wrong": {
+      "error": "'users' is not a slice,'jls-upstream' expected a map, got 'slice','alpn' is not a slice,'quic-versions' is not a slice,'zero-rtt' expected type 'bool', got unconvertible type 'string','congestion-controller' expected type 'string', got unconvertible type 'map[string]interface {}','up' expected type 'string', got unconvertible type 'bool','ignore-client-bandwidth' expected type 'bool', got unconvertible type 'string','max-datagram-frame-size' expected type 'int', got unconvertible type '[]interface {}','recv-window-conn' expected type 'int', got unconvertible type 'bool','recv-window' expected type 'int', got unconvertible type 'bool','mux-option' expected a map, got 'int','port' expected type 'string', got unconvertible type '[]interface {}','rule' expected type 'string', got unconvertible type '[]interface {}','proxy' expected type 'string', got unconvertible type 'map[string]interface {}'"
+    },
+    "shadowquic/wrong-again": {
+      "error": "'users' is not a slice,'jls-upstream' expected a map, got 'slice','alpn' is not a slice,'quic-versions' is not a slice,'zero-rtt' expected type 'bool', got unconvertible type '[]interface {}','ignore-client-bandwidth' expected type 'bool', got unconvertible type 'map[string]interface {}','max-idle-time' expected type 'int', got unconvertible type 'map[string]interface {}','recv-window' expected type 'int', got unconvertible type 'map[string]interface {}','disable-mtu-discovery' expected type 'bool', got unconvertible type 'string','cwnd' expected type 'int', got unconvertible type 'map[string]interface {}','listen' expected type 'string', got unconvertible type 'bool','proxy' expected type 'string', got unconvertible type '[]interface {}','routing-mark' expected type 'int', got unconvertible type 'map[string]interface {}'"
+    },
+    "shadowsocks/all": {
+      "fields": {
+        "cipher": "text 74",
+        "jls-config": {
+          "alpn": [
+            "text 35",
+            "text 36"
+          ],
+          "dest": "text 33",
+          "enable": true,
+          "proxy": "text 37",
+          "rate-limit": 38,
+          "sni": "text 32",
+          "users": [
+            {
+              "password": "text 28",
+              "username": "text 27"
+            },
+            {
+              "password": "text 31",
+              "username": "text 30"
+            }
+          ]
+        },
+        "kcp-tun": {
+          "acknodelay": true,
+          "autoexpire": 45,
+          "conn": 44,
+          "crypt": "text 42",
+          "datashard": 51,
+          "dscp": 53,
+          "enable": true,
+          "framesize": 63,
+          "interval": 57,
+          "keepalive": 65,
+          "key": "text 41",
+          "mode": "text 43",
+          "mtu": 47,
+          "nc": 59,
+          "nocomp": true,
+          "nodelay": 56,
+          "parityshard": 52,
+          "ratelimit": 48,
+          "rcvwnd": 50,
+          "resend": 58,
+          "scavengettl": 46,
+          "smuxbuf": 62,
+          "smuxver": 61,
+          "sndwnd": 49,
+          "sockbuf": 60,
+          "streambuf": 64
+        },
+        "listen": "text 70",
+        "mux-option": {
+          "brutal": {
+            "down": "text 81",
+            "enabled": true,
+            "up": "text 80"
+          },
+          "padding": true
+        },
+        "name": "text 69",
+        "password": "text 70",
+        "port": "text 71",
+        "proxy": "text 73",
+        "res-tls": {
+          "dest": "text 17",
+          "enable": true,
+          "min-record-len": 20,
+          "password": "text 18",
+          "proxy": "text 22",
+          "rate-limit": 21,
+          "restls-script": "text 19"
+        },
+        "routing-mark": 74,
+        "rule": "text 72",
+        "shadow-tls": {
+          "enable": true,
+          "handshake": {
+            "dest": "text 4",
+            "proxy": "text 5"
+          },
+          "handshake-for-server-name": {
+            "k0": {
+              "dest": "text 8",
+              "proxy": "text 9"
+            },
+            "k1": {
+              "dest": "text 11",
+              "proxy": "text 12"
+            }
+          },
+          "password": "text 85",
+          "strict-mode": true,
+          "users": [
+            {
+              "name": "text 88",
+              "password": "text 89"
+            },
+            {
+              "name": "text 1",
+              "password": "text 2"
+            }
+          ],
+          "version": 84,
+          "wildcard-sni": "text 14"
+        },
+        "simple-obfs": {
+          "enable": true,
+          "mode": "text 68"
+        },
+        "udp": true,
+        "users": {
+          "k0": "text 72",
+          "k1": "text 73"
+        }
+      }
+    },
+    "shadowsocks/empty": {
+      "fields": {
+        "users": {}
+      }
+    },
+    "shadowsocks/needed": {
+      "fields": {
+        "cipher": "text 80",
+        "name": "text 81",
+        "udp": true
+      }
+    },
+    "shadowsocks/none": {
+      "error": "'' has unset fields: cipher, name"
+    },
+    "shadowsocks/nulls": {
+      "fields": {
+        "udp": true
+      }
+    },
+    "shadowsocks/other-kinds": {
+      "fields": {
+        "cipher": "79",
+        "jls-config": {
+          "alpn": [
+            "-40",
+            "4.15E+01"
+          ],
+          "dest": "38",
+          "rate-limit": 43,
+          "sni": "-37",
+          "users": [
+            {
+              "password": "3.35E+01"
+            },
+            {
+              "password": "-36",
+              "username": "3.55E+01"
+            }
+          ]
+        },
+        "kcp-tun": {
+          "autoexpire": 50,
+          "conn": 49,
+          "crypt": "4.75E+01",
+          "datashard": 56,
+          "dscp": 58,
+          "framesize": 68,
+          "interval": 62,
+          "keepalive": 70,
+          "key": "-46",
+          "mode": "4.85E+01",
+          "mtu": 52,
+          "nc": 64,
+          "nocomp": true,
+          "nodelay": 61,
+          "parityshard": 57,
+          "ratelimit": 53,
+          "rcvwnd": 55,
+          "resend": 63,
+          "scavengettl": 51,
+          "smuxbuf": 67,
+          "smuxver": 66,
+          "sndwnd": 54,
+          "sockbuf": 65,
+          "streambuf": 69
+        },
+        "mux-option": {
+          "brutal": {
+            "down": "-86"
+          }
+        },
+        "password": "-75",
+        "port": "-76",
+        "proxy": "78",
+        "res-tls": {
+          "min-record-len": 25,
+          "proxy": "-27",
+          "rate-limit": 26,
+          "restls-script": "24"
+        },
+        "routing-mark": 79,
+        "rule": "-77",
+        "shadow-tls": {
+          "handshake": {
+            "dest": "-9",
+            "proxy": "1.05E+01"
+          },
+          "handshake-for-server-name": {
+            "k0": {
+              "dest": "1.35E+01",
+              "proxy": "14"
+            },
+            "k1": {
+              "dest": "1.65E+01"
+            }
+          },
+          "password": "-90",
+          "users": [
+            {
+              "name": "3.5E+00",
+              "password": "4.5E+00"
+            },
+            {
+              "name": "-6",
+              "password": "7"
+            }
+          ],
+          "version": 89,
+          "wildcard-sni": "1.95E+01"
+        },
+        "users": {
+          "k0": "7.75E+01",
+          "k1": ""
+        }
+      }
+    },
+    "shadowsocks/other-names": {
+      "fields": {
+        "cipher": "text 86",
+        "jls-config": {
+          "alpn": [
+            "text 47",
+            "text 48"
+          ],
+          "dest": "text 45",
+          "enable": true,
+          "proxy": "text 49",
+          "rate-limit": 50,
+          "sni": "text 44",
+          "users": [
+            {
+              "password": "text 40",
+              "username": "text 39"
+            },
+            {
+              "password": "text 43",
+              "username": "text 42"
+            }
+          ]
+        },
+        "kcp-tun": {
+          "acknodelay": true,
+          "autoexpire": 57,
+          "conn": 56,
+          "crypt": "text 54",
+          "datashard": 63,
+          "dscp": 65,
+          "enable": true,
+          "framesize": 75,
+          "interval": 69,
+          "keepalive": 77,
+          "key": "text 53",
+          "mode": "text 55",
+          "mtu": 59,
+          "nc": 71,
+          "nocomp": true,
+          "nodelay": 68,
+          "parityshard": 64,
+          "ratelimit": 60,
+          "rcvwnd": 62,
+          "resend": 70,
+          "scavengettl": 58,
+          "smuxbuf": 74,
+          "smuxver": 73,
+          "sndwnd": 61,
+          "sockbuf": 72,
+          "streambuf": 76
+        },
+        "listen": "text 82",
+        "mux-option": {
+          "brutal": {
+            "down": "text 3",
+            "enabled": true,
+            "up": "text 2"
+          },
+          "padding": true
+        },
+        "name": "text 81",
+        "password": "text 82",
+        "port": "text 83",
+        "proxy": "text 85",
+        "res-tls": {
+          "dest": "text 29",
+          "enable": true,
+          "min-record-len": 32,
+          "password": "text 30",
+          "proxy": "text 34",
+          "rate-limit": 33,
+          "restls-script": "text 31"
+        },
+        "routing-mark": 86,
+        "rule": "text 84",
+        "shadow-tls": {
+          "enable": true,
+          "handshake": {
+            "dest": "text 16",
+            "proxy": "text 17"
+          },
+          "handshake-for-server-name": {
+            "k0": {
+              "dest": "text 20",
+              "proxy": "text 21"
+            },
+            "k1": {
+              "dest": "text 23",
+              "proxy": "text 24"
+            }
+          },
+          "password": "text 7",
+          "strict-mode": true,
+          "users": [
+            {
+              "name": "text 10",
+              "password": "text 11"
+            },
+            {
+              "name": "text 13",
+              "password": "text 14"
+            }
+          ],
+          "version": 6,
+          "wildcard-sni": "text 26"
+        },
+        "simple-obfs": {
+          "enable": true,
+          "mode": "text 80"
+        },
+        "udp": true,
+        "users": {
+          "k0": "text 84",
+          "k1": "text 85"
+        }
+      }
+    },
+    "shadowsocks/wrong": {
+      "error": "'users' expected a map, got 'string','cipher' expected type 'string', got unconvertible type '[]interface {}','udp' expected type 'bool', got unconvertible type 'string','mux-option' expected a map, got 'string','shadow-tls' has unset fields: enable,'res-tls' has unset fields: dest, enable, password,'jls-config' expected a map, got 'int','kcp-tun' expected a map, got 'string','port' expected type 'string', got unconvertible type 'bool','proxy' expected type 'string', got unconvertible type 'bool',cannot parse 'routing-mark' as int: strconv.ParseInt: parsing \"zz\": invalid syntax"
+    },
+    "shadowsocks/wrong-again": {
+      "error": "'users' expected a map, got 'slice','cipher' expected type 'string', got unconvertible type 'map[string]interface {}','udp' expected type 'bool', got unconvertible type 'string','mux-option' expected a map, got 'string','shadow-tls' expected a map, got 'int','res-tls' expected a map, got 'string','jls-config' expected a map, got 'string','kcp-tun' has unset fields: enable,'simple-obfs' expected a map, got 'int','proxy' expected type 'string', got unconvertible type '[]interface {}',cannot parse 'routing-mark' as int: strconv.ParseInt: parsing \"zz\": invalid syntax"
+    },
+    "snell/all": {
+      "fields": {
+        "jls-config": {
+          "alpn": [
+            "text 47",
+            "text 48"
+          ],
+          "dest": "text 45",
+          "enable": true,
+          "proxy": "text 49",
+          "rate-limit": 50,
+          "sni": "text 44",
+          "users": [
+            {
+              "password": "text 40",
+              "username": "text 39"
+            },
+            {
+              "password": "text 43",
+              "username": "text 42"
+            }
+          ]
+        },
+        "listen": "text 52",
+        "mode": "text 89",
+        "name": "text 51",
+        "obfs-opts": {
+          "Host": "text 3",
+          "Mode": "text 2"
+        },
+        "port": "text 53",
+        "proxy": "text 55",
+        "psk": "text 87",
+        "res-tls": {
+          "dest": "text 29",
+          "enable": true,
+          "min-record-len": 32,
+          "password": "text 30",
+          "proxy": "text 34",
+          "rate-limit": 33,
+          "restls-script": "text 31"
+        },
+        "routing-mark": 56,
+        "rule": "text 54",
+        "shadow-tls": {
+          "enable": true,
+          "handshake": {
+            "dest": "text 16",
+            "proxy": "text 17"
+          },
+          "handshake-for-server-name": {
+            "k0": {
+              "dest": "text 20",
+              "proxy": "text 21"
+            },
+            "k1": {
+              "dest": "text 23",
+              "proxy": "text 24"
+            }
+          },
+          "password": "text 7",
+          "strict-mode": true,
+          "users": [
+            {
+              "name": "text 10",
+              "password": "text 11"
+            },
+            {
+              "name": "text 13",
+              "password": "text 14"
+            }
+          ],
+          "version": 6,
+          "wildcard-sni": "text 26"
+        },
+        "udp": true,
+        "version": 88
+      }
+    },
+    "snell/empty": {},
+    "snell/needed": {
+      "fields": {
+        "name": "text 28",
+        "psk": "text 27",
+        "udp": true
+      }
+    },
+    "snell/none": {
+      "error": "'' has unset fields: name, psk"
+    },
+    "snell/nulls": {
+      "fields": {
+        "udp": true
+      }
+    },
+    "snell/obfs-0": {
+      "fields": {
+        "name": "a",
+        "obfs-opts": {
+          "Host": "y",
+          "Mode": "x"
+        },
+        "psk": "b",
+        "udp": true
+      }
+    },
+    "snell/obfs-1": {
+      "error": "'obfs-opts' has unset fields: Host"
+    },
+    "snell/obfs-2": {
+      "error": "'obfs-opts' has unset fields: Host, Mode"
+    },
+    "snell/obfs-3": {
+      "fields": {
+        "name": "a",
+        "obfs-opts": {
+          "Host": "y",
+          "Mode": "x"
+        },
+        "psk": "b",
+        "udp": true
+      }
+    },
+    "snell/obfs-4": {
+      "error": "'obfs-opts' expected a map, got 'string'"
+    },
+    "snell/other-kinds": {
+      "fields": {
+        "jls-config": {
+          "alpn": [
+            "-17",
+            "-18"
+          ],
+          "dest": "15",
+          "rate-limit": 20,
+          "sni": "1.45E+01",
+          "users": [
+            {
+              "password": "-10",
+              "username": "9"
+            },
+            {
+              "password": "1.35E+01"
+            }
+          ]
+        },
+        "listen": "2.25E+01",
+        "mode": "-59",
+        "name": "-21",
+        "obfs-opts": {
+          "Host": "6.35E+01",
+          "Mode": "62"
+        },
+        "port": "23",
+        "proxy": "25",
+        "psk": "-57",
+        "res-tls": {
+          "dest": "-89",
+          "enable": true,
+          "min-record-len": 2,
+          "password": "90",
+          "proxy": "4",
+          "rate-limit": 3,
+          "restls-script": "1.5E+00"
+        },
+        "routing-mark": 26,
+        "rule": "24",
+        "shadow-tls": {
+          "handshake": {
+            "dest": "-76",
+            "proxy": "-77"
+          },
+          "handshake-for-server-name": {
+            "k0": {
+              "proxy": "8.15E+01"
+            },
+            "k1": {
+              "proxy": "84"
+            }
+          },
+          "password": "6.75E+01",
+          "strict-mode": true,
+          "users": [
+            {
+              "name": "-70",
+              "password": "71"
+            },
+            {
+              "name": "-73"
+            }
+          ],
+          "version": 66,
+          "wildcard-sni": "8.65E+01"
+        },
+        "version": 58
+      }
+    },
+    "snell/other-names": {
+      "fields": {
+        "jls-config": {
+          "alpn": [
+            "text 79",
+            "text 80"
+          ],
+          "dest": "text 77",
+          "enable": true,
+          "proxy": "text 81",
+          "rate-limit": 82,
+          "sni": "text 76",
+          "users": [
+            {
+              "password": "text 72",
+              "username": "text 71"
+            },
+            {
+              "password": "text 75",
+              "username": "text 74"
+            }
+          ]
+        },
+        "listen": "text 84",
+        "mode": "text 31",
+        "name": "text 83",
+        "obfs-opts": {
+          "Host": "text 35",
+          "Mode": "text 34"
+        },
+        "port": "text 85",
+        "proxy": "text 87",
+        "psk": "text 29",
+        "res-tls": {
+          "dest": "text 61",
+          "enable": true,
+          "min-record-len": 64,
+          "password": "text 62",
+          "proxy": "text 66",
+          "rate-limit": 65,
+          "restls-script": "text 63"
+        },
+        "routing-mark": 88,
+        "rule": "text 86",
+        "shadow-tls": {
+          "enable": true,
+          "handshake": {
+            "dest": "text 48",
+            "proxy": "text 49"
+          },
+          "handshake-for-server-name": {
+            "k0": {
+              "dest": "text 52",
+              "proxy": "text 53"
+            },
+            "k1": {
+              "dest": "text 55",
+              "proxy": "text 56"
+            }
+          },
+          "password": "text 39",
+          "strict-mode": true,
+          "users": [
+            {
+              "name": "text 42",
+              "password": "text 43"
+            },
+            {
+              "name": "text 45",
+              "password": "text 46"
+            }
+          ],
+          "version": 38,
+          "wildcard-sni": "text 58"
+        },
+        "udp": true,
+        "version": 30
+      }
+    },
+    "snell/wrong": {
+      "error": "'psk' expected type 'string', got unconvertible type 'bool',cannot parse 'version' as int: strconv.ParseInt: parsing \"zz\": invalid syntax,'udp' expected type 'bool', got unconvertible type '[]interface {}','obfs-opts' expected a map, got 'int','shadow-tls' expected a map, got 'slice','res-tls' expected a map, got 'slice','jls-config' has unset fields: dest, enable, users,'listen' expected type 'string', got unconvertible type 'bool','routing-mark' expected type 'int', got unconvertible type 'map[string]interface {}'"
+    },
+    "snell/wrong-again": {
+      "error": "'version' expected type 'int', got unconvertible type 'map[string]interface {}','udp' expected type 'bool', got unconvertible type 'map[string]interface {}','obfs-opts' has unset fields: Host, Mode,'shadow-tls' expected a map, got 'string','res-tls' expected a map, got 'int','jls-config' has unset fields: dest, enable, users,'port' expected type 'string', got unconvertible type '[]interface {}','rule' expected type 'string', got unconvertible type '[]interface {}','proxy' expected type 'string', got unconvertible type '[]interface {}','routing-mark' expected type 'int', got unconvertible type 'map[string]interface {}'"
+    },
+    "socks/all": {
+      "fields": {
+        "certificate": "text 46",
+        "client-auth-cert": "text 49",
+        "client-auth-type": "text 48",
+        "ech-key": "text 50",
+        "listen": "text 71",
+        "name": "text 70",
+        "port": "text 72",
+        "private-key": "text 47",
+        "proxy": "text 74",
+        "reality-config": {
+          "dest": "text 52",
+          "limit-fallback-download": {
+            "after-bytes": 67,
+            "burst-bytes-per-sec": 69,
+            "bytes-per-sec": 68
+          },
+          "limit-fallback-upload": {
+            "after-bytes": 63,
+            "burst-bytes-per-sec": 65,
+            "bytes-per-sec": 64
+          },
+          "max-time-difference": 60,
+          "private-key": "text 53",
+          "proxy": "text 61",
+          "server-names": [
+            "text 58",
+            "text 59"
+          ],
+          "short-id": [
+            "text 55",
+            "text 56"
+          ]
+        },
+        "routing-mark": 75,
+        "rule": "text 73",
+        "udp": true,
+        "users": [
+          {
+            "password": "text 41",
+            "username": "text 40"
+          },
+          {
+            "password": "text 44",
+            "username": "text 43"
+          }
+        ]
+      }
+    },
+    "socks/empty": {},
+    "socks/needed": {
+      "fields": {
+        "name": "text 24",
+        "udp": true
+      }
+    },
+    "socks/none": {
+      "error": "'' has unset fields: name"
+    },
+    "socks/nulls": {
+      "fields": {
+        "udp": true
+      }
+    },
+    "socks/other-kinds": {
+      "fields": {
+        "certificate": "8.45E+01",
+        "client-auth-cert": "87",
+        "client-auth-type": "-86",
+        "ech-key": "88",
+        "listen": "1.95E+01",
+        "name": "-18",
+        "private-key": "8.55E+01",
+        "proxy": "22",
+        "reality-config": {
+          "dest": "-90",
+          "limit-fallback-download": {
+            "after-bytes": 15,
+            "burst-bytes-per-sec": 17,
+            "bytes-per-sec": 16
+          },
+          "limit-fallback-upload": {
+            "after-bytes": 11,
+            "burst-bytes-per-sec": 13,
+            "bytes-per-sec": 12
+          },
+          "max-time-difference": 8,
+          "proxy": "9",
+          "server-names": [
+            "6.5E+00",
+            "-7"
+          ],
+          "short-id": [
+            "3",
+            "4.5E+00"
+          ]
+        },
+        "routing-mark": 23,
+        "rule": "2.15E+01",
+        "udp": true,
+        "users": [
+          {
+            "password": "7.95E+01",
+            "username": "-78"
+          },
+          {
+            "password": "8.25E+01"
+          }
+        ]
+      }
+    },
+    "socks/other-names": {
+      "fields": {
+        "certificate": "text 33",
+        "client-auth-cert": "text 36",
+        "client-auth-type": "text 35",
+        "ech-key": "text 37",
+        "listen": "text 58",
+        "name": "text 57",
+        "port": "text 59",
+        "private-key": "text 34",
+        "proxy": "text 61",
+        "reality-config": {
+          "dest": "text 39",
+          "limit-fallback-download": {
+            "after-bytes": 54,
+            "burst-bytes-per-sec": 56,
+            "bytes-per-sec": 55
+          },
+          "limit-fallback-upload": {
+            "after-bytes": 50,
+            "burst-bytes-per-sec": 52,
+            "bytes-per-sec": 51
+          },
+          "max-time-difference": 47,
+          "private-key": "text 40",
+          "proxy": "text 48",
+          "server-names": [
+            "text 45",
+            "text 46"
+          ],
+          "short-id": [
+            "text 42",
+            "text 43"
+          ]
+        },
+        "routing-mark": 62,
+        "rule": "text 60",
+        "udp": true,
+        "users": [
+          {
+            "password": "text 28",
+            "username": "text 27"
+          },
+          {
+            "password": "text 31",
+            "username": "text 30"
+          }
+        ]
+      }
+    },
+    "socks/wrong": {
+      "error": "'users' is not a slice,'client-auth-type' expected type 'string', got unconvertible type 'bool','client-auth-cert' expected type 'string', got unconvertible type 'bool','reality-config' expected a map, got 'int','listen' expected type 'string', got unconvertible type 'bool','port' expected type 'string', got unconvertible type '[]interface {}'"
+    },
+    "socks/wrong-again": {
+      "error": "'users' is not a slice,'udp' expected type 'bool', got unconvertible type 'string','private-key' expected type 'string', got unconvertible type 'map[string]interface {}','reality-config' expected a map, got 'slice','listen' expected type 'string', got unconvertible type 'map[string]interface {}','port' expected type 'string', got unconvertible type 'bool','rule' expected type 'string', got unconvertible type 'map[string]interface {}',cannot parse 'routing-mark' as int: strconv.ParseInt: parsing \"99999999999999999999\": value out of range"
+    },
+    "sudoku/all": {
+      "fields": {
+        "aead-method": "text 3",
+        "custom-table": "text 9",
+        "custom-tables": [
+          "text 11",
+          "text 12"
+        ],
+        "disable-http-mask": true,
+        "enable-pure-downlink": true,
+        "fallback": "text 16",
+        "handshake-timeout": 6,
+        "http-mask-mode": "text 14",
+        "httpmask": {
+          "disable": true,
+          "mode": "text 20",
+          "path-root": "text 21"
+        },
+        "key": "text 2",
+        "listen": "text 38",
+        "mux-option": {
+          "brutal": {
+            "down": "text 36",
+            "enabled": true,
+            "up": "text 35"
+          },
+          "padding": true
+        },
+        "name": "text 37",
+        "padding-rate": 29.25,
+        "path-root": "text 15",
+        "port": "text 39",
+        "proxy": "text 41",
+        "routing-mark": 42,
+        "rule": "text 40",
+        "table-type": "text 4",
+        "udp-mode": "text 30",
+        "users": [
+          {
+            "alias": "text 25",
+            "key": "text 24"
+          },
+          {
+            "alias": "text 28",
+            "key": "text 27"
+          }
+        ]
+      }
+    },
+    "sudoku/empty": {
+      "fields": {
+        "custom-tables": [],
+        "enable-pure-downlink": false,
+        "handshake-timeout": 0,
+        "users": []
+      }
+    },
+    "sudoku/needed": {
+      "fields": {
+        "key": "text 84",
+        "name": "text 85"
+      }
+    },
+    "sudoku/none": {
+      "error": "'' has unset fields: key, name"
+    },
+    "sudoku/nulls": {},
+    "sudoku/other-kinds": {
+      "fields": {
+        "custom-table": "5.05E+01",
+        "custom-tables": [
+          "-52",
+          ""
+        ],
+        "disable-http-mask": true,
+        "enable-pure-downlink": false,
+        "fallback": "-57",
+        "handshake-timeout": 47,
+        "http-mask-mode": "5.55E+01",
+        "httpmask": {
+          "mode": "6.15E+01",
+          "path-root": "-62"
+        },
+        "key": "43",
+        "mux-option": {
+          "brutal": {
+            "down": "77",
+            "up": "7.65E+01"
+          },
+          "padding": true
+        },
+        "padding-rate": 70,
+        "port": "8.05E+01",
+        "routing-mark": 83,
+        "rule": "-81",
+        "table-type": "-45",
+        "users": [
+          {
+            "alias": "6.65E+01"
+          },
+          {
+            "alias": "69",
+            "key": "6.85E+01"
+          }
+        ]
+      }
+    },
+    "sudoku/other-names": {
+      "fields": {
+        "aead-method": "text 87",
+        "custom-table": "text 3",
+        "custom-tables": [
+          "text 5",
+          "text 6"
+        ],
+        "disable-http-mask": true,
+        "enable-pure-downlink": true,
+        "fallback": "text 10",
+        "handshake-timeout": 90,
+        "http-mask-mode": "text 8",
+        "httpmask": {
+          "disable": true,
+          "mode": "text 14",
+          "path-root": "text 15"
+        },
+        "key": "text 86",
+        "listen": "text 32",
+        "mux-option": {
+          "brutal": {
+            "down": "text 30",
+            "enabled": true,
+            "up": "text 29"
+          },
+          "padding": true
+        },
+        "name": "text 31",
+        "padding-rate": 23.25,
+        "path-root": "text 9",
+        "port": "text 33",
+        "proxy": "text 35",
+        "routing-mark": 36,
+        "rule": "text 34",
+        "table-type": "text 88",
+        "udp-mode": "text 24",
+        "users": [
+          {
+            "alias": "text 19",
+            "key": "text 18"
+          },
+          {
+            "alias": "text 22",
+            "key": "text 21"
+          }
+        ]
+      }
+    },
+    "sudoku/wrong": {
+      "error": "'key' expected type 'string', got unconvertible type 'bool','table-type' expected type 'string', got unconvertible type 'map[string]interface {}','handshake-timeout' expected type 'int', got unconvertible type 'bool','enable-pure-downlink' expected type 'bool', got unconvertible type 'string','custom-tables' is not a slice,'users' is not a slice,'mux-option' expected a map, got 'int','name' expected type 'string', got unconvertible type 'bool','port' expected type 'string', got unconvertible type 'map[string]interface {}','rule' expected type 'string', got unconvertible type '[]interface {}'"
+    },
+    "sudoku/wrong-again": {
+      "error": "'aead-method' expected type 'string', got unconvertible type 'map[string]interface {}','custom-tables' is not a slice,'disable-http-mask' expected type 'bool', got unconvertible type 'string','httpmask' expected a map, got 'string','users[0]' has unset fields: key,cannot parse 'padding-rate' as int: strconv.ParseFloat: parsing \"zz\": invalid syntax,'mux-option' expected a map, got 'slice','name' expected type 'string', got unconvertible type 'map[string]interface {}','port' expected type 'string', got unconvertible type 'bool','rule' expected type 'string', got unconvertible type 'bool','proxy' expected type 'string', got unconvertible type 'bool'"
+    },
+    "tproxy/all": {
+      "fields": {
+        "listen": "text 87",
+        "name": "text 86",
+        "port": "text 88",
+        "proxy": "text 90",
+        "routing-mark": 1,
+        "rule": "text 89",
+        "udp": true
+      }
+    },
+    "tproxy/empty": {},
+    "tproxy/needed": {
+      "fields": {
+        "name": "text 9",
+        "udp": true
+      }
+    },
+    "tproxy/none": {
+      "error": "'' has unset fields: name"
+    },
+    "tproxy/nulls": {
+      "fields": {
+        "udp": true
+      }
+    },
+    "tproxy/other-kinds": {
+      "fields": {
+        "listen": "4.5E+00",
+        "name": "-3",
+        "port": "-5",
+        "routing-mark": 8,
+        "rule": "6.5E+00"
+      }
+    },
+    "tproxy/other-names": {
+      "fields": {
+        "listen": "text 12",
+        "name": "text 11",
+        "port": "text 13",
+        "proxy": "text 15",
+        "routing-mark": 16,
+        "rule": "text 14",
+        "udp": true
+      }
+    },
+    "tproxy/wrong": {
+      "error": "'udp' expected type 'bool', got unconvertible type 'string',cannot parse 'routing-mark' as int: strconv.ParseInt: parsing \"99999999999999999999\": value out of range"
+    },
+    "tproxy/wrong-again": {
+      "error": "'udp' expected type 'bool', got unconvertible type '[]interface {}','listen' expected type 'string', got unconvertible type 'map[string]interface {}','proxy' expected type 'string', got unconvertible type 'bool'"
+    },
+    "trojan/all": {
+      "fields": {
+        "allow-insecure": true,
+        "certificate": "text 4",
+        "client-auth-cert": "text 7",
+        "client-auth-type": "text 6",
+        "ech-key": "text 8",
+        "grpc-service-name": "text 3",
+        "jls-config": {
+          "alpn": [
+            "text 53",
+            "text 54"
+          ],
+          "dest": "text 51",
+          "enable": true,
+          "proxy": "text 55",
+          "rate-limit": 56,
+          "sni": "text 50",
+          "users": [
+            {
+              "password": "text 46",
+              "username": "text 45"
+            },
+            {
+              "password": "text 49",
+              "username": "text 48"
+            }
+          ]
+        },
+        "listen": "text 87",
+        "mux-option": {
+          "brutal": {
+            "down": "text 81",
+            "enabled": true,
+            "up": "text 80"
+          },
+          "padding": true
+        },
+        "name": "text 86",
+        "port": "text 88",
+        "private-key": "text 5",
+        "proxy": "text 90",
+        "reality-config": {
+          "dest": "text 58",
+          "limit-fallback-download": {
+            "after-bytes": 73,
+            "burst-bytes-per-sec": 75,
+            "bytes-per-sec": 74
+          },
+          "limit-fallback-upload": {
+            "after-bytes": 69,
+            "burst-bytes-per-sec": 71,
+            "bytes-per-sec": 70
+          },
+          "max-time-difference": 66,
+          "private-key": "text 59",
+          "proxy": "text 67",
+          "server-names": [
+            "text 64",
+            "text 65"
+          ],
+          "short-id": [
+            "text 61",
+            "text 62"
+          ]
+        },
+        "res-tls": {
+          "dest": "text 35",
+          "enable": true,
+          "min-record-len": 38,
+          "password": "text 36",
+          "proxy": "text 40",
+          "rate-limit": 39,
+          "restls-script": "text 37"
+        },
+        "routing-mark": 1,
+        "rule": "text 89",
+        "shadow-tls": {
+          "enable": true,
+          "handshake": {
+            "dest": "text 22",
+            "proxy": "text 23"
+          },
+          "handshake-for-server-name": {
+            "k0": {
+              "dest": "text 26",
+              "proxy": "text 27"
+            },
+            "k1": {
+              "dest": "text 29",
+              "proxy": "text 30"
+            }
+          },
+          "password": "text 13",
+          "strict-mode": true,
+          "users": [
+            {
+              "name": "text 16",
+              "password": "text 17"
+            },
+            {
+              "name": "text 19",
+              "password": "text 20"
+            }
+          ],
+          "version": 12,
+          "wildcard-sni": "text 32"
+        },
+        "ss-option": {
+          "enabled": true,
+          "method": "text 84",
+          "password": "text 85"
+        },
+        "users": [
+          {
+            "password": "text 88",
+            "username": "text 87"
+          },
+          {
+            "password": "text 1",
+            "username": "text 90"
+          }
+        ],
+        "ws-path": "text 2"
+      }
+    },
+    "trojan/empty": {
+      "fields": {
+        "users": []
+      }
+    },
+    "trojan/needed": {
+      "fields": {
+        "name": "text 16",
+        "users": [
+          {
+            "password": "text 12",
+            "username": "text 11"
+          },
+          {
+            "password": "text 15",
+            "username": "text 14"
+          }
+        ]
+      }
+    },
+    "trojan/none": {
+      "error": "'' has unset fields: name, users"
+    },
+    "trojan/nulls": {},
+    "trojan/other-kinds": {
+      "fields": {
+        "allow-insecure": true,
+        "certificate": "1.15E+01",
+        "client-auth-type": "-13",
+        "ech-key": "1.55E+01",
+        "grpc-service-name": "1.05E+01",
+        "jls-config": {
+          "alpn": [
+            "-60",
+            "6.15E+01"
+          ],
+          "dest": "-58",
+          "proxy": "62",
+          "rate-limit": 63,
+          "sni": "5.75E+01",
+          "users": [
+            {
+              "username": "-52"
+            },
+            {
+              "password": "56",
+              "username": "5.55E+01"
+            }
+          ]
+        },
+        "listen": "-4",
+        "mux-option": {
+          "brutal": {
+            "down": "88",
+            "up": "87"
+          },
+          "padding": true
+        },
+        "port": "5.5E+00",
+        "private-key": "-12",
+        "proxy": "7.5E+00",
+        "reality-config": {
+          "dest": "65",
+          "limit-fallback-download": {
+            "after-bytes": 80,
+            "burst-bytes-per-sec": 82,
+            "bytes-per-sec": 81
+          },
+          "limit-fallback-upload": {
+            "after-bytes": 76,
+            "burst-bytes-per-sec": 78,
+            "bytes-per-sec": 77
+          },
+          "max-time-difference": 73,
+          "private-key": "6.65E+01",
+          "proxy": "74",
+          "server-names": [
+            "71",
+            "7.25E+01"
+          ],
+          "short-id": [
+            "68",
+            "69"
+          ]
+        },
+        "res-tls": {
+          "dest": "42",
+          "min-record-len": 45,
+          "password": "4.35E+01",
+          "rate-limit": 46,
+          "restls-script": "44"
+        },
+        "routing-mark": 8,
+        "rule": "6.5E+00",
+        "shadow-tls": {
+          "enable": true,
+          "handshake-for-server-name": {
+            "k0": {
+              "dest": "-33",
+              "proxy": "3.45E+01"
+            },
+            "k1": {
+              "dest": "-36",
+              "proxy": "-37"
+            }
+          },
+          "password": "20",
+          "strict-mode": true,
+          "users": [
+            {
+              "password": "24"
+            },
+            {
+              "name": "26",
+              "password": "-27"
+            }
+          ],
+          "version": 19,
+          "wildcard-sni": "-39"
+        },
+        "ss-option": {
+          "password": "2"
+        },
+        "users": [
+          {
+            "password": "5.5E+00"
+          },
+          {}
+        ]
+      }
+    },
+    "trojan/other-names": {
+      "fields": {
+        "allow-insecure": true,
+        "certificate": "text 26",
+        "client-auth-cert": "text 29",
+        "client-auth-type": "text 28",
+        "ech-key": "text 30",
+        "grpc-service-name": "text 25",
+        "jls-config": {
+          "alpn": [
+            "text 75",
+            "text 76"
+          ],
+          "dest": "text 73",
+          "enable": true,
+          "proxy": "text 77",
+          "rate-limit": 78,
+          "sni": "text 72",
+          "users": [
+            {
+              "password": "text 68",
+              "username": "text 67"
+            },
+            {
+              "password": "text 71",
+              "username": "text 70"
+            }
+          ]
+        },
+        "listen": "text 19",
+        "mux-option": {
+          "brutal": {
+            "down": "text 13",
+            "enabled": true,
+            "up": "text 12"
+          },
+          "padding": true
+        },
+        "name": "text 18",
+        "port": "text 20",
+        "private-key": "text 27",
+        "proxy": "text 22",
+        "reality-config": {
+          "dest": "text 80",
+          "limit-fallback-download": {
+            "after-bytes": 5,
+            "burst-bytes-per-sec": 7,
+            "bytes-per-sec": 6
+          },
+          "limit-fallback-upload": {
+            "after-bytes": 1,
+            "burst-bytes-per-sec": 3,
+            "bytes-per-sec": 2
+          },
+          "max-time-difference": 88,
+          "private-key": "text 81",
+          "proxy": "text 89",
+          "server-names": [
+            "text 86",
+            "text 87"
+          ],
+          "short-id": [
+            "text 83",
+            "text 84"
+          ]
+        },
+        "res-tls": {
+          "dest": "text 57",
+          "enable": true,
+          "min-record-len": 60,
+          "password": "text 58",
+          "proxy": "text 62",
+          "rate-limit": 61,
+          "restls-script": "text 59"
+        },
+        "routing-mark": 23,
+        "rule": "text 21",
+        "shadow-tls": {
+          "enable": true,
+          "handshake": {
+            "dest": "text 44",
+            "proxy": "text 45"
+          },
+          "handshake-for-server-name": {
+            "k0": {
+              "dest": "text 48",
+              "proxy": "text 49"
+            },
+            "k1": {
+              "dest": "text 51",
+              "proxy": "text 52"
+            }
+          },
+          "password": "text 35",
+          "strict-mode": true,
+          "users": [
+            {
+              "name": "text 38",
+              "password": "text 39"
+            },
+            {
+              "name": "text 41",
+              "password": "text 42"
+            }
+          ],
+          "version": 34,
+          "wildcard-sni": "text 54"
+        },
+        "ss-option": {
+          "enabled": true,
+          "method": "text 16",
+          "password": "text 17"
+        },
+        "users": [
+          {
+            "password": "text 20",
+            "username": "text 19"
+          },
+          {
+            "password": "text 23",
+            "username": "text 22"
+          }
+        ],
+        "ws-path": "text 24"
+      }
+    },
+    "trojan/wrong": {
+      "error": "'users[0]' expected a map, got 'slice','ws-path' expected type 'string', got unconvertible type 'bool','grpc-service-name' expected type 'string', got unconvertible type 'bool','certificate' expected type 'string', got unconvertible type 'bool','client-auth-type' expected type 'string', got unconvertible type '[]interface {}','client-auth-cert' expected type 'string', got unconvertible type 'bool','allow-insecure' expected type 'bool', got unconvertible type '[]interface {}','shadow-tls' has unset fields: enable,'res-tls' expected a map, got 'slice','jls-config' has unset fields: dest, enable, users,'reality-config' expected a map, got 'slice','mux-option' expected a map, got 'string','ss-option' expected a map, got 'slice','name' expected type 'string', got unconvertible type 'map[string]interface {}','listen' expected type 'string', got unconvertible type 'map[string]interface {}','routing-mark' expected type 'int', got unconvertible type 'bool'"
+    },
+    "trojan/wrong-again": {
+      "error": "'users[0]' has unset fields: password,'ws-path' expected type 'string', got unconvertible type '[]interface {}','client-auth-type' expected type 'string', got unconvertible type 'map[string]interface {}','allow-insecure' expected type 'bool', got unconvertible type 'string','shadow-tls' has unset fields: enable,'res-tls' has unset fields: dest, enable, password,'jls-config' has unset fields: dest, enable, users,'reality-config' expected a map, got 'int','mux-option' expected a map, got 'slice','name' expected type 'string', got unconvertible type 'bool','listen' expected type 'string', got unconvertible type 'map[string]interface {}','routing-mark' expected type 'int', got unconvertible type 'bool'"
+    },
+    "trusttunnel/all": {
+      "fields": {
+        "bbr-profile": "text 54",
+        "certificate": "text 44",
+        "client-auth-cert": "text 47",
+        "client-auth-type": "text 46",
+        "congestion-controller": "text 52",
+        "cwnd": 53,
+        "ech-key": "text 48",
+        "listen": "text 56",
+        "name": "text 55",
+        "network": [
+          "text 50",
+          "text 51"
+        ],
+        "port": "text 57",
+        "private-key": "text 45",
+        "proxy": "text 59",
+        "routing-mark": 60,
+        "rule": "text 58",
+        "users": [
+          {
+            "password": "text 40",
+            "username": "text 39"
+          },
+          {
+            "password": "text 43",
+            "username": "text 42"
+          }
+        ]
+      }
+    },
+    "trusttunnel/empty": {
+      "fields": {
+        "network": []
+      }
+    },
+    "trusttunnel/needed": {
+      "fields": {
+        "certificate": "text 85",
+        "name": "text 87",
+        "private-key": "text 86"
+      }
+    },
+    "trusttunnel/none": {
+      "error": "'' has unset fields: certificate, name, private-key"
+    },
+    "trusttunnel/nulls": {},
+    "trusttunnel/other-kinds": {
+      "fields": {
+        "bbr-profile": "-78",
+        "certificate": "-68",
+        "client-auth-cert": "-71",
+        "client-auth-type": "7.05E+01",
+        "congestion-controller": "76",
+        "cwnd": 77,
+        "ech-key": "72",
+        "name": "-79",
+        "network": [
+          "74",
+          "75"
+        ],
+        "port": "8.15E+01",
+        "private-key": "-69",
+        "proxy": "8.35E+01",
+        "routing-mark": 84,
+        "rule": "82",
+        "users": [
+          {
+            "password": "-64",
+            "username": "63"
+          },
+          {
+            "password": "-67",
+            "username": "66"
+          }
+        ]
+      }
+    },
+    "trusttunnel/other-names": {
+      "fields": {
+        "bbr-profile": "text 15",
+        "certificate": "text 5",
+        "client-auth-cert": "text 8",
+        "client-auth-type": "text 7",
+        "congestion-controller": "text 13",
+        "cwnd": 14,
+        "ech-key": "text 9",
+        "listen": "text 17",
+        "name": "text 16",
+        "network": [
+          "text 11",
+          "text 12"
+        ],
+        "port": "text 18",
+        "private-key": "text 6",
+        "proxy": "text 20",
+        "routing-mark": 21,
+        "rule": "text 19",
+        "users": [
+          {
+            "password": "text 1",
+            "username": "text 90"
+          },
+          {
+            "password": "text 4",
+            "username": "text 3"
+          }
+        ]
+      }
+    },
+    "trusttunnel/wrong": {
+      "error": "'users' is not a slice,'ech-key' expected type 'string', got unconvertible type '[]interface {}','network' is not a slice,cannot parse 'cwnd' as int: strconv.ParseInt: parsing \"zz\": invalid syntax,'name' expected type 'string', got unconvertible type 'map[string]interface {}','listen' expected type 'string', got unconvertible type 'map[string]interface {}','port' expected type 'string', got unconvertible type '[]interface {}'"
+    },
+    "trusttunnel/wrong-again": {
+      "error": "'users' is not a slice,'client-auth-type' expected type 'string', got unconvertible type 'bool','client-auth-cert' expected type 'string', got unconvertible type '[]interface {}','network' is not a slice,'name' expected type 'string', got unconvertible type '[]interface {}','listen' expected type 'string', got unconvertible type 'bool','rule' expected type 'string', got unconvertible type 'map[string]interface {}','routing-mark' expected type 'int', got unconvertible type 'map[string]interface {}'"
+    },
+    "tuic/all": {
+      "fields": {
+        "alpn": [
+          "text 2",
+          "text 3"
+        ],
+        "authentication-timeout": 90,
+        "bbr-profile": "text 6",
+        "certificate": "text 83",
+        "client-auth-cert": "text 86",
+        "client-auth-type": "text 85",
+        "congestion-controller": "text 88",
+        "cwnd": 5,
+        "ech-key": "text 87",
+        "listen": "text 14",
+        "max-idle-time": 89,
+        "max-udp-relay-packet-size": 4,
+        "mux-option": {
+          "brutal": {
+            "down": "text 12",
+            "enabled": true,
+            "up": "text 11"
+          },
+          "padding": true
+        },
+        "name": "text 13",
+        "port": "text 15",
+        "private-key": "text 84",
+        "proxy": "text 17",
+        "routing-mark": 18,
+        "rule": "text 16",
+        "token": [
+          "text 78",
+          "text 79"
+        ],
+        "users": {
+          "k0": "text 81",
+          "k1": "text 82"
+        }
+      }
+    },
+    "tuic/empty": {
+      "fields": {
+        "alpn": [],
+        "token": [],
+        "users": {}
+      }
+    },
+    "tuic/needed": {
+      "fields": {
+        "alpn": [
+          "h3"
+        ],
+        "authentication-timeout": 1000,
+        "certificate": "text 51",
+        "congestion-controller": "bbr",
+        "max-idle-time": 15000,
+        "max-udp-relay-packet-size": 1500,
+        "name": "text 53",
+        "private-key": "text 52"
+      }
+    },
+    "tuic/none": {
+      "error": "'' has unset fields: certificate, name, private-key"
+    },
+    "tuic/nulls": {
+      "fields": {
+        "alpn": [
+          "h3"
+        ],
+        "authentication-timeout": 1000,
+        "congestion-controller": "bbr",
+        "max-idle-time": 15000,
+        "max-udp-relay-packet-size": 1500
+      }
+    },
+    "tuic/other-kinds": {
+      "fields": {
+        "alpn": [
+          "3.45E+01",
+          "35"
+        ],
+        "authentication-timeout": 32,
+        "bbr-profile": "38",
+        "client-auth-cert": "-28",
+        "client-auth-type": "2.75E+01",
+        "congestion-controller": "3.05E+01",
+        "cwnd": 37,
+        "ech-key": "2.95E+01",
+        "listen": "46",
+        "max-idle-time": 31,
+        "max-udp-relay-packet-size": 36,
+        "mux-option": {
+          "brutal": {
+            "down": "4.45E+01"
+          },
+          "padding": true
+        },
+        "name": "4.55E+01",
+        "port": "47",
+        "private-key": "26",
+        "proxy": "-49",
+        "routing-mark": 50,
+        "token": [
+          "2.05E+01",
+          "2.15E+01"
+        ],
+        "users": {
+          "k0": "-23",
+          "k1": "24"
+        }
+      }
+    },
+    "tuic/other-names": {
+      "fields": {
+        "alpn": [
+          "text 69",
+          "text 70"
+        ],
+        "authentication-timeout": 67,
+        "bbr-profile": "text 73",
+        "certificate": "text 60",
+        "client-auth-cert": "text 63",
+        "client-auth-type": "text 62",
+        "congestion-controller": "text 65",
+        "cwnd": 72,
+        "ech-key": "text 64",
+        "listen": "text 81",
+        "max-idle-time": 66,
+        "max-udp-relay-packet-size": 71,
+        "mux-option": {
+          "brutal": {
+            "down": "text 79",
+            "enabled": true,
+            "up": "text 78"
+          },
+          "padding": true
+        },
+        "name": "text 80",
+        "port": "text 82",
+        "private-key": "text 61",
+        "proxy": "text 84",
+        "routing-mark": 85,
+        "rule": "text 83",
+        "token": [
+          "text 55",
+          "text 56"
+        ],
+        "users": {
+          "k0": "text 58",
+          "k1": "text 59"
+        }
+      }
+    },
+    "tuic/wrong": {
+      "error": "'token[0]' expected type 'string', got unconvertible type '[]interface {}','users' expected a map, got 'string','certificate' expected type 'string', got unconvertible type 'bool','client-auth-type' expected type 'string', got unconvertible type 'map[string]interface {}','client-auth-cert' expected type 'string', got unconvertible type 'bool','ech-key' expected type 'string', got unconvertible type 'bool','max-idle-time' expected type 'int', got unconvertible type '[]interface {}',cannot parse 'authentication-timeout' as int: strconv.ParseInt: parsing \"99999999999999999999\": value out of range,'alpn' is not a slice,'max-udp-relay-packet-size' expected type 'int', got unconvertible type 'map[string]interface {}',cannot parse 'cwnd' as int: strconv.ParseInt: parsing \"zz\": invalid syntax,'rule' expected type 'string', got unconvertible type 'bool',cannot parse 'routing-mark' as int: strconv.ParseInt: parsing \"99999999999999999999\": value out of range"
+    },
+    "tuic/wrong-again": {
+      "error": "'token' is not a slice,'users' expected a map, got 'string','certificate' expected type 'string', got unconvertible type 'bool','client-auth-cert' expected type 'string', got unconvertible type 'map[string]interface {}','ech-key' expected type 'string', got unconvertible type 'map[string]interface {}',cannot parse 'max-idle-time' as int: strconv.ParseInt: parsing \"99999999999999999999\": value out of range,'authentication-timeout' expected type 'int', got unconvertible type 'map[string]interface {}','alpn' is not a slice,'max-udp-relay-packet-size' expected type 'int', got unconvertible type 'map[string]interface {}','cwnd' expected type 'int', got unconvertible type '[]interface {}','bbr-profile' expected type 'string', got unconvertible type 'map[string]interface {}','mux-option' expected a map, got 'slice','name' expected type 'string', got unconvertible type 'map[string]interface {}','port' expected type 'string', got unconvertible type 'map[string]interface {}'"
+    },
+    "tun/all": {
+      "fields": {
+        "auto-detect-interface": true,
+        "auto-redirect": true,
+        "auto-redirect-input-mark": 26,
+        "auto-redirect-iproute2-fallback-rule-index": 28,
+        "auto-redirect-output-mark": 27,
+        "auto-route": true,
+        "congestion-controller": "text 4",
+        "device": "text 6",
+        "disable-icmp-forwarding": true,
+        "dns-hijack": [
+          "text 10",
+          "text 11"
+        ],
+        "dns-mode": "text 8",
+        "endpoint-independent-nat": true,
+        "exclude-dst-port": [
+          70,
+          71
+        ],
+        "exclude-dst-port-range": [
+          "text 73",
+          "text 74"
+        ],
+        "exclude-interface": [
+          "text 49",
+          "text 50"
+        ],
+        "exclude-mac-address": [
+          "text 88",
+          "text 89"
+        ],
+        "exclude-package": [
+          "text 82",
+          "text 83"
+        ],
+        "exclude-src-port": [
+          64,
+          65
+        ],
+        "exclude-src-port-range": [
+          "text 67",
+          "text 68"
+        ],
+        "exclude-uid": [
+          58,
+          59
+        ],
+        "exclude-uid-range": [
+          "text 61",
+          "text 62"
+        ],
+        "file-descriptor": 5,
+        "gso": true,
+        "gso-max-size": 16,
+        "icmp-timeout": 2,
+        "include-android-user": [
+          76,
+          77
+        ],
+        "include-interface": [
+          "text 46",
+          "text 47"
+        ],
+        "include-mac-address": [
+          "text 85",
+          "text 86"
+        ],
+        "include-package": [
+          "text 79",
+          "text 80"
+        ],
+        "include-uid": [
+          52,
+          53
+        ],
+        "include-uid-range": [
+          "text 55",
+          "text 56"
+        ],
+        "inet4-address": [
+          "192.0.2.18/28",
+          "192.0.2.19/28"
+        ],
+        "inet4-route-address": [
+          "192.0.2.7/28",
+          "192.0.2.8/28"
+        ],
+        "inet4-route-exclude-address": [
+          "192.0.2.13/28",
+          "192.0.2.14/28"
+        ],
+        "inet6-address": [
+          "192.0.2.21/28",
+          "192.0.2.22/28"
+        ],
+        "inet6-route-address": [
+          "192.0.2.10/28",
+          "192.0.2.11/28"
+        ],
+        "inet6-route-exclude-address": [
+          "192.0.2.16/28",
+          "192.0.2.17/28"
+        ],
+        "iproute2-rule-index": 24,
+        "iproute2-table-index": 23,
+        "listen": "text 22",
+        "loopback-address": [
+          "192.0.2.30",
+          "192.0.2.31"
+        ],
+        "mtu": 14,
+        "name": "text 21",
+        "port": "text 23",
+        "processors-per-channel": 20,
+        "proxy": "text 25",
+        "recvmsgx": true,
+        "route-address": [
+          "192.0.2.34/28",
+          "192.0.2.35/28"
+        ],
+        "route-address-set": [
+          "text 37",
+          "text 38"
+        ],
+        "route-exclude-address": [
+          "192.0.2.40/28",
+          "192.0.2.41/28"
+        ],
+        "route-exclude-address-set": [
+          "text 43",
+          "text 44"
+        ],
+        "routing-mark": 26,
+        "rule": "text 24",
+        "sendmsgx": true,
+        "stack": "gVisor",
+        "strict-route": true,
+        "udp-timeout": 1
+      }
+    },
+    "tun/empty": {
+      "fields": {
+        "dns-hijack": [],
+        "exclude-dst-port": [],
+        "exclude-dst-port-range": [],
+        "exclude-interface": [],
+        "exclude-mac-address": [],
+        "exclude-package": [],
+        "exclude-src-port": [],
+        "exclude-src-port-range": [],
+        "exclude-uid": [],
+        "exclude-uid-range": [],
+        "include-android-user": [],
+        "include-interface": [],
+        "include-mac-address": [],
+        "include-package": [],
+        "include-uid": [],
+        "include-uid-range": [],
+        "inet4-address": [],
+        "inet4-route-address": [],
+        "inet4-route-exclude-address": [],
+        "inet6-address": [],
+        "inet6-route-address": [],
+        "inet6-route-exclude-address": [],
+        "loopback-address": [],
+        "route-address": [],
+        "route-address-set": [],
+        "route-exclude-address": [],
+        "route-exclude-address-set": [],
+        "stack": "Mips"
+      }
+    },
+    "tun/loopback-address-00": {
+      "error": "cannot parse 'loopback-address[0]' as netip.Addr: ParseAddr(\"192.0.2.0/24\"): unexpected character (at \"/24\")"
+    },
+    "tun/loopback-address-01": {
+      "fields": {
+        "dns-hijack": [
+          "0.0.0.0:53"
+        ],
+        "loopback-address": [
+          ""
+        ],
+        "name": "a",
+        "stack": "Mips"
+      }
+    },
+    "tun/loopback-address-02": {
+      "error": "cannot parse 'loopback-address[0]' as netip.Addr: ParseAddr(\"x\"): unable to parse IP"
+    },
+    "tun/loopback-address-03": {
+      "error": "cannot parse 'loopback-address[0]' as netip.Addr: ParseAddr(\"5\"): unable to parse IP"
+    },
+    "tun/loopback-address-04": {
+      "error": "cannot parse 'loopback-address[0]' as netip.Addr: ParseAddr(\"1.5E+00\"): unexpected character (at \"E+00\")"
+    },
+    "tun/loopback-address-05": {
+      "error": "'loopback-address[0]' expected a map, got 'bool'"
+    },
+    "tun/loopback-address-06": {
+      "error": "'loopback-address[0]' expected a map, got 'slice'"
+    },
+    "tun/loopback-address-07": {
+      "error": "'loopback-address[0]' has unset fields: addr, z"
+    },
+    "tun/loopback-address-08": {
+      "error": "'loopback-address[0]' has unset fields: addr, z"
+    },
+    "tun/loopback-address-09": {
+      "error": "'loopback-address[0]' has unset fields: addr, z"
+    },
+    "tun/loopback-address-10": {
+      "error": "'loopback-address[0]' has unset fields: addr, z"
+    },
+    "tun/loopback-address-11": {
+      "error": "'loopback-address[0]' has unset fields: z"
+    },
+    "tun/loopback-address-12": {
+      "fields": {
+        "dns-hijack": [
+          "0.0.0.0:53"
+        ],
+        "loopback-address": [
+          ""
+        ],
+        "name": "a",
+        "stack": "Mips"
+      }
+    },
+    "tun/loopback-address-13": {
+      "error": "'loopback-address[0]' has unset fields: addr, z"
+    },
+    "tun/loopback-address-14": {
+      "fields": {
+        "dns-hijack": [
+          "0.0.0.0:53"
+        ],
+        "loopback-address": [
+          ""
+        ],
+        "name": "a",
+        "stack": "Mips"
+      }
+    },
+    "tun/loopback-address-15": {
+      "error": "cannot parse 'loopback-address[0]' as netip.Addr: ParseAddr(\"::1/64\"): unexpected character, want colon (at \"/64\")"
+    },
+    "tun/loopback-address-16": {
+      "fields": {
+        "dns-hijack": [
+          "0.0.0.0:53"
+        ],
+        "loopback-address": [
+          "::1"
+        ],
+        "name": "a",
+        "stack": "Mips"
+      }
+    },
+    "tun/loopback-address-17": {
+      "fields": {
+        "dns-hijack": [
+          "0.0.0.0:53"
+        ],
+        "loopback-address": [
+          "fe80::1%en0"
+        ],
+        "name": "a",
+        "stack": "Mips"
+      }
+    },
+    "tun/loopback-address-18": {
+      "fields": {
+        "dns-hijack": [
+          "0.0.0.0:53"
+        ],
+        "loopback-address": [
+          "192.0.2.1"
+        ],
+        "name": "a",
+        "stack": "Mips"
+      }
+    },
+    "tun/needed": {
+      "fields": {
+        "dns-hijack": [
+          "0.0.0.0:53"
+        ],
+        "name": "text 48",
+        "stack": "Mips"
+      }
+    },
+    "tun/none": {
+      "error": "'' has unset fields: name"
+    },
+    "tun/nulls": {
+      "fields": {
+        "dns-hijack": [
+          "0.0.0.0:53"
+        ],
+        "stack": "Mips"
+      }
+    },
+    "tun/other-kinds": {
+      "fields": {
+        "auto-redirect": true,
+        "auto-redirect-input-mark": 47,
+        "auto-redirect-iproute2-fallback-rule-index": 49,
+        "auto-redirect-output-mark": 48,
+        "auto-route": true,
+        "device": "27",
+        "dns-hijack": [
+          "31",
+          "32"
+        ],
+        "dns-mode": "2.95E+01",
+        "exclude-dst-port": [
+          1,
+          2
+        ],
+        "exclude-dst-port-range": [
+          "",
+          "-5"
+        ],
+        "exclude-interface": [
+          "",
+          "7.15E+01"
+        ],
+        "exclude-mac-address": [
+          "",
+          "2.05E+01"
+        ],
+        "exclude-package": [
+          "13",
+          "14"
+        ],
+        "exclude-src-port": [
+          85,
+          86
+        ],
+        "exclude-src-port-range": [
+          "-88",
+          "8.95E+01"
+        ],
+        "exclude-uid": [
+          79,
+          80
+        ],
+        "exclude-uid-range": [
+          "",
+          "-83"
+        ],
+        "file-descriptor": 26,
+        "gso-max-size": 37,
+        "icmp-timeout": 23,
+        "include-android-user": [
+          7,
+          8
+        ],
+        "include-interface": [
+          "6.75E+01",
+          ""
+        ],
+        "include-mac-address": [
+          "",
+          "1.75E+01"
+        ],
+        "include-package": [
+          "10",
+          "11"
+        ],
+        "include-uid": [
+          73,
+          74
+        ],
+        "include-uid-range": [
+          "",
+          "-77"
+        ],
+        "inet4-address": [
+          "192.0.2.39/28",
+          "192.0.2.40/28"
+        ],
+        "inet4-route-address": [
+          "192.0.2.28/28",
+          "192.0.2.29/28"
+        ],
+        "inet4-route-exclude-address": [
+          "192.0.2.34/28",
+          "192.0.2.35/28"
+        ],
+        "inet6-address": [
+          "192.0.2.42/28",
+          "192.0.2.43/28"
+        ],
+        "inet6-route-address": [
+          "192.0.2.31/28",
+          "192.0.2.32/28"
+        ],
+        "inet6-route-exclude-address": [
+          "192.0.2.37/28",
+          "192.0.2.38/28"
+        ],
+        "iproute2-rule-index": 45,
+        "iproute2-table-index": 44,
+        "listen": "-43",
+        "loopback-address": [
+          "192.0.2.51",
+          "192.0.2.52"
+        ],
+        "mtu": 35,
+        "processors-per-channel": 41,
+        "proxy": "46",
+        "route-address": [
+          "192.0.2.55/28",
+          "192.0.2.56/28"
+        ],
+        "route-address-set": [
+          "",
+          "5.95E+01"
+        ],
+        "route-exclude-address": [
+          "192.0.2.61/28",
+          "192.0.2.62/28"
+        ],
+        "route-exclude-address-set": [
+          "6.45E+01",
+          ""
+        ],
+        "routing-mark": 47,
+        "rule": "4.55E+01",
+        "stack": "System",
+        "udp-timeout": 22
+      }
+    },
+    "tun/other-names": {
+      "fields": {
+        "auto-detect-interface": true,
+        "auto-redirect": true,
+        "auto-redirect-input-mark": 69,
+        "auto-redirect-iproute2-fallback-rule-index": 71,
+        "auto-redirect-output-mark": 70,
+        "auto-route": true,
+        "congestion-controller": "text 47",
+        "device": "text 49",
+        "disable-icmp-forwarding": true,
+        "dns-hijack": [
+          "text 53",
+          "text 54"
+        ],
+        "dns-mode": "text 51",
+        "endpoint-independent-nat": true,
+        "exclude-dst-port": [
+          23,
+          24
+        ],
+        "exclude-dst-port-range": [
+          "text 26",
+          "text 27"
+        ],
+        "exclude-interface": [
+          "text 2",
+          "text 3"
+        ],
+        "exclude-mac-address": [
+          "text 41",
+          "text 42"
+        ],
+        "exclude-package": [
+          "text 35",
+          "text 36"
+        ],
+        "exclude-src-port": [
+          17,
+          18
+        ],
+        "exclude-src-port-range": [
+          "text 20",
+          "text 21"
+        ],
+        "exclude-uid": [
+          11,
+          12
+        ],
+        "exclude-uid-range": [
+          "text 14",
+          "text 15"
+        ],
+        "file-descriptor": 48,
+        "gso": true,
+        "gso-max-size": 59,
+        "icmp-timeout": 45,
+        "include-android-user": [
+          29,
+          30
+        ],
+        "include-interface": [
+          "text 89",
+          "text 90"
+        ],
+        "include-mac-address": [
+          "text 38",
+          "text 39"
+        ],
+        "include-package": [
+          "text 32",
+          "text 33"
+        ],
+        "include-uid": [
+          5,
+          6
+        ],
+        "include-uid-range": [
+          "text 8",
+          "text 9"
+        ],
+        "inet4-address": [
+          "192.0.2.61/28",
+          "192.0.2.62/28"
+        ],
+        "inet4-route-address": [
+          "192.0.2.50/28",
+          "192.0.2.51/28"
+        ],
+        "inet4-route-exclude-address": [
+          "192.0.2.56/28",
+          "192.0.2.57/28"
+        ],
+        "inet6-address": [
+          "192.0.2.64/28",
+          "192.0.2.65/28"
+        ],
+        "inet6-route-address": [
+          "192.0.2.53/28",
+          "192.0.2.54/28"
+        ],
+        "inet6-route-exclude-address": [
+          "192.0.2.59/28",
+          "192.0.2.60/28"
+        ],
+        "iproute2-rule-index": 67,
+        "iproute2-table-index": 66,
+        "listen": "text 65",
+        "loopback-address": [
+          "192.0.2.73",
+          "192.0.2.74"
+        ],
+        "mtu": 57,
+        "name": "text 64",
+        "port": "text 66",
+        "processors-per-channel": 63,
+        "proxy": "text 68",
+        "recvmsgx": true,
+        "route-address": [
+          "192.0.2.77/28",
+          "192.0.2.78/28"
+        ],
+        "route-address-set": [
+          "text 80",
+          "text 81"
+        ],
+        "route-exclude-address": [
+          "192.0.2.83/28",
+          "192.0.2.84/28"
+        ],
+        "route-exclude-address-set": [
+          "text 86",
+          "text 87"
+        ],
+        "routing-mark": 69,
+        "rule": "text 67",
+        "sendmsgx": true,
+        "stack": "gVisor",
+        "strict-route": true,
+        "udp-timeout": 44
+      }
+    },
+    "tun/route-address-00": {
+      "fields": {
+        "dns-hijack": [
+          "0.0.0.0:53"
+        ],
+        "name": "a",
+        "route-address": [
+          "192.0.2.0/24"
+        ],
+        "stack": "Mips"
+      }
+    },
+    "tun/route-address-01": {
+      "fields": {
+        "dns-hijack": [
+          "0.0.0.0:53"
+        ],
+        "name": "a",
+        "route-address": [
+          ""
+        ],
+        "stack": "Mips"
+      }
+    },
+    "tun/route-address-02": {
+      "error": "cannot parse 'route-address[0]' as netip.Prefix: netip.ParsePrefix(\"x\"): no '/'"
+    },
+    "tun/route-address-03": {
+      "error": "cannot parse 'route-address[0]' as netip.Prefix: netip.ParsePrefix(\"5\"): no '/'"
+    },
+    "tun/route-address-04": {
+      "error": "cannot parse 'route-address[0]' as netip.Prefix: netip.ParsePrefix(\"1.5E+00\"): no '/'"
+    },
+    "tun/route-address-05": {
+      "error": "'route-address[0]' expected a map, got 'bool'"
+    },
+    "tun/route-address-06": {
+      "error": "'route-address[0]' expected a map, got 'slice'"
+    },
+    "tun/route-address-07": {
+      "error": "'route-address[0]' has unset fields: bitsPlusOne, ip"
+    },
+    "tun/route-address-08": {
+      "error": "'route-address[0]' has unset fields: bitsPlusOne"
+    },
+    "tun/route-address-09": {
+      "fields": {
+        "dns-hijack": [
+          "0.0.0.0:53"
+        ],
+        "name": "a",
+        "route-address": [
+          ""
+        ],
+        "stack": "Mips"
+      }
+    },
+    "tun/route-address-10": {
+      "error": "'route-address[0]' has unset fields: bitsPlusOne"
+    },
+    "tun/route-address-11": {
+      "error": "'route-address[0]' has unset fields: bitsPlusOne, ip"
+    },
+    "tun/route-address-12": {
+      "error": "'route-address[0]' has unset fields: bitsPlusOne, ip"
+    },
+    "tun/route-address-13": {
+      "error": "'route-address[0]' has unset fields: bitsPlusOne, ip"
+    },
+    "tun/route-address-14": {
+      "fields": {
+        "dns-hijack": [
+          "0.0.0.0:53"
+        ],
+        "name": "a",
+        "route-address": [
+          ""
+        ],
+        "stack": "Mips"
+      }
+    },
+    "tun/route-address-15": {
+      "fields": {
+        "dns-hijack": [
+          "0.0.0.0:53"
+        ],
+        "name": "a",
+        "route-address": [
+          "::1/64"
+        ],
+        "stack": "Mips"
+      }
+    },
+    "tun/route-address-16": {
+      "error": "cannot parse 'route-address[0]' as netip.Prefix: netip.ParsePrefix(\"::1\"): no '/'"
+    },
+    "tun/route-address-18": {
+      "error": "cannot parse 'route-address[0]' as netip.Prefix: netip.ParsePrefix(\"192.0.2.1\"): no '/'"
+    },
+    "tun/stack-0": {
+      "fields": {
+        "dns-hijack": [
+          "0.0.0.0:53"
+        ],
+        "name": "a",
+        "stack": "gVisor"
+      }
+    },
+    "tun/stack-1": {
+      "fields": {
+        "dns-hijack": [
+          "0.0.0.0:53"
+        ],
+        "name": "a",
+        "stack": "System"
+      }
+    },
+    "tun/stack-2": {
+      "fields": {
+        "dns-hijack": [
+          "0.0.0.0:53"
+        ],
+        "name": "a",
+        "stack": "Mixed"
+      }
+    },
+    "tun/stack-3": {
+      "error": "cannot parse 'stack' as constant.TUNStack: invalid tun stack"
+    },
+    "tun/stack-4": {
+      "error": "cannot parse 'stack' as constant.TUNStack: invalid tun stack"
+    },
+    "tun/stack-5": {
+      "error": "cannot parse 'stack' as constant.TUNStack: invalid tun stack"
+    },
+    "tun/stack-6": {
+      "error": "'stack' expected type 'constant.TUNStack', got unconvertible type 'bool'"
+    },
+    "tun/stack-7": {
+      "error": "'stack' expected type 'constant.TUNStack', got unconvertible type '[]interface {}'"
+    },
+    "tun/stack-8": {
+      "fields": {
+        "dns-hijack": [
+          "0.0.0.0:53"
+        ],
+        "name": "a",
+        "stack": "Mips"
+      }
+    },
+    "tun/wrong": {
+      "error": "cannot parse 'stack' as constant.TUNStack: invalid tun stack,'dns-mode' expected type 'string', got unconvertible type 'map[string]interface {}','dns-hijack[0]' expected type 'string', got unconvertible type 'map[string]interface {}','auto-detect-interface' expected type 'bool', got unconvertible type 'string',cannot parse 'mtu' as int: strconv.ParseUint: parsing \"99999999999999999999\": value out of range,'gso' expected type 'bool', got unconvertible type 'string','inet4-address[0]' expected a map, got 'slice','inet6-address[0]' expected a map, got 'slice','iproute2-rule-index' expected type 'int', got unconvertible type 'bool','auto-redirect' expected type 'bool', got unconvertible type 'string','auto-redirect-input-mark' expected type 'uint32', got unconvertible type 'map[string]interface {}','auto-redirect-iproute2-fallback-rule-index' expected type 'int', got unconvertible type 'bool','loopback-address[0]' expected a map, got 'slice','strict-route' expected type 'bool', got unconvertible type 'string','route-address' is not a slice,'route-address-set' is not a slice,'route-exclude-address' is not a slice,'route-exclude-address-set[0]' expected type 'string', got unconvertible type 'map[string]interface {}','include-interface' is not a slice,'exclude-interface' is not a slice,'include-uid' is not a slice,'include-uid-range[0]' expected type 'string', got unconvertible type 'map[string]interface {}','exclude-uid' is not a slice,'exclude-uid-range' is not a slice,'exclude-src-port[0]' expected type 'uint16', got unconvertible type 'map[string]interface {}','exclude-src-port-range' is not a slice,'exclude-dst-port' is not a slice,'exclude-dst-port-range[0]' expected type 'string', got unconvertible type 'map[string]interface {}','include-android-user' is not a slice,'include-package' is not a slice,'exclude-package' is not a slice,'include-mac-address' is not a slice,'exclude-mac-address' is not a slice,'endpoint-independent-nat' expected type 'bool', got unconvertible type 'string','udp-timeout' expected type 'int64', got unconvertible type 'map[string]interface {}','disable-icmp-forwarding' expected type 'bool', got unconvertible type 'string','inet4-route-address' is not a slice,'inet6-route-address' is not a slice,'inet4-route-exclude-address' is not a slice,'inet6-route-exclude-address[0]' has unset fields: bitsPlusOne, ip,'recvmsgx' expected type 'bool', got unconvertible type 'string','sendmsgx' expected type 'bool', got unconvertible type 'string','processors-per-channel' expected type 'int', got unconvertible type 'map[string]interface {}','proxy' expected type 'string', got unconvertible type 'map[string]interface {}'"
+    },
+    "tun/wrong-again": {
+      "error": "cannot parse 'stack' as constant.TUNStack: invalid tun stack,'dns-hijack' is not a slice,'auto-route' expected type 'bool', got unconvertible type 'string','inet4-address[0]' expected a map, got 'slice','inet6-address' is not a slice,cannot parse 'iproute2-rule-index' as int: strconv.ParseInt: parsing \"99999999999999999999\": value out of range,'auto-redirect' expected type 'bool', got unconvertible type '[]interface {}','auto-redirect-input-mark' expected type 'uint32', got unconvertible type 'bool','auto-redirect-output-mark' expected type 'uint32', got unconvertible type '[]interface {}',cannot parse 'auto-redirect-iproute2-fallback-rule-index' as int: strconv.ParseInt: parsing \"99999999999999999999\": value out of range,'loopback-address' is not a slice,'strict-route' expected type 'bool', got unconvertible type 'string','route-address' is not a slice,'route-address-set[0]' expected type 'string', got unconvertible type 'map[string]interface {}','route-exclude-address[0]' expected a map, got 'slice','route-exclude-address-set' is not a slice,'include-interface' is not a slice,'exclude-interface' is not a slice,'include-uid' is not a slice,'include-uid-range' is not a slice,'exclude-uid' is not a slice,'exclude-uid-range' is not a slice,'exclude-src-port' is not a slice,'exclude-src-port-range[0]' expected type 'string', got unconvertible type '[]interface {}','exclude-dst-port[0]' expected type 'uint16', got unconvertible type 'map[string]interface {}','exclude-dst-port-range' is not a slice,'include-android-user' is not a slice,'include-package' is not a slice,'exclude-package' is not a slice,'include-mac-address' is not a slice,'exclude-mac-address' is not a slice,'endpoint-independent-nat' expected type 'bool', got unconvertible type 'string','icmp-timeout' expected type 'int64', got unconvertible type '[]interface {}','disable-icmp-forwarding' expected type 'bool', got unconvertible type 'string','inet4-route-address' is not a slice,'inet6-route-address[0]' has unset fields: bitsPlusOne, ip,'inet4-route-exclude-address' is not a slice,'inet6-route-exclude-address' is not a slice,'recvmsgx' expected type 'bool', got unconvertible type 'string','sendmsgx' expected type 'bool', got unconvertible type 'string',cannot parse 'processors-per-channel' as int: strconv.ParseInt: parsing \"99999999999999999999\": value out of range,'listen' expected type 'string', got unconvertible type 'bool','proxy' expected type 'string', got unconvertible type 'bool'"
+    },
+    "tunnel/all": {
+      "fields": {
+        "listen": "text 66",
+        "name": "text 65",
+        "network": [
+          "text 62",
+          "text 63"
+        ],
+        "port": "text 67",
+        "proxy": "text 69",
+        "routing-mark": 70,
+        "rule": "text 68",
+        "target": "text 64"
+      }
+    },
+    "tunnel/empty": {
+      "fields": {
+        "network": []
+      }
+    },
+    "tunnel/needed": {
+      "fields": {
+        "name": "text 85",
+        "network": [
+          "text 82",
+          "text 83"
+        ],
+        "target": "text 84"
+      }
+    },
+    "tunnel/none": {
+      "error": "'' has unset fields: name, network, target"
+    },
+    "tunnel/nulls": {},
+    "tunnel/other-kinds": {
+      "fields": {
+        "listen": "-76",
+        "name": "75",
+        "network": [
+          "-72",
+          "-73"
+        ],
+        "port": "-77",
+        "proxy": "79",
+        "routing-mark": 80,
+        "target": "74"
+      }
+    },
+    "tunnel/other-names": {
+      "fields": {
+        "listen": "text 1",
+        "name": "text 90",
+        "network": [
+          "text 87",
+          "text 88"
+        ],
+        "port": "text 2",
+        "proxy": "text 4",
+        "routing-mark": 5,
+        "rule": "text 3",
+        "target": "text 89"
+      }
+    },
+    "tunnel/wrong": {
+      "error": "'network' is not a slice,'target' expected type 'string', got unconvertible type '[]interface {}','listen' expected type 'string', got unconvertible type 'map[string]interface {}','port' expected type 'string', got unconvertible type 'map[string]interface {}','rule' expected type 'string', got unconvertible type 'map[string]interface {}',cannot parse 'routing-mark' as int: strconv.ParseInt: parsing \"zz\": invalid syntax"
+    },
+    "tunnel/wrong-again": {
+      "error": "'network[0]' expected type 'string', got unconvertible type '[]interface {}','name' expected type 'string', got unconvertible type '[]interface {}','port' expected type 'string', got unconvertible type 'bool','proxy' expected type 'string', got unconvertible type 'map[string]interface {}'"
+    },
+    "vless/all": {
+      "fields": {
+        "allow-insecure": true,
+        "certificate": "text 25",
+        "client-auth-cert": "text 28",
+        "client-auth-type": "text 27",
+        "decryption": "text 90",
+        "ech-key": "text 29",
+        "grpc-service-name": "text 24",
+        "jls-config": {
+          "alpn": [
+            "text 74",
+            "text 75"
+          ],
+          "dest": "text 72",
+          "enable": true,
+          "proxy": "text 76",
+          "rate-limit": 77,
+          "sni": "text 71",
+          "users": [
+            {
+              "password": "text 67",
+              "username": "text 66"
+            },
+            {
+              "password": "text 70",
+              "username": "text 69"
+            }
+          ]
+        },
+        "listen": "text 14",
+        "mux-option": {
+          "brutal": {
+            "down": "text 12",
+            "enabled": true,
+            "up": "text 11"
+          },
+          "padding": true
+        },
+        "name": "text 13",
+        "port": "text 15",
+        "private-key": "text 26",
+        "proxy": "text 17",
+        "reality-config": {
+          "dest": "text 79",
+          "limit-fallback-download": {
+            "after-bytes": 4,
+            "burst-bytes-per-sec": 6,
+            "bytes-per-sec": 5
+          },
+          "limit-fallback-upload": {
+            "after-bytes": 90,
+            "burst-bytes-per-sec": 2,
+            "bytes-per-sec": 1
+          },
+          "max-time-difference": 87,
+          "private-key": "text 80",
+          "proxy": "text 88",
+          "server-names": [
+            "text 85",
+            "text 86"
+          ],
+          "short-id": [
+            "text 82",
+            "text 83"
+          ]
+        },
+        "res-tls": {
+          "dest": "text 56",
+          "enable": true,
+          "min-record-len": 59,
+          "password": "text 57",
+          "proxy": "text 61",
+          "rate-limit": 60,
+          "restls-script": "text 58"
+        },
+        "routing-mark": 18,
+        "rule": "text 16",
+        "shadow-tls": {
+          "enable": true,
+          "handshake": {
+            "dest": "text 43",
+            "proxy": "text 44"
+          },
+          "handshake-for-server-name": {
+            "k0": {
+              "dest": "text 47",
+              "proxy": "text 48"
+            },
+            "k1": {
+              "dest": "text 50",
+              "proxy": "text 51"
+            }
+          },
+          "password": "text 34",
+          "strict-mode": true,
+          "users": [
+            {
+              "name": "text 37",
+              "password": "text 38"
+            },
+            {
+              "name": "text 40",
+              "password": "text 41"
+            }
+          ],
+          "version": 33,
+          "wildcard-sni": "text 53"
+        },
+        "users": [
+          {
+            "flow": "text 85",
+            "username": "text 83",
+            "uuid": "text 84"
+          },
+          {
+            "flow": "text 89",
+            "username": "text 87",
+            "uuid": "text 88"
+          }
+        ],
+        "ws-path": "text 1",
+        "xhttp-config": {
+          "host": "text 4",
+          "mode": "text 5",
+          "no-sse-header": true,
+          "path": "text 3",
+          "sc-max-buffered-posts": "text 22",
+          "sc-max-each-post-bytes": "text 23",
+          "sc-stream-up-server-secs": "text 21",
+          "seq-key": "text 16",
+          "seq-placement": "text 15",
+          "session-key": "text 14",
+          "session-placement": "text 13",
+          "uplink-chunk-size": "text 19",
+          "uplink-data-key": "text 18",
+          "uplink-data-placement": "text 17",
+          "uplink-http-method": "text 12",
+          "x-padding-bytes": "text 6",
+          "x-padding-header": "text 9",
+          "x-padding-key": "text 8",
+          "x-padding-method": "text 11",
+          "x-padding-obfs-mode": true,
+          "x-padding-placement": "text 10"
+        }
+      }
+    },
+    "vless/empty": {
+      "fields": {
+        "users": []
+      }
+    },
+    "vless/needed": {
+      "fields": {
+        "name": "text 56",
+        "users": [
+          {
+            "flow": "text 51",
+            "username": "text 49",
+            "uuid": "text 50"
+          },
+          {
+            "flow": "text 55",
+            "username": "text 53",
+            "uuid": "text 54"
+          }
+        ]
+      }
+    },
+    "vless/none": {
+      "error": "'' has unset fields: name, users"
+    },
+    "vless/nulls": {},
+    "vless/other-kinds": {
+      "fields": {
+        "certificate": "5.35E+01",
+        "client-auth-cert": "5.65E+01",
+        "client-auth-type": "55",
+        "decryption": "-28",
+        "grpc-service-name": "-52",
+        "jls-config": {
+          "alpn": [
+            "-12",
+            "1.35E+01"
+          ],
+          "dest": "1.05E+01",
+          "proxy": "14",
+          "rate-limit": 15,
+          "sni": "-9",
+          "users": [
+            {
+              "password": "-5",
+              "username": "-4"
+            },
+            {
+              "username": "7"
+            }
+          ]
+        },
+        "listen": "-42",
+        "mux-option": {
+          "brutal": {
+            "down": "-40",
+            "up": "39"
+          },
+          "padding": true
+        },
+        "name": "4.15E+01",
+        "port": "4.35E+01",
+        "proxy": "4.55E+01",
+        "reality-config": {
+          "limit-fallback-download": {
+            "after-bytes": 32,
+            "burst-bytes-per-sec": 34,
+            "bytes-per-sec": 33
+          },
+          "limit-fallback-upload": {
+            "after-bytes": 28,
+            "burst-bytes-per-sec": 30,
+            "bytes-per-sec": 29
+          },
+          "max-time-difference": 25,
+          "private-key": "18",
+          "proxy": "-26",
+          "server-names": [
+            "2.35E+01",
+            "2.45E+01"
+          ],
+          "short-id": [
+            "",
+            ""
+          ]
+        },
+        "res-tls": {
+          "min-record-len": 87,
+          "password": "85",
+          "proxy": "89",
+          "rate-limit": 88,
+          "restls-script": "8.65E+01"
+        },
+        "routing-mark": 46,
+        "rule": "44",
+        "shadow-tls": {
+          "handshake": {
+            "dest": "7.15E+01",
+            "proxy": "72"
+          },
+          "handshake-for-server-name": {
+            "k0": {
+              "dest": "75",
+              "proxy": "76"
+            },
+            "k1": {}
+          },
+          "password": "6.25E+01",
+          "users": [
+            {
+              "password": "66"
+            },
+            {}
+          ],
+          "version": 61,
+          "wildcard-sni": "-81"
+        },
+        "users": [
+          {
+            "flow": "-23",
+            "username": "21"
+          },
+          {
+            "flow": "2.75E+01",
+            "uuid": "2.65E+01"
+          }
+        ],
+        "ws-path": "2.95E+01",
+        "xhttp-config": {
+          "host": "-32",
+          "mode": "3.35E+01",
+          "path": "-31",
+          "sc-max-buffered-posts": "50",
+          "sc-stream-up-server-secs": "4.95E+01",
+          "seq-key": "44",
+          "seq-placement": "-43",
+          "session-key": "42",
+          "session-placement": "41",
+          "uplink-chunk-size": "4.75E+01",
+          "uplink-data-placement": "-45",
+          "x-padding-header": "3.75E+01",
+          "x-padding-method": "-39",
+          "x-padding-placement": "-38"
+        }
+      }
+    },
+    "vless/other-names": {
+      "fields": {
+        "allow-insecure": true,
+        "certificate": "text 1",
+        "client-auth-cert": "text 4",
+        "client-auth-type": "text 3",
+        "decryption": "text 66",
+        "ech-key": "text 5",
+        "grpc-service-name": "text 90",
+        "jls-config": {
+          "alpn": [
+            "text 50",
+            "text 51"
+          ],
+          "dest": "text 48",
+          "enable": true,
+          "proxy": "text 52",
+          "rate-limit": 53,
+          "sni": "text 47",
+          "users": [
+            {
+              "password": "text 43",
+              "username": "text 42"
+            },
+            {
+              "password": "text 46",
+              "username": "text 45"
+            }
+          ]
+        },
+        "listen": "text 80",
+        "mux-option": {
+          "brutal": {
+            "down": "text 78",
+            "enabled": true,
+            "up": "text 77"
+          },
+          "padding": true
+        },
+        "name": "text 79",
+        "port": "text 81",
+        "private-key": "text 2",
+        "proxy": "text 83",
+        "reality-config": {
+          "dest": "text 55",
+          "limit-fallback-download": {
+            "after-bytes": 70,
+            "burst-bytes-per-sec": 72,
+            "bytes-per-sec": 71
+          },
+          "limit-fallback-upload": {
+            "after-bytes": 66,
+            "burst-bytes-per-sec": 68,
+            "bytes-per-sec": 67
+          },
+          "max-time-difference": 63,
+          "private-key": "text 56",
+          "proxy": "text 64",
+          "server-names": [
+            "text 61",
+            "text 62"
+          ],
+          "short-id": [
+            "text 58",
+            "text 59"
+          ]
+        },
+        "res-tls": {
+          "dest": "text 32",
+          "enable": true,
+          "min-record-len": 35,
+          "password": "text 33",
+          "proxy": "text 37",
+          "rate-limit": 36,
+          "restls-script": "text 34"
+        },
+        "routing-mark": 84,
+        "rule": "text 82",
+        "shadow-tls": {
+          "enable": true,
+          "handshake": {
+            "dest": "text 19",
+            "proxy": "text 20"
+          },
+          "handshake-for-server-name": {
+            "k0": {
+              "dest": "text 23",
+              "proxy": "text 24"
+            },
+            "k1": {
+              "dest": "text 26",
+              "proxy": "text 27"
+            }
+          },
+          "password": "text 10",
+          "strict-mode": true,
+          "users": [
+            {
+              "name": "text 13",
+              "password": "text 14"
+            },
+            {
+              "name": "text 16",
+              "password": "text 17"
+            }
+          ],
+          "version": 9,
+          "wildcard-sni": "text 29"
+        },
+        "users": [
+          {
+            "flow": "text 61",
+            "username": "text 59",
+            "uuid": "text 60"
+          },
+          {
+            "flow": "text 65",
+            "username": "text 63",
+            "uuid": "text 64"
+          }
+        ],
+        "ws-path": "text 67",
+        "xhttp-config": {
+          "host": "text 70",
+          "mode": "text 71",
+          "no-sse-header": true,
+          "path": "text 69",
+          "sc-max-buffered-posts": "text 88",
+          "sc-max-each-post-bytes": "text 89",
+          "sc-stream-up-server-secs": "text 87",
+          "seq-key": "text 82",
+          "seq-placement": "text 81",
+          "session-key": "text 80",
+          "session-placement": "text 79",
+          "uplink-chunk-size": "text 85",
+          "uplink-data-key": "text 84",
+          "uplink-data-placement": "text 83",
+          "uplink-http-method": "text 78",
+          "x-padding-bytes": "text 72",
+          "x-padding-header": "text 75",
+          "x-padding-key": "text 74",
+          "x-padding-method": "text 77",
+          "x-padding-obfs-mode": true,
+          "x-padding-placement": "text 76"
+        }
+      }
+    },
+    "vless/wrong": {
+      "error": "'users' is not a slice,'xhttp-config' expected a map, got 'slice','private-key' expected type 'string', got unconvertible type 'bool','allow-insecure' expected type 'bool', got unconvertible type 'map[string]interface {}','shadow-tls' expected a map, got 'slice','res-tls' expected a map, got 'slice','jls-config' has unset fields: dest, enable, users,'reality-config' expected a map, got 'slice','port' expected type 'string', got unconvertible type 'map[string]interface {}','rule' expected type 'string', got unconvertible type 'bool'"
+    },
+    "vless/wrong-again": {
+      "error": "'users[0]' has unset fields: uuid,'xhttp-config' expected a map, got 'string','client-auth-cert' expected type 'string', got unconvertible type 'map[string]interface {}','allow-insecure' expected type 'bool', got unconvertible type 'string','shadow-tls' expected a map, got 'slice','res-tls' has unset fields: dest, enable, password,'jls-config' has unset fields: dest, enable, users,'reality-config' expected a map, got 'slice','mux-option' expected a map, got 'string','port' expected type 'string', got unconvertible type '[]interface {}','rule' expected type 'string', got unconvertible type '[]interface {}'"
+    },
+    "vmess/all": {
+      "fields": {
+        "certificate": "text 10",
+        "client-auth-cert": "text 13",
+        "client-auth-type": "text 12",
+        "ech-key": "text 14",
+        "grpc-service-name": "text 9",
+        "jls-config": {
+          "alpn": [
+            "text 58",
+            "text 59"
+          ],
+          "dest": "text 56",
+          "enable": true,
+          "proxy": "text 60",
+          "rate-limit": 61,
+          "sni": "text 55",
+          "users": [
+            {
+              "password": "text 51",
+              "username": "text 50"
+            },
+            {
+              "password": "text 54",
+              "username": "text 53"
+            }
+          ]
+        },
+        "listen": "text 48",
+        "mekya-config": {
+          "enable": true,
+          "h2-pool-size": 11,
+          "kcp": {
+            "congestion": true,
+            "downlink-capacity": 24,
+            "enable": true,
+            "header": "text 29",
+            "mtu": 21,
+            "read-buffer": 27,
+            "seed": "text 28",
+            "tti": 22,
+            "uplink-capacity": 23,
+            "write-buffer": 26
+          },
+          "max-request-size": 13,
+          "max-simultaneous-write-connection": 17,
+          "max-write-delay": 12,
+          "max-write-duration-ms": 16,
+          "max-write-size": 15,
+          "packet-writing-buffer": 18,
+          "polling-interval-initial": 14,
+          "url": "text 10"
+        },
+        "mkcp-config": {
+          "congestion": true,
+          "downlink-capacity": 35,
+          "enable": true,
+          "header": "text 40",
+          "mtu": 32,
+          "read-buffer": 38,
+          "seed": "text 39",
+          "tti": 33,
+          "uplink-capacity": 34,
+          "write-buffer": 37
+        },
+        "mux-option": {
+          "brutal": {
+            "down": "text 46",
+            "enabled": true,
+            "up": "text 45"
+          },
+          "padding": true
+        },
+        "name": "text 47",
+        "port": "text 49",
+        "private-key": "text 11",
+        "proxy": "text 51",
+        "reality-config": {
+          "dest": "text 63",
+          "limit-fallback-download": {
+            "after-bytes": 78,
+            "burst-bytes-per-sec": 80,
+            "bytes-per-sec": 79
+          },
+          "limit-fallback-upload": {
+            "after-bytes": 74,
+            "burst-bytes-per-sec": 76,
+            "bytes-per-sec": 75
+          },
+          "max-time-difference": 71,
+          "private-key": "text 64",
+          "proxy": "text 72",
+          "server-names": [
+            "text 69",
+            "text 70"
+          ],
+          "short-id": [
+            "text 66",
+            "text 67"
+          ]
+        },
+        "res-tls": {
+          "dest": "text 40",
+          "enable": true,
+          "min-record-len": 43,
+          "password": "text 41",
+          "proxy": "text 45",
+          "rate-limit": 44,
+          "restls-script": "text 42"
+        },
+        "routing-mark": 52,
+        "rule": "text 50",
+        "shadow-tls": {
+          "enable": true,
+          "handshake": {
+            "dest": "text 27",
+            "proxy": "text 28"
+          },
+          "handshake-for-server-name": {
+            "k0": {
+              "dest": "text 31",
+              "proxy": "text 32"
+            },
+            "k1": {
+              "dest": "text 34",
+              "proxy": "text 35"
+            }
+          },
+          "password": "text 18",
+          "strict-mode": true,
+          "users": [
+            {
+              "name": "text 21",
+              "password": "text 22"
+            },
+            {
+              "name": "text 24",
+              "password": "text 25"
+            }
+          ],
+          "version": 17,
+          "wildcard-sni": "text 37"
+        },
+        "tlsmirror-config": {
+          "connection-enrolment": {
+            "primary-egress-outbound": "text 6",
+            "primary-ingress-outbound": "text 5"
+          },
+          "defer-instance-derived-write-time": {
+            "base-nanoseconds": 89,
+            "uniform-random-multiplier-nanoseconds": 90
+          },
+          "dest": "text 83",
+          "explicit-nonce-ciphersuites": [
+            86,
+            87
+          ],
+          "primary-key": "text 82",
+          "proxy": "text 84",
+          "sequence-watermarking-enabled": true,
+          "transport-layer-padding": {
+            "enabled": true
+          }
+        },
+        "users": [
+          {
+            "alterId": 3,
+            "username": "text 1",
+            "uuid": "text 2"
+          },
+          {
+            "alterId": 7,
+            "username": "text 5",
+            "uuid": "text 6"
+          }
+        ],
+        "ws-path": "text 8"
+      }
+    },
+    "vmess/empty": {
+      "fields": {
+        "users": []
+      }
+    },
+    "vmess/needed": {
+      "fields": {
+        "name": "text 26",
+        "users": [
+          {
+            "alterId": 21,
+            "username": "text 19",
+            "uuid": "text 20"
+          },
+          {
+            "alterId": 25,
+            "username": "text 23",
+            "uuid": "text 24"
+          }
+        ]
+      }
+    },
+    "vmess/none": {
+      "error": "'' has unset fields: name, users"
+    },
+    "vmess/nulls": {},
+    "vmess/other-kinds": {
+      "fields": {
+        "certificate": "64",
+        "client-auth-cert": "67",
+        "client-auth-type": "-66",
+        "ech-key": "-68",
+        "grpc-service-name": "6.35E+01",
+        "jls-config": {
+          "alpn": [
+            "22",
+            ""
+          ],
+          "dest": "2.05E+01",
+          "rate-limit": 25,
+          "sni": "-19",
+          "users": [
+            {
+              "password": "-15",
+              "username": "-14"
+            },
+            {
+              "password": "-18",
+              "username": "17"
+            }
+          ]
+        },
+        "listen": "1.25E+01",
+        "mekya-config": {
+          "h2-pool-size": 65,
+          "kcp": {
+            "downlink-capacity": 78,
+            "header": "83",
+            "mtu": 75,
+            "read-buffer": 81,
+            "seed": "82",
+            "tti": 76,
+            "uplink-capacity": 77,
+            "write-buffer": 80
+          },
+          "max-request-size": 67,
+          "max-simultaneous-write-connection": 71,
+          "max-write-delay": 66,
+          "max-write-duration-ms": 70,
+          "max-write-size": 69,
+          "packet-writing-buffer": 72,
+          "polling-interval-initial": 68,
+          "url": "64"
+        },
+        "mkcp-config": {
+          "congestion": true,
+          "downlink-capacity": 89,
+          "header": "-4",
+          "mtu": 86,
+          "read-buffer": 2,
+          "seed": "3",
+          "tti": 87,
+          "uplink-capacity": 88,
+          "write-buffer": 1
+        },
+        "mux-option": {
+          "brutal": {
+            "enabled": true,
+            "up": "9.5E+00"
+          }
+        },
+        "name": "11",
+        "port": "-13",
+        "private-key": "65",
+        "reality-config": {
+          "dest": "27",
+          "limit-fallback-download": {
+            "after-bytes": 42,
+            "burst-bytes-per-sec": 44,
+            "bytes-per-sec": 43
+          },
+          "limit-fallback-upload": {
+            "after-bytes": 38,
+            "burst-bytes-per-sec": 40,
+            "bytes-per-sec": 39
+          },
+          "max-time-difference": 35,
+          "private-key": "2.85E+01",
+          "proxy": "36",
+          "server-names": [
+            "-33",
+            "-34"
+          ],
+          "short-id": [
+            "30",
+            "31"
+          ]
+        },
+        "res-tls": {
+          "dest": "-4",
+          "enable": true,
+          "min-record-len": 7,
+          "password": "-5",
+          "proxy": "9",
+          "rate-limit": 8,
+          "restls-script": "6"
+        },
+        "routing-mark": 16,
+        "shadow-tls": {
+          "handshake": {
+            "dest": "81",
+            "proxy": "8.25E+01"
+          },
+          "handshake-for-server-name": {
+            "k0": {
+              "dest": "8.55E+01",
+              "proxy": "-86"
+            },
+            "k1": {
+              "dest": "8.85E+01"
+            }
+          },
+          "password": "72",
+          "users": [
+            {
+              "name": "7.55E+01"
+            },
+            {
+              "name": "-78",
+              "password": "-79"
+            }
+          ],
+          "version": 71,
+          "wildcard-sni": "-1"
+        },
+        "tlsmirror-config": {
+          "connection-enrolment": {
+            "primary-egress-outbound": "6.05E+01",
+            "primary-ingress-outbound": "59"
+          },
+          "defer-instance-derived-write-time": {
+            "base-nanoseconds": 53,
+            "uniform-random-multiplier-nanoseconds": 54
+          },
+          "dest": "-47",
+          "explicit-nonce-ciphersuites": [
+            50,
+            51
+          ],
+          "primary-key": "-46",
+          "proxy": "4.85E+01",
+          "transport-layer-padding": {
+            "enabled": true
+          }
+        },
+        "users": [
+          {
+            "alterId": 57,
+            "username": "-55",
+            "uuid": "56"
+          },
+          {
+            "alterId": 61,
+            "username": "59"
+          }
+        ],
+        "ws-path": "-62"
+      }
+    },
+    "vmess/other-names": {
+      "fields": {
+        "certificate": "text 38",
+        "client-auth-cert": "text 41",
+        "client-auth-type": "text 40",
+        "ech-key": "text 42",
+        "grpc-service-name": "text 37",
+        "jls-config": {
+          "alpn": [
+            "text 86",
+            "text 87"
+          ],
+          "dest": "text 84",
+          "enable": true,
+          "proxy": "text 88",
+          "rate-limit": 89,
+          "sni": "text 83",
+          "users": [
+            {
+              "password": "text 79",
+              "username": "text 78"
+            },
+            {
+              "password": "text 82",
+              "username": "text 81"
+            }
+          ]
+        },
+        "listen": "text 76",
+        "mekya-config": {
+          "enable": true,
+          "h2-pool-size": 39,
+          "kcp": {
+            "congestion": true,
+            "downlink-capacity": 52,
+            "enable": true,
+            "header": "text 57",
+            "mtu": 49,
+            "read-buffer": 55,
+            "seed": "text 56",
+            "tti": 50,
+            "uplink-capacity": 51,
+            "write-buffer": 54
+          },
+          "max-request-size": 41,
+          "max-simultaneous-write-connection": 45,
+          "max-write-delay": 40,
+          "max-write-duration-ms": 44,
+          "max-write-size": 43,
+          "packet-writing-buffer": 46,
+          "polling-interval-initial": 42,
+          "url": "text 38"
+        },
+        "mkcp-config": {
+          "congestion": true,
+          "downlink-capacity": 63,
+          "enable": true,
+          "header": "text 68",
+          "mtu": 60,
+          "read-buffer": 66,
+          "seed": "text 67",
+          "tti": 61,
+          "uplink-capacity": 62,
+          "write-buffer": 65
+        },
+        "mux-option": {
+          "brutal": {
+            "down": "text 74",
+            "enabled": true,
+            "up": "text 73"
+          },
+          "padding": true
+        },
+        "name": "text 75",
+        "port": "text 77",
+        "private-key": "text 39",
+        "proxy": "text 79",
+        "reality-config": {
+          "dest": "text 1",
+          "limit-fallback-download": {
+            "after-bytes": 16,
+            "burst-bytes-per-sec": 18,
+            "bytes-per-sec": 17
+          },
+          "limit-fallback-upload": {
+            "after-bytes": 12,
+            "burst-bytes-per-sec": 14,
+            "bytes-per-sec": 13
+          },
+          "max-time-difference": 9,
+          "private-key": "text 2",
+          "proxy": "text 10",
+          "server-names": [
+            "text 7",
+            "text 8"
+          ],
+          "short-id": [
+            "text 4",
+            "text 5"
+          ]
+        },
+        "res-tls": {
+          "dest": "text 68",
+          "enable": true,
+          "min-record-len": 71,
+          "password": "text 69",
+          "proxy": "text 73",
+          "rate-limit": 72,
+          "restls-script": "text 70"
+        },
+        "routing-mark": 80,
+        "rule": "text 78",
+        "shadow-tls": {
+          "enable": true,
+          "handshake": {
+            "dest": "text 55",
+            "proxy": "text 56"
+          },
+          "handshake-for-server-name": {
+            "k0": {
+              "dest": "text 59",
+              "proxy": "text 60"
+            },
+            "k1": {
+              "dest": "text 62",
+              "proxy": "text 63"
+            }
+          },
+          "password": "text 46",
+          "strict-mode": true,
+          "users": [
+            {
+              "name": "text 49",
+              "password": "text 50"
+            },
+            {
+              "name": "text 52",
+              "password": "text 53"
+            }
+          ],
+          "version": 45,
+          "wildcard-sni": "text 65"
+        },
+        "tlsmirror-config": {
+          "connection-enrolment": {
+            "primary-egress-outbound": "text 34",
+            "primary-ingress-outbound": "text 33"
+          },
+          "defer-instance-derived-write-time": {
+            "base-nanoseconds": 27,
+            "uniform-random-multiplier-nanoseconds": 28
+          },
+          "dest": "text 21",
+          "explicit-nonce-ciphersuites": [
+            24,
+            25
+          ],
+          "primary-key": "text 20",
+          "proxy": "text 22",
+          "sequence-watermarking-enabled": true,
+          "transport-layer-padding": {
+            "enabled": true
+          }
+        },
+        "users": [
+          {
+            "alterId": 31,
+            "username": "text 29",
+            "uuid": "text 30"
+          },
+          {
+            "alterId": 35,
+            "username": "text 33",
+            "uuid": "text 34"
+          }
+        ],
+        "ws-path": "text 36"
+      }
+    },
+    "vmess/wrong": {
+      "error": "'users' is not a slice,'grpc-service-name' expected type 'string', got unconvertible type '[]interface {}','shadow-tls' has unset fields: enable,'res-tls' has unset fields: dest, enable, password,'jls-config' expected a map, got 'string','reality-config' expected a map, got 'string','tlsmirror-config' expected a map, got 'slice','mekya-config' expected a map, got 'int','mkcp-config' expected a map, got 'int','mux-option' expected a map, got 'int','listen' expected type 'string', got unconvertible type 'bool','rule' expected type 'string', got unconvertible type '[]interface {}'"
+    },
+    "vmess/wrong-again": {
+      "error": "'users' is not a slice,'private-key' expected type 'string', got unconvertible type 'map[string]interface {}','client-auth-type' expected type 'string', got unconvertible type 'bool','shadow-tls' expected a map, got 'slice','res-tls' expected a map, got 'string','jls-config' expected a map, got 'slice','reality-config' has unset fields: dest, private-key, server-names, short-id,'mekya-config' expected a map, got 'string','mkcp-config' expected a map, got 'string'"
+    }
+  }
+}
