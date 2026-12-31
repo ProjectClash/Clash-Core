@@ -1,0 +1,19 @@
+[package]
+name = "clash-apple"
+description = "C interface of the Clash core for Apple platforms"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+name = "clash_apple"
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+clash-core.workspace = true
+
+[lints]
+workspace = true

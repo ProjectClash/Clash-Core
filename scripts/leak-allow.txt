@@ -1,0 +1,2 @@
+# Reviewed exceptions of leak_gate.py, one a line:
+# <rule> <path> <digest the gate printed> <why it is safe to publish>

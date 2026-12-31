@@ -1,0 +1,104 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions: {}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  leaks:
+    name: Leak gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read # to fetch the commits
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          # The commits themselves, not the merge GitHub makes of them.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Install gitleaks
+        run: |
+          scripts/install-tools.sh "$RUNNER_TEMP/tools" gitleaks
+          echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
+
+      # A contributor's fork carries the contributor's own identity; our branches carry ours.
+      - name: Check every commit
+        env:
+          OWN: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          range=(HEAD)
+          if [ -n "$BASE" ]; then range=("$BASE..HEAD"); fi
+          own=()
+          # Main also holds squashed contributions, whose author is the contributor.
+          if [ "$OWN" = true ] && [ -n "$BASE" ]; then own=(--own); fi
+          python3 scripts/leak_gate.py "${own[@]}" --range "${range[@]}"
+          gitleaks git --no-banner --redact --log-opts="${range[*]}"
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read # to check out
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install tools
+        run: |
+          scripts/install-tools.sh "$RUNNER_TEMP/tools" cargo-deny actionlint zizmor
+          echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
+          rustup toolchain install
+      - name: Run the checks
+        run: scripts/check.sh
+      - name: Check that no tracked file changed
+        run: git diff --exit-code
+
+  apple:
+    name: Apple slices
+    runs-on: macos-26
+    timeout-minutes: 60
+    permissions:
+      contents: read # to check out
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: rustup toolchain install
+      - name: Test on macOS
+        run: cargo test --workspace --locked
+      - name: Build and check Clash.xcframework
+        run: scripts/build-apple.sh
+
+  # The one check `main` requires, so a job added above needs no change in the repository's settings.
+  gate:
+    name: gate
+    if: always()
+    needs: [leaks, lint, apple]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for result in $RESULTS; do
+            [ "$result" = success ] || { echo "a job ended as $result" >&2; exit 1; }
+          done

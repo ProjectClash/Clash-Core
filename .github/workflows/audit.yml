@@ -1,0 +1,31 @@
+name: audit
+
+# Advisories appear without a commit here, so the dependencies are checked again every week.
+on:
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: audit
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  dependencies:
+    name: Dependencies
+    if: ${{ !github.event.repository.fork }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read # to check out
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check
+        run: |
+          scripts/install-tools.sh "$RUNNER_TEMP/tools" cargo-deny
+          rustup toolchain install
+          "$RUNNER_TEMP/tools/cargo-deny" check

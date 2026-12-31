@@ -1,0 +1,4 @@
+module Clash {
+    header "ClashCore.h"
+    export *
+}

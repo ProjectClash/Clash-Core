@@ -1,0 +1,17 @@
+/target/
+/dist/
+*.xcframework/
+.DS_Store
+.idea/
+.vscode/
+__pycache__/
+
+# Never belongs in this repository.
+.env*
+*.key
+*.p8
+*.p12
+*.pem
+*.mobileprovision
+*.provisionprofile
+/private/

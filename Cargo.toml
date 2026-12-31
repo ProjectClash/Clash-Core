@@ -1,0 +1,26 @@
+[workspace]
+resolver = "3"
+members = ["crates/clash-core", "crates/clash-apple"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+rust-version = "1.100"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/ProjectClash/Clash-Core"
+publish = false
+
+[workspace.dependencies]
+clash-core = { path = "crates/clash-core" }
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+undocumented_unsafe_blocks = "warn"
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+strip = "debuginfo"

@@ -1,0 +1,32 @@
+name: Bug report
+description: Something does not work as the Go core or the documentation says
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Issues are public. Take out servers, passwords, subscription links, keys and names first.
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit, and platform
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Smallest profile and steps that show it
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Private data
+      options:
+        - label: I removed servers, credentials, links and personal details.
+          required: true
