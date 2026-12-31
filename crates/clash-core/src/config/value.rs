@@ -108,6 +108,36 @@ impl Value {
     }
 }
 
+impl From<&str> for Value {
+    fn from(text: &str) -> Self {
+        Self::Text(text.into())
+    }
+}
+
+impl From<bool> for Value {
+    fn from(value: bool) -> Self {
+        Self::Bool(value)
+    }
+}
+
+impl From<i64> for Value {
+    fn from(number: i64) -> Self {
+        Self::Int(number)
+    }
+}
+
+impl From<Map<Self>> for Value {
+    fn from(map: Map<Self>) -> Self {
+        Self::Map(map)
+    }
+}
+
+impl<T: Into<Self>> From<Vec<T>> for Value {
+    fn from(list: Vec<T>) -> Self {
+        Self::List(list.into_iter().map(Into::into).collect())
+    }
+}
+
 /// Writes a number as `1.5E+00`.
 pub(crate) fn scientific(number: f64, letter: char) -> String {
     if number.is_infinite() {
@@ -180,6 +210,11 @@ impl<T> Map<T> {
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.pairs.is_empty()
+    }
+
+    /// The same with any kind of value.
+    pub(crate) fn set(&mut self, name: &str, value: impl Into<T>) {
+        self.insert(name, value.into());
     }
 
     /// Puts a value in the place of the one that has this name, or at the end.

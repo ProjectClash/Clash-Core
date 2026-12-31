@@ -12,6 +12,8 @@ be the same.
   Filters are tried on a list of names and addresses. Go picks which of several errors comes first by chance at times;
   then all of them are listed, and one has to match.
 - `options/` holds proxies and listeners of every type, to compare each of their fields. Nothing is made of them.
+- `links/` holds subscriptions: share links of every kind, and the files of proxy providers with their `override`. Links are
+  parted at `://`, as the leak gate lets no link into this repository, not even one that is made up.
 - `oracle/` asks the reference. Its `go.mod` says which version that is.
 
 CI asks again on every change and fails when an answer here is not the reference's. The run then shows the
@@ -33,8 +35,8 @@ Not taken over is that mihomo garbles a `%` in some of its errors: `parsing "5%"
 ## Not compared yet
 
 - What a protocol itself refuses, such as a cipher that is none. That comes with each protocol.
-- `override` of proxy providers, and share links in place of a list of proxies.
-- Profiles encrypted with `age`.
+- `override-expr`, a small language of its own to change proxies with.
+- Files encrypted with `age`.
 - What happens when a data file is missing: the reference downloads it.
 - The rule types that [ProjectClash/Clash](https://github.com/ProjectClash/Clash) adds to mihomo:
   `SOURCE-APP-SIGNING-ID`, `SOURCE-APP-TEAM-ID`, `PROTOCOL`, `SUBNET` and `CELLULAR-RADIO`.

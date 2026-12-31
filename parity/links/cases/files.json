@@ -1,0 +1,501 @@
+{
+ "files": {
+  "override/00": {
+   "provider": "{}",
+   "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
+  },
+  "override/01": {
+   "provider": "{filter: HK}",
+   "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
+  },
+  "override/02": {
+   "provider": "{exclude-type: direct}",
+   "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
+  },
+  "override/03": {
+   "provider": "{dialer-proxy: x}",
+   "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
+  },
+  "override/04": {
+   "provider": "{override: {}}",
+   "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
+  },
+  "override/05": {
+   "provider": "{override: {tfo: true, mptcp: true, udp: false, udp-over-tcp: true, up: 5, down: 6, dialer-proxy: d, skip-cert-verify: true, name-cert-verify: n, interface-name: en0, routing-mark: 5, ip-version: ipv4}}",
+   "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
+  },
+  "override/06": {
+   "provider": "{override: {dialer-proxy: d}, dialer-proxy: x}",
+   "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
+  },
+  "override/07": {
+   "provider": "{override: {additional-prefix: 'a ', additional-suffix: ' b'}}",
+   "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
+  },
+  "override/08": {
+   "provider": "{override: {additional-prefix: 5, additional-suffix: 1.5}}",
+   "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
+  },
+  "override/09": {
+   "provider": "{override: x}",
+   "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
+  },
+  "override/10": {
+   "provider": "{override: [x]}",
+   "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
+  },
+  "override/11": {
+   "provider": "{override: {tfo: x, routing-mark: [1]}}",
+   "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
+  },
+  "override/12": {
+   "provider": "{override: {proxy-name: x}}",
+   "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
+  },
+  "override/13": {
+   "provider": "{override: {proxy-name: [x]}}",
+   "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
+  },
+  "override/14": {
+   "provider": "{override: {proxy-name: [{}]}}",
+   "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
+  },
+  "override/15": {
+   "provider": "{override: {proxy-name: [{pattern: x}]}}",
+   "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
+  },
+  "override/16": {
+   "provider": "{override: {proxy-name: [{target: x}]}}",
+   "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
+  },
+  "override/17": {
+   "provider": "{override: {proxy-name: [{pattern: '(', target: x}]}}",
+   "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
+  },
+  "override/18": {
+   "provider": "{override: {proxy-name: [{pattern: [x], target: x}]}}",
+   "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
+  },
+  "override/19": {
+   "provider": "{override: {proxy-name: [{pattern: 5, target: 6}]}}",
+   "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
+  },
+  "override/20": {
+   "provider": "{override: {proxy-name: [{pattern: ~, target: 6}]}}",
+   "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
+  },
+  "override/21": {
+   "provider": "{override: {proxy-name: ~, additional-prefix: ~}}",
+   "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
+  },
+  "override/22": {
+   "provider": "{override: {tfo: 1}}",
+   "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
+  },
+  "override/23": {
+   "provider": "{override: {tfo: 'true'}}",
+   "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
+  },
+  "override/24": {
+   "provider": "{override: {TFO: true}}",
+   "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
+  },
+  "override/25": {
+   "provider": "{override: {proxy-name: [{pattern: HK, target: US}]}}",
+   "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
+  },
+  "override/26": {
+   "provider": "{override: {proxy-name: [{pattern: '1', target: '2'}]}, filter: '1'}",
+   "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
+  },
+  "override/27": {
+   "provider": "{override: {additional-prefix: ''}}",
+   "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
+  },
+  "override/28": {
+   "provider": "{override: {proxy-name: [{pattern: HK, target: X}, {pattern: X, target: Y}], additional-prefix: X}}",
+   "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
+  },
+  "override/29": {
+   "provider": "{override: {proxy-name: [{pattern: '.*', target: same}]}}",
+   "text": "proxies:\n- {name: HK 1, type: socks5, server: s.example, port: 1}\n- {name: US 1, type: http, server: s.example, port: 1}\n- {name: HK 2, type: direct}\n"
+  },
+  "rename/000": {
+   "provider": "{override: {proxy-name: [{pattern: \"a\", target: \"b\"}]}}",
+   "text": "proxies: [{name: \"banana\", type: direct}]"
+  },
+  "rename/001": {
+   "provider": "{override: {proxy-name: [{pattern: \"(a)(n)\", target: \"$2$1\"}]}}",
+   "text": "proxies: [{name: \"banana\", type: direct}]"
+  },
+  "rename/002": {
+   "provider": "{override: {proxy-name: [{pattern: \"(?<x>a)(n)\", target: \"$1$2\"}]}}",
+   "text": "proxies: [{name: \"banana\", type: direct}]"
+  },
+  "rename/003": {
+   "provider": "{override: {proxy-name: [{pattern: \"(?<x>a)(n)\", target: \"${x}${1}${2}$x\"}]}}",
+   "text": "proxies: [{name: \"banana\", type: direct}]"
+  },
+  "rename/004": {
+   "provider": "{override: {proxy-name: [{pattern: \"a\", target: \"$0$&\"}]}}",
+   "text": "proxies: [{name: \"banana\", type: direct}]"
+  },
+  "rename/005": {
+   "provider": "{override: {proxy-name: [{pattern: \"n\", target: \"[$`|$'|$_]\"}]}}",
+   "text": "proxies: [{name: \"banana\", type: direct}]"
+  },
+  "rename/006": {
+   "provider": "{override: {proxy-name: [{pattern: \"(a)|(n)\", target: \"$+\"}]}}",
+   "text": "proxies: [{name: \"banana\", type: direct}]"
+  },
+  "rename/007": {
+   "provider": "{override: {proxy-name: [{pattern: \"a\", target: \"$+\"}]}}",
+   "text": "proxies: [{name: \"banana\", type: direct}]"
+  },
+  "rename/008": {
+   "provider": "{override: {proxy-name: [{pattern: \"a\", target: \"$$1$\"}]}}",
+   "text": "proxies: [{name: \"banana\", type: direct}]"
+  },
+  "rename/009": {
+   "provider": "{override: {proxy-name: [{pattern: \"a\", target: \"$\"}]}}",
+   "text": "proxies: [{name: \"banana\", type: direct}]"
+  },
+  "rename/010": {
+   "provider": "{override: {proxy-name: [{pattern: \"(a)\", target: \"$10\"}]}}",
+   "text": "proxies: [{name: \"banana\", type: direct}]"
+  },
+  "rename/011": {
+   "provider": "{override: {proxy-name: [{pattern: \"(a)\", target: \"${10}\"}]}}",
+   "text": "proxies: [{name: \"banana\", type: direct}]"
+  },
+  "rename/012": {
+   "provider": "{override: {proxy-name: [{pattern: \"(a)\", target: \"${1\"}]}}",
+   "text": "proxies: [{name: \"banana\", type: direct}]"
+  },
+  "rename/013": {
+   "provider": "{override: {proxy-name: [{pattern: \"(a)\", target: \"${}\"}]}}",
+   "text": "proxies: [{name: \"banana\", type: direct}]"
+  },
+  "rename/014": {
+   "provider": "{override: {proxy-name: [{pattern: \"(a)\", target: \"${ 1}\"}]}}",
+   "text": "proxies: [{name: \"banana\", type: direct}]"
+  },
+  "rename/015": {
+   "provider": "{override: {proxy-name: [{pattern: \"(a)\", target: \"$01\"}]}}",
+   "text": "proxies: [{name: \"banana\", type: direct}]"
+  },
+  "rename/016": {
+   "provider": "{override: {proxy-name: [{pattern: \"(a)\", target: \"$2\"}]}}",
+   "text": "proxies: [{name: \"banana\", type: direct}]"
+  },
+  "rename/017": {
+   "provider": "{override: {proxy-name: [{pattern: \"(a)\", target: \"${y}\"}]}}",
+   "text": "proxies: [{name: \"banana\", type: direct}]"
+  },
+  "rename/018": {
+   "provider": "{override: {proxy-name: [{pattern: \"a*\", target: \"-\"}]}}",
+   "text": "proxies: [{name: \"baaac\", type: direct}]"
+  },
+  "rename/019": {
+   "provider": "{override: {proxy-name: [{pattern: \"\", target: \"-\"}]}}",
+   "text": "proxies: [{name: \"abc\", type: direct}]"
+  },
+  "rename/020": {
+   "provider": "{override: {proxy-name: [{pattern: \"$\", target: \"!\"}]}}",
+   "text": "proxies: [{name: \"abc\", type: direct}]"
+  },
+  "rename/021": {
+   "provider": "{override: {proxy-name: [{pattern: \"^\", target: \"!\"}]}}",
+   "text": "proxies: [{name: \"abc\", type: direct}]"
+  },
+  "rename/022": {
+   "provider": "{override: {proxy-name: [{pattern: \"\\\\b\", target: \"|\"}]}}",
+   "text": "proxies: [{name: \"a bc\", type: direct}]"
+  },
+  "rename/023": {
+   "provider": "{override: {proxy-name: [{pattern: \"(?=n)\", target: \"|\"}]}}",
+   "text": "proxies: [{name: \"banana\", type: direct}]"
+  },
+  "rename/024": {
+   "provider": "{override: {proxy-name: [{pattern: \"(?<=a)\", target: \"|\"}]}}",
+   "text": "proxies: [{name: \"banana\", type: direct}]"
+  },
+  "rename/025": {
+   "provider": "{override: {proxy-name: [{pattern: \"x*\", target: \"-\"}]}}",
+   "text": "proxies: [{name: \"äöü\", type: direct}]"
+  },
+  "rename/026": {
+   "provider": "{override: {proxy-name: [{pattern: \"(b)?a\", target: \"[$1]\"}]}}",
+   "text": "proxies: [{name: \"banana\", type: direct}]"
+  },
+  "rename/027": {
+   "provider": "{override: {proxy-name: [{pattern: \"A\", target: \"b\"}]}}",
+   "text": "proxies: [{name: \"banana\", type: direct}]"
+  },
+  "rename/028": {
+   "provider": "{override: {proxy-name: [{pattern: \"(?i)A\", target: \"b\"}]}}",
+   "text": "proxies: [{name: \"banana\", type: direct}]"
+  },
+  "rename/029": {
+   "provider": "{override: {proxy-name: [{pattern: \"\\\\s+\", target: \" \"}]}}",
+   "text": "proxies: [{name: \"a   b  c\", type: direct}]"
+  },
+  "rename/030": {
+   "provider": "{override: {proxy-name: [{pattern: \"^(.*?)\\\\s*\\\\|.*$\", target: \"$1\"}]}}",
+   "text": "proxies: [{name: \"HK 1 | x5\", type: direct}]"
+  },
+  "rename/031": {
+   "provider": "{override: {proxy-name: [{pattern: \"(\\\\d+)\", target: \"<$1>\"}]}}",
+   "text": "proxies: [{name: \"a1b22\", type: direct}]"
+  },
+  "rename/032": {
+   "provider": "{override: {proxy-name: [{pattern: \".\", target: \"$&$&\"}]}}",
+   "text": "proxies: [{name: \"🇭🇰x\", type: direct}]"
+  },
+  "rename/033": {
+   "provider": "{override: {proxy-name: [{pattern: \"[🇦-🇿]{2}\", target: \"\"}]}}",
+   "text": "proxies: [{name: \"🇭🇰 HK\", type: direct}]"
+  },
+  "rename/034": {
+   "provider": "{override: {proxy-name: [{pattern: \"(?<a>x)(?<b>y)(z)\", target: \"$1$2$3$+\"}]}}",
+   "text": "proxies: [{name: \"xyz\", type: direct}]"
+  },
+  "rename/035": {
+   "provider": "{override: {proxy-name: [{pattern: \"(?:a)(n)\", target: \"$1\"}]}}",
+   "text": "proxies: [{name: \"banana\", type: direct}]"
+  },
+  "rename/036": {
+   "provider": "{override: {proxy-name: [{pattern: \"a|(n)\", target: \"<$1>\"}]}}",
+   "text": "proxies: [{name: \"banana\", type: direct}]"
+  },
+  "rename/037": {
+   "provider": "{override: {proxy-name: [{pattern: \"(a)\", target: \"${1}0\"}]}}",
+   "text": "proxies: [{name: \"banana\", type: direct}]"
+  },
+  "rename/038": {
+   "provider": "{override: {proxy-name: [{pattern: \"(a)\", target: \"${1x}\"}]}}",
+   "text": "proxies: [{name: \"banana\", type: direct}]"
+  },
+  "rename/039": {
+   "provider": "{override: {proxy-name: [{pattern: \"(a)\", target: \"${a-b}\"}]}}",
+   "text": "proxies: [{name: \"banana\", type: direct}]"
+  },
+  "rename/040": {
+   "provider": "{override: {proxy-name: [{pattern: \"(?<é>a)\", target: \"${é}!\"}]}}",
+   "text": "proxies: [{name: \"banana\", type: direct}]"
+  },
+  "rename/041": {
+   "provider": "{override: {proxy-name: [{pattern: \"(((a)))\", target: \"$1$2$3$4\"}]}}",
+   "text": "proxies: [{name: \"banana\", type: direct}]"
+  },
+  "rename/042": {
+   "provider": "{override: {proxy-name: [{pattern: \"(a)\", target: \"$1x$\"}]}}",
+   "text": "proxies: [{name: \"banana\", type: direct}]"
+  },
+  "rename/043": {
+   "provider": "{override: {proxy-name: [{pattern: \"a\", target: \"\\\\1\\\\n\"}]}}",
+   "text": "proxies: [{name: \"banana\", type: direct}]"
+  },
+  "rename/044": {
+   "provider": "{override: {proxy-name: [{pattern: \"(?n)(a)\", target: \"$1\"}]}}",
+   "text": "proxies: [{name: \"banana\", type: direct}]"
+  },
+  "rename/045": {
+   "provider": "{override: {proxy-name: [{pattern: \"(a)(?#c)(n)\", target: \"$2\"}]}}",
+   "text": "proxies: [{name: \"banana\", type: direct}]"
+  },
+  "rename/046": {
+   "provider": "{override: {proxy-name: [{pattern: \"(a)\\\\1\", target: \"$1\"}]}}",
+   "text": "proxies: [{name: \"baab\", type: direct}]"
+  },
+  "rename/047": {
+   "provider": "{override: {proxy-name: [{pattern: \"a{2}\", target: \"\"}]}}",
+   "text": "proxies: [{name: \"baab\", type: direct}]"
+  },
+  "rename/048": {
+   "provider": "{override: {proxy-name: [{pattern: \"n\", target: \"${0}\"}]}}",
+   "text": "proxies: [{name: \"banana\", type: direct}]"
+  },
+  "rename/049": {
+   "provider": "{override: {proxy-name: [{pattern: \"n\", target: \"$&&\"}]}}",
+   "text": "proxies: [{name: \"banana\", type: direct}]"
+  },
+  "text/00": {
+   "provider": "{}",
+   "text": ""
+  },
+  "text/01": {
+   "provider": "{}",
+   "text": "~"
+  },
+  "text/02": {
+   "provider": "{}",
+   "text": "{}"
+  },
+  "text/03": {
+   "provider": "{}",
+   "text": "proxies: ~"
+  },
+  "text/04": {
+   "provider": "{}",
+   "text": "proxies: []"
+  },
+  "text/05": {
+   "provider": "{}",
+   "text": "proxies: x"
+  },
+  "text/06": {
+   "provider": "{}",
+   "text": "proxies: [x]"
+  },
+  "text/07": {
+   "provider": "{}",
+   "text": "proxies: 5"
+  },
+  "text/08": {
+   "provider": "{}",
+   "text": "x: 1"
+  },
+  "text/09": {
+   "provider": "{}",
+   "text": "[]"
+  },
+  "text/10": {
+   "provider": "{}",
+   "text": "x"
+  },
+  "text/11": {
+   "provider": "{}",
+   "text": "5"
+  },
+  "text/12": {
+   "provider": "{}",
+   "text": "proxies: [{name: a}]"
+  },
+  "text/13": {
+   "provider": "{}",
+   "text": "proxies: [{type: direct}]"
+  },
+  "text/14": {
+   "provider": "{}",
+   "text": "proxies: [{name: a, type: direct}, {name: a, type: direct}]"
+  },
+  "text/15": {
+   "provider": "{}",
+   "text": "proxies: [{name: a, type: what}]"
+  },
+  "text/16": {
+   "provider": "{}",
+   "text": "proxies: [{name: a, type: http}]"
+  },
+  "text/17": {
+   "provider": "{}",
+   "text": "a: b: c"
+  },
+  "text/18": {
+   "provider": "{}",
+   "text": "\t"
+  },
+  "text/19": {
+   "provider": "{}",
+   "text": "Proxies: [{name: a, type: direct}]"
+  },
+  "text/20": {
+   "provider": "{}",
+   "text": "proxies: [{name: a, type: direct}]\nproxies: []"
+  },
+  "text/21": {
+   "provider": "{}",
+   "text": "# nothing"
+  },
+  "text/22": {
+   "provider": "{}",
+   "text": "proxies: &a [{name: a, type: direct}]\nx: *a"
+  },
+  "text/23": {
+   "provider": "{}",
+   "text": "proxies: [{name: 5, type: direct}]"
+  },
+  "text/24": {
+   "provider": "{}",
+   "text": "\u0000"
+  },
+  "text/25": {
+   "provider": "{}",
+   "text": "%PDF"
+  },
+  "links/two": {
+   "provider": "{}",
+   "links": {
+    "lines": [
+     [
+      "socks5",
+      "server.example:1#a"
+     ],
+     [
+      "http",
+      "server.example:1#b"
+     ]
+    ]
+   }
+  },
+  "links/filter": {
+   "provider": "{filter: a}",
+   "links": {
+    "lines": [
+     [
+      "socks5",
+      "server.example:1#a"
+     ],
+     [
+      "http",
+      "server.example:1#b"
+     ]
+    ]
+   }
+  },
+  "links/override": {
+   "provider": "{override: {additional-prefix: 'x ', tfo: true}}",
+   "links": {
+    "lines": [
+     [
+      "socks5",
+      "server.example:1#a"
+     ]
+    ]
+   }
+  },
+  "links/no-port": {
+   "provider": "{}",
+   "links": {
+    "lines": [
+     [
+      "hysteria",
+      "server.example#a"
+     ]
+    ]
+   }
+  },
+  "links/none": {
+   "provider": "{}",
+   "links": {
+    "lines": [
+     [
+      "what",
+      "x"
+     ]
+    ]
+   }
+  },
+  "links/one-line-of-yaml": {
+   "provider": "{}",
+   "links": {
+    "lines": [
+     [
+      "a: b"
+     ]
+    ]
+   }
+  }
+ }
+}

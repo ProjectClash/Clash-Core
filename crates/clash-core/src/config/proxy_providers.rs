@@ -4,13 +4,23 @@ use std::collections::HashSet;
 
 use fancy_regex::Regex;
 
+use super::decode::read_into;
 use super::fields::{self, Names};
 use super::outbounds::{Outbound, Proxy};
+use super::overrides::Overrides;
+use super::share_links;
 use super::sources::Web;
 use super::{Map, Source, Surroundings, Value};
 use crate::Error;
 use crate::error::error;
-use crate::rules::{Ranges, pattern, ranges, text};
+use crate::rules::pattern::{self, Replacer};
+use crate::rules::{Ranges, ranges, text};
+
+settings! {
+    ProviderFile as "provider.ProxySchema" {
+        proxies: Option<Vec<Map<Value>>> = "proxies",
+    }
+}
 
 fields! {
     /// `health-check` of a provider.
@@ -37,7 +47,7 @@ fields! {
         payload: Vec<Map<Value>> = "payload",
         age_secret_key: String = "age-secret-key",
         health_check: HealthCheck = "health-check",
-        overrides: Map<Value> = "override",
+        overrides: Overrides = "override",
         header: Map<Vec<String>> = "header",
     }
 }
@@ -58,7 +68,8 @@ pub struct ProxyProvider {
     /// The proxies of an `inline` provider, or those of `payload`, which stand in until the file is there.
     pub proxies: Vec<Outbound>,
     /// What to change in each proxy.
-    pub overrides: Map<Value>,
+    pub overrides: Overrides,
+    renames: Vec<Replacer>,
     filters: Vec<Regex>,
     exclude_filters: Vec<Regex>,
     exclude_types: Vec<String>,
@@ -98,6 +109,7 @@ impl ProxyProvider {
             health_check,
             expected_status,
             proxies: Vec::new(),
+            renames: fields.overrides.renames().map_err(Error)?,
             overrides: fields.overrides,
             filters,
             exclude_filters,
@@ -108,6 +120,24 @@ impl ProxyProvider {
             provider.proxies = provider.take(&fields.payload)?;
         }
         Ok(provider)
+    }
+
+    /// Reads the file of the provider: a list under the key `proxies`, or share links.
+    ///
+    /// # Errors
+    /// Returns why the file as a whole cannot be used.
+    pub fn read_file(&self, text: &[u8]) -> Result<Vec<Outbound>, Error> {
+        let mut file = ProviderFile::default();
+        let list = match read_into(text, &mut file) {
+            Ok(()) => file.proxies,
+            Err(no_yaml) => Some(
+                share_links::read(text).map_err(|why| Error(format!("{}, {why}", no_yaml.0)))?,
+            ),
+        };
+        match list {
+            Some(list) => self.take(&list),
+            None => error("file must have a `proxies` field"),
+        }
     }
 
     /// Picks from a list of proxies those that the provider lets through.
@@ -139,6 +169,7 @@ impl ProxyProvider {
                     let through = Value::Text(self.dialer_proxy.as_str().into());
                     fields.insert("dialer-proxy", through);
                 }
+                self.overrides.apply(&self.renames, &mut fields);
                 let proxy = Proxy::read(&fields)
                     .map_err(|why| Error(format!("proxy {at} error: {}", why.0)))?;
                 proxies.push(Outbound::Proxy(proxy));

@@ -22,6 +22,127 @@ pub fn compile(pattern: &str, ignore_case: bool) -> Result<Regex, String> {
         .map_err(|why| refused(why.to_string()))
 }
 
+/// Replaces what a pattern matches in a text, as .NET does.
+#[derive(Clone, Debug)]
+pub struct Replacer {
+    regex: Regex,
+    parts: Vec<Part>,
+}
+
+/// What a match is replaced with.
+#[derive(Clone, Debug, PartialEq)]
+enum Part {
+    Text(String),
+    Group(usize),
+    /// What stands before the match, and behind it.
+    Before,
+    Behind,
+    /// The whole text.
+    All,
+}
+
+impl Replacer {
+    /// Takes `$1`, `${name}`, `$&`, `` $` ``, `$'`, `$+`, `$_` and `$$` in `with` for what they stand for.
+    pub fn new(pattern: &str, with: &str) -> Result<Self, String> {
+        let regex = compile(pattern, false)?;
+        let mut groups = Groups::default();
+        let mut translator = Translator::new(pattern, &mut groups, true);
+        translator.run()?;
+        let mut parts = Vec::new();
+        let (mut text, mut rest) = (String::new(), with);
+        while let Some((before, after)) = rest.split_once('$') {
+            text.push_str(before);
+            match groups.named_in(after) {
+                Some((part, length)) => {
+                    if !text.is_empty() {
+                        parts.push(Part::Text(std::mem::take(&mut text)));
+                    }
+                    parts.push(part);
+                    rest = &after[length..];
+                }
+                None => {
+                    text.push('$');
+                    rest = after.strip_prefix('$').unwrap_or(after);
+                }
+            }
+        }
+        text.push_str(rest);
+        if !text.is_empty() {
+            parts.push(Part::Text(text));
+        }
+        Ok(Self { regex, parts })
+    }
+
+    /// Replaces every match.
+    pub fn replace(&self, text: &str) -> String {
+        let (mut out, mut done, mut from) = (String::new(), 0, 0);
+        while let Ok(Some(found)) = self.regex.captures_from_pos(text, from) {
+            let Some(whole) = found.get(0) else { break };
+            out.push_str(&text[done..whole.start()]);
+            for part in &self.parts {
+                out.push_str(match part {
+                    Part::Text(text) => text,
+                    Part::Group(number) => found.get(*number).map_or("", |group| group.as_str()),
+                    Part::Before => &text[..whole.start()],
+                    Part::Behind => &text[whole.end()..],
+                    Part::All => text,
+                });
+            }
+            done = whole.end();
+            from = done;
+            if whole.start() == whole.end() {
+                // An empty match is only found once at a place.
+                let Some(next) = text[from..].chars().next() else {
+                    break;
+                };
+                from += next.len_utf8();
+            }
+        }
+        out + &text[done..]
+    }
+}
+
+impl Groups {
+    /// Finds what stands behind a `$`, and how long it is.
+    fn named_in(&self, text: &str) -> Option<(Part, usize)> {
+        let part = match text.chars().next()? {
+            '&' => Part::Group(0),
+            '`' => Part::Before,
+            '\'' => Part::Behind,
+            '_' => Part::All,
+            // The last group, which is the whole match if there is none.
+            '+' => Part::Group(self.by_number(self.0.len()).unwrap_or_default()),
+            '{' => {
+                let end = text.find('}')?;
+                let name = &text[1..end];
+                let group = if name.starts_with(|c: char| c.is_ascii_digit()) {
+                    self.numbered(name.parse().ok()?)
+                } else {
+                    self.by_name(name)
+                };
+                return Some((Part::Group(group?), end + 1));
+            }
+            c if c.is_ascii_digit() => {
+                let length = text.bytes().take_while(u8::is_ascii_digit).count();
+                return Some((
+                    Part::Group(self.numbered(text[..length].parse().ok()?)?),
+                    length,
+                ));
+            }
+            _ => return None,
+        };
+        Some((part, 1))
+    }
+
+    fn numbered(&self, number: usize) -> Option<usize> {
+        if number == 0 {
+            Some(0)
+        } else {
+            self.by_number(number)
+        }
+    }
+}
+
 fn translate(pattern: &str) -> Result<String, String> {
     let mut groups = Groups::default();
     // The first pass only counts the groups, since a pattern may refer to one before it opens.

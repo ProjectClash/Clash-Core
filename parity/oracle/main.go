@@ -24,7 +24,7 @@ const module = "github.com/metacubex/mihomo"
 func main() {
 	log.SetFlags(0)
 	log.SetPrefix("oracle: ")
-	root := flag.String("root", "..", "directory that holds rules/, profiles/, configs/ and options/, each with cases/ and answers/")
+	root := flag.String("root", "..", "directory that holds rules/, profiles/, configs/, options/ and links/, each with cases/ and answers/")
 	write := flag.Bool("write", false, "write the answers instead of comparing them")
 	flag.Parse()
 
@@ -45,11 +45,19 @@ func main() {
 	options, optionsErr := run(filepath.Join(*root, "options"), *write, func(path string) (any, int, error) {
 		return answerOptionFile(path, reference)
 	})
-	if err := errors.Join(rulesErr, profilesErr, configsErr, optionsErr); err != nil {
+	links, linksErr := run(filepath.Join(*root, "links"), *write, func(path string) (any, int, error) {
+		cases := &LinkCases{}
+		if err := readCases(path, cases); err != nil {
+			return nil, 0, err
+		}
+		answers, err := answerLinks(cases, reference)
+		return answers, len(cases.Links) + len(cases.Files), err
+	})
+	if err := errors.Join(rulesErr, profilesErr, configsErr, optionsErr, linksErr); err != nil {
 		log.Fatal(err)
 	}
-	fmt.Printf("oracle: %d rules, %d profiles and %d proxies and listeners, answers of %s\n",
-		rules, profiles+configs, options, reference)
+	fmt.Printf("oracle: %d rules, %d profiles, %d proxies and listeners, %d subscriptions, answers of %s\n",
+		rules, profiles+configs, options, links, reference)
 }
 
 // reference names the version this program was really built with.

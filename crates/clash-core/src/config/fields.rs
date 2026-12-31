@@ -6,6 +6,7 @@
 use super::decode::{MaybeAddress, Prefix};
 use super::raw::TunStack;
 use super::value::{Map, Value};
+use crate::base64::{Broken, Letters, decode};
 use crate::net;
 
 /// How names of fields are compared, when none is written just so.
@@ -296,59 +297,14 @@ impl Field for Bytes {
         let Value::Text(text) = value else {
             return self.0.fill(name, value, names);
         };
-        self.0 = from_base64(text).map_err(|at| {
-            format!("try decode '{name}' by base64 error: illegal base64 data at input byte {at}")
-        })?;
+        self.0 =
+            decode(text.as_bytes(), Letters::Standard, true).map_err(|Broken { at, .. }| {
+                format!(
+                    "try decode '{name}' by base64 error: illegal base64 data at input byte {at}"
+                )
+            })?;
         Ok(())
     }
-}
-
-/// Reads base64 with its padding. Gives where it is wrong, as Go counts.
-fn from_base64(text: &str) -> Result<Vec<u8>, usize> {
-    let is_break = |byte: u8| byte == b'\n' || byte == b'\r';
-    let digits: Vec<_> = text
-        .bytes()
-        .enumerate()
-        .filter(|(_, byte)| !is_break(*byte))
-        .collect();
-    let mut bytes = Vec::with_capacity(digits.len() / 4 * 3);
-    let mut groups = digits.chunks(4).peekable();
-    while let Some(group) = groups.next() {
-        let mut held = 0_u32;
-        for (place, &(at, byte)) in group.iter().enumerate() {
-            let digit = match byte {
-                b'A'..=b'Z' => byte - b'A',
-                b'a'..=b'z' => byte - b'a' + 26,
-                b'0'..=b'9' => byte - b'0' + 52,
-                b'+' => 62,
-                b'/' => 63,
-                b'=' if place >= 2 => {
-                    // One more has to follow the first of two, and nothing the last.
-                    if place == 2 {
-                        match group.get(3) {
-                            None => return Err(text.len()),
-                            Some((_, b'=')) => {}
-                            Some((at, _)) => return Err(at - 1),
-                        }
-                    }
-                    if let Some(next) = groups.peek() {
-                        return Err(next[0].0);
-                    }
-                    let held = held << (6 * (4 - place));
-                    let left = held.to_be_bytes();
-                    bytes.extend(&left[1..place]);
-                    return Ok(bytes);
-                }
-                _ => return Err(at),
-            };
-            held = held << 6 | u32::from(digit);
-        }
-        if group.len() < 4 {
-            return Err(text.len() - group.len());
-        }
-        bytes.extend(&held.to_be_bytes()[1..]);
-    }
-    Ok(bytes)
 }
 
 /// Reads something that has a text form of its own. `otherwise` tells what is wrong with a value that is no text.
@@ -416,6 +372,24 @@ impl Field for MaybeAddress {
         };
         fill_from_text(self, (name, "netip.Addr"), value, read, || {
             no_address(name, value, ["addr", "z"])
+        })
+    }
+}
+
+/// A regular expression, and the text it is written as.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Pattern(pub String);
+
+impl Field for Pattern {
+    fn type_name() -> String {
+        "regexp2.Regexp".to_owned()
+    }
+
+    fn fill(&mut self, name: &str, value: &Value, _: Names) -> Result<(), String> {
+        let read =
+            |text: &str| crate::rules::pattern::compile(text, false).map(|_| Self(text.to_owned()));
+        fill_from_text(self, (name, "regexp2.Regexp"), value, read, || {
+            no_map(name, value)
         })
     }
 }

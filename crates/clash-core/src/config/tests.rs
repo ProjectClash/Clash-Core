@@ -7,11 +7,15 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value as JsonValue;
 
-use super::fields::{self, Names};
+use super::decode::read_into;
+use super::fields::{self, Names, Pattern};
 use super::listeners::ListenerOptions;
 use super::proxy_options::SingMux;
 use super::raw::{MaybeAddress, Ordered, Prefix, Profile, Tunnel};
+use super::share_links;
 use super::{Bytes, IpVersion, Map, ProxyKind, ProxyOptions, Value};
+use super::{Outbound, ProxyProvider, Surroundings};
+use crate::rules::text::quote;
 
 /// What an error says behind the name of this core.
 fn said(why: &crate::Error) -> String {
@@ -93,6 +97,12 @@ impl<T: Json> Json for Box<T> {
 }
 
 impl Json for Bytes {
+    fn json(&self) -> JsonValue {
+        self.0.json()
+    }
+}
+
+impl Json for Pattern {
     fn json(&self) -> JsonValue {
         self.0.json()
     }
@@ -371,6 +381,189 @@ fn options_are_read_as_the_reference_does() {
         }
     }
     assert!(count > 400, "only {count}");
+    let shown = wrong.iter().take(20).cloned().collect::<Vec<_>>();
+    assert!(
+        wrong.is_empty(),
+        "{} of {count}:\n{}",
+        wrong.len(),
+        shown.join("\n")
+    );
+}
+
+#[derive(Deserialize)]
+struct LinkCases {
+    #[serde(default)]
+    links: BTreeMap<String, Subscription>,
+    #[serde(default)]
+    files: BTreeMap<String, ProviderFile>,
+}
+
+#[derive(Deserialize)]
+struct ProviderFile {
+    provider: String,
+    #[serde(default)]
+    text: String,
+    links: Option<Subscription>,
+}
+
+/// Links, one a line, each parted at `://`.
+#[derive(Deserialize)]
+struct Subscription {
+    lines: Vec<Vec<String>>,
+    #[serde(default)]
+    base64: String,
+}
+
+impl Subscription {
+    fn text(&self) -> String {
+        let lines: Vec<_> = self.lines.iter().map(|parts| parts.join("://")).collect();
+        let text = lines.join("\n");
+        if self.base64.is_empty() {
+            return text;
+        }
+        let digits = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let mut out = String::new();
+        for group in text.as_bytes().chunks(3) {
+            let held = group
+                .iter()
+                .fold(0_usize, |held, byte| held << 8 | usize::from(*byte));
+            let held = held << (8 * (3 - group.len()));
+            for place in 0..=group.len() {
+                out.push(char::from(digits[held >> (18 - 6 * place) & 63]));
+            }
+            if self.base64 == "padded" {
+                out.push_str(&"=".repeat(3 - group.len()));
+            }
+        }
+        out
+    }
+}
+
+#[derive(Deserialize)]
+struct LinkAnswers {
+    #[serde(default)]
+    links: BTreeMap<String, LinkAnswer>,
+    #[serde(default)]
+    files: BTreeMap<String, LinkAnswer>,
+}
+
+#[derive(Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+struct LinkAnswer {
+    #[serde(default)]
+    error: String,
+    #[serde(default)]
+    proxies: Vec<JsonValue>,
+}
+
+impl LinkAnswer {
+    fn of(read: Result<Vec<JsonValue>, String>) -> Self {
+        let (error, proxies) = match read {
+            Ok(proxies) => (String::new(), proxies),
+            Err(why) => (why, Vec::new()),
+        };
+        Self { error, proxies }
+    }
+}
+
+/// Puts one word in the place of a browser, as the oracle does, and writes all numbers alike.
+fn hide_browser(value: &mut JsonValue) {
+    match value {
+        JsonValue::Number(number) => *value = number.as_f64().into(),
+        JsonValue::Array(items) => items.iter_mut().for_each(hide_browser),
+        JsonValue::Object(fields) => {
+            for (name, value) in fields {
+                match value {
+                    JsonValue::String(text)
+                        if name == "User-Agent" && text.starts_with("Mozilla/") =>
+                    {
+                        "a browser".clone_into(text);
+                    }
+                    value => hide_browser(value),
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+fn read_provider(provider: &str, text: &str) -> Result<Vec<JsonValue>, String> {
+    let line = |outbound: &Outbound| {
+        let Outbound::Proxy(proxy) = outbound else {
+            panic!("a provider has proxies alone");
+        };
+        let common = proxy.options.common().map(|(_, common)| common.clone());
+        let common = common.unwrap_or_default();
+        format!(
+            "{}: {} tfo {} mptcp {} mark {} interface {} dialer {}",
+            proxy.name,
+            proxy.kind.name(),
+            common.tfo,
+            common.mptcp,
+            common.routing_mark,
+            quote(&common.interface_name),
+            quote(proxy.dialer().unwrap_or_default()),
+        )
+    };
+    let mut fields = Map::<Value>::default();
+    read_into(provider.as_bytes(), &mut fields).map_err(|why| why.0)?;
+    fields.set("type", "file");
+    fields.set("path", "a.txt");
+    let proxies = ProxyProvider::read("test", &fields, &Surroundings::default())
+        .and_then(|provider| provider.read_file(text.as_bytes()))
+        .map_err(|why| why.0)?;
+    Ok(proxies.iter().map(|one| line(one).into()).collect())
+}
+
+/// Links with a cipher that mihomo does not know, or a key that does not fit it. It decodes them once more in another way,
+/// and what comes out cannot work either.
+const LINKS_READ_DIFFERENTLY: &[&str] = &["ss/29", "ss/32", "ss/35"];
+
+#[test]
+fn provider_files_are_read_as_the_reference_does() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../parity/links");
+    let (mut count, mut wrong) = (0, Vec::new());
+    for entry in std::fs::read_dir(root.join("cases")).expect("cases") {
+        let file = entry.expect("an entry").file_name();
+        let cases: LinkCases = read(&root.join("cases").join(&file));
+        let mut answers: LinkAnswers = read(&root.join("answers").join(&file));
+        let known = answers
+            .links
+            .values_mut()
+            .flat_map(|answer| &mut answer.proxies);
+        known.for_each(hide_browser);
+        assert!(cases.links.keys().eq(answers.links.keys()));
+        assert!(cases.files.keys().eq(answers.files.keys()));
+        let links = cases.links.iter().map(|(name, links)| {
+            let read = share_links::read(links.text().as_bytes());
+            let json = |fields: Map<Value>| {
+                let mut json = fields.json();
+                hide_browser(&mut json);
+                json
+            };
+            let read = read.map(|all| all.into_iter().map(json).collect());
+            (name, read, &answers.links[name])
+        });
+        let files = cases.files.iter().map(|(name, file)| {
+            let links = file.links.as_ref().map(Subscription::text);
+            let text = links.unwrap_or_else(|| file.text.clone());
+            let read = read_provider(&file.provider, &text);
+            (name, read, &answers.files[name])
+        });
+        for (name, read, want) in links.chain(files) {
+            count += 1;
+            let got = LinkAnswer::of(read);
+            // Where the reference crashes, this core has to refuse the file, in words of its own.
+            let crashed =
+                want.error.starts_with("the reference crashes: ") && !got.error.is_empty();
+            if LINKS_READ_DIFFERENTLY.contains(&name.as_str()) {
+                assert_ne!(got, *want, "{name} does not differ any more");
+            } else if got != *want && !crashed {
+                wrong.push(format!("{name}\n  got  {got:?}\n  want {want:?}"));
+            }
+        }
+    }
+    assert!(count > 300, "only {count}");
     let shown = wrong.iter().take(20).cloned().collect::<Vec<_>>();
     assert!(
         wrong.is_empty(),
