@@ -8,6 +8,7 @@ pub(crate) mod decode;
 #[macro_use]
 mod fields;
 mod dns;
+pub mod expression;
 mod filters;
 mod groups;
 mod hosts;

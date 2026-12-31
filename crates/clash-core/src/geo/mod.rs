@@ -12,6 +12,7 @@ use crate::Error;
 use crate::addresses::AddressSet;
 pub(crate) use lists::SiteMatcher;
 pub(crate) use mmdb::Database;
+pub(crate) use regexp::{Named, compile_named};
 
 /// The bytes of a file: read into memory, or mapped, which keeps them out of the memory a system counts.
 pub type Data = Arc<dyn AsRef<[u8]> + Send + Sync>;

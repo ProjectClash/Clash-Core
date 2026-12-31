@@ -160,25 +160,123 @@
     },
     "override/26": {
       "proxies": [
-        "HK 2: Socks5 tfo false mptcp false mark 0 interface \"\" dialer \"\"",
-        "US 2: Http tfo false mptcp false mark 0 interface \"\" dialer \"\""
+        "HK 1!: Socks5 tfo false mptcp false mark 0 interface \"\" dialer \"\"",
+        "US 1!: Http tfo false mptcp false mark 0 interface \"\" dialer \"\"",
+        "HK 2!: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
       ]
     },
     "override/27": {
+      "proxies": [
+        "A HK 1!: Socks5 tfo true mptcp false mark 0 interface \"\" dialer \"\"",
+        "A US 1!: Http tfo true mptcp false mark 0 interface \"\" dialer \"\"",
+        "A HK 2!: Direct tfo true mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "override/28": {
+      "error": "'override.override-expr' is not a slice"
+    },
+    "override/29": {
       "proxies": [
         "HK 1: Socks5 tfo false mptcp false mark 0 interface \"\" dialer \"\"",
         "US 1: Http tfo false mptcp false mark 0 interface \"\" dialer \"\"",
         "HK 2: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
       ]
     },
-    "override/28": {
+    "override/30": {
+      "error": "proxy 0 override error: override-expr[0] \"5\": filter expression must produce a mapping, got !!int"
+    },
+    "override/31": {
+      "proxies": [
+        "HK 1: Socks5 tfo false mptcp false mark 0 interface \"\" dialer \"\"",
+        "US 1: Http tfo false mptcp false mark 0 interface \"\" dialer \"\"",
+        "HK 2: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "override/32": {
+      "error": "cannot parse 'override.override-expr[0]' as provider.OverrideExpr: expression is empty"
+    },
+    "override/33": {
+      "error": "'override.override-expr[0]' has unset fields: source, statements"
+    },
+    "override/34": {
+      "error": "'override.override-expr[0]' has unset fields: statements"
+    },
+    "override/35": {
+      "error": "'override.override-expr[0]' expected a map, got 'slice'"
+    },
+    "override/36": {
+      "error": "cannot parse 'override.override-expr[1]' as provider.OverrideExpr: column 7: expected value"
+    },
+    "override/37": {
+      "error": "proxy 0 override error: override-expr[1] \".tfo += 1\": update .tfo: operator + cannot be used with !!bool and !!int"
+    },
+    "override/38": {
+      "error": "proxy 0 override error: override-expr[0] \". | select(.type == \\\"http\\\")\": filter expression produced no result; a mapping is required"
+    },
+    "override/39": {
+      "error": "proxy 0 error: '' has unset fields: name"
+    },
+    "override/40": {
+      "proxies": [
+        "5: Socks5 tfo false mptcp false mark 0 interface \"\" dialer \"\"",
+        "5: Http tfo false mptcp false mark 0 interface \"\" dialer \"\"",
+        "5: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "override/41": {
+      "error": "proxy 0 error: 'name' expected type 'string', got unconvertible type '[]interface {}'"
+    },
+    "override/42": {
+      "proxies": [
+        "same: Socks5 tfo false mptcp false mark 0 interface \"\" dialer \"\"",
+        "same: Http tfo false mptcp false mark 0 interface \"\" dialer \"\"",
+        "same: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "override/43": {
+      "error": "proxy 0 error: unsupport proxy type: what"
+    },
+    "override/44": {
+      "proxies": [
+        "HK 1: Socks5 tfo false mptcp false mark 0 interface \"s.example\" dialer \"HK 1\"",
+        "US 1: Http tfo false mptcp false mark 0 interface \"s.example\" dialer \"US 1\"",
+        "HK 2: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "override/45": {
+      "proxies": [
+        "HK 1: Socks5 tfo false mptcp false mark 0 interface \"\" dialer \"\"",
+        "HK 2: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "override/46": {
+      "proxies": [
+        "US 1: Socks5 tfo false mptcp false mark 0 interface \"\" dialer \"\"",
+        "US 1: Http tfo false mptcp false mark 0 interface \"\" dialer \"\"",
+        "US 2: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "override/47": {
+      "proxies": [
+        "HK 2: Socks5 tfo false mptcp false mark 0 interface \"\" dialer \"\"",
+        "US 2: Http tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "override/48": {
+      "proxies": [
+        "HK 1: Socks5 tfo false mptcp false mark 0 interface \"\" dialer \"\"",
+        "US 1: Http tfo false mptcp false mark 0 interface \"\" dialer \"\"",
+        "HK 2: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "override/49": {
       "proxies": [
         "XY 1: Socks5 tfo false mptcp false mark 0 interface \"\" dialer \"\"",
         "XUS 1: Http tfo false mptcp false mark 0 interface \"\" dialer \"\"",
         "XY 2: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
       ]
     },
-    "override/29": {
+    "override/50": {
       "proxies": [
         "samesame: Socks5 tfo false mptcp false mark 0 interface \"\" dialer \"\"",
         "samesame: Http tfo false mptcp false mark 0 interface \"\" dialer \"\"",

@@ -763,6 +763,22 @@ mod tests {
     }
 
     #[test]
+    fn groups_that_share_a_number_are_refused() {
+        for pattern in ["(?<n>a)(?<n>b)", "(?<1>a)(b)", "(b)(?<2>a)"] {
+            assert!(compile(pattern, true).is_err(), "{pattern}");
+        }
+        for pattern in [
+            "(?<n>a)(?<m>b)",
+            "(?<1>a)(?<2>b)",
+            "(?<n>a)(?:b)",
+            "(?<n>a)(b)",
+            "(a)(b)",
+        ] {
+            assert!(finds(&format!("^{pattern}$"), "ab"), "{pattern}");
+        }
+    }
+
+    #[test]
     fn a_subtraction_takes_away() {
         assert!(finds("^[a-z-[aeiou]]+$", "xyz"));
         assert!(!finds("^[a-z-[aeiou]]+$", "xaz"));

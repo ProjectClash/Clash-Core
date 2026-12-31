@@ -1,8 +1,10 @@
 //! `override` of a proxy provider: what to change in each of its proxies.
 
+use super::expression::Expression;
 use super::fields::Pattern;
 use super::{Map, Value};
 use crate::rules::pattern::Replacer;
+use crate::rules::text::quote;
 
 fields! {
     /// What to change. A field that is not there is left as it is.
@@ -22,6 +24,7 @@ fields! {
         additional_prefix: Option<String> = "additional-prefix",
         additional_suffix: Option<String> = "additional-suffix",
         proxy_name: Vec<Rename> = "proxy-name",
+        expressions: Vec<Expression> = "override-expr",
     }
 
     /// How to change a name.
@@ -47,7 +50,11 @@ impl Overrides {
     }
 
     /// Changes the fields of a proxy.
-    pub(super) fn apply(&self, renames: &[Replacer], fields: &mut Map<Value>) {
+    pub(super) fn apply(
+        &self,
+        renames: &[Replacer],
+        fields: &mut Map<Value>,
+    ) -> Result<(), String> {
         for (name, value) in [
             ("tfo", self.tfo),
             ("mptcp", self.mptcp),
@@ -75,19 +82,25 @@ impl Overrides {
             fields.set("routing-mark", mark as i64);
         }
 
-        let Some(Value::Text(name)) = fields.get("name") else {
-            return;
-        };
-        let mut name = name.to_string();
-        for rename in renames {
-            name = rename.replace(&name);
+        if let Some(Value::Text(name)) = fields.get("name") {
+            let mut name = name.to_string();
+            for rename in renames {
+                name = rename.replace(&name);
+            }
+            let around = |text: &Option<String>| text.clone().unwrap_or_default();
+            let (before, behind) = (
+                around(&self.additional_prefix),
+                around(&self.additional_suffix),
+            );
+            fields.set("name", format!("{before}{name}{behind}").as_str());
         }
-        let around = |text: &Option<String>| text.clone().unwrap_or_default();
-        let (before, behind) = (
-            around(&self.additional_prefix),
-            around(&self.additional_suffix),
-        );
-        fields.set("name", format!("{before}{name}{behind}").as_str());
+        for (at, expression) in self.expressions.iter().enumerate() {
+            expression.apply(fields).map_err(|why| {
+                let source = quote(&expression.source);
+                format!("override-expr[{at}] {source}: {why}")
+            })?;
+        }
+        Ok(())
     }
 }
 
@@ -111,7 +124,7 @@ mod tests {
         let mut overrides = Overrides::default();
         fields::read(&want, Names::AnyCase, &mut overrides).expect("overrides");
         let mut proxy = read("{down: old, other: kept, name: a}");
-        overrides.apply(&[], &mut proxy);
+        overrides.apply(&[], &mut proxy).expect("a proxy");
         assert_eq!(proxy.len(), want.len() + 2);
         let show = |value: Option<&Value>| value.map(|value| value.show('v'));
         for (name, value) in want.iter() {

@@ -1,0 +1,1629 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "expressions": [
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\x{`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p(`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: unexpected ): `)\\Q\\\t`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?=`"
+    },
+    {
+      "set": {
+        "x": "ΑΒ αβ \\ é́KK ſ"
+      }
+    },
+    {
+      "set": {
+        "x": "x\tA--{02}{,2}"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\1`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: unexpected ): `)*\\P{L}\\pé\\D`"
+    },
+    {
+      "set": {
+        "x": "<|>x<|>\t<|>A<|>-<|>-<|>{<|>0<|>2<|>}<|>{<|>,<|>2<|>}<|>"
+      }
+    },
+    {
+      "set": {
+        "x": "x\tA--{02}{,2}"
+      }
+    },
+    {
+      "set": {
+        "x": "a.b-a]b[ &&~~ #"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\E`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing closing ]: `[^`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing closing ]: `[[:alpha:\\_(?i-s)\\.`"
+    },
+    {
+      "set": {
+        "x": "é中 ab\nAB{2}"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\é`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\x4{`"
+    },
+    {
+      "set": {
+        "x": "aab12 b_1.a"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p{`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing argument to repetition operator: `{90}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing argument to repetition operator: `{0}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\pé`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing closing ]: `[^`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing argument to repetition operator: `?`"
+    },
+    {
+      "set": {
+        "x": "ΑΒ αβ \\ é́KK ſ"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\pé`"
+    },
+    {
+      "set": {
+        "x": "x\tA<-|><-|>{02}{,2}"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `[:foo:]`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p{\\07??\\a`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\E`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p`"
+    },
+    {
+      "set": {
+        "x": "a.<b-|>a]b[ &&~~ #"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?P`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `a--`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid repeat count: `{3,2}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\E`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?=`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing argument to repetition operator: `+`"
+    },
+    {
+      "set": {
+        "x": "x\tA--{02}{,2}"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p{`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\R`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid nested repetition operator: `?{0,}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid named capture: `(?<a-b>`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\pé`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `[:alpha:[[:foo:]`"
+    },
+    {
+      "set": {
+        "x": "x\tA--{02}{,2}"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?i\\`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p{Foo}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\é`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\K`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid named capture: `(?<a-b>`"
+    },
+    {
+      "set": {
+        "x": "a.b-a]b[ &&~~ #"
+      }
+    },
+    {
+      "set": {
+        "x": "<|>a<|>.<|>b<|>-<|>a<|>]<|>b<|>[<|> <|>&<|>&<|>~<|>~<|> <|>#<|>"
+      }
+    },
+    {
+      "set": {
+        "x": "x\tA--{02}{,2}"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?i-)`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?i-)`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing closing ]: `[^(?i:)`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p{sc=Han}`"
+    },
+    {
+      "set": {
+        "x": "x\tA--{02}{,2}"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: unexpected ): `)\\Q*\\E\\Q\\E\\p{Foo}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\d`"
+    },
+    {
+      "set": {
+        "x": "a.b-a]b[ &&~~ #"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p{Alphabetic}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p{sc=Han}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid repeat count: `{1001}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `i-)`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing argument to repetition operator: `{0,}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\x{D800}-é`"
+    },
+    {
+      "set": {
+        "x": "a.b-a]b[ &&~~ #"
+      }
+    },
+    {
+      "set": {
+        "x": "x\tA-<|>-<|>{0<|>2}<|>{<|>,2}<|>"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `a--`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing argument to repetition operator: `{1,2}`"
+    },
+    {
+      "set": {
+        "x": "é中 ab\nA<B{2}|}>"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing argument to repetition operator: `+?`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing closing ): `(?P<n>中#\\p{letter}`"
+    },
+    {
+      "set": {
+        "x": "aab12 b_1.a"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing argument to repetition operator: `??`"
+    },
+    {
+      "set": {
+        "x": "a.b-a]b[ &&~~ #"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\x4-`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing closing ]: `[a`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?P`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\pé`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?i(`"
+    },
+    {
+      "set": {
+        "x": "ΑΒ αβ \\ é́KK ſ"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing argument to repetition operator: `??`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?=`"
+    },
+    {
+      "set": {
+        "x": "é中 ab\nAB{2}"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing closing ]: `[^\\a`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\K`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?x`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing argument to repetition operator: `??`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid named capture: `(?<>`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid nested repetition operator: `{0,}{0}`"
+    },
+    {
+      "set": {
+        "x": "é中< a|>b<\nA|>B{2}"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid named capture: `(?P<n中\\P{L})`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p{Foo}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?-)`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid repeat count: `{1001}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid nested repetition operator: `{2,}+?`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p[`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing argument to repetition operator: `+`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\b`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid named capture: `(?P<n(?=a)\\p{Greek}[[:alpha:`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p{`"
+    },
+    {
+      "set": {
+        "x": "<é|><中|> <a|><b|>\n<A|><B|>{2}"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p{}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?i-)`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\pé`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\x{110000`"
+    },
+    {
+      "set": {
+        "x": "aab12 b_1.a"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing argument to repetition operator: `{90}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\K`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?{`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing argument to repetition operator: `{0,}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p{}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?P`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\d`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p{Foo}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p{Foo}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p{}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\e`"
+    },
+    {
+      "set": {
+        "x": "x\tA--{02}{,2}"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing closing ): `(?i:[a~~b]\\07\\p{Lu}`"
+    },
+    {
+      "set": {
+        "x": "aab12 b_1.a"
+      }
+    },
+    {
+      "set": {
+        "x": "é中 <a|a>b\nAB{2}"
+      }
+    },
+    {
+      "set": {
+        "x": "a.b-a]b[ &&~~ #"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `[:foo:]`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?[`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p{}`"
+    },
+    {
+      "set": {
+        "x": "x\tA--{02}{,2}"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid named capture: `(?<a-b>`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p{Foo}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p{sc=Han}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\x{[`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid repeat count: `{3,2}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p{Alphabetic}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing argument to repetition operator: `{1,2}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing argument to repetition operator: `*`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing argument to repetition operator: `{30}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid repeat count: `{1001}`"
+    },
+    {
+      "set": {
+        "x": "x\tA--{02}{,2}"
+      }
+    },
+    {
+      "set": {
+        "x": "aab12 b_1.a"
+      }
+    },
+    {
+      "set": {
+        "x": "<|>Α<|>Β<|> <|>α<|>β<|> <|>\\<|> <|>é<|>́<|>K<|>K<|> <|>ſ<|>"
+      }
+    },
+    {
+      "set": {
+        "x": "é中 ab\nAB{2}"
+      }
+    },
+    {
+      "set": {
+        "x": "ΑΒ αβ \\ é́KK ſ"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\x4`"
+    },
+    {
+      "set": {
+        "x": "<a|><a|><b|>12 <b|>_1.<a|>"
+      }
+    },
+    {
+      "set": {
+        "x": "x\tA--{02}{,2}<|>"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p{}`"
+    },
+    {
+      "set": {
+        "x": "é中 ab\nAB{2}"
+      }
+    },
+    {
+      "set": {
+        "x": "é<中|> ab\nAB{2}"
+      }
+    },
+    {
+      "set": {
+        "x": "a.b-a]b[ &&~~ #"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p)`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `b-a`"
+    },
+    {
+      "set": {
+        "x": "<|>a<|>a<|>b<|>1<|>2<|> <|>b<|>_<|>1<|>.<|>a<|>"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\C`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p{`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p{2`"
+    },
+    {
+      "set": {
+        "x": "ΑΒ αβ \\ é́KK ſ"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\pé`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: unexpected ): `)\\Q\\E[[:alpha:]]`"
+    },
+    {
+      "set": {
+        "x": "a.b-a]b[ &&~~ #"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?P`"
+    },
+    {
+      "set": {
+        "x": "é中 ab\nAB{2}"
+      }
+    },
+    {
+      "set": {
+        "x": "<ΑΒ|>< α|>β \\< é|><́K|>K< ſ|>"
+      }
+    },
+    {
+      "set": {
+        "x": "<|>x<|>\t<|>A<|>-<|>-<|>{<|>0<|>2<|>}<|>{<|>,<|>2<|>}<|>"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p{b`"
+    },
+    {
+      "set": {
+        "x": "é中 ab<\n|>AB{2}"
+      }
+    },
+    {
+      "set": {
+        "x": "aab12 b_1.a"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid repeat count: `{1001}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\x{D800}-é`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `[:foo:]`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing argument to repetition operator: `{0,}`"
+    },
+    {
+      "set": {
+        "x": "a.b-a<]b|>[ &&~~ #"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `[:foo:]`"
+    },
+    {
+      "set": {
+        "x": "ΑΒ αβ \\ é́KK ſ"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing argument to repetition operator: `??`"
+    },
+    {
+      "set": {
+        "x": "<Α|><Β|> <α|><β|> \\ <é|>́<K|><K|> <ſ|>"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\Z`"
+    },
+    {
+      "set": {
+        "x": "aab12 b_1.a"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p{sc=Han}`"
+    },
+    {
+      "set": {
+        "x": "é中 ab\nAB{2}"
+      }
+    },
+    {
+      "set": {
+        "x": "x\tA--{02}{,2}"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\1`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing argument to repetition operator: `+`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p{Alphabetic}`"
+    },
+    {
+      "set": {
+        "x": "x\tA--{02}{,2}"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?x`"
+    },
+    {
+      "set": {
+        "x": "a<.|>b<-|>a<]|>b<[|>< |><&|><&|><~|><~|>< |><#|>"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\x{D800}-é`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing argument to repetition operator: `{1,2}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p{Foo}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing argument to repetition operator: `{30}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?x`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid named capture: `(?P<n\\x{62}\\é`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?-)`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid named capture: `(?<a-b>`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing argument to repetition operator: `?`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing closing ]: `[a(?U)(?)`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `[:foo:]`"
+    },
+    {
+      "set": {
+        "x": "a.b-a]b[ &&~~ #"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing argument to repetition operator: `+?`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\x{110000`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `[:foo:]`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?i-)`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `a--`"
+    },
+    {
+      "set": {
+        "x": "a.b-a]b[ &&~~ #"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\x{110000`"
+    },
+    {
+      "set": {
+        "x": "a.b-a]b[ &&~~ #"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\R`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing closing ]: `[\\\\f`"
+    },
+    {
+      "set": {
+        "x": "aab12 b<_|>1.a"
+      }
+    },
+    {
+      "set": {
+        "x": "<a|><a|><b|>12 <b|>_1.<a|>"
+      }
+    },
+    {
+      "set": {
+        "x": "aab12 b_1.a"
+      }
+    },
+    {
+      "set": {
+        "x": "<|>é<|>中<|> <|>a<|>b<|>\n<|>A<|>B<|>{<|>2<|>}<|>"
+      }
+    },
+    {
+      "set": {
+        "x": "a.b-a]b<[ |>&&~<~ |>#"
+      }
+    },
+    {
+      "set": {
+        "x": "é中 ab\nAB{2}"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing argument to repetition operator: `{0}`"
+    },
+    {
+      "set": {
+        "x": "<|>x<|>\t<|>A<|>-<|>-<|>{<|>0<|>2<|>}<|>{<|>,<|>2<|>}<|>"
+      }
+    },
+    {
+      "set": {
+        "x": "<|>aab12 b_1.a"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?x`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p(`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing argument to repetition operator: `{30}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p(`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?\\`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: unexpected ): `){2}(?<>\\p{^L}(?m)`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\C`"
+    },
+    {
+      "set": {
+        "x": "x\tA--{02}{,2}"
+      }
+    },
+    {
+      "set": {
+        "x": "é中 ab\nAB{2}"
+      }
+    },
+    {
+      "set": {
+        "x": "é中 <a|><b|>\nAB{2}"
+      }
+    },
+    {
+      "set": {
+        "x": "é中 ab\nAB{2}"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\h`"
+    },
+    {
+      "set": {
+        "x": "<a|>.<b|>-<a|>]<b|>[ &&<~|><~|> #"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `b-a`"
+    },
+    {
+      "set": {
+        "x": "a<.|>b<-|>a<]|>b<[|>< |><&|><&|><~|><~|>< |><#|>"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\x{110000`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing closing ]: `[^`"
+    },
+    {
+      "set": {
+        "x": "a.b-a]b[ &&~~ #"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p{Alphabetic}`"
+    },
+    {
+      "set": {
+        "x": "é中 <a|><b|>\nAB{2}"
+      }
+    },
+    {
+      "set": {
+        "x": "a.b-a]b[ &&~~ #"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing argument to repetition operator: `{2}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `b-a`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?-)`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\R`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?P`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?P`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\e`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing closing ]: `[^{0,}\\-\\f`"
+    },
+    {
+      "set": {
+        "x": "ΑΒ αβ \\ <é|>́KK ſ"
+      }
+    },
+    {
+      "set": {
+        "x": "<Α|><Β|>< |><α|><β|>< |><\\|>< |><é|><́|>K<K|>< |><ſ|>"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing argument to repetition operator: `?`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\x{\\`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\é`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?=`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\x{110000`"
+    },
+    {
+      "set": {
+        "x": "<|>Α<|>Β<|> <|>α<|>β<|> <|>\\<|> <|>é<|>́<|>K<|>K<|> <|>ſ<|>"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?i[`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?-)`"
+    },
+    {
+      "set": {
+        "x": "ΑΒ αβ \\ é́KK ſ"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p{Foo}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing argument to repetition operator: `+`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing argument to repetition operator: `??`"
+    },
+    {
+      "set": {
+        "x": "x\tA<-|><-|>{02}{,2}"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?x`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p{Foo}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: unexpected ): `)\\\t`"
+    },
+    {
+      "set": {
+        "x": "x\tA--{02}{,2}"
+      }
+    },
+    {
+      "set": {
+        "x": "a.b-a]b[ &&~~ #"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?i-)`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid named capture: `(?<>`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `b-a`"
+    },
+    {
+      "set": {
+        "x": "a.b-a]b[ &&~~ #"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\R`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid nested repetition operator: `**`"
+    },
+    {
+      "set": {
+        "x": "a.b-a]b[ &&~~ #"
+      }
+    },
+    {
+      "set": {
+        "x": "x\tA--{02}{,2}"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid named capture: `(?<a-b>`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing argument to repetition operator: `+?`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\x4g`"
+    },
+    {
+      "set": {
+        "x": "ΑΒ αβ \\ é́<K|>K ſ"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\x{x`"
+    },
+    {
+      "set": {
+        "x": "<a|><.|><b|><-|><a|><]|><b|><[|> <&|><&|><~|><~|> <#|>"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\x4`"
+    },
+    {
+      "set": {
+        "x": "a<.|><b|><-|>a]<b|>[< |><&|><&|><~|><~|>< |><#|>"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\x4\\`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\1`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?i\\`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p{}`"
+    },
+    {
+      "set": {
+        "x": "aab12 b_1.a"
+      }
+    },
+    {
+      "set": {
+        "x": "ΑΒ αβ \\ é́KK ſ"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p{Alphabetic}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing argument to repetition operator: `+?`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\Z`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid repeat count: `{3,2}`"
+    },
+    {
+      "set": {
+        "x": "<é|é><中|中>< | >a<b|b><\n|\n><A|A><B|B><{|{><2|2><}|}>"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\é`"
+    },
+    {
+      "set": {
+        "x": "x\t<A|>--{02}{,2}"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\x{D800}-é`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\R`"
+    },
+    {
+      "set": {
+        "x": "x\tA--{02}{,2}"
+      }
+    },
+    {
+      "set": {
+        "x": "é中< a|>b\nAB{2}"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\E`"
+    },
+    {
+      "set": {
+        "x": "a.b-a]b[ &&~~ #"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: trailing backslash at end of expression: ``"
+    },
+    {
+      "set": {
+        "x": "<Α|><Β|>< |><α|><β|>< |><\\|>< |><é|><́|><K|><K|>< |><ſ|>"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\Z`"
+    },
+    {
+      "set": {
+        "x": "a.b-a]b[ &&~~ #"
+      }
+    },
+    {
+      "set": {
+        "x": "ΑΒ αβ \\ é́KK ſ"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?x`"
+    },
+    {
+      "set": {
+        "x": "a.b-a]b[ &&~~ #"
+      }
+    },
+    {
+      "set": {
+        "x": "ΑΒ αβ \\ é́KK ſ"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid nested repetition operator: `{1,2}{0,}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing argument to repetition operator: `{0}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid named capture: `(?P<n[\\d_])\\p{letter}[\\]a]`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing argument to repetition operator: `*`"
+    },
+    {
+      "set": {
+        "x": "é中 ab\nAB{2}"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?x`"
+    },
+    {
+      "set": {
+        "x": "aab12 b_1.a"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?i-)`"
+    },
+    {
+      "set": {
+        "x": "aab12 b_1.a"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\x4g`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `b-a`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid nested repetition operator: `**`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\e`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: unexpected ): `})[b-a]\\P{L}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing argument to repetition operator: `{2,}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\1`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\e`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing argument to repetition operator: `?`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\C`"
+    },
+    {
+      "set": {
+        "x": "<|>aab12<|> <|>b_1<|>.<|>a<|>"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\d`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid repeat count: `{3,2}`"
+    },
+    {
+      "set": {
+        "x": "<aab|>12 b_1.a"
+      }
+    },
+    {
+      "set": {
+        "x": "<a.|><b-|><a]|><b[|>< &|><&~|><~ |>#"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\x4$`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: unexpected ): `)[^a]+`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\x{110000`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p{Foo}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?i[`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\x{D800}-é`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?P`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid named capture: `(?<a-b>`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing closing ]: `[aa*`"
+    },
+    {
+      "set": {
+        "x": "<|>Α<|>Β<|> <|>α<|>β<|> <|>\\<|> <|>é<|>́<|>K<|>K<|> <|>ſ<|>"
+      }
+    },
+    {
+      "set": {
+        "x": "a.b-a]b[ &&~~ #"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing closing ): `\\\t[a-\\x{63}](?i:\\p{Lu}`"
+    },
+    {
+      "set": {
+        "x": "ΑΒ αβ \\ é́KK ſ"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing closing ]: `[[:alpha:`"
+    },
+    {
+      "set": {
+        "x": "<|>Α<|>Β<|> <|>α<|>β<|> <|>\\<|> <|>é<|>́<|>K<|>K<|> <|>ſ<|>"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid named capture: `(?<a-b>`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?=`"
+    },
+    {
+      "set": {
+        "x": "aab12 b_1.a"
+      }
+    },
+    {
+      "set": {
+        "x": "é中 ab\nAB{2}"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?P`"
+    },
+    {
+      "set": {
+        "x": "a.b-a]b[ &&~~ #"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\R`"
+    },
+    {
+      "set": {
+        "x": "a.b-a]b[ &&~~ #"
+      }
+    },
+    {
+      "set": {
+        "x": "é中 ab\nAB{2}"
+      }
+    },
+    {
+      "set": {
+        "x": "x\tA--{02}{,2}"
+      }
+    },
+    {
+      "set": {
+        "x": "<a|><a|><b|>12 <b|>_1.<a|>"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\Z`"
+    },
+    {
+      "set": {
+        "x": "x\tA--{02}{,2}"
+      }
+    },
+    {
+      "set": {
+        "x": "<x|>\t<A|><-|><-|><{|><0|><2|><}|><{|><,|><2|><}|>"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid named capture: `(?P<n[^\\p{})`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\x4g`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing closing ]: `[a$`"
+    },
+    {
+      "set": {
+        "x": "a.b-a]b<[ |><&&|><~~|>< #|>"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p*`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\R`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?x`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\1`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\h`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p{Foo}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?[`"
+    },
+    {
+      "set": {
+        "x": "x\tA--{02}{,2}"
+      }
+    },
+    {
+      "set": {
+        "x": "a.b-a]b[ &&~~ #"
+      }
+    },
+    {
+      "set": {
+        "x": "a.b-a]b[ &&~~ #"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid named capture: `(?<>`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\x4g`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\d`"
+    },
+    {
+      "set": {
+        "x": "x\tA--{02}{,2}"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p{)`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\pé`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: unexpected ): `\\x41)`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `a--`"
+    },
+    {
+      "set": {
+        "x": "ΑΒ αβ \\ é́KK ſ"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p{.`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p{Alphabetic}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p{}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing closing ): `&(?i:|`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing argument to repetition operator: `{1,2}`"
+    },
+    {
+      "set": {
+        "x": "ΑΒ αβ \\ é́KK ſ"
+      }
+    },
+    {
+      "set": {
+        "x": "ΑΒ αβ \\ é́KK ſ"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?x`"
+    },
+    {
+      "set": {
+        "x": "aab12< |>b_1<.|>a"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\E`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\é`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\h`"
+    },
+    {
+      "set": {
+        "x": "x<\t|>A<-|><-|><{|>02<}|><{|><,|>2<}|>"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing argument to repetition operator: `??`"
+    },
+    {
+      "set": {
+        "x": "x\tA--{02}{,2}"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\x{110000`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p{Foo}`"
+    },
+    {
+      "set": {
+        "x": "<|>x<|>\t<|>A<|>-<|>-<|>{<|>0<|>2<|>}<|>{<|>,<|>2<|>}<|>"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing argument to repetition operator: `{2,}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\K`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing closing ]: `[a\\v\\v\\p{Lu}(?U)`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p{[a-\\d]b`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\e`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?P`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?-)`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p{ſ`"
+    },
+    {
+      "set": {
+        "x": "<|>x\tA--{02}{,2}"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid named capture: `(?P<n)`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?P`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid named capture: `(?<>`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\C`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid repeat count: `{1001}`"
+    },
+    {
+      "set": {
+        "x": "<|>x<|>\t<|>A<|>-<|>-<|>{<|>0<|>2<|>}<|>{<|>,<|>2<|>}<|>"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\1`"
+    },
+    {
+      "set": {
+        "x": "<a|a>.b<-|-><a|a>]b[ &&~~ #"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid named capture: `(?<a-b>`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing argument to repetition operator: `{30}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\R`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\é`"
+    },
+    {
+      "set": {
+        "x": "é中 ab\nAB{2}"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?P`"
+    },
+    {
+      "set": {
+        "x": "x\tA--{02}{,2}"
+      }
+    },
+    {
+      "set": {
+        "x": "ΑΒ< |>αβ< |>\\< |>é́KK< |>ſ"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\e`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p{`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `[:foo:]`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\x{110000`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p{Foo}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\x{+`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?P`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?i-)`"
+    },
+    {
+      "set": {
+        "x": "x\tA--{02}{,2}"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\1`"
+    },
+    {
+      "set": {
+        "x": "x\tA--{02}{,2}"
+      }
+    },
+    {
+      "set": {
+        "x": "<a|><a|><b|>12 <b|>_1.<a|>"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\x4$`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\x{(`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p{Alphabetic}`"
+    }
+  ]
+}

@@ -1,0 +1,3226 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "expressions": [
+    {
+      "error": "!!null cannot be subtracted from !!seq"
+    },
+    {
+      "set": {
+        "deep": null
+      }
+    },
+    {
+      "set": {
+        "nope": {
+          "mixed": 5
+        }
+      }
+    },
+    {
+      "error": "all_c only supports arrays, got !!int"
+    },
+    {
+      "set": {
+        "nums": [
+          {
+            "float": "2"
+          },
+          {
+            "float": "2"
+          },
+          {
+            "float": "2"
+          },
+          {
+            "float": "2"
+          },
+          {
+            "float": "2"
+          }
+        ]
+      }
+    },
+    {},
+    {
+      "error": "update .x: string multiplier must be a non-negative integer"
+    },
+    {
+      "error": "reverse only supports arrays, got !!str"
+    },
+    {
+      "error": "update .x: sub requires string input"
+    },
+    {
+      "set": {
+        "x": null
+      }
+    },
+    {
+      "error": "reverse only supports arrays, got !!int"
+    },
+    {
+      "gone": [
+        "text"
+      ]
+    },
+    {},
+    {
+      "error": "!!str has no keys"
+    },
+    {
+      "error": "update .x: flatten only supports arrays, got !!null"
+    },
+    {
+      "error": "column 22: expected ')' after function arguments"
+    },
+    {
+      "set": {
+        "alpn": []
+      }
+    },
+    {
+      "error": "tonumber requires string or number input"
+    },
+    {
+      "error": "column 115: unexpected \"=\""
+    },
+    {
+      "set": {
+        "minus": {
+          "float": "1.5"
+        }
+      }
+    },
+    {
+      "error": "unterminated string at column 5"
+    },
+    {
+      "error": "column 28: expected ')'"
+    },
+    {
+      "error": "trim requires string input"
+    },
+    {
+      "set": {
+        "alpn": [
+          "h22",
+          "http/1.12",
+          "h22"
+        ]
+      }
+    },
+    {
+      "error": "!!float has no keys"
+    },
+    {
+      "error": "filter: expected array or mapping, got !!null"
+    },
+    {
+      "set": {
+        "servers": [
+          {
+            "enabled": true,
+            "port": 1
+          },
+          {
+            "enabled": false
+          },
+          {
+            "enabled": true,
+            "tags": [
+              "a",
+              "b"
+            ]
+          }
+        ]
+      },
+      "gone": [
+        "text"
+      ]
+    },
+    {
+      "set": {
+        "x": [
+          null,
+          "a\nb"
+        ]
+      }
+    },
+    {
+      "error": "all_c only supports arrays, got !!str"
+    },
+    {
+      "error": "column 7: unknown function \"mixed\""
+    },
+    {},
+    {
+      "set": {
+        "nums": []
+      }
+    },
+    {},
+    {
+      "set": {
+        "x": [
+          "5",
+          null
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "error": "update .opts.headers: operator - cannot be used with !!map and !!str"
+    },
+    {
+      "error": "expression produced 8 results; collect them with [...]"
+    },
+    {
+      "error": "column 1: expected value"
+    },
+    {
+      "error": "keys cannot be used with !!str"
+    },
+    {
+      "set": {
+        "x": "h2"
+      }
+    },
+    {},
+    {
+      "set": {
+        "x": null
+      },
+      "gone": [
+        "big"
+      ]
+    },
+    {
+      "error": "unexpected '$' at column 9"
+    },
+    {
+      "error": "split argument 1 must be a string"
+    },
+    {
+      "error": "column 17: unknown function \"alpn\""
+    },
+    {
+      "set": {
+        "nope": "a,b,,c"
+      }
+    },
+    {
+      "error": "flatten only supports arrays, got !!str"
+    },
+    {
+      "error": "unexpected '\\\\' at column 30"
+    },
+    {
+      "set": {
+        "rate": "0x1F"
+      }
+    },
+    {
+      "error": "update .x: operator * cannot be used with !!null and !!bool"
+    },
+    {},
+    {
+      "error": "sub requires string input"
+    },
+    {
+      "error": "operator * cannot be used with !!int and !!seq"
+    },
+    {
+      "set": {
+        "alpn": [
+          "http/1.1",
+          "h2"
+        ]
+      },
+      "gone": [
+        "hollow",
+        "none",
+        "rate",
+        "servers"
+      ]
+    },
+    {
+      "set": {
+        "opts": {
+          "a b": 1,
+          "headers": null,
+          "on": true,
+          "path": "/ws"
+        },
+        "x": 1
+      }
+    },
+    {
+      "set": {
+        "deep": [
+          [
+            1,
+            [
+              2,
+              [
+                3
+              ]
+            ]
+          ],
+          [],
+          "x",
+          1
+        ]
+      }
+    },
+    {
+      "error": "column 22: expected field name after '.'"
+    },
+    {
+      "error": "unexpected '!' at column 74"
+    },
+    {
+      "error": "column 6: expected value"
+    },
+    {
+      "set": {
+        "x": "a,b,,c"
+      }
+    },
+    {
+      "error": "update .x: operator * cannot be used with !!bool and !!seq"
+    },
+    {
+      "gone": [
+        "name",
+        "word"
+      ]
+    },
+    {
+      "set": {
+        "x": {
+          "float": "1.5"
+        }
+      }
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {},
+    {
+      "error": "column 5: expected value"
+    },
+    {},
+    {
+      "error": "cannot convert \"o\" to number"
+    },
+    {
+      "set": {
+        "x": "a"
+      }
+    },
+    {
+      "error": "any only supports arrays, got !!str"
+    },
+    {
+      "error": "filter expression must produce a mapping, got !!bool"
+    },
+    {
+      "errors": [
+        "update .opts[]: operator - cannot be used with !!bool and !!bool",
+        "update .opts[]: operator - cannot be used with !!int and !!bool",
+        "update .opts[]: operator - cannot be used with !!map and !!bool",
+        "update .opts[]: operator - cannot be used with !!str and !!bool"
+      ]
+    },
+    {
+      "error": "map_values only supports arrays and mappings, got !!str"
+    },
+    {
+      "error": "column 8: expected ')' after del arguments"
+    },
+    {},
+    {
+      "error": "column 5: expected path starting with '.'"
+    },
+    {
+      "error": "column 43: unexpected \":\""
+    },
+    {
+      "error": "from_entries only supports arrays"
+    },
+    {
+      "error": "column 28: unknown function \"fltten\""
+    },
+    {
+      "set": {
+        "alpn": [
+          "h2true",
+          "http/1.1true",
+          "h2true"
+        ]
+      }
+    },
+    {
+      "error": "column 30: unexpected \"+=\""
+    },
+    {
+      "error": "!!str has no keys"
+    },
+    {
+      "error": "map: expected array or mapping, got !!null"
+    },
+    {
+      "set": {
+        "x": "1.5"
+      }
+    },
+    {},
+    {
+      "error": "filter: expected array or mapping, got !!null"
+    },
+    {
+      "error": "map_values only supports arrays and mappings, got !!str"
+    },
+    {
+      "error": "cannot compare !!null and !!map"
+    },
+    {
+      "error": "sub requires string input"
+    },
+    {
+      "error": "filter expression must produce a mapping, got !!str"
+    },
+    {
+      "gone": [
+        "deep",
+        "opts"
+      ]
+    },
+    {
+      "error": "sub requires string input"
+    },
+    {
+      "error": "column 8: expected ')'"
+    },
+    {
+      "error": "expression produced 2 results; collect them with [...]"
+    },
+    {
+      "error": "downcase requires string input"
+    },
+    {
+      "error": "update .mixed: string multiplier must be a non-negative integer"
+    },
+    {
+      "error": "column 8: expected field name or array index"
+    },
+    {
+      "error": "sub argument 1 must be a string"
+    },
+    {
+      "set": {
+        "alpn": [
+          null,
+          null,
+          null
+        ]
+      }
+    },
+    {
+      "gone": [
+        "udp"
+      ]
+    },
+    {
+      "error": "all_c only supports arrays, got !!null"
+    },
+    {
+      "error": "unexpected '\\\\' at column 60"
+    },
+    {
+      "error": "update .minus: operator + cannot be used with !!int and !!seq"
+    },
+    {},
+    {
+      "error": "column 1: expected value"
+    },
+    {
+      "error": "unexpected '\\\\' at column 24"
+    },
+    {
+      "set": {
+        "x": [
+          {
+            "a b": 1,
+            "headers": {
+              "Host": "h.example",
+              "X10": "a",
+              "X2": "b"
+            },
+            "on": true,
+            "path": "/ws"
+          },
+          "alpn:\n    - h2\n    - http/1.1\n    - h2\nbig: 9007199254740993\ndeep:\n    - - 1\n      - - 2\n        - - 3\n    - []\n    - x\nempty: \"\"\nentries:\n    - key: b\n      value: 1\n    - key: a\n      value:\n        - x\nhex: \"0x1F\"\nhollow: {}\nlines: |\n    one\n    two\nminus: -7\nmixed:\n    - null\n    - false\n    - true\n    - 5\n    - \"5\"\n    - b\n    - a\n    - 1.5\nname: Tokyo 01 | x2\nnone: null\nnums:\n    - 3\n    - 1\n    - 1\n    - -2\n    - 2.5\nopts:\n    a b: 1\n    headers:\n        Host: h.example\n        X2: b\n        X10: a\n    \"on\": true\n    path: /ws\nport: 443\nrate: 1.5\nserver: a.example\nservers:\n    - enabled: true\n      name: s1\n      port: 1\n    - enabled: false\n      name: s2\n    - enabled: true\n      name: s3\n      tags:\n        - a\n        - b\ntext: a,b,,c\ntfo: false\ntype: ss\nudp: true\nvoid: []\nword: \" Größe\\tß \""
+        ]
+      }
+    },
+    {
+      "error": "column 30: expected value"
+    },
+    {
+      "set": {
+        "servers": [
+          {
+            "enabled": true,
+            "port": 1
+          },
+          {
+            "enabled": false
+          },
+          {
+            "enabled": true,
+            "tags": [
+              "a",
+              "b"
+            ]
+          }
+        ]
+      },
+      "gone": [
+        "udp"
+      ]
+    },
+    {
+      "error": "filter: expected array or mapping, got !!bool"
+    },
+    {
+      "error": "all_c only supports arrays, got !!map"
+    },
+    {},
+    {
+      "error": "map: expected array or mapping, got !!null"
+    },
+    {
+      "error": "update .x: operator - cannot be used with !!int and !!bool"
+    },
+    {
+      "error": "column 54: unexpected \"a-\""
+    },
+    {
+      "error": "expression produced 2 results; collect them with [...]"
+    },
+    {
+      "error": "column 27: unknown function \"and\""
+    },
+    {
+      "set": {
+        "alpn": []
+      },
+      "gone": [
+        "big"
+      ]
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "error": "column 12: expected path starting with '.'"
+    },
+    {
+      "set": {
+        "nope": null
+      }
+    },
+    {
+      "error": "unique only supports arrays, got !!str"
+    },
+    {
+      "error": "update .type: operator - cannot be used with !!str and !!map"
+    },
+    {
+      "error": "column 22: unknown function \"fla\""
+    },
+    {
+      "error": "cannot compare !!null and !!map"
+    },
+    {
+      "error": "update selected path: operator + cannot be used with !!bool and !!seq"
+    },
+    {
+      "set": {
+        "mixed": []
+      },
+      "gone": [
+        "name",
+        "type"
+      ]
+    },
+    {
+      "error": "expression produced 3 results; collect them with [...]"
+    },
+    {
+      "set": {
+        "x": "ss"
+      }
+    },
+    {
+      "error": "column 28: unknown function \"sora\""
+    },
+    {
+      "error": "unexpected '$' at column 1"
+    },
+    {
+      "error": "column 60: expected ']' after array"
+    },
+    {
+      "set": {
+        "x": [
+          ","
+        ]
+      }
+    },
+    {
+      "set": {
+        "nope": "nullnull"
+      },
+      "gone": [
+        "minus",
+        "servers",
+        "type"
+      ]
+    },
+    {
+      "error": "unterminated string at column 1"
+    },
+    {
+      "error": "update .x: operator * cannot be used with !!null and !!float"
+    },
+    {
+      "set": {
+        "x": "h2"
+      },
+      "gone": [
+        "port"
+      ]
+    },
+    {
+      "gone": [
+        "port"
+      ]
+    },
+    {
+      "error": "column 51: unknown function \"del\""
+    },
+    {
+      "error": "unexpected '$' at column 15"
+    },
+    {
+      "set": {
+        "xe": "TOKYO 01 | X2"
+      }
+    },
+    {
+      "error": "update .x: operator * cannot be used with !!null and !!int"
+    },
+    {
+      "error": "column 58: unterminated interpolation"
+    },
+    {
+      "error": "column 65: unexpected \"=\""
+    },
+    {
+      "error": "sub argument 1 must be a string"
+    },
+    {
+      "set": {
+        "x": null
+      }
+    },
+    {
+      "error": "any_c only supports arrays, got !!int"
+    },
+    {
+      "set": {
+        "x": "null"
+      }
+    },
+    {
+      "error": "column 115: expected ')'"
+    },
+    {
+      "error": "sub requires string input"
+    },
+    {
+      "error": "unexpected '\\\\' at column 111"
+    },
+    {
+      "error": "column 5: expected ')' after assignment path"
+    },
+    {
+      "error": "column 9: expected ')'"
+    },
+    {
+      "set": {
+        "x": 10
+      }
+    },
+    {
+      "set": {
+        "x": " Größe\tß "
+      }
+    },
+    {
+      "error": "trim requires string input"
+    },
+    {
+      "error": "sub requires string input"
+    },
+    {
+      "set": {
+        "udp": "",
+        "x": ","
+      }
+    },
+    {
+      "error": "sort only supports scalar array values in override-expr"
+    },
+    {
+      "error": "flatten only supports arrays, got !!int"
+    },
+    {
+      "set": {
+        "x": {}
+      }
+    },
+    {
+      "set": {
+        "opts": {
+          "a b": 1,
+          "headers": {
+            "Host": "h.example",
+            "X10": "a",
+            "X2": "b"
+          },
+          "on": true
+        }
+      },
+      "gone": [
+        "minus"
+      ]
+    },
+    {
+      "error": "all only supports arrays, got !!str"
+    },
+    {
+      "error": "update .x: map: expected array or mapping, got !!str"
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "set": {
+        "x": "ss"
+      }
+    },
+    {
+      "gone": [
+        "minus"
+      ]
+    },
+    {
+      "error": "update selected path: flatten only supports arrays, got !!str"
+    },
+    {
+      "error": "sub requires string input"
+    },
+    {},
+    {
+      "error": "sort only supports arrays in override-expr, got !!str"
+    },
+    {
+      "error": "cannot convert \"(\\\\w+)\" to number"
+    },
+    {
+      "error": "unterminated string at column 35"
+    },
+    {},
+    {},
+    {
+      "set": {
+        "x": {}
+      }
+    },
+    {
+      "error": "reverse only supports arrays, got !!str"
+    },
+    {
+      "set": {
+        "x": {
+          "float": "2"
+        }
+      }
+    },
+    {
+      "error": "flatten only supports arrays, got !!str"
+    },
+    {
+      "error": "expression produced 3 results; collect them with [...]"
+    },
+    {
+      "error": "column 21: expected path starting with '.'"
+    },
+    {
+      "error": "expression produced 3 results; collect them with [...]"
+    },
+    {
+      "error": "expression produced 5 results; collect them with [...]"
+    },
+    {
+      "error": "sort only supports arrays in override-expr, got !!null"
+    },
+    {
+      "error": "column 16: unexpected \"{\""
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "error": "update .servers: !!str cannot be subtracted from !!seq"
+    },
+    {
+      "error": "unterminated string at column 41"
+    },
+    {
+      "error": "update .x: string multiplier must be a non-negative integer"
+    },
+    {
+      "error": "expression produced 2 results; collect them with [...]"
+    },
+    {
+      "set": {
+        "x": {}
+      }
+    },
+    {
+      "error": "update .nope: sub requires string input"
+    },
+    {
+      "error": "column 77: unexpected \"|=\""
+    },
+    {
+      "error": "unexpected '$' at column 12"
+    },
+    {
+      "error": "unterminated string at column 10"
+    },
+    {},
+    {
+      "set": {
+        "opts": {
+          "a b": 1,
+          "on": true,
+          "path": "/ws"
+        }
+      },
+      "gone": [
+        "name",
+        "tfo"
+      ]
+    },
+    {
+      "set": {
+        "servers": [
+          null,
+          null,
+          null
+        ],
+        "x": "null"
+      }
+    },
+    {
+      "error": "update .x: filter: expected array or mapping, got !!null"
+    },
+    {
+      "set": {
+        "x": ""
+      }
+    },
+    {
+      "set": {
+        "servers": [
+          {
+            "enabled": true,
+            "name": "s1nulltrue",
+            "port": 1
+          },
+          {
+            "enabled": false,
+            "name": "s2nulltrue"
+          },
+          {
+            "enabled": true,
+            "name": "s3nulltrue",
+            "tags": [
+              "a",
+              "b"
+            ]
+          }
+        ]
+      }
+    },
+    {},
+    {
+      "set": {
+        "x": null
+      }
+    },
+    {
+      "error": "expression produced 2 results; collect them with [...]"
+    },
+    {
+      "error": "sort only supports arrays in override-expr, got !!int"
+    },
+    {
+      "error": "keys cannot be used with !!str"
+    },
+    {
+      "error": "reverse only supports arrays, got !!str"
+    },
+    {
+      "set": {
+        "a": {
+          "a": null
+        }
+      }
+    },
+    {
+      "set": {
+        "x": {
+          "Host": "h.example",
+          "X10": "a",
+          "X2": "b"
+        }
+      }
+    },
+    {
+      "error": "update .non-: any_c only supports arrays, got !!null"
+    },
+    {},
+    {
+      "error": "sub requires string input"
+    },
+    {
+      "set": {
+        "servers": [
+          false,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "error": "filter: expected array or mapping, got !!float"
+    },
+    {
+      "error": "sub requires string input"
+    },
+    {
+      "error": "column 36: expected ')' after assignment path"
+    },
+    {
+      "error": "flatten only supports arrays, got !!map"
+    },
+    {},
+    {
+      "error": "unexpected '!' at column 54"
+    },
+    {
+      "set": {
+        "x": null
+      }
+    },
+    {
+      "set": {
+        "x": "/ws"
+      }
+    },
+    {
+      "set": {
+        "x": 2
+      }
+    },
+    {
+      "error": "cannot compare !!str and !!bool"
+    },
+    {
+      "error": "column 51: unary '-' is only supported for number literals"
+    },
+    {
+      "error": "column 24: expected ')'"
+    },
+    {
+      "error": "keys cannot be used with !!str"
+    },
+    {
+      "error": "sub argument 1 must be a string"
+    },
+    {},
+    {
+      "error": "column 34: expected value"
+    },
+    {
+      "error": "update .x: with_entries only supports mappings, got !!str"
+    },
+    {},
+    {
+      "error": "expression produced 8 results; collect them with [...]"
+    },
+    {},
+    {
+      "error": "column 37: expected ')' after function arguments"
+    },
+    {
+      "gone": [
+        "empty",
+        "port",
+        "void"
+      ]
+    },
+    {
+      "set": {
+        "opts": "443x"
+      }
+    },
+    {
+      "gone": [
+        "nums"
+      ]
+    },
+    {
+      "set": {
+        "x": "nullx"
+      }
+    },
+    {},
+    {
+      "error": "expression produced 2 results; collect them with [...]"
+    },
+    {
+      "set": {
+        "nums": []
+      },
+      "gone": [
+        "opts"
+      ]
+    },
+    {
+      "set": {
+        "b": [
+          null,
+          "443x"
+        ]
+      }
+    },
+    {
+      "error": "join requires array input"
+    },
+    {
+      "set": {
+        "name": "a"
+      }
+    },
+    {},
+    {
+      "error": "update .x: string multiplier must be a non-negative integer"
+    },
+    {
+      "error": "from_entries only supports arrays"
+    },
+    {
+      "error": "column 53: unknown function \"rs\""
+    },
+    {
+      "error": "update .x: keys cannot be used with !!null"
+    },
+    {
+      "error": "column 20: del(.) cannot be represented by a mapping override"
+    },
+    {
+      "error": "unexpected '$' at column 17"
+    },
+    {
+      "error": "column 4: unexpected \"{\""
+    },
+    {
+      "error": "sub requires string input"
+    },
+    {
+      "set": {
+        "x": []
+      }
+    },
+    {
+      "error": "sub requires string input"
+    },
+    {
+      "set": {
+        "x": [
+          [
+            1,
+            [
+              2,
+              [
+                3
+              ]
+            ]
+          ],
+          [],
+          "x"
+        ]
+      }
+    },
+    {
+      "error": "expression produced 5 results; collect them with [...]"
+    },
+    {
+      "set": {
+        "x": "o"
+      }
+    },
+    {
+      "set": {
+        "opts": {
+          "a b": {
+            "float": "1.5"
+          },
+          "headers": {
+            "float": "1.5"
+          },
+          "on": {
+            "float": "1.5"
+          },
+          "path": {
+            "float": "1.5"
+          }
+        }
+      }
+    },
+    {
+      "error": "sub argument 1 must be a string"
+    },
+    {
+      "error": "column 9: unary '-' is only supported for number literals"
+    },
+    {
+      "set": {
+        "x-": {
+          "float": "1.5"
+        }
+      }
+    },
+    {
+      "error": "operator / cannot be used with !!null and !!int"
+    },
+    {
+      "error": "map: expected array or mapping, got !!int"
+    },
+    {
+      "gone": [
+        "hollow",
+        "mixed"
+      ]
+    },
+    {},
+    {
+      "error": "column 1: unknown function \"x\""
+    },
+    {
+      "error": "update .x: update .udp: string multiplier must be a non-negative integer"
+    },
+    {
+      "error": "unterminated string at column 10"
+    },
+    {
+      "error": "map_values only supports arrays and mappings, got !!str"
+    },
+    {
+      "set": {
+        "x": ""
+      }
+    },
+    {
+      "error": "update .x: operator * cannot be used with !!null and !!bool"
+    },
+    {
+      "error": "keys cannot be used with !!str"
+    },
+    {
+      "error": "filter expression must produce a mapping, got !!str"
+    },
+    {
+      "set": {
+        "x": -7
+      }
+    },
+    {
+      "error": "column 47: unexpected \"~\""
+    },
+    {
+      "error": "filter expression must produce a mapping, got !!null"
+    },
+    {},
+    {
+      "error": "filter expression must produce a mapping, got !!null"
+    },
+    {
+      "set": {
+        "minus": {
+          "float": "-8.5"
+        }
+      }
+    },
+    {
+      "set": {
+        "x": 10
+      }
+    },
+    {},
+    {
+      "error": "column 3: unexpected \":\""
+    },
+    {
+      "error": "expression produced 3 results; collect them with [...]"
+    },
+    {
+      "error": "column 10: expected value"
+    },
+    {
+      "set": {
+        "x": [
+          null,
+          null,
+          null
+        ]
+      }
+    },
+    {
+      "error": "sub argument 2 must be a string"
+    },
+    {
+      "error": "operator / cannot be used with !!map and !!int"
+    },
+    {},
+    {
+      "error": "column 7: unterminated interpolation"
+    },
+    {
+      "error": "all_c only supports arrays, got !!int"
+    },
+    {
+      "error": "update .servers: operator * cannot be used with !!seq and !!map"
+    },
+    {
+      "gone": [
+        "servers"
+      ]
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "error": "any only supports arrays, got !!str"
+    },
+    {
+      "error": "expression produced 2 results; collect them with [...]"
+    },
+    {
+      "error": "cannot compare number and !!bool"
+    },
+    {
+      "set": {
+        "x": {
+          "hollow": {
+            "name": null
+          }
+        }
+      }
+    },
+    {
+      "set": {
+        "x": null
+      }
+    },
+    {
+      "error": "flatten only supports arrays, got !!null"
+    },
+    {
+      "error": "column 6: unterminated interpolation"
+    },
+    {
+      "set": {
+        "epty": 2
+      }
+    },
+    {
+      "set": {
+        "x": null
+      }
+    },
+    {},
+    {
+      "error": "expression produced 5 results; collect them with [...]"
+    },
+    {
+      "set": {
+        "nums": [
+          3,
+          {
+            "float": "1"
+          },
+          1,
+          -2,
+          {
+            "float": "2.5"
+          },
+          {
+            "b": "o",
+            "c": [
+              {
+                "enabled": true,
+                "name": "s1",
+                "port": 1
+              },
+              {
+                "enabled": false,
+                "name": "s2"
+              },
+              {
+                "enabled": true,
+                "name": "s3",
+                "tags": [
+                  "a",
+                  "b"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": null
+      }
+    },
+    {
+      "set": {
+        "x": "Tokyo 01 | x2"
+      }
+    },
+    {
+      "error": "expression produced 5 results; collect them with [...]"
+    },
+    {
+      "error": "update .servers[].name: cannot add string and !!seq"
+    },
+    {},
+    {
+      "error": "unexpected '$' at column 28"
+    },
+    {
+      "set": {
+        "x": [
+          null,
+          false,
+          true,
+          5,
+          "5",
+          "b",
+          "a",
+          {
+            "float": "1.5"
+          }
+        ]
+      }
+    },
+    {
+      "error": "flatten only supports arrays, got !!null"
+    },
+    {},
+    {
+      "error": "column 10: expected value"
+    },
+    {
+      "error": "split argument 1 must be a string"
+    },
+    {
+      "error": "column 15: expected ')'"
+    },
+    {
+      "error": "split argument 1 must be a string"
+    },
+    {
+      "error": "column 8: expected value"
+    },
+    {
+      "error": "any_c only supports arrays, got !!str"
+    },
+    {
+      "gone": [
+        "hollow",
+        "name",
+        "opts"
+      ]
+    },
+    {
+      "set": {
+        "alpn": [
+          "http/1.1",
+          "h2"
+        ],
+        "servers": [],
+        "x": true
+      },
+      "gone": [
+        "udp"
+      ]
+    },
+    {
+      "error": "with_entries only supports mappings, got !!null"
+    },
+    {
+      "error": "update .x: string multiplier must be a non-negative integer"
+    },
+    {
+      "error": "expression produced 3 results; collect them with [...]"
+    },
+    {
+      "error": "all_c only supports arrays, got !!str"
+    },
+    {
+      "error": "column 69: expected ')'"
+    },
+    {},
+    {
+      "error": "column 7: expected ')' after del arguments"
+    },
+    {
+      "error": "operator * cannot be used with !!int and !!bool"
+    },
+    {
+      "set": {
+        "x": "h2"
+      }
+    },
+    {
+      "error": "column 2: unknown function \"de\""
+    },
+    {},
+    {
+      "set": {
+        "nums": [
+          {
+            "float": "1"
+          },
+          {
+            "float": "-1"
+          },
+          {
+            "float": "-1"
+          },
+          {
+            "float": "-4"
+          },
+          {
+            "float": "0.5"
+          }
+        ]
+      }
+    },
+    {
+      "error": "column 15: unexpected \")\""
+    },
+    {
+      "error": "update .alpn[]: string multiplier must be a non-negative integer"
+    },
+    {
+      "error": "all_c only supports arrays, got !!int"
+    },
+    {
+      "set": {
+        "x": [
+          {
+            "key": "b",
+            "value": 1
+          },
+          {
+            "key": "a",
+            "value": [
+              "x"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "error": "expression produced 3 results; collect them with [...]"
+    },
+    {
+      "error": "expression produced 3 results; collect them with [...]"
+    },
+    {
+      "error": "operator + cannot be used with !!int and !!bool"
+    },
+    {
+      "error": "column 24: invalid interpolation: column 6: expected value"
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "error": "filter expression must produce a mapping, got !!str"
+    },
+    {
+      "error": "operator - cannot be used with !!str and !!bool"
+    },
+    {
+      "set": {
+        "x": 5
+      }
+    },
+    {
+      "set": {
+        "x": null
+      }
+    },
+    {
+      "error": "update .x: any only supports arrays, got !!null"
+    },
+    {
+      "error": "expression produced 2 results; collect them with [...]"
+    },
+    {
+      "set": {
+        "type": null,
+        "x": [
+          {
+            "enabled": true,
+            "name": "s1",
+            "port": 1
+          },
+          {
+            "enabled": false,
+            "name": "s2"
+          },
+          {
+            "enabled": true,
+            "name": "s3",
+            "tags": [
+              "a",
+              "b"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "error": "column 5: unknown function \"ed\""
+    },
+    {
+      "error": "update .x: update .b[1]: operator * cannot be used with !!null and !!int"
+    },
+    {
+      "error": "unique only supports arrays, got !!str"
+    },
+    {
+      "error": "column 24: expected ')' after del arguments"
+    },
+    {
+      "set": {
+        "x": {
+          "alpn": [
+            "h2",
+            "http/1.1",
+            "h2"
+          ],
+          "big": 9007199254740993,
+          "deep": [
+            [
+              1,
+              [
+                2,
+                [
+                  3
+                ]
+              ]
+            ],
+            [],
+            "x"
+          ],
+          "empty": "",
+          "entries": [
+            {
+              "key": "b",
+              "value": 1
+            },
+            {
+              "key": "a",
+              "value": [
+                "x"
+              ]
+            }
+          ],
+          "hex": "0x1F",
+          "hollow": {},
+          "lines": "one\ntwo\n",
+          "minus": -7,
+          "mixed": [
+            null,
+            false,
+            true,
+            5,
+            "5",
+            "b",
+            "a",
+            {
+              "float": "1.5"
+            }
+          ],
+          "name": null,
+          "none": null,
+          "nums": [
+            3,
+            {
+              "float": "1"
+            },
+            1,
+            -2,
+            {
+              "float": "2.5"
+            }
+          ],
+          "opts": {
+            "a b": 1,
+            "headers": {
+              "Host": "h.example",
+              "X10": "a",
+              "X2": "b"
+            },
+            "on": true,
+            "path": "/ws"
+          },
+          "port": 443,
+          "rate": {
+            "float": "1.5"
+          },
+          "server": "a.example",
+          "servers": [
+            {
+              "enabled": true,
+              "name": "s1",
+              "port": 1
+            },
+            {
+              "enabled": false,
+              "name": "s2"
+            },
+            {
+              "enabled": true,
+              "name": "s3",
+              "tags": [
+                "a",
+                "b"
+              ]
+            }
+          ],
+          "text": "a,b,,c",
+          "tfo": false,
+          "type": "ss",
+          "udp": true,
+          "void": [],
+          "word": " Größe\tß "
+        }
+      }
+    },
+    {
+      "set": {
+        "x": null
+      }
+    },
+    {
+      "set": {
+        "x": 20
+      }
+    },
+    {
+      "gone": [
+        "deep"
+      ]
+    },
+    {
+      "error": "column 12: expected path starting with '.'"
+    },
+    {
+      "error": "filter expression must produce a mapping, got !!bool"
+    },
+    {
+      "error": "!!float cannot be subtracted from !!seq"
+    },
+    {
+      "error": "expression produced 2 results; collect them with [...]"
+    },
+    {
+      "error": "unterminated string at column 9"
+    },
+    {
+      "error": "any_c only supports arrays, got !!bool"
+    },
+    {
+      "set": {
+        "x": 0
+      }
+    },
+    {
+      "error": "update .x: filter: expected array or mapping, got !!null"
+    },
+    {
+      "error": "column 15: expected ')'"
+    },
+    {
+      "error": "unique only supports arrays, got !!int"
+    },
+    {
+      "error": "column 5: unknown function \"n\""
+    },
+    {
+      "error": "unterminated string at column 20"
+    },
+    {
+      "error": "keys cannot be used with !!null"
+    },
+    {
+      "error": "trim requires string input"
+    },
+    {
+      "set": {
+        "x": {
+          "float": "1.5"
+        }
+      }
+    },
+    {
+      "set": {
+        "x": "5"
+      }
+    },
+    {
+      "error": "from_entries only supports arrays"
+    },
+    {
+      "error": "column 26: expected value"
+    },
+    {
+      "error": "update .x: operator - cannot be used with !!str and !!map"
+    },
+    {
+      "error": "all_c only supports arrays, got !!null"
+    },
+    {
+      "error": "test argument 1 must be a string"
+    },
+    {
+      "error": "map_values only supports arrays and mappings, got !!null"
+    },
+    {
+      "error": "update .alpn[0]: cannot add string and !!seq"
+    },
+    {
+      "set": {
+        "x": ""
+      }
+    },
+    {
+      "error": "update .entries: !!str cannot be subtracted from !!seq"
+    },
+    {
+      "error": "map_values only supports arrays and mappings, got !!null"
+    },
+    {
+      "error": "update .x: string multiplier must be a non-negative integer"
+    },
+    {
+      "error": "downcase requires string input"
+    },
+    {
+      "error": "from_entries only supports arrays"
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "error": "split argument 1 must be a string"
+    },
+    {
+      "error": "reverse only supports arrays, got !!map"
+    },
+    {
+      "error": "flatten depth must be a non-negative integer"
+    },
+    {
+      "set": {
+        "word": null
+      }
+    },
+    {
+      "set": {
+        "servers": [
+          {
+            "enabled": true,
+            "port": 1
+          },
+          {
+            "enabled": false
+          },
+          {
+            "enabled": true,
+            "tags": [
+              "a",
+              "b"
+            ]
+          }
+        ]
+      },
+      "gone": [
+        "mixed"
+      ]
+    },
+    {
+      "set": {
+        "x": [
+          ",",
+          "5"
+        ]
+      }
+    },
+    {
+      "error": "any only supports arrays, got !!null"
+    },
+    {
+      "error": "sub requires string input"
+    },
+    {
+      "error": "test requires string input"
+    },
+    {
+      "error": "column 1: expected value"
+    },
+    {
+      "error": "root expression must produce a mapping, got !!str"
+    },
+    {
+      "error": "column 6: invalid interpolation: unexpected '\\\\' at column 6"
+    },
+    {
+      "error": "root expression must produce a mapping, got !!seq"
+    },
+    {
+      "error": "sort only supports arrays in override-expr, got !!null"
+    },
+    {
+      "error": "expression produced 3 results; collect them with [...]"
+    },
+    {
+      "error": "unterminated string at column 53"
+    },
+    {
+      "error": "filter expression must produce a mapping, got !!str"
+    },
+    {
+      "error": "filter expression must produce a mapping, got !!int"
+    },
+    {
+      "set": {
+        "x": null
+      }
+    },
+    {
+      "set": {
+        "x": {
+          "float": "1.5"
+        }
+      }
+    },
+    {
+      "error": "column 9: expected value"
+    },
+    {
+      "set": {
+        "x": {
+          "alpn": [
+            "h2",
+            "http/1.1",
+            "h2"
+          ],
+          "big": 9007199254740993,
+          "deep": [
+            [
+              1,
+              [
+                2,
+                [
+                  3
+                ]
+              ]
+            ],
+            [],
+            "x"
+          ],
+          "empty": "",
+          "entries": [
+            {
+              "key": "b",
+              "value": 1
+            },
+            {
+              "key": "a",
+              "value": [
+                "x"
+              ]
+            }
+          ],
+          "hex": "0x1F",
+          "hollow": {},
+          "lines": "one\ntwo\n",
+          "minus": -7,
+          "mixed": [
+            null,
+            false,
+            true,
+            5,
+            "5",
+            "b",
+            "a",
+            {
+              "float": "1.5"
+            }
+          ],
+          "name": "Tokyo 01 | x2",
+          "none": null,
+          "nums": [
+            3,
+            {
+              "float": "1"
+            },
+            1,
+            -2,
+            {
+              "float": "2.5"
+            }
+          ],
+          "opts": {
+            "a b": 1,
+            "headers": {
+              "Host": "h.example",
+              "X10": "a",
+              "X2": "b"
+            },
+            "on": true,
+            "path": "/ws"
+          },
+          "port": 443,
+          "rate": {
+            "float": "1.5"
+          },
+          "server": "a.example",
+          "servers": [
+            {
+              "enabled": true,
+              "name": "s1",
+              "port": 1
+            },
+            {
+              "enabled": false,
+              "name": "s2"
+            },
+            {
+              "enabled": true,
+              "name": "s3",
+              "tags": [
+                "a",
+                "b"
+              ]
+            }
+          ],
+          "text": "a,b,,c",
+          "tfo": false,
+          "type": "ss",
+          "udp": true,
+          "void": -1,
+          "word": " Größe\tß "
+        }
+      }
+    },
+    {
+      "error": "column 140: unknown function \"ha\""
+    },
+    {
+      "error": "sub requires string input"
+    },
+    {
+      "error": "update .alpn: test requires string input"
+    },
+    {
+      "error": "column 41: unknown function \"un\""
+    },
+    {
+      "error": "update .x: operator * cannot be used with !!null and !!float"
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "error": "operator / cannot be used with !!int and !!seq"
+    },
+    {
+      "error": "all_c only supports arrays, got !!str"
+    },
+    {
+      "set": {
+        "alpn": [
+          "http/1.1",
+          "h2"
+        ]
+      },
+      "gone": [
+        "servers"
+      ]
+    },
+    {
+      "error": "column 6: unknown function \"t\""
+    },
+    {
+      "error": "column 18: expected value"
+    },
+    {
+      "error": "update .opts.path: cannot add string and !!seq"
+    },
+    {
+      "error": "!!float cannot check contained in !!seq"
+    },
+    {
+      "error": "with_entries only supports mappings, got !!str"
+    },
+    {
+      "set": {
+        "x": "null"
+      }
+    },
+    {
+      "error": "column 3: unexpected \"{\""
+    },
+    {
+      "error": "cannot compare !!str and !!int"
+    },
+    {
+      "error": "upcase requires string input"
+    },
+    {
+      "error": "column 17: unterminated interpolation"
+    },
+    {
+      "error": "map_values only supports arrays and mappings, got !!str"
+    },
+    {
+      "error": "unexpected '\\\\' at column 95"
+    },
+    {
+      "error": "contains argument 1 must be a string"
+    },
+    {
+      "set": {
+        "x": null
+      }
+    },
+    {
+      "error": "column 22: expected ')' after function arguments"
+    },
+    {
+      "set": {
+        "key": 2
+      },
+      "gone": [
+        "servers"
+      ]
+    },
+    {
+      "set": {
+        "nums": [
+          3,
+          {
+            "float": "1"
+          },
+          1,
+          -2,
+          "2.5Tokyo 01 | x2"
+        ]
+      }
+    },
+    {},
+    {
+      "error": "split argument 1 must be a string"
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "error": "expression produced 4 results; collect them with [...]"
+    },
+    {
+      "gone": [
+        "void"
+      ]
+    },
+    {
+      "error": "expression produced 2 results; collect them with [...]"
+    },
+    {
+      "error": "column 35: unexpected \"}\""
+    },
+    {
+      "error": "update .x: sort only supports arrays in override-expr, got !!bool"
+    },
+    {
+      "error": "join requires array input"
+    },
+    {},
+    {
+      "error": "filter expression must produce a mapping, got !!int"
+    },
+    {
+      "error": "split argument 1 must be a string"
+    },
+    {
+      "set": {
+        "x": "a"
+      }
+    },
+    {
+      "error": "expression produced 2 results; collect them with [...]"
+    },
+    {
+      "error": "update .x: operator * cannot be used with !!null and !!float"
+    },
+    {},
+    {
+      "error": "column 1: unknown function \"opts\""
+    },
+    {
+      "error": "update .x: with_entries only supports mappings, got !!str"
+    },
+    {
+      "set": {
+        "x": null
+      }
+    },
+    {
+      "error": "unique only supports arrays, got !!int"
+    },
+    {
+      "error": "filter expression must produce a mapping, got !!str"
+    },
+    {},
+    {
+      "set": {
+        "nums": [
+          {
+            "float": "1.5"
+          },
+          {
+            "float": "-0.5"
+          },
+          {
+            "float": "-0.5"
+          },
+          {
+            "float": "-3.5"
+          },
+          {
+            "float": "1"
+          }
+        ]
+      }
+    },
+    {
+      "error": "column 67: del(.) cannot be represented by a mapping override"
+    },
+    {
+      "error": "column 8: expected ')' after assignment path"
+    },
+    {
+      "error": "column 11: expected path starting with '.'"
+    },
+    {},
+    {
+      "set": {
+        "servers": []
+      },
+      "gone": [
+        "nums",
+        "text"
+      ]
+    },
+    {
+      "error": "filter expression must produce a mapping, got !!null"
+    },
+    {
+      "error": "sub requires string input"
+    },
+    {
+      "error": "expression produced 8 results; collect them with [...]"
+    },
+    {
+      "set": {
+        "x": [
+          {
+            "enabled": true,
+            "name": "s1",
+            "port": 1
+          },
+          {
+            "enabled": false,
+            "name": "s2"
+          },
+          {
+            "enabled": true,
+            "name": "s3",
+            "tags": [
+              "a",
+              "b"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": 443
+      }
+    },
+    {
+      "error": "update .x: tonumber requires string or number input"
+    },
+    {
+      "error": "column 16: expected value"
+    },
+    {},
+    {
+      "gone": [
+        "alpn",
+        "hollow"
+      ]
+    },
+    {
+      "error": "column 5: expected field name or array index"
+    },
+    {
+      "set": {
+        "x": ","
+      }
+    },
+    {
+      "error": "map_values only supports arrays and mappings, got !!null"
+    },
+    {},
+    {
+      "error": "column 18: expected ']' after path index"
+    },
+    {
+      "set": {
+        "nums": [
+          3,
+          {
+            "float": "1"
+          },
+          1,
+          -2
+        ]
+      },
+      "gone": [
+        "alpn"
+      ]
+    },
+    {
+      "error": "!!str has no keys"
+    },
+    {
+      "errors": [
+        "update .opts[]: cannot multiply mapping and !!bool",
+        "update .opts[]: operator * cannot be used with !!bool and !!bool",
+        "update .opts[]: operator * cannot be used with !!int and !!bool",
+        "update .opts[]: string multiplier must be a non-negative integer"
+      ]
+    },
+    {
+      "set": {
+        "x": null
+      }
+    },
+    {
+      "error": "join requires array input"
+    },
+    {
+      "error": "update .tfo: operator % cannot be used with !!null and !!null"
+    },
+    {
+      "error": "column 12: unknown function \"big-\""
+    },
+    {
+      "error": "column 20: expected ')' after select condition"
+    },
+    {
+      "set": {
+        "nums": [
+          3,
+          {
+            "float": "1"
+          },
+          1,
+          -2
+        ]
+      },
+      "gone": [
+        "hollow"
+      ]
+    },
+    {
+      "error": "column 8: unknown function \"jo\""
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "error": "any_c only supports arrays, got !!bool"
+    },
+    {
+      "error": "filter expression must produce a mapping, got !!str"
+    },
+    {
+      "set": {
+        "nums": [
+          3,
+          {
+            "float": "1"
+          },
+          1,
+          -2
+        ]
+      },
+      "gone": [
+        "alpn"
+      ]
+    },
+    {
+      "error": "column 12: expected ')'"
+    },
+    {
+      "error": "cannot compare number and !!bool"
+    },
+    {
+      "error": "column 8: del(.) cannot be represented by a mapping override"
+    },
+    {
+      "error": "all_c only supports arrays, got !!map"
+    },
+    {
+      "error": "column 5: expected value"
+    },
+    {
+      "error": "test requires string input"
+    },
+    {
+      "error": "column 15: unknown function \"filtr\""
+    },
+    {
+      "set": {
+        "alpn": [
+          "http/1.1",
+          "h2"
+        ],
+        "x": "h2"
+      }
+    },
+    {
+      "set": {
+        "servers": []
+      },
+      "gone": [
+        "word"
+      ]
+    },
+    {
+      "error": "column 14: unknown function \"s\""
+    },
+    {
+      "error": "any only supports arrays, got !!str"
+    },
+    {
+      "set": {
+        "x": 1
+      },
+      "gone": [
+        "type"
+      ]
+    },
+    {
+      "set": {
+        "hollow": "5"
+      }
+    },
+    {
+      "error": "expression produced 2 results; collect them with [...]"
+    },
+    {
+      "error": "column 9: expected value"
+    },
+    {
+      "error": "column 83: expected ')'"
+    },
+    {
+      "error": "update .opts[]: join requires array input"
+    },
+    {
+      "error": "test argument 1 must be a string"
+    },
+    {
+      "error": "update .x: all only supports arrays, got !!null"
+    },
+    {
+      "error": "expression produced 4 results; collect them with [...]"
+    },
+    {
+      "error": "update .alpn: string multiplier must be a non-negative integer"
+    },
+    {
+      "set": {
+        "~": {
+          "k": 5
+        }
+      }
+    },
+    {
+      "error": "join requires array input"
+    },
+    {
+      "error": "column 21: expected ']' after path index"
+    },
+    {
+      "error": "column 23: expected ')'"
+    },
+    {
+      "error": "update .x: operator * cannot be used with !!null and !!float"
+    },
+    {
+      "set": {
+        "opts": {}
+      },
+      "gone": [
+        "type"
+      ]
+    },
+    {
+      "error": "column 31: unknown function \"tes\""
+    },
+    {
+      "error": "column 1: unknown function \"name\""
+    },
+    {
+      "error": "expression produced 4 results; collect them with [...]"
+    },
+    {
+      "error": "contains argument 1 must be a string"
+    },
+    {},
+    {},
+    {
+      "error": "test requires string input"
+    },
+    {
+      "error": "update .nums[]: string multiplier must be a non-negative integer"
+    },
+    {
+      "error": "filter: expected array or mapping, got !!int"
+    },
+    {
+      "error": "update .servers: expression produced 2 results; collect them with [...]"
+    },
+    {
+      "error": "update .x: operator * cannot be used with !!null and !!float"
+    },
+    {
+      "error": "unique only supports arrays, got !!str"
+    },
+    {
+      "set": {
+        "value": {
+          "key": 5
+        }
+      }
+    },
+    {
+      "set": {
+        "x": null
+      }
+    },
+    {
+      "error": "reverse only supports arrays, got !!null"
+    },
+    {
+      "error": "join requires array input"
+    },
+    {
+      "error": "update .x: map_values only supports arrays and mappings, got !!str"
+    },
+    {
+      "error": "column 25: unexpected \".\""
+    },
+    {
+      "error": "column 9: expected value"
+    },
+    {
+      "error": "column 5: expected value"
+    },
+    {
+      "set": {
+        "x": {
+          "float": "2"
+        }
+      }
+    },
+    {},
+    {
+      "error": "operator % cannot be used with !!null and !!int"
+    },
+    {
+      "set": {
+        "void": {
+          "float": "1.5"
+        }
+      }
+    },
+    {
+      "error": "map: expected array or mapping, got !!str"
+    },
+    {
+      "set": {
+        "x": 443
+      }
+    },
+    {
+      "error": "expression produced 2 results; collect them with [...]"
+    },
+    {
+      "error": "column 3: unknown function \"rue\""
+    },
+    {
+      "set": {
+        "x": "(\\w+)"
+      }
+    },
+    {},
+    {
+      "error": "expression produced 3 results; collect them with [...]"
+    },
+    {
+      "error": "column 8: unknown function \"n\""
+    },
+    {
+      "set": {
+        "x": {
+          "b": {}
+        }
+      }
+    },
+    {},
+    {
+      "error": "upcase requires string input"
+    },
+    {
+      "error": "update .x: map_values only supports arrays and mappings, got !!null"
+    },
+    {
+      "set": {
+        "mixed": [],
+        "opts": {}
+      }
+    },
+    {
+      "error": "downcase requires string input"
+    },
+    {
+      "set": {
+        "x": {}
+      }
+    },
+    {
+      "error": "with_entries only supports mappings, got !!str"
+    },
+    {
+      "error": "update .x: join requires array input"
+    },
+    {
+      "error": "column 7: expected field name after '.'"
+    },
+    {
+      "error": "update .void: !!null cannot be subtracted from !!seq"
+    },
+    {
+      "set": {
+        "x": "$1-"
+      }
+    },
+    {
+      "error": "expression produced 4 results; collect them with [...]"
+    },
+    {
+      "error": "join requires array input"
+    },
+    {
+      "error": "trim requires string input"
+    },
+    {
+      "error": "update .x: operator / cannot be used with !!float and !!null"
+    },
+    {
+      "error": "keys cannot be used with !!float"
+    },
+    {
+      "error": "filter expression must produce a mapping, got !!int"
+    },
+    {
+      "set": {
+        "x": {
+          "float": "2.5"
+        }
+      }
+    },
+    {
+      "error": "column 2: unexpected \"{\""
+    },
+    {
+      "error": "keys cannot be used with !!str"
+    },
+    {
+      "error": "unexpected '$' at column 56"
+    },
+    {
+      "error": "column 45: expected path starting with '.'"
+    },
+    {
+      "error": "update .x: cannot compare !!bool and !!map"
+    },
+    {
+      "error": "filter: expected array or mapping, got !!str"
+    },
+    {
+      "set": {
+        "deep": [
+          [
+            1,
+            [
+              2,
+              [
+                3
+              ]
+            ]
+          ],
+          [],
+          "x",
+          "a"
+        ]
+      }
+    },
+    {
+      "error": "sort only supports arrays in override-expr, got !!str"
+    },
+    {
+      "error": "column 9: expected path starting with '.'"
+    },
+    {
+      "set": {
+        "value": 1
+      }
+    },
+    {
+      "error": "any only supports arrays, got !!int"
+    },
+    {
+      "set": {
+        "entries": "null"
+      }
+    },
+    {
+      "error": "unexpected '$' at column 23"
+    },
+    {
+      "error": "unterminated string at column 25"
+    },
+    {
+      "error": "unexpected '$' at column 13"
+    },
+    {
+      "error": "column 9: expected ')' after del arguments"
+    },
+    {
+      "set": {
+        "x": null
+      }
+    },
+    {
+      "error": "column 70: unknown function \"del\""
+    },
+    {
+      "error": "expression produced 3 results; collect them with [...]"
+    },
+    {
+      "error": "any_c only supports arrays, got !!null"
+    },
+    {
+      "gone": [
+        "tfo"
+      ]
+    },
+    {
+      "set": {
+        "x": 10
+      }
+    },
+    {
+      "error": "unexpected '$' at column 30"
+    },
+    {
+      "error": "update .minus: operator - cannot be used with !!int and !!str"
+    },
+    {
+      "error": "expression produced 3 results; collect them with [...]"
+    },
+    {
+      "error": "update .x: split requires string input"
+    },
+    {
+      "error": "join requires array input"
+    },
+    {
+      "set": {
+        "mixed": null
+      }
+    },
+    {
+      "error": "split requires string input"
+    },
+    {
+      "error": "map_values only supports arrays and mappings, got !!null"
+    },
+    {
+      "error": "reverse only supports arrays, got !!int"
+    },
+    {
+      "error": "map_values only supports arrays and mappings, got !!int"
+    },
+    {
+      "error": "cannot compare !!str and !!int"
+    },
+    {
+      "error": "sub requires string input"
+    },
+    {
+      "error": "operator % cannot be used with !!map and !!bool"
+    },
+    {
+      "error": "sub requires string input"
+    },
+    {
+      "set": {
+        "x": "!!bool"
+      }
+    },
+    {
+      "set": {
+        "x": "Tokyo 01 | x2"
+      }
+    },
+    {
+      "error": "update .key: with_entries only supports mappings, got !!null"
+    },
+    {
+      "set": {
+        "x": {
+          "y": null
+        }
+      }
+    },
+    {
+      "error": "column 82: unterminated interpolation"
+    },
+    {
+      "error": "update .udp: operator - cannot be used with !!bool and !!bool"
+    },
+    {
+      "error": "update .type: cannot add string and !!seq"
+    },
+    {
+      "error": "column 8: unknown function \"nums\""
+    },
+    {
+      "error": "column 44: expected value"
+    },
+    {
+      "set": {
+        "big": null
+      }
+    },
+    {
+      "error": "update .alpn[]: operator - cannot be used with !!str and !!str"
+    },
+    {
+      "error": "column 1: unknown function \"none\""
+    },
+    {
+      "error": "column 36: unknown function \"nu\""
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "error": "column 17: unknown function \"ext\""
+    },
+    {
+      "error": "filter expression must produce a mapping, got !!str"
+    },
+    {
+      "error": "!!str cannot check contained in !!seq"
+    },
+    {
+      "error": "tonumber requires string or number input"
+    },
+    {
+      "error": "unexpected '$' at column 39"
+    },
+    {
+      "error": "operator % cannot be used with !!float and !!seq"
+    },
+    {
+      "error": "split argument 1 must be a string"
+    },
+    {
+      "error": "join requires array input"
+    },
+    {},
+    {
+      "error": "sub requires string input"
+    },
+    {
+      "set": {
+        "opts": {
+          "a b": 1,
+          "headers": {
+            "Host": "h.example",
+            "X10": "a",
+            "X2": "b"
+          },
+          "on": true,
+          "path": "/ws",
+          "servers": null
+        }
+      }
+    },
+    {
+      "error": "column 27: expected ')'"
+    },
+    {
+      "error": "join requires array input"
+    },
+    {
+      "set": {
+        "x": "0x1F"
+      }
+    },
+    {
+      "error": "map: expected array or mapping, got !!str"
+    },
+    {
+      "error": "unexpected '\\\\' at column 22"
+    },
+    {
+      "error": "operator % cannot be used with !!null and !!int"
+    },
+    {
+      "set": {
+        "x": 1
+      }
+    },
+    {
+      "set": {
+        "x": {
+          "alpn": [
+            "h2",
+            "http/1.1",
+            "h2"
+          ],
+          "big": 9007199254740993,
+          "deep": [
+            [
+              1,
+              [
+                2,
+                [
+                  3
+                ]
+              ]
+            ],
+            [],
+            "x"
+          ],
+          "empty": "",
+          "entries": [
+            {
+              "key": "b",
+              "value": 1
+            },
+            {
+              "key": "a",
+              "value": [
+                "x"
+              ]
+            }
+          ],
+          "hex": "0x1F",
+          "hollow": {},
+          "lines": "one\ntwo\n",
+          "minus": -7,
+          "mixed": [
+            null,
+            false,
+            true,
+            5,
+            "5",
+            "b",
+            "a",
+            {
+              "float": "1.5"
+            }
+          ],
+          "name": "Tokyo 01 | x2",
+          "none": null,
+          "nums": [
+            3,
+            {
+              "float": "1"
+            },
+            1,
+            -2,
+            {
+              "float": "2.5"
+            }
+          ],
+          "opts": {
+            "a b": 1,
+            "headers": {
+              "Host": "h.example",
+              "X10": "a",
+              "X2": "b"
+            },
+            "on": true,
+            "path": "/ws"
+          },
+          "port": 443,
+          "rate": {
+            "float": "1.5"
+          },
+          "server": "a.example",
+          "servers": [
+            {
+              "enabled": true,
+              "name": "s1",
+              "port": 1
+            },
+            {
+              "enabled": false,
+              "name": "s2"
+            },
+            {
+              "enabled": true,
+              "name": "s3",
+              "tags": [
+                "a",
+                "b"
+              ]
+            }
+          ],
+          "text": null,
+          "tfo": false,
+          "type": "ss",
+          "udp": true,
+          "void": [],
+          "word": " Größe\tß "
+        }
+      }
+    },
+    {},
+    {
+      "error": "update .name: string multiplier must be a non-negative integer"
+    },
+    {},
+    {},
+    {
+      "error": "update .deep: operator * cannot be used with !!seq and !!map"
+    },
+    {
+      "error": "update .x: string multiplier must be a non-negative integer"
+    },
+    {
+      "set": {
+        "opts": {}
+      },
+      "gone": [
+        "hollow"
+      ]
+    },
+    {
+      "set": {
+        "x": [
+          "5"
+        ]
+      }
+    },
+    {
+      "error": "cannot compare number and !!bool"
+    },
+    {
+      "error": "column 18: expected ')' after del arguments"
+    },
+    {
+      "set": {
+        "x": null
+      }
+    },
+    {
+      "error": "cannot convert \"$1-\" to number"
+    },
+    {
+      "error": "all only supports arrays, got !!float"
+    },
+    {
+      "error": "keys cannot be used with !!str"
+    },
+    {
+      "error": "join requires array input"
+    },
+    {
+      "error": "column 27: expected expression after pipe"
+    },
+    {
+      "error": "column 12: expected path starting with '.'"
+    },
+    {
+      "error": "with_entries only supports mappings, got !!str"
+    },
+    {
+      "error": "expression produced 3 results; collect them with [...]"
+    },
+    {
+      "error": "unique only supports arrays, got !!str"
+    },
+    {
+      "error": "column 7: expected value"
+    },
+    {
+      "set": {
+        "nums": [
+          3,
+          {
+            "float": "1"
+          },
+          1,
+          -2
+        ]
+      },
+      "gone": [
+        "type"
+      ]
+    },
+    {
+      "gone": [
+        "servers",
+        "text"
+      ]
+    },
+    {},
+    {
+      "set": {
+        "nums": [
+          3,
+          {
+            "float": "1"
+          },
+          1,
+          -2,
+          "$1-"
+        ]
+      }
+    },
+    {
+      "error": "update .text: string multiplier must be a non-negative integer"
+    },
+    {
+      "error": "expression produced 3 results; collect them with [...]"
+    },
+    {
+      "set": {
+        "x": "a\nb"
+      }
+    },
+    {
+      "error": "expression produced 3 results; collect them with [...]"
+    },
+    {
+      "set": {
+        "opts": {
+          "a b": 1,
+          "empty": null,
+          "headers": {
+            "Host": "h.example",
+            "X10": "a",
+            "X2": "b"
+          },
+          "on": true,
+          "path": "/ws"
+        }
+      }
+    },
+    {
+      "error": "column 26: expected value"
+    },
+    {
+      "error": "update .x: expression produced 2 results; collect them with [...]"
+    },
+    {},
+    {
+      "error": "sub requires string input"
+    },
+    {
+      "error": "flatten only supports arrays, got !!null"
+    },
+    {
+      "error": "any_c only supports arrays, got !!bool"
+    },
+    {
+      "set": {
+        "x": 2
+      }
+    },
+    {
+      "error": "column 46: unexpected \";\""
+    },
+    {
+      "set": {
+        "nums": [
+          3,
+          {
+            "float": "1"
+          },
+          1,
+          -2,
+          {
+            "float": "2.5"
+          },
+          false
+        ]
+      }
+    },
+    {
+      "set": {
+        "none": {
+          "alpn": [
+            [
+              false,
+              [
+                10,
+                "Tokyo 01 | x2",
+                2
+              ]
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "error": "unexpected '\\\\' at column 18"
+    },
+    {
+      "error": "column 52: expected field name or array index"
+    },
+    {
+      "error": "unterminated string at column 27"
+    },
+    {
+      "set": {
+        "x-": 0
+      }
+    },
+    {
+      "gone": [
+        "minus",
+        "mixed"
+      ]
+    },
+    {
+      "gone": [
+        "empty"
+      ]
+    },
+    {
+      "set": {
+        "nums": 1
+      }
+    },
+    {},
+    {
+      "error": "all only supports arrays, got !!null"
+    },
+    {
+      "error": "all only supports arrays, got !!null"
+    },
+    {
+      "error": "expression produced 8 results; collect them with [...]"
+    },
+    {
+      "error": "filter expression produced no result; a mapping is required"
+    }
+  ]
+}

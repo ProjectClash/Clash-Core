@@ -14,6 +14,8 @@ be the same.
 - `options/` holds proxies and listeners of every type, to compare each of their fields. Nothing is made of them.
 - `links/` holds subscriptions: share links of every kind, and the files of proxy providers with their `override`. Links are
   parted at `://`, as the leak gate lets no link into this repository, not even one that is made up.
+- `expressions/` holds what `override-expr` can say. Each is tried on the same proxy, and the answers tell which fields
+  changed. Its `patterns.json` is about regular expressions, which geodata uses as well.
 - `oracle/` asks the reference. Its `go.mod` says which version that is.
 
 CI asks again on every change and fails when an answer here is not the reference's. The run then shows the
@@ -32,10 +34,14 @@ fails. A profile that makes the reference crash has to be refused here, in words
 
 Not taken over is that mihomo garbles a `%` in some of its errors: `parsing "5%"` becomes `parsing "5%!"(NOVERB)`.
 
+Three things of `override-expr` are not taken over either. An assignment such as `.servers[] = .` gives every place the
+value from before it, not what has become of it halfway through. An operator without a value, as in
+`. | .name += select(false)`, is an error, never a value that is none. And one statement may only do so much work, as one
+pattern may only take so much memory.
+
 ## Not compared yet
 
 - What a protocol itself refuses, such as a cipher that is none. That comes with each protocol.
-- `override-expr`, a small language of its own to change proxies with.
 - Files encrypted with `age`.
 - What happens when a data file is missing: the reference downloads it.
 - The rule types that [ProjectClash/Clash](https://github.com/ProjectClash/Clash) adds to mihomo:

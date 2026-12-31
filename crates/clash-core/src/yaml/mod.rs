@@ -254,7 +254,9 @@ pub fn plain(word: &str) -> Value {
         _ => {}
     }
     match first {
-        b'.' => float(word).map_or(Value::Text, Value::Float),
+        b'.' => without_underscores(word)
+            .and_then(|word| float(&word))
+            .map_or(Value::Text, Value::Float),
         b'0'..=b'9' | b'+' | b'-' => {
             if is_timestamp(word) {
                 return Value::Timestamp;
@@ -267,6 +269,15 @@ pub fn plain(word: &str) -> Value {
         }
         _ => Value::Text,
     }
+}
+
+/// Takes out the underscores of a number, each of which has to stand between two digits.
+pub fn without_underscores(text: &str) -> Option<String> {
+    let bytes = text.as_bytes();
+    let is_digit = |at: usize| bytes.get(at).is_some_and(u8::is_ascii_digit);
+    let mut places = text.match_indices('_');
+    let right = places.all(|(at, _)| at > 0 && is_digit(at - 1) && is_digit(at + 1));
+    right.then(|| text.replace('_', ""))
 }
 
 /// Reads what fits into 64 bits, signed or not, in the notations of Go.
