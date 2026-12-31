@@ -51,5 +51,7 @@ pattern may only take so much memory.
 
 - What a protocol itself refuses, such as a cipher that is none. That comes with each protocol.
 - What is fetched while the core runs: the files of providers, and newer data files.
-- The rule types that [ProjectClash/Clash](https://github.com/ProjectClash/Clash) adds to mihomo:
-  `SOURCE-APP-SIGNING-ID`, `SOURCE-APP-TEAM-ID`, `PROTOCOL`, `SUBNET` and `CELLULAR-RADIO`.
+
+[ProjectClash/Clash](https://github.com/ProjectClash/Clash) adds five rule types to mihomo: `SOURCE-APP-SIGNING-ID`,
+`SOURCE-APP-TEAM-ID`, `PROTOCOL`, `SUBNET` and `CELLULAR-RADIO`. mihomo v1.19.36 refuses them, and so does this core
+until it learns them.

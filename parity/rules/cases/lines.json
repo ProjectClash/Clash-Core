@@ -31,6 +31,12 @@
     "DOMAIN,example.com,代理 🚀",
     "DOMAIN-SUFFIX,example.com,A,B,C",
     "DOMAIN_SUFFIX,example.com,A",
-    "IP-CIDR"
+    "IP-CIDR",
+    "SOURCE-APP-SIGNING-ID,com.example.app,A",
+    "SOURCE-APP-TEAM-ID,EXAMPLE,A",
+    "PROTOCOL,quic,A",
+    "SUBNET,SSID:home,A",
+    "CELLULAR-RADIO,NR,A",
+    "AND,((PROTOCOL,quic),(NETWORK,udp)),A"
   ]
 }

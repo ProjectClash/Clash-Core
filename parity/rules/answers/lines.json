@@ -156,6 +156,30 @@
     {
       "rule": "IP-CIDR",
       "error": "format invalid"
+    },
+    {
+      "rule": "SOURCE-APP-SIGNING-ID,com.example.app,A",
+      "error": "unsupported rule type: SOURCE-APP-SIGNING-ID"
+    },
+    {
+      "rule": "SOURCE-APP-TEAM-ID,EXAMPLE,A",
+      "error": "unsupported rule type: SOURCE-APP-TEAM-ID"
+    },
+    {
+      "rule": "PROTOCOL,quic,A",
+      "error": "unsupported rule type: PROTOCOL"
+    },
+    {
+      "rule": "SUBNET,SSID:home,A",
+      "error": "unsupported rule type: SUBNET"
+    },
+    {
+      "rule": "CELLULAR-RADIO,NR,A",
+      "error": "unsupported rule type: CELLULAR-RADIO"
+    },
+    {
+      "rule": "AND,((PROTOCOL,quic),(NETWORK,udp)),A",
+      "error": "unsupported rule type: PROTOCOL"
     }
   ]
 }
