@@ -10,7 +10,7 @@ use tokio::net::TcpStream;
 use tokio::time::timeout;
 
 use crate::geo::{self, FetchError, Host};
-use crate::http1::{Head, copy_body};
+use crate::http1::{Head, Limited, read_body};
 use crate::stream::{BoxStream, Peekable};
 use crate::tls::{Client, Trust};
 use crate::url::Url;
@@ -46,47 +46,6 @@ pub enum Link {
     One(Peekable<BoxStream>),
     /// Takes many.
     Many(SendRequest<Bytes>),
-}
-
-/// Holds no more than so many bytes.
-struct Limited {
-    bytes: Vec<u8>,
-    room: usize,
-}
-
-impl Limited {
-    fn add(&mut self, more: &[u8]) -> io::Result<()> {
-        if more.len() > self.room {
-            return Err(io::Error::other("the answer is too long"));
-        }
-        self.room -= more.len();
-        self.bytes.extend(more);
-        Ok(())
-    }
-}
-
-impl tokio::io::AsyncWrite for Limited {
-    fn poll_write(
-        mut self: std::pin::Pin<&mut Self>,
-        _: &mut std::task::Context<'_>,
-        bytes: &[u8],
-    ) -> std::task::Poll<io::Result<usize>> {
-        std::task::Poll::Ready(self.add(bytes).map(|()| bytes.len()))
-    }
-
-    fn poll_flush(
-        self: std::pin::Pin<&mut Self>,
-        _: &mut std::task::Context<'_>,
-    ) -> std::task::Poll<io::Result<()>> {
-        std::task::Poll::Ready(Ok(()))
-    }
-
-    fn poll_shutdown(
-        self: std::pin::Pin<&mut Self>,
-        _: &mut std::task::Context<'_>,
-    ) -> std::task::Poll<io::Result<()>> {
-        std::task::Poll::Ready(Ok(()))
-    }
 }
 
 impl Link {
@@ -138,14 +97,10 @@ async fn ask_one(
     };
     let kind = head.answer_body(request.method)?;
     let ends_by_itself = !matches!(kind, crate::http1::Body::UntilClose);
-    let mut body = Limited {
-        bytes: Vec::new(),
-        room,
-    };
-    copy_body(stream, &mut body, kind).await?;
+    let body = read_body(stream, kind, room).await?;
     let answer = Answer {
         status: head.line[1].parse().unwrap_or(0),
-        body: body.bytes,
+        body,
         fields: Vec::new(),
     };
     let stays = ends_by_itself && !head.closes(&head.line[0]);
@@ -181,10 +136,7 @@ async fn ask_many(
     let mut sender = sender.ready().await.map_err(failed)?;
     let (answer, _) = sender.send_request(asked, true).map_err(failed)?;
     let (head, mut stream) = answer.await.map_err(failed)?.into_parts();
-    let mut body = Limited {
-        bytes: Vec::new(),
-        room,
-    };
+    let mut body = Limited::new(room);
     while let Some(part) = stream.data().await {
         let part = part.map_err(failed)?;
         body.add(&part)?;
@@ -305,7 +257,7 @@ mod tests {
             let mut asked = Vec::new();
             for answer in [
                 "302 Found\r\nLocation: ../b?c=d\r\nContent-Length: 0",
-                "200 OK\r\nContent-Length: 5",
+                "200 OK\r\nTransfer-Encoding: chunked",
             ] {
                 let (stream, _) = listener.accept().unwrap();
                 let mut stream = BufReader::new(stream);
@@ -314,7 +266,11 @@ mod tests {
                     stream.read_line(&mut head).unwrap();
                 }
                 asked.push(head);
-                write!(stream.get_mut(), "HTTP/1.1 {answer}\r\n\r\nhello").unwrap();
+                write!(
+                    stream.get_mut(),
+                    "HTTP/1.1 {answer}\r\n\r\n2\r\nhe\r\n3;x\r\nllo\r\n0\r\n\r\n"
+                )
+                .unwrap();
             }
             asked
         });

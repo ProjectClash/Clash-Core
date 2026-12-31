@@ -1,6 +1,8 @@
 //! HTTP/1 as far as a proxy has to know it: heads, and where bodies end.
 
 use std::io;
+use std::pin::Pin;
+use std::task::{Context, Poll};
 
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
@@ -258,8 +260,73 @@ fn end_of_head(bytes: &[u8], from: usize) -> Option<usize> {
     })
 }
 
+/// Holds no more than so many bytes.
+pub struct Limited {
+    pub bytes: Vec<u8>,
+    room: usize,
+}
+
+impl Limited {
+    pub fn new(room: usize) -> Self {
+        Self {
+            bytes: Vec::new(),
+            room,
+        }
+    }
+
+    pub fn add(&mut self, more: &[u8]) -> io::Result<()> {
+        if more.len() > self.room {
+            return Err(io::Error::other("the message is too long"));
+        }
+        self.room -= more.len();
+        self.bytes.extend(more);
+        Ok(())
+    }
+}
+
+impl AsyncWrite for Limited {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        _: &mut Context<'_>,
+        bytes: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        Poll::Ready(self.add(bytes).map(|()| bytes.len()))
+    }
+
+    fn poll_flush(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Poll::Ready(Ok(()))
+    }
+
+    fn poll_shutdown(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Poll::Ready(Ok(()))
+    }
+}
+
+/// Reads a body of `room` bytes at most, without the marks between chunks.
+pub async fn read_body<R>(from: &mut Peekable<R>, body: Body, room: usize) -> io::Result<Vec<u8>>
+where
+    R: AsyncRead + Unpin,
+{
+    let mut held = Limited::new(room);
+    pass_body(from, &mut held, body, false).await?;
+    Ok(held.bytes)
+}
+
 /// Passes a body on. Chunks are cut anew, and what stands behind the last one is left out.
 pub async fn copy_body<R, W>(from: &mut Peekable<R>, to: &mut W, body: Body) -> io::Result<()>
+where
+    R: AsyncRead + Unpin,
+    W: AsyncWrite + Unpin,
+{
+    pass_body(from, to, body, true).await
+}
+
+async fn pass_body<R, W>(
+    from: &mut Peekable<R>,
+    to: &mut W,
+    body: Body,
+    as_chunks: bool,
+) -> io::Result<()>
 where
     R: AsyncRead + Unpin,
     W: AsyncWrite + Unpin,
@@ -290,14 +357,16 @@ where
                 let size = size.and_then(|size| u64::from_str_radix(size, 16).ok());
                 match size.ok_or_else(|| broken("malformed chunk"))? {
                     0 => break,
-                    size => copy_part(from, to, size, true).await?,
+                    size => copy_part(from, to, size, as_chunks).await?,
                 }
                 if !read_line(from).await?.is_empty() {
                     return Err(broken("malformed chunk"));
                 }
             }
             while !read_line(from).await?.is_empty() {}
-            to.write_all(b"0\r\n\r\n").await?;
+            if as_chunks {
+                to.write_all(b"0\r\n\r\n").await?;
+            }
         }
     }
     to.flush().await
