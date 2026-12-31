@@ -11,6 +11,7 @@ use std::sync::Arc;
 use clash_core::geo::{Data, Geo};
 use serde::de::DeserializeOwned;
 
+#[allow(dead_code, reason = "not every test reads cases")]
 pub fn read<T: DeserializeOwned>(path: &Path) -> T {
     let text = fs::read_to_string(path).unwrap_or_else(|why| panic!("{}: {why}", path.display()));
     serde_json::from_str(&text).unwrap_or_else(|why| panic!("{}: {why}", path.display()))

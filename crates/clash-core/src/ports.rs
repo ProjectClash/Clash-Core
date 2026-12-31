@@ -156,6 +156,9 @@ impl Hub {
         speaks: Speaks,
         address: &str,
     ) -> io::Result<(SocketAddr, JoinSet<()>)> {
+        if speaks == Speaks::Dns {
+            return self.open_dns(address).await;
+        }
         let streams = bind(address, |address| async {
             TcpListener::bind(address).await
         })
@@ -163,21 +166,49 @@ impl Hub {
         let local = streams.local_addr()?;
         let packets = match speaks {
             Speaks::Http => None,
-            Speaks::Dns | Speaks::Socks | Speaks::Mixed => Some(UdpSocket::bind(local).await?),
+            _ => Some(UdpSocket::bind(local).await?),
         };
         let mut tasks = JoinSet::new();
         if let Some(packets) = packets {
-            if speaks == Speaks::Dns {
-                tasks.spawn(serve::serve_packets(Arc::clone(self), packets));
-            } else {
-                tasks.spawn(inbound::serve_packets(Arc::clone(self), packets, speaks));
+            tasks.spawn(inbound::serve_packets(Arc::clone(self), packets));
+        }
+        tasks.spawn(inbound::serve(Arc::clone(self), streams, speaks));
+        Ok((local, tasks))
+    }
+
+    /// Opens the port for DNS. Each side of it is of use without the other.
+    async fn open_dns(self: &Arc<Self>, address: &str) -> io::Result<(SocketAddr, JoinSet<()>)> {
+        let packets = bind(address, |address| async { UdpSocket::bind(address).await });
+        let streams = bind(address, |address| async {
+            TcpListener::bind(address).await
+        });
+        let (packets, streams) = (packets.await, streams.await);
+        let mut tasks = JoinSet::new();
+        let tell = |what: &str, why: &io::Error| {
+            let log = &self.now().log;
+            log.error(|| format!("Start DNS server({what}) error: listen {address}: {why}"));
+        };
+        let mut local = None;
+        match (packets, streams) {
+            (Err(why), Err(_)) => return Err(why),
+            (packets, streams) => {
+                match packets {
+                    Ok(packets) => {
+                        local = packets.local_addr().ok();
+                        tasks.spawn(serve::serve_packets(Arc::clone(self), packets));
+                    }
+                    Err(why) => tell("UDP", &why),
+                }
+                match streams {
+                    Ok(streams) => {
+                        local = local.or(streams.local_addr().ok());
+                        tasks.spawn(serve::serve_streams(Arc::clone(self), streams));
+                    }
+                    Err(why) => tell("TCP", &why),
+                }
             }
         }
-        if speaks == Speaks::Dns {
-            tasks.spawn(serve::serve_streams(Arc::clone(self), streams));
-        } else {
-            tasks.spawn(inbound::serve(Arc::clone(self), streams, speaks));
-        }
+        let local = local.ok_or(io::ErrorKind::AddrNotAvailable)?;
         Ok((local, tasks))
     }
 

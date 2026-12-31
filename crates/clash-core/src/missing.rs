@@ -1,12 +1,15 @@
 //! What a profile asks for and this core cannot do yet. It is told of, as nobody would find out otherwise.
 
-use crate::config::Config;
+use std::collections::BTreeSet;
+
+use crate::config::{Config, Outbound, Source};
+use crate::outbound;
 use crate::process;
 use crate::rules::{RuleList, RuleType};
 use crate::tunnel::Hub;
 
 /// The parts of a profile that have no effect yet.
-fn parts(config: &Config) -> Vec<&'static str> {
+fn parts(config: &Config) -> Vec<String> {
     let profile = &config.profile;
     let asks_for_process = |rules: &RuleList| {
         rules.rules().iter().any(|rule| {
@@ -18,7 +21,36 @@ fn parts(config: &Config) -> Vec<&'static str> {
     };
     let has_process_rules =
         asks_for_process(&config.rules) || config.lists.sub_rules.values().any(asks_for_process);
-    [
+    let is_fetched = |source: &Source| matches!(source, Source::Http { .. });
+    let has_api = [
+        &profile.external_controller,
+        &profile.external_controller_tls,
+        &profile.external_controller_unix,
+        &profile.external_controller_pipe,
+    ]
+    .iter()
+    .any(|address| !address.is_empty());
+    let proxies: BTreeSet<_> = (config.outbounds.by_name.values())
+        .filter_map(|outbound| match outbound {
+            Outbound::Proxy(proxy)
+                if outbound::is_way(proxy.kind) && !outbound::is_direct(proxy.kind) =>
+            {
+                Some(format!("proxies of type {}", proxy.kind.name()))
+            }
+            _ => None,
+        })
+        .collect();
+    let parts = [
+        ("external-controller", has_api),
+        ("proxy-providers", !config.outbounds.providers.is_empty()),
+        (
+            "rule-providers of type http",
+            config
+                .rule_providers
+                .values()
+                .any(|one| is_fetched(&one.source)),
+        ),
+        ("store-fake-ip", profile.profile.store_fake_ip),
         ("listeners", !config.listeners.is_empty()),
         ("tunnels", !profile.tunnels.is_empty()),
         ("tun", profile.tun.enable),
@@ -33,10 +65,13 @@ fn parts(config: &Config) -> Vec<&'static str> {
             "rules by process, on this system",
             has_process_rules && !process::IS_KNOWN,
         ),
-    ]
-    .into_iter()
-    .filter_map(|(what, is_asked_for)| is_asked_for.then_some(what))
-    .collect()
+    ];
+    let mut parts: Vec<_> = (parts.into_iter())
+        .filter(|(_, is_asked_for)| *is_asked_for)
+        .map(|(what, _)| what.to_owned())
+        .collect();
+    parts.extend(proxies);
+    parts
 }
 
 impl Hub {
@@ -67,5 +102,16 @@ mod tests {
         let text =
             "tun: {enable: true}\nredir-port: 1\nlisteners: [{name: a, type: mixed, port: 1}]";
         assert_eq!(parts(text), ["listeners", "tun", "redir-port"]);
+        let text = "external-controller: 127.0.0.1:1
+profile: {store-fake-ip: true}
+proxies: [{name: a, type: http, server: a, port: 1}, {name: b, type: http, server: a, port: 1}, {name: c, type: direct}]
+proxy-providers: {d: {type: inline, payload: [{name: d, type: direct}]}}";
+        let wanted = [
+            "external-controller",
+            "proxy-providers",
+            "store-fake-ip",
+            "proxies of type Http",
+        ];
+        assert_eq!(parts(text), wanted);
     }
 }

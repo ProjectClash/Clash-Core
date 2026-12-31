@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 use std::net::{IpAddr, SocketAddr};
-use std::sync::{Arc, LazyLock, Mutex, PoisonError};
+use std::sync::{Arc, LazyLock, Mutex, OnceLock, PoisonError};
 use std::time::Duration;
 
 use tokio::io::ReadBuf;
@@ -66,6 +66,20 @@ pub fn takes_udp(config: &Config, outbound: &Outbound) -> bool {
                 && selected(config, group).is_some_and(|member| takes_udp(config, member))
         }
     }
+}
+
+/// Whether what goes to such a proxy goes straight on to its target.
+pub fn is_direct(kind: ProxyKind) -> bool {
+    matches!(kind, ProxyKind::Direct | ProxyKind::Compatible)
+}
+
+/// Whether what goes to such a proxy goes on to its target, or ends here.
+pub fn is_way(kind: ProxyKind) -> bool {
+    use ProxyKind as K;
+    !matches!(
+        kind,
+        K::Reject | K::RejectDrop | K::Pass | K::PassRule | K::Rematch | K::Dns
+    )
 }
 
 /// The two ends of a connection that went out directly: ours, and the other. Packets have no other end.
@@ -201,19 +215,14 @@ pub async fn packets(
     match proxy.kind {
         ProxyKind::Direct | ProxyKind::Compatible => {
             Own::check(session)?;
-            let setup = setup(tunnel, proxy);
-            let mut socket = setup.packets(to).map_err(|why| why.to_string())?;
-            let port = |socket: &tokio::net::UdpSocket| {
-                socket.local_addr().map_or(0, |local| local.port())
+            let free = Free {
+                setup: setup(tunnel, proxy),
+                port: session.connection.src_port,
+                v4: OnceLock::new(),
+                v6: OnceLock::new(),
             };
-            if port(&socket) == session.connection.src_port {
-                // Its own answers would come back to it as those of the client. The old one is kept until there is a
-                // new one, so that they differ.
-                let other = setup.packets(to).map_err(|why| why.to_string())?;
-                socket = other;
-            }
-            let local = socket.local_addr().map_err(|why| why.to_string())?;
-            Ok(Box::new(Direct(socket, Own::new(local, None))))
+            free.socket(to).map_err(|why| why.to_string())?;
+            Ok(Box::new(free))
         }
         ProxyKind::Reject | ProxyKind::RejectDrop | ProxyKind::PassRule | ProxyKind::Pass => {
             Ok(Box::new(Nowhere))
@@ -223,7 +232,61 @@ pub async fn packets(
     }
 }
 
-/// Loses every packet.
+/// Packets that go out by themselves, over one socket for each kind of address.
+struct Free {
+    setup: Setup,
+    /// The port of the client.
+    port: u16,
+    v4: OnceLock<Direct<Own>>,
+    v6: OnceLock<Direct<Own>>,
+}
+
+impl Free {
+    /// Finds the socket for a target, or opens it.
+    fn socket(&self, to: IpAddr) -> std::io::Result<&Direct<Own>> {
+        let place = if to.is_ipv4() { &self.v4 } else { &self.v6 };
+        if let Some(socket) = place.get() {
+            return Ok(socket);
+        }
+        let mut socket = self.setup.packets(to)?;
+        if socket.local_addr()?.port() == self.port {
+            // Its own answers would come back to it as those of the client. The old one is kept until there is a new one,
+            // so that they differ.
+            let other = self.setup.packets(to)?;
+            socket = other;
+        }
+        let own = Own::new(socket.local_addr()?, None);
+        Ok(place.get_or_init(|| Direct(socket, own)))
+    }
+}
+
+impl Packets for Free {
+    fn poll_send(
+        &self,
+        cx: &mut std::task::Context<'_>,
+        packet: &[u8],
+        to: SocketAddr,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        self.socket(to.ip())?.poll_send(cx, packet, to)
+    }
+
+    fn poll_receive(
+        &self,
+        cx: &mut std::task::Context<'_>,
+        room: &mut ReadBuf<'_>,
+    ) -> std::task::Poll<std::io::Result<SocketAddr>> {
+        for socket in [&self.v4, &self.v6].into_iter().filter_map(OnceLock::get) {
+            let received = socket.poll_receive(cx, room);
+            if received.is_ready() {
+                return received;
+            }
+        }
+        // Whoever opens the other socket asks again after that.
+        std::task::Poll::Pending
+    }
+}
+
+/// Loses every packet, and never has one.
 struct Nowhere;
 
 impl Packets for Nowhere {
@@ -241,7 +304,7 @@ impl Packets for Nowhere {
         _: &mut std::task::Context<'_>,
         _: &mut ReadBuf<'_>,
     ) -> std::task::Poll<std::io::Result<SocketAddr>> {
-        std::task::Poll::Pending
+        std::task::Poll::Ready(Err(std::io::ErrorKind::UnexpectedEof.into()))
     }
 }
 

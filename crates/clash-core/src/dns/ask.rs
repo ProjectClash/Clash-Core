@@ -3,6 +3,7 @@
 use std::collections::VecDeque;
 use std::fmt;
 use std::net::IpAddr;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -55,8 +56,26 @@ struct Links {
     client: Option<Client>,
     /// The one that takes many requests at a time.
     many: tokio::sync::Mutex<Option<SendRequest<Bytes>>>,
+    /// Whether someone waited for it for long and got nothing. The network under it may be gone.
+    is_doubtful: AtomicBool,
     /// Those that take one after the other.
     spare: Spare<Link>,
+}
+
+/// Notes when nobody waits any more for an answer that did not come.
+struct Waiting<'l>(&'l Links, Instant);
+
+impl Waiting<'_> {
+    /// Another server may just have been quicker. That says nothing about this one.
+    const LONG: Duration = Duration::from_secs(2);
+}
+
+impl Drop for Waiting<'_> {
+    fn drop(&mut self) {
+        if self.1.elapsed() > Self::LONG {
+            self.0.is_doubtful.store(true, Ordering::Relaxed);
+        }
+    }
 }
 
 /// How a server is reached. Servers that differ only in what is asked share one.
@@ -122,6 +141,7 @@ impl Connector {
                 let is_plain = url.scheme == "http";
                 let client = (!is_plain).then(|| Client::new(trust, &[b"h2", b"http/1.1"]));
                 let links = Links {
+                    is_doubtful: AtomicBool::new(false),
                     client: client.transpose()?,
                     many: tokio::sync::Mutex::default(),
                     spare: Spare::default(),
@@ -385,6 +405,9 @@ impl Connector {
         };
         // Others wait here, as they may all share the one that is opened.
         let mut many = links.many.lock().await;
+        if links.is_doubtful.swap(false, Ordering::Relaxed) {
+            *many = None;
+        }
         if let Some(sender) = &*many {
             return Ok((Link::Many(sender.clone()), true));
         }
@@ -407,7 +430,12 @@ impl Connector {
         links: &Links,
     ) -> Result<Message, String> {
         let url = &self.server.address;
+        let waiting = matches!(link, Link::Many(_)).then(|| Waiting(links, Instant::now()));
         let asked = link.ask(request, 1 << 20).await;
+        if let Some(waiting) = waiting {
+            // There was an answer, or an error that tells the same.
+            std::mem::forget(waiting);
+        }
         let (answer, stays) = match asked {
             Ok(answer) => answer,
             Err(why) => {

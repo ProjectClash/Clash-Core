@@ -229,6 +229,10 @@ async fn web(world: Arc<World>, stream: TcpStream) -> io::Result<()> {
                 "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n6;x=y\r\n world\r\n0\r\n\r\n",
                 false,
             ),
+            "trailer" => (
+                "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nTrailer: X-Sum\r\n\r\n5\r\nhello\r\n0\r\nX-Sum: 7\r\n\r\n",
+                false,
+            ),
             "head" => ("HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\n", false),
             "moved" => (
                 "HTTP/1.1 302 Found\r\nLocation: http://server.example/\r\nContent-Length: 0\r\n\r\n",

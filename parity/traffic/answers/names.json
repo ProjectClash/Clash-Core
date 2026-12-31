@@ -167,6 +167,15 @@
         "names/udp: AAAA local.example."
       ]
     },
+    "fake/alias": {
+      "read": [
+        "code 0 qr aa rd ra ? there.example. 1 = there.example. 1 1 1 c6120004",
+        "\u0005\u0000",
+        "\u0005\u0000\u0000\u0001$MIXED:",
+        "<ends>",
+        "<ends>"
+      ]
+    },
     "fake/ask": {
       "read": [
         "code 0 qr aa rd ra ? local.example. 1 = local.example. 1 1 1 c6120004",
@@ -247,6 +256,29 @@
         "\u0005\u0000\u0000\u0001$MIXED:",
         "<ends>",
         "<ends>"
+      ]
+    },
+    "fake/packets": {
+      "read": [
+        "code 0 qr aa rd ra ? local.example. 1 = local.example. 1 1 1 c6120004",
+        "\u0000\u0000\u0000\u0001Æ\u0012\u0000\u0004$packets::re: x",
+        "\u0000\u0000\u0000\u0001Æ\u0012\u0000\u0004$packets::re: x"
+      ],
+      "names": [
+        "names/udp: A local.example.",
+        "names/udp: AAAA local.example."
+      ]
+    },
+    "fake/packets-two": {
+      "read": [
+        "code 0 qr aa rd ra ? local.example. 1 = local.example. 1 1 1 c6120004",
+        "code 0 qr aa rd ra ? home.example. 1 = home.example. 1 1 10 7f000001",
+        "\u0000\u0000\u0000\u0001Æ\u0012\u0000\u0004$packets::re: x",
+        "<waits>"
+      ],
+      "names": [
+        "names/udp: A local.example.",
+        "names/udp: AAAA local.example."
       ]
     },
     "fake/ttl": {
@@ -343,6 +375,14 @@
         "names/udp: A which.example."
       ]
     },
+    "hijack/udp-none": {
+      "read": [
+        "\u0000\u0000\u0000\u0001\u0000\u0000\u0002\u00005\u0010\u0000\u0001\u0000\u0001\u0000\u0000\u0000\u0000\u0005which\u0007example\u0000\u0000\u0001\u0000\u0001À\f\u0000\u0001\u0000\u0001\u0000\u0000\u0000<\u0000\u0004À\u0000\u0002\u0001"
+      ],
+      "names": [
+        "names/udp: A which.example."
+      ]
+    },
     "hosts/ask": {
       "read": [
         "code 0 qr aa rd ra ? one.example. 1 = one.example. 1 1 10 c0000233",
@@ -389,6 +429,21 @@
       "names": [
         "names/udp: A one.example.",
         "names/udp: A which.example."
+      ]
+    },
+    "mapped/alias": {
+      "read": [
+        "code 0 qr aa rd ra ? there.example. 1",
+        "\u0005\u0000",
+        "\u0005\u0000\u0000\u0001$MIXED:",
+        "HTTP/1.1 200 OK | connection: close | content-length: 4",
+        "last<ends>"
+      ],
+      "web": [
+        "#1 GET /last HTTP/1.1 | host: x <>"
+      ],
+      "names": [
+        "names/udp: A there.example."
       ]
     },
     "mapped/connect": {
@@ -445,6 +500,31 @@
       ],
       "web": [
         "#1 GET / HTTP/1.1 | host: a.example:%web | user-agent: test <>"
+      ]
+    },
+    "packets/alias": {
+      "read": [
+        "\u0000\u0000\u0000\u0001$packets:re: x"
+      ],
+      "names": [
+        "names/udp: A alias.example.",
+        "names/udp: AAAA alias.example."
+      ]
+    },
+    "packets/version-4": {
+      "read": [
+        "<waits>"
+      ],
+      "names": [
+        "names/udp: A both.example."
+      ]
+    },
+    "packets/version-6": {
+      "read": [
+        "<waits>"
+      ],
+      "names": [
+        "names/udp: AAAA local.example."
       ]
     },
     "params/interface": {
