@@ -7,9 +7,11 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value as JsonValue;
 
-use super::raw::{Ordered, Prefix, Profile, Tunnel};
-use super::{Map, Value};
-use crate::net::Address;
+use super::fields::{self, Names};
+use super::listeners::ListenerOptions;
+use super::proxy_options::SingMux;
+use super::raw::{MaybeAddress, Ordered, Prefix, Profile, Tunnel};
+use super::{Bytes, IpVersion, Map, ProxyKind, ProxyOptions, Value};
 
 /// What an error says behind the name of this core.
 fn said(why: &crate::Error) -> String {
@@ -22,6 +24,16 @@ fn said(why: &crate::Error) -> String {
 /// How the reference writes a field as JSON.
 pub trait Json {
     fn json(&self) -> JsonValue;
+
+    /// The same, but nothing for a value that is zero, as one is that the profile does not name.
+    fn shown(&self) -> JsonValue {
+        match self.json() {
+            JsonValue::Bool(false) => JsonValue::Null,
+            JsonValue::String(text) if text.is_empty() => JsonValue::Null,
+            JsonValue::Number(number) if number.as_f64() == Some(0.0) => JsonValue::Null,
+            json => json,
+        }
+    }
 }
 
 macro_rules! plain {
@@ -34,7 +46,13 @@ macro_rules! plain {
     )+};
 }
 
-plain!(String bool isize i64 usize u32 u16);
+plain!(String bool isize i32 i64 usize u8 u16 u32 u64);
+
+impl Json for f64 {
+    fn json(&self) -> JsonValue {
+        Value::Float(*self).json()
+    }
+}
 
 impl<T: Json> Json for Vec<T> {
     fn json(&self) -> JsonValue {
@@ -57,15 +75,45 @@ impl Json for Ordered {
     }
 }
 
-impl Json for Option<bool> {
+impl<T: Json> Json for Option<T> {
     fn json(&self) -> JsonValue {
-        (*self).into()
+        self.as_ref().map_or(JsonValue::Null, Json::json)
+    }
+
+    // One that is set is no zero, whatever it is set to.
+    fn shown(&self) -> JsonValue {
+        self.json()
     }
 }
 
-impl Json for Option<Address> {
+impl<T: Json> Json for Box<T> {
     fn json(&self) -> JsonValue {
-        let text = self.as_ref().map(|address| match &address.zone {
+        (**self).json()
+    }
+}
+
+impl Json for Bytes {
+    fn json(&self) -> JsonValue {
+        self.0.json()
+    }
+}
+
+impl Json for IpVersion {
+    fn json(&self) -> JsonValue {
+        match self {
+            Self::Dual => "dual",
+            Self::V4Only => "ipv4",
+            Self::V6Only => "ipv6",
+            Self::V4First => "ipv4-prefer",
+            Self::V6First => "ipv6-prefer",
+        }
+        .into()
+    }
+}
+
+impl Json for MaybeAddress {
+    fn json(&self) -> JsonValue {
+        let text = self.0.as_ref().map(|address| match &address.zone {
             Some(zone) => format!("{}%{zone}", address.ip),
             None => address.ip.to_string(),
         });
@@ -254,5 +302,80 @@ fn profiles_are_read_as_the_reference_reads_them() {
         "{} of {count} profiles differ:\n{}",
         wrong.len(),
         wrong.join("\n")
+    );
+}
+
+#[derive(Deserialize)]
+struct OptionCases {
+    options: BTreeMap<String, OptionCase>,
+}
+
+#[derive(Deserialize)]
+struct OptionCase {
+    r#type: String,
+    fields: JsonValue,
+}
+
+#[derive(Deserialize)]
+struct OptionAnswers {
+    options: BTreeMap<String, OptionAnswer>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OptionAnswer {
+    #[serde(default)]
+    error: String,
+    #[serde(default)]
+    fields: JsonValue,
+}
+
+fn options(file: &str, kind: &str, fields: &JsonValue) -> Result<JsonValue, String> {
+    // JSON is YAML too, and the fields of a profile are read from that.
+    let text = format!("proxies: [{fields}]");
+    let profile = Profile::read(text.as_bytes()).map_err(|why| said(&why))?;
+    let map = &profile.proxies[0];
+    if file.contains("listeners") {
+        let options = ListenerOptions::read(kind, map)?.ok_or("no type")?;
+        return Ok(options.json());
+    }
+    if kind == "smux" {
+        let mut options = SingMux::default();
+        fields::read(map, Names::AnyDash, &mut options)?;
+        return Ok(options.json());
+    }
+    let kind = ProxyKind::from_name(kind).ok_or("no type")?;
+    ProxyOptions::read(kind, map).map(|options| options.json())
+}
+
+#[test]
+fn options_are_read_as_the_reference_does() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../parity/options");
+    let (mut count, mut wrong) = (0, Vec::new());
+    for entry in std::fs::read_dir(root.join("cases")).expect("cases") {
+        let file = entry.expect("an entry").file_name();
+        let cases: OptionCases = read(&root.join("cases").join(&file));
+        let answers: OptionAnswers = read(&root.join("answers").join(&file));
+        assert!(cases.options.keys().eq(answers.options.keys()));
+        for ((name, case), want) in cases.options.iter().zip(answers.options.into_values()) {
+            count += 1;
+            let got = options(&file.to_string_lossy(), &case.r#type, &case.fields);
+            let want = match want.error.as_str() {
+                "" => Ok(clean(want.fields)),
+                _ => Err(want.error),
+            };
+            let got = got.map(clean);
+            if got != want {
+                wrong.push(format!("{name}\n  got  {got:?}\n  want {want:?}"));
+            }
+        }
+    }
+    assert!(count > 400, "only {count}");
+    let shown = wrong.iter().take(20).cloned().collect::<Vec<_>>();
+    assert!(
+        wrong.is_empty(),
+        "{} of {count}:\n{}",
+        wrong.len(),
+        shown.join("\n")
     );
 }

@@ -123,6 +123,7 @@
     "providers/rules-payload-word": "rule-providers:\n  one: {type: inline, behavior: domain, payload: a}\n",
     "providers/rules-payload-numbers": "rule-providers:\n  one: {type: inline, behavior: domain, payload: [5, 1.5]}\n",
     "providers/rules-inline-empty": "rule-providers:\n  one: {type: inline, behavior: domain}\n",
-    "providers/rules-interval": "rule-providers:\n  one: {type: http, url: u, behavior: domain, interval: x}\n"
+    "providers/rules-interval": "rule-providers:\n  one: {type: http, url: u, behavior: domain, interval: x}\n",
+    "providers/payload-unset": "proxy-providers: {one: {type: inline, payload: [{name: a, type: socks5}]}}\n"
   }
 }

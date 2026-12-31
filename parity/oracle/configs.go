@@ -52,6 +52,7 @@ type ConfigParts struct {
 	Proxies       map[string]string   `json:"proxies,omitempty"`
 	Groups        map[string]any      `json:"groups,omitempty"`
 	Providers     map[string]any      `json:"providers,omitempty"`
+	Listeners     map[string]string   `json:"listeners,omitempty"`
 	RuleProviders map[string]string   `json:"rule-providers,omitempty"`
 	Rules         []string            `json:"rules,omitempty"`
 	SubRules      map[string][]string `json:"sub-rules,omitempty"`
@@ -199,6 +200,7 @@ func configParts(read *config.Config, names []string, addresses []netip.Addr) (m
 		Proxies:       map[string]string{},
 		Groups:        map[string]any{},
 		Providers:     map[string]any{},
+		Listeners:     map[string]string{},
 		RuleProviders: map[string]string{},
 		SubRules:      map[string][]string{},
 		Hosts:         map[string]any{},
@@ -232,6 +234,9 @@ func configParts(read *config.Config, names []string, addresses []netip.Addr) (m
 	}
 	for name, source := range read.RuleProviders {
 		parts.RuleProviders[name] = source.VehicleType().String() + "," + source.Behavior().String()
+	}
+	for name, listener := range read.Listeners {
+		parts.Listeners[name] = listener.RawAddress()
 	}
 	parts.Rules = ruleLines(read.Rules)
 	for name, rules := range read.SubRules {

@@ -39,6 +39,20 @@
     "proxies/dialer-tree": "proxies: [{name: a, type: socks5, server: 192.0.2.1, port: 1, dialer-proxy: c},{name: b, type: socks5, server: 192.0.2.1, port: 1, dialer-proxy: c},{name: c, type: socks5, server: 192.0.2.1, port: 1, dialer-proxy: DIRECT}]\n",
     "proxies/dialer-underscore": "proxies: [{name: a, type: socks5, server: 192.0.2.1, port: 1, dialer_proxy: x}]\n",
     "proxies/dialer-case": "proxies: [{name: a, type: socks5, server: 192.0.2.1, port: 1, Dialer-Proxy: x}]\n",
-    "proxies/dialer-number": "proxies: [{name: a, type: socks5, server: 192.0.2.1, port: 1, dialer-proxy: 5}, {name: '5', type: direct}]\n"
+    "proxies/dialer-number": "proxies: [{name: a, type: socks5, server: 192.0.2.1, port: 1, dialer-proxy: 5}, {name: '5', type: direct}]\n",
+    "proxies/fields-00": "proxies: [{name: a, type: socks5, server: 192.0.2.1, port: 1, smux: {enabled: false}}]\n",
+    "proxies/fields-01": "proxies: [{name: a, type: socks5, server: 192.0.2.1, port: 1, smux: {enabled: [1], max-streams: x}}]\n",
+    "proxies/fields-02": "proxies: [{name: a, type: socks5, server: 192.0.2.1, port: 1, smux: x}]\n",
+    "proxies/fields-03": "proxies: [{name: a, type: socks5, server: 192.0.2.1, port: 1, smux: {brutal-opts: 5}}]\n",
+    "proxies/fields-04": "proxies: [{name: a, type: socks5, server: 192.0.2.1, port: 1, smux: ~}]\n",
+    "proxies/fields-05": "proxies: [{name: a, type: socks5, server: 192.0.2.1, port: 1, SMUX: {enabled: [1]}}]\n",
+    "proxies/fields-06": "proxies: [{name: a, type: socks5, server: 192.0.2.1, port: 1, smux: {enabled: false, 5: x, max-streams: [1]}}]\n",
+    "proxies/fields-07": "proxies: [{name: a, type: socks5, server: 192.0.2.1, port: x}]\n",
+    "proxies/fields-08": "proxies: [{name: a, type: socks5, server: 192.0.2.1, port: 1, udp: x}]\n",
+    "proxies/fields-09": "proxies: [{name: a, type: socks5, server: 192.0.2.1, tls: [1], port: y}]\n",
+    "proxies/fields-10": "proxies: [{name: a, type: socks5, server: 192.0.2.1, port: 1, ip-version: what}]\n",
+    "proxies/fields-11": "proxies: [{name: a, type: socks5, server: 192.0.2.1, port: 1, ip-version: [1]}]\n",
+    "proxies/unset": "proxies: [{type: socks5}]\n",
+    "proxies/unset-and-wrong": "proxies: [{type: http, port: [1], name: a}]\n"
   }
 }

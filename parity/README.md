@@ -11,6 +11,7 @@ be the same.
 - `configs/` goes one step further: from each profile, everything it names is made, and the answers tell what came out.
   Filters are tried on a list of names and addresses. Go picks which of several errors comes first by chance at times;
   then all of them are listed, and one has to match.
+- `options/` holds proxies and listeners of every type, to compare each of their fields. Nothing is made of them.
 - `oracle/` asks the reference. Its `go.mod` says which version that is.
 
 CI asks again on every change and fails when an answer here is not the reference's. The run then shows the
@@ -27,9 +28,11 @@ An error of this core starts with its name, `Clash Core: `. What follows is comp
 the Rust code to the answers. Each lists what is known to come out differently, with the reason; anything else that differs
 fails. A profile that makes the reference crash has to be refused here, in words of our own.
 
+Not taken over is that mihomo garbles a `%` in some of its errors: `parsing "5%"` becomes `parsing "5%!"(NOVERB)`.
+
 ## Not compared yet
 
-- What belongs to one type of proxy or listener alone, such as its cipher.
+- What a protocol itself refuses, such as a cipher that is none. That comes with each protocol.
 - `override` of proxy providers, and share links in place of a list of proxies.
 - Profiles encrypted with `age`.
 - What happens when a data file is missing: the reference downloads it.

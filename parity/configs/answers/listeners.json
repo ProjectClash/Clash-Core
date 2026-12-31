@@ -1,0 +1,280 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "usual": {
+    "dns": {
+      "default-nameserver": [
+        " 114.114.114.114:53 via ",
+        " 223.5.5.5:53 via ",
+        " 8.8.8.8:53 via ",
+        " 1.0.0.1:53 via "
+      ],
+      "fake-ip-ranges": [
+        "198.18.0.1/16"
+      ],
+      "nameserver": [
+        "https https://doh.pub:443/dns-query via ",
+        "tls 223.5.5.5:853 via "
+      ]
+    },
+    "groups": {
+      "GLOBAL": {
+        "all": [
+          "DIRECT",
+          "REJECT"
+        ],
+        "emptyFallback": "COMPATIBLE",
+        "hidden": false,
+        "icon": "",
+        "testUrl": "",
+        "type": "Selector"
+      }
+    },
+    "proxies": {
+      "COMPATIBLE": "Compatible",
+      "DIRECT": "Direct",
+      "PASS": "Pass",
+      "PASS-RULE": "PassRule",
+      "REJECT": "Reject",
+      "REJECT-DROP": "RejectDrop"
+    },
+    "sniffer": {},
+    "tun-addresses": [
+      "198.18.0.1/30",
+      "fdfe:dcba:9876::1/126"
+    ]
+  },
+  "profiles": {
+    "listeners/after-proxies": {
+      "error": "proxy 0: missing type"
+    },
+    "listeners/before-rules": {
+      "error": "listener 0: missing type"
+    },
+    "listeners/empty-name": {
+      "parts": {
+        "listeners": {
+          "": "0.0.0.0:0"
+        }
+      }
+    },
+    "listeners/listen-00": {
+      "parts": {
+        "listeners": {
+          "a": "127.0.0.1:80"
+        }
+      }
+    },
+    "listeners/listen-01": {
+      "parts": {
+        "listeners": {
+          "a": "[::1]:80"
+        }
+      }
+    },
+    "listeners/listen-02": {
+      "parts": {
+        "listeners": {
+          "a": "[::]:80"
+        }
+      }
+    },
+    "listeners/listen-03": {
+      "parts": {
+        "listeners": {
+          "a": "[fe80::1%en0]:80"
+        }
+      }
+    },
+    "listeners/listen-04": {
+      "parts": {
+        "listeners": {
+          "a": "0.0.0.0:80"
+        }
+      }
+    },
+    "listeners/listen-05": {
+      "error": "listener 0: ParseAddr(\"x\"): unable to parse IP"
+    },
+    "listeners/listen-06": {
+      "error": "listener 0: ParseAddr(\"192.0.2.1:80\"): unexpected character (at \":80\")"
+    },
+    "listeners/listen-07": {
+      "error": "listener 0: ParseAddr(\"*\"): unable to parse IP"
+    },
+    "listeners/listen-08": {
+      "parts": {
+        "listeners": {
+          "a": "0.0.0.0:80"
+        }
+      }
+    },
+    "listeners/listen-09": {
+      "error": "listener 0: ParseAddr(\"5\"): unable to parse IP"
+    },
+    "listeners/listen-10": {
+      "error": "listener 0: ParseAddr(\"[::1]\"): each colon-separated field must have at least one digit (at \"[::1]\")"
+    },
+    "listeners/no-name": {
+      "error": "listener 0: '' has unset fields: name"
+    },
+    "listeners/no-type": {
+      "error": "listener 0: missing type"
+    },
+    "listeners/port-00": {
+      "parts": {
+        "listeners": {
+          "a": "0.0.0.0:80"
+        }
+      }
+    },
+    "listeners/port-01": {
+      "parts": {
+        "listeners": {
+          "a": "0.0.0.0:80"
+        }
+      }
+    },
+    "listeners/port-02": {
+      "parts": {
+        "listeners": {
+          "a": "0.0.0.0:80,0.0.0.0:81,0.0.0.0:82"
+        }
+      }
+    },
+    "listeners/port-03": {
+      "parts": {
+        "listeners": {
+          "a": "0.0.0.0:80,0.0.0.0:90"
+        }
+      }
+    },
+    "listeners/port-04": {
+      "parts": {
+        "listeners": {
+          "a": "0.0.0.0:0"
+        }
+      }
+    },
+    "listeners/port-05": {
+      "parts": {
+        "listeners": {
+          "a": "0.0.0.0:0"
+        }
+      }
+    },
+    "listeners/port-06": {
+      "error": "listener 0: invalid range: x"
+    },
+    "listeners/port-07": {
+      "error": "listener 0: invalid range: 70000"
+    },
+    "listeners/port-08": {
+      "error": "listener 0: invalid range: -1"
+    },
+    "listeners/port-09": {
+      "parts": {
+        "listeners": {
+          "a": "0.0.0.0:0"
+        }
+      }
+    },
+    "listeners/port-10": {
+      "parts": {
+        "listeners": {
+          "a": "0.0.0.0:0"
+        }
+      }
+    },
+    "listeners/port-11": {
+      "error": "listener 0: 'port' expected type 'string', got unconvertible type '[]interface {}'"
+    },
+    "listeners/port-12": {
+      "error": "listener 0: invalid range: 1.5E+00"
+    },
+    "listeners/port-13": {
+      "parts": {
+        "listeners": {
+          "a": "0.0.0.0:80"
+        }
+      }
+    },
+    "listeners/port-14": {
+      "parts": {
+        "listeners": {
+          "a": "0.0.0.0:80,0.0.0.0:81,0.0.0.0:82"
+        }
+      }
+    },
+    "listeners/port-15": {
+      "parts": {
+        "listeners": {
+          "a": "0.0.0.0:80,0.0.0.0:90"
+        }
+      }
+    },
+    "listeners/same-name": {
+      "error": "listener a is the duplicate name"
+    },
+    "listeners/second-bad": {
+      "error": "listener 1: invalid range: x"
+    },
+    "listeners/two": {
+      "parts": {
+        "listeners": {
+          "a": "0.0.0.0:1",
+          "b": "0.0.0.0:2"
+        }
+      }
+    },
+    "listeners/type-SOCKS": {
+      "error": "listener 0: unsupport proxy type: SOCKS"
+    },
+    "listeners/type-empty": {
+      "error": "listener 0: unsupport proxy type: "
+    },
+    "listeners/type-http": {
+      "parts": {
+        "listeners": {
+          "a": "0.0.0.0:1080"
+        }
+      }
+    },
+    "listeners/type-mixed": {
+      "parts": {
+        "listeners": {
+          "a": "0.0.0.0:1080"
+        }
+      }
+    },
+    "listeners/type-number": {
+      "error": "listener 0: missing type"
+    },
+    "listeners/type-redir": {
+      "parts": {
+        "listeners": {
+          "a": "0.0.0.0:1080"
+        }
+      }
+    },
+    "listeners/type-socks": {
+      "parts": {
+        "listeners": {
+          "a": "0.0.0.0:1080"
+        }
+      }
+    },
+    "listeners/type-tproxy": {
+      "parts": {
+        "listeners": {
+          "a": "0.0.0.0:1080"
+        }
+      }
+    },
+    "listeners/type-what": {
+      "error": "listener 0: unsupport proxy type: what"
+    },
+    "listeners/underscore": {
+      "error": "listener 0: cannot parse 'routing-mark' as int: strconv.ParseInt: parsing \"x\": invalid syntax"
+    }
+  }
+}

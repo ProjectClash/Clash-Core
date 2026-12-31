@@ -3,10 +3,10 @@
 use std::net::{IpAddr, Ipv6Addr};
 
 use super::decode::{Decode, Decoder, Fatal, read_into};
-pub use super::decode::{Ordered, Prefix};
+pub use super::decode::{MaybeAddress, Ordered, Prefix};
 use super::value::{Map, Value};
 use crate::Error;
-use crate::net::{self, ANY_V4, ANY_V6, Address};
+use crate::net::{self, ANY_V4, ANY_V6};
 use crate::yaml::Node;
 
 /// The release of mihomo that profiles are read like.
@@ -182,7 +182,7 @@ settings! {
         auto_redirect_input_mark: u32 = "auto-redirect-input-mark",
         auto_redirect_output_mark: u32 = "auto-redirect-output-mark",
         auto_redirect_iproute2_fallback_rule_index: isize = "auto-redirect-iproute2-fallback-rule-index",
-        loopback_address: Vec<Option<Address>> = "loopback-address",
+        loopback_address: Vec<MaybeAddress> = "loopback-address",
         strict_route: bool = "strict-route",
         route_address: Vec<Prefix> = "route-address",
         route_address_set: Vec<String> = "route-address-set",

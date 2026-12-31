@@ -263,6 +263,186 @@
         }
       }
     },
+    "proxies/fields-00": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "a"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop",
+          "a": "Socks5"
+        }
+      }
+    },
+    "proxies/fields-01": {
+      "error": "proxy 0: 'enabled' expected type 'bool', got unconvertible type '[]interface {}',cannot parse 'max-streams' as int: strconv.ParseInt: parsing \"x\": invalid syntax"
+    },
+    "proxies/fields-02": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "a"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop",
+          "a": "Socks5"
+        }
+      }
+    },
+    "proxies/fields-03": {
+      "error": "proxy 0: 'brutal-opts' expected a map, got 'int'"
+    },
+    "proxies/fields-04": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "a"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop",
+          "a": "Socks5"
+        }
+      }
+    },
+    "proxies/fields-05": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "a"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop",
+          "a": "Socks5"
+        }
+      }
+    },
+    "proxies/fields-06": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "a"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop",
+          "a": "Socks5"
+        }
+      }
+    },
+    "proxies/fields-07": {
+      "error": "proxy 0: cannot parse 'port' as int: strconv.ParseInt: parsing \"x\": invalid syntax"
+    },
+    "proxies/fields-08": {
+      "error": "proxy 0: 'udp' expected type 'bool', got unconvertible type 'string'"
+    },
+    "proxies/fields-09": {
+      "error": "proxy 0: cannot parse 'port' as int: strconv.ParseInt: parsing \"y\": invalid syntax,'tls' expected type 'bool', got unconvertible type '[]interface {}'"
+    },
+    "proxies/fields-10": {
+      "parts": {
+        "groups": {
+          "GLOBAL": {
+            "all": [
+              "DIRECT",
+              "REJECT",
+              "a"
+            ],
+            "emptyFallback": "COMPATIBLE",
+            "hidden": false,
+            "icon": "",
+            "testUrl": "",
+            "type": "Selector"
+          }
+        },
+        "proxies": {
+          "COMPATIBLE": "Compatible",
+          "DIRECT": "Direct",
+          "PASS": "Pass",
+          "PASS-RULE": "PassRule",
+          "REJECT": "Reject",
+          "REJECT-DROP": "RejectDrop",
+          "a": "Socks5"
+        }
+      }
+    },
+    "proxies/fields-11": {
+      "error": "proxy 0: 'ip-version' expected type 'constant.DNSPrefer', got unconvertible type '[]interface {}'"
+    },
     "proxies/five": {
       "parts": {
         "groups": {
@@ -583,6 +763,12 @@
     },
     "proxies/type-unknown": {
       "error": "proxy 0: unsupport proxy type: what"
+    },
+    "proxies/unset": {
+      "error": "proxy 0: '' has unset fields: name, port, server"
+    },
+    "proxies/unset-and-wrong": {
+      "error": "proxy 0: 'port' expected type 'int', got unconvertible type '[]interface {}','' has unset fields: server"
     }
   }
 }
