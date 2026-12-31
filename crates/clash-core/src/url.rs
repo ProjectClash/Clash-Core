@@ -7,12 +7,20 @@ use crate::rules::text::quote;
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Url {
     pub scheme: String,
+    /// What follows the scheme if that is no slash.
+    pub opaque: String,
     /// A name, and a password if there is a colon.
     pub user: Option<(String, Option<String>)>,
     /// With the port.
     pub host: String,
     pub path: String,
+    /// What stands behind `?`, as it is written.
+    pub query: String,
     pub fragment: String,
+    /// Path and fragment as they are written.
+    written: (String, String),
+    /// Whether the path follows the scheme with one slash.
+    omits_host: bool,
 }
 
 /// The part of a URL that a text belongs to: each has letters of its own that mean something.
@@ -22,6 +30,7 @@ enum Part {
     Host,
     Zone,
     Path,
+    Query,
     Fragment,
 }
 
@@ -42,7 +51,7 @@ impl Part {
                 Self::User => !b"@/?:".contains(&byte),
                 Self::Path => byte != b'?',
                 Self::Fragment => true,
-                Self::Host | Self::Zone => false,
+                Self::Host | Self::Zone | Self::Query => false,
             },
             b'!' | b'(' | b')' | b'*' => self == Self::Fragment,
             _ => false,
@@ -58,6 +67,7 @@ impl Url {
             Self::without_fragment(url).map_err(|why| format!("parse {}: {why}", quote(url)))?;
         read.fragment = unescape(fragment, Part::Fragment)
             .map_err(|why| format!("parse {}: {why}", quote(text)))?;
+        fragment.clone_into(&mut read.written.1);
         Ok(read)
     }
 
@@ -72,9 +82,11 @@ impl Url {
         }
         let (scheme, rest) = scheme(text)?;
         url.scheme = scheme.to_ascii_lowercase();
-        let rest = rest.split_once('?').map_or(rest, |(rest, _)| rest);
+        let (rest, query) = rest.split_once('?').unwrap_or((rest, ""));
+        query.clone_into(&mut url.query);
         if !rest.starts_with('/') {
             if !scheme.is_empty() {
+                rest.clone_into(&mut url.opaque);
                 return Ok(url);
             }
             if rest
@@ -92,26 +104,168 @@ impl Url {
                 (url.user, url.host) = read_authority(&url.scheme, authority)?;
                 path
             }
-            _ => rest,
+            _ => {
+                url.omits_host = !scheme.is_empty();
+                rest
+            }
         };
         url.path = unescape(path, Part::Path)?;
+        path.clone_into(&mut url.written.0);
         Ok(url)
     }
 }
 
-/// Writes scheme, user, host and path. The path starts with a slash, as there is a host.
+impl Url {
+    /// The same page of another host, without query and fragment.
+    pub fn with_host_alone(&self, host: String) -> Self {
+        Self {
+            scheme: self.scheme.clone(),
+            user: self.user.clone(),
+            host,
+            path: self.path.clone(),
+            ..Self::default()
+        }
+    }
+
+    /// The host without its port and brackets.
+    pub fn name(&self) -> &str {
+        let name = self.name_and_port().0;
+        let inner = name
+            .strip_prefix('[')
+            .and_then(|name| name.strip_suffix(']'));
+        inner.unwrap_or(name)
+    }
+
+    /// The port, or nothing.
+    pub fn port(&self) -> &str {
+        self.name_and_port().1
+    }
+
+    fn name_and_port(&self) -> (&str, &str) {
+        match self.host.rsplit_once(':') {
+            Some((name, port)) if port.bytes().all(|byte| byte.is_ascii_digit()) => (name, port),
+            _ => (&self.host, ""),
+        }
+    }
+
+    /// The name of the user.
+    pub fn user_name(&self) -> &str {
+        self.user.as_ref().map_or("", |(name, _)| name)
+    }
+
+    /// The password of the user, if there is a colon.
+    pub fn password(&self) -> Option<&str> {
+        self.user.as_ref()?.1.as_deref()
+    }
+
+    /// The user as a URL has it: name, colon and password, with what means something escaped.
+    pub fn login(&self) -> String {
+        let mut login = escape(self.user_name(), Part::User);
+        if let Some(password) = self.password() {
+            login.push(':');
+            login.push_str(&escape(password, Part::User));
+        }
+        login
+    }
+}
+
+/// The parts of a query, `key=value` each. Of what cannot be read, the rest is taken.
+#[derive(Debug, Default)]
+pub struct Query(Vec<(String, String)>);
+
+impl Query {
+    /// Reads a query. Gives whether all of it could be read, too.
+    pub fn parse(text: &str) -> (Self, bool) {
+        if text.matches('&').count() >= 10_000 {
+            return (Self::default(), false);
+        }
+        let (mut parts, mut whole) = (Vec::new(), true);
+        for part in text.split('&').filter(|part| !part.is_empty()) {
+            let (key, value) = part.split_once('=').unwrap_or((part, ""));
+            let read = |text| unescape(text, Part::Query);
+            match (read(key), read(value)) {
+                (Ok(key), Ok(value)) if !part.contains(';') => parts.push((key, value)),
+                _ => whole = false,
+            }
+        }
+        (Self(parts), whole)
+    }
+
+    /// The first value of a key, or nothing.
+    pub fn get(&self, key: &str) -> &str {
+        self.all(key).next().unwrap_or_default()
+    }
+
+    /// All values of a key.
+    pub fn all(&self, key: &str) -> impl Iterator<Item = &str> {
+        let own = self.0.iter().filter(move |(name, _)| name == key);
+        own.map(|(_, value)| value.as_str())
+    }
+
+    /// Takes a key out.
+    pub fn remove(&mut self, key: &str) {
+        self.0.retain(|(name, _)| name != key);
+    }
+}
+
+/// Writes the parts sorted by their keys.
+impl std::fmt::Display for Query {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut parts: Vec<_> = self.0.iter().collect();
+        parts.sort_by_key(|(key, _)| key);
+        let write = |(key, value): &(String, String)| {
+            format!(
+                "{}={}",
+                escape(key, Part::Query),
+                escape(value, Part::Query)
+            )
+        };
+        let parts: Vec<_> = parts.into_iter().map(write).collect();
+        f.write_str(&parts.join("&"))
+    }
+}
+
 impl std::fmt::Display for Url {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}://", self.scheme)?;
-        if let Some((name, password)) = &self.user {
-            f.write_str(&escape(name, Part::User))?;
-            if let Some(password) = password {
-                write!(f, ":{}", escape(password, Part::User))?;
-            }
-            f.write_str("@")?;
+        if !self.scheme.is_empty() {
+            write!(f, "{}:", self.scheme)?;
         }
-        f.write_str(&escape(&self.host, Part::Host))?;
-        f.write_str(&escape(&self.path, Part::Path))
+        let path = match self.path.as_str() {
+            "*" => "*".to_owned(),
+            path => as_written(&self.written.0, path, Part::Path),
+        };
+        if !self.opaque.is_empty() {
+            f.write_str(&self.opaque)?;
+        } else {
+            let has_host = !self.host.is_empty() || self.user.is_some();
+            if has_host || (!self.scheme.is_empty() && !self.omits_host && !path.is_empty()) {
+                f.write_str("//")?;
+            }
+            if self.user.is_some() {
+                write!(f, "{}@", self.login())?;
+            }
+            f.write_str(&escape(&self.host, Part::Host))?;
+            f.write_str(&path)?;
+        }
+        if !self.query.is_empty() {
+            write!(f, "?{}", self.query)?;
+        }
+        if !self.fragment.is_empty() {
+            let fragment = as_written(&self.written.1, &self.fragment, Part::Fragment);
+            write!(f, "#{fragment}")?;
+        }
+        Ok(())
+    }
+}
+
+/// A part as it was written, if nothing in it has to be escaped. There are more ways than one to write the same.
+fn as_written(written: &str, read: &str, part: Part) -> String {
+    let allowed = |byte| part.has(byte) || b"!$&'()*+,;=:@[]%".contains(&byte);
+    let is_same = || unescape(written, part).is_ok_and(|text| text == read);
+    if !written.is_empty() && written.bytes().all(allowed) && is_same() {
+        written.to_owned()
+    } else {
+        escape(read, part)
     }
 }
 
@@ -197,7 +351,11 @@ fn unescape(text: &str, part: Part) -> Result<String, String> {
                 let shown = quote(&char::from(byte).to_string());
                 return Err(format!("invalid character {shown} in host name"));
             }
-            out.push(byte);
+            out.push(if byte == b'+' && part == Part::Query {
+                b' '
+            } else {
+                byte
+            });
             at += 1;
             continue;
         }
@@ -223,8 +381,7 @@ fn unescape(text: &str, part: Part) -> Result<String, String> {
         out.push(value);
         at += 3;
     }
-    Ok(String::from_utf8(out)
-        .unwrap_or_else(|why| String::from_utf8_lossy(why.as_bytes()).into_owned()))
+    Ok(crate::base64::to_text(out))
 }
 
 fn escape(text: &str, part: Part) -> String {
@@ -232,6 +389,8 @@ fn escape(text: &str, part: Part) -> String {
     for byte in text.bytes() {
         if part.has(byte) {
             out.push(char::from(byte));
+        } else if byte == b' ' && part == Part::Query {
+            out.push('+');
         } else {
             out.push_str(&format!("%{byte:02X}"));
         }

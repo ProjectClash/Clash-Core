@@ -1,0 +1,521 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "files": {
+    "links/filter": {
+      "proxies": [
+        "a: Socks5 tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "links/no-port": {
+      "error": "proxy 0 error: cannot parse 'port' as int: strconv.ParseInt: parsing \"\": invalid syntax"
+    },
+    "links/none": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `what://x` into provider.ProxySchema, convert v2ray subscribe error: format invalid"
+    },
+    "links/one-line-of-yaml": {
+      "error": "file must have a `proxies` field"
+    },
+    "links/override": {
+      "proxies": [
+        "x a: Socks5 tfo true mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "links/two": {
+      "proxies": [
+        "a: Socks5 tfo false mptcp false mark 0 interface \"\" dialer \"\"",
+        "b: Http tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "override/00": {
+      "proxies": [
+        "HK 1: Socks5 tfo false mptcp false mark 0 interface \"\" dialer \"\"",
+        "US 1: Http tfo false mptcp false mark 0 interface \"\" dialer \"\"",
+        "HK 2: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "override/01": {
+      "proxies": [
+        "HK 1: Socks5 tfo false mptcp false mark 0 interface \"\" dialer \"\"",
+        "HK 2: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "override/02": {
+      "proxies": [
+        "HK 1: Socks5 tfo false mptcp false mark 0 interface \"\" dialer \"\"",
+        "US 1: Http tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "override/03": {
+      "proxies": [
+        "HK 1: Socks5 tfo false mptcp false mark 0 interface \"\" dialer \"x\"",
+        "US 1: Http tfo false mptcp false mark 0 interface \"\" dialer \"x\"",
+        "HK 2: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "override/04": {
+      "proxies": [
+        "HK 1: Socks5 tfo false mptcp false mark 0 interface \"\" dialer \"\"",
+        "US 1: Http tfo false mptcp false mark 0 interface \"\" dialer \"\"",
+        "HK 2: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "override/05": {
+      "proxies": [
+        "HK 1: Socks5 tfo true mptcp true mark 5 interface \"en0\" dialer \"d\"",
+        "US 1: Http tfo true mptcp true mark 5 interface \"en0\" dialer \"d\"",
+        "HK 2: Direct tfo true mptcp true mark 5 interface \"en0\" dialer \"\""
+      ]
+    },
+    "override/06": {
+      "proxies": [
+        "HK 1: Socks5 tfo false mptcp false mark 0 interface \"\" dialer \"d\"",
+        "US 1: Http tfo false mptcp false mark 0 interface \"\" dialer \"d\"",
+        "HK 2: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "override/07": {
+      "proxies": [
+        "a HK 1 b: Socks5 tfo false mptcp false mark 0 interface \"\" dialer \"\"",
+        "a US 1 b: Http tfo false mptcp false mark 0 interface \"\" dialer \"\"",
+        "a HK 2 b: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "override/08": {
+      "proxies": [
+        "5HK 11.5E+00: Socks5 tfo false mptcp false mark 0 interface \"\" dialer \"\"",
+        "5US 11.5E+00: Http tfo false mptcp false mark 0 interface \"\" dialer \"\"",
+        "5HK 21.5E+00: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "override/09": {
+      "error": "'override' expected a map, got 'string'"
+    },
+    "override/10": {
+      "error": "'override' expected a map, got 'slice'"
+    },
+    "override/11": {
+      "error": "'override.tfo' expected type 'bool', got unconvertible type 'string','override.routing-mark' expected type 'int', got unconvertible type '[]interface {}'"
+    },
+    "override/12": {
+      "error": "'override.proxy-name' is not a slice"
+    },
+    "override/13": {
+      "error": "'override.proxy-name[0]' expected a map, got 'string'"
+    },
+    "override/14": {
+      "error": "'override.proxy-name[0]' has unset fields: pattern, target"
+    },
+    "override/15": {
+      "error": "'override.proxy-name[0]' has unset fields: target"
+    },
+    "override/16": {
+      "error": "'override.proxy-name[0]' has unset fields: pattern"
+    },
+    "override/17": {
+      "error": "cannot parse 'override.proxy-name[0].pattern' as regexp2.Regexp: error parsing regexp: missing closing ) in `(`"
+    },
+    "override/18": {
+      "error": "'override.proxy-name[0].pattern' expected a map, got 'slice'"
+    },
+    "override/19": {
+      "proxies": [
+        "HK 1: Socks5 tfo false mptcp false mark 0 interface \"\" dialer \"\"",
+        "US 1: Http tfo false mptcp false mark 0 interface \"\" dialer \"\"",
+        "HK 2: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "override/20": {
+      "error": "the reference crashes: runtime error: invalid memory address or nil pointer dereference"
+    },
+    "override/21": {
+      "proxies": [
+        "HK 1: Socks5 tfo false mptcp false mark 0 interface \"\" dialer \"\"",
+        "US 1: Http tfo false mptcp false mark 0 interface \"\" dialer \"\"",
+        "HK 2: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "override/22": {
+      "proxies": [
+        "HK 1: Socks5 tfo true mptcp false mark 0 interface \"\" dialer \"\"",
+        "US 1: Http tfo true mptcp false mark 0 interface \"\" dialer \"\"",
+        "HK 2: Direct tfo true mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "override/23": {
+      "error": "'override.tfo' expected type 'bool', got unconvertible type 'string'"
+    },
+    "override/24": {
+      "proxies": [
+        "HK 1: Socks5 tfo true mptcp false mark 0 interface \"\" dialer \"\"",
+        "US 1: Http tfo true mptcp false mark 0 interface \"\" dialer \"\"",
+        "HK 2: Direct tfo true mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "override/25": {
+      "proxies": [
+        "US 1: Socks5 tfo false mptcp false mark 0 interface \"\" dialer \"\"",
+        "US 1: Http tfo false mptcp false mark 0 interface \"\" dialer \"\"",
+        "US 2: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "override/26": {
+      "proxies": [
+        "HK 2: Socks5 tfo false mptcp false mark 0 interface \"\" dialer \"\"",
+        "US 2: Http tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "override/27": {
+      "proxies": [
+        "HK 1: Socks5 tfo false mptcp false mark 0 interface \"\" dialer \"\"",
+        "US 1: Http tfo false mptcp false mark 0 interface \"\" dialer \"\"",
+        "HK 2: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "override/28": {
+      "proxies": [
+        "XY 1: Socks5 tfo false mptcp false mark 0 interface \"\" dialer \"\"",
+        "XUS 1: Http tfo false mptcp false mark 0 interface \"\" dialer \"\"",
+        "XY 2: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "override/29": {
+      "proxies": [
+        "samesame: Socks5 tfo false mptcp false mark 0 interface \"\" dialer \"\"",
+        "samesame: Http tfo false mptcp false mark 0 interface \"\" dialer \"\"",
+        "samesame: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/000": {
+      "proxies": [
+        "bbnbnb: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/001": {
+      "proxies": [
+        "bnanaa: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/002": {
+      "proxies": [
+        "bnanaa: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/003": {
+      "proxies": [
+        "bana$xana$xa: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/004": {
+      "proxies": [
+        "baanaanaa: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/005": {
+      "proxies": [
+        "ba[ba|ana|banana]a[bana|a|banana]a: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/006": {
+      "proxies": [
+        "bnn: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/007": {
+      "proxies": [
+        "banana: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/008": {
+      "proxies": [
+        "b$1$n$1$n$1$: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/009": {
+      "proxies": [
+        "b$n$n$: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/010": {
+      "proxies": [
+        "b$10n$10n$10: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/011": {
+      "proxies": [
+        "b${10}n${10}n${10}: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/012": {
+      "proxies": [
+        "b${1n${1n${1: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/013": {
+      "proxies": [
+        "b${}n${}n${}: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/014": {
+      "proxies": [
+        "b${ 1}n${ 1}n${ 1}: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/015": {
+      "proxies": [
+        "banana: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/016": {
+      "proxies": [
+        "b$2n$2n$2: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/017": {
+      "proxies": [
+        "b${y}n${y}n${y}: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/018": {
+      "proxies": [
+        "-b--c-: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/019": {
+      "proxies": [
+        "-a-b-c-: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/020": {
+      "proxies": [
+        "abc!: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/021": {
+      "proxies": [
+        "!abc: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/022": {
+      "proxies": [
+        "|a| |bc|: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/023": {
+      "proxies": [
+        "ba|na|na: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/024": {
+      "proxies": [
+        "ba|na|na|: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/025": {
+      "proxies": [
+        "-ä-ö-ü-: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/026": {
+      "proxies": [
+        "[b]n[]n[]: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/027": {
+      "proxies": [
+        "banana: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/028": {
+      "proxies": [
+        "bbnbnb: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/029": {
+      "proxies": [
+        "a b c: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/030": {
+      "proxies": [
+        "HK 1: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/031": {
+      "proxies": [
+        "a<1>b<22>: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/032": {
+      "proxies": [
+        "🇭🇭🇰🇰xx: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/033": {
+      "proxies": [
+        " HK: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/034": {
+      "proxies": [
+        "zxyy: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/035": {
+      "proxies": [
+        "bnna: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/036": {
+      "proxies": [
+        "b<><n><><n><>: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/037": {
+      "proxies": [
+        "ba0na0na0: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/038": {
+      "proxies": [
+        "b${1x}n${1x}n${1x}: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/039": {
+      "proxies": [
+        "b${a-b}n${a-b}n${a-b}: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/040": {
+      "proxies": [
+        "ba!na!na!: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/041": {
+      "proxies": [
+        "baaa$4naaa$4naaa$4: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/042": {
+      "proxies": [
+        "bax$nax$nax$: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/043": {
+      "proxies": [
+        "b\\1\\nn\\1\\nn\\1\\n: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/044": {
+      "proxies": [
+        "b$1n$1n$1: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/045": {
+      "proxies": [
+        "bnna: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/046": {
+      "proxies": [
+        "bab: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/047": {
+      "proxies": [
+        "bb: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/048": {
+      "proxies": [
+        "banana: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "rename/049": {
+      "proxies": [
+        "ban&an&a: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "text/00": {
+      "error": "file must have a `proxies` field"
+    },
+    "text/01": {
+      "error": "file must have a `proxies` field"
+    },
+    "text/02": {
+      "error": "file must have a `proxies` field"
+    },
+    "text/03": {
+      "error": "file must have a `proxies` field"
+    },
+    "text/04": {
+      "error": "file doesn't have any proxy"
+    },
+    "text/05": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `x` into []map[string]interface {}, convert v2ray subscribe error: format invalid"
+    },
+    "text/06": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `x` into map[string]interface {}, convert v2ray subscribe error: format invalid"
+    },
+    "text/07": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!int `5` into []map[string]interface {}, convert v2ray subscribe error: format invalid"
+    },
+    "text/08": {
+      "error": "file must have a `proxies` field"
+    },
+    "text/09": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!seq into provider.ProxySchema, convert v2ray subscribe error: format invalid"
+    },
+    "text/10": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `x` into provider.ProxySchema, convert v2ray subscribe error: format invalid"
+    },
+    "text/11": {
+      "error": "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!int `5` into provider.ProxySchema, convert v2ray subscribe error: format invalid"
+    },
+    "text/12": {
+      "error": "proxy 0 error: missing type"
+    },
+    "text/13": {
+      "error": "file doesn't have any proxy"
+    },
+    "text/14": {
+      "proxies": [
+        "a: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "text/15": {
+      "error": "proxy 0 error: unsupport proxy type: what"
+    },
+    "text/16": {
+      "error": "proxy 0 error: '' has unset fields: port, server"
+    },
+    "text/17": {
+      "error": "yaml: mapping values are not allowed in this context, convert v2ray subscribe error: format invalid"
+    },
+    "text/18": {
+      "error": "yaml: found character that cannot start any token, convert v2ray subscribe error: format invalid"
+    },
+    "text/19": {
+      "error": "file must have a `proxies` field"
+    },
+    "text/20": {
+      "error": "yaml: unmarshal errors:\n  line 2: mapping key \"proxies\" already defined at line 1, convert v2ray subscribe error: format invalid"
+    },
+    "text/21": {
+      "error": "file must have a `proxies` field"
+    },
+    "text/22": {
+      "proxies": [
+        "a: Direct tfo false mptcp false mark 0 interface \"\" dialer \"\""
+      ]
+    },
+    "text/23": {
+      "error": "file doesn't have any proxy"
+    },
+    "text/24": {
+      "error": "yaml: control characters are not allowed, convert v2ray subscribe error: format invalid"
+    },
+    "text/25": {
+      "error": "yaml: found unknown directive name, convert v2ray subscribe error: format invalid"
+    }
+  }
+}

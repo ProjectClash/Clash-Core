@@ -109,10 +109,7 @@ fn name_server(server: &str, prefer_h3: bool) -> Result<NameServer, Wrong> {
         "tls" => (Transport::Tls, with_port("853")?),
         "http" | "https" => {
             let host = with_port(if url.scheme == "http" { "80" } else { "443" })?;
-            let url = Url {
-                host,
-                ..url.clone()
-            };
+            let url = url.with_host_alone(host);
             (Transport::Https, url.to_string())
         }
         "quic" => (Transport::Quic, with_port("853")?),

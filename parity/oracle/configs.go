@@ -150,7 +150,11 @@ func answerConfigs(cases *ConfigCases, reference string) (*ConfigAnswers, error)
 // answerConfig asks more than once. Which error comes first may be up to chance, but nothing else.
 func answerConfig(profile string, names []string, addresses []netip.Addr) (ConfigAnswer, error) {
 	errs, parts := map[string]bool{}, map[string]any(nil)
-	for try := range 40 {
+	// A small map starts at one of eight places. So often none of them is left out, not once in a million runs.
+	for try := range 400 {
+		if try == 120 && len(errs) < 2 {
+			break
+		}
 		read, err := parseConfig(profile)
 		if err != nil {
 			errs[err.Error()] = true

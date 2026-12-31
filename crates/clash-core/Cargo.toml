@@ -15,6 +15,7 @@ workspace = true
 fancy-regex = { version = "0.22", default-features = false, features = ["std", "unicode", "variable-lookbehinds"] }
 regex-automata = { version = "0.4", default-features = false, features = ["std", "syntax", "meta", "perf", "unicode", "nfa-backtrack", "dfa-onepass"] }
 ruzstd = { version = "0.9", default-features = false, features = ["std"] }
+serde_json = { version = "1.0.158", default-features = false, features = ["std"] }
 
 [dev-dependencies]
 serde = { version = "1.0.230", features = ["derive"] }

@@ -1,0 +1,3963 @@
+{
+ "links": {
+  "hysteria/00": {
+   "lines": [
+    [
+     "hysteria",
+     "server.example:443"
+    ]
+   ]
+  },
+  "hysteria/01": {
+   "lines": [
+    [
+     "hysteria",
+     "server.example:443#name"
+    ]
+   ]
+  },
+  "hysteria/02": {
+   "lines": [
+    [
+     "hysteria",
+     "server.example:443?#name"
+    ]
+   ]
+  },
+  "hysteria/03": {
+   "lines": [
+    [
+     "hysteria",
+     "server.example:443/#name"
+    ]
+   ]
+  },
+  "hysteria/04": {
+   "lines": [
+    [
+     "hysteria",
+     "server.example:443/?x=1#a%20b"
+    ]
+   ]
+  },
+  "hysteria/05": {
+   "lines": [
+    [
+     "hysteria",
+     "server.example:443#%zz"
+    ]
+   ]
+  },
+  "hysteria/06": {
+   "lines": [
+    [
+     "hysteria",
+     "server.example:443#a+b"
+    ]
+   ]
+  },
+  "hysteria/07": {
+   "lines": [
+    [
+     "hysteria",
+     "server.example:443?sni=a.example&alpn=h2,h3&insecure=1#x"
+    ]
+   ]
+  },
+  "hysteria/08": {
+   "lines": [
+    [
+     "hysteria",
+     "server.example:443?peer=p&obfs=o&auth=a&protocol=udp&up=5&down=6&insecure=true"
+    ]
+   ]
+  },
+  "hysteria/09": {
+   "lines": [
+    [
+     "hysteria",
+     "server.example?upmbps=5&downmbps=6"
+    ]
+   ]
+  },
+  "hysteria/10": {
+   "lines": [
+    [
+     "hysteria",
+     "server.example:1?up=&upmbps=7&insecure=yes"
+    ]
+   ]
+  },
+  "hysteria/11": {
+   "lines": [
+    [
+     "hysteria",
+     "[2001:db8::1]:443?alpn=h3"
+    ]
+   ]
+  },
+  "hysteria/12": {
+   "lines": [
+    [
+     "hysteria",
+     "server.example:x"
+    ]
+   ]
+  },
+  "hysteria/13": {
+   "lines": [
+    [
+     "hysteria",
+     "server.example:443?peer=a%20b+c&auth=%zz&obfs=x;y"
+    ]
+   ]
+  },
+  "hysteria/14": {
+   "lines": [
+    [
+     "hysteria",
+     "server.example:443?insecure=T"
+    ]
+   ]
+  },
+  "hysteria/15": {
+   "lines": [
+    [
+     "hysteria",
+     "server.example:443?insecure=0"
+    ]
+   ]
+  },
+  "hysteria2/00": {
+   "lines": [
+    [
+     "hysteria2",
+     "pw@server.example"
+    ]
+   ]
+  },
+  "hysteria2/01": {
+   "lines": [
+    [
+     "hysteria2",
+     "pw@server.example#name"
+    ]
+   ]
+  },
+  "hysteria2/02": {
+   "lines": [
+    [
+     "hysteria2",
+     "pw@server.example?#name"
+    ]
+   ]
+  },
+  "hysteria2/03": {
+   "lines": [
+    [
+     "hysteria2",
+     "pw@server.example/#name"
+    ]
+   ]
+  },
+  "hysteria2/04": {
+   "lines": [
+    [
+     "hysteria2",
+     "pw@server.example/?x=1#a%20b"
+    ]
+   ]
+  },
+  "hysteria2/05": {
+   "lines": [
+    [
+     "hysteria2",
+     "pw@server.example#%zz"
+    ]
+   ]
+  },
+  "hysteria2/06": {
+   "lines": [
+    [
+     "hysteria2",
+     "pw@server.example#a+b"
+    ]
+   ]
+  },
+  "hysteria2/07": {
+   "lines": [
+    [
+     "hysteria2",
+     "pw@server.example?sni=a.example&alpn=h2,h3&insecure=1#x"
+    ]
+   ]
+  },
+  "hysteria2/08": {
+   "lines": [
+    [
+     "hysteria2",
+     "pw@server.example:443?obfs=salamander&obfs-password=x&sni=s&insecure=1&pinSHA256=f&up=5&down=6&alpn=h3"
+    ]
+   ]
+  },
+  "hysteria2/09": {
+   "lines": [
+    [
+     "hysteria2",
+     "me:pw@server.example:443"
+    ]
+   ]
+  },
+  "hysteria2/10": {
+   "lines": [
+    [
+     "hysteria2",
+     "me%3Apw@server.example:443"
+    ]
+   ]
+  },
+  "hysteria2/11": {
+   "lines": [
+    [
+     "hysteria2",
+     "p%40w%2Fx@server.example:443"
+    ]
+   ]
+  },
+  "hysteria2/12": {
+   "lines": [
+    [
+     "hysteria2",
+     "server.example:443"
+    ]
+   ]
+  },
+  "hysteria2/13": {
+   "lines": [
+    [
+     "hysteria2",
+     "@server.example:443"
+    ]
+   ]
+  },
+  "hysteria2/14": {
+   "lines": [
+    [
+     "hysteria2",
+     ":@server.example:443"
+    ]
+   ]
+  },
+  "hysteria2/15": {
+   "lines": [
+    [
+     "hysteria2",
+     "pw@server.example:443,8000-9000"
+    ]
+   ]
+  },
+  "hysteria2/16": {
+   "lines": [
+    [
+     "hysteria2",
+     "pw@server.example:8000-9000/?x=1#n"
+    ]
+   ]
+  },
+  "hysteria2/17": {
+   "lines": [
+    [
+     "hysteria2",
+     "pw@server.example:,5"
+    ]
+   ]
+  },
+  "hysteria2/18": {
+   "lines": [
+    [
+     "hysteria2",
+     "pw@server.example:-5"
+    ]
+   ]
+  },
+  "hysteria2/19": {
+   "lines": [
+    [
+     "hysteria2",
+     "pw@[2001:db8::1]:443-500"
+    ]
+   ]
+  },
+  "hysteria2/20": {
+   "lines": [
+    [
+     "hysteria2",
+     "pw@[2001:db8::1]"
+    ]
+   ]
+  },
+  "hysteria2/21": {
+   "lines": [
+    [
+     "hysteria2",
+     "pw@server.example:443,x"
+    ]
+   ]
+  },
+  "hysteria2/22": {
+   "lines": [
+    [
+     "hysteria2",
+     "server.example:443-445?sni=a,b"
+    ]
+   ]
+  },
+  "hysteria2/23": {
+   "lines": [
+    [
+     "hysteria2",
+     "pw@server.example:44x"
+    ]
+   ]
+  },
+  "hysteria2/24": {
+   "lines": [
+    [
+     "hysteria2",
+     "a@b@server.example:443-444"
+    ]
+   ]
+  },
+  "hysteria2/25": {
+   "lines": [
+    [
+     "hysteria2",
+     "pw@server.example:443?mport=1-2"
+    ]
+   ]
+  },
+  "hy2/00": {
+   "lines": [
+    [
+     "hy2",
+     "pw@server.example"
+    ]
+   ]
+  },
+  "hy2/01": {
+   "lines": [
+    [
+     "hy2",
+     "pw@server.example#name"
+    ]
+   ]
+  },
+  "hy2/02": {
+   "lines": [
+    [
+     "hy2",
+     "pw@server.example?#name"
+    ]
+   ]
+  },
+  "HY2/00": {
+   "lines": [
+    [
+     "HY2",
+     "pw@server.example:443#x"
+    ]
+   ]
+  },
+  "hysteria2+realm/00": {
+   "lines": [
+    [
+     "hysteria2+realm",
+     "token@server.example:443/id?stun=a:1&stun=b:2&auth=pw&sni=s#n"
+    ]
+   ]
+  },
+  "hysteria2+realm/01": {
+   "lines": [
+    [
+     "hysteria2+realm",
+     "token@server.example/id%2Fx"
+    ]
+   ]
+  },
+  "hysteria2+realm/02": {
+   "lines": [
+    [
+     "hysteria2+realm",
+     "server.example/id"
+    ]
+   ]
+  },
+  "hysteria2+realm/03": {
+   "lines": [
+    [
+     "hysteria2+realm",
+     "a:b@server.example:8443//id"
+    ]
+   ]
+  },
+  "hysteria2+realm/04": {
+   "lines": [
+    [
+     "hysteria2+realm",
+     "server.example"
+    ]
+   ]
+  },
+  "hysteria2+realm/05": {
+   "lines": [
+    [
+     "hysteria2+realm",
+     "token@server.example:1-5/id?auth="
+    ]
+   ]
+  },
+  "hy2+realm/00": {
+   "lines": [
+    [
+     "hy2+realm",
+     "t@server.example/i"
+    ]
+   ]
+  },
+  "tuic/00": {
+   "lines": [
+    [
+     "tuic",
+     "00000000-0000-4000-8000-000000000001:pw@server.example:443"
+    ]
+   ]
+  },
+  "tuic/01": {
+   "lines": [
+    [
+     "tuic",
+     "00000000-0000-4000-8000-000000000001:pw@server.example:443#name"
+    ]
+   ]
+  },
+  "tuic/02": {
+   "lines": [
+    [
+     "tuic",
+     "00000000-0000-4000-8000-000000000001:pw@server.example:443?#name"
+    ]
+   ]
+  },
+  "tuic/03": {
+   "lines": [
+    [
+     "tuic",
+     "00000000-0000-4000-8000-000000000001:pw@server.example:443/#name"
+    ]
+   ]
+  },
+  "tuic/04": {
+   "lines": [
+    [
+     "tuic",
+     "00000000-0000-4000-8000-000000000001:pw@server.example:443/?x=1#a%20b"
+    ]
+   ]
+  },
+  "tuic/05": {
+   "lines": [
+    [
+     "tuic",
+     "00000000-0000-4000-8000-000000000001:pw@server.example:443#%zz"
+    ]
+   ]
+  },
+  "tuic/06": {
+   "lines": [
+    [
+     "tuic",
+     "00000000-0000-4000-8000-000000000001:pw@server.example:443#a+b"
+    ]
+   ]
+  },
+  "tuic/07": {
+   "lines": [
+    [
+     "tuic",
+     "00000000-0000-4000-8000-000000000001:pw@server.example:443?sni=a.example&alpn=h2,h3&insecure=1#x"
+    ]
+   ]
+  },
+  "tuic/08": {
+   "lines": [
+    [
+     "tuic",
+     "token@server.example:443"
+    ]
+   ]
+  },
+  "tuic/09": {
+   "lines": [
+    [
+     "tuic",
+     "token@server.example:443?congestion_control=bbr&alpn=h3,h2&sni=s&disable_sni=1&udp_relay_mode=quic"
+    ]
+   ]
+  },
+  "tuic/10": {
+   "lines": [
+    [
+     "tuic",
+     "00000000-0000-4000-8000-000000000001:@server.example:443"
+    ]
+   ]
+  },
+  "tuic/11": {
+   "lines": [
+    [
+     "tuic",
+     "00000000-0000-4000-8000-000000000001:p%3Aw%40@server.example:443"
+    ]
+   ]
+  },
+  "tuic/12": {
+   "lines": [
+    [
+     "tuic",
+     "server.example:443"
+    ]
+   ]
+  },
+  "tuic/13": {
+   "lines": [
+    [
+     "tuic",
+     "@server.example:443"
+    ]
+   ]
+  },
+  "tuic/14": {
+   "lines": [
+    [
+     "tuic",
+     "a:b:c@server.example:443"
+    ]
+   ]
+  },
+  "tuic/15": {
+   "lines": [
+    [
+     "tuic",
+     "00000000-0000-4000-8000-000000000001:pw@server.example?disable_sni=true"
+    ]
+   ]
+  },
+  "trojan/00": {
+   "lines": [
+    [
+     "trojan",
+     "pw@server.example:443"
+    ]
+   ]
+  },
+  "trojan/01": {
+   "lines": [
+    [
+     "trojan",
+     "pw@server.example:443#name"
+    ]
+   ]
+  },
+  "trojan/02": {
+   "lines": [
+    [
+     "trojan",
+     "pw@server.example:443?#name"
+    ]
+   ]
+  },
+  "trojan/03": {
+   "lines": [
+    [
+     "trojan",
+     "pw@server.example:443/#name"
+    ]
+   ]
+  },
+  "trojan/04": {
+   "lines": [
+    [
+     "trojan",
+     "pw@server.example:443/?x=1#a%20b"
+    ]
+   ]
+  },
+  "trojan/05": {
+   "lines": [
+    [
+     "trojan",
+     "pw@server.example:443#%zz"
+    ]
+   ]
+  },
+  "trojan/06": {
+   "lines": [
+    [
+     "trojan",
+     "pw@server.example:443#a+b"
+    ]
+   ]
+  },
+  "trojan/07": {
+   "lines": [
+    [
+     "trojan",
+     "pw@server.example:443?sni=a.example&alpn=h2,h3&insecure=1#x"
+    ]
+   ]
+  },
+  "trojan/08": {
+   "lines": [
+    [
+     "trojan",
+     "pw@server.example:443?allowInsecure=1&sni=s&alpn=h2,http/1.1&fp=firefox&pcs=abc"
+    ]
+   ]
+  },
+  "trojan/09": {
+   "lines": [
+    [
+     "trojan",
+     "pw@server.example:443?type=ws&host=h.example&path=%2Fws"
+    ]
+   ]
+  },
+  "trojan/10": {
+   "lines": [
+    [
+     "trojan",
+     "pw@server.example:443?type=WS&path=/ws?ed=5"
+    ]
+   ]
+  },
+  "trojan/11": {
+   "lines": [
+    [
+     "trojan",
+     "pw@server.example:443?type=ws"
+    ]
+   ]
+  },
+  "trojan/12": {
+   "lines": [
+    [
+     "trojan",
+     "pw@server.example:443?type=httpupgrade&host=h&path=/u"
+    ]
+   ]
+  },
+  "trojan/13": {
+   "lines": [
+    [
+     "trojan",
+     "pw@server.example:443?type=grpc&serviceName=s"
+    ]
+   ]
+  },
+  "trojan/14": {
+   "lines": [
+    [
+     "trojan",
+     "pw@server.example:443?type=grpc"
+    ]
+   ]
+  },
+  "trojan/15": {
+   "lines": [
+    [
+     "trojan",
+     "pw@server.example:443?type=tcp"
+    ]
+   ]
+  },
+  "trojan/16": {
+   "lines": [
+    [
+     "trojan",
+     "pw@server.example:443?type=h2"
+    ]
+   ]
+  },
+  "trojan/17": {
+   "lines": [
+    [
+     "trojan",
+     "me:pw@server.example:443"
+    ]
+   ]
+  },
+  "trojan/18": {
+   "lines": [
+    [
+     "trojan",
+     "server.example:443"
+    ]
+   ]
+  },
+  "trojan/19": {
+   "lines": [
+    [
+     "trojan",
+     "p%20w@server.example:443"
+    ]
+   ]
+  },
+  "vless/00": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443"
+    ]
+   ]
+  },
+  "vless/01": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443#name"
+    ]
+   ]
+  },
+  "vless/02": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?#name"
+    ]
+   ]
+  },
+  "vless/03": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443/#name"
+    ]
+   ]
+  },
+  "vless/04": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443/?x=1#a%20b"
+    ]
+   ]
+  },
+  "vless/05": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443#%zz"
+    ]
+   ]
+  },
+  "vless/06": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443#a+b"
+    ]
+   ]
+  },
+  "vless/07": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?sni=a.example&alpn=h2,h3&insecure=1#x"
+    ]
+   ]
+  },
+  "vless/08": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example"
+    ]
+   ]
+  },
+  "vless/09": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@:443"
+    ]
+   ]
+  },
+  "vless/10": {
+   "lines": [
+    [
+     "vless",
+     "server.example:443"
+    ]
+   ]
+  },
+  "vless/11": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001:x@server.example:443"
+    ]
+   ]
+  },
+  "vless/12": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?security=tls&sni=s&fp=chrome&alpn=h2,h3&pcs=p&flow=XTLS-rprx-vision&encryption=none"
+    ]
+   ]
+  },
+  "vless/13": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?security=reality&pbk=k&sid=1&support-x25519mlkem768=true"
+    ]
+   ]
+  },
+  "vless/14": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?security=reality&pbk=k&support-x25519mlkem768=F"
+    ]
+   ]
+  },
+  "vless/15": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?security=none&pbk=k&support-x25519mlkem768=x"
+    ]
+   ]
+  },
+  "vless/16": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?security=XTLS"
+    ]
+   ]
+  },
+  "vless/17": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?security=TLS"
+    ]
+   ]
+  },
+  "vless/18": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?security=tls"
+    ]
+   ]
+  },
+  "vless/19": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?packetEncoding=none"
+    ]
+   ]
+  },
+  "vless/20": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?packetEncoding=packet"
+    ]
+   ]
+  },
+  "vless/21": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?packetEncoding=xudp"
+    ]
+   ]
+  },
+  "vless/22": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=tcp&headerType=http"
+    ]
+   ]
+  },
+  "vless/23": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?headerType=HTTP&host=h&path=/p&method=GET"
+    ]
+   ]
+  },
+  "vless/24": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=http"
+    ]
+   ]
+  },
+  "vless/25": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=http&headerType=http&host=h&path=/p"
+    ]
+   ]
+  },
+  "vless/26": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=ws"
+    ]
+   ]
+  },
+  "vless/27": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=ws&host=h&path=/p&ed=2048&eh=X"
+    ]
+   ]
+  },
+  "vless/28": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=ws&ed=x#lost"
+    ]
+   ]
+  },
+  "vless/29": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=ws&ed=+5"
+    ]
+   ]
+  },
+  "vless/30": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=ws&eh=X"
+    ]
+   ]
+  },
+  "vless/31": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=httpupgrade&host=h&path=/p&ed=5"
+    ]
+   ]
+  },
+  "vless/32": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=grpc&serviceName=s"
+    ]
+   ]
+  },
+  "vless/33": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=GRPC"
+    ]
+   ]
+  },
+  "vless/34": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=kcp"
+    ]
+   ]
+  },
+  "vless/35": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=xhttp"
+    ]
+   ]
+  },
+  "vless/36": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=xhttp&path=/p&host=h&mode=auto"
+    ]
+   ]
+  },
+  "vless/37": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=xhttp&extra=x"
+    ]
+   ]
+  },
+  "vless/38": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=xhttp&extra=null"
+    ]
+   ]
+  },
+  "vless/39": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=xhttp&extra=[]"
+    ]
+   ]
+  },
+  "vless/40": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=xhttp&extra={}{}"
+    ]
+   ]
+  },
+  "vless/41": {
+   "lines": [
+    [
+     "vless",
+     "c2VydmVyLmV4YW1wbGU6NDQz"
+    ]
+   ]
+  },
+  "vless/42": {
+   "lines": [
+    [
+     "vless",
+     "c2VydmVyLmV4YW1wbGU6NDQz?type=ws"
+    ]
+   ]
+  },
+  "vless/43": {
+   "lines": [
+    [
+     "vless",
+     "c2VydmVyLmV4YW1wbGU="
+    ]
+   ]
+  },
+  "vless/44": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@c2VydmVyLmV4YW1wbGU6NDQz"
+    ]
+   ]
+  },
+  "vless/45": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@abcd"
+    ]
+   ]
+  },
+  "vless/46": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@abcd:443"
+    ]
+   ]
+  },
+  "vless/47": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=xhttp&extra=%7B%22headers%22%3A%20%7B%22A%22%3A%20%22b%22%2C%20%22C%22%3A%205%7D%2C%20%22noGRPCHeader%22%3A%20true%2C%20%22xPaddingBytes%22%3A%20%221-2%22%2C%20%22xPaddingObfsMode%22%3A%20false%2C%20%22xPaddingKey%22%3A%20%22k%22%2C%20%22xPaddingHeader%22%3A%20%22h%22%2C%20%22xPaddingPlacement%22%3A%20%22p%22%2C%20%22xPaddingMethod%22%3A%20%22m%22%2C%20%22uplinkHTTPMethod%22%3A%20%22PUT%22%2C%20%22sessionIDPlacement%22%3A%20%22a%22%2C%20%22sessionPlacement%22%3A%20%22b%22%2C%20%22sessionIDKey%22%3A%20%22c%22%2C%20%22sessionKey%22%3A%20%22d%22%2C%20%22sessionIDTable%22%3A%20%22t%22%2C%20%22sessionIDLength%22%3A%20%225-6%22%2C%20%22seqPlacement%22%3A%20%22s%22%2C%20%22seqKey%22%3A%20%22q%22%2C%20%22uplinkDataPlacement%22%3A%20%22u%22%2C%20%22uplinkDataKey%22%3A%20%22v%22%2C%20%22uplinkChunkSize%22%3A%205.9%2C%20%22scMaxEachPostBytes%22%3A%20100%2C%20%22scMinPostsIntervalMs%22%3A%2030%7D"
+    ]
+   ]
+  },
+  "vless/48": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=xhttp&extra=%7B%22headers%22%3A%20%7B%7D%2C%20%22noGRPCHeader%22%3A%20false%2C%20%22xPaddingObfsMode%22%3A%20true%2C%20%22sessionPlacement%22%3A%20%22b%22%2C%20%22sessionKey%22%3A%20%22d%22%2C%20%22sessionIDLength%22%3A%207.5%2C%20%22xPaddingKey%22%3A%20%22%22%2C%20%22uplinkChunkSize%22%3A%20%225%22%2C%20%22xmux%22%3A%20%7B%7D%7D"
+    ]
+   ]
+  },
+  "vless/49": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=xhttp&extra=%7B%22sessionIDPlacement%22%3A%20%22%22%2C%20%22sessionPlacement%22%3A%20%22b%22%2C%20%22sessionIDKey%22%3A%205%2C%20%22sessionKey%22%3A%20%22z%22%2C%20%22sessionIDLength%22%3A%20%22%22%7D"
+    ]
+   ]
+  },
+  "vless/50": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=xhttp&extra=%7B%22headers%22%3A%205%2C%20%22noGRPCHeader%22%3A%20%22x%22%2C%20%22xmux%22%3A%205%2C%20%22downloadSettings%22%3A%205%7D"
+    ]
+   ]
+  },
+  "vless/51": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=xhttp&extra=%7B%22xmux%22%3A%20%7B%22maxConnections%22%3A%205%2C%20%22maxConcurrency%22%3A%20%221-2%22%2C%20%22cMaxReuseTimes%22%3A%20%22%22%2C%20%22hMaxRequestTimes%22%3A%20-1.5%2C%20%22hMaxReusableSecs%22%3A%20true%2C%20%22hKeepAlivePeriod%22%3A%2030.7%2C%20%22other%22%3A%201%7D%7D"
+    ]
+   ]
+  },
+  "vless/52": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=xhttp&extra=%7B%22xmux%22%3A%20%7B%22other%22%3A%201%7D%7D"
+    ]
+   ]
+  },
+  "vless/53": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=xhttp&extra=%7B%22xmux%22%3A%20%7B%22hKeepAlivePeriod%22%3A%20%22x%22%7D%7D"
+    ]
+   ]
+  },
+  "vless/54": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=xhttp&extra=%7B%22downloadSettings%22%3A%20%7B%7D%7D"
+    ]
+   ]
+  },
+  "vless/55": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=xhttp&extra=%7B%22downloadSettings%22%3A%20%7B%22address%22%3A%20%22d.example%22%2C%20%22port%22%3A%20443%2C%20%22security%22%3A%20%22tls%22%2C%20%22tlsSettings%22%3A%20%7B%22serverName%22%3A%20%22s%22%2C%20%22fingerprint%22%3A%20%22chrome%22%2C%20%22alpn%22%3A%20%5B%22h2%22%2C%205%2C%20%22h3%22%5D%2C%20%22allowInsecure%22%3A%20true%7D%2C%20%22xhttpSettings%22%3A%20%7B%22path%22%3A%20%22/d%22%2C%20%22host%22%3A%20%22h%22%2C%20%22headers%22%3A%20%7B%22A%22%3A%20%22b%22%7D%2C%20%22extra%22%3A%20%7B%22xmux%22%3A%20%7B%22maxConnections%22%3A%201%7D%7D%7D%7D%7D"
+    ]
+   ]
+  },
+  "vless/56": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=xhttp&extra=%7B%22downloadSettings%22%3A%20%7B%22address%22%3A%20%22%22%2C%20%22port%22%3A%20%225%22%2C%20%22security%22%3A%20%22Reality%22%2C%20%22realitySettings%22%3A%20%7B%22publicKey%22%3A%20%22k%22%2C%20%22shortId%22%3A%20%221%22%7D%2C%20%22tlsSettings%22%3A%20%7B%22alpn%22%3A%20%5B%5D%7D%7D%7D"
+    ]
+   ]
+  },
+  "vless/57": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=xhttp&extra=%7B%22downloadSettings%22%3A%20%7B%22security%22%3A%20%22reality%22%2C%20%22realitySettings%22%3A%20%7B%7D%7D%7D"
+    ]
+   ]
+  },
+  "vless/58": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=xhttp&extra=%7B%22downloadSettings%22%3A%20%7B%22security%22%3A%20%22none%22%2C%20%22tlsSettings%22%3A%20%7B%22serverName%22%3A%20%22s%22%7D%2C%20%22realitySettings%22%3A%20%7B%22publicKey%22%3A%20%22k%22%7D%2C%20%22xhttpSettings%22%3A%20%7B%22headers%22%3A%20%7B%7D%2C%20%22extra%22%3A%20%7B%22xmux%22%3A%20%7B%7D%7D%7D%7D%7D"
+    ]
+   ]
+  },
+  "vless/59": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=xhttp&extra=%7B%22downloadSettings%22%3A%20%7B%22tlsSettings%22%3A%20%7B%22alpn%22%3A%20%5B5%5D%7D%2C%20%22security%22%3A%20%22TLS%22%7D%7D"
+    ]
+   ]
+  },
+  "vmess/00": {
+   "lines": [
+    [
+     "vmess",
+     "00000000-0000-4000-8000-000000000001@server.example:443"
+    ]
+   ]
+  },
+  "vmess/01": {
+   "lines": [
+    [
+     "vmess",
+     "00000000-0000-4000-8000-000000000001@server.example:443#name"
+    ]
+   ]
+  },
+  "vmess/02": {
+   "lines": [
+    [
+     "vmess",
+     "00000000-0000-4000-8000-000000000001@server.example:443?#name"
+    ]
+   ]
+  },
+  "vmess/03": {
+   "lines": [
+    [
+     "vmess",
+     "00000000-0000-4000-8000-000000000001@server.example:443/#name"
+    ]
+   ]
+  },
+  "vmess/04": {
+   "lines": [
+    [
+     "vmess",
+     "00000000-0000-4000-8000-000000000001@server.example:443/?x=1#a%20b"
+    ]
+   ]
+  },
+  "vmess/05": {
+   "lines": [
+    [
+     "vmess",
+     "00000000-0000-4000-8000-000000000001@server.example:443#%zz"
+    ]
+   ]
+  },
+  "vmess/06": {
+   "lines": [
+    [
+     "vmess",
+     "00000000-0000-4000-8000-000000000001@server.example:443#a+b"
+    ]
+   ]
+  },
+  "vmess/07": {
+   "lines": [
+    [
+     "vmess",
+     "00000000-0000-4000-8000-000000000001@server.example:443?sni=a.example&alpn=h2,h3&insecure=1#x"
+    ]
+   ]
+  },
+  "vmess/08": {
+   "lines": [
+    [
+     "vmess",
+     "00000000-0000-4000-8000-000000000001@server.example"
+    ]
+   ]
+  },
+  "vmess/09": {
+   "lines": [
+    [
+     "vmess",
+     "00000000-0000-4000-8000-000000000001@:443"
+    ]
+   ]
+  },
+  "vmess/10": {
+   "lines": [
+    [
+     "vmess",
+     "server.example:443"
+    ]
+   ]
+  },
+  "vmess/11": {
+   "lines": [
+    [
+     "vmess",
+     "00000000-0000-4000-8000-000000000001:x@server.example:443"
+    ]
+   ]
+  },
+  "vmess/12": {
+   "lines": [
+    [
+     "vmess",
+     "00000000-0000-4000-8000-000000000001@server.example:443?security=tls&sni=s&fp=chrome&alpn=h2,h3&pcs=p&flow=XTLS-rprx-vision&encryption=none"
+    ]
+   ]
+  },
+  "vmess/13": {
+   "lines": [
+    [
+     "vmess",
+     "00000000-0000-4000-8000-000000000001@server.example:443?security=reality&pbk=k&sid=1&support-x25519mlkem768=true"
+    ]
+   ]
+  },
+  "vmess/14": {
+   "lines": [
+    [
+     "vmess",
+     "00000000-0000-4000-8000-000000000001@server.example:443?security=reality&pbk=k&support-x25519mlkem768=F"
+    ]
+   ]
+  },
+  "vmess/15": {
+   "lines": [
+    [
+     "vmess",
+     "00000000-0000-4000-8000-000000000001@server.example:443?security=none&pbk=k&support-x25519mlkem768=x"
+    ]
+   ]
+  },
+  "vmess/16": {
+   "lines": [
+    [
+     "vmess",
+     "00000000-0000-4000-8000-000000000001@server.example:443?security=XTLS"
+    ]
+   ]
+  },
+  "vmess/17": {
+   "lines": [
+    [
+     "vmess",
+     "00000000-0000-4000-8000-000000000001@server.example:443?security=TLS"
+    ]
+   ]
+  },
+  "vmess/18": {
+   "lines": [
+    [
+     "vmess",
+     "00000000-0000-4000-8000-000000000001@server.example:443?security=tls"
+    ]
+   ]
+  },
+  "vmess/19": {
+   "lines": [
+    [
+     "vmess",
+     "00000000-0000-4000-8000-000000000001@server.example:443?packetEncoding=none"
+    ]
+   ]
+  },
+  "vmess/20": {
+   "lines": [
+    [
+     "vmess",
+     "00000000-0000-4000-8000-000000000001@server.example:443?packetEncoding=packet"
+    ]
+   ]
+  },
+  "vmess/21": {
+   "lines": [
+    [
+     "vmess",
+     "00000000-0000-4000-8000-000000000001@server.example:443?packetEncoding=xudp"
+    ]
+   ]
+  },
+  "vmess/22": {
+   "lines": [
+    [
+     "vmess",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=tcp&headerType=http"
+    ]
+   ]
+  },
+  "vmess/23": {
+   "lines": [
+    [
+     "vmess",
+     "00000000-0000-4000-8000-000000000001@server.example:443?headerType=HTTP&host=h&path=/p&method=GET"
+    ]
+   ]
+  },
+  "vmess/24": {
+   "lines": [
+    [
+     "vmess",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=http"
+    ]
+   ]
+  },
+  "vmess/25": {
+   "lines": [
+    [
+     "vmess",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=http&headerType=http&host=h&path=/p"
+    ]
+   ]
+  },
+  "vmess/26": {
+   "lines": [
+    [
+     "vmess",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=ws"
+    ]
+   ]
+  },
+  "vmess/27": {
+   "lines": [
+    [
+     "vmess",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=ws&host=h&path=/p&ed=2048&eh=X"
+    ]
+   ]
+  },
+  "vmess/28": {
+   "lines": [
+    [
+     "vmess",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=ws&ed=x#lost"
+    ]
+   ]
+  },
+  "vmess/29": {
+   "lines": [
+    [
+     "vmess",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=ws&ed=+5"
+    ]
+   ]
+  },
+  "vmess/30": {
+   "lines": [
+    [
+     "vmess",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=ws&eh=X"
+    ]
+   ]
+  },
+  "vmess/31": {
+   "lines": [
+    [
+     "vmess",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=httpupgrade&host=h&path=/p&ed=5"
+    ]
+   ]
+  },
+  "vmess/32": {
+   "lines": [
+    [
+     "vmess",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=grpc&serviceName=s"
+    ]
+   ]
+  },
+  "vmess/33": {
+   "lines": [
+    [
+     "vmess",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=GRPC"
+    ]
+   ]
+  },
+  "vmess/34": {
+   "lines": [
+    [
+     "vmess",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=kcp"
+    ]
+   ]
+  },
+  "vmess/35": {
+   "lines": [
+    [
+     "vmess",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=xhttp"
+    ]
+   ]
+  },
+  "vmess/36": {
+   "lines": [
+    [
+     "vmess",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=xhttp&path=/p&host=h&mode=auto"
+    ]
+   ]
+  },
+  "vmess/37": {
+   "lines": [
+    [
+     "vmess",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=xhttp&extra=x"
+    ]
+   ]
+  },
+  "vmess/38": {
+   "lines": [
+    [
+     "vmess",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=xhttp&extra=null"
+    ]
+   ]
+  },
+  "vmess/39": {
+   "lines": [
+    [
+     "vmess",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=xhttp&extra=[]"
+    ]
+   ]
+  },
+  "vmess/40": {
+   "lines": [
+    [
+     "vmess",
+     "00000000-0000-4000-8000-000000000001@server.example:443?encryption=aes-128-gcm"
+    ]
+   ]
+  },
+  "vmess/41": {
+   "lines": [
+    [
+     "vmess",
+     "00000000-0000-4000-8000-000000000001@server.example:443?encryption=&type=ws"
+    ]
+   ]
+  },
+  "vmess-json/plain": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ0Y3AiLCAidHlwZSI6ICJub25lIiwgImhvc3QiOiAiIiwgInBhdGgiOiAiIiwgInRscyI6ICIifQ=="
+    ]
+   ]
+  },
+  "vmess-json/raw": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ0Y3AiLCAidHlwZSI6ICJub25lIiwgImhvc3QiOiAiIiwgInBhdGgiOiAiIiwgInRscyI6ICIifQ"
+    ]
+   ]
+  },
+  "vmess-json/url-letters": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAiw7_Dv8O-Pj8iLCAiYWRkIjogInNlcnZlci5leGFtcGxlIiwgInBvcnQiOiAiNDQzIiwgImlkIjogIjAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAwMSIsICJhaWQiOiAiMCIsICJzY3kiOiAiYXV0byIsICJuZXQiOiAidGNwIiwgInR5cGUiOiAibm9uZSIsICJob3N0IjogIiIsICJwYXRoIjogIiIsICJ0bHMiOiAiIn0="
+    ]
+   ]
+  },
+  "vmess-json/escaped": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAiXHVkODNjXHVkZGVkXHVkODNjXHVkZGYwIEhLIiwgImFkZCI6ICJzZXJ2ZXIuZXhhbXBsZSIsICJwb3J0IjogIjQ0MyIsICJpZCI6ICIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCAiYWlkIjogIjAiLCAic2N5IjogImF1dG8iLCAibmV0IjogInRjcCIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICIiLCAidGxzIjogIiJ9"
+    ]
+   ]
+  },
+  "vmess-json/not-escaped": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAi8J+HrfCfh7AgSEsiLCAiYWRkIjogInNlcnZlci5leGFtcGxlIiwgInBvcnQiOiAiNDQzIiwgImlkIjogIjAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAwMSIsICJhaWQiOiAiMCIsICJzY3kiOiAiYXV0byIsICJuZXQiOiAidGNwIiwgInR5cGUiOiAibm9uZSIsICJob3N0IjogIiIsICJwYXRoIjogIiIsICJ0bHMiOiAiIn0="
+    ]
+   ]
+  },
+  "vmess-json/trailing": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ0Y3AiLCAidHlwZSI6ICJub25lIiwgImhvc3QiOiAiIiwgInBhdGgiOiAiIiwgInRscyI6ICIifSB4"
+    ]
+   ]
+  },
+  "vmess-json/two": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ0Y3AiLCAidHlwZSI6ICJub25lIiwgImhvc3QiOiAiIiwgInBhdGgiOiAiIiwgInRscyI6ICIifXsidiI6ICIyIiwgInBzIjogIm5hbWUiLCAiYWRkIjogInNlcnZlci5leGFtcGxlIiwgInBvcnQiOiAiNDQzIiwgImlkIjogIjAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAwMSIsICJhaWQiOiAiMCIsICJzY3kiOiAiYXV0byIsICJuZXQiOiAidGNwIiwgInR5cGUiOiAibm9uZSIsICJob3N0IjogIiIsICJwYXRoIjogIiIsICJ0bHMiOiAiIn0="
+    ]
+   ]
+  },
+  "vmess-json/no-json": {
+   "lines": [
+    [
+     "vmess",
+     "eA=="
+    ]
+   ]
+  },
+  "vmess-json/list": {
+   "lines": [
+    [
+     "vmess",
+     "W10="
+    ]
+   ]
+  },
+  "vmess-json/null": {
+   "lines": [
+    [
+     "vmess",
+     "bnVsbA=="
+    ]
+   ]
+  },
+  "vmess-json/empty": {
+   "lines": [
+    [
+     "vmess",
+     "e30="
+    ]
+   ]
+  },
+  "vmess-json/twice": {
+   "lines": [
+    [
+     "vmess",
+     "eyJwcyI6ImEiLCJwcyI6ImIiLCJhZGQiOiJ4In0="
+    ]
+   ]
+  },
+  "vmess-json/deep": {
+   "lines": [
+    [
+     "vmess",
+     "eyJwcyI6ImEiLCJhZGQiOlt7ImIiOlsxLG51bGwsdHJ1ZV19XX0="
+    ]
+   ]
+  },
+  "vmess-json/slash": {
+   "lines": [
+    [
+     "vmess",
+     "eyJwcyI6ImFcL2IiLCJwYXRoIjoiXC94IiwibmV0Ijoid3MifQ=="
+    ]
+   ]
+  },
+  "vmess-json/broken": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ0Y3AiLCAidHlwZSI6ICJub25lIiwgImhvc3QiOiAiIiwgInBhdGgiOiAiIiwgInRscyI6IA=="
+    ]
+   ]
+  },
+  "vmess-json/large": {
+   "lines": [
+    [
+     "vmess",
+     "eyJwcyI6ImEiLCJwb3J0IjoxZTk5OX0="
+    ]
+   ]
+  },
+  "vmess-json/large-number": {
+   "lines": [
+    [
+     "vmess",
+     "eyJwcyI6ImEiLCJwb3J0IjoxMjM0NTY3ODkwMTIzNDU2Nzg5MCwiYWlkIjotMS41fQ=="
+    ]
+   ]
+  },
+  "vmess-json/half-pair": {
+   "lines": [
+    [
+     "vmess",
+     "eyJwcyI6ImFcdWQ4M2MiLCJhZGQiOiJ4In0="
+    ]
+   ]
+  },
+  "vmess-json/halves": {
+   "lines": [
+    [
+     "vmess",
+     "eyJwcyI6IlxcdWQ4M2MgXHVkODNjXHVkODNjXHVkZGVkIFx1ZGRlZFxcXHUwMDQxXHVkODMiLCJhZGQiOiJ4In0="
+    ]
+   ]
+  },
+  "vmess-json/halves-2": {
+   "lines": [
+    [
+     "vmess",
+     "eyJwcyI6IlxcdWQ4M2MgXHVkODNjXHVkODNjXHVkZGVkIFx1ZGRlZFxcXHUwMDQxIiwiYWRkIjoiXHVkYzAwXHVkYzAwIn0="
+    ]
+   ]
+  },
+  "vmess-json/bad-letters": {
+   "lines": [
+    [
+     "vmess",
+     "eyJwcyI6IlxxIn0="
+    ]
+   ]
+  },
+  "vmess-json/control": {
+   "lines": [
+    [
+     "vmess",
+     "eyJwcyI6ImEJYiJ9"
+    ]
+   ]
+  },
+  "vmess-json/behind": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ0Y3AiLCAidHlwZSI6ICJub25lIiwgImhvc3QiOiAiIiwgInBhdGgiOiAiIiwgInRscyI6ICIifQ==#name"
+    ]
+   ]
+  },
+  "vmess-json/spaces": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ0Y3AiLCAidHlwZSI6ICJub25lIiwgImhvc3QiOiAiIiwgInBhdGgiOiAiIiwgInRscyI6ICIifQ==  \r"
+    ]
+   ]
+  },
+  "vmess-json/numbers": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6IDQ0MywgImlkIjogIjAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAwMSIsICJhaWQiOiAwLCAic2N5IjogImF1dG8iLCAibmV0IjogInRjcCIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICIiLCAidGxzIjogIiJ9"
+    ]
+   ]
+  },
+  "vmess-json/float": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6IDQ0My41LCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6IDEuNSwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ0Y3AiLCAidHlwZSI6ICJub25lIiwgImhvc3QiOiAiIiwgInBhdGgiOiAiIiwgInRscyI6ICIifQ=="
+    ]
+   ]
+  },
+  "vmess-json/no-aid": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ0Y3AiLCAidHlwZSI6ICJub25lIiwgImhvc3QiOiAiIiwgInBhdGgiOiAiIiwgInRscyI6ICIifQ=="
+    ]
+   ]
+  },
+  "vmess-json/null-aid": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6IG51bGwsICJzY3kiOiAiYXV0byIsICJuZXQiOiAidGNwIiwgInR5cGUiOiAibm9uZSIsICJob3N0IjogIiIsICJwYXRoIjogIiIsICJ0bHMiOiAiIn0="
+    ]
+   ]
+  },
+  "vmess-json/no-ps": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAiYWRkIjogInNlcnZlci5leGFtcGxlIiwgInBvcnQiOiAiNDQzIiwgImlkIjogIjAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAwMSIsICJhaWQiOiAiMCIsICJzY3kiOiAiYXV0byIsICJuZXQiOiAidGNwIiwgInR5cGUiOiAibm9uZSIsICJob3N0IjogIiIsICJwYXRoIjogIiIsICJ0bHMiOiAiIn0="
+    ]
+   ]
+  },
+  "vmess-json/ps-number": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiA1LCAiYWRkIjogInNlcnZlci5leGFtcGxlIiwgInBvcnQiOiAiNDQzIiwgImlkIjogIjAwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAwMSIsICJhaWQiOiAiMCIsICJzY3kiOiAiYXV0byIsICJuZXQiOiAidGNwIiwgInR5cGUiOiAibm9uZSIsICJob3N0IjogIiIsICJwYXRoIjogIiIsICJ0bHMiOiAiIn0="
+    ]
+   ]
+  },
+  "vmess-json/no-port": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ0Y3AiLCAidHlwZSI6ICJub25lIiwgImhvc3QiOiAiIiwgInBhdGgiOiAiIiwgInRscyI6ICIifQ=="
+    ]
+   ]
+  },
+  "vmess-json/no-add": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJwb3J0IjogIjQ0MyIsICJpZCI6ICIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCAiYWlkIjogIjAiLCAic2N5IjogImF1dG8iLCAibmV0IjogInRjcCIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICIiLCAidGxzIjogIiJ9"
+    ]
+   ]
+  },
+  "vmess-json/scy": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJub25lIiwgIm5ldCI6ICJ0Y3AiLCAidHlwZSI6ICJub25lIiwgImhvc3QiOiAiIiwgInBhdGgiOiAiIiwgInRscyI6ICIifQ=="
+    ]
+   ]
+  },
+  "vmess-json/scy-empty": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICIiLCAibmV0IjogInRjcCIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICIiLCAidGxzIjogIiJ9"
+    ]
+   ]
+  },
+  "vmess-json/scy-number": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6IDUsICJuZXQiOiAidGNwIiwgInR5cGUiOiAibm9uZSIsICJob3N0IjogIiIsICJwYXRoIjogIiIsICJ0bHMiOiAiIn0="
+    ]
+   ]
+  },
+  "vmess-json/sni": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ0Y3AiLCAidHlwZSI6ICJub25lIiwgImhvc3QiOiAiIiwgInBhdGgiOiAiIiwgInRscyI6ICIiLCAic25pIjogInMifQ=="
+    ]
+   ]
+  },
+  "vmess-json/tls": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ0Y3AiLCAidHlwZSI6ICJub25lIiwgImhvc3QiOiAiIiwgInBhdGgiOiAiIiwgInRscyI6ICJ0bHMiLCAiYWxwbiI6ICJoMixoMyJ9"
+    ]
+   ]
+  },
+  "vmess-json/tls-upper": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ0Y3AiLCAidHlwZSI6ICJub25lIiwgImhvc3QiOiAiIiwgInBhdGgiOiAiIiwgInRscyI6ICJUTFMifQ=="
+    ]
+   ]
+  },
+  "vmess-json/tls-xtls": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ0Y3AiLCAidHlwZSI6ICJub25lIiwgImhvc3QiOiAiIiwgInBhdGgiOiAiIiwgInRscyI6ICJ4dGxzIiwgImFscG4iOiAiIn0="
+    ]
+   ]
+  },
+  "vmess-json/tls-none": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ0Y3AiLCAidHlwZSI6ICJub25lIiwgImhvc3QiOiAiIiwgInBhdGgiOiAiIiwgInRscyI6ICJub25lIiwgImFscG4iOiAiaDIifQ=="
+    ]
+   ]
+  },
+  "vmess-json/tls-number": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ0Y3AiLCAidHlwZSI6ICJub25lIiwgImhvc3QiOiAiIiwgInBhdGgiOiAiIiwgInRscyI6IDF9"
+    ]
+   ]
+  },
+  "vmess-json/net-none": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgInR5cGUiOiAiaHR0cCIsICJob3N0IjogImgiLCAicGF0aCI6ICIiLCAidGxzIjogIiJ9"
+    ]
+   ]
+  },
+  "vmess-json/http": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ0Y3AiLCAidHlwZSI6ICJodHRwIiwgImhvc3QiOiAiIiwgInBhdGgiOiAiIiwgInRscyI6ICIifQ=="
+    ]
+   ]
+  },
+  "vmess-json/http-all": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ0Y3AiLCAidHlwZSI6ICJodHRwIiwgImhvc3QiOiAiaCIsICJwYXRoIjogIi9wIiwgInRscyI6ICIifQ=="
+    ]
+   ]
+  },
+  "vmess-json/net-http": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJodHRwIiwgInR5cGUiOiAibm9uZSIsICJob3N0IjogIiIsICJwYXRoIjogIiIsICJ0bHMiOiAiIn0="
+    ]
+   ]
+  },
+  "vmess-json/h2": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJoMiIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICJoIiwgInBhdGgiOiAiL3AiLCAidGxzIjogIiJ9"
+    ]
+   ]
+  },
+  "vmess-json/h2-empty": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJIMiIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICIiLCAidGxzIjogIiJ9"
+    ]
+   ]
+  },
+  "vmess-json/grpc": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJncnBjIiwgInR5cGUiOiAibm9uZSIsICJob3N0IjogIiIsICJwYXRoIjogInMiLCAidGxzIjogIiJ9"
+    ]
+   ]
+  },
+  "vmess-json/grpc-none": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJncnBjIiwgInR5cGUiOiAibm9uZSIsICJob3N0IjogIiIsICJ0bHMiOiAiIn0="
+    ]
+   ]
+  },
+  "vmess-json/grpc-number": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJncnBjIiwgInR5cGUiOiAibm9uZSIsICJob3N0IjogIiIsICJwYXRoIjogNSwgInRscyI6ICIifQ=="
+    ]
+   ]
+  },
+  "vmess-json/ws": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ3cyIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICJoIiwgInBhdGgiOiAiL3AiLCAidGxzIjogIiJ9"
+    ]
+   ]
+  },
+  "vmess-json/ws-empty": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ3cyIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICIiLCAidGxzIjogIiJ9"
+    ]
+   ]
+  },
+  "vmess-json/upgrade": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJodHRwdXBncmFkZSIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICJoIiwgInBhdGgiOiAiL3A/ZWQ9NSIsICJ0bHMiOiAiIn0="
+    ]
+   ]
+  },
+  "vmess-json/path-00": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ3cyIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICIvd3M/ZWQ9MjA0OCIsICJ0bHMiOiAiIn0="
+    ]
+   ]
+  },
+  "vmess-json/path-01": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ3cyIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICIvd3M/ZWQ9MjA0OCZ4PTEiLCAidGxzIjogIiJ9"
+    ]
+   ]
+  },
+  "vmess-json/path-02": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ3cyIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICIvd3M/eD0xJmVkPTUmYT1iIGMiLCAidGxzIjogIiJ9"
+    ]
+   ]
+  },
+  "vmess-json/path-03": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ3cyIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICIvd3M/ZWQ9eCIsICJ0bHMiOiAiIn0="
+    ]
+   ]
+  },
+  "vmess-json/path-04": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ3cyIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICIvd3M/ZWQ9IiwgInRscyI6ICIifQ=="
+    ]
+   ]
+  },
+  "vmess-json/path-05": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ3cyIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICIvd3M/ZWg9WCIsICJ0bHMiOiAiIn0="
+    ]
+   ]
+  },
+  "vmess-json/path-06": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ3cyIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICIvd3M/ZWQ9NSZlaD1YIiwgInRscyI6ICIifQ=="
+    ]
+   ]
+  },
+  "vmess-json/path-07": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ3cyIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICIvdyUyRnM/ZWQ9NSIsICJ0bHMiOiAiIn0="
+    ]
+   ]
+  },
+  "vmess-json/path-08": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ3cyIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICIvdyBzP2VkPTUiLCAidGxzIjogIiJ9"
+    ]
+   ]
+  },
+  "vmess-json/path-09": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ3cyIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICJ3cz9lZD01IiwgInRscyI6ICIifQ=="
+    ]
+   ]
+  },
+  "vmess-json/path-10": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ3cyIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICIvd3M/ZWQ9NSNmIiwgInRscyI6ICIifQ=="
+    ]
+   ]
+  },
+  "vmess-json/path-11": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ3cyIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICIvd3M/ZWQ9NSNmJTIwZyIsICJ0bHMiOiAiIn0="
+    ]
+   ]
+  },
+  "vmess-json/path-12": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ3cyIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICJodHRwczovL2EuZXhhbXBsZS9wP2VkPTUiLCAidGxzIjogIiJ9"
+    ]
+   ]
+  },
+  "vmess-json/path-13": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ3cyIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICJhOmI/ZWQ9NSIsICJ0bHMiOiAiIn0="
+    ]
+   ]
+  },
+  "vmess-json/path-14": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ3cyIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICIvL2gvcD9lZD01IiwgInRscyI6ICIifQ=="
+    ]
+   ]
+  },
+  "vmess-json/path-15": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ3cyIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICIvJXp6P2VkPTUiLCAidGxzIjogIiJ9"
+    ]
+   ]
+  },
+  "vmess-json/path-16": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ3cyIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICI/ZWQ9NSIsICJ0bHMiOiAiIn0="
+    ]
+   ]
+  },
+  "vmess-json/path-17": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ3cyIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICIvd3M/ZWQ9NSZlZD02IiwgInRscyI6ICIifQ=="
+    ]
+   ]
+  },
+  "vmess-json/path-18": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ3cyIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICIvYShiKT9lZD01IiwgInRscyI6ICIifQ=="
+    ]
+   ]
+  },
+  "vmess-json/path-19": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ3cyIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICIvXHUwMGU5P2VkPTUiLCAidGxzIjogIiJ9"
+    ]
+   ]
+  },
+  "vmess-json/path-20": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ3cyIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICIvd3M/YT0lenomZWQ9NSIsICJ0bHMiOiAiIn0="
+    ]
+   ]
+  },
+  "vmess-json/path-21": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ3cyIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICIvd3M/YTtiJmVkPTUiLCAidGxzIjogIiJ9"
+    ]
+   ]
+  },
+  "vmess-json/path-22": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ3cyIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICIvd3M/ej0xJnk9MiZ6PTAmZWQ9NSIsICJ0bHMiOiAiIn0="
+    ]
+   ]
+  },
+  "vmess-json/path-23": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ3cyIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICJhL2I6Yz9lZD01IiwgInRscyI6ICIifQ=="
+    ]
+   ]
+  },
+  "vmess-json/path-24": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ3cyIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICIvd3MjP2VkPTUiLCAidGxzIjogIiJ9"
+    ]
+   ]
+  },
+  "vmess-json/path-25": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ3cyIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICIvJTJGL3g/ZWQ9NSIsICJ0bHMiOiAiIn0="
+    ]
+   ]
+  },
+  "vmess-json/path-26": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ3cyIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICIvLy94P2VkPTUiLCAidGxzIjogIiJ9"
+    ]
+   ]
+  },
+  "vmess-json/path-27": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ3cyIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICIvd3M/ZWQ9OTk5OTk5OTk5OTk5OTk5OTk5OTkiLCAidGxzIjogIiJ9"
+    ]
+   ]
+  },
+  "vmess-json/path-28": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ3cyIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICIvd3M/YT0lMkIrJTI2JmVkPTEiLCAidGxzIjogIiJ9"
+    ]
+   ]
+  },
+  "vmess-json/path-29": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ3cyIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICJodHRwczoveD9lZD01IiwgInRscyI6ICIifQ=="
+    ]
+   ]
+  },
+  "vmess-json/path-30": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ3cyIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICIvYVtiXT9lZD0xIiwgInRscyI6ICIifQ=="
+    ]
+   ]
+  },
+  "vmess-json/path-31": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ3cyIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICIvYSUyMGIoYz9lZD0xIiwgInRscyI6ICIifQ=="
+    ]
+   ]
+  },
+  "vmess-json/path-32": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ3cyIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICIqP2VkPTEiLCAidGxzIjogIiJ9"
+    ]
+   ]
+  },
+  "vmess-json/path-33": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ3cyIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICIveD9lZD0xJiIsICJ0bHMiOiAiIn0="
+    ]
+   ]
+  },
+  "vmess-json/path-34": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ3cyIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICIvd3M/ZWQ9NSNmKGcpIiwgInRscyI6ICIifQ=="
+    ]
+   ]
+  },
+  "vmess-json/path-35": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJ3cyIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICIvd3M/ZWQ9NSNmW2ddIiwgInRscyI6ICIifQ=="
+    ]
+   ]
+  },
+  "vmess-json/upgrade-path-00": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJodHRwdXBncmFkZSIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICIvd3M/ZWQ9MjA0OCIsICJ0bHMiOiAiIn0="
+    ]
+   ]
+  },
+  "vmess-json/upgrade-path-01": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJodHRwdXBncmFkZSIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICIvd3M/ZWQ9MjA0OCZ4PTEiLCAidGxzIjogIiJ9"
+    ]
+   ]
+  },
+  "vmess-json/upgrade-path-02": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJodHRwdXBncmFkZSIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICIvd3M/eD0xJmVkPTUmYT1iIGMiLCAidGxzIjogIiJ9"
+    ]
+   ]
+  },
+  "vmess-json/upgrade-path-03": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJodHRwdXBncmFkZSIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICIvd3M/ZWQ9eCIsICJ0bHMiOiAiIn0="
+    ]
+   ]
+  },
+  "vmess-json/upgrade-path-04": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJodHRwdXBncmFkZSIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICIvd3M/ZWQ9IiwgInRscyI6ICIifQ=="
+    ]
+   ]
+  },
+  "vmess-json/upgrade-path-05": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJodHRwdXBncmFkZSIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICIvd3M/ZWg9WCIsICJ0bHMiOiAiIn0="
+    ]
+   ]
+  },
+  "vmess-json/upgrade-path-06": {
+   "lines": [
+    [
+     "vmess",
+     "eyJ2IjogIjIiLCAicHMiOiAibmFtZSIsICJhZGQiOiAic2VydmVyLmV4YW1wbGUiLCAicG9ydCI6ICI0NDMiLCAiaWQiOiAiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwgImFpZCI6ICIwIiwgInNjeSI6ICJhdXRvIiwgIm5ldCI6ICJodHRwdXBncmFkZSIsICJ0eXBlIjogIm5vbmUiLCAiaG9zdCI6ICIiLCAicGF0aCI6ICIvd3M/ZWQ9NSZlaD1YIiwgInRscyI6ICIifQ=="
+    ]
+   ]
+  },
+  "ss/00": {
+   "lines": [
+    [
+     "ss",
+     "YWVzLTEyOC1nY206cHc=@server.example:443"
+    ]
+   ]
+  },
+  "ss/01": {
+   "lines": [
+    [
+     "ss",
+     "YWVzLTEyOC1nY206cHc@server.example:443"
+    ]
+   ]
+  },
+  "ss/02": {
+   "lines": [
+    [
+     "ss",
+     "YWVzLTEyOC1nY206cHc=@server.example:443"
+    ]
+   ]
+  },
+  "ss/03": {
+   "lines": [
+    [
+     "ss",
+     "YWVzLTEyOC1nY206cDp3@server.example:443"
+    ]
+   ]
+  },
+  "ss/04": {
+   "lines": [
+    [
+     "ss",
+     "bm9jb2xvbg==@server.example:443"
+    ]
+   ]
+  },
+  "ss/05": {
+   "lines": [
+    [
+     "ss",
+     "aes-128-gcm:pw@server.example:443"
+    ]
+   ]
+  },
+  "ss/06": {
+   "lines": [
+    [
+     "ss",
+     "aes-128-gcm:p%3Aw@server.example:443"
+    ]
+   ]
+  },
+  "ss/07": {
+   "lines": [
+    [
+     "ss",
+     "YWVzLTEyOC1nY206cHdAc2VydmVyLmV4YW1wbGU6NDQz"
+    ]
+   ]
+  },
+  "ss/08": {
+   "lines": [
+    [
+     "ss",
+     "YWVzLTEyOC1nY206cHdAc2VydmVyLmV4YW1wbGU6NDQz"
+    ]
+   ]
+  },
+  "ss/09": {
+   "lines": [
+    [
+     "ss",
+     "YWVzLTEyOC1nY206cHdAc2VydmVyLmV4YW1wbGU6NDQz#name"
+    ]
+   ]
+  },
+  "ss/10": {
+   "lines": [
+    [
+     "ss",
+     "YWVzLTEyOC1nY206fn5-Pz8_QHNlcnZlci5leGFtcGxlOjQ0Mw=="
+    ]
+   ]
+  },
+  "ss/11": {
+   "lines": [
+    [
+     "ss",
+     "YWVzLTEyOC1nY206cHc=@server.example:443#name"
+    ]
+   ]
+  },
+  "ss/12": {
+   "lines": [
+    [
+     "ss",
+     "YWVzLTEyOC1nY206cHc=@server.example:443/?plugin=obfs-local;obfs=http;obfs-host=h.example"
+    ]
+   ]
+  },
+  "ss/13": {
+   "lines": [
+    [
+     "ss",
+     "YWVzLTEyOC1nY206cHc=@server.example:443?plugin=obfs-local%3Bobfs%3Dtls%3Bobfs-host%3Dh"
+    ]
+   ]
+  },
+  "ss/14": {
+   "lines": [
+    [
+     "ss",
+     "YWVzLTEyOC1nY206cHc=@server.example:443/?plugin=v2ray-plugin%3Bmode%3Dwebsocket%3Bhost%3Dh%3Bpath%3D%2Fp%3Btls"
+    ]
+   ]
+  },
+  "ss/15": {
+   "lines": [
+    [
+     "ss",
+     "YWVzLTEyOC1nY206cHc=@server.example:443/?plugin=v2ray-plugin%3Bobfs%3Dwebsocket%3Bobfs-host%3Dh"
+    ]
+   ]
+  },
+  "ss/16": {
+   "lines": [
+    [
+     "ss",
+     "YWVzLTEyOC1nY206cHc=@server.example:443/?plugin=obfs-local"
+    ]
+   ]
+  },
+  "ss/17": {
+   "lines": [
+    [
+     "ss",
+     "YWVzLTEyOC1nY206cHc=@server.example:443/?plugin=other%3Bx%3Dy"
+    ]
+   ]
+  },
+  "ss/18": {
+   "lines": [
+    [
+     "ss",
+     "YWVzLTEyOC1nY206cHc=@server.example:443?uot=1"
+    ]
+   ]
+  },
+  "ss/19": {
+   "lines": [
+    [
+     "ss",
+     "YWVzLTEyOC1nY206cHc=@server.example:443?udp-over-tcp=true"
+    ]
+   ]
+  },
+  "ss/20": {
+   "lines": [
+    [
+     "ss",
+     "YWVzLTEyOC1nY206cHc=@server.example:443?udp-over-tcp=1&uot=true"
+    ]
+   ]
+  },
+  "ss/21": {
+   "lines": [
+    [
+     "ss",
+     "server.example:443"
+    ]
+   ]
+  },
+  "ss/22": {
+   "lines": [
+    [
+     "ss",
+     "!!!@server.example:443"
+    ]
+   ]
+  },
+  "ss/23": {
+   "lines": [
+    [
+     "ss",
+     "YWVzLTEyOC1nY206cHc=@server.example"
+    ]
+   ]
+  },
+  "ss/24": {
+   "lines": [
+    [
+     "ss",
+     "x@server.example"
+    ]
+   ]
+  },
+  "ss/25": {
+   "lines": [
+    [
+     "ss",
+     "YWVzLTEyOC1nY206cHdAc2VydmVyLmV4YW1wbGU6NDQzLz91b3Q9MQ=="
+    ]
+   ]
+  },
+  "ss/26": {
+   "lines": [
+    [
+     "ss",
+     "YWVzLTEyOC1nY206cHc=@[2001:db8::1]:443"
+    ]
+   ]
+  },
+  "ss/27": {
+   "lines": [
+    [
+     "ss",
+     ":@server.example:443"
+    ]
+   ]
+  },
+  "ss/28": {
+   "lines": [
+    [
+     "ss",
+     "Og==@server.example:443"
+    ]
+   ]
+  },
+  "ss/29": {
+   "lines": [
+    [
+     "ss",
+     "YTo=@server.example:443"
+    ]
+   ]
+  },
+  "ss/30": {
+   "lines": [
+    [
+     "ss",
+     "a:@server.example:443"
+    ]
+   ]
+  },
+  "ss/31": {
+   "lines": [
+    [
+     "ss",
+     "YWVzLTEyOC1nY206cHc=@server.example:443,5"
+    ]
+   ]
+  },
+  "ss/32": {
+   "lines": [
+    [
+     "ss",
+     "MjAyMi1ibGFrZTMtYWVzLTEyOC1nY206QUFBQQ==@server.example:443"
+    ]
+   ]
+  },
+  "ss/33": {
+   "lines": [
+    [
+     "ss",
+     "//46eA==@server.example:443"
+    ]
+   ]
+  },
+  "ss/34": {
+   "lines": [
+    [
+     "ss",
+     "YWVz@server.example:443"
+    ]
+   ]
+  },
+  "ss/35": {
+   "lines": [
+    [
+     "ss",
+     "YWVzOng=@server.example:443"
+    ]
+   ]
+  },
+  "ss/36": {
+   "lines": [
+    [
+     "ss",
+     "YWVzOng@server.example:443"
+    ]
+   ]
+  },
+  "ss/37": {
+   "lines": [
+    [
+     "ss",
+     "YWVzOng!@server.example:443"
+    ]
+   ]
+  },
+  "ssr/plain": {
+   "lines": [
+    [
+     "ssr",
+     "c2VydmVyLmV4YW1wbGU6NDQzOm9yaWdpbjphZXMtMTI4LWNmYjpwbGFpbjpjSGMvP3JlbWFya3M9Ym1GdFpR"
+    ]
+   ]
+  },
+  "ssr/raw": {
+   "lines": [
+    [
+     "ssr",
+     "c2VydmVyLmV4YW1wbGU6NDQzOm9yaWdpbjphZXMtMTI4LWNmYjpwbGFpbjpjSGMvP3JlbWFya3M9Ym1GdFpR"
+    ]
+   ]
+  },
+  "ssr/std": {
+   "lines": [
+    [
+     "ssr",
+     "c2VydmVyLmV4YW1wbGU6NDQzOm9yaWdpbjphZXMtMTI4LWNmYjpwbGFpbjpjSGMvP3JlbWFya3M9Ym1GdA=="
+    ]
+   ]
+  },
+  "ssr/std-raw": {
+   "lines": [
+    [
+     "ssr",
+     "c2VydmVyLmV4YW1wbGU6NDQzOm9yaWdpbjphZXMtMTI4LWNmYjpwbGFpbjpjSGMvP3JlbWFya3M9Ym1F"
+    ]
+   ]
+  },
+  "ssr/all": {
+   "lines": [
+    [
+     "ssr",
+     "c2VydmVyLmV4YW1wbGU6NDQzOm9yaWdpbjphZXMtMTI4LWNmYjpwbGFpbjpjSGMvP29iZnNwYXJhbT1ieTVsZUdGdGNHeGwmcHJvdG9wYXJhbT1NVHA0JnJlbWFya3M9dzdfRHZ5QnVZVzFsJmdyb3VwPVp3"
+    ]
+   ]
+  },
+  "ssr/no-query": {
+   "lines": [
+    [
+     "ssr",
+     "c2VydmVyLmV4YW1wbGU6NDQzOm9yaWdpbjphZXMtMTI4LWNmYjpwbGFpbjpjSGM="
+    ]
+   ]
+  },
+  "ssr/empty-query": {
+   "lines": [
+    [
+     "ssr",
+     "c2VydmVyLmV4YW1wbGU6NDQzOm9yaWdpbjphZXMtMTI4LWNmYjpwbGFpbjpjSGMvPw=="
+    ]
+   ]
+  },
+  "ssr/six-parts": {
+   "lines": [
+    [
+     "ssr",
+     "c2VydmVyLmV4YW1wbGU6NDQzOm9yaWdpbjphZXMtMTI4LWNmYjpwbGFpbjpjSGM6eC8_"
+    ]
+   ]
+  },
+  "ssr/five-parts": {
+   "lines": [
+    [
+     "ssr",
+     "YToxOmI6YzpkLz8="
+    ]
+   ]
+  },
+  "ssr/padded-password": {
+   "lines": [
+    [
+     "ssr",
+     "c2VydmVyLmV4YW1wbGU6NDQzOm9yaWdpbjphZXMtMTI4LWNmYjpwbGFpbjpjSGM9Lz8="
+    ]
+   ]
+  },
+  "ssr/std-password": {
+   "lines": [
+    [
+     "ssr",
+     "czoxOm86YzpwOnc3L0R2OE8rLz9yZW1hcmtzPXc3L0R2OE8r"
+    ]
+   ]
+  },
+  "ssr/bad-remarks": {
+   "lines": [
+    [
+     "ssr",
+     "c2VydmVyLmV4YW1wbGU6NDQzOm9yaWdpbjphZXMtMTI4LWNmYjpwbGFpbjpjSGMvP3JlbWFya3M9ISE="
+    ]
+   ]
+  },
+  "ssr/bad-query": {
+   "lines": [
+    [
+     "ssr",
+     "c2VydmVyLmV4YW1wbGU6NDQzOm9yaWdpbjphZXMtMTI4LWNmYjpwbGFpbjpjSGMvP3JlbWFya3M9JXp6"
+    ]
+   ]
+  },
+  "ssr/semicolon": {
+   "lines": [
+    [
+     "ssr",
+     "c2VydmVyLmV4YW1wbGU6NDQzOm9yaWdpbjphZXMtMTI4LWNmYjpwbGFpbjpjSGMvP3JlbWFya3M9YTti"
+    ]
+   ]
+  },
+  "ssr/two-ends": {
+   "lines": [
+    [
+     "ssr",
+     "c2VydmVyLmV4YW1wbGU6NDQzOm9yaWdpbjphZXMtMTI4LWNmYjpwbGFpbjpjSGMvP3JlbWFya3M9Lz94"
+    ]
+   ]
+  },
+  "ssr/no-base64": {
+   "lines": [
+    [
+     "ssr",
+     "!!!"
+    ]
+   ]
+  },
+  "ssr/empty": {
+   "lines": [
+    [
+     "ssr",
+     ""
+    ]
+   ]
+  },
+  "ssr/ipv6": {
+   "lines": [
+    [
+     "ssr",
+     "MjAwMTpkYjg6OjE6NDQzOm9yaWdpbjpjOnBsYWluOmNIYy8_"
+    ]
+   ]
+  },
+  "socks/00": {
+   "lines": [
+    [
+     "socks",
+     "server.example:1080"
+    ]
+   ]
+  },
+  "socks/01": {
+   "lines": [
+    [
+     "socks",
+     "server.example:1080#name"
+    ]
+   ]
+  },
+  "socks/02": {
+   "lines": [
+    [
+     "socks",
+     "me:pw@server.example:1080"
+    ]
+   ]
+  },
+  "socks/03": {
+   "lines": [
+    [
+     "socks",
+     "me@server.example:1080"
+    ]
+   ]
+  },
+  "socks/04": {
+   "lines": [
+    [
+     "socks",
+     "bWU6cHc=@server.example:1080"
+    ]
+   ]
+  },
+  "socks/05": {
+   "lines": [
+    [
+     "socks",
+     "bWU6cHc@server.example:1080#x"
+    ]
+   ]
+  },
+  "socks/06": {
+   "lines": [
+    [
+     "socks",
+     "m%40e:p%2Fw@server.example:1080"
+    ]
+   ]
+  },
+  "socks/07": {
+   "lines": [
+    [
+     "socks",
+     "server.example"
+    ]
+   ]
+  },
+  "socks/08": {
+   "lines": [
+    [
+     "socks",
+     "@server.example:1"
+    ]
+   ]
+  },
+  "socks/09": {
+   "lines": [
+    [
+     "socks",
+     "[2001:db8::1]:1080"
+    ]
+   ]
+  },
+  "socks/10": {
+   "lines": [
+    [
+     "socks",
+     "me:p:w@server.example:1"
+    ]
+   ]
+  },
+  "socks/11": {
+   "lines": [
+    [
+     "socks",
+     "server.example:x"
+    ]
+   ]
+  },
+  "socks/12": {
+   "lines": [
+    [
+     "socks",
+     ":1080"
+    ]
+   ]
+  },
+  "socks/13": {
+   "lines": [
+    [
+     "socks",
+     "bWU6cDp3@server.example:1"
+    ]
+   ]
+  },
+  "socks/14": {
+   "lines": [
+    [
+     "socks",
+     "YWJj@server.example:1"
+    ]
+   ]
+  },
+  "socks/15": {
+   "lines": [
+    [
+     "socks",
+     "abcd@server.example:1"
+    ]
+   ]
+  },
+  "socks/16": {
+   "lines": [
+    [
+     "socks",
+     "me:@server.example:1"
+    ]
+   ]
+  },
+  "socks/17": {
+   "lines": [
+    [
+     "socks",
+     "YS8rYg==@server.example:1"
+    ]
+   ]
+  },
+  "socks/18": {
+   "lines": [
+    [
+     "socks",
+     "server.example:1080/path?x=1#%20"
+    ]
+   ]
+  },
+  "socks/19": {
+   "lines": [
+    [
+     "socks",
+     "bWU6fn5-Pz8_@server.example:1"
+    ]
+   ]
+  },
+  "http/00": {
+   "lines": [
+    [
+     "http",
+     "server.example:1080"
+    ]
+   ]
+  },
+  "http/01": {
+   "lines": [
+    [
+     "http",
+     "server.example:1080#name"
+    ]
+   ]
+  },
+  "http/02": {
+   "lines": [
+    [
+     "http",
+     "me:pw@server.example:1080"
+    ]
+   ]
+  },
+  "http/03": {
+   "lines": [
+    [
+     "http",
+     "me@server.example:1080"
+    ]
+   ]
+  },
+  "http/04": {
+   "lines": [
+    [
+     "http",
+     "bWU6cHc=@server.example:1080"
+    ]
+   ]
+  },
+  "http/05": {
+   "lines": [
+    [
+     "http",
+     "bWU6cHc@server.example:1080#x"
+    ]
+   ]
+  },
+  "http/06": {
+   "lines": [
+    [
+     "http",
+     "m%40e:p%2Fw@server.example:1080"
+    ]
+   ]
+  },
+  "http/07": {
+   "lines": [
+    [
+     "http",
+     "server.example"
+    ]
+   ]
+  },
+  "http/08": {
+   "lines": [
+    [
+     "http",
+     "@server.example:1"
+    ]
+   ]
+  },
+  "http/09": {
+   "lines": [
+    [
+     "http",
+     "[2001:db8::1]:1080"
+    ]
+   ]
+  },
+  "http/10": {
+   "lines": [
+    [
+     "http",
+     "me:p:w@server.example:1"
+    ]
+   ]
+  },
+  "http/11": {
+   "lines": [
+    [
+     "http",
+     "server.example:x"
+    ]
+   ]
+  },
+  "http/12": {
+   "lines": [
+    [
+     "http",
+     ":1080"
+    ]
+   ]
+  },
+  "http/13": {
+   "lines": [
+    [
+     "http",
+     "bWU6cDp3@server.example:1"
+    ]
+   ]
+  },
+  "http/14": {
+   "lines": [
+    [
+     "http",
+     "YWJj@server.example:1"
+    ]
+   ]
+  },
+  "http/15": {
+   "lines": [
+    [
+     "http",
+     "abcd@server.example:1"
+    ]
+   ]
+  },
+  "http/16": {
+   "lines": [
+    [
+     "http",
+     "me:@server.example:1"
+    ]
+   ]
+  },
+  "http/17": {
+   "lines": [
+    [
+     "http",
+     "YS8rYg==@server.example:1"
+    ]
+   ]
+  },
+  "http/18": {
+   "lines": [
+    [
+     "http",
+     "server.example:1080/path?x=1#%20"
+    ]
+   ]
+  },
+  "http/19": {
+   "lines": [
+    [
+     "http",
+     "bWU6fn5-Pz8_@server.example:1"
+    ]
+   ]
+  },
+  "socks5/00": {
+   "lines": [
+    [
+     "socks5",
+     "server.example:1080"
+    ]
+   ]
+  },
+  "socks5/01": {
+   "lines": [
+    [
+     "socks5",
+     "server.example:1080#name"
+    ]
+   ]
+  },
+  "socks5/02": {
+   "lines": [
+    [
+     "socks5",
+     "me:pw@server.example:1080"
+    ]
+   ]
+  },
+  "socks5/03": {
+   "lines": [
+    [
+     "socks5",
+     "me@server.example:1080"
+    ]
+   ]
+  },
+  "socks5h/00": {
+   "lines": [
+    [
+     "socks5h",
+     "server.example:1080"
+    ]
+   ]
+  },
+  "socks5h/01": {
+   "lines": [
+    [
+     "socks5h",
+     "server.example:1080#name"
+    ]
+   ]
+  },
+  "socks5h/02": {
+   "lines": [
+    [
+     "socks5h",
+     "me:pw@server.example:1080"
+    ]
+   ]
+  },
+  "socks5h/03": {
+   "lines": [
+    [
+     "socks5h",
+     "me@server.example:1080"
+    ]
+   ]
+  },
+  "https/00": {
+   "lines": [
+    [
+     "https",
+     "server.example:1080"
+    ]
+   ]
+  },
+  "https/01": {
+   "lines": [
+    [
+     "https",
+     "server.example:1080#name"
+    ]
+   ]
+  },
+  "https/02": {
+   "lines": [
+    [
+     "https",
+     "me:pw@server.example:1080"
+    ]
+   ]
+  },
+  "https/03": {
+   "lines": [
+    [
+     "https",
+     "me@server.example:1080"
+    ]
+   ]
+  },
+  "SOCKS5/00": {
+   "lines": [
+    [
+     "SOCKS5",
+     "server.example:1080"
+    ]
+   ]
+  },
+  "SOCKS5/01": {
+   "lines": [
+    [
+     "SOCKS5",
+     "server.example:1080#name"
+    ]
+   ]
+  },
+  "SOCKS5/02": {
+   "lines": [
+    [
+     "SOCKS5",
+     "me:pw@server.example:1080"
+    ]
+   ]
+  },
+  "SOCKS5/03": {
+   "lines": [
+    [
+     "SOCKS5",
+     "me@server.example:1080"
+    ]
+   ]
+  },
+  "anytls/00": {
+   "lines": [
+    [
+     "anytls",
+     "pw@server.example:443"
+    ]
+   ]
+  },
+  "anytls/01": {
+   "lines": [
+    [
+     "anytls",
+     "pw@server.example:443#name"
+    ]
+   ]
+  },
+  "anytls/02": {
+   "lines": [
+    [
+     "anytls",
+     "pw@server.example:443?#name"
+    ]
+   ]
+  },
+  "anytls/03": {
+   "lines": [
+    [
+     "anytls",
+     "pw@server.example:443/#name"
+    ]
+   ]
+  },
+  "anytls/04": {
+   "lines": [
+    [
+     "anytls",
+     "pw@server.example:443/?x=1#a%20b"
+    ]
+   ]
+  },
+  "anytls/05": {
+   "lines": [
+    [
+     "anytls",
+     "pw@server.example:443#%zz"
+    ]
+   ]
+  },
+  "anytls/06": {
+   "lines": [
+    [
+     "anytls",
+     "pw@server.example:443#a+b"
+    ]
+   ]
+  },
+  "anytls/07": {
+   "lines": [
+    [
+     "anytls",
+     "pw@server.example:443?sni=a.example&alpn=h2,h3&insecure=1#x"
+    ]
+   ]
+  },
+  "anytls/08": {
+   "lines": [
+    [
+     "anytls",
+     "me:pw@server.example:443?insecure=1&hpkp=f&sni=s"
+    ]
+   ]
+  },
+  "anytls/09": {
+   "lines": [
+    [
+     "anytls",
+     "server.example:443"
+    ]
+   ]
+  },
+  "anytls/10": {
+   "lines": [
+    [
+     "anytls",
+     "pw@server.example"
+    ]
+   ]
+  },
+  "anytls/11": {
+   "lines": [
+    [
+     "anytls",
+     "pw@:443"
+    ]
+   ]
+  },
+  "anytls/12": {
+   "lines": [
+    [
+     "anytls",
+     "me:@server.example:443"
+    ]
+   ]
+  },
+  "anytls/13": {
+   "lines": [
+    [
+     "anytls",
+     "pw@server.example:443?insecure=true"
+    ]
+   ]
+  },
+  "mierus/00": {
+   "lines": [
+    [
+     "mierus",
+     "me:pw@server.example?port=1&protocol=TCP"
+    ]
+   ]
+  },
+  "mierus/01": {
+   "lines": [
+    [
+     "mierus",
+     "me:pw@server.example?profile=p&port=1&protocol=TCP&port=5-9&protocol=UDP&multiplexing=m&handshake-mode=h&traffic-pattern=t#name"
+    ]
+   ]
+  },
+  "mierus/02": {
+   "lines": [
+    [
+     "mierus",
+     "me:pw@server.example?port=1"
+    ]
+   ]
+  },
+  "mierus/03": {
+   "lines": [
+    [
+     "mierus",
+     "me:pw@server.example"
+    ]
+   ]
+  },
+  "mierus/04": {
+   "lines": [
+    [
+     "mierus",
+     "me:pw@server.example?port=x&protocol=TCP&port=2&protocol=UDP&port=2&protocol=UDP"
+    ]
+   ]
+  },
+  "mierus/05": {
+   "lines": [
+    [
+     "mierus",
+     "me@server.example:99?port=1&protocol=TCP&profile=p"
+    ]
+   ]
+  },
+  "mierus/06": {
+   "lines": [
+    [
+     "mierus",
+     "server.example?port=+1&protocol=&port=&protocol="
+    ]
+   ]
+  },
+  "mierus/07": {
+   "lines": [
+    [
+     "mierus",
+     "me:pw@?port=1&protocol=TCP"
+    ]
+   ]
+  },
+  "mierus/08": {
+   "lines": [
+    [
+     "mierus",
+     "[2001:db8::1]?port=1&protocol=TCP"
+    ]
+   ]
+  },
+  "whole/two": {
+   "lines": [
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "ss",
+     "YWVzLTEyOC1nY206cHc=@server.example:443#b"
+    ]
+   ]
+  },
+  "whole/base64": {
+   "lines": [
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "ss",
+     "YWVzLTEyOC1nY206cHc=@server.example:443#b"
+    ]
+   ],
+   "base64": "padded"
+  },
+  "whole/raw": {
+   "lines": [
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "ss",
+     "YWVzLTEyOC1nY206cHc=@server.example:443#b"
+    ]
+   ],
+   "base64": "raw"
+  },
+  "whole/names": {
+   "lines": [
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a-01"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443"
+    ]
+   ]
+  },
+  "whole/lost-names": {
+   "lines": [
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "vless",
+     "00000000-0000-4000-8000-000000000001@server.example:443?type=ws&ed=x#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ]
+   ]
+  },
+  "whole/blank-lines": {
+   "lines": [
+    [
+     ""
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "  "
+    ],
+    [
+     "\r"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a \r"
+    ],
+    [
+     ""
+    ]
+   ]
+  },
+  "whole/others": {
+   "lines": [
+    [
+     "# a comment"
+    ],
+    [
+     "wireguard",
+     "x"
+    ],
+    [
+     "what",
+     "x"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "x"
+    ],
+    [
+     "",
+     "x"
+    ],
+    [
+     " trojan",
+     "pw@server.example:443"
+    ]
+   ]
+  },
+  "whole/none": {
+   "lines": [
+    [
+     "x"
+    ]
+   ]
+  },
+  "whole/empty": {
+   "lines": [
+    [
+     ""
+    ]
+   ]
+  },
+  "whole/unknown": {
+   "lines": [
+    [
+     "what",
+     "x"
+    ]
+   ]
+  },
+  "whole/many-names": {
+   "lines": [
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ],
+    [
+     "trojan",
+     "pw@server.example:443#a"
+    ]
+   ]
+  },
+  "whole/three-parts": {
+   "lines": [
+    [
+     "trojan",
+     "pw@server.example:443#a",
+     "b"
+    ]
+   ]
+  }
+ }
+}

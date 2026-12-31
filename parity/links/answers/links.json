@@ -1,0 +1,7776 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "links": {
+    "HY2/00": {
+      "proxies": [
+        {
+          "down": "",
+          "fingerprint": "",
+          "name": "x",
+          "obfs": "",
+          "obfs-password": "",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "hysteria2",
+          "up": ""
+        }
+      ]
+    },
+    "SOCKS5/00": {
+      "proxies": [
+        {
+          "name": "server.example:1080",
+          "password": "",
+          "port": "1080",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "socks5",
+          "username": ""
+        }
+      ]
+    },
+    "SOCKS5/01": {
+      "proxies": [
+        {
+          "name": "name",
+          "password": "",
+          "port": "1080",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "socks5",
+          "username": ""
+        }
+      ]
+    },
+    "SOCKS5/02": {
+      "proxies": [
+        {
+          "name": "server.example:1080",
+          "password": "pw",
+          "port": "1080",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "socks5",
+          "username": "me"
+        }
+      ]
+    },
+    "SOCKS5/03": {
+      "proxies": [
+        {
+          "name": "server.example:1080",
+          "password": "",
+          "port": "1080",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "socks5",
+          "username": "�"
+        }
+      ]
+    },
+    "anytls/00": {
+      "proxies": [
+        {
+          "fingerprint": "",
+          "name": "server.example:443",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "anytls",
+          "udp": true,
+          "username": "pw"
+        }
+      ]
+    },
+    "anytls/01": {
+      "proxies": [
+        {
+          "fingerprint": "",
+          "name": "name",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "anytls",
+          "udp": true,
+          "username": "pw"
+        }
+      ]
+    },
+    "anytls/02": {
+      "proxies": [
+        {
+          "fingerprint": "",
+          "name": "name",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "anytls",
+          "udp": true,
+          "username": "pw"
+        }
+      ]
+    },
+    "anytls/03": {
+      "proxies": [
+        {
+          "fingerprint": "",
+          "name": "name",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "anytls",
+          "udp": true,
+          "username": "pw"
+        }
+      ]
+    },
+    "anytls/04": {
+      "proxies": [
+        {
+          "fingerprint": "",
+          "name": "a b",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "anytls",
+          "udp": true,
+          "username": "pw"
+        }
+      ]
+    },
+    "anytls/05": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "anytls/06": {
+      "proxies": [
+        {
+          "fingerprint": "",
+          "name": "a+b",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "anytls",
+          "udp": true,
+          "username": "pw"
+        }
+      ]
+    },
+    "anytls/07": {
+      "proxies": [
+        {
+          "fingerprint": "",
+          "name": "x",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "sni": "a.example",
+          "type": "anytls",
+          "udp": true,
+          "username": "pw"
+        }
+      ]
+    },
+    "anytls/08": {
+      "proxies": [
+        {
+          "fingerprint": "f",
+          "name": "server.example:443",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "sni": "s",
+          "type": "anytls",
+          "udp": true,
+          "username": "me"
+        }
+      ]
+    },
+    "anytls/09": {
+      "proxies": [
+        {
+          "fingerprint": "",
+          "name": "server.example:443",
+          "password": "",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "anytls",
+          "udp": true,
+          "username": ""
+        }
+      ]
+    },
+    "anytls/10": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "anytls/11": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "anytls/12": {
+      "proxies": [
+        {
+          "fingerprint": "",
+          "name": "server.example:443",
+          "password": "",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "anytls",
+          "udp": true,
+          "username": "me"
+        }
+      ]
+    },
+    "anytls/13": {
+      "proxies": [
+        {
+          "fingerprint": "",
+          "name": "server.example:443",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "anytls",
+          "udp": true,
+          "username": "pw"
+        }
+      ]
+    },
+    "http/00": {
+      "proxies": [
+        {
+          "name": "server.example:1080",
+          "password": "",
+          "port": "1080",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "http",
+          "username": ""
+        }
+      ]
+    },
+    "http/01": {
+      "proxies": [
+        {
+          "name": "name",
+          "password": "",
+          "port": "1080",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "http",
+          "username": ""
+        }
+      ]
+    },
+    "http/02": {
+      "proxies": [
+        {
+          "name": "server.example:1080",
+          "password": "pw",
+          "port": "1080",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "http",
+          "username": "me"
+        }
+      ]
+    },
+    "http/03": {
+      "proxies": [
+        {
+          "name": "server.example:1080",
+          "password": "",
+          "port": "1080",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "http",
+          "username": "�"
+        }
+      ]
+    },
+    "http/04": {
+      "proxies": [
+        {
+          "name": "server.example:1080",
+          "password": "pw",
+          "port": "1080",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "http",
+          "username": "me"
+        }
+      ]
+    },
+    "http/05": {
+      "proxies": [
+        {
+          "name": "x",
+          "password": "pw",
+          "port": "1080",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "http",
+          "username": "me"
+        }
+      ]
+    },
+    "http/06": {
+      "proxies": [
+        {
+          "name": "server.example:1080",
+          "password": "p%2Fw",
+          "port": "1080",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "http",
+          "username": "m%40e"
+        }
+      ]
+    },
+    "http/07": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "http/08": {
+      "proxies": [
+        {
+          "name": "server.example:1",
+          "password": "",
+          "port": "1",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "http",
+          "username": ""
+        }
+      ]
+    },
+    "http/09": {
+      "proxies": [
+        {
+          "name": "2001:db8::1:1080",
+          "password": "",
+          "port": "1080",
+          "server": "2001:db8::1",
+          "skip-cert-verify": true,
+          "type": "http",
+          "username": ""
+        }
+      ]
+    },
+    "http/10": {
+      "proxies": [
+        {
+          "name": "server.example:1",
+          "password": "p%3Aw",
+          "port": "1",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "http",
+          "username": "me"
+        }
+      ]
+    },
+    "http/11": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "http/12": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "http/13": {
+      "proxies": [
+        {
+          "name": "server.example:1",
+          "password": "",
+          "port": "1",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "http",
+          "username": "me"
+        }
+      ]
+    },
+    "http/14": {
+      "proxies": [
+        {
+          "name": "server.example:1",
+          "password": "",
+          "port": "1",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "http",
+          "username": "abc"
+        }
+      ]
+    },
+    "http/15": {
+      "proxies": [
+        {
+          "name": "server.example:1",
+          "password": "",
+          "port": "1",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "http",
+          "username": "i�\u001d"
+        }
+      ]
+    },
+    "http/16": {
+      "proxies": [
+        {
+          "name": "server.example:1",
+          "password": "",
+          "port": "1",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "http",
+          "username": "me"
+        }
+      ]
+    },
+    "http/17": {
+      "proxies": [
+        {
+          "name": "server.example:1",
+          "password": "",
+          "port": "1",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "http",
+          "username": "a/+b"
+        }
+      ]
+    },
+    "http/18": {
+      "proxies": [
+        {
+          "name": " ",
+          "password": "",
+          "port": "1080",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "http",
+          "username": ""
+        }
+      ]
+    },
+    "http/19": {
+      "proxies": [
+        {
+          "name": "server.example:1",
+          "password": "",
+          "port": "1",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "http",
+          "username": "bWU6fn5-Pz8_"
+        }
+      ]
+    },
+    "https/00": {
+      "proxies": [
+        {
+          "name": "server.example:1080",
+          "password": "",
+          "port": "1080",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "tls": true,
+          "type": "http",
+          "username": ""
+        }
+      ]
+    },
+    "https/01": {
+      "proxies": [
+        {
+          "name": "name",
+          "password": "",
+          "port": "1080",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "tls": true,
+          "type": "http",
+          "username": ""
+        }
+      ]
+    },
+    "https/02": {
+      "proxies": [
+        {
+          "name": "server.example:1080",
+          "password": "pw",
+          "port": "1080",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "tls": true,
+          "type": "http",
+          "username": "me"
+        }
+      ]
+    },
+    "https/03": {
+      "proxies": [
+        {
+          "name": "server.example:1080",
+          "password": "",
+          "port": "1080",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "tls": true,
+          "type": "http",
+          "username": "�"
+        }
+      ]
+    },
+    "hy2+realm/00": {
+      "proxies": [
+        {
+          "down": "",
+          "fingerprint": "",
+          "name": "",
+          "obfs": "",
+          "obfs-password": "",
+          "port": "443",
+          "realm-opts": {
+            "enable": true,
+            "realm-id": "i",
+            "server-url": "https://server.example",
+            "token": "t"
+          },
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "hysteria2",
+          "up": ""
+        }
+      ]
+    },
+    "hy2/00": {
+      "proxies": [
+        {
+          "down": "",
+          "fingerprint": "",
+          "name": "",
+          "obfs": "",
+          "obfs-password": "",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "hysteria2",
+          "up": ""
+        }
+      ]
+    },
+    "hy2/01": {
+      "proxies": [
+        {
+          "down": "",
+          "fingerprint": "",
+          "name": "name",
+          "obfs": "",
+          "obfs-password": "",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "hysteria2",
+          "up": ""
+        }
+      ]
+    },
+    "hy2/02": {
+      "proxies": [
+        {
+          "down": "",
+          "fingerprint": "",
+          "name": "name",
+          "obfs": "",
+          "obfs-password": "",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "hysteria2",
+          "up": ""
+        }
+      ]
+    },
+    "hysteria/00": {
+      "proxies": [
+        {
+          "auth_str": "",
+          "down": "",
+          "name": "",
+          "obfs": "",
+          "port": "443",
+          "protocol": "",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "hysteria",
+          "up": ""
+        }
+      ]
+    },
+    "hysteria/01": {
+      "proxies": [
+        {
+          "auth_str": "",
+          "down": "",
+          "name": "name",
+          "obfs": "",
+          "port": "443",
+          "protocol": "",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "hysteria",
+          "up": ""
+        }
+      ]
+    },
+    "hysteria/02": {
+      "proxies": [
+        {
+          "auth_str": "",
+          "down": "",
+          "name": "name",
+          "obfs": "",
+          "port": "443",
+          "protocol": "",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "hysteria",
+          "up": ""
+        }
+      ]
+    },
+    "hysteria/03": {
+      "proxies": [
+        {
+          "auth_str": "",
+          "down": "",
+          "name": "name",
+          "obfs": "",
+          "port": "443",
+          "protocol": "",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "hysteria",
+          "up": ""
+        }
+      ]
+    },
+    "hysteria/04": {
+      "proxies": [
+        {
+          "auth_str": "",
+          "down": "",
+          "name": "a b",
+          "obfs": "",
+          "port": "443",
+          "protocol": "",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "hysteria",
+          "up": ""
+        }
+      ]
+    },
+    "hysteria/05": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "hysteria/06": {
+      "proxies": [
+        {
+          "auth_str": "",
+          "down": "",
+          "name": "a+b",
+          "obfs": "",
+          "port": "443",
+          "protocol": "",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "hysteria",
+          "up": ""
+        }
+      ]
+    },
+    "hysteria/07": {
+      "proxies": [
+        {
+          "alpn": [
+            "h2",
+            "h3"
+          ],
+          "auth_str": "",
+          "down": "",
+          "name": "x",
+          "obfs": "",
+          "port": "443",
+          "protocol": "",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "sni": "",
+          "type": "hysteria",
+          "up": ""
+        }
+      ]
+    },
+    "hysteria/08": {
+      "proxies": [
+        {
+          "auth_str": "a",
+          "down": "6",
+          "name": "",
+          "obfs": "o",
+          "port": "443",
+          "protocol": "udp",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "sni": "p",
+          "type": "hysteria",
+          "up": "5"
+        }
+      ]
+    },
+    "hysteria/09": {
+      "proxies": [
+        {
+          "auth_str": "",
+          "down": "6",
+          "name": "",
+          "obfs": "",
+          "port": "",
+          "protocol": "",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "hysteria",
+          "up": "5"
+        }
+      ]
+    },
+    "hysteria/10": {
+      "proxies": [
+        {
+          "auth_str": "",
+          "down": "",
+          "name": "",
+          "obfs": "",
+          "port": "1",
+          "protocol": "",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "hysteria",
+          "up": "7"
+        }
+      ]
+    },
+    "hysteria/11": {
+      "proxies": [
+        {
+          "alpn": [
+            "h3"
+          ],
+          "auth_str": "",
+          "down": "",
+          "name": "",
+          "obfs": "",
+          "port": "443",
+          "protocol": "",
+          "server": "2001:db8::1",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "hysteria",
+          "up": ""
+        }
+      ]
+    },
+    "hysteria/12": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "hysteria/13": {
+      "proxies": [
+        {
+          "auth_str": "",
+          "down": "",
+          "name": "",
+          "obfs": "",
+          "port": "443",
+          "protocol": "",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "a b c",
+          "type": "hysteria",
+          "up": ""
+        }
+      ]
+    },
+    "hysteria/14": {
+      "proxies": [
+        {
+          "auth_str": "",
+          "down": "",
+          "name": "",
+          "obfs": "",
+          "port": "443",
+          "protocol": "",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "sni": "",
+          "type": "hysteria",
+          "up": ""
+        }
+      ]
+    },
+    "hysteria/15": {
+      "proxies": [
+        {
+          "auth_str": "",
+          "down": "",
+          "name": "",
+          "obfs": "",
+          "port": "443",
+          "protocol": "",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "hysteria",
+          "up": ""
+        }
+      ]
+    },
+    "hysteria2+realm/00": {
+      "proxies": [
+        {
+          "down": "",
+          "fingerprint": "",
+          "name": "n",
+          "obfs": "",
+          "obfs-password": "",
+          "password": "pw",
+          "port": "443",
+          "realm-opts": {
+            "enable": true,
+            "realm-id": "id",
+            "server-url": "https://server.example:443",
+            "stun-servers": [
+              "a:1",
+              "b:2"
+            ],
+            "token": "token"
+          },
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "s",
+          "type": "hysteria2",
+          "up": ""
+        }
+      ]
+    },
+    "hysteria2+realm/01": {
+      "proxies": [
+        {
+          "down": "",
+          "fingerprint": "",
+          "name": "",
+          "obfs": "",
+          "obfs-password": "",
+          "port": "443",
+          "realm-opts": {
+            "enable": true,
+            "realm-id": "id/x",
+            "server-url": "https://server.example",
+            "token": "token"
+          },
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "hysteria2",
+          "up": ""
+        }
+      ]
+    },
+    "hysteria2+realm/02": {
+      "proxies": [
+        {
+          "down": "",
+          "fingerprint": "",
+          "name": "",
+          "obfs": "",
+          "obfs-password": "",
+          "port": "443",
+          "realm-opts": {
+            "enable": true,
+            "realm-id": "id",
+            "server-url": "https://server.example"
+          },
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "hysteria2",
+          "up": ""
+        }
+      ]
+    },
+    "hysteria2+realm/03": {
+      "proxies": [
+        {
+          "down": "",
+          "fingerprint": "",
+          "name": "",
+          "obfs": "",
+          "obfs-password": "",
+          "port": "8443",
+          "realm-opts": {
+            "enable": true,
+            "realm-id": "/id",
+            "server-url": "https://server.example:8443",
+            "token": "a:b"
+          },
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "hysteria2",
+          "up": ""
+        }
+      ]
+    },
+    "hysteria2+realm/04": {
+      "proxies": [
+        {
+          "down": "",
+          "fingerprint": "",
+          "name": "",
+          "obfs": "",
+          "obfs-password": "",
+          "port": "443",
+          "realm-opts": {
+            "enable": true,
+            "server-url": "https://server.example"
+          },
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "hysteria2",
+          "up": ""
+        }
+      ]
+    },
+    "hysteria2+realm/05": {
+      "proxies": [
+        {
+          "down": "",
+          "fingerprint": "",
+          "name": "",
+          "obfs": "",
+          "obfs-password": "",
+          "port": "1",
+          "ports": "1-5",
+          "realm-opts": {
+            "enable": true,
+            "realm-id": "id",
+            "server-url": "https://server.example:1",
+            "token": "token"
+          },
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "hysteria2",
+          "up": ""
+        }
+      ]
+    },
+    "hysteria2/00": {
+      "proxies": [
+        {
+          "down": "",
+          "fingerprint": "",
+          "name": "",
+          "obfs": "",
+          "obfs-password": "",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "hysteria2",
+          "up": ""
+        }
+      ]
+    },
+    "hysteria2/01": {
+      "proxies": [
+        {
+          "down": "",
+          "fingerprint": "",
+          "name": "name",
+          "obfs": "",
+          "obfs-password": "",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "hysteria2",
+          "up": ""
+        }
+      ]
+    },
+    "hysteria2/02": {
+      "proxies": [
+        {
+          "down": "",
+          "fingerprint": "",
+          "name": "name",
+          "obfs": "",
+          "obfs-password": "",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "hysteria2",
+          "up": ""
+        }
+      ]
+    },
+    "hysteria2/03": {
+      "proxies": [
+        {
+          "down": "",
+          "fingerprint": "",
+          "name": "name",
+          "obfs": "",
+          "obfs-password": "",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "hysteria2",
+          "up": ""
+        }
+      ]
+    },
+    "hysteria2/04": {
+      "proxies": [
+        {
+          "down": "",
+          "fingerprint": "",
+          "name": "a b",
+          "obfs": "",
+          "obfs-password": "",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "hysteria2",
+          "up": ""
+        }
+      ]
+    },
+    "hysteria2/05": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "hysteria2/06": {
+      "proxies": [
+        {
+          "down": "",
+          "fingerprint": "",
+          "name": "a+b",
+          "obfs": "",
+          "obfs-password": "",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "hysteria2",
+          "up": ""
+        }
+      ]
+    },
+    "hysteria2/07": {
+      "proxies": [
+        {
+          "alpn": [
+            "h2",
+            "h3"
+          ],
+          "down": "",
+          "fingerprint": "",
+          "name": "x",
+          "obfs": "",
+          "obfs-password": "",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "sni": "a.example",
+          "type": "hysteria2",
+          "up": ""
+        }
+      ]
+    },
+    "hysteria2/08": {
+      "proxies": [
+        {
+          "alpn": [
+            "h3"
+          ],
+          "down": "6",
+          "fingerprint": "f",
+          "name": "",
+          "obfs": "salamander",
+          "obfs-password": "x",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "sni": "s",
+          "type": "hysteria2",
+          "up": "5"
+        }
+      ]
+    },
+    "hysteria2/09": {
+      "proxies": [
+        {
+          "down": "",
+          "fingerprint": "",
+          "name": "",
+          "obfs": "",
+          "obfs-password": "",
+          "password": "me:pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "hysteria2",
+          "up": ""
+        }
+      ]
+    },
+    "hysteria2/10": {
+      "proxies": [
+        {
+          "down": "",
+          "fingerprint": "",
+          "name": "",
+          "obfs": "",
+          "obfs-password": "",
+          "password": "me:pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "hysteria2",
+          "up": ""
+        }
+      ]
+    },
+    "hysteria2/11": {
+      "proxies": [
+        {
+          "down": "",
+          "fingerprint": "",
+          "name": "",
+          "obfs": "",
+          "obfs-password": "",
+          "password": "p@w/x",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "hysteria2",
+          "up": ""
+        }
+      ]
+    },
+    "hysteria2/12": {
+      "proxies": [
+        {
+          "down": "",
+          "fingerprint": "",
+          "name": "",
+          "obfs": "",
+          "obfs-password": "",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "hysteria2",
+          "up": ""
+        }
+      ]
+    },
+    "hysteria2/13": {
+      "proxies": [
+        {
+          "down": "",
+          "fingerprint": "",
+          "name": "",
+          "obfs": "",
+          "obfs-password": "",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "hysteria2",
+          "up": ""
+        }
+      ]
+    },
+    "hysteria2/14": {
+      "proxies": [
+        {
+          "down": "",
+          "fingerprint": "",
+          "name": "",
+          "obfs": "",
+          "obfs-password": "",
+          "password": ":",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "hysteria2",
+          "up": ""
+        }
+      ]
+    },
+    "hysteria2/15": {
+      "proxies": [
+        {
+          "down": "",
+          "fingerprint": "",
+          "name": "",
+          "obfs": "",
+          "obfs-password": "",
+          "password": "pw",
+          "port": "443",
+          "ports": "443,8000-9000",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "hysteria2",
+          "up": ""
+        }
+      ]
+    },
+    "hysteria2/16": {
+      "proxies": [
+        {
+          "down": "",
+          "fingerprint": "",
+          "name": "n",
+          "obfs": "",
+          "obfs-password": "",
+          "password": "pw",
+          "port": "8000",
+          "ports": "8000-9000",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "hysteria2",
+          "up": ""
+        }
+      ]
+    },
+    "hysteria2/17": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "hysteria2/18": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "hysteria2/19": {
+      "proxies": [
+        {
+          "down": "",
+          "fingerprint": "",
+          "name": "",
+          "obfs": "",
+          "obfs-password": "",
+          "password": "pw",
+          "port": "443",
+          "ports": "443-500",
+          "server": "2001:db8::1",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "hysteria2",
+          "up": ""
+        }
+      ]
+    },
+    "hysteria2/20": {
+      "proxies": [
+        {
+          "down": "",
+          "fingerprint": "",
+          "name": "",
+          "obfs": "",
+          "obfs-password": "",
+          "password": "pw",
+          "port": "443",
+          "server": "2001:db8::1",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "hysteria2",
+          "up": ""
+        }
+      ]
+    },
+    "hysteria2/21": {
+      "proxies": [
+        {
+          "down": "",
+          "fingerprint": "",
+          "name": "",
+          "obfs": "",
+          "obfs-password": "",
+          "password": "pw",
+          "port": "443",
+          "ports": "443,x",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "hysteria2",
+          "up": ""
+        }
+      ]
+    },
+    "hysteria2/22": {
+      "proxies": [
+        {
+          "down": "",
+          "fingerprint": "",
+          "name": "",
+          "obfs": "",
+          "obfs-password": "",
+          "port": "443",
+          "ports": "443-445",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "a,b",
+          "type": "hysteria2",
+          "up": ""
+        }
+      ]
+    },
+    "hysteria2/23": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "hysteria2/24": {
+      "proxies": [
+        {
+          "down": "",
+          "fingerprint": "",
+          "name": "",
+          "obfs": "",
+          "obfs-password": "",
+          "password": "a@b",
+          "port": "443",
+          "ports": "443-444",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "hysteria2",
+          "up": ""
+        }
+      ]
+    },
+    "hysteria2/25": {
+      "proxies": [
+        {
+          "down": "",
+          "fingerprint": "",
+          "name": "",
+          "obfs": "",
+          "obfs-password": "",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "",
+          "type": "hysteria2",
+          "up": ""
+        }
+      ]
+    },
+    "mierus/00": {
+      "proxies": [
+        {
+          "name": "server.example:1/TCP",
+          "password": "pw",
+          "port": 1,
+          "server": "server.example",
+          "transport": "TCP",
+          "type": "mieru",
+          "udp": true,
+          "username": "me"
+        }
+      ]
+    },
+    "mierus/01": {
+      "proxies": [
+        {
+          "handshake-mode": "h",
+          "multiplexing": "m",
+          "name": "name:1/TCP",
+          "password": "pw",
+          "port": 1,
+          "server": "server.example",
+          "traffic-pattern": "t",
+          "transport": "TCP",
+          "type": "mieru",
+          "udp": true,
+          "username": "me"
+        },
+        {
+          "handshake-mode": "h",
+          "multiplexing": "m",
+          "name": "name:5-9/UDP",
+          "password": "pw",
+          "port-range": "5-9",
+          "server": "server.example",
+          "traffic-pattern": "t",
+          "transport": "UDP",
+          "type": "mieru",
+          "udp": true,
+          "username": "me"
+        }
+      ]
+    },
+    "mierus/02": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "mierus/03": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "mierus/04": {
+      "proxies": [
+        {
+          "name": "server.example:2/UDP",
+          "password": "pw",
+          "port": 2,
+          "server": "server.example",
+          "transport": "UDP",
+          "type": "mieru",
+          "udp": true,
+          "username": "me"
+        },
+        {
+          "name": "server.example:2/UDP-01",
+          "password": "pw",
+          "port": 2,
+          "server": "server.example",
+          "transport": "UDP",
+          "type": "mieru",
+          "udp": true,
+          "username": "me"
+        }
+      ]
+    },
+    "mierus/05": {
+      "proxies": [
+        {
+          "name": "p:1/TCP",
+          "password": "",
+          "port": 1,
+          "server": "server.example",
+          "transport": "TCP",
+          "type": "mieru",
+          "udp": true,
+          "username": "me"
+        }
+      ]
+    },
+    "mierus/06": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "mierus/07": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "mierus/08": {
+      "proxies": [
+        {
+          "name": "2001:db8::1:1/TCP",
+          "password": "",
+          "port": 1,
+          "server": "2001:db8::1",
+          "transport": "TCP",
+          "type": "mieru",
+          "udp": true,
+          "username": ""
+        }
+      ]
+    },
+    "socks/00": {
+      "proxies": [
+        {
+          "name": "server.example:1080",
+          "password": "",
+          "port": "1080",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "socks5",
+          "username": ""
+        }
+      ]
+    },
+    "socks/01": {
+      "proxies": [
+        {
+          "name": "name",
+          "password": "",
+          "port": "1080",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "socks5",
+          "username": ""
+        }
+      ]
+    },
+    "socks/02": {
+      "proxies": [
+        {
+          "name": "server.example:1080",
+          "password": "pw",
+          "port": "1080",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "socks5",
+          "username": "me"
+        }
+      ]
+    },
+    "socks/03": {
+      "proxies": [
+        {
+          "name": "server.example:1080",
+          "password": "",
+          "port": "1080",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "socks5",
+          "username": "�"
+        }
+      ]
+    },
+    "socks/04": {
+      "proxies": [
+        {
+          "name": "server.example:1080",
+          "password": "pw",
+          "port": "1080",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "socks5",
+          "username": "me"
+        }
+      ]
+    },
+    "socks/05": {
+      "proxies": [
+        {
+          "name": "x",
+          "password": "pw",
+          "port": "1080",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "socks5",
+          "username": "me"
+        }
+      ]
+    },
+    "socks/06": {
+      "proxies": [
+        {
+          "name": "server.example:1080",
+          "password": "p%2Fw",
+          "port": "1080",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "socks5",
+          "username": "m%40e"
+        }
+      ]
+    },
+    "socks/07": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "socks/08": {
+      "proxies": [
+        {
+          "name": "server.example:1",
+          "password": "",
+          "port": "1",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "socks5",
+          "username": ""
+        }
+      ]
+    },
+    "socks/09": {
+      "proxies": [
+        {
+          "name": "2001:db8::1:1080",
+          "password": "",
+          "port": "1080",
+          "server": "2001:db8::1",
+          "skip-cert-verify": true,
+          "type": "socks5",
+          "username": ""
+        }
+      ]
+    },
+    "socks/10": {
+      "proxies": [
+        {
+          "name": "server.example:1",
+          "password": "p%3Aw",
+          "port": "1",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "socks5",
+          "username": "me"
+        }
+      ]
+    },
+    "socks/11": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "socks/12": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "socks/13": {
+      "proxies": [
+        {
+          "name": "server.example:1",
+          "password": "",
+          "port": "1",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "socks5",
+          "username": "me"
+        }
+      ]
+    },
+    "socks/14": {
+      "proxies": [
+        {
+          "name": "server.example:1",
+          "password": "",
+          "port": "1",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "socks5",
+          "username": "abc"
+        }
+      ]
+    },
+    "socks/15": {
+      "proxies": [
+        {
+          "name": "server.example:1",
+          "password": "",
+          "port": "1",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "socks5",
+          "username": "i�\u001d"
+        }
+      ]
+    },
+    "socks/16": {
+      "proxies": [
+        {
+          "name": "server.example:1",
+          "password": "",
+          "port": "1",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "socks5",
+          "username": "me"
+        }
+      ]
+    },
+    "socks/17": {
+      "proxies": [
+        {
+          "name": "server.example:1",
+          "password": "",
+          "port": "1",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "socks5",
+          "username": "a/+b"
+        }
+      ]
+    },
+    "socks/18": {
+      "proxies": [
+        {
+          "name": " ",
+          "password": "",
+          "port": "1080",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "socks5",
+          "username": ""
+        }
+      ]
+    },
+    "socks/19": {
+      "proxies": [
+        {
+          "name": "server.example:1",
+          "password": "",
+          "port": "1",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "socks5",
+          "username": "bWU6fn5-Pz8_"
+        }
+      ]
+    },
+    "socks5/00": {
+      "proxies": [
+        {
+          "name": "server.example:1080",
+          "password": "",
+          "port": "1080",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "socks5",
+          "username": ""
+        }
+      ]
+    },
+    "socks5/01": {
+      "proxies": [
+        {
+          "name": "name",
+          "password": "",
+          "port": "1080",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "socks5",
+          "username": ""
+        }
+      ]
+    },
+    "socks5/02": {
+      "proxies": [
+        {
+          "name": "server.example:1080",
+          "password": "pw",
+          "port": "1080",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "socks5",
+          "username": "me"
+        }
+      ]
+    },
+    "socks5/03": {
+      "proxies": [
+        {
+          "name": "server.example:1080",
+          "password": "",
+          "port": "1080",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "socks5",
+          "username": "�"
+        }
+      ]
+    },
+    "socks5h/00": {
+      "proxies": [
+        {
+          "name": "server.example:1080",
+          "password": "",
+          "port": "1080",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "socks5",
+          "username": ""
+        }
+      ]
+    },
+    "socks5h/01": {
+      "proxies": [
+        {
+          "name": "name",
+          "password": "",
+          "port": "1080",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "socks5",
+          "username": ""
+        }
+      ]
+    },
+    "socks5h/02": {
+      "proxies": [
+        {
+          "name": "server.example:1080",
+          "password": "pw",
+          "port": "1080",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "socks5",
+          "username": "me"
+        }
+      ]
+    },
+    "socks5h/03": {
+      "proxies": [
+        {
+          "name": "server.example:1080",
+          "password": "",
+          "port": "1080",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "type": "socks5",
+          "username": "�"
+        }
+      ]
+    },
+    "ss/00": {
+      "proxies": [
+        {
+          "cipher": "aes-128-gcm",
+          "name": "",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "type": "ss",
+          "udp": true
+        }
+      ]
+    },
+    "ss/01": {
+      "proxies": [
+        {
+          "cipher": "aes-128-gcm",
+          "name": "",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "type": "ss",
+          "udp": true
+        }
+      ]
+    },
+    "ss/02": {
+      "proxies": [
+        {
+          "cipher": "aes-128-gcm",
+          "name": "",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "type": "ss",
+          "udp": true
+        }
+      ]
+    },
+    "ss/03": {
+      "proxies": [
+        {
+          "cipher": "aes-128-gcm",
+          "name": "",
+          "password": "p:w",
+          "port": "443",
+          "server": "server.example",
+          "type": "ss",
+          "udp": true
+        }
+      ]
+    },
+    "ss/04": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "ss/05": {
+      "proxies": [
+        {
+          "cipher": "aes-128-gcm",
+          "name": "",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "type": "ss",
+          "udp": true
+        }
+      ]
+    },
+    "ss/06": {
+      "proxies": [
+        {
+          "cipher": "aes-128-gcm",
+          "name": "",
+          "password": "p:w",
+          "port": "443",
+          "server": "server.example",
+          "type": "ss",
+          "udp": true
+        }
+      ]
+    },
+    "ss/07": {
+      "proxies": [
+        {
+          "cipher": "aes-128-gcm",
+          "name": "",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "type": "ss",
+          "udp": true
+        }
+      ]
+    },
+    "ss/08": {
+      "proxies": [
+        {
+          "cipher": "aes-128-gcm",
+          "name": "",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "type": "ss",
+          "udp": true
+        }
+      ]
+    },
+    "ss/09": {
+      "proxies": [
+        {
+          "cipher": "aes-128-gcm",
+          "name": "name",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "type": "ss",
+          "udp": true
+        }
+      ]
+    },
+    "ss/10": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "ss/11": {
+      "proxies": [
+        {
+          "cipher": "aes-128-gcm",
+          "name": "name",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "type": "ss",
+          "udp": true
+        }
+      ]
+    },
+    "ss/12": {
+      "proxies": [
+        {
+          "cipher": "aes-128-gcm",
+          "name": "",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "type": "ss",
+          "udp": true
+        }
+      ]
+    },
+    "ss/13": {
+      "proxies": [
+        {
+          "cipher": "aes-128-gcm",
+          "name": "",
+          "password": "pw",
+          "plugin": "obfs",
+          "plugin-opts": {
+            "host": "h",
+            "mode": "tls"
+          },
+          "port": "443",
+          "server": "server.example",
+          "type": "ss",
+          "udp": true
+        }
+      ]
+    },
+    "ss/14": {
+      "proxies": [
+        {
+          "cipher": "aes-128-gcm",
+          "name": "",
+          "password": "pw",
+          "plugin": "v2ray-plugin",
+          "plugin-opts": {
+            "host": "h",
+            "mode": "websocket",
+            "path": "/p",
+            "tls": true
+          },
+          "port": "443",
+          "server": "server.example",
+          "type": "ss",
+          "udp": true
+        }
+      ]
+    },
+    "ss/15": {
+      "proxies": [
+        {
+          "cipher": "aes-128-gcm",
+          "name": "",
+          "password": "pw",
+          "plugin": "v2ray-plugin",
+          "plugin-opts": {
+            "host": "h",
+            "mode": "websocket",
+            "path": "",
+            "tls": false
+          },
+          "port": "443",
+          "server": "server.example",
+          "type": "ss",
+          "udp": true
+        }
+      ]
+    },
+    "ss/16": {
+      "proxies": [
+        {
+          "cipher": "aes-128-gcm",
+          "name": "",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "type": "ss",
+          "udp": true
+        }
+      ]
+    },
+    "ss/17": {
+      "proxies": [
+        {
+          "cipher": "aes-128-gcm",
+          "name": "",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "type": "ss",
+          "udp": true
+        }
+      ]
+    },
+    "ss/18": {
+      "proxies": [
+        {
+          "cipher": "aes-128-gcm",
+          "name": "",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "type": "ss",
+          "udp": true,
+          "udp-over-tcp": true
+        }
+      ]
+    },
+    "ss/19": {
+      "proxies": [
+        {
+          "cipher": "aes-128-gcm",
+          "name": "",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "type": "ss",
+          "udp": true,
+          "udp-over-tcp": true
+        }
+      ]
+    },
+    "ss/20": {
+      "proxies": [
+        {
+          "cipher": "aes-128-gcm",
+          "name": "",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "type": "ss",
+          "udp": true
+        }
+      ]
+    },
+    "ss/21": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "ss/22": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "ss/23": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "ss/24": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "ss/25": {
+      "proxies": [
+        {
+          "cipher": "aes-128-gcm",
+          "name": "",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "type": "ss",
+          "udp": true,
+          "udp-over-tcp": true
+        }
+      ]
+    },
+    "ss/26": {
+      "proxies": [
+        {
+          "cipher": "aes-128-gcm",
+          "name": "",
+          "password": "pw",
+          "port": "443",
+          "server": "2001:db8::1",
+          "type": "ss",
+          "udp": true
+        }
+      ]
+    },
+    "ss/27": {
+      "proxies": [
+        {
+          "cipher": "",
+          "name": "",
+          "password": "",
+          "port": "443",
+          "server": "server.example",
+          "type": "ss",
+          "udp": true
+        }
+      ]
+    },
+    "ss/28": {
+      "proxies": [
+        {
+          "cipher": "",
+          "name": "",
+          "password": "",
+          "port": "443",
+          "server": "server.example",
+          "type": "ss",
+          "udp": true
+        }
+      ]
+    },
+    "ss/29": {
+      "proxies": [
+        {
+          "cipher": "",
+          "name": "",
+          "password": "",
+          "port": "443",
+          "server": "server.example",
+          "type": "ss",
+          "udp": true
+        }
+      ]
+    },
+    "ss/30": {
+      "proxies": [
+        {
+          "cipher": "a",
+          "name": "",
+          "password": "",
+          "port": "443",
+          "server": "server.example",
+          "type": "ss",
+          "udp": true
+        }
+      ]
+    },
+    "ss/31": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "ss/32": {
+      "proxies": [
+        {
+          "cipher": "2022-blake3-aes-128-gcm",
+          "name": "",
+          "password": "AAA",
+          "port": "443",
+          "server": "server.example",
+          "type": "ss",
+          "udp": true
+        }
+      ]
+    },
+    "ss/33": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "ss/34": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "ss/35": {
+      "proxies": [
+        {
+          "cipher": "aes",
+          "name": "",
+          "password": "",
+          "port": "443",
+          "server": "server.example",
+          "type": "ss",
+          "udp": true
+        }
+      ]
+    },
+    "ss/36": {
+      "proxies": [
+        {
+          "cipher": "aes",
+          "name": "",
+          "password": "x",
+          "port": "443",
+          "server": "server.example",
+          "type": "ss",
+          "udp": true
+        }
+      ]
+    },
+    "ss/37": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "ssr/all": {
+      "proxies": [
+        {
+          "cipher": "aes-128-cfb",
+          "name": "ÿÿ name",
+          "obfs": "plain",
+          "obfs-param": "o.example",
+          "password": "pw",
+          "port": "443",
+          "protocol": "origin",
+          "protocol-param": "1:x",
+          "server": "server.example",
+          "type": "ssr",
+          "udp": true
+        }
+      ]
+    },
+    "ssr/bad-query": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "ssr/bad-remarks": {
+      "proxies": [
+        {
+          "cipher": "aes-128-cfb",
+          "name": "",
+          "obfs": "plain",
+          "password": "pw",
+          "port": "443",
+          "protocol": "origin",
+          "server": "server.example",
+          "type": "ssr",
+          "udp": true
+        }
+      ]
+    },
+    "ssr/empty": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "ssr/empty-query": {
+      "proxies": [
+        {
+          "cipher": "aes-128-cfb",
+          "name": "",
+          "obfs": "plain",
+          "password": "pw",
+          "port": "443",
+          "protocol": "origin",
+          "server": "server.example",
+          "type": "ssr",
+          "udp": true
+        }
+      ]
+    },
+    "ssr/five-parts": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "ssr/ipv6": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "ssr/no-base64": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "ssr/no-query": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "ssr/padded-password": {
+      "proxies": [
+        {
+          "cipher": "aes-128-cfb",
+          "name": "",
+          "obfs": "plain",
+          "password": "",
+          "port": "443",
+          "protocol": "origin",
+          "server": "server.example",
+          "type": "ssr",
+          "udp": true
+        }
+      ]
+    },
+    "ssr/plain": {
+      "proxies": [
+        {
+          "cipher": "aes-128-cfb",
+          "name": "name",
+          "obfs": "plain",
+          "password": "pw",
+          "port": "443",
+          "protocol": "origin",
+          "server": "server.example",
+          "type": "ssr",
+          "udp": true
+        }
+      ]
+    },
+    "ssr/raw": {
+      "proxies": [
+        {
+          "cipher": "aes-128-cfb",
+          "name": "name",
+          "obfs": "plain",
+          "password": "pw",
+          "port": "443",
+          "protocol": "origin",
+          "server": "server.example",
+          "type": "ssr",
+          "udp": true
+        }
+      ]
+    },
+    "ssr/semicolon": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "ssr/six-parts": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "ssr/std": {
+      "proxies": [
+        {
+          "cipher": "aes-128-cfb",
+          "name": "nam",
+          "obfs": "plain",
+          "password": "pw",
+          "port": "443",
+          "protocol": "origin",
+          "server": "server.example",
+          "type": "ssr",
+          "udp": true
+        }
+      ]
+    },
+    "ssr/std-password": {
+      "proxies": [
+        {
+          "cipher": "c",
+          "name": "ÿÿþ",
+          "obfs": "p",
+          "password": "ÿÿþ",
+          "port": "1",
+          "protocol": "o",
+          "server": "s",
+          "type": "ssr",
+          "udp": true
+        }
+      ]
+    },
+    "ssr/std-raw": {
+      "proxies": [
+        {
+          "cipher": "aes-128-cfb",
+          "name": "na",
+          "obfs": "plain",
+          "password": "pw",
+          "port": "443",
+          "protocol": "origin",
+          "server": "server.example",
+          "type": "ssr",
+          "udp": true
+        }
+      ]
+    },
+    "ssr/two-ends": {
+      "proxies": [
+        {
+          "cipher": "aes-128-cfb",
+          "name": "",
+          "obfs": "plain",
+          "password": "pw",
+          "port": "443",
+          "protocol": "origin",
+          "server": "server.example",
+          "type": "ssr",
+          "udp": true
+        }
+      ]
+    },
+    "trojan/00": {
+      "proxies": [
+        {
+          "client-fingerprint": "chrome",
+          "name": "",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        }
+      ]
+    },
+    "trojan/01": {
+      "proxies": [
+        {
+          "client-fingerprint": "chrome",
+          "name": "name",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        }
+      ]
+    },
+    "trojan/02": {
+      "proxies": [
+        {
+          "client-fingerprint": "chrome",
+          "name": "name",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        }
+      ]
+    },
+    "trojan/03": {
+      "proxies": [
+        {
+          "client-fingerprint": "chrome",
+          "name": "name",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        }
+      ]
+    },
+    "trojan/04": {
+      "proxies": [
+        {
+          "client-fingerprint": "chrome",
+          "name": "a b",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        }
+      ]
+    },
+    "trojan/05": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "trojan/06": {
+      "proxies": [
+        {
+          "client-fingerprint": "chrome",
+          "name": "a+b",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        }
+      ]
+    },
+    "trojan/07": {
+      "proxies": [
+        {
+          "alpn": [
+            "h2",
+            "h3"
+          ],
+          "client-fingerprint": "chrome",
+          "name": "x",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "sni": "a.example",
+          "type": "trojan",
+          "udp": true
+        }
+      ]
+    },
+    "trojan/08": {
+      "proxies": [
+        {
+          "alpn": [
+            "h2",
+            "http/1.1"
+          ],
+          "client-fingerprint": "firefox",
+          "fingerprint": "abc",
+          "name": "",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": true,
+          "sni": "s",
+          "type": "trojan",
+          "udp": true
+        }
+      ]
+    },
+    "trojan/09": {
+      "proxies": [
+        {
+          "client-fingerprint": "chrome",
+          "name": "",
+          "network": "ws",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true,
+          "ws-opts": {
+            "headers": {
+              "Host": "h.example",
+              "User-Agent": "a browser"
+            },
+            "path": "/ws"
+          }
+        }
+      ]
+    },
+    "trojan/10": {
+      "proxies": [
+        {
+          "client-fingerprint": "chrome",
+          "name": "",
+          "network": "ws",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true,
+          "ws-opts": {
+            "headers": {
+              "User-Agent": "a browser"
+            },
+            "path": "/ws?ed=5"
+          }
+        }
+      ]
+    },
+    "trojan/11": {
+      "proxies": [
+        {
+          "client-fingerprint": "chrome",
+          "name": "",
+          "network": "ws",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true,
+          "ws-opts": {
+            "headers": {
+              "User-Agent": "a browser"
+            },
+            "path": ""
+          }
+        }
+      ]
+    },
+    "trojan/12": {
+      "proxies": [
+        {
+          "client-fingerprint": "chrome",
+          "name": "",
+          "network": "ws",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true,
+          "ws-opts": {
+            "headers": {
+              "Host": "h",
+              "User-Agent": "a browser"
+            },
+            "path": "/u",
+            "v2ray-http-upgrade": true
+          }
+        }
+      ]
+    },
+    "trojan/13": {
+      "proxies": [
+        {
+          "client-fingerprint": "chrome",
+          "grpc-opts": {
+            "grpc-service-name": "s"
+          },
+          "name": "",
+          "network": "grpc",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        }
+      ]
+    },
+    "trojan/14": {
+      "proxies": [
+        {
+          "client-fingerprint": "chrome",
+          "grpc-opts": {
+            "grpc-service-name": ""
+          },
+          "name": "",
+          "network": "grpc",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        }
+      ]
+    },
+    "trojan/15": {
+      "proxies": [
+        {
+          "client-fingerprint": "chrome",
+          "name": "",
+          "network": "tcp",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        }
+      ]
+    },
+    "trojan/16": {
+      "proxies": [
+        {
+          "client-fingerprint": "chrome",
+          "name": "",
+          "network": "h2",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        }
+      ]
+    },
+    "trojan/17": {
+      "proxies": [
+        {
+          "client-fingerprint": "chrome",
+          "name": "",
+          "password": "me",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        }
+      ]
+    },
+    "trojan/18": {
+      "proxies": [
+        {
+          "client-fingerprint": "chrome",
+          "name": "",
+          "password": "",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        }
+      ]
+    },
+    "trojan/19": {
+      "proxies": [
+        {
+          "client-fingerprint": "chrome",
+          "name": "",
+          "password": "p w",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        }
+      ]
+    },
+    "tuic/00": {
+      "proxies": [
+        {
+          "name": "",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "type": "tuic",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001"
+        }
+      ]
+    },
+    "tuic/01": {
+      "proxies": [
+        {
+          "name": "name",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "type": "tuic",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001"
+        }
+      ]
+    },
+    "tuic/02": {
+      "proxies": [
+        {
+          "name": "name",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "type": "tuic",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001"
+        }
+      ]
+    },
+    "tuic/03": {
+      "proxies": [
+        {
+          "name": "name",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "type": "tuic",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001"
+        }
+      ]
+    },
+    "tuic/04": {
+      "proxies": [
+        {
+          "name": "a b",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "type": "tuic",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001"
+        }
+      ]
+    },
+    "tuic/05": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "tuic/06": {
+      "proxies": [
+        {
+          "name": "a+b",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "type": "tuic",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001"
+        }
+      ]
+    },
+    "tuic/07": {
+      "proxies": [
+        {
+          "alpn": [
+            "h2",
+            "h3"
+          ],
+          "name": "x",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "sni": "a.example",
+          "type": "tuic",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001"
+        }
+      ]
+    },
+    "tuic/08": {
+      "proxies": [
+        {
+          "name": "",
+          "port": "443",
+          "server": "server.example",
+          "token": "token",
+          "type": "tuic",
+          "udp": true
+        }
+      ]
+    },
+    "tuic/09": {
+      "proxies": [
+        {
+          "alpn": [
+            "h3",
+            "h2"
+          ],
+          "congestion-controller": "bbr",
+          "disable-sni": true,
+          "name": "",
+          "port": "443",
+          "server": "server.example",
+          "sni": "s",
+          "token": "token",
+          "type": "tuic",
+          "udp": true,
+          "udp-relay-mode": "quic"
+        }
+      ]
+    },
+    "tuic/10": {
+      "proxies": [
+        {
+          "name": "",
+          "password": "",
+          "port": "443",
+          "server": "server.example",
+          "type": "tuic",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001"
+        }
+      ]
+    },
+    "tuic/11": {
+      "proxies": [
+        {
+          "name": "",
+          "password": "p:w@",
+          "port": "443",
+          "server": "server.example",
+          "type": "tuic",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001"
+        }
+      ]
+    },
+    "tuic/12": {
+      "proxies": [
+        {
+          "name": "",
+          "port": "443",
+          "server": "server.example",
+          "token": "",
+          "type": "tuic",
+          "udp": true
+        }
+      ]
+    },
+    "tuic/13": {
+      "proxies": [
+        {
+          "name": "",
+          "port": "443",
+          "server": "server.example",
+          "token": "",
+          "type": "tuic",
+          "udp": true
+        }
+      ]
+    },
+    "tuic/14": {
+      "proxies": [
+        {
+          "name": "",
+          "password": "b:c",
+          "port": "443",
+          "server": "server.example",
+          "type": "tuic",
+          "udp": true,
+          "uuid": "a"
+        }
+      ]
+    },
+    "tuic/15": {
+      "proxies": [
+        {
+          "name": "",
+          "password": "pw",
+          "port": "",
+          "server": "server.example",
+          "type": "tuic",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001"
+        }
+      ]
+    },
+    "vless/00": {
+      "proxies": [
+        {
+          "name": "",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vless/01": {
+      "proxies": [
+        {
+          "name": "name",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vless/02": {
+      "proxies": [
+        {
+          "name": "name",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vless/03": {
+      "proxies": [
+        {
+          "name": "name",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vless/04": {
+      "proxies": [
+        {
+          "name": "a b",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vless/05": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "vless/06": {
+      "proxies": [
+        {
+          "name": "a+b",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vless/07": {
+      "proxies": [
+        {
+          "name": "x",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "servername": "a.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vless/08": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "vless/09": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "vless/10": {
+      "proxies": [
+        {
+          "name": "",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "",
+          "xudp": true
+        }
+      ]
+    },
+    "vless/11": {
+      "proxies": [
+        {
+          "name": "",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vless/12": {
+      "proxies": [
+        {
+          "alpn": [
+            "h2",
+            "h3"
+          ],
+          "client-fingerprint": "chrome",
+          "encryption": "none",
+          "fingerprint": "p",
+          "flow": "xtls-rprx-vision",
+          "name": "",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "servername": "s",
+          "tls": true,
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vless/13": {
+      "proxies": [
+        {
+          "client-fingerprint": "chrome",
+          "name": "",
+          "network": "tcp",
+          "port": "443",
+          "reality-opts": {
+            "public-key": "k",
+            "short-id": "1",
+            "support-x25519mlkem768": true
+          },
+          "server": "server.example",
+          "tls": true,
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vless/14": {
+      "proxies": [
+        {
+          "client-fingerprint": "chrome",
+          "name": "",
+          "network": "tcp",
+          "port": "443",
+          "reality-opts": {
+            "public-key": "k",
+            "short-id": "",
+            "support-x25519mlkem768": false
+          },
+          "server": "server.example",
+          "tls": true,
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vless/15": {
+      "proxies": [
+        {
+          "name": "",
+          "network": "tcp",
+          "port": "443",
+          "reality-opts": {
+            "public-key": "k",
+            "short-id": ""
+          },
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vless/16": {
+      "proxies": [
+        {
+          "client-fingerprint": "chrome",
+          "name": "",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "tls": true,
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vless/17": {
+      "proxies": [
+        {
+          "client-fingerprint": "chrome",
+          "name": "",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "tls": true,
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vless/18": {
+      "proxies": [
+        {
+          "client-fingerprint": "chrome",
+          "name": "",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "tls": true,
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vless/19": {
+      "proxies": [
+        {
+          "name": "",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001"
+        }
+      ]
+    },
+    "vless/20": {
+      "proxies": [
+        {
+          "name": "",
+          "network": "tcp",
+          "packet-addr": true,
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001"
+        }
+      ]
+    },
+    "vless/21": {
+      "proxies": [
+        {
+          "name": "",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vless/22": {
+      "proxies": [
+        {
+          "http-opts": {
+            "headers": {},
+            "path": [
+              "/"
+            ]
+          },
+          "name": "",
+          "network": "http",
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vless/23": {
+      "proxies": [
+        {
+          "http-opts": {
+            "headers": {
+              "Host": [
+                "h"
+              ]
+            },
+            "method": "GET",
+            "path": [
+              "/p"
+            ]
+          },
+          "name": "",
+          "network": "http",
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vless/24": {
+      "proxies": [
+        {
+          "h2-opts": {
+            "path": "/"
+          },
+          "name": "",
+          "network": "h2",
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vless/25": {
+      "proxies": [
+        {
+          "h2-opts": {
+            "host": [
+              "h"
+            ],
+            "path": "/p"
+          },
+          "name": "",
+          "network": "h2",
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vless/26": {
+      "proxies": [
+        {
+          "name": "",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "headers": {
+              "Host": "",
+              "User-Agent": "a browser"
+            },
+            "path": ""
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vless/27": {
+      "proxies": [
+        {
+          "name": "",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "early-data-header-name": "X",
+            "headers": {
+              "Host": "h",
+              "User-Agent": "a browser"
+            },
+            "max-early-data": 2048,
+            "path": "/p"
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vless/28": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "vless/29": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "vless/30": {
+      "proxies": [
+        {
+          "name": "",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "early-data-header-name": "X",
+            "headers": {
+              "Host": "",
+              "User-Agent": "a browser"
+            },
+            "path": ""
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vless/31": {
+      "proxies": [
+        {
+          "name": "",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "headers": {
+              "Host": "h",
+              "User-Agent": "a browser"
+            },
+            "path": "/p",
+            "v2ray-http-upgrade": true,
+            "v2ray-http-upgrade-fast-open": true
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vless/32": {
+      "proxies": [
+        {
+          "grpc-opts": {
+            "grpc-service-name": "s"
+          },
+          "name": "",
+          "network": "grpc",
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vless/33": {
+      "proxies": [
+        {
+          "grpc-opts": {
+            "grpc-service-name": ""
+          },
+          "name": "",
+          "network": "grpc",
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vless/34": {
+      "proxies": [
+        {
+          "name": "",
+          "network": "kcp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vless/35": {
+      "proxies": [
+        {
+          "name": "",
+          "network": "xhttp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xhttp-opts": {},
+          "xudp": true
+        }
+      ]
+    },
+    "vless/36": {
+      "proxies": [
+        {
+          "name": "",
+          "network": "xhttp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xhttp-opts": {
+            "host": "h",
+            "mode": "auto",
+            "path": "/p"
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vless/37": {
+      "proxies": [
+        {
+          "name": "",
+          "network": "xhttp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xhttp-opts": {},
+          "xudp": true
+        }
+      ]
+    },
+    "vless/38": {
+      "proxies": [
+        {
+          "name": "",
+          "network": "xhttp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xhttp-opts": {},
+          "xudp": true
+        }
+      ]
+    },
+    "vless/39": {
+      "proxies": [
+        {
+          "name": "",
+          "network": "xhttp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xhttp-opts": {},
+          "xudp": true
+        }
+      ]
+    },
+    "vless/40": {
+      "proxies": [
+        {
+          "name": "",
+          "network": "xhttp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xhttp-opts": {},
+          "xudp": true
+        }
+      ]
+    },
+    "vless/41": {
+      "proxies": [
+        {
+          "name": "",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "",
+          "xudp": true
+        }
+      ]
+    },
+    "vless/42": {
+      "proxies": [
+        {
+          "name": "",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "",
+          "ws-opts": {
+            "headers": {
+              "Host": "",
+              "User-Agent": "a browser"
+            },
+            "path": ""
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vless/43": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "vless/44": {
+      "proxies": [
+        {
+          "name": "",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vless/45": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "vless/46": {
+      "proxies": [
+        {
+          "name": "",
+          "network": "tcp",
+          "port": "443",
+          "server": "abcd",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vless/47": {
+      "proxies": [
+        {
+          "name": "",
+          "network": "xhttp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xhttp-opts": {
+            "headers": {
+              "A": "b",
+              "C": 5
+            },
+            "no-grpc-header": true,
+            "sc-max-each-post-bytes": 100,
+            "sc-min-posts-interval-ms": 30,
+            "seq-key": "q",
+            "seq-placement": "s",
+            "session-key": "c",
+            "session-length": "5-6",
+            "session-placement": "a",
+            "session-table": "t",
+            "uplink-chunk-size": 5,
+            "uplink-data-key": "v",
+            "uplink-data-placement": "u",
+            "uplink-http-method": "PUT",
+            "x-padding-bytes": "1-2",
+            "x-padding-header": "h",
+            "x-padding-key": "k",
+            "x-padding-method": "m",
+            "x-padding-obfs-mode": false,
+            "x-padding-placement": "p"
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vless/48": {
+      "proxies": [
+        {
+          "name": "",
+          "network": "xhttp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xhttp-opts": {
+            "session-key": "d",
+            "session-length": "7",
+            "session-placement": "b",
+            "x-padding-obfs-mode": true
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vless/49": {
+      "proxies": [
+        {
+          "name": "",
+          "network": "xhttp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xhttp-opts": {
+            "session-key": "z",
+            "session-placement": "b"
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vless/50": {
+      "proxies": [
+        {
+          "name": "",
+          "network": "xhttp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xhttp-opts": {},
+          "xudp": true
+        }
+      ]
+    },
+    "vless/51": {
+      "proxies": [
+        {
+          "name": "",
+          "network": "xhttp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xhttp-opts": {
+            "reuse-settings": {
+              "h-keep-alive-period": 30,
+              "h-max-request-times": "-1",
+              "max-concurrency": "1-2",
+              "max-connections": "5"
+            }
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vless/52": {
+      "proxies": [
+        {
+          "name": "",
+          "network": "xhttp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xhttp-opts": {},
+          "xudp": true
+        }
+      ]
+    },
+    "vless/53": {
+      "proxies": [
+        {
+          "name": "",
+          "network": "xhttp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xhttp-opts": {},
+          "xudp": true
+        }
+      ]
+    },
+    "vless/54": {
+      "proxies": [
+        {
+          "name": "",
+          "network": "xhttp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xhttp-opts": {},
+          "xudp": true
+        }
+      ]
+    },
+    "vless/55": {
+      "proxies": [
+        {
+          "name": "",
+          "network": "xhttp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xhttp-opts": {
+            "download-settings": {
+              "alpn": [
+                "h2",
+                "h3"
+              ],
+              "client-fingerprint": "chrome",
+              "headers": {
+                "A": "b"
+              },
+              "host": "h",
+              "path": "/d",
+              "port": 443,
+              "reuse-settings": {
+                "max-connections": "1"
+              },
+              "server": "d.example",
+              "servername": "s",
+              "skip-cert-verify": true,
+              "tls": true
+            }
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vless/56": {
+      "proxies": [
+        {
+          "name": "",
+          "network": "xhttp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xhttp-opts": {
+            "download-settings": {
+              "reality-opts": {
+                "public-key": "k",
+                "short-id": "1"
+              },
+              "tls": true
+            }
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vless/57": {
+      "proxies": [
+        {
+          "name": "",
+          "network": "xhttp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xhttp-opts": {
+            "download-settings": {
+              "tls": true
+            }
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vless/58": {
+      "proxies": [
+        {
+          "name": "",
+          "network": "xhttp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xhttp-opts": {},
+          "xudp": true
+        }
+      ]
+    },
+    "vless/59": {
+      "proxies": [
+        {
+          "name": "",
+          "network": "xhttp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vless",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xhttp-opts": {
+            "download-settings": {
+              "tls": true
+            }
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/bad-letters": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "vmess-json/behind": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "vmess-json/broken": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "vmess-json/control": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "vmess-json/deep": {
+      "proxies": [
+        {
+          "alterId": 0,
+          "cipher": "auto",
+          "name": "a",
+          "port": null,
+          "server": [
+            {
+              "b": [
+                1,
+                null,
+                true
+              ]
+            }
+          ],
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": null,
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/empty": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "vmess-json/escaped": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "🇭🇰 HK",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/float": {
+      "proxies": [
+        {
+          "alterId": 1.5,
+          "cipher": "auto",
+          "name": "name",
+          "network": "tcp",
+          "port": 443.5,
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/grpc": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "grpc-opts": {
+            "grpc-service-name": "s"
+          },
+          "name": "name",
+          "network": "grpc",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/grpc-none": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "grpc-opts": {
+            "grpc-service-name": null
+          },
+          "name": "name",
+          "network": "grpc",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/grpc-number": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "grpc-opts": {
+            "grpc-service-name": 5
+          },
+          "name": "name",
+          "network": "grpc",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/h2": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "h2-opts": {
+            "host": [
+              "h"
+            ],
+            "path": "/p"
+          },
+          "name": "name",
+          "network": "h2",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/h2-empty": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "h2-opts": {
+            "path": "/"
+          },
+          "name": "name",
+          "network": "h2",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/half-pair": {
+      "proxies": [
+        {
+          "alterId": 0,
+          "cipher": "auto",
+          "name": "a�",
+          "port": null,
+          "server": "x",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": null,
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/halves": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "vmess-json/halves-2": {
+      "proxies": [
+        {
+          "alterId": 0,
+          "cipher": "auto",
+          "name": "\\ud83c �🇭 �\\A",
+          "port": null,
+          "server": "��",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": null,
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/http": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "http-opts": {
+            "headers": {},
+            "path": [
+              "/"
+            ]
+          },
+          "name": "name",
+          "network": "http",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/http-all": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "http-opts": {
+            "headers": {
+              "Host": [
+                "h"
+              ]
+            },
+            "path": [
+              "/p"
+            ]
+          },
+          "name": "name",
+          "network": "http",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/large": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "vmess-json/large-number": {
+      "proxies": [
+        {
+          "alterId": -1.5,
+          "cipher": "auto",
+          "name": "a",
+          "port": 12345678901234567000,
+          "server": null,
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": null,
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/list": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "vmess-json/net-http": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "h2-opts": {
+            "path": "/"
+          },
+          "name": "name",
+          "network": "h2",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/net-none": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/no-add": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "tcp",
+          "port": "443",
+          "server": null,
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/no-aid": {
+      "proxies": [
+        {
+          "alterId": 0,
+          "cipher": "auto",
+          "name": "name",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/no-json": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "vmess-json/no-port": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "tcp",
+          "port": null,
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/no-ps": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "vmess-json/not-escaped": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "🇭🇰 HK",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/null": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "vmess-json/null-aid": {
+      "proxies": [
+        {
+          "alterId": null,
+          "cipher": "auto",
+          "name": "name",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/numbers": {
+      "proxies": [
+        {
+          "alterId": 0,
+          "cipher": "auto",
+          "name": "name",
+          "network": "tcp",
+          "port": 443,
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/path-00": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "early-data-header-name": "Sec-WebSocket-Protocol",
+            "headers": {},
+            "max-early-data": 2048,
+            "path": "/ws"
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/path-01": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "early-data-header-name": "Sec-WebSocket-Protocol",
+            "headers": {},
+            "max-early-data": 2048,
+            "path": "/ws?x=1"
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/path-02": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "early-data-header-name": "Sec-WebSocket-Protocol",
+            "headers": {},
+            "max-early-data": 5,
+            "path": "/ws?a=b+c&x=1"
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/path-03": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "headers": {},
+            "path": "/ws?ed=x"
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/path-04": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "headers": {},
+            "path": "/ws?ed="
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/path-05": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "early-data-header-name": "X",
+            "headers": {},
+            "path": "/ws?eh=X"
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/path-06": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "early-data-header-name": "X",
+            "headers": {},
+            "max-early-data": 5,
+            "path": "/ws?eh=X"
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/path-07": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "early-data-header-name": "Sec-WebSocket-Protocol",
+            "headers": {},
+            "max-early-data": 5,
+            "path": "/w%2Fs"
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/path-08": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "early-data-header-name": "Sec-WebSocket-Protocol",
+            "headers": {},
+            "max-early-data": 5,
+            "path": "/w%20s"
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/path-09": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "early-data-header-name": "Sec-WebSocket-Protocol",
+            "headers": {},
+            "max-early-data": 5,
+            "path": "ws"
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/path-10": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "early-data-header-name": "Sec-WebSocket-Protocol",
+            "headers": {},
+            "max-early-data": 5,
+            "path": "/ws#f"
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/path-11": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "early-data-header-name": "Sec-WebSocket-Protocol",
+            "headers": {},
+            "max-early-data": 5,
+            "path": "/ws#f%20g"
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/path-12": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "early-data-header-name": "Sec-WebSocket-Protocol",
+            "headers": {},
+            "max-early-data": 5,
+            "path": "https://a.example/p"
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/path-13": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "early-data-header-name": "Sec-WebSocket-Protocol",
+            "headers": {},
+            "max-early-data": 5,
+            "path": "a:b"
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/path-14": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "early-data-header-name": "Sec-WebSocket-Protocol",
+            "headers": {},
+            "max-early-data": 5,
+            "path": "//h/p"
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/path-15": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "headers": {},
+            "path": "/%zz?ed=5"
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/path-16": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "early-data-header-name": "Sec-WebSocket-Protocol",
+            "headers": {},
+            "max-early-data": 5,
+            "path": ""
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/path-17": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "early-data-header-name": "Sec-WebSocket-Protocol",
+            "headers": {},
+            "max-early-data": 5,
+            "path": "/ws"
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/path-18": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "early-data-header-name": "Sec-WebSocket-Protocol",
+            "headers": {},
+            "max-early-data": 5,
+            "path": "/a(b)"
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/path-19": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "early-data-header-name": "Sec-WebSocket-Protocol",
+            "headers": {},
+            "max-early-data": 5,
+            "path": "/%C3%A9"
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/path-20": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "early-data-header-name": "Sec-WebSocket-Protocol",
+            "headers": {},
+            "max-early-data": 5,
+            "path": "/ws"
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/path-21": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "early-data-header-name": "Sec-WebSocket-Protocol",
+            "headers": {},
+            "max-early-data": 5,
+            "path": "/ws"
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/path-22": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "early-data-header-name": "Sec-WebSocket-Protocol",
+            "headers": {},
+            "max-early-data": 5,
+            "path": "/ws?y=2&z=1&z=0"
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/path-23": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "early-data-header-name": "Sec-WebSocket-Protocol",
+            "headers": {},
+            "max-early-data": 5,
+            "path": "a/b:c"
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/path-24": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "headers": {},
+            "path": "/ws#?ed=5"
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/path-25": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "early-data-header-name": "Sec-WebSocket-Protocol",
+            "headers": {},
+            "max-early-data": 5,
+            "path": "/%2F/x"
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/path-26": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "early-data-header-name": "Sec-WebSocket-Protocol",
+            "headers": {},
+            "max-early-data": 5,
+            "path": "///x"
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/path-27": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "headers": {},
+            "path": "/ws?ed=99999999999999999999"
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/path-28": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "early-data-header-name": "Sec-WebSocket-Protocol",
+            "headers": {},
+            "max-early-data": 1,
+            "path": "/ws?a=%2B+%26"
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/path-29": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "early-data-header-name": "Sec-WebSocket-Protocol",
+            "headers": {},
+            "max-early-data": 5,
+            "path": "https:/x"
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/path-30": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "early-data-header-name": "Sec-WebSocket-Protocol",
+            "headers": {},
+            "max-early-data": 1,
+            "path": "/a[b]"
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/path-31": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "early-data-header-name": "Sec-WebSocket-Protocol",
+            "headers": {},
+            "max-early-data": 1,
+            "path": "/a%20b(c"
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/path-32": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "early-data-header-name": "Sec-WebSocket-Protocol",
+            "headers": {},
+            "max-early-data": 1,
+            "path": "*"
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/path-33": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "early-data-header-name": "Sec-WebSocket-Protocol",
+            "headers": {},
+            "max-early-data": 1,
+            "path": "/x"
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/path-34": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "early-data-header-name": "Sec-WebSocket-Protocol",
+            "headers": {},
+            "max-early-data": 5,
+            "path": "/ws#f(g)"
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/path-35": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "early-data-header-name": "Sec-WebSocket-Protocol",
+            "headers": {},
+            "max-early-data": 5,
+            "path": "/ws#f[g]"
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/plain": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/ps-number": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "vmess-json/raw": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/scy": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "none",
+          "name": "name",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/scy-empty": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/scy-number": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/slash": {
+      "proxies": [
+        {
+          "alterId": 0,
+          "cipher": "auto",
+          "name": "a/b",
+          "network": "ws",
+          "port": null,
+          "server": null,
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": null,
+          "ws-opts": {
+            "headers": {},
+            "path": "/x"
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/sni": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "servername": "s",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/spaces": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/tls": {
+      "proxies": [
+        {
+          "alpn": [
+            "h2",
+            "h3"
+          ],
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": true,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/tls-none": {
+      "proxies": [
+        {
+          "alpn": [
+            "h2"
+          ],
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/tls-number": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/tls-upper": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": true,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/tls-xtls": {
+      "proxies": [
+        {
+          "alpn": [
+            ""
+          ],
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": true,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/trailing": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/twice": {
+      "proxies": [
+        {
+          "alterId": 0,
+          "cipher": "auto",
+          "name": "b",
+          "port": null,
+          "server": "x",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": null,
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/two": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/upgrade": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "headers": {
+              "Host": "h"
+            },
+            "path": "/p",
+            "v2ray-http-upgrade": true,
+            "v2ray-http-upgrade-fast-open": true
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/upgrade-path-00": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "headers": {},
+            "path": "/ws",
+            "v2ray-http-upgrade": true,
+            "v2ray-http-upgrade-fast-open": true
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/upgrade-path-01": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "headers": {},
+            "path": "/ws?x=1",
+            "v2ray-http-upgrade": true,
+            "v2ray-http-upgrade-fast-open": true
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/upgrade-path-02": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "headers": {},
+            "path": "/ws?a=b+c&x=1",
+            "v2ray-http-upgrade": true,
+            "v2ray-http-upgrade-fast-open": true
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/upgrade-path-03": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "headers": {},
+            "path": "/ws?ed=x",
+            "v2ray-http-upgrade": true
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/upgrade-path-04": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "headers": {},
+            "path": "/ws?ed=",
+            "v2ray-http-upgrade": true
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/upgrade-path-05": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "early-data-header-name": "X",
+            "headers": {},
+            "path": "/ws?eh=X",
+            "v2ray-http-upgrade": true
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/upgrade-path-06": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "early-data-header-name": "X",
+            "headers": {},
+            "path": "/ws?eh=X",
+            "v2ray-http-upgrade": true,
+            "v2ray-http-upgrade-fast-open": true
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/url-letters": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "vmess-json/ws": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "headers": {
+              "Host": "h"
+            },
+            "path": "/p"
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess-json/ws-empty": {
+      "proxies": [
+        {
+          "alterId": "0",
+          "cipher": "auto",
+          "name": "name",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "tls": false,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "headers": {},
+            "path": "/"
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess/00": {
+      "proxies": [
+        {
+          "alterId": 0,
+          "cipher": "auto",
+          "name": "",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess/01": {
+      "proxies": [
+        {
+          "alterId": 0,
+          "cipher": "auto",
+          "name": "name",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess/02": {
+      "proxies": [
+        {
+          "alterId": 0,
+          "cipher": "auto",
+          "name": "name",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess/03": {
+      "proxies": [
+        {
+          "alterId": 0,
+          "cipher": "auto",
+          "name": "name",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess/04": {
+      "proxies": [
+        {
+          "alterId": 0,
+          "cipher": "auto",
+          "name": "a b",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess/05": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "vmess/06": {
+      "proxies": [
+        {
+          "alterId": 0,
+          "cipher": "auto",
+          "name": "a+b",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess/07": {
+      "proxies": [
+        {
+          "alterId": 0,
+          "cipher": "auto",
+          "name": "x",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "servername": "a.example",
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess/08": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "vmess/09": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "vmess/10": {
+      "proxies": [
+        {
+          "alterId": 0,
+          "cipher": "auto",
+          "name": "",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vmess",
+          "udp": true,
+          "uuid": "",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess/11": {
+      "proxies": [
+        {
+          "alterId": 0,
+          "cipher": "auto",
+          "name": "",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess/12": {
+      "proxies": [
+        {
+          "alpn": [
+            "h2",
+            "h3"
+          ],
+          "alterId": 0,
+          "cipher": "none",
+          "client-fingerprint": "chrome",
+          "fingerprint": "p",
+          "name": "",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "servername": "s",
+          "tls": true,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess/13": {
+      "proxies": [
+        {
+          "alterId": 0,
+          "cipher": "auto",
+          "client-fingerprint": "chrome",
+          "name": "",
+          "network": "tcp",
+          "port": "443",
+          "reality-opts": {
+            "public-key": "k",
+            "short-id": "1",
+            "support-x25519mlkem768": true
+          },
+          "server": "server.example",
+          "tls": true,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess/14": {
+      "proxies": [
+        {
+          "alterId": 0,
+          "cipher": "auto",
+          "client-fingerprint": "chrome",
+          "name": "",
+          "network": "tcp",
+          "port": "443",
+          "reality-opts": {
+            "public-key": "k",
+            "short-id": "",
+            "support-x25519mlkem768": false
+          },
+          "server": "server.example",
+          "tls": true,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess/15": {
+      "proxies": [
+        {
+          "alterId": 0,
+          "cipher": "auto",
+          "name": "",
+          "network": "tcp",
+          "port": "443",
+          "reality-opts": {
+            "public-key": "k",
+            "short-id": ""
+          },
+          "server": "server.example",
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess/16": {
+      "proxies": [
+        {
+          "alterId": 0,
+          "cipher": "auto",
+          "client-fingerprint": "chrome",
+          "name": "",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "tls": true,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess/17": {
+      "proxies": [
+        {
+          "alterId": 0,
+          "cipher": "auto",
+          "client-fingerprint": "chrome",
+          "name": "",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "tls": true,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess/18": {
+      "proxies": [
+        {
+          "alterId": 0,
+          "cipher": "auto",
+          "client-fingerprint": "chrome",
+          "name": "",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "tls": true,
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess/19": {
+      "proxies": [
+        {
+          "alterId": 0,
+          "cipher": "auto",
+          "name": "",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001"
+        }
+      ]
+    },
+    "vmess/20": {
+      "proxies": [
+        {
+          "alterId": 0,
+          "cipher": "auto",
+          "name": "",
+          "network": "tcp",
+          "packet-addr": true,
+          "port": "443",
+          "server": "server.example",
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001"
+        }
+      ]
+    },
+    "vmess/21": {
+      "proxies": [
+        {
+          "alterId": 0,
+          "cipher": "auto",
+          "name": "",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess/22": {
+      "proxies": [
+        {
+          "alterId": 0,
+          "cipher": "auto",
+          "http-opts": {
+            "headers": {},
+            "path": [
+              "/"
+            ]
+          },
+          "name": "",
+          "network": "http",
+          "port": "443",
+          "server": "server.example",
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess/23": {
+      "proxies": [
+        {
+          "alterId": 0,
+          "cipher": "auto",
+          "http-opts": {
+            "headers": {
+              "Host": [
+                "h"
+              ]
+            },
+            "method": "GET",
+            "path": [
+              "/p"
+            ]
+          },
+          "name": "",
+          "network": "http",
+          "port": "443",
+          "server": "server.example",
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess/24": {
+      "proxies": [
+        {
+          "alterId": 0,
+          "cipher": "auto",
+          "h2-opts": {
+            "path": "/"
+          },
+          "name": "",
+          "network": "h2",
+          "port": "443",
+          "server": "server.example",
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess/25": {
+      "proxies": [
+        {
+          "alterId": 0,
+          "cipher": "auto",
+          "h2-opts": {
+            "host": [
+              "h"
+            ],
+            "path": "/p"
+          },
+          "name": "",
+          "network": "h2",
+          "port": "443",
+          "server": "server.example",
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess/26": {
+      "proxies": [
+        {
+          "alterId": 0,
+          "cipher": "auto",
+          "name": "",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "headers": {
+              "Host": "",
+              "User-Agent": "a browser"
+            },
+            "path": ""
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess/27": {
+      "proxies": [
+        {
+          "alterId": 0,
+          "cipher": "auto",
+          "name": "",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "early-data-header-name": "X",
+            "headers": {
+              "Host": "h",
+              "User-Agent": "a browser"
+            },
+            "max-early-data": 2048,
+            "path": "/p"
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess/28": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "vmess/29": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "vmess/30": {
+      "proxies": [
+        {
+          "alterId": 0,
+          "cipher": "auto",
+          "name": "",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "early-data-header-name": "X",
+            "headers": {
+              "Host": "",
+              "User-Agent": "a browser"
+            },
+            "path": ""
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess/31": {
+      "proxies": [
+        {
+          "alterId": 0,
+          "cipher": "auto",
+          "name": "",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "headers": {
+              "Host": "h",
+              "User-Agent": "a browser"
+            },
+            "path": "/p",
+            "v2ray-http-upgrade": true,
+            "v2ray-http-upgrade-fast-open": true
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess/32": {
+      "proxies": [
+        {
+          "alterId": 0,
+          "cipher": "auto",
+          "grpc-opts": {
+            "grpc-service-name": "s"
+          },
+          "name": "",
+          "network": "grpc",
+          "port": "443",
+          "server": "server.example",
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess/33": {
+      "proxies": [
+        {
+          "alterId": 0,
+          "cipher": "auto",
+          "grpc-opts": {
+            "grpc-service-name": ""
+          },
+          "name": "",
+          "network": "grpc",
+          "port": "443",
+          "server": "server.example",
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess/34": {
+      "proxies": [
+        {
+          "alterId": 0,
+          "cipher": "auto",
+          "name": "",
+          "network": "kcp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess/35": {
+      "proxies": [
+        {
+          "alterId": 0,
+          "cipher": "auto",
+          "name": "",
+          "network": "xhttp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xhttp-opts": {},
+          "xudp": true
+        }
+      ]
+    },
+    "vmess/36": {
+      "proxies": [
+        {
+          "alterId": 0,
+          "cipher": "auto",
+          "name": "",
+          "network": "xhttp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xhttp-opts": {
+            "host": "h",
+            "mode": "auto",
+            "path": "/p"
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "vmess/37": {
+      "proxies": [
+        {
+          "alterId": 0,
+          "cipher": "auto",
+          "name": "",
+          "network": "xhttp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xhttp-opts": {},
+          "xudp": true
+        }
+      ]
+    },
+    "vmess/38": {
+      "proxies": [
+        {
+          "alterId": 0,
+          "cipher": "auto",
+          "name": "",
+          "network": "xhttp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xhttp-opts": {},
+          "xudp": true
+        }
+      ]
+    },
+    "vmess/39": {
+      "proxies": [
+        {
+          "alterId": 0,
+          "cipher": "auto",
+          "name": "",
+          "network": "xhttp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xhttp-opts": {},
+          "xudp": true
+        }
+      ]
+    },
+    "vmess/40": {
+      "proxies": [
+        {
+          "alterId": 0,
+          "cipher": "aes-128-gcm",
+          "name": "",
+          "network": "tcp",
+          "port": "443",
+          "server": "server.example",
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "xudp": true
+        }
+      ]
+    },
+    "vmess/41": {
+      "proxies": [
+        {
+          "alterId": 0,
+          "cipher": "auto",
+          "name": "",
+          "network": "ws",
+          "port": "443",
+          "server": "server.example",
+          "type": "vmess",
+          "udp": true,
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "ws-opts": {
+            "headers": {
+              "Host": "",
+              "User-Agent": "a browser"
+            },
+            "path": ""
+          },
+          "xudp": true
+        }
+      ]
+    },
+    "whole/base64": {
+      "proxies": [
+        {
+          "client-fingerprint": "chrome",
+          "name": "a",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "cipher": "aes-128-gcm",
+          "name": "b",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "type": "ss",
+          "udp": true
+        }
+      ]
+    },
+    "whole/blank-lines": {
+      "proxies": [
+        {
+          "client-fingerprint": "chrome",
+          "name": "a",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-01",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        }
+      ]
+    },
+    "whole/empty": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "whole/lost-names": {
+      "proxies": [
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-01",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-03",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        }
+      ]
+    },
+    "whole/many-names": {
+      "proxies": [
+        {
+          "client-fingerprint": "chrome",
+          "name": "a",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-01",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-02",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-03",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-04",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-05",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-06",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-07",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-08",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-09",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-10",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-11",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-12",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-13",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-14",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-15",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-16",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-17",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-18",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-19",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-20",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-21",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-22",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-23",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-24",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-25",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-26",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-27",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-28",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-29",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-30",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-31",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-32",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-33",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-34",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-35",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-36",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-37",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-38",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-39",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-40",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-41",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-42",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-43",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-44",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-45",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-46",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-47",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-48",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-49",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-50",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-51",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-52",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-53",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-54",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-55",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-56",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-57",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-58",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-59",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-60",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-61",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-62",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-63",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-64",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-65",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-66",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-67",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-68",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-69",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-70",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-71",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-72",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-73",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-74",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-75",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-76",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-77",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-78",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-79",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-80",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-81",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-82",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-83",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-84",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-85",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-86",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-87",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-88",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-89",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-90",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-91",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-92",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-93",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-94",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-95",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-96",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-97",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-98",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-99",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-100",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-101",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        }
+      ]
+    },
+    "whole/names": {
+      "proxies": [
+        {
+          "client-fingerprint": "chrome",
+          "name": "a",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-01",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-01",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "a-02",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "client-fingerprint": "chrome",
+          "name": "-01",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        }
+      ]
+    },
+    "whole/none": {
+      "error": "convert v2ray subscribe error: format invalid"
+    },
+    "whole/others": {
+      "proxies": [
+        {
+          "client-fingerprint": "chrome",
+          "name": "a",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        }
+      ]
+    },
+    "whole/raw": {
+      "proxies": [
+        {
+          "client-fingerprint": "chrome",
+          "name": "a",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "cipher": "aes-128-gcm",
+          "name": "b",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "type": "ss",
+          "udp": true
+        }
+      ]
+    },
+    "whole/three-parts": {
+      "proxies": [
+        {
+          "client-fingerprint": "chrome",
+          "name": "a://b",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        }
+      ]
+    },
+    "whole/two": {
+      "proxies": [
+        {
+          "client-fingerprint": "chrome",
+          "name": "a",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "skip-cert-verify": false,
+          "type": "trojan",
+          "udp": true
+        },
+        {
+          "cipher": "aes-128-gcm",
+          "name": "b",
+          "password": "pw",
+          "port": "443",
+          "server": "server.example",
+          "type": "ss",
+          "udp": true
+        }
+      ]
+    },
+    "whole/unknown": {
+      "error": "convert v2ray subscribe error: format invalid"
+    }
+  }
+}
