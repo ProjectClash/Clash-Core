@@ -114,6 +114,7 @@ impl Proxy {
             return error(format!("unsupport proxy type: {kind}"));
         };
         let options = ProxyOptions::read(kind, fields).map_err(Error)?;
+        crate::proxies::check(&options)?;
         let name = options.common().map(|(name, _)| name.to_owned());
         let mut smux = None;
         if let Some(Value::Map(fields)) = fields.get("smux") {

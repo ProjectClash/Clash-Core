@@ -3,10 +3,10 @@
 use std::collections::BTreeSet;
 
 use crate::config::{Config, NameServer, Outbound, Transport};
-use crate::outbound;
 use crate::process;
 use crate::rules::{RuleList, RuleType};
 use crate::tunnel::Hub;
+use crate::{outbound, proxies};
 
 /// The parts of a profile that have no effect yet.
 fn parts(config: &Config) -> Vec<String> {
@@ -42,7 +42,9 @@ fn parts(config: &Config) -> Vec<String> {
     let proxies: BTreeSet<_> = (config.outbounds.by_name.values())
         .filter_map(|outbound| match &**outbound {
             Outbound::Proxy(proxy)
-                if outbound::is_way(proxy.kind) && !outbound::is_direct(proxy.kind) =>
+                if outbound::is_way(proxy.kind)
+                    && !outbound::is_direct(proxy.kind)
+                    && !proxies::is_spoken(&proxy.options) =>
             {
                 Some(format!("proxies of type {}", proxy.kind.name()))
             }
