@@ -77,7 +77,8 @@ mod linux {
         }
         // The other end, the state, the queues, the timer and the repeats are between.
         let uid = words.nth(5)?.parse().ok()?;
-        let socket = words.nth(1)?.parse().ok()?;
+        // A connection that is over is on the list for a while, and nobody has it. Another may have its port by then.
+        let socket = words.nth(1)?.parse().ok().filter(|socket| *socket != 0)?;
         Some((uid, socket))
     }
 
@@ -114,7 +115,21 @@ mod linux {
     mod tests {
         use std::net::{TcpListener, TcpStream, UdpSocket};
 
-        use super::{Network, find};
+        use super::{Network, find, owner_of};
+
+        #[test]
+        fn a_connection_that_is_over_is_nobodys() {
+            let line = |state: &str, uid: u32, socket: u64| {
+                let ip = u32::from_ne_bytes([127, 0, 0, 1]);
+                format!(
+                    " 0: {ip:08X}:1F90 {ip:08X}:0050 {state} 00000000:00000000 00:00000000 00000000 {uid} 0 {socket} 1"
+                )
+            };
+            let from = ([127, 0, 0, 1], 8080).into();
+            let owner = |line: &str| owner_of(line, from, Network::Tcp);
+            assert_eq!(owner(&line("06", 0, 0)), None);
+            assert_eq!(owner(&line("01", 7, 9)), Some((7, 9)));
+        }
 
         #[test]
         fn our_own_connection_is_ours() {
