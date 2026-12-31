@@ -6,14 +6,14 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 use std::{env, fs, io};
 
 use clash_core::age::Keys;
 use clash_core::config::raw::{LogLevel, Profile};
 use clash_core::config::{Config, Surroundings};
 use clash_core::geo::Geo;
-use clash_core::{Core, DirectWeb, Error, log};
+use clash_core::{Core, DirectWeb, Error, Profiles, log};
 
 use flags::{Flags, Stop};
 
@@ -65,7 +65,13 @@ fn run(flags: &Flags) -> Result<(), (LogLevel, String)> {
         "" => Keys::default(),
         keys => Keys::read(keys).map_err(|why| fatal("Parse age-secret-key error")(&why))?,
     };
-    let mut place = None;
+    let mut files = Files {
+        home: home.clone(),
+        keys,
+        place: None,
+        external: ["ext-ui", "ext-ctl", "ext-ctl-tls", "ext-ctl-unix", "secret"]
+            .map(|name| flags.value(name).to_owned()),
+    };
     let (text, shown) = match (flags.value("config"), flags.value("f")) {
         ("", "-") => {
             let mut text = Vec::new();
@@ -81,7 +87,7 @@ fn run(flags: &Flags) -> Result<(), (LogLevel, String)> {
             first_start(&home, &file)
                 .map_err(|why| fatal("Initial configuration directory error")(&why))?;
             let text = fs::read(&file).map_err(|why| fatal("Parse config error")(&why))?;
-            place = Some(file.clone());
+            files.place = Some(file.clone());
             (text, file)
         }
         (text, _) => {
@@ -90,11 +96,7 @@ fn run(flags: &Flags) -> Result<(), (LogLevel, String)> {
             (text, home.join("config.yaml"))
         }
     };
-    let read_again = |file: &Path| {
-        let text = fs::read(file).map_err(|why| why.to_string())?;
-        read(&text, home.clone(), keys.clone()).map_err(|why| why.to_string())
-    };
-    let config = read(&text, home.clone(), keys.clone());
+    let config = files.read(&text);
     if flags.has("t") {
         let shown = shown.display();
         return match config {
@@ -114,18 +116,54 @@ fn run(flags: &Flags) -> Result<(), (LogLevel, String)> {
         .enable_all()
         .build()
         .map_err(|why| fatal("Start error")(&why))?;
-    runtime.block_on(serve(config, || place.as_deref().map(read_again)))
+    let end = runtime.block_on(serve(config, Arc::new(files)))?;
+    // What still waits for the network has nothing more to do.
+    runtime.shutdown_timeout(Duration::from_secs(1));
+    match end {
+        End::Stopped => Ok(()),
+        End::ToStartAnew => Err(fatal("restarting")(&start_anew())),
+    }
 }
 
-/// Runs a core until the system asks it to stop. `again` reads the profile once more, if it is in a file.
-async fn serve(
-    config: Config,
-    again: impl Fn() -> Option<Result<Config, String>>,
-) -> Result<(), (LogLevel, String)> {
+/// Puts a new process in the place of this one. Comes back only if that fails.
+#[cfg(unix)]
+fn start_anew() -> io::Error {
+    use std::os::unix::process::CommandExt;
+    match env::current_exe() {
+        Ok(program) => std::process::Command::new(program)
+            .args(env::args_os().skip(1))
+            .exec(),
+        Err(why) => why,
+    }
+}
+
+/// Starts a new process and ends this one. Comes back only if that fails.
+#[cfg(not(unix))]
+fn start_anew() -> io::Error {
+    let started = env::current_exe().and_then(|program| {
+        std::process::Command::new(program)
+            .args(env::args_os().skip(1))
+            .spawn()
+    });
+    match started {
+        Ok(_) => std::process::exit(0),
+        Err(why) => why,
+    }
+}
+
+/// Why a core ended.
+enum End {
+    Stopped,
+    ToStartAnew,
+}
+
+/// Runs a core until someone asks it to stop.
+async fn serve(config: Config, files: Arc<Files>) -> Result<End, (LogLevel, String)> {
     for why in &config.warnings {
         say(LogLevel::Warning, why);
     }
-    let core = Core::new(config).map_err(|why| (LogLevel::Error, why.to_string()))?;
+    let core = Core::with_profiles(config, Arc::clone(&files) as _)
+        .map_err(|why| (LogLevel::Error, why.to_string()))?;
     let tunnel = core.hub.now();
     let mut lines = tunnel.log.listen();
     let writer = tokio::spawn(async move {
@@ -143,21 +181,35 @@ async fn serve(
     });
     let mut signals = Signals::new();
     core.open().await;
-    while signals.next().await == Asked::ToReadAgain {
+    let end = loop {
+        let asked = tokio::select! {
+            asked = signals.next() => asked,
+            () = core.asked_to_restart() => {
+                say(LogLevel::Info, "The API asked for a new start");
+                // Whoever asked gets an answer first.
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                break End::ToStartAnew;
+            }
+        };
+        if asked == Asked::ToStop {
+            break End::Stopped;
+        }
+        if files.place.is_none() {
+            continue;
+        }
         // It may have to fetch a file, for which this thread cannot wait.
-        let changed = match tokio::task::block_in_place(&again) {
-            None => continue,
-            Some(Ok(config)) => core.change(config).await.map_err(|why| why.to_string()),
-            Some(Err(why)) => Err(why),
+        let changed = match tokio::task::block_in_place(|| files.in_file(None)) {
+            Ok(config) => core.change(config).await,
+            Err(why) => Err(why),
         };
         match changed {
             Ok(()) => say(LogLevel::Info, "The profile was read again"),
             Err(why) => say(LogLevel::Error, &format!("Parse config error: {why}")),
         }
-    }
+    };
     core.close().await;
     writer.abort();
-    Ok(())
+    Ok(end)
 }
 
 /// What the system asks for.
@@ -216,25 +268,75 @@ impl Signals {
     }
 }
 
-fn read(text: &[u8], home: PathBuf, keys: Keys) -> Result<Config, Error> {
-    let profile = Profile::read_encrypted(text, &keys)?;
-    let mut safe_paths: Vec<_> = env::var_os("SAFE_PATHS")
-        .map(|all| env::split_paths(&all).collect())
-        .unwrap_or_default();
-    safe_paths.retain(|path: &PathBuf| !path.as_os_str().is_empty());
-    if env::var("SKIP_SAFE_PATH_CHECK").is_ok_and(|value| value == "1" || value == "true") {
-        safe_paths.push(PathBuf::from("/"));
+/// Where profiles come from: the folder of the core, and what the program was told.
+#[derive(Debug)]
+struct Files {
+    home: PathBuf,
+    keys: Keys,
+    /// The file of the usual profile, if it is in one.
+    place: Option<PathBuf>,
+    /// What goes before the profile: where its web page is, the three doors of its API, and the secret.
+    external: [String; 5],
+}
+
+impl Files {
+    fn surroundings(&self) -> Surroundings {
+        let mut safe_paths: Vec<_> = env::var_os("SAFE_PATHS")
+            .map(|all| env::split_paths(&all).collect())
+            .unwrap_or_default();
+        safe_paths.retain(|path: &PathBuf| !path.as_os_str().is_empty());
+        if env::var("SKIP_SAFE_PATH_CHECK").is_ok_and(|value| value == "1" || value == "true") {
+            safe_paths.push(PathBuf::from("/"));
+        }
+        let home = self.home.clone();
+        Surroundings {
+            geo: Geo::in_folder(home.clone(), Arc::new(DirectWeb)),
+            home,
+            safe_paths,
+            keys: self.keys.clone(),
+            addresses: if_addrs::get_if_addrs()
+                .ok()
+                .map(|all| all.iter().map(if_addrs::Interface::ip).collect()),
+        }
     }
-    let surroundings = Surroundings {
-        geo: Geo::in_folder(home.clone(), Arc::new(DirectWeb)),
-        home,
-        safe_paths,
-        keys,
-        addresses: if_addrs::get_if_addrs()
-            .ok()
-            .map(|all| all.iter().map(if_addrs::Interface::ip).collect()),
-    };
-    Config::new(profile, &surroundings)
+
+    fn read(&self, text: &[u8]) -> Result<Config, Error> {
+        let mut profile = Profile::read_encrypted(text, &self.keys)?;
+        let fields = [
+            &mut profile.external_ui,
+            &mut profile.external_controller,
+            &mut profile.external_controller_tls,
+            &mut profile.external_controller_unix,
+            &mut profile.secret,
+        ];
+        for (field, own) in fields.into_iter().zip(&self.external) {
+            if !own.is_empty() {
+                field.clone_from(own);
+            }
+        }
+        self.again(profile)
+    }
+}
+
+impl Profiles for Files {
+    fn in_file(&self, path: Option<&Path>) -> Result<Config, Error> {
+        let path = match path {
+            Some(path) => self.surroundings().path(&path.to_string_lossy())?,
+            None => match &self.place {
+                Some(place) => place.clone(),
+                None => self.home.join("config.yaml"),
+            },
+        };
+        self.read(&fs::read(path).map_err(Error::from)?)
+    }
+
+    fn in_text(&self, text: &[u8]) -> Result<Config, Error> {
+        self.read(text)
+    }
+
+    fn again(&self, profile: Profile) -> Result<Config, Error> {
+        Config::new(profile, &self.surroundings())
+    }
 }
 
 /// Where the core keeps its files if nobody says otherwise.

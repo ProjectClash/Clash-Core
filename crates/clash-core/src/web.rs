@@ -1,6 +1,7 @@
 //! Asks web servers, over HTTP/1.1 and HTTP/2.
 
 use std::io::{self, Write};
+use std::pin::Pin;
 use std::time::Duration;
 
 use bytes::Bytes;
@@ -10,6 +11,7 @@ use tokio::net::TcpStream;
 use tokio::time::timeout;
 
 use crate::geo::{self, FetchError, Host};
+use crate::gzip;
 use crate::http1::{Head, Limited, read_body};
 use crate::stream::{BoxStream, Peekable};
 use crate::tls::{Client, Trust};
@@ -32,6 +34,15 @@ pub struct Answer {
 }
 
 impl Answer {
+    /// The status with its usual words.
+    pub fn shown_status(&self) -> String {
+        let known = http::StatusCode::from_u16(self.status).ok();
+        let words = known
+            .and_then(|status| status.canonical_reason())
+            .unwrap_or("");
+        format!("{} {words}", self.status).trim_end().to_owned()
+    }
+
     /// The first value of a field, or nothing.
     pub fn get(&self, name: &str) -> &str {
         (self.fields.iter())
@@ -162,6 +173,27 @@ const HOPS: usize = 10;
 /// How long a file may be.
 const LARGEST: usize = 1 << 30;
 
+/// A connection that is on its way.
+pub type Opening<'a> = Pin<Box<dyn Future<Output = io::Result<BoxStream>> + Send + 'a>>;
+
+/// Makes connections to web servers.
+pub trait Way: Send + Sync {
+    /// Makes one.
+    fn open<'a>(&'a self, host: &'a str, port: u16) -> Opening<'a>;
+}
+
+/// Goes out by itself, and lets the system find names.
+struct BySystem;
+
+impl Way for BySystem {
+    fn open<'a>(&'a self, host: &'a str, port: u16) -> Opening<'a> {
+        Box::pin(async move {
+            let stream: BoxStream = Box::new(TcpStream::connect((host, port)).await?);
+            Ok(stream)
+        })
+    }
+}
+
 /// Gets files from the web by itself, for as long as no core runs that could. Names are looked up by the system.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct DirectWeb;
@@ -189,29 +221,57 @@ impl Host for DirectWeb {
 }
 
 async fn fetch(request: &geo::Request) -> io::Result<Vec<u8>> {
-    let mut url = Url::parse(&request.url).map_err(io::Error::other)?;
     let mut fields = Vec::new();
     if !request.user_agent.is_empty() {
-        fields.push((
-            "User-Agent".to_owned(),
-            request.user_agent.clone().into_bytes(),
-        ));
+        let name = request.user_agent.clone().into_bytes();
+        fields.push(("User-Agent".to_owned(), name));
     }
-    if let Some((name, password)) = &request.login {
-        let login = crate::base64::encode(format!("{name}:{password}").as_bytes());
-        fields.push((
-            "Authorization".to_owned(),
-            format!("Basic {login}").into_bytes(),
-        ));
+    fields.extend(
+        request
+            .login
+            .as_ref()
+            .map(|(name, password)| login(name, password)),
+    );
+    Ok(get(&BySystem, &request.url, fields, LARGEST).await?.body)
+}
+
+/// The field that says who asks.
+pub fn login(name: &str, password: &str) -> (String, Vec<u8>) {
+    let login = crate::base64::encode(format!("{name}:{password}").as_bytes());
+    (
+        "Authorization".to_owned(),
+        format!("Basic {login}").into_bytes(),
+    )
+}
+
+/// Asks for a page over connections that go one way, and follows where servers point.
+pub async fn get(
+    way: &impl Way,
+    url: &str,
+    mut fields: Vec<(String, Vec<u8>)>,
+    room: usize,
+) -> io::Result<Answer> {
+    let mut url = Url::parse(url).map_err(io::Error::other)?;
+    if !fields
+        .iter()
+        .any(|(name, _)| name.eq_ignore_ascii_case("Accept-Encoding"))
+    {
+        fields.push(("Accept-Encoding".to_owned(), b"gzip".to_vec()));
     }
     for _ in 0..=HOPS {
         let is_plain = url.scheme == "http";
+        if !is_plain && url.scheme != "https" {
+            let scheme = &url.scheme;
+            return Err(io::Error::other(format!(
+                "unsupported protocol scheme \"{scheme}\""
+            )));
+        }
         let port = match url.port() {
             "" if is_plain => 80,
             "" => 443,
             port => port.parse().map_err(io::Error::other)?,
         };
-        let stream: BoxStream = Box::new(TcpStream::connect((url.name(), port)).await?);
+        let stream = way.open(url.name(), port).await?;
         let mut link = if is_plain {
             Link::new(stream, false).await?
         } else {
@@ -226,15 +286,19 @@ async fn fetch(request: &geo::Request) -> io::Result<Vec<u8>> {
             url: &url,
             fields: fields.clone(),
         };
-        let (answer, _) = link.ask(&asked, LARGEST).await?;
+        let (mut answer, _) = link.ask(&asked, room).await?;
+        if answer.get("Content-Encoding").eq_ignore_ascii_case("gzip") && !answer.body.is_empty() {
+            let body = gzip::read(&answer.body, room);
+            answer.body = body.ok_or_else(|| io::Error::other("gzip: invalid header"))?;
+        }
         let place = answer.get("Location");
         if !matches!(answer.status, 301 | 302 | 303 | 307 | 308) || place.is_empty() {
-            return Ok(answer.body);
+            return Ok(answer);
         }
         let next = url.join(place).map_err(io::Error::other)?;
         if next.name() != url.name() {
             // The login is for the first one alone.
-            fields.retain(|(name, _)| name != "Authorization");
+            fields.retain(|(name, _)| !name.eq_ignore_ascii_case("Authorization"));
         }
         url = next;
     }
@@ -284,7 +348,8 @@ mod tests {
         assert_eq!(out, b"hello");
         let asked = server.join().unwrap();
         let fields = format!(
-            "Host: 127.0.0.1:{port}\r\nUser-Agent: test\r\nAuthorization: Basic bWU6cHc=\r\n\r\n"
+            "Host: 127.0.0.1:{port}\r\nUser-Agent: test\r\nAuthorization: Basic bWU6cHc=\r\n\
+             Accept-Encoding: gzip\r\n\r\n"
         );
         assert_eq!(asked[0], format!("GET /x/a HTTP/1.1\r\n{fields}"));
         assert_eq!(asked[1], format!("GET /b?c=d HTTP/1.1\r\n{fields}"));

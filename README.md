@@ -16,12 +16,15 @@ The table below says which parts already work.
 | --- | --- |
 | Rules, `sub-rules` | Read and matched as in mihomo v1.19.36 |
 | Rule sets: domain, ipcidr and classical, in YAML, text and MRS | Same |
-| GEOSITE, GEOIP, IP-ASN | Same. What is missing is fetched, for now by the app that holds the core |
+| GEOSITE, GEOIP, IP-ASN | Same. What is missing is fetched, and with `geo-auto-update` newer files are, too |
 | Profiles | Fields, defaults and errors as in mihomo v1.19.36, for all types of proxies and listeners too. Groups, providers, rules, `hosts`, `dns` and `sniffer` are made ready to use. Profiles and the files of providers may be encrypted with age |
 | Ways in: HTTP, SOCKS4, SOCKS4a, SOCKS5 with UDP, all of them on one port, with logins and `lan-allowed-ips` | What clients and servers read and write is as with mihomo v1.19.36. A plain request for an `https:` address is refused. Packets need no login, but `lan-allowed-ips` counts for them too, which is stricter |
 | DNS: over UDP, TCP, TLS and HTTPS, with `fallback`, policies, `hosts`, `fake-ip` and a port of its own | Questions and answers are as with mihomo v1.19.36. HTTP/3, QUIC, DHCP, Tailscale and EasyTier are refused |
-| Ways out: `DIRECT`, `REJECT`, `REJECT-DROP` | As in mihomo v1.19.36. A group is its first member |
-| Proxy protocols, switching groups, providers, API, `listeners`, sniffing, TUN | Not yet. The log says so if a profile asks for them |
+| Ways out: `DIRECT`, `REJECT`, `REJECT-DROP` | As in mihomo v1.19.36 |
+| Groups: `select`, `url-test`, `fallback`, `load-balance` | Which member is used, tests of delays, and what is remembered with `store-selected` and `store-fake-ip` are as in mihomo v1.19.36 |
+| Providers of proxies and of rules | Fetched, kept and renewed as in mihomo v1.19.36, with their health checks |
+| API: over TCP, TLS and a Unix socket, with `secret`, CORS and `external-ui` | Answers are as with mihomo v1.19.36. `/upgrade`, `/debug` and named pipes are left out |
+| Proxy protocols, `listeners`, sniffing, TUN | Not yet. The log says so if a profile asks for them |
 | `PROCESS-NAME`, `PROCESS-PATH`, `UID` | On Linux. Not yet elsewhere |
 
 ## Compatibility

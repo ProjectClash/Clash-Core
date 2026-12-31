@@ -199,7 +199,7 @@ pub async fn serve_packets(hub: Arc<Hub>, socket: UdpSocket) {
             continue;
         };
         // Nobody logs in to send packets. So the address is all there is to go by.
-        if !is_welcome(&tunnel.config().profile, from.ip()) {
+        if !is_welcome(&tunnel.settings(), from.ip()) {
             continue;
         }
         let Some((target, payload)) = split_packet(&buffer[..count]) else {

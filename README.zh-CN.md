@@ -14,12 +14,15 @@ Clash Core 是为 Clash 打造的代理内核：独立研发，用 Rust 从零�
 | --- | --- |
 | 规则、`sub-rules` | 读取和匹配结果与 mihomo v1.19.36 一致 |
 | 规则集：domain、ipcidr、classical，YAML、文本和 MRS 格式 | 同上 |
-| GEOSITE、GEOIP、IP-ASN | 同上。缺少的数据文件会下载，目前由使用内核的 App 负责联网 |
+| GEOSITE、GEOIP、IP-ASN | 同上。缺少的数据文件会下载，开启 `geo-auto-update` 后会定期更新 |
 | 配置 | 字段、默认值和报错与 mihomo v1.19.36 一致，包括所有类型的代理和监听器。策略组、代理集合、规则、`hosts`、`dns` 和 `sniffer` 已解析成可用的内容。配置和订阅文件可用 age 加密 |
 | 入站：HTTP、SOCKS4、SOCKS4a、SOCKS5（含 UDP），可共用一个端口，支持登录和 `lan-allowed-ips` | 客户端和服务器收发的内容与 mihomo v1.19.36 一致。以普通请求访问 `https:` 地址会被拒绝。UDP 不需要登录，但同样受 `lan-allowed-ips` 限制，这一点比 mihomo 严格 |
 | DNS：UDP、TCP、TLS、HTTPS，支持 `fallback`、分流策略、`hosts`、`fake-ip` 和独立端口 | 查询和应答与 mihomo v1.19.36 一致。HTTP/3、QUIC、DHCP、Tailscale、EasyTier 会被拒绝 |
-| 出站：`DIRECT`、`REJECT`、`REJECT-DROP` | 与 mihomo v1.19.36 一致；策略组固定用第一个成员 |
-| 代理协议、切换策略组、代理集合更新、API、`listeners`、域名嗅探、TUN | 尚未支持。配置里用到时，日志会提示 |
+| 出站：`DIRECT`、`REJECT`、`REJECT-DROP` | 与 mihomo v1.19.36 一致 |
+| 策略组：`select`、`url-test`、`fallback`、`load-balance` | 选哪个成员、怎样测延迟，以及 `store-selected`、`store-fake-ip` 记住的内容，与 mihomo v1.19.36 一致 |
+| 代理集合和规则集合 | 下载、保存、更新和健康检查与 mihomo v1.19.36 一致 |
+| API：TCP、TLS、Unix 套接字，支持 `secret`、跨域设置和 `external-ui` | 返回内容与 mihomo v1.19.36 一致。没有 `/upgrade`、`/debug` 和命名管道 |
+| 代理协议、`listeners`、域名嗅探、TUN | 尚未支持。配置里用到时，日志会提示 |
 | `PROCESS-NAME`、`PROCESS-PATH`、`UID` | 支持 Linux，其他系统尚未支持 |
 
 ## 兼容性

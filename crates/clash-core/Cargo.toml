@@ -16,14 +16,18 @@ chacha20poly1305 = { version = "0.11.0", default-features = false, features = ["
 fancy-regex = { version = "0.22", default-features = false, features = ["std", "unicode", "variable-lookbehinds"] }
 hkdf = { version = "0.13.0", default-features = false }
 hmac = { version = "0.13.0", default-features = false }
+md-5 = { version = "0.11", default-features = false }
+memory-stats = "1.2"
+miniz_oxide = { version = "0.9", default-features = false, features = ["with-alloc"] }
 ml-kem = { version = "0.3.8", default-features = false }
 regex-automata = { version = "0.4", default-features = false, features = ["std", "syntax", "meta", "perf", "unicode", "nfa-backtrack", "dfa-onepass"] }
 ruzstd = { version = "0.9", default-features = false, features = ["std"] }
 serde_json = { version = "1.0.158", default-features = false, features = ["std"] }
+sha1 = { version = "0.11", default-features = false }
 sha2 = { version = "0.11.3", default-features = false }
 sha3 = { version = "0.12.0", default-features = false }
 shake = { version = "0.1.0", default-features = false }
-tokio = { version = "1.55.1", default-features = false, features = ["net", "rt", "time", "io-util", "sync", "macros"] }
+tokio = { version = "1.55.1", default-features = false, features = ["fs", "net", "rt", "time", "io-util", "sync", "macros"] }
 h2 = "0.4.21"
 http = "1.6.0"
 bytes = "1.12.2"

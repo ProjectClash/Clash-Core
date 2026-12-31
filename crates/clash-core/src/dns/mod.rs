@@ -4,7 +4,7 @@ mod ask;
 mod fake;
 pub mod message;
 pub mod serve;
-mod shown;
+pub mod shown;
 mod system;
 
 use std::collections::HashMap;
@@ -47,6 +47,7 @@ fn is_final(why: &str) -> Failure {
     Failure {
         why: why.to_owned(),
         is_final: true,
+        is_unsupported: false,
     }
 }
 
@@ -493,6 +494,58 @@ pub struct Names {
     v6: bool,
 }
 
+/// Asks for the records of a name, and shows what comes back as JSON.
+///
+/// # Errors
+/// Returns why nothing came.
+pub async fn look_up(
+    tunnel: &Arc<Tunnel>,
+    name: &str,
+    kind: u16,
+) -> Result<serde_json::Value, String> {
+    use serde_json::json;
+    let question = Message::question(name, kind);
+    let answer = tunnel.names.resolver(Whose::Any).ask(tunnel, &question);
+    let answer = timeout(PATIENCE, answer).await;
+    let answer = answer.unwrap_or_else(|_| Err("context deadline exceeded".to_owned()))?;
+    let asked = answer.questions.iter();
+    let asked: Vec<_> = asked
+        .map(|one| json!({"Name": one.name, "Qtype": one.kind, "Qclass": one.class}))
+        .collect();
+    let mut shown = json!({
+        "Status": answer.code,
+        "Question": asked,
+        "TC": answer.is_cut_short,
+        "RD": answer.recursion_desired,
+        "RA": answer.recursion_available,
+        "AD": answer.is_authentic,
+        "CD": answer.checking_disabled,
+    });
+    let sections = [
+        ("Answer", &answer.answers),
+        ("Authority", &answer.authorities),
+        ("Additional", &answer.extras),
+    ];
+    for (name, records) in sections
+        .into_iter()
+        .filter(|(_, records)| !records.is_empty())
+    {
+        let record = |one: &message::Record| json!({"name": one.name, "type": one.kind, "TTL": one.ttl, "data": shown::text(one)});
+        shown[name] = records.iter().map(record).collect();
+    }
+    Ok(shown)
+}
+
+/// Answers a question in the form that goes over the network.
+///
+/// # Errors
+/// Returns why there is no answer.
+pub async fn relay(tunnel: &Arc<Tunnel>, question: &[u8]) -> Result<Vec<u8>, String> {
+    let question = Message::read(question).map_err(|why| why.0.to_owned())?;
+    let answer = serve::answer(tunnel, &question).await?;
+    answer.write().map_err(|why| why.0.to_owned())
+}
+
 impl Names {
     /// Makes what a profile says.
     ///
@@ -644,7 +697,7 @@ impl Names {
         version: IpVersion,
     ) -> Result<Vec<IpAddr>, Failure> {
         let config = tunnel.config();
-        let has_v6 = config.profile.ipv6;
+        let has_v6 = tunnel.settings().ipv6;
         let only = match version {
             IpVersion::V4Only => Some(A),
             IpVersion::V6Only if !has_v6 => return Err(is_final("ipv6 disabled")),

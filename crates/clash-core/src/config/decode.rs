@@ -686,8 +686,7 @@ macro_rules! settings {
             }
         }
 
-        #[cfg(test)]
-        impl $crate::config::tests::Json for $name {
+        impl $crate::config::json::Json for $name {
             fn json(&self) -> serde_json::Value {
                 let mut fields = serde_json::Map::new();
                 $(fields.insert($key.to_owned(), self.$field.json());)*
@@ -743,8 +742,7 @@ macro_rules! words {
             }
         }
 
-        #[cfg(test)]
-        impl $crate::config::tests::Json for $name {
+        impl $crate::config::json::Json for $name {
             fn json(&self) -> serde_json::Value {
                 Self::name(*self).into()
             }

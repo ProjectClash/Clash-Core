@@ -12,6 +12,7 @@ pub mod expression;
 mod filters;
 mod groups;
 mod hosts;
+pub(crate) mod json;
 pub mod listeners;
 mod outbounds;
 pub mod overrides;
@@ -27,17 +28,19 @@ mod value;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::net::{IpAddr, Ipv4Addr};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 pub use dns::{Dns, FakeIpRange, NameServer, Policy, PolicyNames, RealIp, Transport};
 pub use fields::{Bytes, IpVersion};
 pub use filters::{AddressFilter, NameFilter};
+pub(crate) use groups::Member;
 pub use groups::{Group, GroupKind, Strategy};
 pub use hosts::{HostValue, Hosts};
 pub use listeners::Listener;
 pub use outbounds::{Outbound, Outbounds, Proxy, ProxyKind};
 pub use proxy_options::ProxyOptions;
-pub use proxy_providers::{HealthCheck, ProxyProvider};
+pub use proxy_providers::{GroupTest, HealthCheck, ProxyProvider};
 pub use sniffer::{Protocol, Sniff, Sniffer};
 pub use sources::{RuleProvider, Source, Surroundings};
 pub use value::{Map, Value};
@@ -51,7 +54,7 @@ use crate::rules::{Fields, Lists, Rule, RuleList, RuleType};
 #[derive(Debug)]
 pub struct Config {
     /// The fields as they are written. Whatever has no form of its own below is found here.
-    pub profile: raw::Profile,
+    pub profile: Arc<raw::Profile>,
     /// What a connection can go out through.
     pub outbounds: Outbounds,
     /// The rules, in order.
@@ -74,6 +77,10 @@ pub struct Config {
     pub users: Vec<(String, String)>,
     /// The IPv4 network of the tunnel. It is the start of the made-up addresses.
     pub tun_address: (IpAddr, u8),
+    /// The folder the core keeps its files in.
+    pub home: PathBuf,
+    /// Other folders that it may name files in.
+    safe_paths: Vec<PathBuf>,
     /// What is odd, but no reason to refuse the profile.
     pub warnings: Vec<String>,
 }
@@ -85,6 +92,11 @@ struct Prepared<'a> {
 }
 
 impl Config {
+    /// The path of a file that the profile names.
+    pub(crate) fn safe_path(&self, path: &str) -> Result<PathBuf, Error> {
+        sources::safe_path(&self.home, &self.safe_paths, path)
+    }
+
     /// Makes of a profile what the core works with.
     ///
     /// # Errors
@@ -145,7 +157,7 @@ impl Config {
             .map(|(name, password)| (name.to_owned(), password.to_owned()))
             .collect();
         Ok(Self {
-            profile,
+            profile: Arc::new(profile),
             outbounds,
             rules: RuleList::new(rules),
             listeners,
@@ -160,6 +172,8 @@ impl Config {
             sniffer,
             users,
             tun_address: (tun_address, 30),
+            home: surroundings.home.clone(),
+            safe_paths: surroundings.safe_paths.clone(),
             warnings,
         })
     }

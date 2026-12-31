@@ -86,7 +86,7 @@ fn wanted(profile: &Profile) -> Vec<(Speaks, String)> {
 }
 
 /// Opens an address. A system without IPv6 still has all addresses of IPv4.
-async fn bind<T, F>(address: &str, open: impl Fn(String) -> F) -> io::Result<T>
+pub(crate) async fn bind<T, F>(address: &str, open: impl Fn(String) -> F) -> io::Result<T>
 where
     F: Future<Output = io::Result<T>>,
 {
@@ -106,7 +106,7 @@ impl Hub {
     /// opened is told of and left out, as in mihomo.
     pub(crate) async fn open_ports(self: &Arc<Self>) {
         let tunnel = self.now();
-        let wanted = wanted(&tunnel.config().profile);
+        let wanted = wanted(&tunnel.settings());
         let mut gone = Vec::new();
         {
             let mut ports = self.ports.lock().unwrap_or_else(PoisonError::into_inner);

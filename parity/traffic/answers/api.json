@@ -1,0 +1,667 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "cases": {
+    "cache/flush": {
+      "read": [
+        "204 No Content | vary: Origin | ",
+        "204 No Content | vary: Origin | ",
+        "405 Method Not Allowed | allow: POST | vary: Origin | ",
+        "404 Not Found | content-type: text/plain; charset=utf-8 | vary: Origin | x-content-type-options: nosniff | 404 page not found\n",
+        "404 Not Found | content-type: text/plain; charset=utf-8 | vary: Origin | x-content-type-options: nosniff | 404 page not found\n"
+      ],
+      "web": [
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ]
+    },
+    "configs/much": {
+      "read": [
+        "200 OK | content-type: application/json | vary: Origin | {\"allow-lan\":true,\"authentication\":[\"me\"],\"bind-address\":\"127.0.0.1\",\"disable-keep-alive\":true,\"etag-support\":false,\"find-process-mode\":\"always\",\"geo-auto-update\":true,\"geo-update-interval\":12,\"geodata-loader\":\"standard\",\"geodata-mode\":true,\"geosite-matcher\":\"mph\",\"geox-url\":{\"asn\":\"http://x.example/3\",\"geo-ip\":\"http://x.example/1\",\"geo-site\":\"http://x.example/4\",\"mmdb\":\"http://x.example/2\"},\"global-ua\":\"own\",\"inbound-mptcp\":true,\"inbound-tfo\":true,\"interface-name\":\"\",\"ipv6\":false,\"keep-alive-idle\":7,\"keep-alive-interval\":8,\"lan-allowed-ips\":[\"0.0.0.0/0\"],\"lan-disallowed-ips\":[\"192.0.2.0/24\"],\"log-level\":\"error\",\"mixed-port\":$MIXED,\"mode\":\"global\",\"port\":$HTTP,\"redir-port\":0,\"routing-mark\":0,\"skip-auth-prefixes\":[\"127.0.0.1/8\",\"::1/128\"],\"sniffing\":true,\"socks-port\":$SOCKS,\"ss-config\":\"\",\"tcp-concurrent\":true,\"tproxy-port\":0,\"tuic-server\":{\"certificate\":\"\",\"ech-key\":\"\",\"enable\":false,\"listen\":\"\",\"mux-option\":{\"brutal\":{\"enabled\":false}},\"private-key\":\"\"},\"tun\":{\"auto-detect-interface\":true,\"auto-route\":false,\"device\":\"x\",\"dns-hijack\":[],\"dns-mode\":\"\",\"enable\":false,\"file-descriptor\":0,\"gso\":true,\"include-uid\":[1,2],\"inet4-address\":[\"198.18.0.1/30\"],\"mtu\":9000,\"processors-per-channel\":1,\"recvmsgx\":true,\"route-address\":[\"192.0.2.0/24\"],\"stack\":\"gVisor\",\"strict-route\":true,\"udp-timeout\":3},\"unified-delay\":true,\"vmess-config\":\"\"}"
+      ]
+    },
+    "configs/usual": {
+      "read": [
+        "200 OK | content-type: application/json | vary: Origin | {\"allow-lan\":false,\"authentication\":null,\"bind-address\":\"*\",\"disable-keep-alive\":false,\"etag-support\":true,\"find-process-mode\":\"strict\",\"geo-auto-update\":false,\"geo-update-interval\":24,\"geodata-loader\":\"memconservative\",\"geodata-mode\":false,\"geosite-matcher\":\"succinct\",\"geox-url\":{\"asn\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/GeoLite2-ASN.mmdb\",\"geo-ip\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.dat\",\"geo-site\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat\",\"mmdb\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.metadb\"},\"global-ua\":\"clash.meta/v1.19.36\",\"inbound-mptcp\":false,\"inbound-tfo\":false,\"interface-name\":\"\",\"ipv6\":true,\"keep-alive-idle\":0,\"keep-alive-interval\":0,\"lan-allowed-ips\":[\"0.0.0.0/0\",\"::/0\"],\"lan-disallowed-ips\":null,\"log-level\":\"info\",\"mixed-port\":$MIXED,\"mode\":\"rule\",\"port\":0,\"redir-port\":0,\"routing-mark\":0,\"skip-auth-prefixes\":null,\"sniffing\":false,\"socks-port\":0,\"ss-config\":\"\",\"tcp-concurrent\":false,\"tproxy-port\":0,\"tuic-server\":{\"certificate\":\"\",\"ech-key\":\"\",\"enable\":false,\"listen\":\"\",\"mux-option\":{\"brutal\":{\"enabled\":false}},\"private-key\":\"\"},\"tun\":{\"auto-detect-interface\":true,\"auto-route\":true,\"device\":\"\",\"dns-hijack\":[\"0.0.0.0:53\"],\"dns-mode\":\"\",\"enable\":false,\"file-descriptor\":0,\"inet4-address\":[\"198.18.0.1/30\"],\"processors-per-channel\":1,\"recvmsgx\":true,\"stack\":\"Mips\"},\"unified-delay\":false,\"vmess-config\":\"\"}",
+        "200 OK | content-type: application/json | vary: Origin | {\"allow-lan\":false,\"authentication\":null,\"bind-address\":\"*\",\"disable-keep-alive\":false,\"etag-support\":true,\"find-process-mode\":\"strict\",\"geo-auto-update\":false,\"geo-update-interval\":24,\"geodata-loader\":\"memconservative\",\"geodata-mode\":false,\"geosite-matcher\":\"succinct\",\"geox-url\":{\"asn\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/GeoLite2-ASN.mmdb\",\"geo-ip\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.dat\",\"geo-site\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat\",\"mmdb\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.metadb\"},\"global-ua\":\"clash.meta/v1.19.36\",\"inbound-mptcp\":false,\"inbound-tfo\":false,\"interface-name\":\"\",\"ipv6\":true,\"keep-alive-idle\":0,\"keep-alive-interval\":0,\"lan-allowed-ips\":[\"0.0.0.0/0\",\"::/0\"],\"lan-disallowed-ips\":null,\"log-level\":\"info\",\"mixed-port\":$MIXED,\"mode\":\"rule\",\"port\":0,\"redir-port\":0,\"routing-mark\":0,\"skip-auth-prefixes\":null,\"sniffing\":false,\"socks-port\":0,\"ss-config\":\"\",\"tcp-concurrent\":false,\"tproxy-port\":0,\"tuic-server\":{\"certificate\":\"\",\"ech-key\":\"\",\"enable\":false,\"listen\":\"\",\"mux-option\":{\"brutal\":{\"enabled\":false}},\"private-key\":\"\"},\"tun\":{\"auto-detect-interface\":true,\"auto-route\":true,\"device\":\"\",\"dns-hijack\":[\"0.0.0.0:53\"],\"dns-mode\":\"\",\"enable\":false,\"file-descriptor\":0,\"inet4-address\":[\"198.18.0.1/30\"],\"processors-per-channel\":1,\"recvmsgx\":true,\"stack\":\"Mips\"},\"unified-delay\":false,\"vmess-config\":\"\"}"
+      ]
+    },
+    "connections/close-all": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello",
+        "204 No Content | vary: Origin | ",
+        "<ends>",
+        "200 OK | content-type: application/json | vary: Origin | {\"connections\":null,\"downloadTotal\":5,\"memory\":\"<some>\",\"uploadTotal\":5}",
+        "204 No Content | vary: Origin | ",
+        "204 No Content | vary: Origin | "
+      ],
+      "web": [
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ]
+    },
+    "connections/fake": {
+      "read": [
+        "code 0 qr aa rd ra ? local.example. 1 = local.example. 1 1 1 c6120004",
+        "HTTP/1.1 200 Connection established",
+        "hello",
+        "200 OK | content-type: application/json | vary: Origin | {\"connections\":[{\"chains\":[\"DIRECT\"],\"download\":5,\"id\":\"<id>\",\"metadata\":{\"destinationGeoIP\":null,\"destinationIP\":\"\",\"destinationIPASN\":\"\",\"destinationPort\":\"%echo\",\"dnsMode\":\"fake-ip\",\"dscp\":0,\"host\":\"local.example\",\"inboundIP\":\"127.0.0.1\",\"inboundName\":\"DEFAULT-MIXED\",\"inboundPort\":\"$MIXED\",\"inboundUser\":\"\",\"network\":\"tcp\",\"process\":\"\",\"processPath\":\"\",\"rematchName\":\"\",\"remoteDestination\":\"127.0.0.1\",\"sniffHost\":\"\",\"sourceGeoIP\":null,\"sourceIP\":\"127.0.0.1\",\"sourceIPASN\":\"\",\"sourcePort\":\"<port>\",\"specialProxy\":\"\",\"specialRules\":\"\",\"type\":\"HTTPS\",\"uid\":0},\"providerChains\":[\"\"],\"rule\":\"Match\",\"rulePayload\":\"\",\"start\":\"<time>\",\"upload\":5}],\"downloadTotal\":5,\"memory\":\"<some>\",\"uploadTotal\":5}"
+      ],
+      "web": [
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ],
+      "names": [
+        "names/udp: A local.example.",
+        "names/udp: AAAA local.example."
+      ]
+    },
+    "connections/open": {
+      "read": [
+        "200 OK | content-type: application/json | vary: Origin | {\"connections\":null,\"downloadTotal\":0,\"memory\":\"<some>\",\"uploadTotal\":0}",
+        "HTTP/1.1 200 Connection established",
+        "hello",
+        "200 OK | content-type: application/json | vary: Origin | {\"connections\":[{\"chains\":[\"DIRECT\"],\"download\":5,\"id\":\"<id>\",\"metadata\":{\"destinationGeoIP\":null,\"destinationIP\":\"127.0.0.1\",\"destinationIPASN\":\"\",\"destinationPort\":\"%echo\",\"dnsMode\":\"normal\",\"dscp\":0,\"host\":\"\",\"inboundIP\":\"127.0.0.1\",\"inboundName\":\"DEFAULT-MIXED\",\"inboundPort\":\"$MIXED\",\"inboundUser\":\"\",\"network\":\"tcp\",\"process\":\"\",\"processPath\":\"\",\"rematchName\":\"\",\"remoteDestination\":\"127.0.0.1\",\"sniffHost\":\"\",\"sourceGeoIP\":null,\"sourceIP\":\"127.0.0.1\",\"sourceIPASN\":\"\",\"sourcePort\":\"<port>\",\"specialProxy\":\"\",\"specialRules\":\"\",\"type\":\"HTTPS\",\"uid\":0},\"providerChains\":[\"\"],\"rule\":\"Match\",\"rulePayload\":\"\",\"start\":\"<time>\",\"upload\":5}],\"downloadTotal\":5,\"memory\":\"<some>\",\"uploadTotal\":5}",
+        "HTTP/1.1 200 Connection established",
+        "hello",
+        "200 OK | content-type: application/json | vary: Origin | {\"connections\":[{\"chains\":[\"one\",\"pick\",\"outer\"],\"download\":5,\"id\":\"<id>\",\"metadata\":{\"destinationGeoIP\":null,\"destinationIP\":\"127.0.0.1\",\"destinationIPASN\":\"\",\"destinationPort\":\"%echo\",\"dnsMode\":\"hosts\",\"dscp\":0,\"host\":\"echo.example\",\"inboundIP\":\"127.0.0.1\",\"inboundName\":\"DEFAULT-MIXED\",\"inboundPort\":\"$MIXED\",\"inboundUser\":\"\",\"network\":\"tcp\",\"process\":\"\",\"processPath\":\"\",\"rematchName\":\"\",\"remoteDestination\":\"127.0.0.1\",\"sniffHost\":\"\",\"sourceGeoIP\":null,\"sourceIP\":\"127.0.0.1\",\"sourceIPASN\":\"\",\"sourcePort\":\"<port>\",\"specialProxy\":\"\",\"specialRules\":\"\",\"type\":\"HTTPS\",\"uid\":0},\"providerChains\":[\"\",\"\",\"\"],\"rule\":\"Domain\",\"rulePayload\":\"echo.example\",\"start\":\"<time>\",\"upload\":5}],\"downloadTotal\":10,\"memory\":\"<some>\",\"uploadTotal\":10}"
+      ],
+      "web": [
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ]
+    },
+    "connections/socket": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello",
+        "101 Switching Protocols | connection: Upgrade | sec-websocket-accept: ICX+Yqv66kxgM0FcWaLWlFLwTAI= | upgrade: websocket | {\"connections\":[{\"chains\":[\"DIRECT\"],\"download\":5,\"id\":\"<id>\",\"metadata\":{\"destinationGeoIP\":null,\"destinationIP\":\"127.0.0.1\",\"destinationIPASN\":\"\",\"destinationPort\":\"%echo\",\"dnsMode\":\"normal\",\"dscp\":0,\"host\":\"\",\"inboundIP\":\"127.0.0.1\",\"inboundName\":\"DEFAULT-MIXED\",\"inboundPort\":\"$MIXED\",\"inboundUser\":\"\",\"network\":\"tcp\",\"process\":\"\",\"processPath\":\"\",\"rematchName\":\"\",\"remoteDestination\":\"127.0.0.1\",\"sniffHost\":\"\",\"sourceGeoIP\":null,\"sourceIP\":\"127.0.0.1\",\"sourceIPASN\":\"\",\"sourcePort\":\"<port>\",\"specialProxy\":\"\",\"specialRules\":\"\",\"type\":\"HTTPS\",\"uid\":0},\"providerChains\":[\"\"],\"rule\":\"Match\",\"rulePayload\":\"\",\"start\":\"<time>\",\"upload\":5}],\"downloadTotal\":5,\"memory\":\"<some>\",\"uploadTotal\":5} | {\"connections\":[{\"chains\":[\"DIRECT\"],\"download\":5,\"id\":\"<id>\",\"metadata\":{\"destinationGeoIP\":null,\"destinationIP\":\"127.0.0.1\",\"destinationIPASN\":\"\",\"destinationPort\":\"%echo\",\"dnsMode\":\"normal\",\"dscp\":0,\"host\":\"\",\"inboundIP\":\"127.0.0.1\",\"inboundName\":\"DEFAULT-MIXED\",\"inboundPort\":\"$MIXED\",\"inboundUser\":\"\",\"network\":\"tcp\",\"process\":\"\",\"processPath\":\"\",\"rematchName\":\"\",\"remoteDestination\":\"127.0.0.1\",\"sniffHost\":\"\",\"sourceGeoIP\":null,\"sourceIP\":\"127.0.0.1\",\"sourceIPASN\":\"\",\"sourcePort\":\"<port>\",\"specialProxy\":\"\",\"specialRules\":\"\",\"type\":\"HTTPS\",\"uid\":0},\"providerChains\":[\"\"],\"rule\":\"Match\",\"rulePayload\":\"\",\"start\":\"<time>\",\"upload\":5}],\"downloadTotal\":5,\"memory\":\"<some>\",\"uploadTotal\":5}",
+        "101 Switching Protocols | connection: Upgrade | sec-websocket-accept: ICX+Yqv66kxgM0FcWaLWlFLwTAI= | upgrade: websocket | {\"connections\":[{\"chains\":[\"DIRECT\"],\"download\":5,\"id\":\"<id>\",\"metadata\":{\"destinationGeoIP\":null,\"destinationIP\":\"127.0.0.1\",\"destinationIPASN\":\"\",\"destinationPort\":\"%echo\",\"dnsMode\":\"normal\",\"dscp\":0,\"host\":\"\",\"inboundIP\":\"127.0.0.1\",\"inboundName\":\"DEFAULT-MIXED\",\"inboundPort\":\"$MIXED\",\"inboundUser\":\"\",\"network\":\"tcp\",\"process\":\"\",\"processPath\":\"\",\"rematchName\":\"\",\"remoteDestination\":\"127.0.0.1\",\"sniffHost\":\"\",\"sourceGeoIP\":null,\"sourceIP\":\"127.0.0.1\",\"sourceIPASN\":\"\",\"sourcePort\":\"<port>\",\"specialProxy\":\"\",\"specialRules\":\"\",\"type\":\"HTTPS\",\"uid\":0},\"providerChains\":[\"\"],\"rule\":\"Match\",\"rulePayload\":\"\",\"start\":\"<time>\",\"upload\":5}],\"downloadTotal\":5,\"memory\":\"<some>\",\"uploadTotal\":5} | {\"connections\":[{\"chains\":[\"DIRECT\"],\"download\":5,\"id\":\"<id>\",\"metadata\":{\"destinationGeoIP\":null,\"destinationIP\":\"127.0.0.1\",\"destinationIPASN\":\"\",\"destinationPort\":\"%echo\",\"dnsMode\":\"normal\",\"dscp\":0,\"host\":\"\",\"inboundIP\":\"127.0.0.1\",\"inboundName\":\"DEFAULT-MIXED\",\"inboundPort\":\"$MIXED\",\"inboundUser\":\"\",\"network\":\"tcp\",\"process\":\"\",\"processPath\":\"\",\"rematchName\":\"\",\"remoteDestination\":\"127.0.0.1\",\"sniffHost\":\"\",\"sourceGeoIP\":null,\"sourceIP\":\"127.0.0.1\",\"sourceIPASN\":\"\",\"sourcePort\":\"<port>\",\"specialProxy\":\"\",\"specialRules\":\"\",\"type\":\"HTTPS\",\"uid\":0},\"providerChains\":[\"\"],\"rule\":\"Match\",\"rulePayload\":\"\",\"start\":\"<time>\",\"upload\":5}],\"downloadTotal\":5,\"memory\":\"<some>\",\"uploadTotal\":5}"
+      ],
+      "web": [
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ]
+    },
+    "connections/user": {
+      "read": [
+        "\u0005\u0002",
+        "\u0001\u0000",
+        "\u0005\u0000\u0000\u0001$MIXED:",
+        "200 OK | content-type: application/json | vary: Origin | {\"connections\":[{\"chains\":[\"DIRECT\"],\"download\":0,\"id\":\"<id>\",\"metadata\":{\"destinationGeoIP\":null,\"destinationIP\":\"127.0.0.1\",\"destinationIPASN\":\"\",\"destinationPort\":\"%echo\",\"dnsMode\":\"normal\",\"dscp\":0,\"host\":\"\",\"inboundIP\":\"127.0.0.1\",\"inboundName\":\"DEFAULT-MIXED\",\"inboundPort\":\"$MIXED\",\"inboundUser\":\"me\",\"network\":\"tcp\",\"process\":\"\",\"processPath\":\"\",\"rematchName\":\"\",\"remoteDestination\":\"127.0.0.1\",\"sniffHost\":\"\",\"sourceGeoIP\":null,\"sourceIP\":\"127.0.0.1\",\"sourceIPASN\":\"\",\"sourcePort\":\"<port>\",\"specialProxy\":\"\",\"specialRules\":\"\",\"type\":\"Socks5\",\"uid\":0},\"providerChains\":[\"\"],\"rule\":\"Match\",\"rulePayload\":\"\",\"start\":\"<time>\",\"upload\":0}],\"downloadTotal\":0,\"memory\":\"<some>\",\"uploadTotal\":0}"
+      ],
+      "web": [
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ]
+    },
+    "cors/all": {
+      "read": [
+        "401 Unauthorized | access-control-allow-origin: * | content-type: application/json | vary: Origin | {\"message\":\"Unauthorized\"}",
+        "200 OK | access-control-allow-methods: PUT | access-control-allow-origin: * | access-control-allow-private-network: true | access-control-max-age: 300 | vary: Access-Control-Request-Headers | vary: Access-Control-Request-Method | vary: Origin | ",
+        "200 OK | access-control-allow-methods: PUT | access-control-allow-origin: * | access-control-allow-private-network: true | access-control-max-age: 300 | vary: Access-Control-Request-Headers | vary: Access-Control-Request-Method | vary: Origin | ",
+        "200 OK | access-control-allow-headers: Content-Type, Authorization | access-control-allow-methods: PUT | access-control-allow-origin: * | access-control-allow-private-network: true | access-control-max-age: 300 | vary: Access-Control-Request-Headers | vary: Access-Control-Request-Method | vary: Origin | ",
+        "200 OK | vary: Access-Control-Request-Headers | vary: Access-Control-Request-Method | vary: Origin | ",
+        "200 OK | vary: Access-Control-Request-Headers | vary: Access-Control-Request-Method | vary: Origin | ",
+        "401 Unauthorized | content-type: application/json | vary: Origin | {\"message\":\"Unauthorized\"}",
+        "401 Unauthorized | access-control-allow-origin: * | content-type: application/json | vary: Origin | {\"message\":\"Unauthorized\"}"
+      ]
+    },
+    "cors/some": {
+      "read": [
+        "200 OK | access-control-allow-origin: http://page.example | content-type: application/json | vary: Origin | {\"meta\":true,\"version\":\"v1.19.36\"}",
+        "200 OK | access-control-allow-origin: http://PAGE.example | content-type: application/json | vary: Origin | {\"meta\":true,\"version\":\"v1.19.36\"}",
+        "200 OK | access-control-allow-origin: https://a.other.example | content-type: application/json | vary: Origin | {\"meta\":true,\"version\":\"v1.19.36\"}",
+        "200 OK | content-type: application/json | vary: Origin | {\"meta\":true,\"version\":\"v1.19.36\"}",
+        "200 OK | access-control-allow-methods: GET | access-control-allow-origin: http://page.example | access-control-max-age: 300 | vary: Access-Control-Request-Headers | vary: Access-Control-Request-Method | vary: Origin | ",
+        "200 OK | vary: Access-Control-Request-Headers | vary: Access-Control-Request-Method | vary: Origin | "
+      ]
+    },
+    "delay/group": {
+      "read": [
+        "200 OK | content-type: application/json | vary: Origin | {\"one\":\"<some>\",\"two\":\"<some>\"}",
+        "200 OK | content-type: application/json | vary: Origin | {\"one\":\"<some>\"}",
+        "200 OK | content-type: application/json | vary: Origin | {\"two\":\"<some>\"}",
+        "200 OK | content-type: application/json | vary: Origin | {\"one\":\"<some>\",\"two\":\"<some>\"}",
+        "200 OK | content-type: application/json | vary: Origin | {\"fast\":\"<some>\",\"pick\":\"<some>\"}",
+        "404 Not Found | content-type: application/json | vary: Origin | {\"message\":\"Resource not found\"}",
+        "404 Not Found | content-type: application/json | vary: Origin | {\"message\":\"Resource not found\"}",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"Body invalid\"}",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"Body invalid\"}",
+        "200 OK | content-type: application/json | vary: Origin | {\"one\":\"<some>\",\"two\":\"<some>\"}"
+      ],
+      "web": [
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ]
+    },
+    "delay/proxy": {
+      "read": [
+        "200 OK | content-type: application/json | vary: Origin | {\"delay\":\"<some>\"}",
+        "200 OK | content-type: application/json | vary: Origin | {\"delay\":\"<some>\"}",
+        "200 OK | content-type: application/json | vary: Origin | {\"delay\":\"<some>\"}",
+        "503 Service Unavailable | content-type: application/json | vary: Origin | {\"message\":\"An error occurred in the delay test\"}",
+        "200 OK | content-type: application/json | vary: Origin | {\"delay\":\"<some>\"}",
+        "200 OK | content-type: application/json | vary: Origin | {\"alive\":true,\"dialer-proxy\":\"\",\"extra\":{\"http://$web/nothing\":{\"alive\":false,\"history\":[{\"delay\":\"<some>\",\"time\":\"<time>\"},{\"delay\":\"<some>\",\"time\":\"<time>\"},{\"delay\":\"<some>\",\"time\":\"<time>\"},{\"delay\":\"<some>\",\"time\":\"<time>\"},{\"delay\":0,\"time\":\"<time>\"}]}},\"history\":[{\"delay\":\"<some>\",\"time\":\"<time>\"},{\"delay\":\"<some>\",\"time\":\"<time>\"},{\"delay\":\"<some>\",\"time\":\"<time>\"},{\"delay\":\"<some>\",\"time\":\"<time>\"},{\"delay\":\"<some>\",\"time\":\"<time>\"}],\"id\":\"<id>\",\"interface\":\"\",\"mptcp\":false,\"name\":\"one\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"Direct\",\"udp\":true,\"uot\":false,\"xudp\":false}",
+        "200 OK | content-type: application/json | vary: Origin | {\"alive\":false,\"dialer-proxy\":\"one\",\"extra\":{\"http://$web/nothing\":{\"alive\":false,\"history\":[{\"delay\":0,\"time\":\"<time>\"},{\"delay\":0,\"time\":\"<time>\"},{\"delay\":0,\"time\":\"<time>\"}]}},\"history\":[{\"delay\":0,\"time\":\"<time>\"},{\"delay\":0,\"time\":\"<time>\"},{\"delay\":0,\"time\":\"<time>\"}],\"id\":\"<id>\",\"interface\":\"lo\",\"mptcp\":false,\"name\":\"dead\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"Http\",\"udp\":false,\"uot\":false,\"xudp\":false}",
+        "200 OK | content-type: application/json | vary: Origin | {\"alive\":true,\"all\":[\"one\",\"two\",\"dead\"],\"dialer-proxy\":\"\",\"emptyFallback\":\"COMPATIBLE\",\"extra\":{\"http://$web/nothing\":{\"alive\":true,\"history\":[{\"delay\":\"<some>\",\"time\":\"<time>\"}]}},\"hidden\":true,\"history\":[{\"delay\":\"<some>\",\"time\":\"<time>\"}],\"icon\":\"http://icon.example/a.png\",\"interface\":\"\",\"mptcp\":false,\"name\":\"pick\",\"now\":\"one\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"testUrl\":\"\",\"tfo\":false,\"type\":\"Selector\",\"udp\":true,\"uot\":false,\"xudp\":false}"
+      ],
+      "web": [
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ]
+    },
+    "delay/unfixes": {
+      "read": [
+        "204 No Content | vary: Origin | ",
+        "200 OK | content-type: application/json | vary: Origin | {\"one\":\"<some>\"}",
+        "200 OK | content-type: application/json | vary: Origin | {\"alive\":true,\"all\":[\"dead\",\"one\"],\"dialer-proxy\":\"\",\"emptyFallback\":\"COMPATIBLE\",\"expectedStatus\":\"204\",\"extra\":{},\"fixed\":\"dead\",\"hidden\":false,\"history\":[],\"icon\":\"\",\"interface\":\"\",\"mptcp\":false,\"name\":\"fast\",\"now\":\"one\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"testUrl\":\"http://$web/nothing\",\"tfo\":false,\"type\":\"URLTest\",\"udp\":true,\"uot\":false,\"xudp\":false}",
+        "200 OK | content-type: application/json | vary: Origin | {\"one\":\"<some>\"}",
+        "200 OK | content-type: application/json | vary: Origin | {\"alive\":true,\"all\":[\"dead\",\"one\"],\"dialer-proxy\":\"\",\"emptyFallback\":\"COMPATIBLE\",\"expectedStatus\":\"204\",\"extra\":{},\"fixed\":\"\",\"hidden\":false,\"history\":[],\"icon\":\"\",\"interface\":\"\",\"mptcp\":false,\"name\":\"fast\",\"now\":\"one\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"testUrl\":\"http://$web/nothing\",\"tfo\":false,\"type\":\"URLTest\",\"udp\":true,\"uot\":false,\"xudp\":false}"
+      ],
+      "web": [
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ]
+    },
+    "delay/wrong": {
+      "read": [
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"Body invalid\"}",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"Body invalid\"}",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"Body invalid\"}",
+        "503 Service Unavailable | content-type: application/json | vary: Origin | {\"message\":\"An error occurred in the delay test\"}",
+        "503 Service Unavailable | content-type: application/json | vary: Origin | {\"message\":\"An error occurred in the delay test\"}",
+        "503 Service Unavailable | content-type: application/json | vary: Origin | {\"message\":\"An error occurred in the delay test\"}",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"Body invalid\"}",
+        "404 Not Found | content-type: application/json | vary: Origin | {\"message\":\"Resource not found\"}",
+        "504 Gateway Timeout | content-type: application/json | vary: Origin | {\"message\":\"Timeout\"}",
+        "405 Method Not Allowed | allow: GET | vary: Origin | "
+      ],
+      "web": [
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ]
+    },
+    "dns/disabled": {
+      "read": [
+        "500 Internal Server Error | content-type: application/json | vary: Origin | {\"message\":\"DNS section is disabled\"}"
+      ]
+    },
+    "dns/doh": {
+      "read": [
+        "500 Internal Server Error | content-type: text/plain; charset=utf-8 | vary: Origin | illegal base64 data at input byte 1",
+        "500 Internal Server Error | content-type: text/plain; charset=utf-8 | vary: Origin | dns: overflow unpacking uint16",
+        "500 Internal Server Error | content-type: text/plain; charset=utf-8 | vary: Origin | dns: overflow unpacking uint16",
+        "404 Not Found | content-type: text/plain; charset=utf-8 | vary: Origin | x-content-type-options: nosniff | 404 page not found\n",
+        "500 Internal Server Error | content-type: text/plain; charset=utf-8 | vary: Origin | invalid content-type",
+        "500 Internal Server Error | content-type: text/plain; charset=utf-8 | vary: Origin | dns: overflow unpacking uint16",
+        "405 Method Not Allowed | content-type: text/plain; charset=utf-8 | vary: Origin | method not allowed"
+      ]
+    },
+    "dns/doh-off": {
+      "read": [
+        "500 Internal Server Error | content-type: text/plain; charset=utf-8 | vary: Origin | DNS section is disabled"
+      ]
+    },
+    "dns/query": {
+      "read": [
+        "200 OK | content-type: application/json | vary: Origin | {\"AD\":false,\"CD\":false,\"Question\":[{\"Name\":\"one.example.\",\"Qclass\":1,\"Qtype\":1}],\"RA\":true,\"RD\":true,\"Status\":0,\"TC\":false}",
+        "200 OK | content-type: application/json | vary: Origin | {\"AD\":false,\"CD\":false,\"Question\":[{\"Name\":\"one.example.\",\"Qclass\":1,\"Qtype\":28}],\"RA\":true,\"RD\":true,\"Status\":0,\"TC\":false}",
+        "200 OK | content-type: application/json | vary: Origin | {\"AD\":false,\"CD\":false,\"Question\":[{\"Name\":\"in-hosts.example.\",\"Qclass\":1,\"Qtype\":1}],\"RA\":true,\"RD\":true,\"Status\":0,\"TC\":false}",
+        "200 OK | content-type: application/json | vary: Origin | {\"AD\":false,\"CD\":false,\"Question\":[{\"Name\":\"one.example.\",\"Qclass\":1,\"Qtype\":16}],\"RA\":true,\"RD\":true,\"Status\":0,\"TC\":false}",
+        "200 OK | content-type: application/json | vary: Origin | {\"AD\":false,\"Authority\":[{\"TTL\":90,\"data\":\"ns.example. me.example. 1 2 3 4 5\",\"name\":\"example.\",\"type\":6}],\"CD\":false,\"Question\":[{\"Name\":\"none.example.\",\"Qclass\":1,\"Qtype\":1}],\"RA\":true,\"RD\":true,\"Status\":3,\"TC\":false}",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"invalid query type\"}",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"invalid query type\"}",
+        "200 OK | content-type: application/json | vary: Origin | {\"AD\":false,\"CD\":false,\"Question\":[{\"Name\":\".\",\"Qclass\":1,\"Qtype\":1}],\"RA\":true,\"RD\":true,\"Status\":0,\"TC\":false}",
+        "404 Not Found | content-type: text/plain; charset=utf-8 | vary: Origin | x-content-type-options: nosniff | 404 page not found\n",
+        "405 Method Not Allowed | allow: GET | vary: Origin | "
+      ],
+      "names": [
+        "names/udp: A .",
+        "names/udp: A in-hosts.example.",
+        "names/udp: A none.example.",
+        "names/udp: A one.example.",
+        "names/udp: AAAA one.example.",
+        "names/udp: TXT one.example."
+      ]
+    },
+    "feeds/moved": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello",
+        "200 OK | content-type: application/json | vary: Origin | {\"down\":0,\"downTotal\":5,\"up\":0,\"upTotal\":5}"
+      ],
+      "web": [
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ]
+    },
+    "feeds/shake": {
+      "read": [
+        "400 Bad Request | content-type: text/plain; charset=utf-8 | vary: Origin | handshake error: bad Connection header",
+        "400 Bad Request | content-type: text/plain; charset=utf-8 | vary: Origin | handshake error: bad Sec-WebSocket-Key header",
+        "400 Bad Request | content-type: text/plain; charset=utf-8 | vary: Origin | handshake error: bad Sec-WebSocket-Key header",
+        "400 Bad Request | content-type: text/plain; charset=utf-8 | vary: Origin | handshake error: bad Sec-WebSocket-Version header",
+        "426 Upgrade Required | content-type: text/plain; charset=utf-8 | sec-websocket-version: 13 | vary: Origin | handshake error: bad Sec-WebSocket-Version header"
+      ],
+      "web": [
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ]
+    },
+    "feeds/traffic": {
+      "read": [
+        "200 OK | content-type: application/json | vary: Origin | {\"down\":0,\"downTotal\":0,\"up\":0,\"upTotal\":0} | {\"down\":0,\"downTotal\":0,\"up\":0,\"upTotal\":0}",
+        "101 Switching Protocols | connection: Upgrade | sec-websocket-accept: ICX+Yqv66kxgM0FcWaLWlFLwTAI= | upgrade: websocket | {\"down\":0,\"downTotal\":0,\"up\":0,\"upTotal\":0}",
+        "200 OK | content-type: application/json | vary: Origin | {\"inuse\":0,\"oslimit\":0} | {\"inuse\":\"<some>\",\"oslimit\":0}",
+        "101 Switching Protocols | connection: Upgrade | sec-websocket-accept: ICX+Yqv66kxgM0FcWaLWlFLwTAI= | upgrade: websocket | {\"inuse\":0,\"oslimit\":0} | {\"inuse\":\"<some>\",\"oslimit\":0}"
+      ],
+      "web": [
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ]
+    },
+    "feeds/wrong": {
+      "read": [
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"Body invalid\"}",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"Body invalid\"}",
+        "405 Method Not Allowed | allow: GET | vary: Origin | "
+      ],
+      "web": [
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ]
+    },
+    "patch/ports": {
+      "read": [
+        "204 No Content | vary: Origin | ",
+        "200 OK | content-type: application/json | vary: Origin | {\"allow-lan\":false,\"authentication\":null,\"bind-address\":\"*\",\"disable-keep-alive\":false,\"etag-support\":true,\"find-process-mode\":\"strict\",\"geo-auto-update\":false,\"geo-update-interval\":24,\"geodata-loader\":\"memconservative\",\"geodata-mode\":false,\"geosite-matcher\":\"succinct\",\"geox-url\":{\"asn\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/GeoLite2-ASN.mmdb\",\"geo-ip\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.dat\",\"geo-site\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat\",\"mmdb\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.metadb\"},\"global-ua\":\"clash.meta/v1.19.36\",\"inbound-mptcp\":false,\"inbound-tfo\":false,\"interface-name\":\"\",\"ipv6\":true,\"keep-alive-idle\":0,\"keep-alive-interval\":0,\"lan-allowed-ips\":[\"0.0.0.0/0\",\"::/0\"],\"lan-disallowed-ips\":null,\"log-level\":\"info\",\"mixed-port\":0,\"mode\":\"rule\",\"port\":0,\"redir-port\":0,\"routing-mark\":0,\"skip-auth-prefixes\":null,\"sniffing\":false,\"socks-port\":0,\"ss-config\":\"\",\"tcp-concurrent\":false,\"tproxy-port\":0,\"tuic-server\":{\"certificate\":\"\",\"ech-key\":\"\",\"enable\":false,\"listen\":\"\",\"mux-option\":{\"brutal\":{\"enabled\":false}},\"private-key\":\"\"},\"tun\":{\"auto-detect-interface\":true,\"auto-route\":true,\"device\":\"\",\"dns-hijack\":[\"0.0.0.0:53\"],\"dns-mode\":\"\",\"enable\":false,\"file-descriptor\":0,\"inet4-address\":[\"198.18.0.1/30\"],\"processors-per-channel\":1,\"recvmsgx\":true,\"stack\":\"Mips\"},\"unified-delay\":false,\"vmess-config\":\"\"}",
+        "204 No Content | vary: Origin | ",
+        "200 OK | content-type: application/json | vary: Origin | {\"allow-lan\":false,\"authentication\":null,\"bind-address\":\"*\",\"disable-keep-alive\":false,\"etag-support\":true,\"find-process-mode\":\"strict\",\"geo-auto-update\":false,\"geo-update-interval\":24,\"geodata-loader\":\"memconservative\",\"geodata-mode\":false,\"geosite-matcher\":\"succinct\",\"geox-url\":{\"asn\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/GeoLite2-ASN.mmdb\",\"geo-ip\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.dat\",\"geo-site\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat\",\"mmdb\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.metadb\"},\"global-ua\":\"clash.meta/v1.19.36\",\"inbound-mptcp\":false,\"inbound-tfo\":false,\"interface-name\":\"\",\"ipv6\":true,\"keep-alive-idle\":0,\"keep-alive-interval\":0,\"lan-allowed-ips\":[\"0.0.0.0/0\",\"::/0\"],\"lan-disallowed-ips\":null,\"log-level\":\"info\",\"mixed-port\":$OTHER,\"mode\":\"rule\",\"port\":0,\"redir-port\":0,\"routing-mark\":0,\"skip-auth-prefixes\":null,\"sniffing\":false,\"socks-port\":0,\"ss-config\":\"\",\"tcp-concurrent\":false,\"tproxy-port\":0,\"tuic-server\":{\"certificate\":\"\",\"ech-key\":\"\",\"enable\":false,\"listen\":\"\",\"mux-option\":{\"brutal\":{\"enabled\":false}},\"private-key\":\"\"},\"tun\":{\"auto-detect-interface\":true,\"auto-route\":true,\"device\":\"\",\"dns-hijack\":[\"0.0.0.0:53\"],\"dns-mode\":\"\",\"enable\":false,\"file-descriptor\":0,\"inet4-address\":[\"198.18.0.1/30\"],\"processors-per-channel\":1,\"recvmsgx\":true,\"stack\":\"Mips\"},\"unified-delay\":false,\"vmess-config\":\"\"}",
+        "HTTP/1.1 200 Connection established"
+      ]
+    },
+    "patch/settings": {
+      "read": [
+        "204 No Content | vary: Origin | ",
+        "200 OK | content-type: application/json | vary: Origin | {\"allow-lan\":true,\"authentication\":null,\"bind-address\":\"127.0.0.1\",\"disable-keep-alive\":false,\"etag-support\":true,\"find-process-mode\":\"off\",\"geo-auto-update\":false,\"geo-update-interval\":24,\"geodata-loader\":\"memconservative\",\"geodata-mode\":false,\"geosite-matcher\":\"succinct\",\"geox-url\":{\"asn\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/GeoLite2-ASN.mmdb\",\"geo-ip\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.dat\",\"geo-site\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat\",\"mmdb\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.metadb\"},\"global-ua\":\"clash.meta/v1.19.36\",\"inbound-mptcp\":false,\"inbound-tfo\":false,\"interface-name\":\"\",\"ipv6\":false,\"keep-alive-idle\":0,\"keep-alive-interval\":0,\"lan-allowed-ips\":[\"127.0.0.0/8\"],\"lan-disallowed-ips\":[\"198.51.100.0/24\"],\"log-level\":\"error\",\"mixed-port\":$MIXED,\"mode\":\"direct\",\"port\":0,\"redir-port\":0,\"routing-mark\":0,\"skip-auth-prefixes\":[\"192.0.2.0/24\"],\"sniffing\":false,\"socks-port\":0,\"ss-config\":\"\",\"tcp-concurrent\":true,\"tproxy-port\":0,\"tuic-server\":{\"certificate\":\"\",\"ech-key\":\"\",\"enable\":false,\"listen\":\"\",\"mux-option\":{\"brutal\":{\"enabled\":false}},\"private-key\":\"\"},\"tun\":{\"auto-detect-interface\":true,\"auto-route\":true,\"device\":\"\",\"dns-hijack\":[\"0.0.0.0:53\"],\"dns-mode\":\"\",\"enable\":false,\"file-descriptor\":0,\"inet4-address\":[\"198.18.0.1/30\"],\"processors-per-channel\":1,\"recvmsgx\":true,\"stack\":\"Mips\"},\"unified-delay\":false,\"vmess-config\":\"\"}",
+        "204 No Content | vary: Origin | ",
+        "200 OK | content-type: application/json | vary: Origin | {\"allow-lan\":true,\"authentication\":null,\"bind-address\":\"127.0.0.1\",\"disable-keep-alive\":false,\"etag-support\":true,\"find-process-mode\":\"off\",\"geo-auto-update\":false,\"geo-update-interval\":24,\"geodata-loader\":\"memconservative\",\"geodata-mode\":false,\"geosite-matcher\":\"succinct\",\"geox-url\":{\"asn\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/GeoLite2-ASN.mmdb\",\"geo-ip\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.dat\",\"geo-site\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat\",\"mmdb\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.metadb\"},\"global-ua\":\"clash.meta/v1.19.36\",\"inbound-mptcp\":false,\"inbound-tfo\":false,\"interface-name\":\"\",\"ipv6\":false,\"keep-alive-idle\":0,\"keep-alive-interval\":0,\"lan-allowed-ips\":[\"127.0.0.0/8\"],\"lan-disallowed-ips\":[\"198.51.100.0/24\"],\"log-level\":\"error\",\"mixed-port\":$MIXED,\"mode\":\"rule\",\"port\":0,\"redir-port\":0,\"routing-mark\":0,\"skip-auth-prefixes\":[\"192.0.2.0/24\"],\"sniffing\":false,\"socks-port\":0,\"ss-config\":\"\",\"tcp-concurrent\":true,\"tproxy-port\":0,\"tuic-server\":{\"certificate\":\"\",\"ech-key\":\"\",\"enable\":false,\"listen\":\"\",\"mux-option\":{\"brutal\":{\"enabled\":false}},\"private-key\":\"\"},\"tun\":{\"auto-detect-interface\":true,\"auto-route\":true,\"device\":\"\",\"dns-hijack\":[\"0.0.0.0:53\"],\"dns-mode\":\"\",\"enable\":false,\"file-descriptor\":0,\"inet4-address\":[\"198.18.0.1/30\"],\"processors-per-channel\":1,\"recvmsgx\":true,\"stack\":\"Mips\"},\"unified-delay\":false,\"vmess-config\":\"\"}"
+      ]
+    },
+    "patch/tun": {
+      "read": [
+        "204 No Content | vary: Origin | ",
+        "200 OK | content-type: application/json | vary: Origin | {\"allow-lan\":false,\"authentication\":null,\"bind-address\":\"*\",\"disable-keep-alive\":false,\"etag-support\":true,\"find-process-mode\":\"strict\",\"geo-auto-update\":false,\"geo-update-interval\":24,\"geodata-loader\":\"memconservative\",\"geodata-mode\":false,\"geosite-matcher\":\"succinct\",\"geox-url\":{\"asn\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/GeoLite2-ASN.mmdb\",\"geo-ip\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.dat\",\"geo-site\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat\",\"mmdb\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.metadb\"},\"global-ua\":\"clash.meta/v1.19.36\",\"inbound-mptcp\":false,\"inbound-tfo\":false,\"interface-name\":\"\",\"ipv6\":true,\"keep-alive-idle\":0,\"keep-alive-interval\":0,\"lan-allowed-ips\":[\"0.0.0.0/0\",\"::/0\"],\"lan-disallowed-ips\":null,\"log-level\":\"info\",\"mixed-port\":$MIXED,\"mode\":\"rule\",\"port\":0,\"redir-port\":0,\"routing-mark\":0,\"skip-auth-prefixes\":null,\"sniffing\":false,\"socks-port\":0,\"ss-config\":\"\",\"tcp-concurrent\":false,\"tproxy-port\":0,\"tuic-server\":{\"certificate\":\"\",\"ech-key\":\"\",\"enable\":false,\"listen\":\"\",\"mux-option\":{\"brutal\":{\"enabled\":false}},\"private-key\":\"\"},\"tun\":{\"auto-detect-interface\":true,\"auto-route\":true,\"device\":\"y\",\"dns-hijack\":[\"0.0.0.0:53\"],\"dns-mode\":\"\",\"enable\":false,\"file-descriptor\":0,\"inet4-address\":[\"198.18.0.1/30\"],\"processors-per-channel\":1,\"recvmsgx\":true,\"stack\":\"Mips\",\"strict-route\":true},\"unified-delay\":false,\"vmess-config\":\"\"}",
+        "204 No Content | vary: Origin | ",
+        "200 OK | content-type: application/json | vary: Origin | {\"allow-lan\":false,\"authentication\":null,\"bind-address\":\"*\",\"disable-keep-alive\":false,\"etag-support\":true,\"find-process-mode\":\"strict\",\"geo-auto-update\":false,\"geo-update-interval\":24,\"geodata-loader\":\"memconservative\",\"geodata-mode\":false,\"geosite-matcher\":\"succinct\",\"geox-url\":{\"asn\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/GeoLite2-ASN.mmdb\",\"geo-ip\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.dat\",\"geo-site\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat\",\"mmdb\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.metadb\"},\"global-ua\":\"clash.meta/v1.19.36\",\"inbound-mptcp\":false,\"inbound-tfo\":false,\"interface-name\":\"\",\"ipv6\":true,\"keep-alive-idle\":0,\"keep-alive-interval\":0,\"lan-allowed-ips\":[\"0.0.0.0/0\",\"::/0\"],\"lan-disallowed-ips\":null,\"log-level\":\"info\",\"mixed-port\":$MIXED,\"mode\":\"rule\",\"port\":0,\"redir-port\":0,\"routing-mark\":0,\"skip-auth-prefixes\":null,\"sniffing\":false,\"socks-port\":0,\"ss-config\":\"\",\"tcp-concurrent\":false,\"tproxy-port\":0,\"tuic-server\":{\"certificate\":\"\",\"ech-key\":\"\",\"enable\":false,\"listen\":\"\",\"mux-option\":{\"brutal\":{\"enabled\":false}},\"private-key\":\"\"},\"tun\":{\"auto-detect-interface\":true,\"auto-route\":false,\"device\":\"y\",\"dns-hijack\":[\"any:53\"],\"dns-mode\":\"\",\"enable\":false,\"file-descriptor\":0,\"inet4-address\":[\"198.18.0.1/30\"],\"inet6-address\":[\"2001:db8::9/126\"],\"mtu\":1400,\"processors-per-channel\":1,\"recvmsgx\":true,\"stack\":\"System\",\"strict-route\":true},\"unified-delay\":false,\"vmess-config\":\"\"}"
+      ]
+    },
+    "patch/wrong": {
+      "read": [
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"Body invalid\"}",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"Body invalid\"}",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"Body invalid\"}",
+        "204 No Content | vary: Origin | ",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"Body invalid\"}",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"Body invalid\"}",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"Body invalid\"}",
+        "204 No Content | vary: Origin | ",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"Body invalid\"}",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"Body invalid\"}",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"Body invalid\"}",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"Body invalid\"}",
+        "204 No Content | vary: Origin | ",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"Body invalid\"}",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"Body invalid\"}",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"Body invalid\"}",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"Body invalid\"}",
+        "204 No Content | vary: Origin | ",
+        "200 OK | content-type: application/json | vary: Origin | {\"allow-lan\":false,\"authentication\":null,\"bind-address\":\"*\",\"disable-keep-alive\":false,\"etag-support\":true,\"find-process-mode\":\"strict\",\"geo-auto-update\":false,\"geo-update-interval\":24,\"geodata-loader\":\"memconservative\",\"geodata-mode\":false,\"geosite-matcher\":\"succinct\",\"geox-url\":{\"asn\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/GeoLite2-ASN.mmdb\",\"geo-ip\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.dat\",\"geo-site\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat\",\"mmdb\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.metadb\"},\"global-ua\":\"clash.meta/v1.19.36\",\"inbound-mptcp\":false,\"inbound-tfo\":false,\"interface-name\":\"\",\"ipv6\":true,\"keep-alive-idle\":0,\"keep-alive-interval\":0,\"lan-allowed-ips\":[\"0.0.0.0/0\",\"::/0\"],\"lan-disallowed-ips\":null,\"log-level\":\"info\",\"mixed-port\":$MIXED,\"mode\":\"rule\",\"port\":0,\"redir-port\":0,\"routing-mark\":0,\"skip-auth-prefixes\":null,\"sniffing\":false,\"socks-port\":0,\"ss-config\":\"\",\"tcp-concurrent\":false,\"tproxy-port\":0,\"tuic-server\":{\"certificate\":\"\",\"ech-key\":\"\",\"enable\":false,\"listen\":\"\",\"mux-option\":{\"brutal\":{\"enabled\":false}},\"private-key\":\"\"},\"tun\":{\"auto-detect-interface\":true,\"auto-route\":true,\"device\":\"\",\"dns-hijack\":[\"0.0.0.0:53\"],\"dns-mode\":\"\",\"enable\":false,\"file-descriptor\":0,\"inet4-address\":[\"198.18.0.1/30\"],\"processors-per-channel\":1,\"recvmsgx\":true,\"stack\":\"Mips\"},\"unified-delay\":false,\"vmess-config\":\"\"}"
+      ]
+    },
+    "plain/hello": {
+      "read": [
+        "200 OK | content-type: application/json | vary: Origin | {\"hello\":\"mihomo\"}",
+        "404 Not Found | content-type: text/plain; charset=utf-8 | vary: Origin | x-content-type-options: nosniff | 404 page not found\n",
+        "404 Not Found | content-type: text/plain; charset=utf-8 | vary: Origin | x-content-type-options: nosniff | 404 page not found\n",
+        "200 OK | content-type: application/json | vary: Origin | {\"meta\":true,\"version\":\"v1.19.36\"}",
+        "404 Not Found | content-type: text/plain; charset=utf-8 | vary: Origin | x-content-type-options: nosniff | 404 page not found\n",
+        "404 Not Found | content-type: text/plain; charset=utf-8 | vary: Origin | x-content-type-options: nosniff | 404 page not found\n",
+        "404 Not Found | content-type: text/plain; charset=utf-8 | vary: Origin | x-content-type-options: nosniff | 404 page not found\n",
+        "404 Not Found | content-type: text/plain; charset=utf-8 | vary: Origin | x-content-type-options: nosniff | 404 page not found\n",
+        "405 Method Not Allowed | allow: GET | vary: Origin | ",
+        "405 Method Not Allowed | allow: GET | vary: Origin | ",
+        "200 OK | content-type: application/json | vary: Origin | {\"meta\":true,\"version\":\"v1.19.36\"}",
+        "405 Method Not Allowed | allow: GET | vary: Origin | ",
+        "405 Method Not Allowed | allow: GET | vary: Origin | ",
+        "200 OK | content-type: application/json | vary: Origin | {\"meta\":true,\"version\":\"v1.19.36\"}"
+      ]
+    },
+    "providers/all": {
+      "read": [
+        "200 OK | content-type: application/json | vary: Origin | {\"providers\":{\"default\":{\"expectedStatus\":\"*\",\"name\":\"default\",\"proxies\":[{\"alive\":true,\"dialer-proxy\":\"\",\"extra\":{},\"history\":[],\"id\":\"<id>\",\"interface\":\"\",\"mptcp\":false,\"name\":\"DIRECT\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"Direct\",\"udp\":true,\"uot\":false,\"xudp\":false},{\"alive\":true,\"dialer-proxy\":\"\",\"extra\":{},\"history\":[],\"id\":\"<id>\",\"interface\":\"\",\"mptcp\":false,\"name\":\"REJECT\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"Reject\",\"udp\":true,\"uot\":false,\"xudp\":false},{\"alive\":true,\"all\":[\"DIRECT\",\"one\",\"two\",\"three\"],\"dialer-proxy\":\"\",\"emptyFallback\":\"COMPATIBLE\",\"extra\":{},\"hidden\":false,\"history\":[],\"icon\":\"\",\"interface\":\"\",\"mptcp\":false,\"name\":\"from\",\"now\":\"DIRECT\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"testUrl\":\"http://$web/nothing\",\"tfo\":false,\"type\":\"Selector\",\"udp\":true,\"uot\":false,\"xudp\":false}],\"testUrl\":\"\",\"type\":\"Proxy\",\"updatedAt\":\"<0001>\",\"vehicleType\":\"Compatible\"},\"far\":{\"expectedStatus\":\"200/204-206\",\"name\":\"far\",\"proxies\":[{\"alive\":true,\"dialer-proxy\":\"\",\"extra\":{\"http://$web/nothing\":{\"alive\":true,\"history\":[{\"delay\":\"<some>\",\"time\":\"<time>\"}]}},\"history\":[{\"delay\":\"<some>\",\"time\":\"<time>\"}],\"id\":\"<id>\",\"interface\":\"\",\"mptcp\":false,\"name\":\"one\",\"provider-name\":\"far\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"Direct\",\"udp\":true,\"uot\":false,\"xudp\":false},{\"alive\":false,\"dialer-proxy\":\"\",\"extra\":{\"http://$web/nothing\":{\"alive\":false,\"history\":[{\"delay\":0,\"time\":\"<time>\"}]}},\"history\":[{\"delay\":0,\"time\":\"<time>\"}],\"id\":\"<id>\",\"interface\":\"\",\"mptcp\":false,\"name\":\"two\",\"provider-name\":\"far\",\"routing-mark\":0,\"smux\":false,\"tfo\":true,\"type\":\"Http\",\"udp\":false,\"uot\":false,\"xudp\":false}],\"subscriptionInfo\":{\"Download\":2,\"Expire\":4,\"Total\":3,\"Upload\":1},\"testUrl\":\"http://$web/nothing\",\"type\":\"Proxy\",\"updatedAt\":\"<time>\",\"vehicleType\":\"HTTP\"},\"from\":{\"expectedStatus\":\"*\",\"name\":\"from\",\"proxies\":[{\"alive\":true,\"dialer-proxy\":\"\",\"extra\":{},\"history\":[],\"id\":\"<id>\",\"interface\":\"\",\"mptcp\":false,\"name\":\"DIRECT\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"Direct\",\"udp\":true,\"uot\":false,\"xudp\":false}],\"testUrl\":\"http://$web/nothing\",\"type\":\"Proxy\",\"updatedAt\":\"<0001>\",\"vehicleType\":\"Compatible\"},\"own\":{\"expectedStatus\":\"*\",\"name\":\"own\",\"proxies\":[{\"alive\":true,\"dialer-proxy\":\"\",\"extra\":{},\"history\":[],\"id\":\"<id>\",\"interface\":\"\",\"mptcp\":false,\"name\":\"three\",\"provider-name\":\"own\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"Direct\",\"udp\":true,\"uot\":false,\"xudp\":false}],\"testUrl\":\"\",\"type\":\"Proxy\",\"updatedAt\":\"<time>\",\"vehicleType\":\"Inline\"}}}",
+        "200 OK | content-type: application/json | vary: Origin | {\"providers\":{\"list\":{\"behavior\":\"Classical\",\"format\":\"YamlRule\",\"name\":\"list\",\"ruleCount\":1,\"type\":\"Rule\",\"updatedAt\":\"<time>\",\"vehicleType\":\"HTTP\"},\"nets\":{\"behavior\":\"IPCIDR\",\"format\":\"\",\"name\":\"nets\",\"payload\":[\"192.0.2.0/24\"],\"ruleCount\":1,\"type\":\"Rule\",\"updatedAt\":\"<time>\",\"vehicleType\":\"Inline\"},\"short\":{\"behavior\":\"Domain\",\"format\":\"\",\"name\":\"short\",\"payload\":[\"+.short.example\",\"other.example\"],\"ruleCount\":2,\"type\":\"Rule\",\"updatedAt\":\"<time>\",\"vehicleType\":\"Inline\"}}}",
+        "200 OK | content-type: application/json | vary: Origin | {\"alive\":true,\"all\":[\"DIRECT\",\"one\",\"two\",\"three\"],\"dialer-proxy\":\"\",\"emptyFallback\":\"COMPATIBLE\",\"extra\":{},\"hidden\":false,\"history\":[],\"icon\":\"\",\"interface\":\"\",\"mptcp\":false,\"name\":\"from\",\"now\":\"DIRECT\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"testUrl\":\"http://$web/nothing\",\"tfo\":false,\"type\":\"Selector\",\"udp\":true,\"uot\":false,\"xudp\":false}",
+        "200 OK | content-type: application/json | vary: Origin | {\"expectedStatus\":\"200/204-206\",\"name\":\"far\",\"proxies\":[{\"alive\":true,\"dialer-proxy\":\"\",\"extra\":{\"http://$web/nothing\":{\"alive\":true,\"history\":[{\"delay\":\"<some>\",\"time\":\"<time>\"}]}},\"history\":[{\"delay\":\"<some>\",\"time\":\"<time>\"}],\"id\":\"<id>\",\"interface\":\"\",\"mptcp\":false,\"name\":\"one\",\"provider-name\":\"far\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"Direct\",\"udp\":true,\"uot\":false,\"xudp\":false},{\"alive\":false,\"dialer-proxy\":\"\",\"extra\":{\"http://$web/nothing\":{\"alive\":false,\"history\":[{\"delay\":0,\"time\":\"<time>\"}]}},\"history\":[{\"delay\":0,\"time\":\"<time>\"}],\"id\":\"<id>\",\"interface\":\"\",\"mptcp\":false,\"name\":\"two\",\"provider-name\":\"far\",\"routing-mark\":0,\"smux\":false,\"tfo\":true,\"type\":\"Http\",\"udp\":false,\"uot\":false,\"xudp\":false}],\"subscriptionInfo\":{\"Download\":2,\"Expire\":4,\"Total\":3,\"Upload\":1},\"testUrl\":\"http://$web/nothing\",\"type\":\"Proxy\",\"updatedAt\":\"<time>\",\"vehicleType\":\"HTTP\"}",
+        "200 OK | content-type: application/json | vary: Origin | {\"alive\":true,\"dialer-proxy\":\"\",\"extra\":{\"http://$web/nothing\":{\"alive\":true,\"history\":[{\"delay\":\"<some>\",\"time\":\"<time>\"}]}},\"history\":[{\"delay\":\"<some>\",\"time\":\"<time>\"}],\"id\":\"<id>\",\"interface\":\"\",\"mptcp\":false,\"name\":\"one\",\"provider-name\":\"far\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"Direct\",\"udp\":true,\"uot\":false,\"xudp\":false}",
+        "404 Not Found | content-type: application/json | vary: Origin | {\"message\":\"Resource not found\"}",
+        "404 Not Found | content-type: application/json | vary: Origin | {\"message\":\"Resource not found\"}",
+        "200 OK | content-type: application/json | vary: Origin | {\"expectedStatus\":\"*\",\"name\":\"from\",\"proxies\":[{\"alive\":true,\"dialer-proxy\":\"\",\"extra\":{},\"history\":[],\"id\":\"<id>\",\"interface\":\"\",\"mptcp\":false,\"name\":\"DIRECT\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"Direct\",\"udp\":true,\"uot\":false,\"xudp\":false}],\"testUrl\":\"http://$web/nothing\",\"type\":\"Proxy\",\"updatedAt\":\"<0001>\",\"vehicleType\":\"Compatible\"}",
+        "405 Method Not Allowed | allow: PUT | vary: Origin | ",
+        "404 Not Found | content-type: text/plain; charset=utf-8 | vary: Origin | x-content-type-options: nosniff | 404 page not found\n"
+      ],
+      "web": [
+        "GET /proxies HTTP/1.1 | accept-encoding: gzip | host: $web | user-agent: clash.meta/v1.19.36 <>",
+        "GET /rules HTTP/1.1 | accept-encoding: gzip | host: $web | user-agent: clash.meta/v1.19.36 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ]
+    },
+    "providers/broken": {
+      "read": [
+        "503 Service Unavailable | content-type: application/json | vary: Origin | {\"message\":\"403 Forbidden\"}",
+        "200 OK | content-type: application/json | vary: Origin | {\"expectedStatus\":\"200/204-206\",\"name\":\"far\",\"proxies\":[],\"testUrl\":\"http://$web/nothing\",\"type\":\"Proxy\",\"updatedAt\":\"<0001>\",\"vehicleType\":\"HTTP\"}",
+        "503 Service Unavailable | content-type: application/json | vary: Origin | {\"message\":\"Get \\\"http://$nobody/rules\\\": EOF\"}",
+        "200 OK | content-type: application/json | vary: Origin | {\"providers\":{\"list\":{\"behavior\":\"Classical\",\"format\":\"YamlRule\",\"name\":\"list\",\"ruleCount\":0,\"type\":\"Rule\",\"updatedAt\":\"<0001>\",\"vehicleType\":\"HTTP\"},\"nets\":{\"behavior\":\"IPCIDR\",\"format\":\"\",\"name\":\"nets\",\"payload\":[\"192.0.2.0/24\"],\"ruleCount\":1,\"type\":\"Rule\",\"updatedAt\":\"<time>\",\"vehicleType\":\"Inline\"},\"short\":{\"behavior\":\"Domain\",\"format\":\"\",\"name\":\"short\",\"payload\":[\"+.short.example\",\"other.example\"],\"ruleCount\":2,\"type\":\"Rule\",\"updatedAt\":\"<time>\",\"vehicleType\":\"Inline\"}}}"
+      ],
+      "web": [
+        "GET /refuse HTTP/1.1 | accept-encoding: gzip | host: $web | user-agent: clash.meta/v1.19.36 <>",
+        "GET /refuse HTTP/1.1 | accept-encoding: gzip | host: $web | user-agent: clash.meta/v1.19.36 <>"
+      ]
+    },
+    "providers/update": {
+      "read": [
+        "204 No Content | vary: Origin | ",
+        "204 No Content | vary: Origin | ",
+        "204 No Content | vary: Origin | ",
+        "204 No Content | vary: Origin | ",
+        "404 Not Found | content-type: application/json | vary: Origin | {\"message\":\"Resource not found\"}",
+        "204 No Content | vary: Origin | ",
+        "204 No Content | vary: Origin | ",
+        "404 Not Found | content-type: application/json | vary: Origin | {\"message\":\"Resource not found\"}",
+        "200 OK | content-type: application/json | vary: Origin | {\"expectedStatus\":\"200/204-206\",\"name\":\"far\",\"proxies\":[{\"alive\":true,\"dialer-proxy\":\"\",\"extra\":{\"http://$web/nothing\":{\"alive\":true,\"history\":[{\"delay\":\"<some>\",\"time\":\"<time>\"}]}},\"history\":[{\"delay\":\"<some>\",\"time\":\"<time>\"}],\"id\":\"<id>\",\"interface\":\"\",\"mptcp\":false,\"name\":\"one\",\"provider-name\":\"far\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"Direct\",\"udp\":true,\"uot\":false,\"xudp\":false},{\"alive\":false,\"dialer-proxy\":\"\",\"extra\":{\"http://$web/nothing\":{\"alive\":false,\"history\":[{\"delay\":0,\"time\":\"<time>\"}]}},\"history\":[{\"delay\":0,\"time\":\"<time>\"}],\"id\":\"<id>\",\"interface\":\"\",\"mptcp\":false,\"name\":\"two\",\"provider-name\":\"far\",\"routing-mark\":0,\"smux\":false,\"tfo\":true,\"type\":\"Http\",\"udp\":false,\"uot\":false,\"xudp\":false}],\"subscriptionInfo\":{\"Download\":2,\"Expire\":4,\"Total\":3,\"Upload\":1},\"testUrl\":\"http://$web/nothing\",\"type\":\"Proxy\",\"updatedAt\":\"<time>\",\"vehicleType\":\"HTTP\"}",
+        "200 OK | content-type: application/json | vary: Origin | {\"delay\":\"<some>\"}",
+        "204 No Content | vary: Origin | ",
+        "200 OK | content-type: application/json | vary: Origin | {\"expectedStatus\":\"200/204-206\",\"name\":\"far\",\"proxies\":[{\"alive\":true,\"dialer-proxy\":\"\",\"extra\":{\"http://$web/nothing\":{\"alive\":true,\"history\":[{\"delay\":\"<some>\",\"time\":\"<time>\"},{\"delay\":\"<some>\",\"time\":\"<time>\"}]}},\"history\":[{\"delay\":\"<some>\",\"time\":\"<time>\"},{\"delay\":\"<some>\",\"time\":\"<time>\"}],\"id\":\"<id>\",\"interface\":\"\",\"mptcp\":false,\"name\":\"one\",\"provider-name\":\"far\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"Direct\",\"udp\":true,\"uot\":false,\"xudp\":false},{\"alive\":false,\"dialer-proxy\":\"\",\"extra\":{\"http://$web/nothing\":{\"alive\":false,\"history\":[{\"delay\":0,\"time\":\"<time>\"}]}},\"history\":[{\"delay\":0,\"time\":\"<time>\"}],\"id\":\"<id>\",\"interface\":\"\",\"mptcp\":false,\"name\":\"two\",\"provider-name\":\"far\",\"routing-mark\":0,\"smux\":false,\"tfo\":true,\"type\":\"Http\",\"udp\":false,\"uot\":false,\"xudp\":false}],\"subscriptionInfo\":{\"Download\":2,\"Expire\":4,\"Total\":3,\"Upload\":1},\"testUrl\":\"http://$web/nothing\",\"type\":\"Proxy\",\"updatedAt\":\"<time>\",\"vehicleType\":\"HTTP\"}"
+      ],
+      "web": [
+        "GET /proxies HTTP/1.1 | accept-encoding: gzip | host: $web | if-none-match: \"1\" | user-agent: clash.meta/v1.19.36 <>",
+        "GET /proxies HTTP/1.1 | accept-encoding: gzip | host: $web | if-none-match: \"1\" | user-agent: clash.meta/v1.19.36 <>",
+        "GET /proxies HTTP/1.1 | accept-encoding: gzip | host: $web | user-agent: clash.meta/v1.19.36 <>",
+        "GET /rules HTTP/1.1 | accept-encoding: gzip | host: $web | if-none-match: \"1\" | user-agent: clash.meta/v1.19.36 <>",
+        "GET /rules HTTP/1.1 | accept-encoding: gzip | host: $web | user-agent: clash.meta/v1.19.36 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ]
+    },
+    "providers/use": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "<ends>",
+        "200 OK | content-type: application/json | vary: Origin | {\"connections\":null,\"downloadTotal\":0,\"memory\":\"<some>\",\"uploadTotal\":0}",
+        "HTTP/1.1 200 Connection established",
+        "200 OK | content-type: application/json | vary: Origin | {\"connections\":[{\"chains\":[\"DIRECT\",\"from\"],\"download\":0,\"id\":\"<id>\",\"metadata\":{\"destinationGeoIP\":null,\"destinationIP\":\"127.0.0.1\",\"destinationIPASN\":\"\",\"destinationPort\":\"%echo\",\"dnsMode\":\"normal\",\"dscp\":0,\"host\":\"\",\"inboundIP\":\"127.0.0.1\",\"inboundName\":\"DEFAULT-MIXED\",\"inboundPort\":\"$MIXED\",\"inboundUser\":\"\",\"network\":\"tcp\",\"process\":\"\",\"processPath\":\"\",\"rematchName\":\"\",\"remoteDestination\":\"127.0.0.1\",\"sniffHost\":\"\",\"sourceGeoIP\":null,\"sourceIP\":\"127.0.0.1\",\"sourceIPASN\":\"\",\"sourcePort\":\"<port>\",\"specialProxy\":\"\",\"specialRules\":\"\",\"type\":\"HTTPS\",\"uid\":0},\"providerChains\":[\"\",\"\"],\"rule\":\"Match\",\"rulePayload\":\"\",\"start\":\"<time>\",\"upload\":0}],\"downloadTotal\":0,\"memory\":\"<some>\",\"uploadTotal\":0}",
+        "200 OK | content-type: application/json | vary: Origin | {\"rules\":[{\"extra\":{\"disabled\":false,\"hitAt\":\"<time>\",\"hitCount\":1,\"missAt\":\"<time>\",\"missCount\":1},\"index\":0,\"payload\":\"list\",\"proxy\":\"from\",\"size\":-1,\"type\":\"RuleSet\"},{\"extra\":{\"disabled\":false,\"hitAt\":\"<1970>\",\"hitCount\":0,\"missAt\":\"<time>\",\"missCount\":1},\"index\":1,\"payload\":\"short\",\"proxy\":\"DIRECT\",\"size\":-1,\"type\":\"RuleSet\"},{\"extra\":{\"disabled\":false,\"hitAt\":\"<1970>\",\"hitCount\":0,\"missAt\":\"<time>\",\"missCount\":1},\"index\":2,\"payload\":\"nets\",\"proxy\":\"REJECT\",\"size\":-1,\"type\":\"RuleSet\"},{\"extra\":{\"disabled\":false,\"hitAt\":\"<time>\",\"hitCount\":1,\"missAt\":\"<1970>\",\"missCount\":0},\"index\":3,\"payload\":\"\",\"proxy\":\"from\",\"size\":-1,\"type\":\"Match\"}]}"
+      ],
+      "web": [
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ]
+    },
+    "proxies/all": {
+      "read": [
+        "200 OK | content-type: application/json | vary: Origin | {\"proxies\":{\"COMPATIBLE\":{\"alive\":true,\"dialer-proxy\":\"\",\"extra\":{},\"history\":[],\"id\":\"<id>\",\"interface\":\"\",\"mptcp\":false,\"name\":\"COMPATIBLE\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"Compatible\",\"udp\":true,\"uot\":false,\"xudp\":false},\"DIRECT\":{\"alive\":true,\"dialer-proxy\":\"\",\"extra\":{},\"history\":[],\"id\":\"<id>\",\"interface\":\"\",\"mptcp\":false,\"name\":\"DIRECT\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"Direct\",\"udp\":true,\"uot\":false,\"xudp\":false},\"GLOBAL\":{\"alive\":true,\"all\":[\"DIRECT\",\"REJECT\",\"one\",\"two\",\"dead\",\"a/b c\",\"pick\",\"fast\",\"first\",\"all\",\"outer\"],\"dialer-proxy\":\"\",\"emptyFallback\":\"COMPATIBLE\",\"extra\":{},\"hidden\":false,\"history\":[],\"icon\":\"\",\"interface\":\"\",\"mptcp\":false,\"name\":\"GLOBAL\",\"now\":\"DIRECT\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"testUrl\":\"\",\"tfo\":false,\"type\":\"Selector\",\"udp\":true,\"uot\":false,\"xudp\":false},\"PASS\":{\"alive\":true,\"dialer-proxy\":\"\",\"extra\":{},\"history\":[],\"id\":\"00000000-0000-0000-0000-000000000000\",\"interface\":\"\",\"mptcp\":false,\"name\":\"PASS\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"Pass\",\"udp\":true,\"uot\":false,\"xudp\":false},\"PASS-RULE\":{\"alive\":true,\"dialer-proxy\":\"\",\"extra\":{},\"history\":[],\"id\":\"00000000-0000-0000-0000-000000000000\",\"interface\":\"\",\"mptcp\":false,\"name\":\"PASS-RULE\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"PassRule\",\"udp\":true,\"uot\":false,\"xudp\":false},\"REJECT\":{\"alive\":true,\"dialer-proxy\":\"\",\"extra\":{},\"history\":[],\"id\":\"<id>\",\"interface\":\"\",\"mptcp\":false,\"name\":\"REJECT\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"Reject\",\"udp\":true,\"uot\":false,\"xudp\":false},\"REJECT-DROP\":{\"alive\":true,\"dialer-proxy\":\"\",\"extra\":{},\"history\":[],\"id\":\"<id>\",\"interface\":\"\",\"mptcp\":false,\"name\":\"REJECT-DROP\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"RejectDrop\",\"udp\":true,\"uot\":false,\"xudp\":false},\"a/b c\":{\"alive\":true,\"dialer-proxy\":\"\",\"extra\":{},\"history\":[],\"id\":\"<id>\",\"interface\":\"\",\"mptcp\":false,\"name\":\"a/b c\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"Reject\",\"udp\":true,\"uot\":false,\"xudp\":false},\"all\":{\"alive\":true,\"all\":[\"one\",\"two\"],\"dialer-proxy\":\"\",\"emptyFallback\":\"COMPATIBLE\",\"expectedStatus\":\"*\",\"extra\":{},\"hidden\":false,\"history\":[],\"icon\":\"\",\"interface\":\"\",\"mptcp\":false,\"name\":\"all\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"testUrl\":\"http://$web/nothing\",\"tfo\":false,\"type\":\"LoadBalance\",\"udp\":false,\"uot\":false,\"xudp\":false},\"dead\":{\"alive\":false,\"dialer-proxy\":\"one\",\"extra\":{\"http://$web/nothing\":{\"alive\":false,\"history\":[{\"delay\":0,\"time\":\"<time>\"},{\"delay\":0,\"time\":\"<time>\"}]}},\"history\":[{\"delay\":0,\"time\":\"<time>\"},{\"delay\":0,\"time\":\"<time>\"}],\"id\":\"<id>\",\"interface\":\"lo\",\"mptcp\":false,\"name\":\"dead\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"Http\",\"udp\":false,\"uot\":false,\"xudp\":false},\"fast\":{\"alive\":true,\"all\":[\"dead\",\"one\"],\"dialer-proxy\":\"\",\"emptyFallback\":\"COMPATIBLE\",\"expectedStatus\":\"204\",\"extra\":{},\"fixed\":\"\",\"hidden\":false,\"history\":[],\"icon\":\"\",\"interface\":\"\",\"mptcp\":false,\"name\":\"fast\",\"now\":\"one\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"testUrl\":\"http://$web/nothing\",\"tfo\":false,\"type\":\"URLTest\",\"udp\":true,\"uot\":false,\"xudp\":false},\"first\":{\"alive\":true,\"all\":[\"dead\",\"two\"],\"dialer-proxy\":\"\",\"emptyFallback\":\"COMPATIBLE\",\"expectedStatus\":\"*\",\"extra\":{},\"fixed\":\"\",\"hidden\":false,\"history\":[],\"icon\":\"\",\"interface\":\"\",\"mptcp\":false,\"name\":\"first\",\"now\":\"two\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"testUrl\":\"http://$web/nothing\",\"tfo\":false,\"type\":\"Fallback\",\"udp\":true,\"uot\":false,\"xudp\":false},\"one\":{\"alive\":true,\"dialer-proxy\":\"\",\"extra\":{\"http://$web/nothing\":{\"alive\":true,\"history\":[{\"delay\":\"<some>\",\"time\":\"<time>\"},{\"delay\":\"<some>\",\"time\":\"<time>\"}]}},\"history\":[{\"delay\":\"<some>\",\"time\":\"<time>\"},{\"delay\":\"<some>\",\"time\":\"<time>\"}],\"id\":\"<id>\",\"interface\":\"\",\"mptcp\":false,\"name\":\"one\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"Direct\",\"udp\":true,\"uot\":false,\"xudp\":false},\"outer\":{\"alive\":true,\"all\":[\"pick\",\"fast\",\"a/b c\"],\"dialer-proxy\":\"\",\"emptyFallback\":\"COMPATIBLE\",\"extra\":{},\"hidden\":false,\"history\":[],\"icon\":\"\",\"interface\":\"\",\"mptcp\":false,\"name\":\"outer\",\"now\":\"pick\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"testUrl\":\"http://$web/nothing\",\"tfo\":false,\"type\":\"Selector\",\"udp\":true,\"uot\":false,\"xudp\":false},\"pick\":{\"alive\":true,\"all\":[\"one\",\"two\",\"dead\"],\"dialer-proxy\":\"\",\"emptyFallback\":\"COMPATIBLE\",\"extra\":{},\"hidden\":true,\"history\":[],\"icon\":\"http://icon.example/a.png\",\"interface\":\"\",\"mptcp\":false,\"name\":\"pick\",\"now\":\"one\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"testUrl\":\"\",\"tfo\":false,\"type\":\"Selector\",\"udp\":true,\"uot\":false,\"xudp\":false},\"two\":{\"alive\":true,\"dialer-proxy\":\"\",\"extra\":{\"http://$web/nothing\":{\"alive\":true,\"history\":[{\"delay\":\"<some>\",\"time\":\"<time>\"},{\"delay\":\"<some>\",\"time\":\"<time>\"}]}},\"history\":[{\"delay\":\"<some>\",\"time\":\"<time>\"},{\"delay\":\"<some>\",\"time\":\"<time>\"}],\"id\":\"<id>\",\"interface\":\"\",\"mptcp\":true,\"name\":\"two\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"tfo\":true,\"type\":\"Direct\",\"udp\":true,\"uot\":false,\"xudp\":false}}}",
+        "200 OK | content-type: application/json | vary: Origin | {\"proxies\":{\"COMPATIBLE\":{\"alive\":true,\"dialer-proxy\":\"\",\"extra\":{},\"history\":[],\"id\":\"<id>\",\"interface\":\"\",\"mptcp\":false,\"name\":\"COMPATIBLE\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"Compatible\",\"udp\":true,\"uot\":false,\"xudp\":false},\"DIRECT\":{\"alive\":true,\"dialer-proxy\":\"\",\"extra\":{},\"history\":[],\"id\":\"<id>\",\"interface\":\"\",\"mptcp\":false,\"name\":\"DIRECT\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"Direct\",\"udp\":true,\"uot\":false,\"xudp\":false},\"GLOBAL\":{\"alive\":true,\"all\":[\"DIRECT\",\"REJECT\",\"one\",\"two\",\"dead\",\"a/b c\",\"pick\",\"fast\",\"first\",\"all\",\"outer\"],\"dialer-proxy\":\"\",\"emptyFallback\":\"COMPATIBLE\",\"extra\":{},\"hidden\":false,\"history\":[],\"icon\":\"\",\"interface\":\"\",\"mptcp\":false,\"name\":\"GLOBAL\",\"now\":\"DIRECT\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"testUrl\":\"\",\"tfo\":false,\"type\":\"Selector\",\"udp\":true,\"uot\":false,\"xudp\":false},\"PASS\":{\"alive\":true,\"dialer-proxy\":\"\",\"extra\":{},\"history\":[],\"id\":\"00000000-0000-0000-0000-000000000000\",\"interface\":\"\",\"mptcp\":false,\"name\":\"PASS\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"Pass\",\"udp\":true,\"uot\":false,\"xudp\":false},\"PASS-RULE\":{\"alive\":true,\"dialer-proxy\":\"\",\"extra\":{},\"history\":[],\"id\":\"00000000-0000-0000-0000-000000000000\",\"interface\":\"\",\"mptcp\":false,\"name\":\"PASS-RULE\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"PassRule\",\"udp\":true,\"uot\":false,\"xudp\":false},\"REJECT\":{\"alive\":true,\"dialer-proxy\":\"\",\"extra\":{},\"history\":[],\"id\":\"<id>\",\"interface\":\"\",\"mptcp\":false,\"name\":\"REJECT\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"Reject\",\"udp\":true,\"uot\":false,\"xudp\":false},\"REJECT-DROP\":{\"alive\":true,\"dialer-proxy\":\"\",\"extra\":{},\"history\":[],\"id\":\"<id>\",\"interface\":\"\",\"mptcp\":false,\"name\":\"REJECT-DROP\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"RejectDrop\",\"udp\":true,\"uot\":false,\"xudp\":false},\"a/b c\":{\"alive\":true,\"dialer-proxy\":\"\",\"extra\":{},\"history\":[],\"id\":\"<id>\",\"interface\":\"\",\"mptcp\":false,\"name\":\"a/b c\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"Reject\",\"udp\":true,\"uot\":false,\"xudp\":false},\"all\":{\"alive\":true,\"all\":[\"one\",\"two\"],\"dialer-proxy\":\"\",\"emptyFallback\":\"COMPATIBLE\",\"expectedStatus\":\"*\",\"extra\":{},\"hidden\":false,\"history\":[],\"icon\":\"\",\"interface\":\"\",\"mptcp\":false,\"name\":\"all\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"testUrl\":\"http://$web/nothing\",\"tfo\":false,\"type\":\"LoadBalance\",\"udp\":false,\"uot\":false,\"xudp\":false},\"dead\":{\"alive\":false,\"dialer-proxy\":\"one\",\"extra\":{\"http://$web/nothing\":{\"alive\":false,\"history\":[{\"delay\":0,\"time\":\"<time>\"},{\"delay\":0,\"time\":\"<time>\"}]}},\"history\":[{\"delay\":0,\"time\":\"<time>\"},{\"delay\":0,\"time\":\"<time>\"}],\"id\":\"<id>\",\"interface\":\"lo\",\"mptcp\":false,\"name\":\"dead\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"Http\",\"udp\":false,\"uot\":false,\"xudp\":false},\"fast\":{\"alive\":true,\"all\":[\"dead\",\"one\"],\"dialer-proxy\":\"\",\"emptyFallback\":\"COMPATIBLE\",\"expectedStatus\":\"204\",\"extra\":{},\"fixed\":\"\",\"hidden\":false,\"history\":[],\"icon\":\"\",\"interface\":\"\",\"mptcp\":false,\"name\":\"fast\",\"now\":\"one\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"testUrl\":\"http://$web/nothing\",\"tfo\":false,\"type\":\"URLTest\",\"udp\":true,\"uot\":false,\"xudp\":false},\"first\":{\"alive\":true,\"all\":[\"dead\",\"two\"],\"dialer-proxy\":\"\",\"emptyFallback\":\"COMPATIBLE\",\"expectedStatus\":\"*\",\"extra\":{},\"fixed\":\"\",\"hidden\":false,\"history\":[],\"icon\":\"\",\"interface\":\"\",\"mptcp\":false,\"name\":\"first\",\"now\":\"two\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"testUrl\":\"http://$web/nothing\",\"tfo\":false,\"type\":\"Fallback\",\"udp\":true,\"uot\":false,\"xudp\":false},\"one\":{\"alive\":true,\"dialer-proxy\":\"\",\"extra\":{\"http://$web/nothing\":{\"alive\":true,\"history\":[{\"delay\":\"<some>\",\"time\":\"<time>\"},{\"delay\":\"<some>\",\"time\":\"<time>\"}]}},\"history\":[{\"delay\":\"<some>\",\"time\":\"<time>\"},{\"delay\":\"<some>\",\"time\":\"<time>\"}],\"id\":\"<id>\",\"interface\":\"\",\"mptcp\":false,\"name\":\"one\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"Direct\",\"udp\":true,\"uot\":false,\"xudp\":false},\"outer\":{\"alive\":true,\"all\":[\"pick\",\"fast\",\"a/b c\"],\"dialer-proxy\":\"\",\"emptyFallback\":\"COMPATIBLE\",\"extra\":{},\"hidden\":false,\"history\":[],\"icon\":\"\",\"interface\":\"\",\"mptcp\":false,\"name\":\"outer\",\"now\":\"pick\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"testUrl\":\"http://$web/nothing\",\"tfo\":false,\"type\":\"Selector\",\"udp\":true,\"uot\":false,\"xudp\":false},\"pick\":{\"alive\":true,\"all\":[\"one\",\"two\",\"dead\"],\"dialer-proxy\":\"\",\"emptyFallback\":\"COMPATIBLE\",\"extra\":{},\"hidden\":true,\"history\":[],\"icon\":\"http://icon.example/a.png\",\"interface\":\"\",\"mptcp\":false,\"name\":\"pick\",\"now\":\"one\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"testUrl\":\"\",\"tfo\":false,\"type\":\"Selector\",\"udp\":true,\"uot\":false,\"xudp\":false},\"two\":{\"alive\":true,\"dialer-proxy\":\"\",\"extra\":{\"http://$web/nothing\":{\"alive\":true,\"history\":[{\"delay\":\"<some>\",\"time\":\"<time>\"},{\"delay\":\"<some>\",\"time\":\"<time>\"}]}},\"history\":[{\"delay\":\"<some>\",\"time\":\"<time>\"},{\"delay\":\"<some>\",\"time\":\"<time>\"}],\"id\":\"<id>\",\"interface\":\"\",\"mptcp\":true,\"name\":\"two\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"tfo\":true,\"type\":\"Direct\",\"udp\":true,\"uot\":false,\"xudp\":false}}}",
+        "200 OK | content-type: application/json | vary: Origin | {\"alive\":true,\"all\":[\"one\",\"two\",\"dead\"],\"dialer-proxy\":\"\",\"emptyFallback\":\"COMPATIBLE\",\"extra\":{},\"hidden\":true,\"history\":[],\"icon\":\"http://icon.example/a.png\",\"interface\":\"\",\"mptcp\":false,\"name\":\"pick\",\"now\":\"one\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"testUrl\":\"\",\"tfo\":false,\"type\":\"Selector\",\"udp\":true,\"uot\":false,\"xudp\":false}",
+        "200 OK | content-type: application/json | vary: Origin | {\"alive\":true,\"dialer-proxy\":\"\",\"extra\":{},\"history\":[],\"id\":\"<id>\",\"interface\":\"\",\"mptcp\":false,\"name\":\"a/b c\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"Reject\",\"udp\":true,\"uot\":false,\"xudp\":false}",
+        "404 Not Found | content-type: application/json | vary: Origin | {\"message\":\"Resource not found\"}",
+        "404 Not Found | content-type: application/json | vary: Origin | {\"message\":\"Resource not found\"}",
+        "200 OK | content-type: application/json | vary: Origin | {\"alive\":true,\"dialer-proxy\":\"\",\"extra\":{\"http://$web/nothing\":{\"alive\":true,\"history\":[{\"delay\":\"<some>\",\"time\":\"<time>\"},{\"delay\":\"<some>\",\"time\":\"<time>\"}]}},\"history\":[{\"delay\":\"<some>\",\"time\":\"<time>\"},{\"delay\":\"<some>\",\"time\":\"<time>\"}],\"id\":\"<id>\",\"interface\":\"\",\"mptcp\":false,\"name\":\"one\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"Direct\",\"udp\":true,\"uot\":false,\"xudp\":false}",
+        "404 Not Found | content-type: text/plain; charset=utf-8 | vary: Origin | x-content-type-options: nosniff | 404 page not found\n",
+        "200 OK | content-type: application/json | vary: Origin | {\"proxies\":[{\"alive\":true,\"all\":[\"DIRECT\",\"REJECT\",\"one\",\"two\",\"dead\",\"a/b c\",\"pick\",\"fast\",\"first\",\"all\",\"outer\"],\"dialer-proxy\":\"\",\"emptyFallback\":\"COMPATIBLE\",\"extra\":{},\"hidden\":false,\"history\":[],\"icon\":\"\",\"interface\":\"\",\"mptcp\":false,\"name\":\"GLOBAL\",\"now\":\"DIRECT\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"testUrl\":\"\",\"tfo\":false,\"type\":\"Selector\",\"udp\":true,\"uot\":false,\"xudp\":false},{\"alive\":true,\"all\":[\"one\",\"two\"],\"dialer-proxy\":\"\",\"emptyFallback\":\"COMPATIBLE\",\"expectedStatus\":\"*\",\"extra\":{},\"hidden\":false,\"history\":[],\"icon\":\"\",\"interface\":\"\",\"mptcp\":false,\"name\":\"all\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"testUrl\":\"http://$web/nothing\",\"tfo\":false,\"type\":\"LoadBalance\",\"udp\":false,\"uot\":false,\"xudp\":false},{\"alive\":true,\"all\":[\"dead\",\"one\"],\"dialer-proxy\":\"\",\"emptyFallback\":\"COMPATIBLE\",\"expectedStatus\":\"204\",\"extra\":{},\"fixed\":\"\",\"hidden\":false,\"history\":[],\"icon\":\"\",\"interface\":\"\",\"mptcp\":false,\"name\":\"fast\",\"now\":\"one\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"testUrl\":\"http://$web/nothing\",\"tfo\":false,\"type\":\"URLTest\",\"udp\":true,\"uot\":false,\"xudp\":false},{\"alive\":true,\"all\":[\"dead\",\"two\"],\"dialer-proxy\":\"\",\"emptyFallback\":\"COMPATIBLE\",\"expectedStatus\":\"*\",\"extra\":{},\"fixed\":\"\",\"hidden\":false,\"history\":[],\"icon\":\"\",\"interface\":\"\",\"mptcp\":false,\"name\":\"first\",\"now\":\"two\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"testUrl\":\"http://$web/nothing\",\"tfo\":false,\"type\":\"Fallback\",\"udp\":true,\"uot\":false,\"xudp\":false},{\"alive\":true,\"all\":[\"pick\",\"fast\",\"a/b c\"],\"dialer-proxy\":\"\",\"emptyFallback\":\"COMPATIBLE\",\"extra\":{},\"hidden\":false,\"history\":[],\"icon\":\"\",\"interface\":\"\",\"mptcp\":false,\"name\":\"outer\",\"now\":\"pick\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"testUrl\":\"http://$web/nothing\",\"tfo\":false,\"type\":\"Selector\",\"udp\":true,\"uot\":false,\"xudp\":false},{\"alive\":true,\"all\":[\"one\",\"two\",\"dead\"],\"dialer-proxy\":\"\",\"emptyFallback\":\"COMPATIBLE\",\"extra\":{},\"hidden\":true,\"history\":[],\"icon\":\"http://icon.example/a.png\",\"interface\":\"\",\"mptcp\":false,\"name\":\"pick\",\"now\":\"one\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"testUrl\":\"\",\"tfo\":false,\"type\":\"Selector\",\"udp\":true,\"uot\":false,\"xudp\":false}]}",
+        "200 OK | content-type: application/json | vary: Origin | {\"alive\":true,\"all\":[\"one\",\"two\",\"dead\"],\"dialer-proxy\":\"\",\"emptyFallback\":\"COMPATIBLE\",\"extra\":{},\"hidden\":true,\"history\":[],\"icon\":\"http://icon.example/a.png\",\"interface\":\"\",\"mptcp\":false,\"name\":\"pick\",\"now\":\"one\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"testUrl\":\"\",\"tfo\":false,\"type\":\"Selector\",\"udp\":true,\"uot\":false,\"xudp\":false}",
+        "404 Not Found | content-type: application/json | vary: Origin | {\"message\":\"Resource not found\"}",
+        "404 Not Found | content-type: application/json | vary: Origin | {\"message\":\"Resource not found\"}",
+        "405 Method Not Allowed | allow: DELETE | allow: GET | allow: PUT | vary: Origin | ",
+        "405 Method Not Allowed | allow: GET | vary: Origin | "
+      ],
+      "web": [
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ]
+    },
+    "proxies/none": {
+      "read": [
+        "200 OK | content-type: application/json | vary: Origin | {\"proxies\":{\"COMPATIBLE\":{\"alive\":true,\"dialer-proxy\":\"\",\"extra\":{},\"history\":[],\"id\":\"<id>\",\"interface\":\"\",\"mptcp\":false,\"name\":\"COMPATIBLE\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"Compatible\",\"udp\":true,\"uot\":false,\"xudp\":false},\"DIRECT\":{\"alive\":true,\"dialer-proxy\":\"\",\"extra\":{},\"history\":[],\"id\":\"<id>\",\"interface\":\"\",\"mptcp\":false,\"name\":\"DIRECT\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"Direct\",\"udp\":true,\"uot\":false,\"xudp\":false},\"GLOBAL\":{\"alive\":true,\"all\":[\"DIRECT\",\"REJECT\"],\"dialer-proxy\":\"\",\"emptyFallback\":\"COMPATIBLE\",\"extra\":{},\"hidden\":false,\"history\":[],\"icon\":\"\",\"interface\":\"\",\"mptcp\":false,\"name\":\"GLOBAL\",\"now\":\"DIRECT\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"testUrl\":\"\",\"tfo\":false,\"type\":\"Selector\",\"udp\":true,\"uot\":false,\"xudp\":false},\"PASS\":{\"alive\":true,\"dialer-proxy\":\"\",\"extra\":{},\"history\":[],\"id\":\"00000000-0000-0000-0000-000000000000\",\"interface\":\"\",\"mptcp\":false,\"name\":\"PASS\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"Pass\",\"udp\":true,\"uot\":false,\"xudp\":false},\"PASS-RULE\":{\"alive\":true,\"dialer-proxy\":\"\",\"extra\":{},\"history\":[],\"id\":\"00000000-0000-0000-0000-000000000000\",\"interface\":\"\",\"mptcp\":false,\"name\":\"PASS-RULE\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"PassRule\",\"udp\":true,\"uot\":false,\"xudp\":false},\"REJECT\":{\"alive\":true,\"dialer-proxy\":\"\",\"extra\":{},\"history\":[],\"id\":\"<id>\",\"interface\":\"\",\"mptcp\":false,\"name\":\"REJECT\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"Reject\",\"udp\":true,\"uot\":false,\"xudp\":false},\"REJECT-DROP\":{\"alive\":true,\"dialer-proxy\":\"\",\"extra\":{},\"history\":[],\"id\":\"<id>\",\"interface\":\"\",\"mptcp\":false,\"name\":\"REJECT-DROP\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"RejectDrop\",\"udp\":true,\"uot\":false,\"xudp\":false}}}",
+        "200 OK | content-type: application/json | vary: Origin | {\"providers\":{\"default\":{\"expectedStatus\":\"*\",\"name\":\"default\",\"proxies\":[{\"alive\":true,\"dialer-proxy\":\"\",\"extra\":{},\"history\":[],\"id\":\"<id>\",\"interface\":\"\",\"mptcp\":false,\"name\":\"DIRECT\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"Direct\",\"udp\":true,\"uot\":false,\"xudp\":false},{\"alive\":true,\"dialer-proxy\":\"\",\"extra\":{},\"history\":[],\"id\":\"<id>\",\"interface\":\"\",\"mptcp\":false,\"name\":\"REJECT\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"Reject\",\"udp\":true,\"uot\":false,\"xudp\":false}],\"testUrl\":\"\",\"type\":\"Proxy\",\"updatedAt\":\"<0001>\",\"vehicleType\":\"Compatible\"}}}",
+        "200 OK | content-type: application/json | vary: Origin | {\"providers\":{}}",
+        "200 OK | content-type: application/json | vary: Origin | {\"rules\":[]}",
+        "200 OK | content-type: application/json | vary: Origin | {\"connections\":null,\"downloadTotal\":0,\"memory\":\"<some>\",\"uploadTotal\":0}",
+        "200 OK | content-type: application/json | vary: Origin | {\"proxies\":[{\"alive\":true,\"all\":[\"DIRECT\",\"REJECT\"],\"dialer-proxy\":\"\",\"emptyFallback\":\"COMPATIBLE\",\"extra\":{},\"hidden\":false,\"history\":[],\"icon\":\"\",\"interface\":\"\",\"mptcp\":false,\"name\":\"GLOBAL\",\"now\":\"DIRECT\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"testUrl\":\"\",\"tfo\":false,\"type\":\"Selector\",\"udp\":true,\"uot\":false,\"xudp\":false}]}"
+      ]
+    },
+    "put/text": {
+      "read": [
+        "204 No Content | vary: Origin | ",
+        "200 OK | content-type: application/json | vary: Origin | {\"allow-lan\":false,\"authentication\":null,\"bind-address\":\"*\",\"disable-keep-alive\":false,\"etag-support\":true,\"find-process-mode\":\"strict\",\"geo-auto-update\":false,\"geo-update-interval\":24,\"geodata-loader\":\"memconservative\",\"geodata-mode\":false,\"geosite-matcher\":\"succinct\",\"geox-url\":{\"asn\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/GeoLite2-ASN.mmdb\",\"geo-ip\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.dat\",\"geo-site\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat\",\"mmdb\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.metadb\"},\"global-ua\":\"clash.meta/v1.19.36\",\"inbound-mptcp\":false,\"inbound-tfo\":false,\"interface-name\":\"\",\"ipv6\":true,\"keep-alive-idle\":0,\"keep-alive-interval\":0,\"lan-allowed-ips\":[\"0.0.0.0/0\",\"::/0\"],\"lan-disallowed-ips\":null,\"log-level\":\"error\",\"mixed-port\":$MIXED,\"mode\":\"direct\",\"port\":0,\"redir-port\":0,\"routing-mark\":0,\"skip-auth-prefixes\":null,\"sniffing\":false,\"socks-port\":0,\"ss-config\":\"\",\"tcp-concurrent\":false,\"tproxy-port\":0,\"tuic-server\":{\"certificate\":\"\",\"ech-key\":\"\",\"enable\":false,\"listen\":\"\",\"mux-option\":{\"brutal\":{\"enabled\":false}},\"private-key\":\"\"},\"tun\":{\"auto-detect-interface\":true,\"auto-route\":true,\"device\":\"\",\"dns-hijack\":[\"0.0.0.0:53\"],\"dns-mode\":\"\",\"enable\":false,\"file-descriptor\":0,\"inet4-address\":[\"198.18.0.1/30\"],\"processors-per-channel\":1,\"recvmsgx\":true,\"stack\":\"Mips\"},\"unified-delay\":false,\"vmess-config\":\"\"}",
+        "200 OK | content-type: application/json | vary: Origin | {\"rules\":[{\"extra\":{\"disabled\":false,\"hitAt\":\"<1970>\",\"hitCount\":0,\"missAt\":\"<1970>\",\"missCount\":0},\"index\":0,\"payload\":\"new.example\",\"proxy\":\"new\",\"size\":-1,\"type\":\"Domain\"}]}",
+        "200 OK | content-type: application/json | vary: Origin | {\"alive\":true,\"dialer-proxy\":\"\",\"extra\":{},\"history\":[],\"id\":\"<id>\",\"interface\":\"\",\"mptcp\":false,\"name\":\"new\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"Direct\",\"udp\":true,\"uot\":false,\"xudp\":false}",
+        "200 OK | content-type: application/json | vary: Origin | {\"meta\":true,\"version\":\"v1.19.36\"}"
+      ]
+    },
+    "put/text-forced": {
+      "read": [
+        "204 No Content | vary: Origin | ",
+        "200 OK | content-type: application/json | vary: Origin | {\"allow-lan\":true,\"authentication\":null,\"bind-address\":\"*\",\"disable-keep-alive\":false,\"etag-support\":true,\"find-process-mode\":\"strict\",\"geo-auto-update\":false,\"geo-update-interval\":24,\"geodata-loader\":\"memconservative\",\"geodata-mode\":false,\"geosite-matcher\":\"succinct\",\"geox-url\":{\"asn\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/GeoLite2-ASN.mmdb\",\"geo-ip\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.dat\",\"geo-site\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat\",\"mmdb\":\"https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.metadb\"},\"global-ua\":\"clash.meta/v1.19.36\",\"inbound-mptcp\":false,\"inbound-tfo\":false,\"interface-name\":\"\",\"ipv6\":true,\"keep-alive-idle\":0,\"keep-alive-interval\":0,\"lan-allowed-ips\":[\"0.0.0.0/0\",\"::/0\"],\"lan-disallowed-ips\":null,\"log-level\":\"error\",\"mixed-port\":$OTHER,\"mode\":\"direct\",\"port\":0,\"redir-port\":0,\"routing-mark\":0,\"skip-auth-prefixes\":null,\"sniffing\":false,\"socks-port\":0,\"ss-config\":\"\",\"tcp-concurrent\":false,\"tproxy-port\":0,\"tuic-server\":{\"certificate\":\"\",\"ech-key\":\"\",\"enable\":false,\"listen\":\"\",\"mux-option\":{\"brutal\":{\"enabled\":false}},\"private-key\":\"\"},\"tun\":{\"auto-detect-interface\":true,\"auto-route\":true,\"device\":\"\",\"dns-hijack\":[\"0.0.0.0:53\"],\"dns-mode\":\"\",\"enable\":false,\"file-descriptor\":0,\"inet4-address\":[\"198.18.0.1/30\"],\"processors-per-channel\":1,\"recvmsgx\":true,\"stack\":\"Mips\"},\"unified-delay\":false,\"vmess-config\":\"\"}",
+        "HTTP/1.1 200 Connection established"
+      ]
+    },
+    "put/wrong": {
+      "read": [
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"Body invalid\"}",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"Body invalid\"}",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"Body invalid\"}",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"path is not a absolute path\"}",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"path is not subpath of home directory or SAFE_PATHS: /nowhere/x \\n allowed paths: [$home]\"}",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"invalid mode\"}",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"rules[0] [DOMAIN,x,nobody] error: proxy [nobody] not found\"}",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"yaml: line 1: did not find expected node content\"}",
+        "200 OK | content-type: application/json | vary: Origin | {\"rules\":[]}"
+      ]
+    },
+    "rules/count": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello",
+        "HTTP/1.1 200 Connection established",
+        "hello",
+        "HTTP/1.1 200 Connection established",
+        "200 OK | content-type: application/json | vary: Origin | {\"rules\":[{\"extra\":{\"disabled\":false,\"hitAt\":\"<time>\",\"hitCount\":1,\"missAt\":\"<time>\",\"missCount\":2},\"index\":0,\"payload\":\"refused.example\",\"proxy\":\"REJECT\",\"size\":-1,\"type\":\"Domain\"},{\"extra\":{\"disabled\":false,\"hitAt\":\"<time>\",\"hitCount\":1,\"missAt\":\"<time>\",\"missCount\":1},\"index\":1,\"payload\":\"echo.example\",\"proxy\":\"outer\",\"size\":-1,\"type\":\"Domain\"},{\"extra\":{\"disabled\":false,\"hitAt\":\"<time>\",\"hitCount\":1,\"missAt\":\"<1970>\",\"missCount\":0},\"index\":2,\"payload\":\"\",\"proxy\":\"DIRECT\",\"size\":-1,\"type\":\"Match\"}]}",
+        "204 No Content | vary: Origin | ",
+        "200 OK | content-type: application/json | vary: Origin | {\"rules\":[{\"extra\":{\"disabled\":true,\"hitAt\":\"<time>\",\"hitCount\":1,\"missAt\":\"<time>\",\"missCount\":2},\"index\":0,\"payload\":\"refused.example\",\"proxy\":\"REJECT\",\"size\":-1,\"type\":\"Domain\"},{\"extra\":{\"disabled\":true,\"hitAt\":\"<time>\",\"hitCount\":1,\"missAt\":\"<time>\",\"missCount\":1},\"index\":1,\"payload\":\"echo.example\",\"proxy\":\"outer\",\"size\":-1,\"type\":\"Domain\"},{\"extra\":{\"disabled\":false,\"hitAt\":\"<time>\",\"hitCount\":1,\"missAt\":\"<1970>\",\"missCount\":0},\"index\":2,\"payload\":\"\",\"proxy\":\"DIRECT\",\"size\":-1,\"type\":\"Match\"}]}",
+        "HTTP/1.1 200 Connection established",
+        "hello",
+        "200 OK | content-type: application/json | vary: Origin | {\"rules\":[{\"extra\":{\"disabled\":true,\"hitAt\":\"<time>\",\"hitCount\":1,\"missAt\":\"<time>\",\"missCount\":2},\"index\":0,\"payload\":\"refused.example\",\"proxy\":\"REJECT\",\"size\":-1,\"type\":\"Domain\"},{\"extra\":{\"disabled\":true,\"hitAt\":\"<time>\",\"hitCount\":1,\"missAt\":\"<time>\",\"missCount\":1},\"index\":1,\"payload\":\"echo.example\",\"proxy\":\"outer\",\"size\":-1,\"type\":\"Domain\"},{\"extra\":{\"disabled\":false,\"hitAt\":\"<time>\",\"hitCount\":2,\"missAt\":\"<1970>\",\"missCount\":0},\"index\":2,\"payload\":\"\",\"proxy\":\"DIRECT\",\"size\":-1,\"type\":\"Match\"}]}",
+        "204 No Content | vary: Origin | ",
+        "HTTP/1.1 200 Connection established",
+        "hello",
+        "200 OK | content-type: application/json | vary: Origin | {\"rules\":[{\"extra\":{\"disabled\":true,\"hitAt\":\"<time>\",\"hitCount\":1,\"missAt\":\"<time>\",\"missCount\":2},\"index\":0,\"payload\":\"refused.example\",\"proxy\":\"REJECT\",\"size\":-1,\"type\":\"Domain\"},{\"extra\":{\"disabled\":false,\"hitAt\":\"<time>\",\"hitCount\":2,\"missAt\":\"<time>\",\"missCount\":1},\"index\":1,\"payload\":\"echo.example\",\"proxy\":\"outer\",\"size\":-1,\"type\":\"Domain\"},{\"extra\":{\"disabled\":false,\"hitAt\":\"<time>\",\"hitCount\":2,\"missAt\":\"<1970>\",\"missCount\":0},\"index\":2,\"payload\":\"\",\"proxy\":\"DIRECT\",\"size\":-1,\"type\":\"Match\"}]}"
+      ],
+      "web": [
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ]
+    },
+    "rules/kinds": {
+      "read": [
+        "200 OK | content-type: application/json | vary: Origin | {\"rules\":[{\"extra\":{\"disabled\":false,\"hitAt\":\"<1970>\",\"hitCount\":0,\"missAt\":\"<1970>\",\"missCount\":0},\"index\":0,\"payload\":\"a.example\",\"proxy\":\"DIRECT\",\"size\":-1,\"type\":\"DomainSuffix\"},{\"extra\":{\"disabled\":false,\"hitAt\":\"<1970>\",\"hitCount\":0,\"missAt\":\"<1970>\",\"missCount\":0},\"index\":1,\"payload\":\"b\",\"proxy\":\"DIRECT\",\"size\":-1,\"type\":\"DomainKeyword\"},{\"extra\":{\"disabled\":false,\"hitAt\":\"<1970>\",\"hitCount\":0,\"missAt\":\"<1970>\",\"missCount\":0},\"index\":2,\"payload\":\"^c\",\"proxy\":\"DIRECT\",\"size\":-1,\"type\":\"DomainRegex\"},{\"extra\":{\"disabled\":false,\"hitAt\":\"<1970>\",\"hitCount\":0,\"missAt\":\"<1970>\",\"missCount\":0},\"index\":3,\"payload\":\"*.d\",\"proxy\":\"DIRECT\",\"size\":-1,\"type\":\"DomainWildcard\"},{\"extra\":{\"disabled\":false,\"hitAt\":\"<1970>\",\"hitCount\":0,\"missAt\":\"<1970>\",\"missCount\":0},\"index\":4,\"payload\":\"192.0.2.1/24\",\"proxy\":\"DIRECT\",\"size\":-1,\"type\":\"IPCIDR\"},{\"extra\":{\"disabled\":false,\"hitAt\":\"<1970>\",\"hitCount\":0,\"missAt\":\"<1970>\",\"missCount\":0},\"index\":5,\"payload\":\"2001:db8::1/32\",\"proxy\":\"DIRECT\",\"size\":-1,\"type\":\"IPCIDR\"},{\"extra\":{\"disabled\":false,\"hitAt\":\"<1970>\",\"hitCount\":0,\"missAt\":\"<1970>\",\"missCount\":0},\"index\":6,\"payload\":\"192.0.2.0/24\",\"proxy\":\"DIRECT\",\"size\":-1,\"type\":\"SrcIPCIDR\"},{\"extra\":{\"disabled\":false,\"hitAt\":\"<1970>\",\"hitCount\":0,\"missAt\":\"<1970>\",\"missCount\":0},\"index\":7,\"payload\":\"0.0.0.1/8\",\"proxy\":\"DIRECT\",\"size\":-1,\"type\":\"IPSuffix\"},{\"extra\":{\"disabled\":false,\"hitAt\":\"<1970>\",\"hitCount\":0,\"missAt\":\"<1970>\",\"missCount\":0},\"index\":8,\"payload\":\"1/2-3\",\"proxy\":\"DIRECT\",\"size\":-1,\"type\":\"SrcPort\"},{\"extra\":{\"disabled\":false,\"hitAt\":\"<1970>\",\"hitCount\":0,\"missAt\":\"<1970>\",\"missCount\":0},\"index\":9,\"payload\":\"80\",\"proxy\":\"DIRECT\",\"size\":-1,\"type\":\"DstPort\"},{\"extra\":{\"disabled\":false,\"hitAt\":\"<1970>\",\"hitCount\":0,\"missAt\":\"<1970>\",\"missCount\":0},\"index\":10,\"payload\":\"1\",\"proxy\":\"DIRECT\",\"size\":-1,\"type\":\"InPort\"},{\"extra\":{\"disabled\":false,\"hitAt\":\"<1970>\",\"hitCount\":0,\"missAt\":\"<1970>\",\"missCount\":0},\"index\":11,\"payload\":\"SOCKS/HTTP\",\"proxy\":\"DIRECT\",\"size\":-1,\"type\":\"InType\"},{\"extra\":{\"disabled\":false,\"hitAt\":\"<1970>\",\"hitCount\":0,\"missAt\":\"<1970>\",\"missCount\":0},\"index\":12,\"payload\":\"a/b\",\"proxy\":\"DIRECT\",\"size\":-1,\"type\":\"InUser\"},{\"extra\":{\"disabled\":false,\"hitAt\":\"<1970>\",\"hitCount\":0,\"missAt\":\"<1970>\",\"missCount\":0},\"index\":13,\"payload\":\"x\",\"proxy\":\"DIRECT\",\"size\":-1,\"type\":\"InName\"},{\"extra\":{\"disabled\":false,\"hitAt\":\"<1970>\",\"hitCount\":0,\"missAt\":\"<1970>\",\"missCount\":0},\"index\":14,\"payload\":\"udp\",\"proxy\":\"DIRECT\",\"size\":-1,\"type\":\"Network\"},{\"extra\":{\"disabled\":false,\"hitAt\":\"<1970>\",\"hitCount\":0,\"missAt\":\"<1970>\",\"missCount\":0},\"index\":15,\"payload\":\"1\",\"proxy\":\"DIRECT\",\"size\":-1,\"type\":\"DSCP\"},{\"extra\":{\"disabled\":false,\"hitAt\":\"<1970>\",\"hitCount\":0,\"missAt\":\"<1970>\",\"missCount\":0},\"index\":16,\"payload\":\"1\",\"proxy\":\"DIRECT\",\"size\":-1,\"type\":\"Uid\"},{\"extra\":{\"disabled\":false,\"hitAt\":\"<1970>\",\"hitCount\":0,\"missAt\":\"<1970>\",\"missCount\":0},\"index\":17,\"payload\":\"x\",\"proxy\":\"DIRECT\",\"size\":-1,\"type\":\"ProcessName\"},{\"extra\":{\"disabled\":false,\"hitAt\":\"<1970>\",\"hitCount\":0,\"missAt\":\"<1970>\",\"missCount\":0},\"index\":18,\"payload\":\"/x\",\"proxy\":\"DIRECT\",\"size\":-1,\"type\":\"ProcessPath\"},{\"extra\":{\"disabled\":false,\"hitAt\":\"<1970>\",\"hitCount\":0,\"missAt\":\"<1970>\",\"missCount\":0},\"index\":19,\"payload\":\"((Domain,a) && (Network,udp))\",\"proxy\":\"DIRECT\",\"size\":-1,\"type\":\"AND\"},{\"extra\":{\"disabled\":false,\"hitAt\":\"<1970>\",\"hitCount\":0,\"missAt\":\"<1970>\",\"missCount\":0},\"index\":20,\"payload\":\"((Domain,a) || (NOT,(!(Network,udp))))\",\"proxy\":\"DIRECT\",\"size\":-1,\"type\":\"OR\"},{\"extra\":{\"disabled\":false,\"hitAt\":\"<1970>\",\"hitCount\":0,\"missAt\":\"<1970>\",\"missCount\":0},\"index\":21,\"payload\":\"(NETWORK,tcp)\",\"proxy\":\"sub\",\"size\":-1,\"type\":\"SubRules\"},{\"extra\":{\"disabled\":false,\"hitAt\":\"<1970>\",\"hitCount\":0,\"missAt\":\"<1970>\",\"missCount\":0},\"index\":22,\"payload\":\"\",\"proxy\":\"DIRECT\",\"size\":-1,\"type\":\"Match\"}]}"
+      ]
+    },
+    "rules/wrong": {
+      "read": [
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"Body invalid\"}",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"Body invalid\"}",
+        "204 No Content | vary: Origin | ",
+        "204 No Content | vary: Origin | ",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"Body invalid\"}",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"Body invalid\"}",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"Body invalid\"}",
+        "204 No Content | vary: Origin | ",
+        "204 No Content | vary: Origin | ",
+        "204 No Content | vary: Origin | ",
+        "405 Method Not Allowed | allow: PATCH | vary: Origin | ",
+        "405 Method Not Allowed | allow: GET | vary: Origin | "
+      ],
+      "web": [
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ]
+    },
+    "secret/fields": {
+      "read": [
+        "401 Unauthorized | content-type: application/json | vary: Origin | {\"message\":\"Unauthorized\"}",
+        "200 OK | content-type: application/json | vary: Origin | {\"meta\":true,\"version\":\"v1.19.36\"}",
+        "401 Unauthorized | content-type: application/json | vary: Origin | {\"message\":\"Unauthorized\"}",
+        "401 Unauthorized | content-type: application/json | vary: Origin | {\"message\":\"Unauthorized\"}",
+        "401 Unauthorized | content-type: application/json | vary: Origin | {\"message\":\"Unauthorized\"}",
+        "401 Unauthorized | content-type: application/json | vary: Origin | {\"message\":\"Unauthorized\"}",
+        "404 Not Found | content-type: text/plain; charset=utf-8 | vary: Origin | x-content-type-options: nosniff | 404 page not found\n",
+        "404 Not Found | content-type: text/plain; charset=utf-8 | vary: Origin | x-content-type-options: nosniff | 404 page not found\n",
+        "401 Unauthorized | content-type: application/json | vary: Origin | {\"message\":\"Unauthorized\"}",
+        "101 Switching Protocols | connection: Upgrade | sec-websocket-accept: ICX+Yqv66kxgM0FcWaLWlFLwTAI= | upgrade: websocket | {\"down\":0,\"downTotal\":0,\"up\":0,\"upTotal\":0}",
+        "401 Unauthorized | content-type: application/json | vary: Origin | <ends>",
+        "101 Switching Protocols | connection: Upgrade | sec-websocket-accept: ICX+Yqv66kxgM0FcWaLWlFLwTAI= | upgrade: websocket | {\"down\":0,\"downTotal\":0,\"up\":0,\"upTotal\":0}",
+        "401 Unauthorized | content-type: application/json | vary: Origin | <ends>"
+      ]
+    },
+    "select/works": {
+      "read": [
+        "204 No Content | vary: Origin | ",
+        "200 OK | content-type: application/json | vary: Origin | {\"alive\":true,\"all\":[\"one\",\"two\",\"dead\"],\"dialer-proxy\":\"\",\"emptyFallback\":\"COMPATIBLE\",\"extra\":{},\"hidden\":true,\"history\":[],\"icon\":\"http://icon.example/a.png\",\"interface\":\"\",\"mptcp\":false,\"name\":\"pick\",\"now\":\"two\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"testUrl\":\"\",\"tfo\":false,\"type\":\"Selector\",\"udp\":true,\"uot\":false,\"xudp\":false}",
+        "204 No Content | vary: Origin | ",
+        "200 OK | content-type: application/json | vary: Origin | {\"alive\":true,\"all\":[\"dead\",\"one\"],\"dialer-proxy\":\"\",\"emptyFallback\":\"COMPATIBLE\",\"expectedStatus\":\"204\",\"extra\":{},\"fixed\":\"dead\",\"hidden\":false,\"history\":[],\"icon\":\"\",\"interface\":\"\",\"mptcp\":false,\"name\":\"fast\",\"now\":\"one\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"testUrl\":\"http://$web/nothing\",\"tfo\":false,\"type\":\"URLTest\",\"udp\":true,\"uot\":false,\"xudp\":false}",
+        "204 No Content | vary: Origin | ",
+        "200 OK | content-type: application/json | vary: Origin | {\"alive\":true,\"all\":[\"dead\",\"one\"],\"dialer-proxy\":\"\",\"emptyFallback\":\"COMPATIBLE\",\"expectedStatus\":\"204\",\"extra\":{},\"fixed\":\"one\",\"hidden\":false,\"history\":[],\"icon\":\"\",\"interface\":\"\",\"mptcp\":false,\"name\":\"fast\",\"now\":\"one\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"testUrl\":\"http://$web/nothing\",\"tfo\":false,\"type\":\"URLTest\",\"udp\":true,\"uot\":false,\"xudp\":false}",
+        "204 No Content | vary: Origin | ",
+        "200 OK | content-type: application/json | vary: Origin | {\"alive\":true,\"all\":[\"dead\",\"one\"],\"dialer-proxy\":\"\",\"emptyFallback\":\"COMPATIBLE\",\"expectedStatus\":\"204\",\"extra\":{},\"fixed\":\"\",\"hidden\":false,\"history\":[],\"icon\":\"\",\"interface\":\"\",\"mptcp\":false,\"name\":\"fast\",\"now\":\"one\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"testUrl\":\"http://$web/nothing\",\"tfo\":false,\"type\":\"URLTest\",\"udp\":true,\"uot\":false,\"xudp\":false}",
+        "204 No Content | vary: Origin | ",
+        "200 OK | content-type: application/json | vary: Origin | {\"alive\":true,\"all\":[\"dead\",\"two\"],\"dialer-proxy\":\"\",\"emptyFallback\":\"COMPATIBLE\",\"expectedStatus\":\"*\",\"extra\":{},\"fixed\":\"two\",\"hidden\":false,\"history\":[],\"icon\":\"\",\"interface\":\"\",\"mptcp\":false,\"name\":\"first\",\"now\":\"two\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"testUrl\":\"http://$web/nothing\",\"tfo\":false,\"type\":\"Fallback\",\"udp\":true,\"uot\":false,\"xudp\":false}",
+        "204 No Content | vary: Origin | ",
+        "200 OK | content-type: application/json | vary: Origin | {\"alive\":true,\"all\":[\"dead\",\"two\"],\"dialer-proxy\":\"\",\"emptyFallback\":\"COMPATIBLE\",\"expectedStatus\":\"*\",\"extra\":{},\"fixed\":\"\",\"hidden\":false,\"history\":[],\"icon\":\"\",\"interface\":\"\",\"mptcp\":false,\"name\":\"first\",\"now\":\"two\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"testUrl\":\"http://$web/nothing\",\"tfo\":false,\"type\":\"Fallback\",\"udp\":true,\"uot\":false,\"xudp\":false}"
+      ],
+      "web": [
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ]
+    },
+    "select/wrong": {
+      "read": [
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"Body invalid\"}",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"Body invalid\"}",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"Selector update error: proxy not exist\"}",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"Body invalid\"}",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"Selector update error: proxy not exist\"}",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"Selector update error: proxy not exist\"}",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"Must be a Selector\"}",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"Must be a Selector\"}",
+        "404 Not Found | content-type: application/json | vary: Origin | {\"message\":\"Resource not found\"}",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"Body invalid\"}",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"Body invalid\"}",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"Body invalid\"}",
+        "404 Not Found | content-type: application/json | vary: Origin | {\"message\":\"Resource not found\"}"
+      ],
+      "web": [
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ]
+    },
+    "storage/keeps": {
+      "read": [
+        "200 OK | content-type: application/json | vary: Origin | null",
+        "204 No Content | vary: Origin | ",
+        "200 OK | content-type: application/json | vary: Origin | {\"b\":[1,\"x\"]}",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"Body invalid\"}",
+        "400 Bad Request | content-type: application/json | vary: Origin | {\"message\":\"Body invalid\"}",
+        "200 OK | content-type: application/json | vary: Origin | {\"b\":[1,\"x\"]}",
+        "204 No Content | vary: Origin | ",
+        "200 OK | content-type: application/json | vary: Origin | 1",
+        "204 No Content | vary: Origin | ",
+        "200 OK | content-type: application/json | vary: Origin | null",
+        "204 No Content | vary: Origin | ",
+        "204 No Content | vary: Origin | ",
+        "200 OK | content-type: application/json | vary: Origin | null",
+        "404 Not Found | content-type: text/plain; charset=utf-8 | vary: Origin | x-content-type-options: nosniff | 404 page not found\n",
+        "405 Method Not Allowed | allow: DELETE | allow: GET | allow: PUT | vary: Origin | "
+      ]
+    },
+    "ui/nothing": {
+      "read": [
+        "404 Not Found | content-type: text/plain; charset=utf-8 | vary: Origin | x-content-type-options: nosniff | 404 page not found\n",
+        "404 Not Found | content-type: text/plain; charset=utf-8 | vary: Origin | x-content-type-options: nosniff | 404 page not found\n",
+        "404 Not Found | content-type: text/plain; charset=utf-8 | vary: Origin | x-content-type-options: nosniff | 404 page not found\n"
+      ]
+    },
+    "upgrade/wrong": {
+      "read": [
+        "405 Method Not Allowed | allow: POST | vary: Origin | ",
+        "405 Method Not Allowed | allow: POST | vary: Origin | ",
+        "405 Method Not Allowed | allow: POST | vary: Origin | ",
+        "405 Method Not Allowed | allow: POST | vary: Origin | ",
+        "404 Not Found | content-type: text/plain; charset=utf-8 | vary: Origin | x-content-type-options: nosniff | 404 page not found\n"
+      ]
+    }
+  }
+}

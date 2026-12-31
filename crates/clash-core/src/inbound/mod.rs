@@ -95,9 +95,9 @@ pub async fn serve(hub: Arc<Hub>, listener: TcpListener, speaks: Speaks) {
 async fn welcome(tunnel: Arc<Tunnel>, stream: TcpStream, from: SocketAddr, speaks: Speaks) {
     let Ok(to) = stream.local_addr() else { return };
     let config = tunnel.config();
-    Setup::new(&config.profile, None).tend(&stream);
-    let profile = &config.profile;
-    if !is_welcome(profile, from.ip()) {
+    let profile = tunnel.settings();
+    Setup::new(&profile, None).tend(&stream);
+    if !is_welcome(&profile, from.ip()) {
         return;
     }
     let users = if is_in(&profile.skip_auth_prefixes, from.ip()) {

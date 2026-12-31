@@ -57,7 +57,7 @@ pub enum Piece {
 }
 
 /// One record of an answer.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Record {
     pub name: String,
     pub kind: u16,
@@ -190,7 +190,8 @@ impl<'a> Reader<'a> {
     }
 
     fn u16(&mut self) -> Result<u16, Broken> {
-        let bytes = self.bytes(2)?;
+        let bytes = self.bytes(2);
+        let bytes = bytes.map_err(|_| Broken("dns: overflow unpacking uint16"))?;
         Ok(u16::from_be_bytes([bytes[0], bytes[1]]))
     }
 

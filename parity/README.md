@@ -24,6 +24,9 @@ be the same.
   servers of echo, web pages, packets and DNS behind them. The answers tell what the client read, whether the connection
   then ended or waited, and what the servers were asked, by which way and how often. Ports differ each time, so `$MIXED`, `$web` and others stand for
   addresses; `$web:` for the six bytes of one.
+- `traffic/cases/api.json` is played in the same way, with requests to the API between those of clients. What changes from
+  one run to the next, such as times, ids and the memory in use, is put as `<some>` or left out on both sides.
+- `records/` holds DNS records of many kinds as bytes. The answers are how the API writes them.
 - `oracle/` asks the reference. Its `go.mod` says which version that is.
 
 CI asks again on every change and fails when an answer here is not the reference's. The run then shows the
@@ -56,13 +59,26 @@ value from before it, not what has become of it halfway through. An operator wit
 `. | .name += select(false)`, is an error, never a value that is none. And one statement may only do so much work, as one
 pattern may only take so much memory.
 
+The API differs in this:
+
+- `/upgrade` answers with an error, as this core does not replace its own files, and `/debug` is not there. Both leave the
+  rest of the API as it is.
+- `/connections` always tells the memory in use, also in its first answer.
+- `null` as the body of `PATCH /configs` changes nothing. It makes the reference crash.
+- With TLS it speaks HTTP/1.1 alone, and needs a certificate of the profile; the reference makes one up if there is none.
+  With `ech-key`, or with `require-any` as `client-auth-type`, the port for TLS is not opened, as neither is supported
+  yet, and the log says so.
+- A folder of `external-ui` without `index.html` is not listed.
+- Rare kinds of DNS records are written as bytes, as RFC 3597 has it.
+
 ## Not compared yet
 
 - What a protocol itself refuses, such as a cipher that is none. That comes with each protocol.
 - DNS over IPv6 and made-up addresses of IPv6: the reference goes by whether the machine it runs on has such an address.
 - Timing: how long a dead server is tried, and how the bytes of one answer are cut into pieces.
 - The text of the log.
-- What is fetched while the core runs: the files of providers, and newer data files.
+- Which member `load-balance` gives to whom by its strategies, beyond that it stays the same: the unit tests hold what the
+  source of the reference says.
 
 [ProjectClash/Clash](https://github.com/ProjectClash/Clash) adds five rule types to mihomo: `SOURCE-APP-SIGNING-ID`,
 `SOURCE-APP-TEAM-ID`, `PROTOCOL`, `SUBNET` and `CELLULAR-RADIO`. mihomo v1.19.36 refuses them, and so does this core

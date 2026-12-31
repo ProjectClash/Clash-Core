@@ -26,9 +26,32 @@ pub fn written(moment: SystemTime) -> String {
     format!("{year:04}-{month:02}-{date:02}T{hours:02}:{minutes:02}:{seconds:02}.{nanos:09}Z")
 }
 
+/// Writes a moment as HTTP does: `Mon, 02 Jan 2006 15:04:05 GMT`.
+pub(crate) fn for_http(moment: SystemTime) -> String {
+    const DAYS: [&str; 7] = ["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"];
+    const MONTHS: [&str; 12] = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ];
+    let (year, month, date, seconds, _) = civil(moment);
+    let days = moment
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs()
+        / 86400;
+    let (day, month) = (DAYS[(days % 7) as usize], MONTHS[(month - 1) as usize]);
+    let (hours, minutes, seconds) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
+    format!("{day}, {date:02} {month} {year:04} {hours:02}:{minutes:02}:{seconds:02} GMT")
+}
+
 #[cfg(test)]
 mod tests {
     use std::time::{Duration, UNIX_EPOCH};
+
+    #[test]
+    fn moments_have_a_day() {
+        let moment = UNIX_EPOCH + Duration::from_secs(784_111_777);
+        assert_eq!(super::for_http(moment), "Sun, 06 Nov 1994 08:49:37 GMT");
+    }
 
     #[test]
     fn moments_have_a_date() {

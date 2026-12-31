@@ -419,6 +419,11 @@ fn read_host(scheme: &str, text: &str) -> Result<String, String> {
     Ok(format!("[{address}]{port}"))
 }
 
+/// Reads a part of a path, in which some letters are written as `%20`.
+pub fn unescape_path(text: &str) -> Result<String, String> {
+    unescape(text, Part::Path)
+}
+
 fn unescape(text: &str, part: Part) -> Result<String, String> {
     let in_host = matches!(part, Part::Host | Part::Zone);
     let bytes = text.as_bytes();

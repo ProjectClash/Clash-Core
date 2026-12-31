@@ -9,6 +9,7 @@ use std::collections::HashMap;
 use std::fmt;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 use crate::Error;
 use crate::addresses::AddressSet;
@@ -64,6 +65,27 @@ impl fmt::Debug for Geo {
             .field("asn", &files.asn.is_some())
             .field("home", &self.home.as_ref().map(|home| &home.folder))
             .finish_non_exhaustive()
+    }
+}
+
+/// One of the data files.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Which {
+    Sites,
+    Addresses,
+    Countries,
+    Asn,
+}
+
+impl Which {
+    /// What messages call it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Sites => "GeoSite",
+            Self::Addresses => "GeoIP",
+            Self::Countries => "MMDB",
+            Self::Asn => "ASN",
+        }
     }
 }
 
@@ -148,6 +170,80 @@ impl Geo {
 
     fn files(&self) -> MutexGuard<'_, Files> {
         self.files.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The files that rules asked for so far, and where newer ones are.
+    pub(crate) fn in_use(&self) -> Vec<(Which, String)> {
+        let (files, settings) = (self.files(), &self.settings);
+        if self.home.is_none() {
+            return Vec::new();
+        }
+        [
+            (Which::Sites, files.sites.is_some(), &settings.sites_url),
+            (
+                Which::Addresses,
+                files.addresses.is_some(),
+                &settings.addresses_url,
+            ),
+            (
+                Which::Countries,
+                files.countries.is_some(),
+                &settings.countries_url,
+            ),
+            (Which::Asn, files.asn.is_some(), &settings.asn_url),
+        ]
+        .into_iter()
+        .filter(|(_, is_used, _)| *is_used)
+        .map(|(which, _, url)| (which, url.clone()))
+        .collect()
+    }
+
+    /// How long ago the oldest of the files that rules asked for was written.
+    pub(crate) fn age(&self) -> Option<Duration> {
+        let home = self.home.as_ref()?;
+        let files = self.files();
+        let used = [
+            (&SITES, files.sites.is_some()),
+            (&ADDRESSES, files.addresses.is_some()),
+            (&COUNTRIES, files.countries.is_some()),
+            (&ASN, files.asn.is_some()),
+        ];
+        let used = used.into_iter().filter(|(_, is_used)| *is_used);
+        used.filter_map(|(kind, _)| home.age(kind)).max()
+    }
+
+    /// Puts a newer file in the place of one in the folder. Those that read the old one go on with it. Gives whether it is
+    /// another one.
+    ///
+    /// # Errors
+    /// Returns why the file is of no use. Then the old one stays.
+    pub(crate) fn put(&self, which: Which, bytes: Vec<u8>) -> Result<bool, String> {
+        let name = which.name();
+        let Some(home) = &self.home else {
+            return Err(format!(
+                "can't save {name} database file: there is no folder"
+            ));
+        };
+        let invalid = |why: String| format!("invalid {name} database file: {why}");
+        let kind = match which {
+            Which::Sites => {
+                lists::sites(&bytes, EVERY_FILE_HAS, &[]).map_err(invalid)?;
+                &SITES
+            }
+            Which::Addresses => {
+                lists::addresses(&bytes, EVERY_FILE_HAS).map_err(invalid)?;
+                &ADDRESSES
+            }
+            Which::Countries | Which::Asn => {
+                Database::open(Arc::new(bytes.clone())).map_err(|why| invalid(why.0))?;
+                if which == Which::Asn {
+                    &ASN
+                } else {
+                    &COUNTRIES
+                }
+            }
+        };
+        (home.put(kind, &bytes)).map_err(|why| format!("can't save {name} database file: {why}"))
     }
 
     /// Finds a file in the folder, if there is one and nobody has given the file.

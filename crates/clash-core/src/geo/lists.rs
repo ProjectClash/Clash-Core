@@ -15,6 +15,8 @@ pub struct SiteMatcher {
     domains: DomainSet,
     keywords: Vec<String>,
     patterns: Vec<Regex>,
+    /// How many entries it has.
+    pub count: usize,
 }
 
 impl SiteMatcher {
@@ -34,7 +36,7 @@ pub fn sites(file: &[u8], name: &str, attributes: &[&str]) -> Result<SiteMatcher
     let list = find(file, name).map_err(|()| broken())?;
     let list = list.ok_or_else(|| failed(&format!("list {name} not found in {FILE}")))?;
     let mut set = domains::Builder::default();
-    let (mut keywords, mut patterns) = (Vec::new(), Vec::new());
+    let (mut keywords, mut patterns, mut count) = (Vec::new(), Vec::new(), 0);
     for field in Fields(list) {
         let (2, Field::Bytes(domain)) = field.ok_or_else(broken)? else {
             continue;
@@ -60,6 +62,7 @@ pub fn sites(file: &[u8], name: &str, attributes: &[&str]) -> Result<SiteMatcher
         if !attributes.iter().all(has) {
             continue;
         }
+        count += 1;
         match kind {
             0 => keywords.push(value.to_owned()),
             1 => patterns.push(regexp::compile(value)?),
@@ -72,6 +75,7 @@ pub fn sites(file: &[u8], name: &str, attributes: &[&str]) -> Result<SiteMatcher
         domains: set.build(),
         keywords,
         patterns,
+        count,
     })
 }
 

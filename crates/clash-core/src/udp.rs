@@ -10,10 +10,10 @@ use tokio::sync::mpsc;
 use tokio::task::JoinSet;
 use tokio::time::{Instant, sleep_until, timeout};
 
-use crate::config::{IpVersion, Outbound, ProxyKind};
+use crate::config::{IpVersion, ProxyKind};
 use crate::dns::Whose;
 use crate::outbound;
-use crate::tunnel::{DIAL_TIMEOUT, Hub, Session, Tunnel, chain};
+use crate::tunnel::{DIAL_TIMEOUT, Hub, Session, Tunnel};
 
 /// How long nothing may happen before a way out is given up.
 const IDLE: Duration = Duration::from_secs(60);
@@ -106,7 +106,7 @@ impl Table {
 
 /// What a way out needs to know of a target.
 #[derive(Clone, Copy)]
-struct Way {
+struct Lookup {
     /// Whether packets go out by themselves.
     is_direct: bool,
     /// What stands for the address of a name if packets end here, so that nobody is asked for it.
@@ -118,14 +118,14 @@ struct Way {
 async fn find(
     tunnel: &Arc<Tunnel>,
     known: &mut HashMap<String, IpAddr>,
-    way: Way,
+    how: Lookup,
     session: &Session,
 ) -> Result<Option<IpAddr>, String> {
     let connection = &session.connection;
-    if let Some(ip) = way.stands_in {
+    if let Some(ip) = how.stands_in {
         return Ok(connection.dst_ip.or(Some(ip.into())));
     }
-    let is_direct = way.is_direct;
+    let is_direct = how.is_direct;
     let has_own = is_direct && tunnel.names.has_own_for_direct();
     if connection.host.is_empty() || connection.dst_ip.is_some() && !has_own {
         return Ok(connection.dst_ip);
@@ -136,7 +136,7 @@ async fn find(
     let whose = if is_direct { Whose::Direct } else { Whose::Any };
     let found = tunnel
         .names
-        .find_one(tunnel, whose, &connection.host, way.version);
+        .find_one(tunnel, whose, &connection.host, how.version);
     let found = timeout(DIAL_TIMEOUT, found).await;
     let found = found.map_err(|_| "context deadline exceeded".to_owned())?;
     let ip = found.map_err(|why| format!("can't resolve ip: {}", why.why))?;
@@ -153,6 +153,9 @@ async fn serve(
         return;
     };
     let mut session = first.session.clone();
+    if !tunnel.is_ready_for(&session) {
+        return;
+    }
     if let Err(why) = tunnel.prepare(&mut session) {
         return tunnel
             .log
@@ -169,40 +172,36 @@ async fn serve(
                 .warn(|| format!("[UDP] Parse metadata failed: {why}"));
         }
     };
-    let config = tunnel.config();
-    let chain = chain(config, &route.outbound);
-    let Some(last) = chain
-        .first()
-        .and_then(|name| config.outbounds.by_name.get(name))
-    else {
-        return;
-    };
-    let Outbound::Proxy(proxy) = last else {
-        return;
-    };
-    let way = Way {
-        is_direct: outbound::is_direct(proxy.kind),
-        stands_in: match proxy.kind {
+    let last = tunnel
+        .stations
+        .chain(&route.station, Some(&session.connection), false);
+    let kind = last[0].kind();
+    let how = Lookup {
+        is_direct: kind.is_some_and(outbound::is_direct),
+        stands_in: match kind {
             // The answer comes from there.
-            ProxyKind::Dns => Some(Ipv4Addr::new(127, 0, 0, 2)),
-            kind => (!outbound::is_way(kind)).then_some(Ipv4Addr::UNSPECIFIED),
+            Some(ProxyKind::Dns) => Some(Ipv4Addr::new(127, 0, 0, 2)),
+            kind => kind
+                .is_none_or(|kind| !outbound::is_way(kind))
+                .then_some(Ipv4Addr::UNSPECIFIED),
         },
-        version: (proxy.options.common()).map_or(IpVersion::Dual, |(_, common)| common.ip_version),
+        version: last[0].ip_version(),
     };
     // Which address stands for which name.
     let mut known = HashMap::new();
-    let ip = match find(tunnel, &mut known, way, &session).await {
+    let ip = match find(tunnel, &mut known, how, &session).await {
         Ok(Some(ip)) => ip,
         Ok(None) => return,
         Err(why) => return tunnel.tell_failure(&session, &route, &why.into()),
     };
-    let opened = timeout(DIAL_TIMEOUT, outbound::packets(tunnel, last, &session, ip)).await;
-    let packets = match opened.unwrap_or_else(|_| Err("context deadline exceeded".into())) {
-        Ok(packets) => packets,
+    let opened = tunnel.open_packets(&route.station, &session, ip).await;
+    let (packets, way) = match opened {
+        Ok(opened) => opened,
         Err(why) => return tunnel.tell_failure(&session, &route, &why),
     };
-    tunnel.tell(&session, &route, &chain);
-    let guard = tunnel.add(session, &route, chain);
+    tunnel.tell(&session, &route, &way.chain);
+    session.connection.dst_ip = Some(ip);
+    let guard = tunnel.add(session, &route, way);
 
     // Which address the client has for a target. What comes back has to come from that one.
     let mut told: HashMap<IpAddr, IpAddr> = HashMap::new();
@@ -217,7 +216,7 @@ async fn serve(
             && let given = session.address()
             && tunnel.prepare(&mut session).is_ok()
         {
-            match find(tunnel, &mut known, way, &session).await {
+            match find(tunnel, &mut known, how, &session).await {
                 Ok(Some(ip)) => {
                     if let Some(given) = given {
                         told.entry(ip).or_insert(given);
