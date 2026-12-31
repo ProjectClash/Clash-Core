@@ -1,0 +1,340 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "rules": [
+    {
+      "rule": "PROCESS-NAME,curl,A",
+      "type": "ProcessName",
+      "payload": "curl",
+      "target": "A",
+      "matches": {
+        "curl": "A"
+      },
+      "finds-process": [
+        "android",
+        "chrome",
+        "curl",
+        "kelvin",
+        "unknown",
+        "windows"
+      ]
+    },
+    {
+      "rule": "PROCESS-NAME,Curl.exe,A",
+      "type": "ProcessName",
+      "payload": "Curl.exe",
+      "target": "A",
+      "matches": {
+        "windows": "A"
+      },
+      "finds-process": [
+        "android",
+        "chrome",
+        "curl",
+        "kelvin",
+        "unknown",
+        "windows"
+      ]
+    },
+    {
+      "rule": "PROCESS-NAME,google chrome,A",
+      "type": "ProcessName",
+      "payload": "google chrome",
+      "target": "A",
+      "matches": {
+        "chrome": "A"
+      },
+      "finds-process": [
+        "android",
+        "chrome",
+        "curl",
+        "kelvin",
+        "unknown",
+        "windows"
+      ]
+    },
+    {
+      "rule": "PROCESS-NAME,keynote,A",
+      "type": "ProcessName",
+      "payload": "keynote",
+      "target": "A",
+      "matches": {
+        "kelvin": "A"
+      },
+      "finds-process": [
+        "android",
+        "chrome",
+        "curl",
+        "kelvin",
+        "unknown",
+        "windows"
+      ]
+    },
+    {
+      "rule": "PROCESS-NAME,com.example.app,A",
+      "type": "ProcessName",
+      "payload": "com.example.app",
+      "target": "A",
+      "matches": {
+        "android": "A"
+      },
+      "finds-process": [
+        "android",
+        "chrome",
+        "curl",
+        "kelvin",
+        "unknown",
+        "windows"
+      ]
+    },
+    {
+      "rule": "PROCESS-PATH,/usr/bin/curl,A",
+      "type": "ProcessPath",
+      "payload": "/usr/bin/curl",
+      "target": "A",
+      "matches": {
+        "curl": "A"
+      },
+      "finds-process": [
+        "android",
+        "chrome",
+        "curl",
+        "kelvin",
+        "unknown",
+        "windows"
+      ]
+    },
+    {
+      "rule": "PROCESS-PATH,/USR/BIN/CURL,A",
+      "type": "ProcessPath",
+      "payload": "/USR/BIN/CURL",
+      "target": "A",
+      "matches": {
+        "curl": "A"
+      },
+      "finds-process": [
+        "android",
+        "chrome",
+        "curl",
+        "kelvin",
+        "unknown",
+        "windows"
+      ]
+    },
+    {
+      "rule": "PROCESS-PATH,c:\\windows\\system32\\curl.exe,A",
+      "type": "ProcessPath",
+      "payload": "c:\\windows\\system32\\curl.exe",
+      "target": "A",
+      "matches": {
+        "windows": "A"
+      },
+      "finds-process": [
+        "android",
+        "chrome",
+        "curl",
+        "kelvin",
+        "unknown",
+        "windows"
+      ]
+    },
+    {
+      "rule": "PROCESS-NAME-WILDCARD,*curl*,A",
+      "type": "ProcessNameWildcard",
+      "payload": "*curl*",
+      "target": "A",
+      "matches": {
+        "curl": "A",
+        "windows": "A"
+      },
+      "finds-process": [
+        "android",
+        "chrome",
+        "curl",
+        "kelvin",
+        "unknown",
+        "windows"
+      ]
+    },
+    {
+      "rule": "PROCESS-NAME-WILDCARD,com.example.*,A",
+      "type": "ProcessNameWildcard",
+      "payload": "com.example.*",
+      "target": "A",
+      "matches": {
+        "android": "A"
+      },
+      "finds-process": [
+        "android",
+        "chrome",
+        "curl",
+        "kelvin",
+        "unknown",
+        "windows"
+      ]
+    },
+    {
+      "rule": "PROCESS-NAME-WILDCARD,????,A",
+      "type": "ProcessNameWildcard",
+      "payload": "????",
+      "target": "A",
+      "matches": {
+        "curl": "A"
+      },
+      "finds-process": [
+        "android",
+        "chrome",
+        "curl",
+        "kelvin",
+        "unknown",
+        "windows"
+      ]
+    },
+    {
+      "rule": "PROCESS-NAME-WILDCARD,*,A",
+      "type": "ProcessNameWildcard",
+      "payload": "*",
+      "target": "A",
+      "matches": {
+        "android": "A",
+        "chrome": "A",
+        "curl": "A",
+        "kelvin": "A",
+        "unknown": "A",
+        "windows": "A"
+      },
+      "finds-process": [
+        "android",
+        "chrome",
+        "curl",
+        "kelvin",
+        "unknown",
+        "windows"
+      ]
+    },
+    {
+      "rule": "PROCESS-PATH-WILDCARD,/Applications/*,A",
+      "type": "ProcessPathWildcard",
+      "payload": "/Applications/*",
+      "target": "A",
+      "matches": {
+        "chrome": "A",
+        "kelvin": "A"
+      },
+      "finds-process": [
+        "android",
+        "chrome",
+        "curl",
+        "kelvin",
+        "unknown",
+        "windows"
+      ]
+    },
+    {
+      "rule": "PROCESS-PATH-WILDCARD,c:\\windows\\*,A",
+      "type": "ProcessPathWildcard",
+      "payload": "c:\\windows\\*",
+      "target": "A",
+      "matches": {
+        "windows": "A"
+      },
+      "finds-process": [
+        "android",
+        "chrome",
+        "curl",
+        "kelvin",
+        "unknown",
+        "windows"
+      ]
+    },
+    {
+      "rule": "PROCESS-NAME-REGEX,^curl(\\.exe)?$,A",
+      "type": "ProcessNameRegex",
+      "payload": "^curl(\\.exe)?$",
+      "target": "A",
+      "matches": {
+        "curl": "A",
+        "windows": "A"
+      },
+      "finds-process": [
+        "android",
+        "chrome",
+        "curl",
+        "kelvin",
+        "unknown",
+        "windows"
+      ]
+    },
+    {
+      "rule": "PROCESS-NAME-REGEX,^com\\.(?!other),A",
+      "type": "ProcessNameRegex",
+      "payload": "^com\\.(?!other)",
+      "target": "A",
+      "matches": {
+        "android": "A"
+      },
+      "finds-process": [
+        "android",
+        "chrome",
+        "curl",
+        "kelvin",
+        "unknown",
+        "windows"
+      ]
+    },
+    {
+      "rule": "PROCESS-NAME-REGEX,(,A",
+      "error": "error parsing regexp: missing closing ) in `(`"
+    },
+    {
+      "rule": "PROCESS-NAME-REGEX,^.{1,4}$,A",
+      "type": "ProcessNameRegex",
+      "payload": "^.{1,4}$",
+      "target": "A",
+      "matches": {
+        "curl": "A"
+      },
+      "finds-process": [
+        "android",
+        "chrome",
+        "curl",
+        "kelvin",
+        "unknown",
+        "windows"
+      ]
+    },
+    {
+      "rule": "PROCESS-PATH-REGEX,/bin/.+,A",
+      "type": "ProcessPathRegex",
+      "payload": "/bin/.+",
+      "target": "A",
+      "matches": {
+        "curl": "A"
+      },
+      "finds-process": [
+        "android",
+        "chrome",
+        "curl",
+        "kelvin",
+        "unknown",
+        "windows"
+      ]
+    },
+    {
+      "rule": "PROCESS-PATH-REGEX,^$,A",
+      "type": "ProcessPathRegex",
+      "payload": "^$",
+      "target": "A",
+      "matches": {
+        "unknown": "A"
+      },
+      "finds-process": [
+        "android",
+        "chrome",
+        "curl",
+        "kelvin",
+        "unknown",
+        "windows"
+      ]
+    }
+  ]
+}

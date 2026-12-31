@@ -1,0 +1,301 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "rules": [
+    {
+      "rule": "AND,((DOMAIN-SUFFIX,example.com),(NETWORK,UDP)),A",
+      "type": "AND",
+      "payload": "((DomainSuffix,example.com) && (Network,udp))",
+      "target": "A",
+      "matches": {
+        "quic": "A"
+      }
+    },
+    {
+      "rule": "AND,((NETWORK,UDP),(IP-CIDR,192.0.2.0/24)),A",
+      "type": "AND",
+      "payload": "((Network,udp) && (IPCIDR,192.0.2.0/24))",
+      "target": "A",
+      "resolves": [
+        "quic"
+      ]
+    },
+    {
+      "rule": "AND,((IP-CIDR,192.0.2.0/24),(NETWORK,UDP)),A",
+      "type": "AND",
+      "payload": "((IPCIDR,192.0.2.0/24) && (Network,udp))",
+      "target": "A",
+      "resolves": [
+        "other",
+        "quic",
+        "web"
+      ]
+    },
+    {
+      "rule": "AND,((IP-CIDR,192.0.2.0/24,no-resolve),(DST-PORT,80)),A",
+      "type": "AND",
+      "payload": "((IPCIDR,192.0.2.0/24) && (DstPort,80))",
+      "target": "A",
+      "matches": {
+        "other": "A"
+      }
+    },
+    {
+      "rule": "OR,((DST-PORT,80),(NETWORK,UDP)),A",
+      "type": "OR",
+      "payload": "((DstPort,80) || (Network,udp))",
+      "target": "A",
+      "matches": {
+        "other": "A",
+        "quic": "A"
+      }
+    },
+    {
+      "rule": "OR,((NETWORK,UDP),(PROCESS-NAME,curl)),A",
+      "type": "OR",
+      "payload": "((Network,udp) || (ProcessName,curl))",
+      "target": "A",
+      "matches": {
+        "quic": "A"
+      },
+      "finds-process": [
+        "other",
+        "web"
+      ]
+    },
+    {
+      "rule": "NOT,((DOMAIN,example.org)),A",
+      "type": "NOT",
+      "payload": "(!(Domain,example.org))",
+      "target": "A",
+      "matches": {
+        "quic": "A",
+        "web": "A"
+      }
+    },
+    {
+      "rule": "AND,((OR,((DST-PORT,80),(DST-PORT,443))),(NOT,((NETWORK,UDP)))),A",
+      "type": "AND",
+      "payload": "((OR,((DstPort,80) || (DstPort,443))) && (NOT,(!(Network,udp))))",
+      "target": "A",
+      "matches": {
+        "other": "A",
+        "web": "A"
+      }
+    },
+    {
+      "rule": "NOT,((AND,((DST-PORT,443),(NOT,((NETWORK,TCP)))))),A",
+      "type": "NOT",
+      "payload": "(!(AND,((DstPort,443) && (NOT,(!(Network,tcp))))))",
+      "target": "A",
+      "matches": {
+        "other": "A",
+        "web": "A"
+      }
+    },
+    {
+      "rule": "and,((domain-suffix,example.com),(network,udp)),A",
+      "type": "AND",
+      "payload": "((DomainSuffix,example.com) && (Network,udp))",
+      "target": "A",
+      "matches": {
+        "quic": "A"
+      }
+    },
+    {
+      "rule": "AND, ( ( DOMAIN-SUFFIX , example.com ) , ( NETWORK , UDP ) ) ,A",
+      "type": "AND",
+      "payload": "((DomainSuffix,example.com) && (Network,udp))",
+      "target": "A",
+      "matches": {
+        "quic": "A"
+      }
+    },
+    {
+      "rule": "AND,((DOMAIN-SUFFIX,example.com) (NETWORK,UDP)),A",
+      "type": "AND",
+      "payload": "((DomainSuffix,example.com) && (Network,udp))",
+      "target": "A",
+      "matches": {
+        "quic": "A"
+      }
+    },
+    {
+      "rule": "AND,((DOMAIN-REGEX,^(www|api)\\.example\\.com$),(NETWORK,TCP)),A",
+      "type": "AND",
+      "payload": "((DomainRegex,^(www|api)\\.example\\.com$) && (Network,tcp))",
+      "target": "A",
+      "matches": {
+        "web": "A"
+      }
+    },
+    {
+      "rule": "OR,((DOMAIN-REGEX,^[a-z]{3,5}\\.)),A",
+      "type": "OR",
+      "payload": "((DomainRegex,^[a-z]{3,5}\\.))",
+      "target": "A",
+      "matches": {
+        "quic": "A",
+        "web": "A"
+      }
+    },
+    {
+      "rule": "AND,((DOMAIN,example.org)),A",
+      "type": "AND",
+      "payload": "((Domain,example.org))",
+      "target": "A",
+      "matches": {
+        "other": "A"
+      }
+    },
+    {
+      "rule": "AND,(),A",
+      "type": "AND",
+      "payload": "()",
+      "target": "A",
+      "matches": {
+        "other": "A",
+        "quic": "A",
+        "web": "A"
+      }
+    },
+    {
+      "rule": "OR,(),A",
+      "type": "OR",
+      "payload": "()",
+      "target": "A"
+    },
+    {
+      "rule": "NOT,(),A",
+      "error": "not rule must contain one rule"
+    },
+    {
+      "rule": "AND,(()),A",
+      "error": "[] format is error"
+    },
+    {
+      "rule": "NOT,((DOMAIN,a),(DOMAIN,b)),A",
+      "error": "not rule must contain one rule"
+    },
+    {
+      "rule": "AND,DOMAIN,example.com,A",
+      "error": "payload format error"
+    },
+    {
+      "rule": "AND,(DOMAIN,example.org),A",
+      "type": "AND",
+      "payload": "()",
+      "target": "A",
+      "matches": {
+        "other": "A",
+        "quic": "A",
+        "web": "A"
+      }
+    },
+    {
+      "rule": "NOT,(DOMAIN,example.org),A",
+      "error": "not rule must contain one rule"
+    },
+    {
+      "rule": "AND,((DOMAIN,example.com),A",
+      "error": "format error is missing )"
+    },
+    {
+      "rule": "AND,(DOMAIN,example.com)),A",
+      "error": "missing '('"
+    },
+    {
+      "rule": "AND,((MATCH)),A",
+      "error": "unsupported rule type [MATCH] on logic rule"
+    },
+    {
+      "rule": "AND,((MATCH),(NETWORK,TCP)),A",
+      "error": "unsupported rule type [MATCH] on logic rule"
+    },
+    {
+      "rule": "AND,((SUB-RULE,(NETWORK,TCP),tcp)),A",
+      "error": "unsupported rule type [SUB-RULE] on logic rule"
+    },
+    {
+      "rule": "AND,((NOPE,x)),A",
+      "error": "unsupported rule type: NOPE"
+    },
+    {
+      "rule": "AND,((IP-CIDR,nope)),A",
+      "error": "payloadRule error"
+    },
+    {
+      "rule": "AND,((DOMAIN)),A",
+      "error": "missing subsequent parameters: DOMAIN"
+    },
+    {
+      "rule": "SUB-RULE,(NETWORK,TCP),tcp",
+      "type": "SubRules",
+      "payload": "(NETWORK,TCP)",
+      "target": "tcp",
+      "matches": {
+        "other": "ORG",
+        "web": "TLS"
+      }
+    },
+    {
+      "rule": "SUB-RULE,(NETWORK,UDP),tcp",
+      "type": "SubRules",
+      "payload": "(NETWORK,UDP)",
+      "target": "tcp",
+      "matches": {
+        "quic": "TLS"
+      }
+    },
+    {
+      "rule": "SUB-RULE,(NETWORK,TCP),nested",
+      "type": "SubRules",
+      "payload": "(NETWORK,TCP)",
+      "target": "nested",
+      "matches": {
+        "other": "ORG",
+        "web": "NESTED"
+      }
+    },
+    {
+      "rule": "SUB-RULE,(NETWORK,TCP),pass",
+      "type": "SubRules",
+      "payload": "(NETWORK,TCP)",
+      "target": "pass",
+      "matches": {
+        "other": "AFTER",
+        "web": "AFTER"
+      }
+    },
+    {
+      "rule": "SUB-RULE,(NETWORK,TCP),empty",
+      "type": "SubRules",
+      "payload": "(NETWORK,TCP)",
+      "target": "empty"
+    },
+    {
+      "rule": "SUB-RULE,(NETWORK,TCP),missing",
+      "type": "SubRules",
+      "payload": "(NETWORK,TCP)",
+      "target": "missing"
+    },
+    {
+      "rule": "SUB-RULE,((NETWORK,TCP)),tcp",
+      "error": "unsupported rule type: (NETWORK"
+    },
+    {
+      "rule": "SUB-RULE,NETWORK,TCP,tcp",
+      "error": "Sub-Rule rule must contain one rule"
+    },
+    {
+      "rule": "SUB-RULE,(OR,((NETWORK,TCP),(DST-PORT,443))),tcp",
+      "type": "SubRules",
+      "payload": "(OR,((NETWORK,TCP),(DST-PORT,443)))",
+      "target": "tcp",
+      "matches": {
+        "other": "ORG",
+        "quic": "TLS",
+        "web": "TLS"
+      }
+    }
+  ]
+}

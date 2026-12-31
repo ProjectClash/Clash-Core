@@ -1,0 +1,161 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "rules": [
+    {
+      "rule": "MATCH,A",
+      "type": "Match",
+      "target": "A",
+      "matches": {
+        "any": "A"
+      }
+    },
+    {
+      "rule": "match,A",
+      "type": "Match",
+      "target": "A",
+      "matches": {
+        "any": "A"
+      }
+    },
+    {
+      "rule": "MATCH",
+      "error": "format invalid"
+    },
+    {
+      "rule": "MATCH,",
+      "error": "format invalid"
+    },
+    {
+      "rule": "MATCH,A,B",
+      "type": "Match",
+      "target": "A",
+      "matches": {
+        "any": "A"
+      }
+    },
+    {
+      "rule": "MATCH, A ",
+      "type": "Match",
+      "target": "A",
+      "matches": {
+        "any": "A"
+      }
+    },
+    {
+      "rule": "FINAL,A",
+      "error": "format invalid"
+    },
+    {
+      "rule": "DOMAIN,example.com",
+      "error": "format invalid"
+    },
+    {
+      "rule": "DOMAIN,example.com,",
+      "error": "format invalid"
+    },
+    {
+      "rule": "DOMAIN,,A",
+      "error": "missing subsequent parameters: DOMAIN"
+    },
+    {
+      "rule": "DOMAIN",
+      "error": "format invalid"
+    },
+    {
+      "rule": "",
+      "error": "format invalid"
+    },
+    {
+      "rule": ",",
+      "error": "format invalid"
+    },
+    {
+      "rule": ",,A",
+      "error": "missing subsequent parameters: "
+    },
+    {
+      "rule": " DOMAIN , example.com , A ",
+      "type": "Domain",
+      "payload": "example.com",
+      "target": "A",
+      "matches": {
+        "any": "A"
+      }
+    },
+    {
+      "rule": "\tDOMAIN,example.com,A",
+      "error": "unsupported rule type: \tDOMAIN"
+    },
+    {
+      "rule": "DOMAIN,example.com\t,A",
+      "type": "Domain",
+      "payload": "example.com\t",
+      "target": "A"
+    },
+    {
+      "rule": "DOMAIN,example.com,A,no-resolve",
+      "type": "Domain",
+      "payload": "example.com",
+      "target": "A",
+      "matches": {
+        "any": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN,example.com,A # note",
+      "type": "Domain",
+      "payload": "example.com",
+      "target": "A # note",
+      "matches": {
+        "any": "A # note"
+      }
+    },
+    {
+      "rule": "IP-CIDR,192.0.2.0/24,A, no-resolve ",
+      "type": "IPCIDR",
+      "payload": "192.0.2.0/24",
+      "target": "A",
+      "matches": {
+        "any": "A"
+      }
+    },
+    {
+      "rule": "IP-CIDR,192.0.2.0/24,A,",
+      "type": "IPCIDR",
+      "payload": "192.0.2.0/24",
+      "target": "A",
+      "matches": {
+        "any": "A"
+      },
+      "resolves": [
+        "any"
+      ]
+    },
+    {
+      "rule": "DOMAIN,example.com,代理 🚀",
+      "type": "Domain",
+      "payload": "example.com",
+      "target": "代理 🚀",
+      "matches": {
+        "any": "代理 🚀"
+      }
+    },
+    {
+      "rule": "DOMAIN-SUFFIX,example.com,A,B,C",
+      "type": "DomainSuffix",
+      "payload": "example.com",
+      "target": "A",
+      "matches": {
+        "any": "A"
+      }
+    },
+    {
+      "rule": "DOMAIN_SUFFIX,example.com,A",
+      "error": "unsupported rule type: DOMAIN_SUFFIX"
+    },
+    {
+      "rule": "IP-CIDR",
+      "error": "format invalid"
+    }
+  ]
+}

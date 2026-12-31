@@ -1,0 +1,368 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "rules": [
+    {
+      "rule": "DST-PORT,443,A",
+      "type": "DstPort",
+      "payload": "443",
+      "target": "A",
+      "matches": {
+        "web": "A"
+      }
+    },
+    {
+      "rule": "DST-PORT,80/443,A",
+      "type": "DstPort",
+      "payload": "80/443",
+      "target": "A",
+      "matches": {
+        "web": "A"
+      }
+    },
+    {
+      "rule": "DST-PORT,400-500,A",
+      "type": "DstPort",
+      "payload": "400-500",
+      "target": "A",
+      "matches": {
+        "web": "A"
+      }
+    },
+    {
+      "rule": "DST-PORT,500-400,A",
+      "type": "DstPort",
+      "payload": "500-400",
+      "target": "A",
+      "matches": {
+        "web": "A"
+      }
+    },
+    {
+      "rule": "DST-PORT,53/400-500,A",
+      "type": "DstPort",
+      "payload": "53/400-500",
+      "target": "A",
+      "matches": {
+        "dns": "A",
+        "web": "A"
+      }
+    },
+    {
+      "rule": "DST-PORT,443-443,A",
+      "type": "DstPort",
+      "payload": "443-443",
+      "target": "A",
+      "matches": {
+        "web": "A"
+      }
+    },
+    {
+      "rule": "DST-PORT,0,A",
+      "type": "DstPort",
+      "payload": "0",
+      "target": "A",
+      "matches": {
+        "zero": "A"
+      }
+    },
+    {
+      "rule": "DST-PORT,65535,A",
+      "type": "DstPort",
+      "payload": "65535",
+      "target": "A",
+      "matches": {
+        "high": "A"
+      }
+    },
+    {
+      "rule": "DST-PORT,65536,A",
+      "error": "payloadRule error, invalid range: 65536"
+    },
+    {
+      "rule": "DST-PORT,-1,A",
+      "error": "payloadRule error, invalid range: -1"
+    },
+    {
+      "rule": "DST-PORT,+443,A",
+      "error": "payloadRule error, invalid range: +443"
+    },
+    {
+      "rule": "DST-PORT,0443,A",
+      "type": "DstPort",
+      "payload": "0443",
+      "target": "A",
+      "matches": {
+        "web": "A"
+      }
+    },
+    {
+      "rule": "DST-PORT,0x1bb,A",
+      "error": "payloadRule error, invalid range: 0x1bb"
+    },
+    {
+      "rule": "DST-PORT,443-,A",
+      "error": "payloadRule error, invalid range: 443-"
+    },
+    {
+      "rule": "DST-PORT,-443,A",
+      "error": "payloadRule error, invalid range: -443"
+    },
+    {
+      "rule": "DST-PORT,400-450-500,A",
+      "error": "payloadRule error, invalid range: 400-450-500"
+    },
+    {
+      "rule": "DST-PORT,400 - 500,A",
+      "type": "DstPort",
+      "payload": "400 - 500",
+      "target": "A",
+      "matches": {
+        "web": "A"
+      }
+    },
+    {
+      "rule": "DST-PORT,443/,A",
+      "type": "DstPort",
+      "payload": "443/",
+      "target": "A",
+      "matches": {
+        "web": "A"
+      }
+    },
+    {
+      "rule": "DST-PORT,/443,A",
+      "type": "DstPort",
+      "payload": "/443",
+      "target": "A",
+      "matches": {
+        "web": "A"
+      }
+    },
+    {
+      "rule": "DST-PORT,/,A",
+      "error": "payloadRule error"
+    },
+    {
+      "rule": "DST-PORT,*,A",
+      "error": "payloadRule error"
+    },
+    {
+      "rule": "DST-PORT,http,A",
+      "error": "payloadRule error, invalid range: http"
+    },
+    {
+      "rule": "DST-PORT,1/2/3/4/5/6/7/8/9/10/11/12/13/14/15/16/17/18/19/20/21/22/23/24/25/26/27/28,A",
+      "type": "DstPort",
+      "payload": "1/2/3/4/5/6/7/8/9/10/11/12/13/14/15/16/17/18/19/20/21/22/23/24/25/26/27/28",
+      "target": "A"
+    },
+    {
+      "rule": "DST-PORT,1/2/3/4/5/6/7/8/9/10/11/12/13/14/15/16/17/18/19/20/21/22/23/24/25/26/27/28/29,A",
+      "error": "payloadRule error, intRanges error, too many ranges to use, maximum support 28 ranges"
+    },
+    {
+      "rule": "SRC-PORT,50000,A",
+      "type": "SrcPort",
+      "payload": "50000",
+      "target": "A",
+      "matches": {
+        "web": "A"
+      }
+    },
+    {
+      "rule": "SRC-PORT,53,A",
+      "type": "SrcPort",
+      "payload": "53",
+      "target": "A",
+      "matches": {
+        "dns": "A"
+      }
+    },
+    {
+      "rule": "IN-PORT,7890-7891,A",
+      "type": "InPort",
+      "payload": "7890-7891",
+      "target": "A",
+      "matches": {
+        "dns": "A",
+        "web": "A"
+      }
+    },
+    {
+      "rule": "IN-PORT,,A",
+      "error": "missing subsequent parameters: IN-PORT"
+    },
+    {
+      "rule": "DSCP,46,A",
+      "type": "DSCP",
+      "payload": "46",
+      "target": "A",
+      "matches": {
+        "dns": "A"
+      }
+    },
+    {
+      "rule": "DSCP,0,A",
+      "type": "DSCP",
+      "payload": "0",
+      "target": "A",
+      "matches": {
+        "web": "A",
+        "zero": "A"
+      }
+    },
+    {
+      "rule": "DSCP,0-63,A",
+      "type": "DSCP",
+      "payload": "0-63",
+      "target": "A",
+      "matches": {
+        "dns": "A",
+        "high": "A",
+        "web": "A",
+        "zero": "A"
+      }
+    },
+    {
+      "rule": "DSCP,63,A",
+      "type": "DSCP",
+      "payload": "63",
+      "target": "A",
+      "matches": {
+        "high": "A"
+      }
+    },
+    {
+      "rule": "DSCP,64,A",
+      "error": "DSCP couldn't be negative or exceed 63"
+    },
+    {
+      "rule": "DSCP,256,A",
+      "error": "parse DSCP rule fail: invalid range: 256"
+    },
+    {
+      "rule": "DSCP,*,A",
+      "type": "DSCP",
+      "payload": "*",
+      "target": "A",
+      "matches": {
+        "dns": "A",
+        "high": "A",
+        "web": "A",
+        "zero": "A"
+      }
+    },
+    {
+      "rule": "DSCP,x,A",
+      "error": "parse DSCP rule fail: invalid range: x"
+    },
+    {
+      "rule": "UID,501,A",
+      "type": "Uid",
+      "payload": "501",
+      "target": "A",
+      "matches": {
+        "web": "A"
+      },
+      "finds-process": [
+        "dns",
+        "high",
+        "web",
+        "zero"
+      ]
+    },
+    {
+      "rule": "UID,0,A",
+      "type": "Uid",
+      "payload": "0",
+      "target": "A",
+      "finds-process": [
+        "dns",
+        "high",
+        "web",
+        "zero"
+      ]
+    },
+    {
+      "rule": "UID,500-600,A",
+      "type": "Uid",
+      "payload": "500-600",
+      "target": "A",
+      "matches": {
+        "web": "A"
+      },
+      "finds-process": [
+        "dns",
+        "high",
+        "web",
+        "zero"
+      ]
+    },
+    {
+      "rule": "UID,4294967295,A",
+      "type": "Uid",
+      "payload": "4294967295",
+      "target": "A",
+      "matches": {
+        "high": "A"
+      },
+      "finds-process": [
+        "dns",
+        "high",
+        "web",
+        "zero"
+      ]
+    },
+    {
+      "rule": "UID,4294967296,A",
+      "error": "payloadRule error, invalid range: 4294967296"
+    },
+    {
+      "rule": "UID,*,A",
+      "error": "payloadRule error"
+    },
+    {
+      "rule": "UID,root,A",
+      "error": "payloadRule error, invalid range: root"
+    },
+    {
+      "rule": "NETWORK,tcp,A",
+      "type": "Network",
+      "payload": "tcp",
+      "target": "A",
+      "matches": {
+        "high": "A",
+        "web": "A",
+        "zero": "A"
+      }
+    },
+    {
+      "rule": "NETWORK,UDP,A",
+      "type": "Network",
+      "payload": "udp",
+      "target": "A",
+      "matches": {
+        "dns": "A"
+      }
+    },
+    {
+      "rule": "NETWORK,Tcp,A",
+      "type": "Network",
+      "payload": "tcp",
+      "target": "A",
+      "matches": {
+        "high": "A",
+        "web": "A",
+        "zero": "A"
+      }
+    },
+    {
+      "rule": "NETWORK,icmp,A",
+      "error": "unsupported network type, only TCP/UDP"
+    },
+    {
+      "rule": "NETWORK,tcp/udp,A",
+      "error": "unsupported network type, only TCP/UDP"
+    }
+  ]
+}
