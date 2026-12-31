@@ -169,7 +169,8 @@ impl ProxyProvider {
                     let through = Value::Text(self.dialer_proxy.as_str().into());
                     fields.insert("dialer-proxy", through);
                 }
-                self.overrides.apply(&self.renames, &mut fields);
+                (self.overrides.apply(&self.renames, &mut fields))
+                    .map_err(|why| Error(format!("proxy {at} override error: {why}")))?;
                 let proxy = Proxy::read(&fields)
                     .map_err(|why| Error(format!("proxy {at} error: {}", why.0)))?;
                 proxies.push(Outbound::Proxy(proxy));

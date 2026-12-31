@@ -243,16 +243,18 @@ fn integer(text: &str, bits: u32, signed: bool) -> Result<i128, String> {
     Ok(number)
 }
 
-/// Takes out the underscores of a number, each of which has to stand between two digits.
-fn without_underscores(text: &str) -> Option<String> {
-    let bytes = text.as_bytes();
-    let is_digit = |at: usize| bytes.get(at).is_some_and(u8::is_ascii_digit);
-    let mut places = text.match_indices('_');
-    let right = places.all(|(at, _)| at > 0 && is_digit(at - 1) && is_digit(at + 1));
-    right.then(|| text.replace('_', ""))
+/// Reads a number as Go does, but for hexadecimal fractions such as `0x1p-2`.
+pub fn float(text: &str) -> Result<f64, &'static str> {
+    let number: f64 = crate::yaml::without_underscores(text)
+        .and_then(|text| text.parse().ok())
+        .filter(|number: &f64| !number.is_nan() || !text.starts_with(['-', '+']))
+        .ok_or("invalid syntax")?;
+    if number.is_infinite() && text.contains(|c: char| c.is_ascii_digit()) {
+        return Err("value out of range");
+    }
+    Ok(number)
 }
 
-/// Unlike the reference, it takes no hexadecimal fraction, such as `0x1p-2`.
 impl Field for f64 {
     fn type_name() -> String {
         "float64".to_owned()
@@ -263,21 +265,10 @@ impl Field for f64 {
             Value::Float(number) => *number,
             Value::Int(number) => *number as Self,
             Value::Uint(number) => *number as Self,
-            Value::Text(text) => {
-                let wrong = |why: &str| {
-                    let text = crate::rules::text::quote(text);
-                    format!(
-                        "cannot parse '{name}' as int: strconv.ParseFloat: parsing {text}: {why}"
-                    )
-                };
-                let number: Self = without_underscores(text)
-                    .and_then(|text| text.parse().ok())
-                    .ok_or_else(|| wrong("invalid syntax"))?;
-                if number.is_infinite() && text.contains(|c: char| c.is_ascii_digit()) {
-                    return Err(wrong("value out of range"));
-                }
-                number
-            }
+            Value::Text(text) => float(text).map_err(|why| {
+                let text = crate::rules::text::quote(text);
+                format!("cannot parse '{name}' as int: strconv.ParseFloat: parsing {text}: {why}")
+            })?,
             _ => return Self::mismatch(name, value),
         };
         Ok(())
@@ -308,7 +299,7 @@ impl Field for Bytes {
 }
 
 /// Reads something that has a text form of its own. `otherwise` tells what is wrong with a value that is no text.
-fn fill_from_text<T>(
+pub fn fill_from_text<T>(
     out: &mut T,
     (name, type_name): (&str, &str),
     value: &Value,
@@ -324,7 +315,7 @@ fn fill_from_text<T>(
 }
 
 /// What the reference says of a value that is no address: it takes one for a struct with these fields.
-fn no_address(name: &str, value: &Value, fields: [&str; 2]) -> Result<(), String> {
+pub fn no_address(name: &str, value: &Value, fields: [&str; 2]) -> Result<(), String> {
     match value {
         Value::Map(_) | Value::Mixed(_) => {
             let missing = fields.map(|field| match value {

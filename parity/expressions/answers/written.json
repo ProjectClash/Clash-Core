@@ -1,0 +1,5252 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "expressions": [
+    {
+      "set": {
+        "name": "[a] Tokyo 01 | x2"
+      }
+    },
+    {
+      "set": {
+        "plugin-opts": {
+          "mode": "tls"
+        }
+      }
+    },
+    {
+      "set": {
+        "alpn": [
+          "H2",
+          "HTTP/1.1",
+          "H2"
+        ]
+      }
+    },
+    {
+      "gone": [
+        "udp"
+      ]
+    },
+    {
+      "set": {
+        "opts": {
+          "a b": 1,
+          "headers": {
+            "Host": "h.example",
+            "X10": "a",
+            "X2": "b"
+          },
+          "on": true
+        }
+      },
+      "gone": [
+        "udp"
+      ]
+    },
+    {
+      "set": {
+        "alpn": [
+          "http/1.1"
+        ]
+      }
+    },
+    {
+      "set": {
+        "servers": [
+          {
+            "name": "s1",
+            "port": 1
+          },
+          {
+            "name": "s2"
+          },
+          {
+            "name": "s3",
+            "tags": [
+              "a",
+              "b"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "set": {
+        "opts": {}
+      }
+    },
+    {
+      "set": {
+        "alpn": []
+      }
+    },
+    {},
+    {
+      "error": "column 7: del(.) cannot be represented by a mapping override"
+    },
+    {
+      "error": "column 5: expected path starting with '.'"
+    },
+    {
+      "error": "column 7: expected ')' after del arguments"
+    },
+    {
+      "set": {
+        "servers": [
+          {
+            "enabled": false,
+            "name": "s2"
+          },
+          {
+            "enabled": true,
+            "name": "s3",
+            "tags": [
+              "a",
+              "b"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "set": {
+        "servers": [
+          {
+            "enabled": true,
+            "port": 1
+          },
+          {
+            "enabled": false,
+            "name": "s2"
+          },
+          {
+            "enabled": true,
+            "name": "s3",
+            "tags": [
+              "a",
+              "b"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "set": {
+        "servers": [
+          {
+            "enabled": false,
+            "name": "s2"
+          },
+          {
+            "enabled": true,
+            "name": "s3",
+            "tags": [
+              "a",
+              "b"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "error": "column 21: expected ')' after del arguments"
+    },
+    {
+      "set": {
+        "name": "x"
+      },
+      "gone": [
+        "udp"
+      ]
+    },
+    {
+      "set": {
+        "name": "TOKYO 01 | X2"
+      }
+    },
+    {
+      "set": {
+        "name": "[ss] Tokyo 01 | x2:443"
+      }
+    },
+    {
+      "set": {
+        "tls": true
+      }
+    },
+    {},
+    {
+      "set": {
+        "alpn": [
+          "h2",
+          "http/1.1"
+        ]
+      }
+    },
+    {
+      "set": {
+        "names": [
+          "s1",
+          "s3"
+        ]
+      }
+    },
+    {
+      "set": {
+        "servers": [
+          {
+            "enabled": true,
+            "name": "s1",
+            "port": 1
+          },
+          {
+            "enabled": true,
+            "name": "s3",
+            "tags": [
+              "a",
+              "b"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "set": {
+        "opts": {
+          "A B": 1,
+          "HEADERS": {
+            "Host": "h.example",
+            "X10": "a",
+            "X2": "b"
+          },
+          "ON": true,
+          "PATH": "/ws"
+        }
+      }
+    },
+    {
+      "set": {
+        "ALPN": [
+          "h2",
+          "http/1.1",
+          "h2"
+        ],
+        "BIG": 9007199254740993,
+        "DEEP": [
+          [
+            1,
+            [
+              2,
+              [
+                3
+              ]
+            ]
+          ],
+          [],
+          "x"
+        ],
+        "EMPTY": "",
+        "ENTRIES": [
+          {
+            "key": "b",
+            "value": 1
+          },
+          {
+            "key": "a",
+            "value": [
+              "x"
+            ]
+          }
+        ],
+        "HEX": "0x1F",
+        "HOLLOW": {},
+        "LINES": "one\ntwo\n",
+        "MINUS": -7,
+        "MIXED": [
+          null,
+          false,
+          true,
+          5,
+          "5",
+          "b",
+          "a",
+          {
+            "float": "1.5"
+          }
+        ],
+        "NAME": "Tokyo 01 | x2",
+        "NONE": null,
+        "NUMS": [
+          3,
+          {
+            "float": "1"
+          },
+          1,
+          -2,
+          {
+            "float": "2.5"
+          }
+        ],
+        "OPTS": {
+          "a b": 1,
+          "headers": {
+            "Host": "h.example",
+            "X10": "a",
+            "X2": "b"
+          },
+          "on": true,
+          "path": "/ws"
+        },
+        "PORT": 443,
+        "RATE": {
+          "float": "1.5"
+        },
+        "SERVER": "a.example",
+        "SERVERS": [
+          {
+            "enabled": true,
+            "name": "s1",
+            "port": 1
+          },
+          {
+            "enabled": false,
+            "name": "s2"
+          },
+          {
+            "enabled": true,
+            "name": "s3",
+            "tags": [
+              "a",
+              "b"
+            ]
+          }
+        ],
+        "TEXT": "a,b,,c",
+        "TFO": false,
+        "TYPE": "ss",
+        "UDP": true,
+        "VOID": [],
+        "WORD": " Größe\tß "
+      },
+      "gone": [
+        "alpn",
+        "big",
+        "deep",
+        "empty",
+        "entries",
+        "hex",
+        "hollow",
+        "lines",
+        "minus",
+        "mixed",
+        "name",
+        "none",
+        "nums",
+        "opts",
+        "port",
+        "rate",
+        "server",
+        "servers",
+        "text",
+        "tfo",
+        "type",
+        "udp",
+        "void",
+        "word"
+      ]
+    },
+    {},
+    {},
+    {
+      "error": "filter expression must produce a mapping, got !!str"
+    },
+    {
+      "set": {
+        "a b": 1,
+        "headers": {
+          "Host": "h.example",
+          "X10": "a",
+          "X2": "b"
+        },
+        "on": true,
+        "path": "/ws"
+      },
+      "gone": [
+        "alpn",
+        "big",
+        "deep",
+        "empty",
+        "entries",
+        "hex",
+        "hollow",
+        "lines",
+        "minus",
+        "mixed",
+        "name",
+        "none",
+        "nums",
+        "opts",
+        "port",
+        "rate",
+        "server",
+        "servers",
+        "text",
+        "tfo",
+        "type",
+        "udp",
+        "void",
+        "word"
+      ]
+    },
+    {
+      "error": "filter expression must produce a mapping, got !!null"
+    },
+    {
+      "error": "expression produced 3 results; collect them with [...]"
+    },
+    {
+      "set": {
+        "enabled": true,
+        "name": "s1",
+        "port": 1
+      },
+      "gone": [
+        "alpn",
+        "big",
+        "deep",
+        "empty",
+        "entries",
+        "hex",
+        "hollow",
+        "lines",
+        "minus",
+        "mixed",
+        "none",
+        "nums",
+        "opts",
+        "rate",
+        "server",
+        "servers",
+        "text",
+        "tfo",
+        "type",
+        "udp",
+        "void",
+        "word"
+      ]
+    },
+    {
+      "set": {
+        "enabled": true,
+        "name": "s1",
+        "port": 1
+      },
+      "gone": [
+        "alpn",
+        "big",
+        "deep",
+        "empty",
+        "entries",
+        "hex",
+        "hollow",
+        "lines",
+        "minus",
+        "mixed",
+        "none",
+        "nums",
+        "opts",
+        "rate",
+        "server",
+        "servers",
+        "text",
+        "tfo",
+        "type",
+        "udp",
+        "void",
+        "word"
+      ]
+    },
+    {},
+    {
+      "error": "filter expression produced no result; a mapping is required"
+    },
+    {
+      "set": {
+        "x": 1
+      },
+      "gone": [
+        "alpn",
+        "big",
+        "deep",
+        "empty",
+        "entries",
+        "hex",
+        "hollow",
+        "lines",
+        "minus",
+        "mixed",
+        "none",
+        "nums",
+        "opts",
+        "port",
+        "rate",
+        "server",
+        "servers",
+        "text",
+        "tfo",
+        "type",
+        "udp",
+        "void",
+        "word"
+      ]
+    },
+    {
+      "error": "column 24: expected quoted map key"
+    },
+    {
+      "error": "column 2: expected quoted map key"
+    },
+    {
+      "set": {
+        "a": "s3"
+      },
+      "gone": [
+        "alpn",
+        "big",
+        "deep",
+        "empty",
+        "entries",
+        "hex",
+        "hollow",
+        "lines",
+        "minus",
+        "mixed",
+        "name",
+        "none",
+        "nums",
+        "opts",
+        "port",
+        "rate",
+        "server",
+        "servers",
+        "text",
+        "tfo",
+        "type",
+        "udp",
+        "void",
+        "word"
+      ]
+    },
+    {
+      "gone": [
+        "alpn",
+        "big",
+        "deep",
+        "empty",
+        "entries",
+        "hex",
+        "hollow",
+        "lines",
+        "minus",
+        "mixed",
+        "name",
+        "none",
+        "nums",
+        "opts",
+        "port",
+        "rate",
+        "server",
+        "servers",
+        "text",
+        "tfo",
+        "type",
+        "udp",
+        "void",
+        "word"
+      ]
+    },
+    {
+      "gone": [
+        "alpn",
+        "big",
+        "deep",
+        "empty",
+        "entries",
+        "hex",
+        "hollow",
+        "lines",
+        "minus",
+        "mixed",
+        "name",
+        "none",
+        "nums",
+        "opts",
+        "port",
+        "rate",
+        "server",
+        "servers",
+        "text",
+        "tfo",
+        "type",
+        "udp",
+        "void",
+        "word"
+      ]
+    },
+    {
+      "error": "filter expression must produce a mapping, got !!seq"
+    },
+    {
+      "error": "filter expression must produce a mapping, got !!int"
+    },
+    {
+      "error": "expression is empty"
+    },
+    {
+      "error": "expression is empty"
+    },
+    {
+      "error": "expression is empty"
+    },
+    {
+      "set": {
+        "x": 5
+      }
+    },
+    {
+      "set": {
+        "x": "#"
+      }
+    },
+    {
+      "set": {
+        "a b": 1,
+        "headers": {
+          "Host": "h.example",
+          "X10": "a",
+          "X2": "b"
+        },
+        "on": true,
+        "path": "/ws"
+      },
+      "gone": [
+        "alpn",
+        "big",
+        "deep",
+        "empty",
+        "entries",
+        "hex",
+        "hollow",
+        "lines",
+        "minus",
+        "mixed",
+        "name",
+        "none",
+        "nums",
+        "opts",
+        "port",
+        "rate",
+        "server",
+        "servers",
+        "text",
+        "tfo",
+        "type",
+        "udp",
+        "void",
+        "word"
+      ]
+    },
+    {
+      "set": {
+        "a b": 1,
+        "headers": {
+          "Host": "h.example",
+          "X10": "a",
+          "X2": "b"
+        },
+        "on": true,
+        "path": "/ws"
+      },
+      "gone": [
+        "alpn",
+        "big",
+        "deep",
+        "empty",
+        "entries",
+        "hex",
+        "hollow",
+        "lines",
+        "minus",
+        "mixed",
+        "name",
+        "none",
+        "nums",
+        "opts",
+        "port",
+        "rate",
+        "server",
+        "servers",
+        "text",
+        "tfo",
+        "type",
+        "udp",
+        "void",
+        "word"
+      ]
+    },
+    {
+      "error": "root expression must produce a mapping, got !!int"
+    },
+    {
+      "set": {
+        "x": 1
+      }
+    },
+    {
+      "set": {
+        "opts": {
+          "a b": 1,
+          "headers": {
+            "Host": "h.example",
+            "X10": "a",
+            "X2": "b"
+          },
+          "on": true,
+          "path": "/x"
+        }
+      }
+    },
+    {
+      "set": {
+        "x": 1,
+        "y": 2,
+        "z": 3
+      }
+    },
+    {
+      "set": {
+        "x": -9
+      }
+    },
+    {
+      "error": "column 5: expected value"
+    },
+    {
+      "set": {
+        "x": 1
+      }
+    },
+    {
+      "set": {
+        "x": 1
+      }
+    },
+    {
+      "error": "update .x: operator * cannot be used with !!null and !!int"
+    },
+    {
+      "set": {
+        "x": {
+          "a": 1
+        }
+      }
+    },
+    {
+      "set": {
+        "name": "Tokyo 01 | x2 end"
+      }
+    },
+    {
+      "error": "update .name: operator - cannot be used with !!str and !!str"
+    },
+    {
+      "set": {
+        "name": "Tokyo 01 | x2Tokyo 01 | x2"
+      }
+    },
+    {
+      "set": {
+        "name": ""
+      }
+    },
+    {
+      "error": "update .name: string multiplier must be a non-negative integer"
+    },
+    {
+      "error": "update .name: string multiplier must be a non-negative integer"
+    },
+    {
+      "error": "update .name: string multiplier cannot exceed 10 million"
+    },
+    {
+      "error": "update .name: string multiplier must be a non-negative integer"
+    },
+    {
+      "set": {
+        "port": {
+          "float": "443.5"
+        }
+      }
+    },
+    {
+      "set": {
+        "port": "443x"
+      }
+    },
+    {
+      "error": "update .port: operator + cannot be used with !!int and !!bool"
+    },
+    {
+      "error": "update .udp: operator + cannot be used with !!bool and !!int"
+    },
+    {
+      "set": {
+        "udp": "truex"
+      }
+    },
+    {
+      "set": {
+        "alpn": [
+          "h2",
+          "http/1.1",
+          "h2",
+          "x"
+        ]
+      }
+    },
+    {
+      "set": {
+        "alpn": [
+          "h2",
+          "http/1.1",
+          "h2",
+          "x",
+          "y"
+        ]
+      }
+    },
+    {},
+    {
+      "set": {
+        "alpn": [
+          "http/1.1"
+        ]
+      }
+    },
+    {
+      "error": "update .alpn: !!str cannot be subtracted from !!seq"
+    },
+    {
+      "set": {
+        "alpn": [
+          "z"
+        ]
+      }
+    },
+    {
+      "error": "update .alpn: operator * cannot be used with !!seq and !!int"
+    },
+    {
+      "error": "update .alpn: operator * cannot be used with !!seq and !!map"
+    },
+    {
+      "set": {
+        "opts": {
+          "a b": 1,
+          "headers": {},
+          "on": true,
+          "path": "/n"
+        }
+      }
+    },
+    {
+      "set": {
+        "opts": {
+          "a b": 1,
+          "headers": {
+            "Host": "n",
+            "X10": "a",
+            "X2": "b",
+            "Z": 1
+          },
+          "on": true,
+          "path": "/n"
+        }
+      }
+    },
+    {
+      "error": "update .opts: cannot add mapping and !!int"
+    },
+    {
+      "error": "update .opts: cannot multiply mapping and !!int"
+    },
+    {
+      "error": "update .opts: operator - cannot be used with !!map and !!map"
+    },
+    {},
+    {
+      "set": {
+        "none": {
+          "a": 1
+        }
+      }
+    },
+    {
+      "set": {
+        "none": 5
+      }
+    },
+    {
+      "set": {
+        "none": [
+          1
+        ]
+      }
+    },
+    {
+      "error": "update .none: string multiplier must be a non-negative integer"
+    },
+    {
+      "error": "update .none: operator * cannot be used with !!null and !!int"
+    },
+    {
+      "set": {
+        "x": {
+          "float": "3.5"
+        }
+      }
+    },
+    {
+      "set": {
+        "x": {
+          "float": "4"
+        }
+      }
+    },
+    {
+      "set": {
+        "x": {
+          "float": "+Inf"
+        }
+      }
+    },
+    {
+      "set": {
+        "x": {
+          "float": "-Inf"
+        }
+      }
+    },
+    {
+      "set": {
+        "x": {
+          "float": "NaN"
+        }
+      }
+    },
+    {
+      "set": {
+        "x": 1
+      }
+    },
+    {
+      "set": {
+        "x": -1
+      }
+    },
+    {
+      "set": {
+        "x": {
+          "float": "1.5"
+        }
+      }
+    },
+    {
+      "error": "cannot modulo by zero"
+    },
+    {
+      "set": {
+        "x": {
+          "float": "NaN"
+        }
+      }
+    },
+    {
+      "set": {
+        "x": {
+          "float": "0"
+        }
+      }
+    },
+    {
+      "set": {
+        "x": [
+          "a",
+          "b"
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": []
+      }
+    },
+    {
+      "set": {
+        "x": []
+      }
+    },
+    {
+      "set": {
+        "x": [
+          "a",
+          "b"
+        ]
+      }
+    },
+    {
+      "error": "operator / cannot be used with !!str and !!int"
+    },
+    {
+      "set": {
+        "x": 9007199254740993
+      }
+    },
+    {
+      "set": {
+        "x": 0
+      }
+    },
+    {
+      "set": {
+        "x": -8646911284551352320
+      }
+    },
+    {
+      "set": {
+        "x": 9223372036854775807
+      }
+    },
+    {
+      "error": "column 6: invalid number \"9223372036854775808\""
+    },
+    {
+      "set": {
+        "x": -9223372036854775808
+      }
+    },
+    {
+      "set": {
+        "x": {
+          "float": "1000"
+        }
+      }
+    },
+    {
+      "set": {
+        "x": {
+          "float": "1000"
+        }
+      }
+    },
+    {
+      "error": "column 6: invalid number \"1e\""
+    },
+    {
+      "set": {
+        "x": {
+          "float": "1"
+        }
+      }
+    },
+    {
+      "set": {
+        "x": {
+          "float": "0.0015"
+        }
+      }
+    },
+    {
+      "set": {
+        "x": 1
+      }
+    },
+    {
+      "set": {
+        "x": 16
+      }
+    },
+    {
+      "error": "column 7: unexpected \"o17\""
+    },
+    {
+      "error": "column 7: unexpected \"b1\""
+    },
+    {
+      "error": "column 7: unexpected \"_000\""
+    },
+    {
+      "error": "column 6: invalid number \"1e999\""
+    },
+    {
+      "set": {
+        "x": -1
+      }
+    },
+    {
+      "set": {
+        "x": -1
+      }
+    },
+    {
+      "error": "column 6: unary '-' is only supported for number literals"
+    },
+    {
+      "error": "column 6: unary '-' is only supported for number literals"
+    },
+    {
+      "error": "column 6: expected value"
+    },
+    {
+      "set": {
+        "x": 2
+      }
+    },
+    {
+      "set": {
+        "x": 0
+      }
+    },
+    {
+      "set": {
+        "x": null
+      }
+    },
+    {
+      "set": {
+        "x": 442
+      }
+    },
+    {
+      "set": {
+        "x": 14
+      }
+    },
+    {
+      "set": {
+        "x": 20
+      }
+    },
+    {
+      "set": {
+        "x": 5
+      }
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "error": "cannot compare !!bool and !!int"
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "error": "cannot compare !!str and !!int"
+    },
+    {
+      "error": "cannot compare number and !!str"
+    },
+    {
+      "error": "cannot compare !!bool and !!bool"
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "error": "cannot compare !!seq and !!seq"
+    },
+    {
+      "error": "cannot compare !!map and !!int"
+    },
+    {
+      "error": "column 11: unexpected \"and\""
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "set": {
+        "x": "d"
+      }
+    },
+    {
+      "set": {
+        "x": "d"
+      }
+    },
+    {
+      "set": {
+        "x": "d"
+      }
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "error": "expression produced 3 results; collect them with [...]"
+    },
+    {
+      "set": {
+        "x": [
+          "d",
+          "d",
+          [
+            "a",
+            "b"
+          ]
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": []
+      }
+    },
+    {
+      "set": {
+        "x": 1
+      }
+    },
+    {
+      "set": {
+        "x": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": [
+          11,
+          21,
+          12,
+          22
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": [
+          true,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": [
+          true,
+          true,
+          false
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": [
+          2,
+          3,
+          1
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": [
+          1,
+          3
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": [
+          1,
+          3
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": [
+          "s1",
+          "s2",
+          "s3",
+          443
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": [
+          "s1",
+          "s2",
+          "s3",
+          1,
+          null,
+          null
+        ]
+      }
+    },
+    {
+      "error": "expression produced 3 results; collect them with [...]"
+    },
+    {
+      "error": "expression produced 2 results; collect them with [...]"
+    },
+    {
+      "error": "column 7: unexpected \",\""
+    },
+    {},
+    {},
+    {
+      "set": {
+        "x": 443,
+        "y": 443
+      }
+    },
+    {
+      "set": {
+        "x": 444
+      }
+    },
+    {
+      "set": {
+        "x": 5
+      }
+    },
+    {
+      "set": {
+        "x": null
+      }
+    },
+    {
+      "set": {
+        "port": 444
+      }
+    },
+    {
+      "error": "update .port: expression produced 2 results; collect them with [...]"
+    },
+    {
+      "set": {
+        "port": "443"
+      }
+    },
+    {
+      "set": {
+        "port": null
+      }
+    },
+    {
+      "set": {
+        "alpn": [
+          "x",
+          "http/1.1",
+          "h2"
+        ]
+      }
+    },
+    {
+      "set": {
+        "alpn": [
+          "h2",
+          "http/1.1",
+          "x"
+        ]
+      }
+    },
+    {
+      "set": {
+        "alpn": [
+          "x",
+          "http/1.1",
+          "h2"
+        ]
+      }
+    },
+    {
+      "error": "update .alpn[-4]: array index -4 is out of range"
+    },
+    {
+      "set": {
+        "alpn": [
+          "h2",
+          "http/1.1",
+          "h2",
+          null,
+          null,
+          "x"
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": [
+          null,
+          null,
+          "x"
+        ]
+      }
+    },
+    {
+      "error": "update .x[-1]: array index -1 is out of range"
+    },
+    {
+      "set": {
+        "x": null
+      }
+    },
+    {
+      "set": {
+        "x": [
+          {
+            "y": [
+              null,
+              {
+                "z": "x"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {},
+    {},
+    {},
+    {},
+    {
+      "set": {
+        "opts": {
+          "a b": 5,
+          "headers": 5,
+          "on": 5,
+          "path": 5
+        }
+      }
+    },
+    {
+      "set": {
+        "opts": {
+          "a b": "1",
+          "headers": "Host: h.example\nX2: b\nX10: a",
+          "on": "true",
+          "path": "/ws"
+        }
+      }
+    },
+    {
+      "set": {
+        "opts": {
+          "a b": 2,
+          "headers": {
+            "Host": "h.example",
+            "X10": "a",
+            "X2": "b"
+          },
+          "on": true,
+          "path": "/ws"
+        }
+      }
+    },
+    {
+      "set": {
+        "opts": {
+          "a b": 2,
+          "headers": {
+            "Host": "h.example",
+            "X10": "a",
+            "X2": "b"
+          },
+          "on": true,
+          "path": "/ws"
+        }
+      }
+    },
+    {
+      "set": {
+        "name": "x"
+      }
+    },
+    {
+      "set": {
+        "name": "x"
+      }
+    },
+    {
+      "error": "column 10: unexpected \"=\""
+    },
+    {},
+    {
+      "set": {
+        "alpn": 5,
+        "big": 5,
+        "deep": 5,
+        "empty": 5,
+        "entries": 5,
+        "hex": 5,
+        "hollow": 5,
+        "lines": 5,
+        "minus": 5,
+        "mixed": 5,
+        "name": 5,
+        "none": 5,
+        "nums": 5,
+        "opts": 5,
+        "port": 5,
+        "rate": 5,
+        "server": 5,
+        "servers": 5,
+        "text": 5,
+        "tfo": 5,
+        "type": 5,
+        "udp": 5,
+        "void": 5,
+        "word": 5
+      }
+    },
+    {
+      "set": {
+        "alpn": "!!seq",
+        "big": "!!int",
+        "deep": "!!seq",
+        "empty": "!!str",
+        "entries": "!!seq",
+        "hex": "!!str",
+        "hollow": "!!map",
+        "lines": "!!str",
+        "minus": "!!int",
+        "mixed": "!!seq",
+        "name": "!!str",
+        "none": "!!null",
+        "nums": "!!seq",
+        "opts": "!!map",
+        "port": "!!int",
+        "rate": "!!float",
+        "server": "!!str",
+        "servers": "!!seq",
+        "text": "!!str",
+        "tfo": "!!bool",
+        "type": "!!str",
+        "udp": "!!bool",
+        "void": "!!seq",
+        "word": "!!str"
+      }
+    },
+    {
+      "error": "column 7: invalid array index \"1.5\""
+    },
+    {},
+    {
+      "error": "column 7: expected field name or array index"
+    },
+    {
+      "set": {
+        "alpn": [
+          5,
+          "http/1.1",
+          "h2"
+        ]
+      }
+    },
+    {
+      "set": {
+        "alpn": [
+          5,
+          "http/1.1",
+          "h2"
+        ]
+      }
+    },
+    {
+      "set": {
+        "name": 5
+      }
+    },
+    {},
+    {
+      "set": {
+        "opts": {
+          "a b": 1,
+          "headers": {
+            "Host": "h.example",
+            "X10": "a",
+            "X2": "b"
+          },
+          "on": true,
+          "path": 5
+        }
+      }
+    },
+    {
+      "set": {
+        "name": 5
+      }
+    },
+    {
+      "error": "column 4: expected field name after '.'"
+    },
+    {
+      "error": "column 4: expected field name after '.'"
+    },
+    {
+      "error": "column 5: expected field name after '.'"
+    },
+    {
+      "error": "column 2: unexpected \"5\""
+    },
+    {
+      "error": "column 4: expected field name after '.'"
+    },
+    {
+      "set": {
+        "a": {
+          "b5": 5
+        }
+      }
+    },
+    {
+      "set": {
+        "a-b": 5
+      }
+    },
+    {
+      "error": "column 6: unknown function \"b\""
+    },
+    {
+      "set": {
+        "a-1": 5
+      }
+    },
+    {
+      "error": "column 3: unknown function \"a\""
+    },
+    {
+      "set": {
+        "_a": 5
+      }
+    },
+    {
+      "error": "unexpected '¶' at column 5"
+    },
+    {
+      "set": {
+        "größe": 5
+      }
+    },
+    {
+      "set": {
+        "true": 5
+      }
+    },
+    {
+      "set": {
+        "null": 5
+      }
+    },
+    {
+      "set": {
+        "and": 5
+      }
+    },
+    {
+      "set": {
+        "select": 5
+      }
+    },
+    {
+      "error": "column 6: unknown function \"and\""
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "error": "column 6: unknown function \"True\""
+    },
+    {
+      "set": {
+        "x": null
+      }
+    },
+    {
+      "set": {
+        "x": null
+      }
+    },
+    {
+      "error": "column 6: unknown function \"yes\""
+    },
+    {
+      "error": "column 6: unknown function \"foo\""
+    },
+    {
+      "error": "column 6: unknown function \"foo\""
+    },
+    {
+      "error": "column 6: unknown function \"foo\""
+    },
+    {
+      "set": {
+        "x": "a\nb\\t\"\\\\/\\u00e9\\ud83d\\ude00"
+      }
+    },
+    {
+      "set": {
+        "x": "\\x"
+      }
+    },
+    {
+      "set": {
+        "x": "\\u12"
+      }
+    },
+    {
+      "set": {
+        "x": "\\ud83d"
+      }
+    },
+    {
+      "set": {
+        "x": "\\ud83dx"
+      }
+    },
+    {
+      "error": "unterminated string at column 6"
+    },
+    {
+      "error": "unterminated string at column 6"
+    },
+    {
+      "error": "unexpected '\\'' at column 6"
+    },
+    {
+      "set": {
+        "x": "12"
+      }
+    },
+    {
+      "set": {
+        "x": "1"
+      }
+    },
+    {
+      "set": {
+        "x": ""
+      }
+    },
+    {
+      "error": "column 6: invalid interpolation: column 1: expected value"
+    },
+    {
+      "error": "column 6: unterminated interpolation"
+    },
+    {
+      "error": "column 6: unterminated interpolation"
+    },
+    {
+      "error": "column 6: unterminated interpolation"
+    },
+    {
+      "error": "unexpected '\\\\' at column 10"
+    },
+    {
+      "error": "column 6: unterminated interpolation"
+    },
+    {
+      "set": {
+        "x": "anullbtrue1.59007199254740993"
+      }
+    },
+    {
+      "set": {
+        "x": "- h2\n- http/1.1\n- h2"
+      }
+    },
+    {
+      "set": {
+        "x": "a b: 1\nheaders:\n    Host: h.example\n    X2: b\n    X10: a\n\"on\": true\npath: /ws"
+      }
+    },
+    {
+      "set": {
+        "x": "- enabled: true\n  name: s1\n  port: 1\n- enabled: false\n  name: s2\n- enabled: true\n  name: s3\n  tags:\n    - a\n    - b"
+      }
+    },
+    {
+      "error": "column 6: invalid interpolation: column 4: expected value"
+    },
+    {
+      "error": "column 6: invalid interpolation: column 1: unknown function \"foo\""
+    },
+    {
+      "set": {
+        "x": "+Inf"
+      }
+    },
+    {
+      "set": {
+        "x": "2"
+      }
+    },
+    {
+      "set": {
+        "x": "\\(1)"
+      }
+    },
+    {
+      "set": {
+        "x": null
+      }
+    },
+    {
+      "set": {
+        "x": null
+      }
+    },
+    {
+      "set": {
+        "x": null
+      }
+    },
+    {
+      "set": {
+        "x": "h2"
+      }
+    },
+    {
+      "set": {
+        "x": null
+      }
+    },
+    {
+      "set": {
+        "x": null
+      }
+    },
+    {
+      "set": {
+        "x": [
+          1,
+          {
+            "Host": "h.example",
+            "X10": "a",
+            "X2": "b"
+          },
+          true,
+          "/ws"
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": []
+      }
+    },
+    {
+      "set": {
+        "x": []
+      }
+    },
+    {
+      "set": {
+        "x": [
+          null
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": [
+          "a",
+          "b"
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": [
+          null,
+          null,
+          "a"
+        ]
+      }
+    },
+    {
+      "error": "filter expression must produce a mapping, got !!null"
+    },
+    {
+      "set": {
+        "x": "h.example"
+      }
+    },
+    {
+      "set": {
+        "x": "s1"
+      }
+    },
+    {
+      "set": {
+        "x": {
+          "a": 2,
+          "b": 3
+        }
+      }
+    },
+    {
+      "set": {
+        "x": {
+          "b": 2
+        }
+      }
+    },
+    {
+      "error": "column 7: expected quoted map key"
+    },
+    {
+      "error": "column 11: expected ':' after map key"
+    },
+    {
+      "error": "column 12: expected value"
+    },
+    {
+      "error": "column 7: expected quoted map key"
+    },
+    {
+      "set": {
+        "x": {
+          "\\(.type)": 1
+        }
+      }
+    },
+    {
+      "error": "column 7: expected quoted map key"
+    },
+    {
+      "error": "column 22: unexpected \".\""
+    },
+    {
+      "error": "column 12: unexpected \"[\""
+    },
+    {
+      "error": "column 12: expected value"
+    },
+    {
+      "error": "column 7: expected value"
+    },
+    {
+      "error": "column 9: expected ']' after array"
+    },
+    {
+      "error": "column 8: expected ']' after array"
+    },
+    {
+      "error": "column 8: expected ']' after array"
+    },
+    {
+      "error": "column 8: expected ')'"
+    },
+    {
+      "error": "column 7: unexpected \")\""
+    },
+    {
+      "error": "column 7: expected value"
+    },
+    {
+      "error": "column 5: expected value"
+    },
+    {
+      "error": "column 1: expected value"
+    },
+    {
+      "error": "column 6: expected value"
+    },
+    {
+      "error": "filter expression must produce a mapping, got !!bool"
+    },
+    {
+      "error": "column 8: unexpected \"6\""
+    },
+    {
+      "error": "column 8: unexpected \".\""
+    },
+    {
+      "error": "column 7: unexpected \";\""
+    },
+    {
+      "error": "column 7: unexpected \",\""
+    },
+    {
+      "error": "column 9: expected expression after pipe"
+    },
+    {
+      "error": "column 1: expected value"
+    },
+    {
+      "error": "column 9: expected value"
+    },
+    {},
+    {
+      "set": {
+        "x": {
+          "alpn": [
+            "h2",
+            "http/1.1",
+            "h2"
+          ],
+          "big": 9007199254740993,
+          "deep": [
+            [
+              1,
+              [
+                2,
+                [
+                  3
+                ]
+              ]
+            ],
+            [],
+            "x"
+          ],
+          "empty": "",
+          "entries": [
+            {
+              "key": "b",
+              "value": 1
+            },
+            {
+              "key": "a",
+              "value": [
+                "x"
+              ]
+            }
+          ],
+          "hex": "0x1F",
+          "hollow": {},
+          "lines": "one\ntwo\n",
+          "minus": -7,
+          "mixed": [
+            null,
+            false,
+            true,
+            5,
+            "5",
+            "b",
+            "a",
+            {
+              "float": "1.5"
+            }
+          ],
+          "name": "Tokyo 01 | x2",
+          "none": null,
+          "nums": [
+            3,
+            {
+              "float": "1"
+            },
+            1,
+            -2,
+            {
+              "float": "2.5"
+            }
+          ],
+          "opts": {
+            "a b": 1,
+            "headers": {
+              "Host": "h.example",
+              "X10": "a",
+              "X2": "b"
+            },
+            "on": true,
+            "path": "/ws"
+          },
+          "port": 443,
+          "rate": {
+            "float": "1.5"
+          },
+          "server": "a.example",
+          "servers": [
+            {
+              "enabled": true,
+              "name": "s1",
+              "port": 1
+            },
+            {
+              "enabled": false,
+              "name": "s2"
+            },
+            {
+              "enabled": true,
+              "name": "s3",
+              "tags": [
+                "a",
+                "b"
+              ]
+            }
+          ],
+          "text": "a,b,,c",
+          "tfo": false,
+          "type": "ss",
+          "udp": true,
+          "void": [],
+          "word": " Größe\tß ",
+          "y": 5
+        }
+      }
+    },
+    {
+      "set": {
+        "x": {
+          "alpn": [
+            "h2",
+            "http/1.1",
+            "h2"
+          ],
+          "big": 9007199254740993,
+          "deep": [
+            [
+              1,
+              [
+                2,
+                [
+                  3
+                ]
+              ]
+            ],
+            [],
+            "x"
+          ],
+          "empty": "",
+          "entries": [
+            {
+              "key": "b",
+              "value": 1
+            },
+            {
+              "key": "a",
+              "value": [
+                "x"
+              ]
+            }
+          ],
+          "hex": "0x1F",
+          "hollow": {},
+          "lines": "one\ntwo\n",
+          "minus": -7,
+          "mixed": [
+            null,
+            false,
+            true,
+            5,
+            "5",
+            "b",
+            "a",
+            {
+              "float": "1.5"
+            }
+          ],
+          "name": "Tokyo 01 | x2",
+          "none": null,
+          "nums": [
+            3,
+            {
+              "float": "1"
+            },
+            1,
+            -2,
+            {
+              "float": "2.5"
+            }
+          ],
+          "opts": {
+            "a b": 1,
+            "headers": {
+              "Host": "h.example",
+              "X10": "a",
+              "X2": "b"
+            },
+            "on": true,
+            "path": "/ws"
+          },
+          "port": 443,
+          "rate": {
+            "float": "1.5"
+          },
+          "server": "a.example",
+          "servers": [
+            {
+              "enabled": true,
+              "name": "s1",
+              "port": 1
+            },
+            {
+              "enabled": false,
+              "name": "s2"
+            },
+            {
+              "enabled": true,
+              "name": "s3",
+              "tags": [
+                "a",
+                "b"
+              ]
+            }
+          ],
+          "text": "a,b,,c",
+          "tfo": false,
+          "type": "ss",
+          "udp": true,
+          "void": [],
+          "word": " Größe\tß ",
+          "y": 5
+        }
+      }
+    },
+    {
+      "set": {
+        "x": {
+          "a b": 1,
+          "headers": {
+            "Host": "h.example",
+            "X10": "a",
+            "X2": "b"
+          },
+          "on": true,
+          "path": "z"
+        }
+      }
+    },
+    {
+      "set": {
+        "x": {
+          "a b": 1,
+          "headers": {
+            "Host": "h.example",
+            "X10": "a",
+            "X2": "b"
+          },
+          "k": 1,
+          "on": true,
+          "path": "/WS"
+        }
+      }
+    },
+    {
+      "set": {
+        "x": {
+          "a b": 1,
+          "headers": {
+            "Host": "h.example",
+            "X10": "a",
+            "X2": "b"
+          },
+          "on": true,
+          "path": "/wsz"
+        }
+      }
+    },
+    {
+      "error": "update .path: operator - cannot be used with !!str and !!str"
+    },
+    {
+      "set": {
+        "x": {
+          "a b": 1,
+          "headers": {
+            "Host": "h.example",
+            "X10": "a",
+            "X2": "b"
+          },
+          "on": true,
+          "path": "/ws"
+        }
+      }
+    },
+    {
+      "set": {
+        "x": {
+          "a b": 1,
+          "headers": {
+            "Host": "h.example",
+            "X10": "a",
+            "X2": "b"
+          },
+          "on": true,
+          "path": "/ws"
+        }
+      }
+    },
+    {
+      "error": "column 15: unknown function \"del\""
+    },
+    {
+      "set": {
+        "x": [
+          {
+            "enabled": true,
+            "name": "s1",
+            "port": 5
+          },
+          {
+            "enabled": false,
+            "name": "s2",
+            "port": 5
+          },
+          {
+            "enabled": true,
+            "name": "s3",
+            "port": 5,
+            "tags": [
+              "a",
+              "b"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "set": {
+        "servers": [
+          {
+            "enabled": true,
+            "name": "s1",
+            "port": 5
+          },
+          {
+            "enabled": false,
+            "name": "s2",
+            "port": 5
+          },
+          {
+            "enabled": true,
+            "name": "s3",
+            "port": 5,
+            "tags": [
+              "a",
+              "b"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "set": {
+        "servers": [
+          "s1",
+          "s2",
+          "s3"
+        ]
+      }
+    },
+    {
+      "set": {
+        "servers": [
+          {
+            "enabled": true,
+            "name": "s1!",
+            "port": 1
+          },
+          {
+            "enabled": false,
+            "name": "s2!"
+          },
+          {
+            "enabled": true,
+            "name": "s3!",
+            "tags": [
+              "a",
+              "b"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "set": {
+        "servers": [
+          {
+            "enabled": true,
+            "name": "s1!",
+            "port": 1
+          },
+          {
+            "enabled": false,
+            "name": "s2!"
+          },
+          {
+            "enabled": true,
+            "name": "s3!",
+            "tags": [
+              "a",
+              "b"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "set": {
+        "servers": [
+          {
+            "enabled": true,
+            "name": "on",
+            "port": 1
+          },
+          {
+            "enabled": false,
+            "name": "s2"
+          },
+          {
+            "enabled": true,
+            "name": "on",
+            "tags": [
+              "a",
+              "b"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "set": {
+        "servers": [
+          {
+            "enabled": true,
+            "name": "S1",
+            "port": 1
+          },
+          {
+            "enabled": false,
+            "name": "s2"
+          },
+          {
+            "enabled": true,
+            "name": "S3",
+            "tags": [
+              "a",
+              "b"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "set": {
+        "servers": [
+          "on",
+          {
+            "enabled": false,
+            "name": "s2"
+          },
+          "on"
+        ]
+      }
+    },
+    {
+      "set": {
+        "servers": [
+          {
+            "enabled": true,
+            "name": "s1!",
+            "port": 1
+          },
+          {
+            "enabled": false,
+            "name": "s2!"
+          },
+          {
+            "enabled": true,
+            "name": "s3!",
+            "tags": [
+              "a",
+              "b"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "set": {
+        "opts": {
+          "a b": 1,
+          "headers": {
+            "Host": "h.example",
+            "X10": "a",
+            "X2": "b"
+          },
+          "on": true,
+          "path": "on"
+        }
+      }
+    },
+    {
+      "set": {
+        "opts": {
+          "a b": 1,
+          "headers": {
+            "Host": "on",
+            "X10": "on",
+            "X2": "b"
+          },
+          "on": true,
+          "path": "/ws"
+        }
+      }
+    },
+    {
+      "set": {
+        "alpn": [
+          "on",
+          "http/1.1",
+          "on"
+        ]
+      }
+    },
+    {
+      "set": {
+        "alpn": [
+          "h2",
+          "http/1.1",
+          "on"
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": {
+          "y": 5
+        }
+      }
+    },
+    {
+      "error": "update selected path: array index -1 is out of range"
+    },
+    {
+      "set": {
+        "x": [
+          {
+            "y": 5
+          }
+        ]
+      }
+    },
+    {},
+    {},
+    {
+      "set": {
+        "alpn": [
+          "h2",
+          "http/1.1",
+          "h2",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          {
+            "y": 5
+          }
+        ]
+      }
+    },
+    {},
+    {
+      "set": {
+        "name": 5
+      }
+    },
+    {
+      "error": "root expression must produce a mapping, got !!int"
+    },
+    {
+      "set": {
+        "name": 5
+      }
+    },
+    {
+      "error": "column 17: conditional assignment must select a path"
+    },
+    {
+      "error": "column 14: expected ')' after select condition"
+    },
+    {
+      "error": "column 9: expected value"
+    },
+    {
+      "error": "column 2: expected path starting with '.'"
+    },
+    {
+      "error": "column 4: expected ')' after assignment path"
+    },
+    {
+      "error": "column 5: expected ')' after assignment path"
+    },
+    {
+      "error": "column 2: expected path starting with '.'"
+    },
+    {
+      "error": "column 2: expected path starting with '.'"
+    },
+    {
+      "error": "column 2: expected path starting with '.'"
+    },
+    {
+      "error": "column 7: expected path starting with '.'"
+    },
+    {
+      "error": "column 5: unexpected \"=\""
+    },
+    {
+      "set": {
+        "x": 24
+      }
+    },
+    {
+      "set": {
+        "x": 3
+      }
+    },
+    {
+      "set": {
+        "x": 4
+      }
+    },
+    {
+      "set": {
+        "x": 0
+      }
+    },
+    {
+      "set": {
+        "x": 13
+      }
+    },
+    {
+      "set": {
+        "x": 12
+      }
+    },
+    {
+      "set": {
+        "x": 3
+      }
+    },
+    {
+      "set": {
+        "x": 3
+      }
+    },
+    {
+      "set": {
+        "x": 4
+      }
+    },
+    {
+      "error": "length expects [0] arguments, got 1"
+    },
+    {
+      "set": {
+        "x": 24
+      }
+    },
+    {
+      "set": {
+        "x": 25
+      }
+    },
+    {
+      "set": {
+        "x": [
+          "!!seq",
+          "!!int",
+          "!!seq",
+          "!!str",
+          "!!seq",
+          "!!str",
+          "!!map",
+          "!!str",
+          "!!int",
+          "!!seq",
+          "!!str",
+          "!!null",
+          "!!seq",
+          "!!map",
+          "!!int",
+          "!!float",
+          "!!str",
+          "!!seq",
+          "!!str",
+          "!!bool",
+          "!!str",
+          "!!bool",
+          "!!seq",
+          "!!str"
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": [
+          "a b",
+          "headers",
+          "on",
+          "path"
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": [
+          0,
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "error": "keys cannot be used with !!str"
+    },
+    {
+      "error": "keys cannot be used with !!null"
+    },
+    {
+      "set": {
+        "x": [
+          "alpn",
+          "big",
+          "deep",
+          "empty",
+          "entries",
+          "hex",
+          "hollow",
+          "lines",
+          "minus",
+          "mixed",
+          "name",
+          "none",
+          "nums",
+          "opts",
+          "port",
+          "rate",
+          "server",
+          "servers",
+          "text",
+          "tfo",
+          "type",
+          "udp",
+          "void",
+          "word"
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "error": "has argument 1 must be a string"
+    },
+    {
+      "error": "has argument 1 must be a string"
+    },
+    {
+      "error": "has argument 1 must be a string"
+    },
+    {
+      "error": "has expects [1] arguments, got 2"
+    },
+    {
+      "error": "has expects [1] arguments, got 2"
+    },
+    {
+      "error": "expression produced 2 results; collect them with [...]"
+    },
+    {
+      "error": "has expects [1] arguments, got 0"
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "error": "contains argument 1 must be a string"
+    },
+    {
+      "error": "contains argument 1 must be a string"
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "error": "!!str cannot check contained in !!seq"
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "error": "!!str cannot check contained in !!map"
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "error": "!!seq cannot check contained in !!int"
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "error": "provider.overrideNoMatch cannot check contained in !!null"
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "error": "contains expects [1] arguments, got 0"
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "error": "unsupported test options \"i\""
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "error": "test argument 2 must be a string"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing closing ): `(`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?=`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid repeat count: `{1001}`"
+    },
+    {
+      "error": "test argument 1 must be a string"
+    },
+    {
+      "error": "test expects [1 2] arguments, got 0"
+    },
+    {
+      "error": "test requires string input"
+    },
+    {
+      "set": {
+        "x": "Tokyo <01> | x<2>"
+      }
+    },
+    {
+      "set": {
+        "x": "okyoT 10 | 2x"
+      }
+    },
+    {
+      "set": {
+        "x": "okyo_T 1_0 | 2_x"
+      }
+    },
+    {
+      "set": {
+        "x": "T 0 | x"
+      }
+    },
+    {
+      "set": {
+        "x": "T-T$a 0-0$a | x-x$a"
+      }
+    },
+    {
+      "set": {
+        "x": "T$ky$ 01 | x2"
+      }
+    },
+    {
+      "set": {
+        "x": "T${ky${ 01 | x2"
+      }
+    },
+    {
+      "set": {
+        "x": "T${}ky${} 01 | x2"
+      }
+    },
+    {
+      "set": {
+        "x": "T${1ky${1 01 | x2"
+      }
+    },
+    {
+      "set": {
+        "x": "T${a b}ky${a b} 01 | x2"
+      }
+    },
+    {
+      "set": {
+        "x": "T$ $ $-ky$ $ $- 01 | x2"
+      }
+    },
+    {
+      "set": {
+        "x": "Tookyoo 01 | x2"
+      }
+    },
+    {
+      "set": {
+        "x": "-T-o-k-y-o- -0-1- -|- -x-2-"
+      }
+    },
+    {
+      "set": {
+        "x": "-T-o-k-y-o- -0-1- -|- -2-"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing closing ]: `[`"
+    },
+    {
+      "error": "sub expects [2] arguments, got 1"
+    },
+    {
+      "error": "sub argument 2 must be a string"
+    },
+    {
+      "error": "sub argument 1 must be a string"
+    },
+    {
+      "error": "sub requires string input"
+    },
+    {
+      "set": {
+        "x": " Grsssse\tss "
+      }
+    },
+    {
+      "set": {
+        "name": "Tokyo 01"
+      }
+    },
+    {
+      "set": {
+        "x": [
+          "a",
+          "b",
+          "",
+          "c"
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": [
+          "a",
+          ",",
+          "b",
+          ",",
+          ",",
+          "c"
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": [
+          " ",
+          "G",
+          "r",
+          "ö",
+          "ß",
+          "e",
+          "\t",
+          "ß",
+          " "
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": [
+          ""
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": []
+      }
+    },
+    {},
+    {
+      "set": {
+        "x": []
+      }
+    },
+    {
+      "error": "split requires string input"
+    },
+    {
+      "error": "split argument 1 must be a string"
+    },
+    {
+      "error": "split expects [1] arguments, got 0"
+    },
+    {
+      "set": {
+        "x": "h2-http/1.1-h2"
+      }
+    },
+    {
+      "set": {
+        "x": ",false,true,5,5,b,a,1.5"
+      }
+    },
+    {
+      "set": {
+        "x": ",,x"
+      }
+    },
+    {
+      "set": {
+        "x": ""
+      }
+    },
+    {
+      "error": "join requires array input"
+    },
+    {
+      "error": "join argument 1 must be a string"
+    },
+    {
+      "error": "join expects [1] arguments, got 0"
+    },
+    {
+      "set": {
+        "x": " GRÖßE\tß "
+      }
+    },
+    {
+      "set": {
+        "x": " größe\tß "
+      }
+    },
+    {
+      "set": {
+        "x": "Größe\tß"
+      }
+    },
+    {
+      "error": "upcase requires string input"
+    },
+    {
+      "error": "downcase requires string input"
+    },
+    {
+      "error": "trim requires string input"
+    },
+    {
+      "error": "trim requires string input"
+    },
+    {
+      "set": {
+        "x": "őǆiσς"
+      }
+    },
+    {
+      "set": {
+        "x": "ŉǄIΣßﬁ"
+      }
+    },
+    {
+      "set": {
+        "x": "\\u00a0\\u2003\\u200b\\u0085a\\u3000"
+      }
+    },
+    {
+      "set": {
+        "x": [
+          "- h2\n- http/1.1\n- h2",
+          "9007199254740993",
+          "- - 1\n  - - 2\n    - - 3\n- []\n- x",
+          "",
+          "- key: b\n  value: 1\n- key: a\n  value:\n    - x",
+          "0x1F",
+          "{}",
+          "one\ntwo\n",
+          "-7",
+          "- null\n- false\n- true\n- 5\n- \"5\"\n- b\n- a\n- 1.5",
+          "Tokyo 01 | x2",
+          "null",
+          "- 3\n- 1\n- 1\n- -2\n- 2.5",
+          "a b: 1\nheaders:\n    Host: h.example\n    X2: b\n    X10: a\n\"on\": true\npath: /ws",
+          "443",
+          "1.5",
+          "a.example",
+          "- enabled: true\n  name: s1\n  port: 1\n- enabled: false\n  name: s2\n- enabled: true\n  name: s3\n  tags:\n    - a\n    - b",
+          "a,b,,c",
+          "false",
+          "ss",
+          "true",
+          "[]",
+          " Größe\tß "
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": [
+          "enabled: true\nname: s1\nport: 1",
+          "enabled: false\nname: s2",
+          "enabled: true\nname: s3\ntags:\n    - a\n    - b"
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": "alpn:\n    - h2\n    - http/1.1\n    - h2\nbig: 9007199254740993\ndeep:\n    - - 1\n      - - 2\n        - - 3\n    - []\n    - x\nempty: \"\"\nentries:\n    - key: b\n      value: 1\n    - key: a\n      value:\n        - x\nhex: \"0x1F\"\nhollow: {}\nlines: |\n    one\n    two\nminus: -7\nmixed:\n    - null\n    - false\n    - true\n    - 5\n    - \"5\"\n    - b\n    - a\n    - 1.5\nname: Tokyo 01 | x2\nnone: null\nnums:\n    - 3\n    - 1\n    - 1\n    - -2\n    - 2.5\nopts:\n    a b: 1\n    headers:\n        Host: h.example\n        X2: b\n        X10: a\n    \"on\": true\n    path: /ws\nport: 443\nrate: 1.5\nserver: a.example\nservers:\n    - enabled: true\n      name: s1\n      port: 1\n    - enabled: false\n      name: s2\n    - enabled: true\n      name: s3\n      tags:\n        - a\n        - b\ntext: a,b,,c\ntfo: false\ntype: ss\nudp: true\nvoid: []\nword: \" Größe\\tß \""
+      }
+    },
+    {
+      "set": {
+        "x": "[]"
+      }
+    },
+    {
+      "set": {
+        "x": "{}"
+      }
+    },
+    {
+      "set": {
+        "x": [
+          "null",
+          "false",
+          "true",
+          "5",
+          "5",
+          "b",
+          "a",
+          "1.5"
+        ]
+      }
+    },
+    {
+      "error": "column 261: unexpected \"[\""
+    },
+    {
+      "set": {
+        "x": 31
+      }
+    },
+    {
+      "set": {
+        "x": 31
+      }
+    },
+    {
+      "set": {
+        "x": 10
+      }
+    },
+    {
+      "set": {
+        "x": 15
+      }
+    },
+    {
+      "error": "cannot convert \"0O17\" to number"
+    },
+    {
+      "error": "cannot convert \"0b1\" to number"
+    },
+    {
+      "error": "cannot convert \"0B1\" to number"
+    },
+    {
+      "set": {
+        "x": {
+          "float": "10"
+        }
+      }
+    },
+    {
+      "error": "cannot convert \"-0x5\" to number"
+    },
+    {
+      "set": {
+        "x": -5
+      }
+    },
+    {
+      "set": {
+        "x": 5
+      }
+    },
+    {
+      "set": {
+        "x": 5
+      }
+    },
+    {
+      "set": {
+        "x": 5
+      }
+    },
+    {
+      "set": {
+        "x": {
+          "float": "1000"
+        }
+      }
+    },
+    {
+      "set": {
+        "x": {
+          "float": "0.5"
+        }
+      }
+    },
+    {
+      "set": {
+        "x": {
+          "float": "5"
+        }
+      }
+    },
+    {
+      "set": {
+        "x": {
+          "float": "+Inf"
+        }
+      }
+    },
+    {
+      "set": {
+        "x": {
+          "float": "+Inf"
+        }
+      }
+    },
+    {
+      "set": {
+        "x": {
+          "float": "+Inf"
+        }
+      }
+    },
+    {
+      "set": {
+        "x": {
+          "float": "NaN"
+        }
+      }
+    },
+    {
+      "error": "cannot convert \"-nan\" to number"
+    },
+    {
+      "error": "cannot convert \" 5\" to number"
+    },
+    {
+      "set": {
+        "x": {
+          "float": "9.223372036854776e+18"
+        }
+      }
+    },
+    {
+      "set": {
+        "x": -9223372036854775808
+      }
+    },
+    {
+      "error": "cannot convert \"1e999\" to number"
+    },
+    {
+      "error": "cannot convert \"0x\" to number"
+    },
+    {
+      "error": "cannot convert \"0xffffffffffffffff\" to number"
+    },
+    {
+      "set": {
+        "x": 9223372036854775807
+      }
+    },
+    {
+      "error": "cannot convert \"0o8\" to number"
+    },
+    {
+      "set": {
+        "x": 0
+      }
+    },
+    {
+      "set": {
+        "x": 0
+      }
+    },
+    {
+      "set": {
+        "x": {
+          "float": "-0"
+        }
+      }
+    },
+    {
+      "error": "cannot convert \"\" to number"
+    },
+    {
+      "error": "cannot convert \"abc\" to number"
+    },
+    {
+      "error": "tonumber requires string or number input"
+    },
+    {
+      "error": "tonumber requires string or number input"
+    },
+    {
+      "error": "tonumber requires string or number input"
+    },
+    {
+      "set": {
+        "x": {
+          "float": "1.5"
+        }
+      }
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "error": "not expects [0] arguments, got 1"
+    },
+    {
+      "set": {
+        "x": [
+          "h2",
+          "http/1.1",
+          "h2"
+        ]
+      }
+    },
+    {
+      "error": "reverse only supports arrays, got !!str"
+    },
+    {
+      "set": {
+        "x": [
+          "h2",
+          "h2",
+          "http/1.1"
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": [
+          -2,
+          {
+            "float": "1"
+          },
+          1,
+          {
+            "float": "2.5"
+          },
+          3
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": [
+          null,
+          false,
+          true,
+          {
+            "float": "1.5"
+          },
+          5,
+          "5",
+          "a",
+          "b"
+        ]
+      }
+    },
+    {
+      "error": "sort only supports scalar array values in override-expr"
+    },
+    {
+      "set": {
+        "x": [
+          [
+            1
+          ]
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": [
+          1,
+          [
+            1
+          ]
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": [
+          null,
+          1,
+          {}
+        ]
+      }
+    },
+    {
+      "error": "sort only supports arrays in override-expr, got !!str"
+    },
+    {
+      "set": {
+        "x": [
+          "h2",
+          "http/1.1"
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": [
+          3,
+          {
+            "float": "1"
+          },
+          -2,
+          {
+            "float": "2.5"
+          }
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": [
+          null,
+          false,
+          true,
+          5,
+          "b",
+          "a",
+          {
+            "float": "1.5"
+          }
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": [
+          [
+            1
+          ],
+          {
+            "a": 1
+          },
+          null,
+          "~"
+        ]
+      }
+    },
+    {
+      "error": "unique only supports arrays, got !!str"
+    },
+    {
+      "set": {
+        "x": [
+          1,
+          2,
+          3,
+          "x"
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": [
+          1,
+          [
+            2,
+            [
+              3
+            ]
+          ],
+          "x"
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": [
+          [
+            1,
+            [
+              2,
+              [
+                3
+              ]
+            ]
+          ],
+          [],
+          "x"
+        ]
+      }
+    },
+    {
+      "error": "flatten depth must be a non-negative integer"
+    },
+    {
+      "error": "flatten depth must be a non-negative integer"
+    },
+    {
+      "error": "flatten depth must be a non-negative integer"
+    },
+    {
+      "error": "flatten depth must be a non-negative integer"
+    },
+    {
+      "error": "flatten expects [0 1] arguments, got 2"
+    },
+    {
+      "error": "flatten only supports arrays, got !!str"
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "error": "any only supports arrays, got !!str"
+    },
+    {
+      "error": "all only supports arrays, got !!str"
+    },
+    {
+      "error": "any expects [0] arguments, got 1"
+    },
+    {
+      "set": {
+        "x": [
+          4,
+          {
+            "float": "2"
+          },
+          2,
+          -1,
+          {
+            "float": "3.5"
+          }
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": [
+          3,
+          {
+            "float": "1"
+          },
+          1,
+          -2,
+          {
+            "float": "2.5"
+          },
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": [
+          3,
+          {
+            "float": "1"
+          },
+          1,
+          -2,
+          {
+            "float": "2.5"
+          },
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": [
+          3,
+          {
+            "float": "1"
+          },
+          1,
+          -2,
+          {
+            "float": "2.5"
+          },
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": [
+          3,
+          {
+            "float": "2.5"
+          }
+        ]
+      }
+    },
+    {
+      "error": "map expects an expression"
+    },
+    {
+      "error": "map expects an expression"
+    },
+    {
+      "set": {
+        "x": [
+          1,
+          {
+            "Host": "h.example",
+            "X10": "a",
+            "X2": "b"
+          },
+          true,
+          "/ws"
+        ]
+      }
+    },
+    {
+      "error": "map: expected array or mapping, got !!str"
+    },
+    {
+      "error": "map: expected array or mapping, got !!null"
+    },
+    {
+      "error": "upcase requires string input"
+    },
+    {
+      "set": {
+        "x": [
+          4,
+          {
+            "float": "2"
+          },
+          2,
+          -1,
+          {
+            "float": "3.5"
+          }
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": [
+          3,
+          {
+            "float": "1"
+          },
+          1,
+          -2,
+          {
+            "float": "2.5"
+          }
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": [
+          3,
+          {
+            "float": "1"
+          },
+          1,
+          -2,
+          {
+            "float": "2.5"
+          }
+        ]
+      }
+    },
+    {
+      "error": "map_values expects an expression"
+    },
+    {
+      "set": {
+        "x": {
+          "a b": "!!int",
+          "headers": "!!map",
+          "on": "!!bool",
+          "path": "!!str"
+        }
+      }
+    },
+    {
+      "error": "map_values only supports arrays and mappings, got !!str"
+    },
+    {
+      "error": "map_values only supports arrays and mappings, got !!null"
+    },
+    {
+      "set": {
+        "x": [
+          3,
+          {
+            "float": "2.5"
+          }
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": [
+          3,
+          {
+            "float": "1"
+          },
+          1,
+          -2,
+          {
+            "float": "2.5"
+          }
+        ]
+      }
+    },
+    {
+      "error": "filter expects an expression"
+    },
+    {
+      "set": {
+        "x": [
+          "/ws"
+        ]
+      }
+    },
+    {
+      "error": "filter: expected array or mapping, got !!str"
+    },
+    {
+      "set": {
+        "x": [
+          {
+            "key": "a b",
+            "value": 1
+          },
+          {
+            "key": "headers",
+            "value": {
+              "Host": "h.example",
+              "X10": "a",
+              "X2": "b"
+            }
+          },
+          {
+            "key": "on",
+            "value": true
+          },
+          {
+            "key": "path",
+            "value": "/ws"
+          }
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": [
+          {
+            "key": 0,
+            "value": "h2"
+          },
+          {
+            "key": 1,
+            "value": "http/1.1"
+          },
+          {
+            "key": 2,
+            "value": "h2"
+          }
+        ]
+      }
+    },
+    {},
+    {
+      "set": {
+        "x": []
+      }
+    },
+    {
+      "error": "!!str has no keys"
+    },
+    {
+      "error": "to_entries expects no arguments"
+    },
+    {
+      "set": {
+        "x": {
+          "a": [
+            "x"
+          ],
+          "b": 1
+        }
+      }
+    },
+    {
+      "error": "entry 0 must be a mapping"
+    },
+    {
+      "error": "entry 0 key must be a string in override-expr"
+    },
+    {
+      "set": {
+        "x": {}
+      }
+    },
+    {
+      "error": "from_entries only supports arrays"
+    },
+    {
+      "error": "from_entries only supports arrays"
+    },
+    {
+      "error": "from_entries expects no arguments"
+    },
+    {
+      "error": "entry 0 has no value"
+    },
+    {
+      "error": "entry 0 has no key"
+    },
+    {
+      "set": {
+        "x": {
+          "a": 2
+        }
+      }
+    },
+    {
+      "set": {
+        "x": {
+          "a b": "!!int",
+          "headers": "!!map",
+          "on": "!!bool",
+          "path": "!!str"
+        }
+      }
+    },
+    {
+      "set": {
+        "x": {
+          "on": true
+        }
+      }
+    },
+    {
+      "error": "entry 0 key must be a string in override-expr"
+    },
+    {
+      "error": "entry 0 must be a mapping"
+    },
+    {
+      "error": "with_entries expects an expression"
+    },
+    {
+      "error": "with_entries only supports mappings, got !!seq"
+    },
+    {
+      "error": "with_entries only supports mappings, got !!null"
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "error": "any_c expects a condition"
+    },
+    {
+      "error": "all_c expects a condition"
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "error": "any_c only supports arrays, got !!map"
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "set": {
+        "x": [
+          1,
+          {
+            "float": "1"
+          },
+          {
+            "float": "1.5"
+          },
+          {
+            "float": "1e+20"
+          },
+          {
+            "float": "1e+21"
+          },
+          {
+            "float": "1e+20"
+          },
+          {
+            "float": "1e-06"
+          },
+          {
+            "float": "1e-07"
+          }
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": [
+          "1",
+          "1",
+          "1.5",
+          "1e+21",
+          "1e+20",
+          "1e-07"
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": "100000 1e+06 1e+07 1e+20 1e+21 1.23456789125e+08"
+      }
+    },
+    {
+      "set": {
+        "x": "1e+06 1e+21 1"
+      }
+    },
+    {
+      "set": {
+        "x": "1e+06x"
+      }
+    },
+    {
+      "set": {
+        "x": "x1"
+      }
+    },
+    {
+      "set": {
+        "x": "x"
+      }
+    },
+    {
+      "error": "cannot add string and !!seq"
+    },
+    {
+      "set": {
+        "x": "x"
+      }
+    },
+    {
+      "set": {
+        "x": null
+      }
+    },
+    {
+      "error": "operator + cannot be used with !!int and !!null"
+    },
+    {
+      "set": {
+        "x": 1
+      }
+    },
+    {
+      "set": {
+        "x": [
+          {}
+        ]
+      }
+    },
+    {
+      "error": "cannot add mapping and !!seq"
+    },
+    {
+      "set": {
+        "x": {}
+      }
+    },
+    {
+      "error": "cannot add mapping and !!null"
+    },
+    {
+      "error": "operator + cannot be used with !!bool and !!bool"
+    },
+    {
+      "set": {
+        "x": "truex"
+      }
+    },
+    {
+      "error": "cannot multiply mapping and !!seq"
+    },
+    {
+      "set": {
+        "x": []
+      }
+    },
+    {
+      "error": "operator * cannot be used with !!seq and !!map"
+    },
+    {
+      "set": {
+        "x": "aaa"
+      }
+    },
+    {
+      "set": {
+        "x": "aaa"
+      }
+    },
+    {
+      "set": {
+        "x": 3
+      }
+    },
+    {
+      "set": {
+        "x": null
+      }
+    },
+    {
+      "set": {
+        "x": null
+      }
+    },
+    {
+      "error": "operator - cannot be used with !!str and !!str"
+    },
+    {
+      "set": {
+        "x": [
+          1,
+          {
+            "float": "2"
+          }
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": []
+      }
+    },
+    {
+      "error": "upcase requires string input"
+    },
+    {
+      "error": "unexpected '$' at column 15"
+    },
+    {
+      "error": "unexpected '$' at column 6"
+    },
+    {
+      "error": "column 6: unknown function \"if\""
+    },
+    {
+      "error": "column 6: unknown function \"reduce\""
+    },
+    {
+      "error": "unexpected '$' at column 8"
+    },
+    {
+      "error": "unexpected '@' at column 6"
+    },
+    {
+      "error": "unexpected '!' at column 6"
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "error": "unexpected '&' at column 7"
+    },
+    {
+      "error": "unexpected '`' at column 6"
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "set": {
+        "x": true
+      }
+    },
+    {
+      "error": "sort only supports arrays in override-expr, got !!int"
+    },
+    {
+      "set": {
+        "x": [
+          true,
+          true
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": [
+          [
+            1,
+            2
+          ]
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": [
+          [
+            1
+          ]
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": [
+          [
+            1,
+            2
+          ]
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": [
+          {
+            "a": 1,
+            "b": 2
+          }
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": [
+          {
+            "a": 1
+          }
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": [
+          {
+            "a": 1,
+            "b": 2
+          }
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": [
+          {
+            "a": 1,
+            "b": 2
+          }
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": []
+      }
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "error": "column 7: invalid number \"9223372036854775808\""
+    },
+    {
+      "error": "column 24: invalid number \"9223372036854775808\""
+    },
+    {},
+    {},
+    {},
+    {
+      "set": {
+        "x": [
+          [
+            1
+          ],
+          "- 1"
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": "To--okyo--o 01 | x2"
+      }
+    },
+    {
+      "set": {
+        "x": [
+          {
+            "float": "2.5"
+          },
+          -2,
+          1,
+          {
+            "float": "1"
+          },
+          3
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": 5
+      }
+    },
+    {
+      "set": {
+        "servers": [
+          {
+            "enabled": true,
+            "name": "s1",
+            "port": 5
+          },
+          {
+            "enabled": false,
+            "name": "s2"
+          },
+          {
+            "enabled": true,
+            "name": "s3",
+            "tags": [
+              "a",
+              "b"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": {
+          "a": 2
+        }
+      }
+    },
+    {
+      "set": {
+        "x": {
+          "a": 444,
+          "b": 2
+        }
+      }
+    },
+    {
+      "set": {
+        "x": [
+          4,
+          {
+            "float": "2"
+          },
+          2,
+          -1,
+          {
+            "float": "3.5"
+          }
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": [
+          "Tokyo 01 | x2"
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": "Takya 01 | x2"
+      }
+    },
+    {
+      "set": {
+        "x": [
+          444,
+          2
+        ]
+      }
+    },
+    {
+      "set": {
+        "x": "444"
+      }
+    },
+    {
+      "set": {
+        "x": {
+          "a": {
+            "b": [
+              1,
+              {
+                "c": null
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "set": {
+        "x": {
+          "a": {
+            "b": [
+              1,
+              {
+                "c": 5
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "set": {
+        "x": "a:\n    b:\n        - 1\n        - c: null\n          d:\n            - []\n            - {}"
+      }
+    },
+    {
+      "set": {
+        "x": "\"\": 7\n_: 6\n\"9\": 2\n\"10\": 1\nA: 5\na: 9\na-b: 10\na9: 4\na10: 3\nab: 11\né: 8"
+      }
+    },
+    {
+      "set": {
+        "x": "\"\": \"\"\n' a': ' a '\n'-': '-'\n'- a': '- a'\n\"~\": \"~\"\n\"0x1\": \"0x1\"\n\"1\": \"1\"\n\"1.5\": \"1.5\"\n\"1:30\": \"1:30\"\n\"2020-01-01\": \"2020-01-01\"\n'a #b': 'a #b'\n\"no\": \"n\"\n\"null\": \"null\"\n\"true\": \"true\"\n'x: y': 'x: y'\n\"yes\": \"yes\""
+      }
+    },
+    {
+      "set": {
+        "x": "- |-\n  a\n  b\n- |\n  a\n  b\n- |+\n  a\n\n- |4+\n\n- |4-\n   a\n  b\n- \"a \\nb\"\n- a\\tb\n- tab\\t\n- 'a: b'\n- 'a:'\n- :a\n- ?a\n- '? a'\n- '#a'\n- a#b\n- '%a'\n- '@a'\n- '`a'\n- '''a'\n- '\"a'\n- a'b\n- '&a'\n- '*a'\n- '!a'\n- '|a'\n- '>a'\n- '[a'\n- ']a'\n- '{a'\n- '}a'\n- ',a'\n- a,b\n- '---'\n- '--- a'\n- '...'\n- =\n- <<\n- é\n- \\u0001\n- \\u0085\n- \\ufeff\n- \\ud83d\\ude00\n- \\u2028"
+      }
+    },
+    {
+      "set": {
+        "x": "a: |-\n    a\n    b\nb: |\n    a\n    b\nc:\n    - - |-\n        a\n        b\nd:\n    e: |-\n        x\n        y\n? |-\n    k\n    l\n: 1"
+      }
+    },
+    {
+      "set": {
+        "x": "- - 1\n  - 2\n- - - 3\n- a: 1\n  b:\n    - 1\n    - c: 2"
+      }
+    },
+    {
+      "set": {
+        "x": "a\nb"
+      }
+    },
+    {
+      "set": {
+        "x": "? |-\n    a\n    b\n:   - 1\n    - 2\n? |-\n    a\n    c\n:   ? |-\n        d\n        e\n    : []\n    f: 1\n? |-\n    a\n    d\n: |-\n    x\n    y\nkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk: 2\n? kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk\n: 1\nz:\n    - ? |-\n        a\n        b\n      : c:\n            - - 1"
+      }
+    },
+    {
+      "set": {
+        "x": {
+          "float": "-Inf"
+        }
+      }
+    },
+    {
+      "set": {
+        "x": "- \".1_0\"\n- ._1\n- .1_\n- .1__0\n- \".1_0e1_0\"\n- \"1_0.5\"\n- 1:30_\n- \"1:3:59.5_\"\n- 1:60\n- 1:5a\n- \"+1:0\"\n- \"1_:0\"\n- :1\n- '1:'\n- 1.5:3"
+      }
+    },
+    {
+      "set": {
+        "x": "- \\ud83d\\ude00\n- '\\ufeffa '\n- a\\u00a0b\n- a\\u00a0\\u0001\n- |-\n  a\\tb\n  c\n- a\\rb\n- \\ufffe\n- \\ufffd\n- |\n  1\\ud83d\\ude00"
+      }
+    },
+    {
+      "set": {
+        "x": "-a: 13\n\"0\": 14\n0a: 16\n\"00\": 15\n1a: 11\n1-: 12\na-1: 19\na\\r:\n    - 1\na\\u0085: 1\na1b: 8\na1-: 9\na2: 2\na02: 1\na002: 3\na10: 4\na10b: 10\na100: 5\na1002: 6\na1012: 7\naa: 20\n中2: 17\n中10: 18"
+      }
+    },
+    {
+      "error": "column 13: invalid number \"1e999\""
+    },
+    {
+      "set": {
+        "x": "- .inf\n- -.inf"
+      }
+    },
+    {
+      "error": "cannot convert \"+nan\" to number"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: unexpected ): `)`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing closing ): `a(b`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing closing ]: `[b`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid repeat count: `{1,1001}`"
+    },
+    {
+      "set": {
+        "x": false
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid or unsupported Perl syntax: `(?!`"
+    },
+    {
+      "error": "update .name: cannot add string and provider.overrideNoMatch"
+    },
+    {
+      "set": {
+        "x": {
+          "alpn": [
+            "h2",
+            "http/1.1",
+            "h2"
+          ],
+          "big": 9007199254740993,
+          "deep": [
+            [
+              1,
+              [
+                2,
+                [
+                  3
+                ]
+              ]
+            ],
+            [],
+            "x"
+          ],
+          "empty": "",
+          "entries": [
+            {
+              "key": "b",
+              "value": 1
+            },
+            {
+              "key": "a",
+              "value": [
+                "x"
+              ]
+            }
+          ],
+          "hex": "0x1F",
+          "hollow": {},
+          "lines": "one\ntwo\n",
+          "minus": -7,
+          "mixed": [
+            null,
+            false,
+            true,
+            5,
+            "5",
+            "b",
+            "a",
+            {
+              "float": "1.5"
+            }
+          ],
+          "name": "Tokyo 01 | x2",
+          "none": {
+            "other": "{}"
+          },
+          "nums": [
+            3,
+            {
+              "float": "1"
+            },
+            1,
+            -2,
+            {
+              "float": "2.5"
+            }
+          ],
+          "opts": {
+            "a b": 1,
+            "headers": {
+              "Host": "h.example",
+              "X10": "a",
+              "X2": "b"
+            },
+            "on": true,
+            "path": "/ws"
+          },
+          "port": 443,
+          "rate": {
+            "float": "1.5"
+          },
+          "server": "a.example",
+          "servers": [
+            {
+              "enabled": true,
+              "name": "s1",
+              "port": 1
+            },
+            {
+              "enabled": false,
+              "name": "s2"
+            },
+            {
+              "enabled": true,
+              "name": "s3",
+              "tags": [
+                "a",
+                "b"
+              ]
+            }
+          ],
+          "text": "a,b,,c",
+          "tfo": false,
+          "type": "ss",
+          "udp": true,
+          "void": [],
+          "word": " Größe\tß "
+        }
+      }
+    },
+    {
+      "set": {
+        "x": {
+          "alpn": [
+            "h2",
+            "http/1.1",
+            "h2"
+          ],
+          "big": 9007199254740993,
+          "deep": [
+            [
+              1,
+              [
+                2,
+                [
+                  3
+                ]
+              ]
+            ],
+            [],
+            "x"
+          ],
+          "empty": "",
+          "entries": [
+            {
+              "key": "b",
+              "value": 1
+            },
+            {
+              "key": "a",
+              "value": [
+                "x"
+              ]
+            }
+          ],
+          "hex": "0x1F",
+          "hollow": {},
+          "lines": "one\ntwo\n",
+          "minus": -7,
+          "mixed": [
+            null,
+            false,
+            true,
+            5,
+            "5",
+            "b",
+            "a",
+            {
+              "float": "1.5"
+            }
+          ],
+          "name": "Tokyo 01 | x2",
+          "none": null,
+          "nope": null,
+          "nums": [
+            3,
+            {
+              "float": "1"
+            },
+            1,
+            -2,
+            {
+              "float": "2.5"
+            }
+          ],
+          "opts": {
+            "a b": 1,
+            "headers": {
+              "Host": "h.example",
+              "X10": "a",
+              "X2": "b"
+            },
+            "on": true,
+            "path": "/ws"
+          },
+          "port": 443,
+          "rate": {
+            "float": "1.5"
+          },
+          "server": "a.example",
+          "servers": [
+            {
+              "enabled": true,
+              "name": "s1",
+              "port": 1
+            },
+            {
+              "enabled": false,
+              "name": "s2"
+            },
+            {
+              "enabled": true,
+              "name": "s3",
+              "tags": [
+                "a",
+                "b"
+              ]
+            }
+          ],
+          "text": "a,b,,c",
+          "tfo": false,
+          "type": "ss",
+          "udp": true,
+          "void": [],
+          "word": " Größe\tß "
+        }
+      }
+    },
+    {
+      "error": "unexpected '\\\\' at column 12"
+    },
+    {
+      "set": {
+        "x": "aab1 AAb"
+      }
+    },
+    {
+      "set": {
+        "x": "<aa||>b1 AAb"
+      }
+    },
+    {
+      "set": {
+        "x": "<aa||>b<||>1<||> <||>A<||>A<||>b<||>"
+      }
+    },
+    {
+      "set": {
+        "x": "aab1 AAb"
+      }
+    },
+    {
+      "set": {
+        "x": "aab1 AAb"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid repeat count: `{10}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid repeat count: `{101}`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid repeat count: `{10,}`"
+    },
+    {
+      "set": {
+        "x": "aab1 AAb"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid repeat count: `{2}`"
+    },
+    {
+      "set": {
+        "x": "<||>a<||>a<||>b<||>1<||> <||>A<||>A<||>b<||>"
+      }
+    },
+    {
+      "set": {
+        "x": "<a||><a||>b1 AAb"
+      }
+    },
+    {
+      "set": {
+        "x": "aa<b||>1 AA<b||>"
+      }
+    },
+    {
+      "set": {
+        "x": "aab1 AAb"
+      }
+    },
+    {
+      "set": {
+        "x": "aab1 AAb"
+      }
+    },
+    {
+      "set": {
+        "x": "aab1 AAb"
+      }
+    },
+    {
+      "set": {
+        "x": "a<ab||>1 AAb"
+      }
+    },
+    {
+      "set": {
+        "x": "<a||><a||>b1 AAb"
+      }
+    },
+    {
+      "set": {
+        "x": "aab1 <A||><A||>b"
+      }
+    },
+    {
+      "set": {
+        "x": "aab1 <A||><A||>b"
+      }
+    },
+    {
+      "set": {
+        "x": "aab1 <AA||>b"
+      }
+    },
+    {
+      "set": {
+        "x": "aab1 AAb"
+      }
+    },
+    {
+      "set": {
+        "x": "a<ab|b|>1 AAb"
+      }
+    },
+    {
+      "set": {
+        "x": "a<ab1|a|> AAb"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\1`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid escape sequence: `\\8`"
+    },
+    {
+      "set": {
+        "x": "aab1 AAb"
+      }
+    },
+    {
+      "set": {
+        "x": "aab1 <A||><A||>b"
+      }
+    },
+    {
+      "set": {
+        "x": "aab1 AAb"
+      }
+    },
+    {
+      "set": {
+        "x": "<aa||>b<||>1<||> <||>A<||>A<||>b<||>"
+      }
+    },
+    {
+      "set": {
+        "x": "<aa||>b<||>1<||> <||>A<||>A<||>b<||>"
+      }
+    },
+    {
+      "set": {
+        "x": "<aa||>b1 AAb"
+      }
+    },
+    {
+      "set": {
+        "x": "<aa|aa|>b<||>1<||> <||>A<||>A<||>b<||>"
+      }
+    },
+    {
+      "set": {
+        "x": "<a||><a||>b1 AAb"
+      }
+    },
+    {
+      "set": {
+        "x": "<aa||>b1 AAb"
+      }
+    },
+    {
+      "set": {
+        "x": "<||>a<||>a<||>b<||>1<||> <||>A<||>A<||>b<||>"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing argument to repetition operator: `*`"
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: missing argument to repetition operator: `*`"
+    },
+    {
+      "set": {
+        "x": "<||>a<||>a<||>b<||>1<||> <||>A<||>A<||>b<||>"
+      }
+    },
+    {
+      "set": {
+        "x": "<||>a<||>a<||>b<||>1<||> <||>A<||>A<||>b<||>"
+      }
+    },
+    {
+      "set": {
+        "x": "<||>a<||>a<||>b<||>1<||> <||>A<||>A<||>b<||>"
+      }
+    },
+    {
+      "set": {
+        "x": "<||>aab1<||> <||>AAb<||>"
+      }
+    },
+    {
+      "set": {
+        "x": "a<ab|a|a>1 AAb"
+      }
+    },
+    {
+      "set": {
+        "x": "<aa||>b1 <AA||>b"
+      }
+    },
+    {
+      "set": {
+        "x": "<a||><a||><b||>1 <A||><A||><b||>"
+      }
+    },
+    {
+      "error": "invalid regular expression: error parsing regexp: invalid character class range: `\\p{Lu|Ll}`"
+    }
+  ]
+}

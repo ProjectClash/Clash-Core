@@ -8,6 +8,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value as JsonValue;
 
 use super::decode::read_into;
+use super::expression::Expression;
 use super::fields::{self, Names, Pattern};
 use super::listeners::ListenerOptions;
 use super::proxy_options::SingMux;
@@ -99,6 +100,12 @@ impl<T: Json> Json for Box<T> {
 impl Json for Bytes {
     fn json(&self) -> JsonValue {
         self.0.json()
+    }
+}
+
+impl Json for Expression {
+    fn json(&self) -> JsonValue {
+        self.source.json()
     }
 }
 
@@ -564,6 +571,117 @@ fn provider_files_are_read_as_the_reference_does() {
         }
     }
     assert!(count > 300, "only {count}");
+    let shown = wrong.iter().take(20).cloned().collect::<Vec<_>>();
+    assert!(
+        wrong.is_empty(),
+        "{} of {count}:\n{}",
+        wrong.len(),
+        shown.join("\n")
+    );
+}
+
+#[derive(Deserialize)]
+struct ExpressionCases {
+    proxy: String,
+    expressions: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct ExpressionAnswers {
+    expressions: Vec<ExpressionAnswer>,
+}
+
+#[derive(Debug, Default, Deserialize, PartialEq)]
+#[serde(default)]
+struct ExpressionAnswer {
+    error: String,
+    /// Those of which chance picks one.
+    errors: Vec<String>,
+    set: BTreeMap<String, JsonValue>,
+    gone: Vec<String>,
+}
+
+/// Writes a value so that JSON keeps its type.
+fn typed(value: &Value) -> JsonValue {
+    let one = |name: &str| JsonValue::from_iter([(name, value.show('v'))]);
+    match value {
+        Value::Map(map) => map
+            .iter()
+            .map(|(name, value)| (name, typed(value)))
+            .collect(),
+        Value::List(items) => items.iter().map(typed).collect(),
+        Value::Float(_) => one("float"),
+        Value::Time(_) | Value::Mixed(_) => one("other"),
+        Value::Null => JsonValue::Null,
+        Value::Bool(value) => (*value).into(),
+        Value::Int(number) => (*number).into(),
+        Value::Uint(number) => (*number).into(),
+        Value::Text(text) => text.to_string().into(),
+    }
+}
+
+/// What a profile says before the reason that an expression cannot be read.
+const EXPRESSION_ERROR: &str = "cannot parse 'x' as provider.OverrideExpr: ";
+
+fn apply_expression(before: &Map<Value>, source: &str) -> Result<ExpressionAnswer, String> {
+    let mut expression = Expression::default();
+    let source: Value = source.into();
+    super::fields::Field::fill(&mut expression, "x", &source, Names::AnyCase)?;
+    let mut after = before.clone();
+    expression.apply(&mut after)?;
+    let is_new =
+        |(name, value): &(&str, JsonValue)| before.get(name).map(typed).as_ref() != Some(value);
+    let names = before.iter().map(|(name, _)| name);
+    let mut gone: Vec<_> = names
+        .filter(|name| after.get(name).is_none())
+        .map(str::to_owned)
+        .collect();
+    gone.sort_unstable();
+    Ok(ExpressionAnswer {
+        set: (after.iter())
+            .map(|(name, value)| (name, typed(value)))
+            .filter(is_new)
+            .map(|(name, value)| (name.to_owned(), value))
+            .collect(),
+        gone,
+        ..ExpressionAnswer::default()
+    })
+}
+
+#[test]
+fn expressions_do_what_they_do_in_the_reference() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../parity/expressions");
+    let (mut count, mut wrong) = (0, Vec::new());
+    for entry in std::fs::read_dir(root.join("cases")).expect("cases") {
+        let file = entry.expect("an entry").file_name();
+        let cases: ExpressionCases = read(&root.join("cases").join(&file));
+        let answers: ExpressionAnswers = read(&root.join("answers").join(&file));
+        assert_eq!(cases.expressions.len(), answers.expressions.len());
+        let mut proxy = Map::<Value>::default();
+        read_into(cases.proxy.as_bytes(), &mut proxy).expect("a proxy");
+        for (source, want) in cases.expressions.iter().zip(&answers.expressions) {
+            count += 1;
+            let got = apply_expression(&proxy, source).unwrap_or_else(|error| ExpressionAnswer {
+                error: error
+                    .strip_prefix(EXPRESSION_ERROR)
+                    .unwrap_or(&error)
+                    .to_owned(),
+                ..ExpressionAnswer::default()
+            });
+            // Where the reference crashes, or works on with a value that is none, this core has to refuse.
+            let is_odd = want.error.starts_with("the reference crashes: ")
+                || want.error.contains("provider.overrideNoMatch")
+                || want
+                    .set
+                    .values()
+                    .any(|value| value.to_string().contains("\"other\""));
+            let is_odd = is_odd && !got.error.is_empty();
+            if got != *want && !is_odd && !want.errors.contains(&got.error) {
+                wrong.push(format!("{source}\n  got  {got:?}\n  want {want:?}"));
+            }
+        }
+    }
+    assert!(count > 500, "only {count}");
     let shown = wrong.iter().take(20).cloned().collect::<Vec<_>>();
     assert!(
         wrong.is_empty(),
