@@ -858,9 +858,16 @@ mod tests {
         opened.err().expect("an error").to_string()
     }
 
+    /// Runs a test that would wait for good if something broke.
+    async fn soon(test: impl Future<Output = ()>) {
+        let done = timeout(Duration::from_secs(20), test).await;
+        done.expect("nobody waits for good");
+    }
+
     /// Requests of the reference for the same options.
     #[tokio::test]
     async fn requests_are_those_of_mihomo() {
+        soon(async {
         const AGENT: &str = "User-Agent: Go-http-client/1.1\r\n";
         const REST: &str = "Sec-Websocket-Version: 13\r\nUpgrade: websocket\r\n";
         let plain = |path: &str| {
@@ -924,137 +931,153 @@ mod tests {
             asked("a.test", &silent, b"").await,
             plain("/p").replace(AGENT, "")
         );
+        })
+        .await;
     }
 
     #[tokio::test]
     async fn hosts_are_those_of_mihomo() {
-        let wanted = |host: &str| {
-            format!("GET / HTTP/1.1\r\nHost: {host}\r\nUser-Agent: Go-http-client/1.1\r\n")
-        };
-        for (said, shown) in [
-            ("", "a.test"),
-            (" ", ""),
-            ("B.test:80", "B.test:80"),
-            ("a/b", ""),
-            ("a b", ""),
-            ("[fe80::1%25eth0]:80", "[fe80::1]:80"),
-            ("x\r\ny", ""),
-            ("192.0.2.1", "192.0.2.1"),
-            ("a_b.test", "a_b.test"),
-            ("x!$%&'()*+,-.:;=[]_~", "x!$%&'()*+,-.:;=[]_~"),
-            ("x\"", ""),
-            ("x@y", ""),
-        ] {
-            let request = asked("a.test", &with(at(""), &[("Host", said)]), b"").await;
-            assert!(request.starts_with(&wanted(shown)), "{said}: {request}");
-        }
-        for host in ["2001:db8::1", "fe80::1%eth0", "A.test"] {
-            let request = asked(host, &at(""), b"").await;
-            assert!(request.starts_with(&wanted(host)), "{host}: {request}");
-        }
+        soon(async {
+            let wanted = |host: &str| {
+                format!("GET / HTTP/1.1\r\nHost: {host}\r\nUser-Agent: Go-http-client/1.1\r\n")
+            };
+            for (said, shown) in [
+                ("", "a.test"),
+                (" ", ""),
+                ("B.test:80", "B.test:80"),
+                ("a/b", ""),
+                ("a b", ""),
+                ("[fe80::1%25eth0]:80", "[fe80::1]:80"),
+                ("x\r\ny", ""),
+                ("192.0.2.1", "192.0.2.1"),
+                ("a_b.test", "a_b.test"),
+                ("x!$%&'()*+,-.:;=[]_~", "x!$%&'()*+,-.:;=[]_~"),
+                ("x\"", ""),
+                ("x@y", ""),
+            ] {
+                let request = asked("a.test", &with(at(""), &[("Host", said)]), b"").await;
+                assert!(request.starts_with(&wanted(shown)), "{said}: {request}");
+            }
+            for host in ["2001:db8::1", "fe80::1%eth0", "A.test"] {
+                let request = asked(host, &at(""), b"").await;
+                assert!(request.starts_with(&wanted(host)), "{host}: {request}");
+            }
+        })
+        .await;
     }
 
     #[tokio::test]
     async fn the_first_bytes_go_with_the_request() {
-        let first = b"\xfb\xff\xfehello";
-        let has = |request: &str, path: &str, line: &str| {
-            assert!(
-                request.starts_with(&format!("GET {path} HTTP/1.1\r\n")) && request.contains(line),
-                "{request}"
-            );
-        };
-        let own = with(early("/p?q", 4, "x-early"), &[("X-Early", "mine")]);
-        let request = asked("a.test", &own, first).await;
-        has(&request, "/p?q", "\r\nX-Early: -__-aA\r\n");
-        assert!(!request.contains("mine"));
-        for (path, wanted) in [
-            ("/p/?q", "/p/-__-aA?q"),
-            ("/a%2Fb/", "/a/b/-__-aA"),
-            ("", "/-__-aA"),
-        ] {
-            has(
-                &asked("a.test", &early(path, 4, ""), first).await,
-                wanted,
-                "",
-            );
-        }
-        let agent = early("", 4, "user-agent");
-        let request = asked("a.test", &agent, b"hello").await;
-        has(&request, "/", "\r\nUser-Agent: aGVsbA\r\n");
+        soon(async {
+            let first = b"\xfb\xff\xfehello";
+            let has = |request: &str, path: &str, line: &str| {
+                assert!(
+                    request.starts_with(&format!("GET {path} HTTP/1.1\r\n"))
+                        && request.contains(line),
+                    "{request}"
+                );
+            };
+            let own = with(early("/p?q", 4, "x-early"), &[("X-Early", "mine")]);
+            let request = asked("a.test", &own, first).await;
+            has(&request, "/p?q", "\r\nX-Early: -__-aA\r\n");
+            assert!(!request.contains("mine"));
+            for (path, wanted) in [
+                ("/p/?q", "/p/-__-aA?q"),
+                ("/a%2Fb/", "/a/b/-__-aA"),
+                ("", "/-__-aA"),
+            ] {
+                has(
+                    &asked("a.test", &early(path, 4, ""), first).await,
+                    wanted,
+                    "",
+                );
+            }
+            let agent = early("", 4, "user-agent");
+            let request = asked("a.test", &agent, b"hello").await;
+            has(&request, "/", "\r\nUser-Agent: aGVsbA\r\n");
 
-        // The path has a say of its own, which goes before the options.
-        let protocol = |held: &str| format!("\r\nSec-Websocket-Protocol: {held}\r\n");
-        for (path, wanted) in [
-            ("/p?ed=2048", "/p"),
-            ("/p?ed=5#f", "/p"),
-            ("/p?ed=%2B7", "/p"),
-            ("/p?x;y&ed=5", "/p"),
-        ] {
-            let request = asked("a.test", &at(path), b"hello").await;
-            has(&request, wanted, &protocol("aGVsbG8"));
-        }
-        let both = early("/p?ed=3", 9, "x-early");
-        let both = with(both, &[("Sec-WebSocket-Protocol", "chat")]);
-        let request = asked("a.test", &both, b"hello").await;
-        has(&request, "/p", &protocol("aGVs"));
-        assert!(!request.contains("X-Early") && !request.contains("chat"));
+            // The path has a say of its own, which goes before the options.
+            let protocol = |held: &str| format!("\r\nSec-Websocket-Protocol: {held}\r\n");
+            for (path, wanted) in [
+                ("/p?ed=2048", "/p"),
+                ("/p?ed=5#f", "/p"),
+                ("/p?ed=%2B7", "/p"),
+                ("/p?x;y&ed=5", "/p"),
+            ] {
+                let request = asked("a.test", &at(path), b"hello").await;
+                has(&request, wanted, &protocol("aGVsbG8"));
+            }
+            let both = early("/p?ed=3", 9, "x-early");
+            let both = with(both, &[("Sec-WebSocket-Protocol", "chat")]);
+            let request = asked("a.test", &both, b"hello").await;
+            has(&request, "/p", &protocol("aGVs"));
+            assert!(!request.contains("X-Early") && !request.contains("chat"));
+        })
+        .await;
     }
 
     #[tokio::test]
     async fn what_is_left_of_the_first_bytes_waits_for_the_answer() {
-        let (client, mut server) = duplex(1 << 16);
-        let options = early("/", 3, "x-early");
-        // Nothing is asked before there is something to say.
-        let stream = open(Box::new(client), "a.test", &options).await.unwrap();
-        let (mut reader, mut writer) = tokio::io::split(stream);
-        let reading = tokio::spawn(async move {
-            let mut room = [0; 4];
-            reader.read_exact(&mut room).await.map(|_| room)
-        });
-        tokio::task::yield_now().await;
-        assert!(
-            timeout(Duration::from_millis(20), server.read_u8())
-                .await
-                .is_err()
-        );
-        let writing = tokio::spawn(async move {
-            writer.write_all(b"hello").await.unwrap();
-            writer.flush().await.unwrap();
-            writer
-        });
-        assert!(heard(&mut server).await.contains("\r\nX-Early: aGVs\r\n"));
-        assert!(
-            timeout(Duration::from_millis(20), server.read_u8())
-                .await
-                .is_err()
-        );
-        server.write_all(YES).await.unwrap();
-        server.write_all(b"\x82\x04back").await.unwrap();
-        let limit = Duration::from_secs(5);
-        let _writer = timeout(limit, writing).await.unwrap().unwrap();
-        assert_eq!(framed(&mut server).await, (0x82, b"lo".to_vec()));
-        let read = timeout(limit, reading).await.unwrap().unwrap();
-        assert_eq!(&read.unwrap(), b"back");
+        soon(async {
+            let (client, mut server) = duplex(1 << 16);
+            let options = early("/", 3, "x-early");
+            // Nothing is asked before there is something to say.
+            let stream = open(Box::new(client), "a.test", &options).await.unwrap();
+            let (mut reader, mut writer) = tokio::io::split(stream);
+            let reading = tokio::spawn(async move {
+                let mut room = [0; 4];
+                reader.read_exact(&mut room).await.map(|_| room)
+            });
+            tokio::task::yield_now().await;
+            assert!(
+                timeout(Duration::from_millis(20), server.read_u8())
+                    .await
+                    .is_err()
+            );
+            let writing = tokio::spawn(async move {
+                writer.write_all(b"hello").await.unwrap();
+                writer.flush().await.unwrap();
+                writer
+            });
+            assert!(heard(&mut server).await.contains("\r\nX-Early: aGVs\r\n"));
+            assert!(
+                timeout(Duration::from_millis(20), server.read_u8())
+                    .await
+                    .is_err()
+            );
+            server.write_all(YES).await.unwrap();
+            server.write_all(b"\x82\x04back").await.unwrap();
+            let limit = Duration::from_secs(5);
+            let _writer = timeout(limit, writing).await.unwrap().unwrap();
+            assert_eq!(framed(&mut server).await, (0x82, b"lo".to_vec()));
+            let read = timeout(limit, reading).await.unwrap().unwrap();
+            assert_eq!(&read.unwrap(), b"back");
+        })
+        .await;
     }
 
     #[tokio::test]
     async fn who_waits_for_the_first_bytes_learns_that_there_are_none() {
-        let (client, mut server) = duplex(64);
-        let options = early("/", 3, "x-early");
-        let stream = open(Box::new(client), "a.test", &options).await.unwrap();
-        let (mut reader, mut writer) = tokio::io::split(stream);
-        let reading = tokio::spawn(async move { reader.read(&mut [0; 4]).await });
-        tokio::task::yield_now().await;
-        writer.shutdown().await.unwrap();
-        assert_eq!(server.read(&mut [0; 4]).await.unwrap(), 0);
-        drop(server);
-        let read = timeout(Duration::from_secs(5), reading).await.unwrap();
-        assert_eq!(read.unwrap().unwrap(), 0);
-        assert!(writer.write(b"x").await.is_err());
+        soon(async {
+            let (client, mut server) = duplex(64);
+            let options = early("/", 3, "x-early");
+            let stream = open(Box::new(client), "a.test", &options).await.unwrap();
+            let (mut reader, mut writer) = tokio::io::split(stream);
+            let reading = tokio::spawn(async move { reader.read(&mut [0; 4]).await });
+            tokio::task::yield_now().await;
+            writer.shutdown().await.unwrap();
+            assert_eq!(server.read(&mut [0; 4]).await.unwrap(), 0);
+            drop(server);
+            let read = timeout(Duration::from_secs(5), reading).await.unwrap();
+            assert_eq!(read.unwrap().unwrap(), 0);
+            assert!(writer.write(b"x").await.is_err());
+        })
+        .await;
     }
 
     #[tokio::test]
     async fn an_upgrade_has_no_frames() {
+        soon(async {
         const ASKED: &str = "GET /p HTTP/1.1\r\nHost: a.test\r\nUser-Agent: Go-http-client/1.1\r\nConnection: Upgrade\r\n";
         let own = with(upgrade("/p", false), &[("Sec-WebSocket-Key", "mine")]);
         assert_eq!(
@@ -1077,69 +1100,76 @@ mod tests {
         let mut read = Vec::new();
         stream.read_to_end(&mut read).await.unwrap();
         assert_eq!(read, b"\x88\x00down");
+        })
+        .await;
     }
 
     #[tokio::test]
     async fn a_fast_upgrade_does_not_wait() {
-        for options in [upgrade("/", true), upgrade("/?ed=2", true)] {
-            let (client, mut server) = duplex(1 << 16);
-            let mut stream = open(Box::new(client), "a.test", &options).await.unwrap();
-            stream.write_all(b"hello").await.unwrap();
-            stream.flush().await.unwrap();
-            let is_early = heard(&mut server).await.contains("Protocol: aGU\r\n");
-            let mut said = vec![0; if is_early { 3 } else { 5 }];
-            server.read_exact(&mut said).await.unwrap();
-            assert_eq!(said, if is_early { &b"llo"[..] } else { b"hello" });
-            server.write_all(YES).await.unwrap();
-            server.write_all(b"back").await.unwrap();
-            let mut read = [0; 4];
-            stream.read_exact(&mut read).await.unwrap();
-            assert_eq!(&read, b"back");
-        }
+        soon(async {
+            for options in [upgrade("/", true), upgrade("/?ed=2", true)] {
+                let (client, mut server) = duplex(1 << 16);
+                let mut stream = open(Box::new(client), "a.test", &options).await.unwrap();
+                stream.write_all(b"hello").await.unwrap();
+                stream.flush().await.unwrap();
+                let is_early = heard(&mut server).await.contains("Protocol: aGU\r\n");
+                let mut said = vec![0; if is_early { 3 } else { 5 }];
+                server.read_exact(&mut said).await.unwrap();
+                assert_eq!(said, if is_early { &b"llo"[..] } else { b"hello" });
+                server.write_all(YES).await.unwrap();
+                server.write_all(b"back").await.unwrap();
+                let mut read = [0; 4];
+                stream.read_exact(&mut read).await.unwrap();
+                assert_eq!(&read, b"back");
+            }
 
-        let (client, mut server) = duplex(1 << 16);
-        let options = upgrade("/", true);
-        let mut stream = open(Box::new(client), "a.test", &options).await.unwrap();
-        heard(&mut server).await;
-        server
-            .write_all(b"HTTP/1.1 403 Forbidden\r\n\r\n")
-            .await
-            .unwrap();
-        for _ in 0..2 {
-            let why = stream.read(&mut [0; 4]).await.unwrap_err().to_string();
-            assert_eq!(why, "Clash Core: unexpected status: 403 Forbidden");
-        }
+            let (client, mut server) = duplex(1 << 16);
+            let options = upgrade("/", true);
+            let mut stream = open(Box::new(client), "a.test", &options).await.unwrap();
+            heard(&mut server).await;
+            server
+                .write_all(b"HTTP/1.1 403 Forbidden\r\n\r\n")
+                .await
+                .unwrap();
+            for _ in 0..2 {
+                let why = stream.read(&mut [0; 4]).await.unwrap_err().to_string();
+                assert_eq!(why, "Clash Core: unexpected status: 403 Forbidden");
+            }
+        })
+        .await;
     }
 
     #[tokio::test]
     async fn answers_are_taken_as_in_mihomo() {
-        const UP: &str = "Connection: upgrade\r\nUpgrade: websocket\r\n\r\n";
-        for head in [
-            "HTTP/1.1 101\r\n",
-            "HTTP/1.1  101 x\r\n",
-            "HTTP/1.0 101 x\r\n",
-            "HTTP/1.1 101 x\nconnection:UPGRADE\nUPGRADE:  WebSocket \n\n",
-        ] {
-            let (client, mut server) = duplex(1 << 16);
-            let answer = if head.ends_with("\n\n") {
-                head.to_owned()
-            } else {
-                format!("{head}{UP}")
-            };
-            let options = at("/");
-            let (opened, ()) = tokio::join!(open(Box::new(client), "a.test", &options), async {
-                heard(&mut server).await;
-                // One by one, with the first frame right behind.
-                for byte in answer.as_bytes().iter().chain(b"\x82\x02hi") {
-                    server.write_u8(*byte).await.unwrap();
-                    tokio::task::yield_now().await;
-                }
-            });
-            let mut read = [0; 2];
-            opened.unwrap().read_exact(&mut read).await.unwrap();
-            assert_eq!(&read, b"hi");
-        }
-        for (answer, why) in [
+        soon(async {
+            const UP: &str = "Connection: upgrade\r\nUpgrade: websocket\r\n\r\n";
+            for head in [
+                "HTTP/1.1 101\r\n",
+                "HTTP/1.1  101 x\r\n",
+                "HTTP/1.0 101 x\r\n",
+                "HTTP/1.1 101 x\nconnection:UPGRADE\nUPGRADE:  WebSocket \n\n",
+            ] {
+                let (client, mut server) = duplex(1 << 16);
+                let answer = if head.ends_with("\n\n") {
+                    head.to_owned()
+                } else {
+                    format!("{head}{UP}")
+                };
+                let options = at("/");
+                let (opened, ()) =
+                    tokio::join!(open(Box::new(client), "a.test", &options), async {
+                        heard(&mut server).await;
+                        // One by one, with the first frame right behind.
+                        for byte in answer.as_bytes().iter().chain(b"\x82\x02hi") {
+                            server.write_u8(*byte).await.unwrap();
+                            tokio::task::yield_now().await;
+                        }
+                    });
+                let mut read = [0; 2];
+                opened.unwrap().read_exact(&mut read).await.unwrap();
+                assert_eq!(&read, b"hi");
+            }
+            for (answer, why) in [
             (
                 "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n".to_owned(),
                 "unexpected status: 403 Forbidden",
@@ -1186,37 +1216,42 @@ mod tests {
                 "{answer}"
             );
         }
-        let endless = refused(&b"HTTP/1.1 101 x\r\nA: ".repeat(1 << 12)).await;
-        assert_eq!(
-            endless,
-            "Clash Core: the server answers with too long a header"
-        );
+            let endless = refused(&b"HTTP/1.1 101 x\r\nA: ".repeat(1 << 12)).await;
+            assert_eq!(
+                endless,
+                "Clash Core: the server answers with too long a header"
+            );
+        })
+        .await;
     }
 
     #[tokio::test]
     async fn what_cannot_be_asked_is_refused() {
-        let why = async |host: &str, options: &Ws| {
-            let (client, mut server) = duplex(64);
-            let why = open(Box::new(client), host, options).await.err();
-            assert_eq!(server.read(&mut [0; 1]).await.unwrap(), 0);
-            why.expect("an error").to_string()
-        };
-        assert_eq!(
-            why("a.test", &at("/%zz")).await,
-            "Clash Core: parse url /%zz error: parse \"/%zz\": invalid URL escape \"%zz\""
-        );
-        let wide = with(at("/"), &[("Host", "b\u{fc}cher.test")]);
-        assert!(why("a.test", &wide).await.contains("not supported yet"));
-        assert!(
-            why("b\u{fc}cher.test", &at("/"))
-                .await
-                .contains("not supported yet")
-        );
-        // The reference leaves these out, and the first bytes with them.
-        for name in ["a b", "host", "Content-Length"] {
-            let why = why("a.test", &early("/", 4, name)).await;
-            assert!(why.contains("early-data-header-name"), "{why}");
-        }
+        soon(async {
+            let why = async |host: &str, options: &Ws| {
+                let (client, mut server) = duplex(64);
+                let why = open(Box::new(client), host, options).await.err();
+                assert_eq!(server.read(&mut [0; 1]).await.unwrap(), 0);
+                why.expect("an error").to_string()
+            };
+            assert_eq!(
+                why("a.test", &at("/%zz")).await,
+                "Clash Core: parse url /%zz error: parse \"/%zz\": invalid URL escape \"%zz\""
+            );
+            let wide = with(at("/"), &[("Host", "b\u{fc}cher.test")]);
+            assert!(why("a.test", &wide).await.contains("not supported yet"));
+            assert!(
+                why("b\u{fc}cher.test", &at("/"))
+                    .await
+                    .contains("not supported yet")
+            );
+            // The reference leaves these out, and the first bytes with them.
+            for name in ["a b", "host", "Content-Length"] {
+                let why = why("a.test", &early("/", 4, name)).await;
+                assert!(why.contains("early-data-header-name"), "{why}");
+            }
+        })
+        .await;
     }
 
     /// Frames that the reference writes.
@@ -1260,127 +1295,142 @@ mod tests {
 
     #[tokio::test]
     async fn frames_come_in_pieces() {
-        for step in [1, 2, 3, 7, SAID.len()] {
-            let (mut stream, mut server) = opened(&at("/")).await;
-            let said = async {
-                for part in SAID.chunks(step) {
-                    server.write_all(part).await.unwrap();
-                    tokio::task::yield_now().await;
-                }
-            };
-            let mut read = Vec::new();
-            let (end, ()) = tokio::join!(stream.read_to_end(&mut read), said);
-            end.unwrap();
-            assert_eq!(read, b"one two three four", "{step}");
-            assert_eq!(framed(&mut server).await, (0x8a, b"here?".to_vec()));
-            assert_eq!(framed(&mut server).await, (0x88, vec![0x03, 0xe8]));
-            assert_eq!(stream.read(&mut [0; 4]).await.unwrap(), 0);
-            let why = stream.write(b"x").await.unwrap_err();
-            assert_eq!(why.kind(), io::ErrorKind::BrokenPipe);
-            // It was said already.
-            stream.shutdown().await.unwrap();
-            assert_eq!(server.read(&mut [0; 4]).await.unwrap(), 0);
-        }
+        soon(async {
+            for step in [1, 2, 3, 7, SAID.len()] {
+                let (mut stream, mut server) = opened(&at("/")).await;
+                let said = async {
+                    for part in SAID.chunks(step) {
+                        server.write_all(part).await.unwrap();
+                        tokio::task::yield_now().await;
+                    }
+                };
+                let mut read = Vec::new();
+                let (end, ()) = tokio::join!(stream.read_to_end(&mut read), said);
+                end.unwrap();
+                assert_eq!(read, b"one two three four", "{step}");
+                assert_eq!(framed(&mut server).await, (0x8a, b"here?".to_vec()));
+                assert_eq!(framed(&mut server).await, (0x88, vec![0x03, 0xe8]));
+                assert_eq!(stream.read(&mut [0; 4]).await.unwrap(), 0);
+                let why = stream.write(b"x").await.unwrap_err();
+                assert_eq!(why.kind(), io::ErrorKind::BrokenPipe);
+                // It was said already.
+                stream.shutdown().await.unwrap();
+                assert_eq!(server.read(&mut [0; 4]).await.unwrap(), 0);
+            }
+        })
+        .await;
     }
 
     #[tokio::test]
     async fn a_server_that_breaks_off_is_no_end() {
-        let end = async |said: &[u8]| {
-            let (mut stream, mut server) = opened(&at("/")).await;
-            server.write_all(said).await.unwrap();
-            drop(server);
-            let mut read = Vec::new();
-            let end = stream.read_to_end(&mut read).await;
-            (read, end.err().map(|why| why.to_string()))
-        };
-        let why = |why: &str| Some(format!("Clash Core: {why}"));
-        assert_eq!(end(b"").await, (vec![], None));
-        assert_eq!(end(b"\x82\x01a").await, (b"a".to_vec(), None));
-        assert_eq!(end(b"\x88\x00").await, (vec![], None));
-        let cut = why("unexpected EOF");
-        assert_eq!(end(b"\x82").await, (vec![], cut.clone()));
-        assert_eq!(end(b"\x82\x7e\x00").await, (vec![], cut.clone()));
-        assert_eq!(end(b"\x82\x02a").await, (b"a".to_vec(), cut.clone()));
-        assert_eq!(end(b"\x02\x01a").await, (b"a".to_vec(), cut.clone()));
-        assert_eq!(end(b"\x02\x01a\x88\x00").await, (b"a".to_vec(), cut));
-        assert_eq!(
-            end(b"\x88\x04\x03\xf0no").await,
-            (vec![], why("ws closed: 1008 no"))
-        );
-        // Nothing of these means anything, or it is longer than it can be.
-        for said in [
-            &b"\x83\x01a"[..],
-            b"\xc2\x01a",
-            b"\x8b\x00",
-            b"\x09\x00",
-            b"\x89\x7e\x00\x7e",
-            b"\x88\x01a",
-            b"\x88\x02\x00\x01",
-            b"\x82\x7f\x80\0\0\0\0\0\0\0",
-        ] {
-            let (read, why) = end(said).await;
-            assert!(read.is_empty());
-            assert!(why.is_some_and(|why| why.contains("websocket")), "{said:?}");
-        }
+        soon(async {
+            let end = async |said: &[u8]| {
+                let (mut stream, mut server) = opened(&at("/")).await;
+                server.write_all(said).await.unwrap();
+                drop(server);
+                let mut read = Vec::new();
+                let end = stream.read_to_end(&mut read).await;
+                (read, end.err().map(|why| why.to_string()))
+            };
+            let why = |why: &str| Some(format!("Clash Core: {why}"));
+            assert_eq!(end(b"").await, (vec![], None));
+            assert_eq!(end(b"\x82\x01a").await, (b"a".to_vec(), None));
+            assert_eq!(end(b"\x88\x00").await, (vec![], None));
+            let cut = why("unexpected EOF");
+            assert_eq!(end(b"\x82").await, (vec![], cut.clone()));
+            assert_eq!(end(b"\x82\x7e\x00").await, (vec![], cut.clone()));
+            assert_eq!(end(b"\x82\x02a").await, (b"a".to_vec(), cut.clone()));
+            assert_eq!(end(b"\x02\x01a").await, (b"a".to_vec(), cut.clone()));
+            assert_eq!(end(b"\x02\x01a\x88\x00").await, (b"a".to_vec(), cut));
+            assert_eq!(
+                end(b"\x88\x04\x03\xf0no").await,
+                (vec![], why("ws closed: 1008 no"))
+            );
+            // Nothing of these means anything, or it is longer than it can be.
+            for said in [
+                &b"\x83\x01a"[..],
+                b"\xc2\x01a",
+                b"\x8b\x00",
+                b"\x09\x00",
+                b"\x89\x7e\x00\x7e",
+                b"\x88\x01a",
+                b"\x88\x02\x00\x01",
+                b"\x82\x7f\x80\0\0\0\0\0\0\0",
+            ] {
+                let (read, why) = end(said).await;
+                assert!(read.is_empty());
+                assert!(why.is_some_and(|why| why.contains("websocket")), "{said:?}");
+            }
+        })
+        .await;
     }
 
     #[tokio::test]
     async fn a_close_is_answered_whatever_its_reason() {
-        for (said, answer) in [
-            (&b"\x88\x04\x03\xf0no"[..], &[0x03, 0xf0][..]),
-            (b"\x88\x00", &[]),
-            (b"\x88\x01a", &[0x03, 0xea]),
-        ] {
-            let (mut stream, mut server) = opened(&at("/")).await;
-            server.write_all(said).await.unwrap();
-            let _ = stream.read(&mut [0; 4]).await;
-            let heard = timeout(Duration::from_secs(1), framed(&mut server)).await;
-            assert_eq!(heard.expect("an answer"), (0x88, answer.to_vec()));
-        }
+        soon(async {
+            for (said, answer) in [
+                (&b"\x88\x04\x03\xf0no"[..], &[0x03, 0xf0][..]),
+                (b"\x88\x00", &[]),
+                (b"\x88\x01a", &[0x03, 0xea]),
+            ] {
+                let (mut stream, mut server) = opened(&at("/")).await;
+                server.write_all(said).await.unwrap();
+                let _ = stream.read(&mut [0; 4]).await;
+                let heard = timeout(Duration::from_secs(1), framed(&mut server)).await;
+                assert_eq!(heard.expect("an answer"), (0x88, answer.to_vec()));
+            }
+        })
+        .await;
     }
 
     #[tokio::test]
     async fn a_length_that_is_made_up_takes_no_memory() {
-        let (mut stream, mut server) = opened(&at("/")).await;
-        server
-            .write_all(b"\x82\x7f\x7f\xff\xff\xff\xff\xff\xff\xffabc")
-            .await
-            .unwrap();
-        let mut read = [0; 3];
-        stream.read_exact(&mut read).await.unwrap();
-        assert_eq!(&read, b"abc");
+        soon(async {
+            let (mut stream, mut server) = opened(&at("/")).await;
+            server
+                .write_all(b"\x82\x7f\x7f\xff\xff\xff\xff\xff\xff\xffabc")
+                .await
+                .unwrap();
+            let mut read = [0; 3];
+            stream.read_exact(&mut read).await.unwrap();
+            assert_eq!(&read, b"abc");
+        })
+        .await;
     }
 
     #[tokio::test]
     async fn what_is_written_arrives_whole() {
-        let (client, mut server) = duplex(1000);
-        let options = at("/");
-        let (stream, _) = tokio::join!(open(Box::new(client), "a.test", &options), async {
-            heard(&mut server).await;
-            server.write_all(YES).await.unwrap();
-        });
-        let sent: Vec<u8> = (0..200_000_u32).map(|at| (at % 251) as u8).collect();
-        let mut stream = stream.unwrap();
-        let (_, ()) = tokio::join!(
-            async {
-                stream.write_all(&sent).await.unwrap();
-                stream.shutdown().await.unwrap();
-            },
-            async {
-                let mut whole = Vec::new();
-                loop {
-                    match framed(&mut server).await {
-                        (0x82, held) => whole.extend(held),
-                        (first, held) => {
-                            assert_eq!((first, held), (0x88, vec![0x03, 0xe8]));
-                            break;
+        soon(async {
+            let (client, mut server) = duplex(1000);
+            let options = at("/");
+            let (stream, _) = tokio::join!(open(Box::new(client), "a.test", &options), async {
+                heard(&mut server).await;
+                server.write_all(YES).await.unwrap();
+            });
+            let sent: Vec<u8> = (0..200_000_u32).map(|at| (at % 251) as u8).collect();
+            let mut stream = stream.unwrap();
+            let (_, ()) = tokio::join!(
+                async {
+                    stream.write_all(&sent).await.unwrap();
+                    stream.shutdown().await.unwrap();
+                },
+                async {
+                    let mut whole = Vec::new();
+                    loop {
+                        match framed(&mut server).await {
+                            (0x82, held) => whole.extend(held),
+                            (first, held) => {
+                                assert_eq!((first, held), (0x88, vec![0x03, 0xe8]));
+                                break;
+                            }
                         }
                     }
+                    assert!(whole == sent);
                 }
-                assert!(whole == sent);
-            }
-        );
-        assert!(stream.write(b"x").await.is_err());
+            );
+            assert!(stream.write(b"x").await.is_err());
+        })
+        .await;
     }
 
     /// Fills the way to the server, so that nothing more goes.
@@ -1394,72 +1444,78 @@ mod tests {
 
     #[tokio::test]
     async fn a_writer_that_waits_is_not_forgotten_for_a_ping() {
-        let (client, mut server) = duplex(1000);
-        let options = at("/");
-        let (stream, _) = tokio::join!(open(Box::new(client), "a.test", &options), async {
-            heard(&mut server).await;
-            server.write_all(YES).await.unwrap();
-        });
-        let mut stream = stream.unwrap();
-        full(&mut stream).await;
-        let (mut reader, mut writer) = tokio::io::split(stream);
-        let writing = tokio::spawn(async move {
-            writer.write_all(b"last").await.unwrap();
-            writer.flush().await.unwrap();
-            writer
-        });
-        tokio::task::yield_now().await;
-        // Of many pings the last one counts.
-        for at in 0..50 {
-            server.write_all(&[0x89, 1, at]).await.unwrap();
-        }
-        let reading = tokio::spawn(async move { reader.read(&mut [0; 4]).await });
-        for _ in 0..10 {
+        soon(async {
+            let (client, mut server) = duplex(1000);
+            let options = at("/");
+            let (stream, _) = tokio::join!(open(Box::new(client), "a.test", &options), async {
+                heard(&mut server).await;
+                server.write_all(YES).await.unwrap();
+            });
+            let mut stream = stream.unwrap();
+            full(&mut stream).await;
+            let (mut reader, mut writer) = tokio::io::split(stream);
+            let writing = tokio::spawn(async move {
+                writer.write_all(b"last").await.unwrap();
+                writer.flush().await.unwrap();
+                writer
+            });
             tokio::task::yield_now().await;
-        }
-        let (mut last, mut pongs) = (false, Vec::new());
-        let all = async {
-            while !last || pongs.is_empty() {
-                match framed(&mut server).await {
-                    (0x82, held) => last = held == b"last",
-                    (0x8a, held) => pongs.push(held),
-                    other => panic!("{other:?}"),
-                }
+            // Of many pings the last one counts.
+            for at in 0..50 {
+                server.write_all(&[0x89, 1, at]).await.unwrap();
             }
-        };
-        timeout(Duration::from_secs(5), all).await.unwrap();
-        assert_eq!(pongs, [[49]]);
-        timeout(Duration::from_secs(5), writing)
-            .await
-            .unwrap()
-            .unwrap();
-        reading.abort();
+            let reading = tokio::spawn(async move { reader.read(&mut [0; 4]).await });
+            for _ in 0..10 {
+                tokio::task::yield_now().await;
+            }
+            let (mut last, mut pongs) = (false, Vec::new());
+            let all = async {
+                while !last || pongs.is_empty() {
+                    match framed(&mut server).await {
+                        (0x82, held) => last = held == b"last",
+                        (0x8a, held) => pongs.push(held),
+                        other => panic!("{other:?}"),
+                    }
+                }
+            };
+            timeout(Duration::from_secs(5), all).await.unwrap();
+            assert_eq!(pongs, [[49]]);
+            timeout(Duration::from_secs(5), writing)
+                .await
+                .unwrap()
+                .unwrap();
+            reading.abort();
+        })
+        .await;
     }
 
     #[tokio::test]
     async fn a_quiet_connection_holds_nothing() {
-        let (client, mut server) = duplex(1 << 16);
-        let request = Request::new("a.test", &at("/")).unwrap();
-        let mut socket = super::Socket::new(Box::new(client), request);
-        let (opened, ()) = tokio::join!(socket.ask(), async {
-            heard(&mut server).await;
-            server.write_all(YES).await.unwrap();
-        });
-        opened.unwrap();
-        server.write_all(b"\x82\x02hi\x89\x01x").await.unwrap();
-        socket.read_exact(&mut [0; 2]).await.unwrap();
-        socket.write_all(&[7; 5000]).await.unwrap();
-        socket.flush().await.unwrap();
-        poll_fn(|cx| {
-            let mut room = [0; 8];
-            let mut room = tokio::io::ReadBuf::new(&mut room);
-            let read = tokio::io::AsyncRead::poll_read(Pin::new(&mut socket), cx, &mut room);
-            assert!(read.is_pending());
-            Poll::Ready(())
+        soon(async {
+            let (client, mut server) = duplex(1 << 16);
+            let request = Request::new("a.test", &at("/")).unwrap();
+            let mut socket = super::Socket::new(Box::new(client), request);
+            let (opened, ()) = tokio::join!(socket.ask(), async {
+                heard(&mut server).await;
+                server.write_all(YES).await.unwrap();
+            });
+            opened.unwrap();
+            server.write_all(b"\x82\x02hi\x89\x01x").await.unwrap();
+            socket.read_exact(&mut [0; 2]).await.unwrap();
+            socket.write_all(&[7; 5000]).await.unwrap();
+            socket.flush().await.unwrap();
+            poll_fn(|cx| {
+                let mut room = [0; 8];
+                let mut room = tokio::io::ReadBuf::new(&mut room);
+                let read = tokio::io::AsyncRead::poll_read(Pin::new(&mut socket), cx, &mut room);
+                assert!(read.is_pending());
+                Poll::Ready(())
+            })
+            .await;
+            assert_eq!(socket.wire.out.capacity(), 0);
+            assert!(socket.wire.held().is_empty());
+            assert!(socket.pong.is_none() && socket.request.is_none());
         })
         .await;
-        assert_eq!(socket.wire.out.capacity(), 0);
-        assert!(socket.wire.held().is_empty());
-        assert!(socket.pong.is_none() && socket.request.is_none());
     }
 }
