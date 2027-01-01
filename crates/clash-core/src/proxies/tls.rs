@@ -10,10 +10,12 @@
 //! - One that says it may sign others, if the one that signed it is pinned. So is one that has policies that are critical,
 //!   itself or in one between the two.
 //! - One that knows nothing newer than AES with CBC.
+//! - One that shows seven others or more between its own certificate and the one that is pinned, or one among them that
+//!   limits the names of directories.
 //! - One with a name like `*.test`, with a single part behind the star, if the one that signed it is pinned.
 //! - A name that is none, like `-a.test` or one with letters that are not of ASCII, even with `skip-cert-verify`.
 //!
-//! Of our own keys, one of a curve that leaves out its public half is refused as well, and one of RSA of 8192 bits.
+//! Of our own keys, one of a curve that leaves out its public half is refused as well, and one of RSA of more than 4096 bits.
 
 use std::fs;
 use std::io;
@@ -290,7 +292,9 @@ fn own(
             return Err("tls: failed to find any PEM data in certificate input".to_owned());
         }
         let key = PrivateKeyDer::from_pem_slice(key).map_err(damaged)?;
-        Ok((chain, key))
+        // Go tries all three ways to write one, whatever the label says.
+        let bare = PrivateKeyDer::try_from(key.secret_der().to_vec());
+        Ok((chain, bare.unwrap_or(key)))
     }
     let (certificate, key) = (options.certificate, options.private_key);
     parse(certificate.as_bytes(), key.as_bytes()).or_else(|as_text| {
@@ -305,6 +309,17 @@ fn own(
             )
         })
     })
+}
+
+/// Takes off that an error was not expected, which `rustls` puts in front of what is said here about a server.
+fn plain(why: io::Error) -> io::Error {
+    let inner = why
+        .get_ref()
+        .and_then(|why| why.downcast_ref::<rustls::Error>());
+    match inner {
+        Some(rustls::Error::General(said)) => io::Error::new(why.kind(), said.clone()),
+        _ => why,
+    }
 }
 
 /// Puts our certificate and its key together. `rustls` would read all of the certificate, and refuse one of version 1.
@@ -322,10 +337,13 @@ fn fitting(
 }
 
 impl Options<'_> {
-    /// Refuses what is wrong in every case.
+    /// Refuses what is wrong in every case. Whether there are files for our own certificate is not known here.
     pub fn check(&self) -> Result<(), Error> {
         if !self.fingerprint.is_empty() {
             pin(self.fingerprint)?;
+        }
+        if self.certificate.is_empty() != self.private_key.is_empty() {
+            own(self, &|_| error("there is no file")).map_err(Error)?;
         }
         Ok(())
     }
@@ -350,9 +368,9 @@ impl Options<'_> {
     /// Returns what is wrong with the options, the certificate or the greeting.
     pub async fn connect(&self, stream: BoxStream, find: Find<'_>) -> io::Result<BoxStream> {
         let name = name_of(self.name).map_err(|why| io::Error::other(why.0))?;
-        let connector = TlsConnector::from(Arc::new(self.config(find)?));
-        let greeted = connector.connect(name, Records::new(stream)).await?;
-        Ok(Box::new(Greeted(greeted)))
+        let connector = TlsConnector::from(Arc::new(self.config(find).map_err(plain)?));
+        let greeted = connector.connect(name, Records::new(stream)).await;
+        Ok(Box::new(Greeted(greeted.map_err(plain)?)))
     }
 
     fn config(&self, find: Find<'_>) -> io::Result<ClientConfig> {
@@ -396,15 +414,19 @@ impl Options<'_> {
 /// # Errors
 /// Returns why there is none, or why the server is not trusted.
 pub async fn open(way: &dyn Way, options: Option<Options<'_>>) -> io::Result<BoxStream> {
+    let start = format!("{} connect error: ", way.name());
     let stream = way.stream().await.map_err(|why| {
-        let said = format!("{} connect error: {why}", way.name());
-        io::Error::new(why.kind(), Error(said))
+        // The way may have named the server already.
+        let said = why.to_string();
+        let bare = said.strip_prefix("Clash Core: ").unwrap_or(&said);
+        let said = bare.strip_prefix(&start).unwrap_or(&said);
+        io::Error::new(why.kind(), Error(format!("{start}{said}")))
     })?;
     let Some(options) = options else {
         return Ok(stream);
     };
     let greeted = options.connect(stream, &|path| way.file(path)).await;
-    greeted.map_err(|why| broken(format!("{} connect error: {why}", way.name())))
+    greeted.map_err(|why| broken(format!("{start}{why}")))
 }
 
 #[cfg(test)]
@@ -878,7 +900,73 @@ mod tests {
             };
             let why = greet(&shown, None, wrong).await.unwrap_err();
             assert!(why.contains("parse certificate failed"), "{why}");
+            // A profile is refused for it, if no file can mend it.
+            let why = wrong.check().err().map(|why| why.0);
+            let is_half = certificate.is_empty() || private_key.is_empty();
+            assert_eq!(why.is_some(), is_half, "{why:?}");
+            assert!(why.is_none_or(|why| why.starts_with("parse certificate failed")));
         }
+        assert_eq!(with.check(), Ok(()));
+        assert_eq!(options.check(), Ok(()));
+    }
+
+    /// Go tries all three ways to write a key, whatever the label says.
+    #[tokio::test]
+    async fn the_label_of_a_key_is_not_looked_at() {
+        let root = issuer(None, |_| ());
+        let shown = shown(&[&root]);
+        let key = KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256).unwrap();
+        let own = CertificateParams::new(Vec::new()).unwrap();
+        let own = own.signed_by(&key, &root).unwrap().pem();
+        let whole = key.serialize_der();
+        // The version, the curve, and the key itself with its public half.
+        let mut fields = reader::expect(&mut &*whole, reader::SEQUENCE).unwrap();
+        reader::take(&mut fields).unwrap();
+        reader::take(&mut fields).unwrap();
+        let (_, inner) = reader::take(&mut fields).unwrap();
+        let mut inner = reader::expect(&mut &*inner, reader::SEQUENCE).unwrap();
+        reader::take(&mut inner).unwrap();
+        let (_, secret) = reader::take(&mut inner).unwrap();
+        const CURVE: &[u8] = &[0xa0, 10, 6, 8, 0x2a, 0x86, 0x48, 0xce, 0x3d, 3, 1, 7];
+        let public = [&[0][..], key.public_key_raw()].concat();
+        let public = tagged(0xa1, &tagged(3, &public));
+        let plain = [&[2, 1, 1], &*tagged(4, secret), CURVE, &public].concat();
+        let plain = tagged(0x30, &plain);
+        for (label, der) in [
+            ("PRIVATE KEY", &whole),
+            ("EC PRIVATE KEY", &plain),
+            ("PRIVATE KEY", &plain),
+            ("EC PRIVATE KEY", &whole),
+            ("RSA PRIVATE KEY", &plain),
+        ] {
+            let text = crate::base64::encode(der);
+            let key = format!("-----BEGIN {label}-----\n{text}\n-----END {label}-----\n");
+            let options = Options {
+                name: "a.test",
+                skip_cert_verify: true,
+                certificate: &own,
+                private_key: &key,
+                ..Options::default()
+            };
+            let greeted = greet(&shown, Some(&root), options).await;
+            assert_eq!(greeted, Ok(()), "{label} {}", der.len());
+        }
+    }
+
+    /// `rustls` calls what is said here an unexpected error, which sounds as if something was wrong with the program.
+    #[tokio::test]
+    async fn why_a_server_is_not_trusted_is_said_as_in_mihomo() {
+        let root = issuer(None, |_| ());
+        let other = issuer(None, |_| ());
+        let (shown, other) = (shown(&[&root]), digest(other.der()));
+        let options = Options {
+            name: "a.test",
+            fingerprint: &other,
+            ..Options::default()
+        };
+        let why = greet(&shown, None, options).await.unwrap_err();
+        let expected = "Clash Core: near:1 connect error: certificate fingerprints do not match";
+        assert_eq!(why, expected);
     }
 
     /// Only its key has to fit. Whether it is good is for the server to say.
@@ -1156,8 +1244,8 @@ mod tests {
         }
     }
 
-    /// A server whose profile may read no file, or that cannot be reached.
-    struct Strict(Near, bool);
+    /// A server whose profile may read no file, or that cannot be reached for this reason.
+    struct Strict(Near, Option<&'static str>);
 
     impl Way for Strict {
         fn name(&self) -> String {
@@ -1165,10 +1253,11 @@ mod tests {
         }
 
         fn stream(&self) -> Opening<'_, BoxStream> {
-            if self.1 {
+            let Some(why) = self.1 else {
                 return self.0.stream();
-            }
-            Box::pin(async { Err(io::Error::new(ErrorKind::ConnectionRefused, "refused")) })
+            };
+            let why = io::Error::new(ErrorKind::ConnectionRefused, why);
+            Box::pin(async { Err(why) })
         }
 
         fn address(&self, version: Option<IpVersion>) -> Opening<'_, SocketAddr> {
@@ -1205,7 +1294,7 @@ mod tests {
         for broken in &broken {
             // Someone may take one for the other.
             for (certificate, private_key) in [(&own, broken), (broken, &key), (broken, broken)] {
-                let way = Strict(Near::new().await.0, true);
+                let way = Strict(Near::new().await.0, None);
                 let options = Options {
                     name: "a.test",
                     certificate,
@@ -1244,7 +1333,7 @@ mod tests {
             private_key: other.to_str().unwrap(),
             ..Options::default()
         };
-        let way = Strict(Near::new().await.0, true);
+        let way = Strict(Near::new().await.0, None);
         let why = open(&way, Some(options)).await.err().unwrap().to_string();
         std::fs::remove_dir_all(&folder).unwrap();
         assert!(
@@ -1255,12 +1344,23 @@ mod tests {
 
     #[tokio::test]
     async fn a_server_that_cannot_be_reached_is_named() {
-        let way = Strict(Near::new().await.0, false);
-        for options in [None, Some(Options::default())] {
-            let why = open(&way, options).await.err().unwrap();
-            assert_eq!(why.kind(), ErrorKind::ConnectionRefused);
-            let expected = "Clash Core: near:1 connect error: refused";
-            assert_eq!(why.to_string(), expected);
+        let expected = "Clash Core: near:1 connect error: refused";
+        // The way may have said that already, and may have gone over another server.
+        for (said, expected) in [
+            ("refused", expected),
+            (expected, expected),
+            ("near:1 connect error: refused", expected),
+            (
+                "Clash Core: far:1 connect error: refused",
+                "Clash Core: near:1 connect error: Clash Core: far:1 connect error: refused",
+            ),
+        ] {
+            let way = Strict(Near::new().await.0, Some(said));
+            for options in [None, Some(Options::default())] {
+                let why = open(&way, options).await.err().unwrap();
+                assert_eq!(why.kind(), ErrorKind::ConnectionRefused);
+                assert_eq!(why.to_string(), expected);
+            }
         }
     }
 
