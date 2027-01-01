@@ -335,7 +335,7 @@ mod tests {
     use std::collections::BTreeSet;
     use std::time::Duration;
 
-    use tokio::io::{AsyncReadExt, AsyncWriteExt, duplex};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt, BufWriter, duplex};
     use tokio::time::timeout;
 
     use super::open;
@@ -562,6 +562,26 @@ mod tests {
             let read = timeout(Duration::from_secs(5), stream.read(&mut [0; 4])).await;
             let why = read.expect("soon").unwrap_err().to_string();
             assert_eq!(why, "Clash Core: malformed HTTP response \"SSH-2.0-x\"");
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn a_stream_that_holds_bytes_back_is_told_to_send_them() {
+        soon(async {
+            let (client, mut server) = duplex(1 << 16);
+            let client = Box::new(BufWriter::new(client));
+            let options = HttpTransport::default();
+            let mut stream = open(client, "a.test", &options).await.unwrap();
+            stream.write_all(b"hello").await.unwrap();
+            stream.flush().await.unwrap();
+            let mut heard = Vec::new();
+            while !heard.ends_with(b"\r\n\r\nhello") {
+                heard.push(server.read_u8().await.unwrap());
+            }
+            // Who is gone is noticed when something is written.
+            drop(server);
+            stream.write_all(&[7; 1 << 16]).await.unwrap_err();
         })
         .await;
     }
