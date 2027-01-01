@@ -1604,3 +1604,32 @@ async fn a_line_that_is_no_request_goes_nowhere() {
     let came = timeout(Duration::from_millis(100), web.accept()).await;
     assert!(came.is_err(), "it was passed on");
 }
+
+/// Whoever relays packets has to go with the core, or the next core does not get the port.
+#[tokio::test]
+async fn a_dropped_core_lets_its_clients_go() {
+    let echo = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0))
+        .await
+        .expect("a socket");
+    let port = echo.local_addr().expect("an address").port();
+    let (core, address) = start("").await;
+    let client = client_of(address).await;
+    let packet = packet_to(&[127, 0, 0, 1], port);
+    client.send(&packet).await.expect("the core");
+    let mut buffer = [0; 100];
+    let (_, way_out) = timeout(LONG, echo.recv_from(&mut buffer))
+        .await
+        .expect("soon")
+        .expect("a packet");
+    drop(core);
+    let end = Instant::now() + LONG;
+    for place in [address, way_out] {
+        while UdpSocket::bind(place).await.is_err() {
+            assert!(Instant::now() < end, "it still has {place}");
+            sleep(Duration::from_millis(20)).await;
+        }
+    }
+    echo.send_to(b"late", way_out).await.expect("a socket");
+    let came = timeout(Duration::from_millis(300), client.recv(&mut buffer)).await;
+    assert!(!matches!(came, Ok(Ok(_))), "it still hands on");
+}
