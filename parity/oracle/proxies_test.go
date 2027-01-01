@@ -31,7 +31,8 @@ import (
 )
 
 // ProxyCase is a server of the reference, and how a proxy speaks to it. Both are the fields of a profile, as YAML writes
-// them on one line. $certificate, $key and $fingerprint are those of a server of TLS for server.example.
+// them on one line. $certificate, $key and $fingerprint are for TLS: a server.example that only the last of
+// them makes known.
 type ProxyCase struct {
 	// Listener is an entry of `listeners`, without its name and its address.
 	Listener string `json:"listener"`
@@ -75,6 +76,8 @@ func TestProxies(t *testing.T) {
 	cases := map[string]*ProxyCase{}
 	fill := certificateFor(t, "server.example")
 	profile := "mode: rule\nipv6: true\nlog-level: silent\nrules: ['MATCH,DIRECT']\nlisteners:\n"
+	// A part of the name of a case, to try that one alone.
+	only := os.Getenv("ONLY")
 	for _, path := range paths {
 		held := map[string]*ProxyCase{}
 		text, err := os.ReadFile(path)
@@ -86,6 +89,9 @@ func TestProxies(t *testing.T) {
 		}
 		for name, one := range held {
 			name = strings.TrimSuffix(filepath.Base(path), ".json") + "/" + name
+			if !strings.Contains(name, only) {
+				continue
+			}
 			one.Port = freePort()
 			one.Proxy = fill.Replace(one.Proxy)
 			for index := range one.Wrong {
@@ -148,7 +154,7 @@ func certificateFor(t *testing.T, name string) *strings.Replacer {
 		NotBefore:    time.Now().Add(-time.Hour),
 		NotAfter:     time.Now().Add(24 * time.Hour),
 		KeyUsage:     x509.KeyUsageDigitalSignature,
-		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth},
 	}
 	own, err := x509.CreateCertificate(rand.Reader, &template, &template, &key.PublicKey, key)
 	if err != nil {
@@ -165,6 +171,6 @@ func certificateFor(t *testing.T, name string) *strings.Replacer {
 	return strings.NewReplacer(
 		"$certificate", quote("CERTIFICATE", own),
 		"$key", quote("PRIVATE "+"KEY", private),
-		"$fingerprint", hex.EncodeToString(digest[:]),
+		"$fingerprint", strconv.Quote(hex.EncodeToString(digest[:])),
 	)
 }

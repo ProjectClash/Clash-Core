@@ -77,9 +77,26 @@ fn take<'a>(bytes: &mut &'a [u8], count: usize, what: &'static str) -> Result<&'
     Ok(taken)
 }
 
+impl fmt::Display for Address<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Ip(to) => to.fmt(f),
+            Self::Name(name, port) => f.write_str(&shown(name, i32::from(*port) as isize)),
+        }
+    }
+}
+
 impl<'a> Address<'a> {
-    /// Writes it behind what is there.
+    /// Writes it behind what is there, if it is an address or the name of a host.
     pub fn write(&self, out: &mut Vec<u8>) -> Result<(), Broken> {
+        match self {
+            Self::Name(name, _) if !is_name(name) => Err(Broken::Unsupported),
+            _ => self.write_any(out),
+        }
+    }
+
+    /// Writes it behind what is there, and leaves it to the server whether a name is one.
+    pub fn write_any(&self, out: &mut Vec<u8>) -> Result<(), Broken> {
         let port = match self {
             Self::Ip(to) => {
                 match to.ip() {
@@ -95,11 +112,8 @@ impl<'a> Address<'a> {
                 to.port()
             }
             Self::Name(name, port) => {
-                if !is_name(name) {
-                    return Err(Broken::Unsupported);
-                }
-                // A name is never longer than 254 bytes.
-                out.extend([3, name.len() as u8]);
+                let length = u8::try_from(name.len()).map_err(|_| Broken::Unsupported)?;
+                out.extend([3, length]);
                 out.extend(name.as_bytes());
                 *port
             }

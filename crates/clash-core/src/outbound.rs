@@ -8,11 +8,11 @@ use std::time::Duration;
 use tokio::io::ReadBuf;
 use tokio::sync::mpsc;
 
-use crate::config::{Proxy, ProxyKind, ProxyOptions};
+use crate::config::{IpVersion, Proxy, ProxyKind, ProxyOptions};
 use crate::dns::{Whose, serve};
 use crate::packets::{BoxPackets, Direct, Packets};
 use crate::proxies::address::{self, Address};
-use crate::proxies::{self, shadowsocks};
+use crate::proxies::{self, http, shadowsocks, socks5, tls};
 use crate::rules::Network;
 use crate::socket::Setup;
 use crate::stations::Station;
@@ -190,6 +190,30 @@ pub async fn connect(
             Ok((Box::new(near), None))
         }
         kind => match &proxy.options {
+            ProxyOptions::Http(options) => {
+                let (stream, ip) = to_server(tunnel, proxy, &options.server, options.port).await?;
+                let stream = behind_tls(
+                    tunnel,
+                    (&options.server, options.port),
+                    http::tls(options),
+                    stream,
+                )
+                .await?;
+                let stream = http::connect(options, stream, target(session)).await;
+                Ok((stream.map_err(broken)?, ip))
+            }
+            ProxyOptions::Socks5(options) => {
+                let (stream, ip) = to_server(tunnel, proxy, &options.server, options.port).await?;
+                let stream = behind_tls(
+                    tunnel,
+                    (&options.server, options.port),
+                    socks5::tls(options),
+                    stream,
+                )
+                .await?;
+                let stream = socks5::connect(options, stream, target(session)).await;
+                Ok((stream.map_err(broken)?, ip))
+            }
             ProxyOptions::Shadowsocks(options) => {
                 let server = shadowsocks::Server::new(options).map_err(unsupported)?;
                 let (stream, ip) = to_server(tunnel, proxy, &options.server, options.port).await?;
@@ -283,7 +307,39 @@ async fn to_server(
         .map_err(|why: Failure| why.of(&format!("{at} connect error")))
 }
 
-/// Opens a way for packets to the server of a proxy, as [`to_server`] does. Gives the address of the server, too.
+/// Greets the server of a proxy with TLS, if it wants that.
+async fn behind_tls(
+    tunnel: &Tunnel,
+    (host, port): (&str, isize),
+    options: Option<tls::Options<'_>>,
+    stream: BoxStream,
+) -> Result<BoxStream, Failure> {
+    let Some(options) = options else {
+        return Ok(stream);
+    };
+    let find = |path: &str| tunnel.config().safe_path(path);
+    let greeted = options.connect(stream, &find).await;
+    greeted.map_err(|why| broken(why).of(&format!("{} connect error", address::shown(host, port))))
+}
+
+/// Opens a way for packets to an address, as [`to_server`] does.
+async fn packets_by(
+    tunnel: &Arc<Tunnel>,
+    proxy: &Proxy,
+    at: SocketAddr,
+) -> Result<BoxPackets, Failure> {
+    let ip = at.ip();
+    if let Some(station) = dialer(tunnel, proxy)? {
+        let mut session = Session::inner(&ip.to_string(), at.port());
+        session.connection.network = Network::Udp;
+        return Ok(tunnel.open_packets(&station, &session, ip).await?.0);
+    }
+    let socket = setup(tunnel, proxy).packets(ip);
+    let socket = socket.map_err(|why| why.to_string())?;
+    Ok(Box::new(Direct(socket, ())))
+}
+
+/// Opens a way for packets to the server of a proxy. Gives the address of the server, too.
 async fn packets_to_server(
     tunnel: &Arc<Tunnel>,
     proxy: &Proxy,
@@ -291,25 +347,11 @@ async fn packets_to_server(
     port: isize,
 ) -> Result<(BoxPackets, SocketAddr), Failure> {
     let port = port_of(port)?;
-    let station = dialer(tunnel, proxy)?;
-    let setup = setup(tunnel, proxy);
+    let version = setup(tunnel, proxy).version;
     let names = &tunnel.names;
-    let ip = names
-        .find_one(tunnel, Whose::Proxy, host, setup.version)
-        .await?;
+    let ip = names.find_one(tunnel, Whose::Proxy, host, version).await?;
     let at = SocketAddr::new(ip, port);
-    let packets = match station {
-        Some(station) => {
-            let mut session = Session::inner(&ip.to_string(), port);
-            session.connection.network = Network::Udp;
-            tunnel.open_packets(&station, &session, ip).await?.0
-        }
-        None => {
-            let socket = setup.packets(ip).map_err(|why| why.to_string())?;
-            Box::new(Direct(socket, ()))
-        }
-    };
-    Ok((packets, at))
+    Ok((packets_by(tunnel, proxy, at).await?, at))
 }
 
 async fn direct(
@@ -360,6 +402,25 @@ pub async fn packets(
         | ProxyKind::Rematch => Ok(Box::new(Nowhere)),
         ProxyKind::Dns => Ok(Box::new(ToDns::new(tunnel))),
         kind => match &proxy.options {
+            ProxyOptions::Socks5(options) => {
+                let (stream, _) = to_server(tunnel, proxy, &options.server, options.port).await?;
+                let stream = behind_tls(
+                    tunnel,
+                    (&options.server, options.port),
+                    socks5::tls(options),
+                    stream,
+                )
+                .await?;
+                let (stream, mut at) = socks5::associate(options, stream).await.map_err(broken)?;
+                if at.ip().is_unspecified() {
+                    let names = &tunnel.names;
+                    let version = IpVersion::V4First;
+                    let found = names.find_one(tunnel, Whose::Proxy, &options.server, version);
+                    at.set_ip(found.await?);
+                }
+                let packets = packets_by(tunnel, proxy, at).await?;
+                Ok(socks5::packets(packets, at, stream))
+            }
             ProxyOptions::Shadowsocks(options) => {
                 let server = shadowsocks::Server::new(options).map_err(unsupported)?;
                 let (packets, at) =

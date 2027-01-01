@@ -28,7 +28,7 @@ pub struct Trust {
     deprecated,
     reason = "it is the one that builds for every Apple system"
 )]
-static CRYPTO: LazyLock<Arc<CryptoProvider>> =
+pub(crate) static CRYPTO: LazyLock<Arc<CryptoProvider>> =
     LazyLock::new(|| Arc::new(rustls::crypto::ring::default_provider()));
 
 /// Fills a place with bytes that nobody can guess.
@@ -45,7 +45,7 @@ pub fn random(out: &mut [u8]) {
 /// Asks the system whether a certificate is good. It knows what its owner added or took away, and its roots take no
 /// memory here.
 #[cfg(target_vendor = "apple")]
-fn check(
+pub(crate) fn check(
     chain: &[&CertificateDer<'_>],
     name: &ServerName<'_>,
     _: &[u8],
@@ -74,7 +74,7 @@ fn check(
 
 /// Looks for one of the roots of the system behind a certificate.
 #[cfg(not(target_vendor = "apple"))]
-fn check(
+pub(crate) fn check(
     chain: &[&CertificateDer<'_>],
     name: &ServerName<'_>,
     ocsp: &[u8],

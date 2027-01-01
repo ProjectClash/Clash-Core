@@ -114,11 +114,11 @@ mod tests {
         let text = "external-controller: 127.0.0.1:1
 external-controller-pipe: a
 dns: {enable: true, nameserver: [192.0.2.1, 'quic://192.0.2.1']}
-proxies: [{name: a, type: http, server: a, port: 1}, {name: b, type: http, server: a, port: 1}, {name: c, type: direct}]";
+proxies: [{name: a, type: zerotier, network: a}, {name: b, type: zerotier, network: a}, {name: c, type: direct}]";
         let wanted = [
             "name servers over HTTP/3, QUIC, DHCP, Tailscale or EasyTier",
             "external-controller-pipe",
-            "proxies of type Http",
+            "proxies of type ZeroTier",
         ];
         assert_eq!(parts(text), wanted);
     }

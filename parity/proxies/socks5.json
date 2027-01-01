@@ -1,0 +1,29 @@
+{
+  "plain": {
+    "listener": "type: socks, udp: true, users: []",
+    "proxy": "type: socks5, udp: true",
+    "wrong": [],
+    "packets": 16200,
+    "is-checked": false
+  },
+  "login": {
+    "listener": "type: socks, udp: true, users: [{username: me, password: made up}]",
+    "proxy": "type: socks5, udp: true, username: me, password: made up",
+    "wrong": [
+      "type: socks5, udp: true, username: me, password: other",
+      "type: socks5, udp: true"
+    ],
+    "packets": 16200,
+    "is-checked": false
+  },
+  "tls": {
+    "listener": "type: socks, udp: true, users: [{username: me, password: made up}], certificate: $certificate, private-key: $key",
+    "proxy": "type: socks5, udp: true, username: me, password: made up, tls: true, fingerprint: $fingerprint",
+    "wrong": [
+      "type: socks5, udp: true, username: me, password: made up, tls: true",
+      "type: socks5, udp: true, username: me, password: made up"
+    ],
+    "packets": 16200,
+    "is-checked": true
+  }
+}
