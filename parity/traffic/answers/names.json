@@ -488,7 +488,7 @@
     },
     "mapped/alias": {
       "read": [
-        "code 0 qr aa rd ra ? there.example. 1",
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000201",
         "\u0005\u0000",
         "\u0005\u0000\u0000\u0001$MIXED:",
         "HTTP/1.1 200 OK | connection: close | content-length: 4",
@@ -498,7 +498,19 @@
         "#1 GET /last HTTP/1.1 | host: x <>"
       ],
       "names": [
-        "names/udp: A there.example."
+        "names/udp: A which.example."
+      ]
+    },
+    "mapped/chain": {
+      "read": [
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000201",
+        "\u0005\u0000",
+        "\u0005\u0000\u0000\u0001$MIXED:",
+        "<ends>",
+        "<ends>"
+      ],
+      "names": [
+        "names/udp: A which.example."
       ]
     },
     "mapped/connect": {
