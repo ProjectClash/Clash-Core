@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use fancy_regex::Regex;
 
-use super::{Connection, Inbound, Lists, Looked, Need, Network, Rule, text};
+use super::{Connection, Found, Inbound, Lists, Looked, Need, Network, Rule, text};
 use crate::addresses::AddressSet;
 use crate::geo::{Database, SiteMatcher};
 
@@ -54,6 +54,12 @@ impl<'a, 'l> Query<'a, 'l> {
         } else {
             self.connection.src_ip
         })
+    }
+
+    /// Where to note what is found out about the address of a side.
+    fn found(&self, side: Side) -> &Found {
+        let is_source = matches!(side, Side::Source) != self.swapped;
+        &self.connection.found[usize::from(!is_source)]
     }
 
     fn port(&self, port: Port) -> &u16 {
@@ -180,10 +186,21 @@ impl Matcher {
                 (query.address(*side)?).is_some_and(|ip| list.contains(ip) != *not)
             }
             Self::Country(side, database) => {
-                (query.address(*side)?).is_some_and(|ip| database.is_in(ip, payload))
+                let Some(ip) = query.address(*side)? else {
+                    return Ok(false);
+                };
+                let known = query
+                    .found(*side)
+                    .countries
+                    .get_or_init(|| database.countries(ip));
+                known.iter().any(|country| country == payload)
             }
             Self::Asn(side, database) => {
-                (query.address(*side)?).is_some_and(|ip| database.is_from(ip, payload))
+                let Some(ip) = query.address(*side)? else {
+                    return Ok(false);
+                };
+                let known = query.found(*side).asn.get_or_init(|| database.network(ip));
+                known.split(' ').next() == Some(payload)
             }
             Self::RuleSet(side) => {
                 let Some(set) = query.lists.rule_sets.get(payload) else {
@@ -197,7 +214,7 @@ impl Matcher {
                 // Nothing in the set may ask for an address where the rule may not.
                 query.looked.address |= *side != Side::Destination { resolve: true };
                 query.swapped ^= *side == Side::Source;
-                set.matches(query)?
+                set.get().matches(query)?
             }
             Self::Lan(side) => query.address(*side)?.is_some_and(is_lan),
             Self::Prefix(side, network, bits) => query

@@ -1,11 +1,13 @@
 //! `proxy-providers`: files that list more proxies.
 
 use std::collections::HashSet;
+use std::sync::Arc;
 
 use fancy_regex::Regex;
 
 use super::decode::read_into;
 use super::fields::{self, Names};
+use super::groups::Group;
 use super::outbounds::{Outbound, Proxy};
 use super::overrides::Overrides;
 use super::share_links;
@@ -53,6 +55,25 @@ fields! {
     }
 }
 
+/// The page that a group tests the proxies of a provider with.
+#[derive(Debug)]
+pub struct GroupTest {
+    /// The page.
+    pub url: String,
+    /// The answers that count as working.
+    pub expected_status: Ranges<u16>,
+    /// Which proxies are tested: those that match one of these, or all if there are none.
+    filters: Vec<Regex>,
+}
+
+impl GroupTest {
+    /// Whether a proxy is to be tested.
+    #[must_use]
+    pub fn is_for(&self, name: &str) -> bool {
+        self.filters.is_empty() || self.filters.iter().any(|filter| matches(filter, name))
+    }
+}
+
 /// One of `proxy-providers`: a file that lists proxies.
 #[derive(Debug)]
 pub struct ProxyProvider {
@@ -67,7 +88,9 @@ pub struct ProxyProvider {
     /// The answers that count as working.
     pub expected_status: Ranges<u16>,
     /// The proxies of an `inline` provider, or those of `payload`, which stand in until the file is there.
-    pub proxies: Vec<Outbound>,
+    pub proxies: Vec<Arc<Outbound>>,
+    /// The pages of groups that its proxies are tested with as well.
+    pub tests: Vec<GroupTest>,
     /// What to change in each proxy.
     pub overrides: Overrides,
     renames: Vec<Replacer>,
@@ -106,7 +129,8 @@ impl ProxyProvider {
             header: fields.header,
             size_limit: fields.size_limit,
         };
-        let Some(source) = Source::read(&fields.kind, &fields.path, web, surroundings)? else {
+        let Some(source) = Source::read(&fields.kind, &fields.path, "proxies", web, surroundings)?
+        else {
             return error(format!("unsupport vehicle type: {}", fields.kind));
         };
         let mut provider = Self {
@@ -116,6 +140,7 @@ impl ProxyProvider {
             health_check,
             expected_status,
             proxies: Vec::new(),
+            tests: Vec::new(),
             renames: fields.overrides.renames().map_err(Error)?,
             overrides: fields.overrides,
             filters,
@@ -134,7 +159,7 @@ impl ProxyProvider {
     ///
     /// # Errors
     /// Returns why the file as a whole cannot be used.
-    pub fn read_file(&self, text: &[u8]) -> Result<Vec<Outbound>, Error> {
+    pub fn read_file(&self, text: &[u8]) -> Result<Vec<Arc<Outbound>>, Error> {
         let text = &*age::decrypt(text, &self.keys)?;
         let mut file = ProviderFile::default();
         let list = match read_into(text, &mut file) {
@@ -149,11 +174,32 @@ impl ProxyProvider {
         }
     }
 
+    /// Notes that a group tests the proxies with a page of its own.
+    pub(super) fn add_test(&mut self, group: &Group) {
+        let url = group.url.trim();
+        if url.is_empty() || url == self.health_check.url {
+            return;
+        }
+        if self.health_check.interval == 0 {
+            self.health_check.interval = group.own_interval;
+        }
+        let filters = group.filters.iter().cloned();
+        if let Some(known) = self.tests.iter_mut().find(|known| known.url == url) {
+            known.filters.extend(filters);
+        } else {
+            self.tests.push(GroupTest {
+                url: url.to_owned(),
+                expected_status: group.expected_status.clone(),
+                filters: filters.collect(),
+            });
+        }
+    }
+
     /// Picks from a list of proxies those that the provider lets through.
     ///
     /// # Errors
     /// Returns what is wrong with one of them, or that none is left.
-    pub fn take(&self, list: &[Map<Value>]) -> Result<Vec<Outbound>, Error> {
+    pub fn take(&self, list: &[Map<Value>]) -> Result<Vec<Arc<Outbound>>, Error> {
         let mut seen = HashSet::new();
         let mut proxies = Vec::new();
         for turn in 0..self.filters.len().max(1) {
@@ -182,7 +228,7 @@ impl ProxyProvider {
                     .map_err(|why| Error(format!("proxy {at} override error: {why}")))?;
                 let proxy = Proxy::read(&fields)
                     .map_err(|why| Error(format!("proxy {at} error: {}", why.0)))?;
-                proxies.push(Outbound::Proxy(proxy));
+                proxies.push(Arc::new(Outbound::Proxy(proxy)));
             }
         }
         match proxies.is_empty() {

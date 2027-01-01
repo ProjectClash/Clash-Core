@@ -81,7 +81,7 @@ macro_rules! listener_options {
 
             #[cfg(test)]
             pub(crate) fn json(&self) -> serde_json::Value {
-                use super::tests::Json as _;
+                use super::json::Json as _;
                 match self { $(Self::$kind(options) => options.json(),)+ }
             }
         }

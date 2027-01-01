@@ -1,0 +1,2232 @@
+{
+ "cases": {
+  "plain/hello": {
+   "profile": "external-controller: 127.0.0.1:$API\n",
+   "script": [
+    [
+     "api",
+     "GET /"
+    ],
+    [
+     "api",
+     "GET //"
+    ],
+    [
+     "api",
+     "GET /nothing"
+    ],
+    [
+     "api",
+     "GET /version"
+    ],
+    [
+     "api",
+     "GET /version/"
+    ],
+    [
+     "api",
+     "GET /configs/x"
+    ],
+    [
+     "api",
+     "GET /logs/"
+    ],
+    [
+     "api",
+     "GET /connections/x/y"
+    ],
+    [
+     "api",
+     "POST /"
+    ],
+    [
+     "api",
+     "HEAD /version"
+    ],
+    [
+     "api",
+     "GET /version?x=y"
+    ],
+    [
+     "api",
+     "OPTIONS /version"
+    ],
+    [
+     "api",
+     "DELETE /proxies"
+    ],
+    [
+     "api",
+     "GET http://api/version"
+    ]
+   ]
+  },
+  "secret/fields": {
+   "profile": "external-controller: 127.0.0.1:$API\nsecret: pw\n",
+   "script": [
+    [
+     "api",
+     "GET /version"
+    ],
+    [
+     "api",
+     "GET /version",
+     "",
+     "Authorization: Bearer pw"
+    ],
+    [
+     "api",
+     "GET /version",
+     "",
+     "Authorization: Bearer nope"
+    ],
+    [
+     "api",
+     "GET /version",
+     "",
+     "Authorization: bearer pw"
+    ],
+    [
+     "api",
+     "GET /version",
+     "",
+     "Authorization: pw"
+    ],
+    [
+     "api",
+     "GET /version?token=pw"
+    ],
+    [
+     "api",
+     "GET /nothing"
+    ],
+    [
+     "api",
+     "GET /nothing",
+     "",
+     "Authorization: Bearer pw"
+    ],
+    [
+     "api",
+     "PUT /configs",
+     "{\"path\":\"x\"}"
+    ],
+    [
+     "socket",
+     "/traffic?token=pw",
+     "1"
+    ],
+    [
+     "socket",
+     "/traffic?token=nope",
+     "1"
+    ],
+    [
+     "socket",
+     "/traffic",
+     "1",
+     "Authorization: Bearer pw"
+    ],
+    [
+     "feed",
+     "/traffic",
+     "1"
+    ]
+   ]
+  },
+  "cors/all": {
+   "profile": "external-controller: 127.0.0.1:$API\nsecret: pw\n",
+   "script": [
+    [
+     "api",
+     "GET /version",
+     "",
+     "Origin: http://page.example"
+    ],
+    [
+     "api",
+     "OPTIONS /configs",
+     "",
+     "Origin: http://page.example",
+     "Access-Control-Request-Method: PUT",
+     "Access-Control-Request-Private-Network: true"
+    ],
+    [
+     "api",
+     "OPTIONS /configs",
+     "",
+     "Origin: http://page.example",
+     "Access-Control-Request-Method: put",
+     "Access-Control-Request-Private-Network: true"
+    ],
+    [
+     "api",
+     "OPTIONS /configs",
+     "",
+     "Origin: http://page.example",
+     "Access-Control-Request-Method: PUT",
+     "Access-Control-Request-Headers: content-type, AUTHORIZATION",
+     "Access-Control-Request-Private-Network: true"
+    ],
+    [
+     "api",
+     "OPTIONS /configs",
+     "",
+     "Origin: http://page.example",
+     "Access-Control-Request-Method: PUT",
+     "Access-Control-Request-Headers: x-other",
+     "Access-Control-Request-Private-Network: true"
+    ],
+    [
+     "api",
+     "OPTIONS /configs",
+     "",
+     "Origin: http://page.example",
+     "Access-Control-Request-Method: TRACE",
+     "Access-Control-Request-Private-Network: true"
+    ],
+    [
+     "api",
+     "OPTIONS /configs",
+     "",
+     "Access-Control-Request-Method: PUT",
+     "Access-Control-Request-Private-Network: true"
+    ],
+    [
+     "api",
+     "OPTIONS /configs",
+     "",
+     "Origin: http://page.example"
+    ]
+   ]
+  },
+  "cors/some": {
+   "profile": "external-controller: 127.0.0.1:$API\nexternal-controller-cors: {allow-origins: [\"http://page.example\",\"https://*.other.example\"], allow-private-network: false}\n",
+   "script": [
+    [
+     "api",
+     "GET /version",
+     "",
+     "Origin: http://page.example"
+    ],
+    [
+     "api",
+     "GET /version",
+     "",
+     "Origin: http://PAGE.example"
+    ],
+    [
+     "api",
+     "GET /version",
+     "",
+     "Origin: https://a.other.example"
+    ],
+    [
+     "api",
+     "GET /version",
+     "",
+     "Origin: https://a.other.example.net"
+    ],
+    [
+     "api",
+     "OPTIONS /configs",
+     "",
+     "Origin: http://page.example",
+     "Access-Control-Request-Method: GET",
+     "Access-Control-Request-Private-Network: true"
+    ],
+    [
+     "api",
+     "OPTIONS /configs",
+     "",
+     "Origin: http://no.example",
+     "Access-Control-Request-Method: GET",
+     "Access-Control-Request-Private-Network: true"
+    ]
+   ]
+  },
+  "configs/usual": {
+   "profile": "external-controller: 127.0.0.1:$API\nmixed-port: $MIXED\n",
+   "script": [
+    [
+     "api",
+     "GET /configs"
+    ],
+    [
+     "api",
+     "GET /configs/"
+    ]
+   ]
+  },
+  "configs/much": {
+   "profile": "external-controller: 127.0.0.1:$API\nmixed-port: $MIXED\nport: $HTTP\nsocks-port: $SOCKS\nallow-lan: true\nbind-address: 127.0.0.1\nauthentication: [\"me:pw\"]\nskip-auth-prefixes: [127.0.0.1/8, \"::1/128\"]\nlan-allowed-ips: [0.0.0.0/0]\nlan-disallowed-ips: [192.0.2.0/24]\ninbound-tfo: true\ninbound-mptcp: true\nmode: global\nunified-delay: true\nlog-level: error\nipv6: false\ngeodata-mode: true\ngeodata-loader: standard\ngeosite-matcher: mph\ngeo-auto-update: true\ngeo-update-interval: 12\ngeox-url: {geoip: \"http://x.example/1\", mmdb: \"http://x.example/2\", asn: \"http://x.example/3\", geosite: \"http://x.example/4\"}\ntcp-concurrent: true\nfind-process-mode: always\nglobal-ua: own\netag-support: false\nkeep-alive-idle: 7\nkeep-alive-interval: 8\ndisable-keep-alive: true\nsniffer: {enable: true}\ntun: {device: x, stack: gvisor, dns-hijack: [], mtu: 9000, gso: true, inet6-address: [\"2001:db8::1/126\"], include-uid: [1, 2], udp-timeout: 3, route-address: [192.0.2.0/24], auto-route: false, strict-route: true}\n",
+   "script": [
+    [
+     "api",
+     "GET /configs"
+    ]
+   ]
+  },
+  "patch/settings": {
+   "profile": "external-controller: 127.0.0.1:$API\nmixed-port: $MIXED\n",
+   "script": [
+    [
+     "api",
+     "PATCH /configs",
+     "{\"mode\":\"direct\",\"log-level\":\"error\",\"allow-lan\":true,\"bind-address\":\"127.0.0.1\",\"ipv6\":false,\"tcp-concurrent\":true,\"find-process-mode\":\"off\",\"skip-auth-prefixes\":[\"192.0.2.0/24\"],\"lan-allowed-ips\":[\"127.0.0.0/8\"],\"lan-disallowed-ips\":[\"198.51.100.0/24\"],\"sniffing\":false}"
+    ],
+    [
+     "api",
+     "GET /configs"
+    ],
+    [
+     "api",
+     "PATCH /configs",
+     "{\"mode\":\"Rule\"}"
+    ],
+    [
+     "api",
+     "GET /configs"
+    ]
+   ]
+  },
+  "patch/ports": {
+   "profile": "external-controller: 127.0.0.1:$API\nmixed-port: $MIXED\n",
+   "script": [
+    [
+     "api",
+     "PATCH /configs",
+     "{\"mixed-port\":0,\"port\":null,\"socks-port\":0}"
+    ],
+    [
+     "api",
+     "GET /configs"
+    ],
+    [
+     "api",
+     "PATCH /configs",
+     "{\"mixed-port\":$OTHER}"
+    ],
+    [
+     "api",
+     "GET /configs"
+    ],
+    [
+     "open",
+     "$OTHER"
+    ],
+    [
+     "send",
+     "CONNECT $echo HTTP/1.1\r\n\r\n"
+    ],
+    [
+     "head"
+    ]
+   ]
+  },
+  "patch/tun": {
+   "profile": "external-controller: 127.0.0.1:$API\nmixed-port: $MIXED\ntun: {device: x, strict-route: true}\n",
+   "script": [
+    [
+     "api",
+     "PATCH /configs",
+     "{\"tun\":{\"device\":\"y\"}}"
+    ],
+    [
+     "api",
+     "GET /configs"
+    ],
+    [
+     "api",
+     "PATCH /configs",
+     "{\"tun\":{\"stack\":\"system\",\"mtu\":1400,\"dns-hijack\":[\"any:53\"],\"auto-route\":false,\"inet6-address\":[\"2001:db8::9/126\"]}}"
+    ],
+    [
+     "api",
+     "GET /configs"
+    ]
+   ]
+  },
+  "patch/wrong": {
+   "profile": "external-controller: 127.0.0.1:$API\nmixed-port: $MIXED\n",
+   "script": [
+    [
+     "api",
+     "PATCH /configs",
+     ""
+    ],
+    [
+     "api",
+     "PATCH /configs",
+     "{"
+    ],
+    [
+     "api",
+     "PATCH /configs",
+     "[]"
+    ],
+    [
+     "api",
+     "PATCH /configs",
+     "{}"
+    ],
+    [
+     "api",
+     "PATCH /configs",
+     "1"
+    ],
+    [
+     "api",
+     "PATCH /configs",
+     "{\"mode\":\"x\"}"
+    ],
+    [
+     "api",
+     "PATCH /configs",
+     "{\"mode\":1}"
+    ],
+    [
+     "api",
+     "PATCH /configs",
+     "{\"mode\":null}"
+    ],
+    [
+     "api",
+     "PATCH /configs",
+     "{\"port\":\"1\"}"
+    ],
+    [
+     "api",
+     "PATCH /configs",
+     "{\"allow-lan\":\"true\"}"
+    ],
+    [
+     "api",
+     "PATCH /configs",
+     "{\"allow-lan\":1}"
+    ],
+    [
+     "api",
+     "PATCH /configs",
+     "{\"log-level\":\"loud\"}"
+    ],
+    [
+     "api",
+     "PATCH /configs",
+     "{\"nothing\":1}"
+    ],
+    [
+     "api",
+     "PATCH /configs",
+     "{\"lan-allowed-ips\":[\"x\"]}"
+    ],
+    [
+     "api",
+     "PATCH /configs",
+     "{\"lan-allowed-ips\":\"127.0.0.1/8\"}"
+    ],
+    [
+     "api",
+     "PATCH /configs",
+     "{\"tun\":1}"
+    ],
+    [
+     "api",
+     "PATCH /configs",
+     "{\"tun\":{\"stack\":\"x\"}}"
+    ],
+    [
+     "api",
+     "PATCH /configs",
+     "{} x"
+    ],
+    [
+     "api",
+     "GET /configs"
+    ]
+   ]
+  },
+  "put/text": {
+   "profile": "external-controller: 127.0.0.1:$API\nmixed-port: $MIXED\n",
+   "script": [
+    [
+     "api",
+     "PUT /configs",
+     "{\"payload\":\"mixed-port: $OTHER\\nmode: direct\\nallow-lan: true\\nlog-level: error\\nproxies: [{name: new, type: direct}]\\nrules: [\\\"DOMAIN,new.example,new\\\"]\\n\"}"
+    ],
+    [
+     "api",
+     "GET /configs"
+    ],
+    [
+     "api",
+     "GET /rules"
+    ],
+    [
+     "api",
+     "GET /proxies/new"
+    ],
+    [
+     "api",
+     "GET /version"
+    ]
+   ]
+  },
+  "put/text-forced": {
+   "profile": "external-controller: 127.0.0.1:$API\nmixed-port: $MIXED\n",
+   "script": [
+    [
+     "api",
+     "PUT /configs?force=true",
+     "{\"payload\":\"mixed-port: $OTHER\\nmode: direct\\nallow-lan: true\\nlog-level: error\\nproxies: [{name: new, type: direct}]\\nrules: [\\\"DOMAIN,new.example,new\\\"]\\n\"}"
+    ],
+    [
+     "api",
+     "GET /configs"
+    ],
+    [
+     "open",
+     "$OTHER"
+    ],
+    [
+     "send",
+     "CONNECT $echo HTTP/1.1\r\n\r\n"
+    ],
+    [
+     "head"
+    ]
+   ]
+  },
+  "put/wrong": {
+   "profile": "external-controller: 127.0.0.1:$API\nmixed-port: $MIXED\n",
+   "script": [
+    [
+     "api",
+     "PUT /configs",
+     ""
+    ],
+    [
+     "api",
+     "PUT /configs",
+     "{"
+    ],
+    [
+     "api",
+     "PUT /configs",
+     "{\"payload\":1}"
+    ],
+    [
+     "api",
+     "PUT /configs",
+     "{\"path\":\"x\"}"
+    ],
+    [
+     "api",
+     "PUT /configs",
+     "{\"path\":\"/nowhere/x\"}"
+    ],
+    [
+     "api",
+     "PUT /configs",
+     "{\"payload\":\"mode: x\"}"
+    ],
+    [
+     "api",
+     "PUT /configs",
+     "{\"payload\":\"rules: [\\\"DOMAIN,x,nobody\\\"]\"}"
+    ],
+    [
+     "api",
+     "PUT /configs",
+     "{\"payload\":\"a: [\"}"
+    ],
+    [
+     "api",
+     "GET /rules"
+    ]
+   ]
+  },
+  "proxies/all": {
+   "profile": "external-controller: 127.0.0.1:$API\nmixed-port: $MIXED\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1}\nproxies:\n- {name: one, type: direct}\n- {name: two, type: direct, tfo: true, mptcp: true, routing-mark: 0, ip-version: ipv4}\n- {name: dead, type: http, server: 127.0.0.1, port: %nobody, interface-name: lo, dialer-proxy: one}\n- {name: \"a/b c\", type: reject}\nproxy-groups:\n- {name: pick, type: select, proxies: [one, two, dead], icon: \"http://icon.example/a.png\", hidden: true}\n- {name: fast, type: url-test, proxies: [dead, one], url: \"http://$web/nothing\", expected-status: 204, lazy: false, interval: 600}\n- {name: first, type: fallback, proxies: [dead, two], url: \"http://$web/nothing\", interval: 600}\n- {name: all, type: load-balance, proxies: [one, two], url: \"http://$web/nothing\", interval: 0, disable-udp: true}\n- {name: outer, type: select, proxies: [pick, fast, \"a/b c\"], url: \"http://$web/nothing\"}\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,echo.example,outer\",\"MATCH,DIRECT\"]\n",
+   "script": [
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "api",
+     "GET /proxies"
+    ],
+    [
+     "api",
+     "GET /proxies/"
+    ],
+    [
+     "api",
+     "GET /proxies/pick"
+    ],
+    [
+     "api",
+     "GET /proxies/a%2Fb%20c"
+    ],
+    [
+     "api",
+     "GET /proxies/a/b"
+    ],
+    [
+     "api",
+     "GET /proxies/none"
+    ],
+    [
+     "api",
+     "GET /proxies/one/"
+    ],
+    [
+     "api",
+     "GET /proxies/one/x"
+    ],
+    [
+     "api",
+     "GET /group"
+    ],
+    [
+     "api",
+     "GET /group/pick"
+    ],
+    [
+     "api",
+     "GET /group/one"
+    ],
+    [
+     "api",
+     "GET /group/none"
+    ],
+    [
+     "api",
+     "POST /proxies/one"
+    ],
+    [
+     "api",
+     "POST /group/pick"
+    ]
+   ]
+  },
+  "proxies/none": {
+   "profile": "external-controller: 127.0.0.1:$API\n",
+   "script": [
+    [
+     "api",
+     "GET /proxies"
+    ],
+    [
+     "api",
+     "GET /providers/proxies"
+    ],
+    [
+     "api",
+     "GET /providers/rules"
+    ],
+    [
+     "api",
+     "GET /rules"
+    ],
+    [
+     "api",
+     "GET /connections"
+    ],
+    [
+     "api",
+     "GET /group"
+    ]
+   ]
+  },
+  "select/works": {
+   "profile": "external-controller: 127.0.0.1:$API\nmixed-port: $MIXED\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1}\nproxies:\n- {name: one, type: direct}\n- {name: two, type: direct, tfo: true, mptcp: true, routing-mark: 0, ip-version: ipv4}\n- {name: dead, type: http, server: 127.0.0.1, port: %nobody, interface-name: lo, dialer-proxy: one}\n- {name: \"a/b c\", type: reject}\nproxy-groups:\n- {name: pick, type: select, proxies: [one, two, dead], icon: \"http://icon.example/a.png\", hidden: true}\n- {name: fast, type: url-test, proxies: [dead, one], url: \"http://$web/nothing\", expected-status: 204, lazy: false, interval: 0}\n- {name: first, type: fallback, proxies: [dead, two], url: \"http://$web/nothing\", interval: 0}\n- {name: all, type: load-balance, proxies: [one, two], url: \"http://$web/nothing\", interval: 0, disable-udp: true}\n- {name: outer, type: select, proxies: [pick, fast, \"a/b c\"], url: \"http://$web/nothing\"}\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,echo.example,outer\",\"MATCH,DIRECT\"]\n",
+   "script": [
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "api",
+     "PUT /proxies/pick",
+     "{\"name\":\"two\"}"
+    ],
+    [
+     "api",
+     "GET /proxies/pick"
+    ],
+    [
+     "api",
+     "PUT /proxies/fast",
+     "{\"name\":\"dead\"}"
+    ],
+    [
+     "api",
+     "GET /proxies/fast"
+    ],
+    [
+     "api",
+     "PUT /proxies/fast",
+     "{\"name\":\"one\"}"
+    ],
+    [
+     "api",
+     "GET /proxies/fast"
+    ],
+    [
+     "api",
+     "DELETE /proxies/fast"
+    ],
+    [
+     "api",
+     "GET /proxies/fast"
+    ],
+    [
+     "api",
+     "PUT /proxies/first",
+     "{\"name\":\"two\"}"
+    ],
+    [
+     "api",
+     "GET /proxies/first"
+    ],
+    [
+     "api",
+     "DELETE /proxies/first"
+    ],
+    [
+     "api",
+     "GET /proxies/first"
+    ]
+   ]
+  },
+  "select/wrong": {
+   "profile": "external-controller: 127.0.0.1:$API\nmixed-port: $MIXED\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1}\nproxies:\n- {name: one, type: direct}\n- {name: two, type: direct, tfo: true, mptcp: true, routing-mark: 0, ip-version: ipv4}\n- {name: dead, type: http, server: 127.0.0.1, port: %nobody, interface-name: lo, dialer-proxy: one}\n- {name: \"a/b c\", type: reject}\nproxy-groups:\n- {name: pick, type: select, proxies: [one, two, dead], icon: \"http://icon.example/a.png\", hidden: true}\n- {name: fast, type: url-test, proxies: [dead, one], url: \"http://$web/nothing\", expected-status: 204, lazy: false, interval: 0}\n- {name: first, type: fallback, proxies: [dead, two], url: \"http://$web/nothing\", interval: 0}\n- {name: all, type: load-balance, proxies: [one, two], url: \"http://$web/nothing\", interval: 0, disable-udp: true}\n- {name: outer, type: select, proxies: [pick, fast, \"a/b c\"], url: \"http://$web/nothing\"}\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,echo.example,outer\",\"MATCH,DIRECT\"]\n",
+   "script": [
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "api",
+     "PUT /proxies/pick",
+     ""
+    ],
+    [
+     "api",
+     "PUT /proxies/pick",
+     "{"
+    ],
+    [
+     "api",
+     "PUT /proxies/pick",
+     "null"
+    ],
+    [
+     "api",
+     "PUT /proxies/pick",
+     "{\"name\":1}"
+    ],
+    [
+     "api",
+     "PUT /proxies/pick",
+     "{\"name\":\"none\"}"
+    ],
+    [
+     "api",
+     "PUT /proxies/pick",
+     "{}"
+    ],
+    [
+     "api",
+     "PUT /proxies/one",
+     "{\"name\":\"two\"}"
+    ],
+    [
+     "api",
+     "PUT /proxies/all",
+     "{\"name\":\"one\"}"
+    ],
+    [
+     "api",
+     "PUT /proxies/none",
+     "{\"name\":\"one\"}"
+    ],
+    [
+     "api",
+     "DELETE /proxies/pick"
+    ],
+    [
+     "api",
+     "DELETE /proxies/one"
+    ],
+    [
+     "api",
+     "DELETE /proxies/all"
+    ],
+    [
+     "api",
+     "DELETE /proxies/none"
+    ]
+   ]
+  },
+  "delay/proxy": {
+   "profile": "external-controller: 127.0.0.1:$API\nmixed-port: $MIXED\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1}\nproxies:\n- {name: one, type: direct}\n- {name: two, type: direct, tfo: true, mptcp: true, routing-mark: 0, ip-version: ipv4}\n- {name: dead, type: http, server: 127.0.0.1, port: %nobody, interface-name: lo, dialer-proxy: one}\n- {name: \"a/b c\", type: reject}\nproxy-groups:\n- {name: pick, type: select, proxies: [one, two, dead], icon: \"http://icon.example/a.png\", hidden: true}\n- {name: fast, type: url-test, proxies: [dead, one], url: \"http://$web/nothing\", expected-status: 204, lazy: false, interval: 0}\n- {name: first, type: fallback, proxies: [dead, two], url: \"http://$web/nothing\", interval: 0}\n- {name: all, type: load-balance, proxies: [one, two], url: \"http://$web/nothing\", interval: 0, disable-udp: true}\n- {name: outer, type: select, proxies: [pick, fast, \"a/b c\"], url: \"http://$web/nothing\"}\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,echo.example,outer\",\"MATCH,DIRECT\"]\n",
+   "script": [
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "api",
+     "GET /proxies/one/delay?timeout=3000&url=http://$web/nothing"
+    ],
+    [
+     "api",
+     "GET /proxies/one/delay?timeout=3000&url=http://$web/nothing&expected=204"
+    ],
+    [
+     "api",
+     "GET /proxies/one/delay?timeout=3000&url=http://$web/nothing&expected=200"
+    ],
+    [
+     "api",
+     "GET /proxies/dead/delay?timeout=3000&url=http://$web/nothing"
+    ],
+    [
+     "api",
+     "GET /proxies/pick/delay?timeout=3000&url=http://$web/nothing"
+    ],
+    [
+     "api",
+     "GET /proxies/one"
+    ],
+    [
+     "api",
+     "GET /proxies/dead"
+    ],
+    [
+     "api",
+     "GET /proxies/pick"
+    ]
+   ]
+  },
+  "delay/wrong": {
+   "profile": "external-controller: 127.0.0.1:$API\nmixed-port: $MIXED\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1}\nproxies:\n- {name: one, type: direct}\n- {name: two, type: direct, tfo: true, mptcp: true, routing-mark: 0, ip-version: ipv4}\n- {name: dead, type: http, server: 127.0.0.1, port: %nobody, interface-name: lo, dialer-proxy: one}\n- {name: \"a/b c\", type: reject}\nproxy-groups:\n- {name: pick, type: select, proxies: [one, two, dead], icon: \"http://icon.example/a.png\", hidden: true}\n- {name: fast, type: url-test, proxies: [dead, one], url: \"http://$web/nothing\", expected-status: 204, lazy: false, interval: 0}\n- {name: first, type: fallback, proxies: [dead, two], url: \"http://$web/nothing\", interval: 0}\n- {name: all, type: load-balance, proxies: [one, two], url: \"http://$web/nothing\", interval: 0, disable-udp: true}\n- {name: outer, type: select, proxies: [pick, fast, \"a/b c\"], url: \"http://$web/nothing\"}\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,echo.example,outer\",\"MATCH,DIRECT\"]\n",
+   "script": [
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "api",
+     "GET /proxies/one/delay"
+    ],
+    [
+     "api",
+     "GET /proxies/one/delay?timeout=x"
+    ],
+    [
+     "api",
+     "GET /proxies/one/delay?timeout=40000&url=http://$web/nothing"
+    ],
+    [
+     "api",
+     "GET /proxies/one/delay?timeout=1000"
+    ],
+    [
+     "api",
+     "GET /proxies/one/delay?timeout=1000&url=x"
+    ],
+    [
+     "api",
+     "GET /proxies/one/delay?timeout=1000&url=ftp://$web/"
+    ],
+    [
+     "api",
+     "GET /proxies/one/delay?timeout=3000&url=http://$web/nothing&expected=x"
+    ],
+    [
+     "api",
+     "GET /proxies/none/delay?timeout=3000&url=http://$web/nothing"
+    ],
+    [
+     "api",
+     "GET /proxies/one/delay?timeout=0&url=http://$web/nothing"
+    ],
+    [
+     "api",
+     "POST /proxies/one/delay?timeout=3000&url=http://$web/nothing"
+    ]
+   ]
+  },
+  "delay/group": {
+   "profile": "external-controller: 127.0.0.1:$API\nmixed-port: $MIXED\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1}\nproxies:\n- {name: one, type: direct}\n- {name: two, type: direct, tfo: true, mptcp: true, routing-mark: 0, ip-version: ipv4}\n- {name: dead, type: http, server: 127.0.0.1, port: %nobody, interface-name: lo, dialer-proxy: one}\n- {name: \"a/b c\", type: reject}\nproxy-groups:\n- {name: pick, type: select, proxies: [one, two, dead], icon: \"http://icon.example/a.png\", hidden: true}\n- {name: fast, type: url-test, proxies: [dead, one], url: \"http://$web/nothing\", expected-status: 204, lazy: false, interval: 0}\n- {name: first, type: fallback, proxies: [dead, two], url: \"http://$web/nothing\", interval: 0}\n- {name: all, type: load-balance, proxies: [one, two], url: \"http://$web/nothing\", interval: 0, disable-udp: true}\n- {name: outer, type: select, proxies: [pick, fast, \"a/b c\"], url: \"http://$web/nothing\"}\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,echo.example,outer\",\"MATCH,DIRECT\"]\n",
+   "script": [
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "api",
+     "GET /group/pick/delay?timeout=3000&url=http://$web/nothing"
+    ],
+    [
+     "api",
+     "GET /group/fast/delay?timeout=3000&url=http://$web/nothing"
+    ],
+    [
+     "api",
+     "GET /group/first/delay?timeout=3000&url=http://$web/nothing"
+    ],
+    [
+     "api",
+     "GET /group/all/delay?timeout=3000&url=http://$web/nothing"
+    ],
+    [
+     "api",
+     "GET /group/outer/delay?timeout=3000&url=http://$web/nothing"
+    ],
+    [
+     "api",
+     "GET /group/one/delay?timeout=3000&url=http://$web/nothing"
+    ],
+    [
+     "api",
+     "GET /group/none/delay?timeout=3000&url=http://$web/nothing"
+    ],
+    [
+     "api",
+     "GET /group/pick/delay"
+    ],
+    [
+     "api",
+     "GET /group/pick/delay?timeout=x"
+    ],
+    [
+     "api",
+     "GET /group/pick/delay?timeout=3000&url=http://$web/nothing&expected=500"
+    ]
+   ]
+  },
+  "delay/unfixes": {
+   "profile": "external-controller: 127.0.0.1:$API\nmixed-port: $MIXED\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1}\nproxies:\n- {name: one, type: direct}\n- {name: two, type: direct, tfo: true, mptcp: true, routing-mark: 0, ip-version: ipv4}\n- {name: dead, type: http, server: 127.0.0.1, port: %nobody, interface-name: lo, dialer-proxy: one}\n- {name: \"a/b c\", type: reject}\nproxy-groups:\n- {name: pick, type: select, proxies: [one, two, dead], icon: \"http://icon.example/a.png\", hidden: true}\n- {name: fast, type: url-test, proxies: [dead, one], url: \"http://$web/nothing\", expected-status: 204, lazy: false, interval: 0}\n- {name: first, type: fallback, proxies: [dead, two], url: \"http://$web/nothing\", interval: 0}\n- {name: all, type: load-balance, proxies: [one, two], url: \"http://$web/nothing\", interval: 0, disable-udp: true}\n- {name: outer, type: select, proxies: [pick, fast, \"a/b c\"], url: \"http://$web/nothing\"}\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,echo.example,outer\",\"MATCH,DIRECT\"]\n",
+   "script": [
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "api",
+     "PUT /proxies/fast",
+     "{\"name\":\"dead\"}"
+    ],
+    [
+     "api",
+     "GET /group/fast/delay?timeout=3000&url=http://$web/nothing&keep-fixed=true"
+    ],
+    [
+     "api",
+     "GET /proxies/fast"
+    ],
+    [
+     "api",
+     "GET /group/fast/delay?timeout=3000&url=http://$web/nothing"
+    ],
+    [
+     "api",
+     "GET /proxies/fast"
+    ]
+   ]
+  },
+  "providers/all": {
+   "profile": "external-controller: 127.0.0.1:$API\nmixed-port: $MIXED\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1}\nproxy-providers:\n  far: {type: http, url: \"http://$web/proxies\", interval: 0, path: far.yaml, health-check: {enable: true, url: \"http://$web/nothing\", interval: 600, lazy: true, expected-status: 200/204-206}}\n  own: {type: inline, payload: [{name: three, type: direct}]}\nrule-providers:\n  list: {type: http, behavior: classical, url: \"http://$web/rules\", interval: 0, path: list.yaml}\n  short: {type: inline, behavior: domain, payload: [\"+.short.example\", other.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24]}\nproxy-groups:\n- {name: from, type: select, use: [far, own], proxies: [DIRECT]}\nrules: [\"RULE-SET,list,from\",\"RULE-SET,short,DIRECT\",\"RULE-SET,nets,REJECT,no-resolve\",\"MATCH,from\"]\n",
+   "script": [
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "api",
+     "GET /providers/proxies"
+    ],
+    [
+     "api",
+     "GET /providers/rules"
+    ],
+    [
+     "api",
+     "GET /proxies/from"
+    ],
+    [
+     "api",
+     "GET /providers/proxies/far"
+    ],
+    [
+     "api",
+     "GET /providers/proxies/far/one"
+    ],
+    [
+     "api",
+     "GET /providers/proxies/far/none"
+    ],
+    [
+     "api",
+     "GET /providers/proxies/none"
+    ],
+    [
+     "api",
+     "GET /providers/proxies/from"
+    ],
+    [
+     "api",
+     "GET /providers/rules/list"
+    ],
+    [
+     "api",
+     "GET /providers/other"
+    ]
+   ]
+  },
+  "providers/update": {
+   "profile": "external-controller: 127.0.0.1:$API\nmixed-port: $MIXED\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1}\nproxy-providers:\n  far: {type: http, url: \"http://$web/proxies\", interval: 0, path: far.yaml, health-check: {enable: true, url: \"http://$web/nothing\", interval: 0, lazy: true, expected-status: 200/204-206}}\n  own: {type: inline, payload: [{name: three, type: direct}]}\nrule-providers:\n  list: {type: http, behavior: classical, url: \"http://$web/rules\", interval: 0, path: list.yaml}\n  short: {type: inline, behavior: domain, payload: [\"+.short.example\", other.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24]}\nproxy-groups:\n- {name: from, type: select, use: [far, own], proxies: [DIRECT]}\nrules: [\"RULE-SET,list,from\",\"RULE-SET,short,DIRECT\",\"RULE-SET,nets,REJECT,no-resolve\",\"MATCH,from\"]\n",
+   "script": [
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "api",
+     "PUT /providers/proxies/far"
+    ],
+    [
+     "api",
+     "PUT /providers/proxies/far"
+    ],
+    [
+     "api",
+     "PUT /providers/proxies/own"
+    ],
+    [
+     "api",
+     "PUT /providers/proxies/from"
+    ],
+    [
+     "api",
+     "PUT /providers/proxies/none"
+    ],
+    [
+     "api",
+     "PUT /providers/rules/list"
+    ],
+    [
+     "api",
+     "PUT /providers/rules/short"
+    ],
+    [
+     "api",
+     "PUT /providers/rules/none"
+    ],
+    [
+     "api",
+     "GET /providers/proxies/far"
+    ],
+    [
+     "api",
+     "GET /providers/proxies/far/one/healthcheck?timeout=1000&url=http://$web/nothing"
+    ],
+    [
+     "api",
+     "GET /providers/proxies/far/healthcheck"
+    ],
+    [
+     "api",
+     "GET /providers/proxies/far"
+    ]
+   ]
+  },
+  "providers/broken": {
+   "profile": "external-controller: 127.0.0.1:$API\nmixed-port: $MIXED\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1}\nproxy-providers:\n  far: {type: http, url: \"http://$web/refuse\", interval: 0, path: far.yaml, health-check: {enable: true, url: \"http://$web/nothing\", interval: 600, lazy: true, expected-status: 200/204-206}}\n  own: {type: inline, payload: [{name: three, type: direct}]}\nrule-providers:\n  list: {type: http, behavior: classical, url: \"http://$nobody/rules\", interval: 0, path: list.yaml}\n  short: {type: inline, behavior: domain, payload: [\"+.short.example\", other.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24]}\nproxy-groups:\n- {name: from, type: select, use: [far, own], proxies: [DIRECT]}\nrules: [\"RULE-SET,list,from\",\"RULE-SET,short,DIRECT\",\"RULE-SET,nets,REJECT,no-resolve\",\"MATCH,from\"]\n",
+   "script": [
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "api",
+     "PUT /providers/proxies/far"
+    ],
+    [
+     "api",
+     "GET /providers/proxies/far"
+    ],
+    [
+     "api",
+     "PUT /providers/rules/list"
+    ],
+    [
+     "api",
+     "GET /providers/rules"
+    ]
+   ]
+  },
+  "providers/use": {
+   "profile": "external-controller: 127.0.0.1:$API\nmixed-port: $MIXED\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1}\nproxy-providers:\n  far: {type: inline, payload: [{name: one, type: direct}], health-check: {enable: true, url: \"http://$web/nothing\", interval: 0, lazy: true, expected-status: 200/204-206}}\n  own: {type: inline, payload: [{name: three, type: direct}]}\nrule-providers:\n  list: {type: inline, behavior: classical, payload: [\"DOMAIN,listed.example\"]}\n  short: {type: inline, behavior: domain, payload: [\"+.short.example\", other.example]}\n  nets: {type: inline, behavior: ipcidr, payload: [192.0.2.0/24]}\nproxy-groups:\n- {name: from, type: select, use: [far, own], proxies: [DIRECT]}\nrules: [\"RULE-SET,list,from\",\"RULE-SET,short,DIRECT\",\"RULE-SET,nets,REJECT,no-resolve\",\"MATCH,from\"]\n",
+   "script": [
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "CONNECT listed.example:80 HTTP/1.1\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "api",
+     "GET /connections"
+    ],
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "CONNECT $echo HTTP/1.1\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "api",
+     "GET /connections"
+    ],
+    [
+     "api",
+     "GET /rules"
+    ]
+   ]
+  },
+  "rules/count": {
+   "profile": "external-controller: 127.0.0.1:$API\nmixed-port: $MIXED\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1}\nproxies:\n- {name: one, type: direct}\n- {name: two, type: direct, tfo: true, mptcp: true, routing-mark: 0, ip-version: ipv4}\n- {name: dead, type: http, server: 127.0.0.1, port: %nobody, interface-name: lo, dialer-proxy: one}\n- {name: \"a/b c\", type: reject}\nproxy-groups:\n- {name: pick, type: select, proxies: [one, two, dead], icon: \"http://icon.example/a.png\", hidden: true}\n- {name: fast, type: url-test, proxies: [dead, one], url: \"http://$web/nothing\", expected-status: 204, lazy: false, interval: 0}\n- {name: first, type: fallback, proxies: [dead, two], url: \"http://$web/nothing\", interval: 0}\n- {name: all, type: load-balance, proxies: [one, two], url: \"http://$web/nothing\", interval: 0, disable-udp: true}\n- {name: outer, type: select, proxies: [pick, fast, \"a/b c\"], url: \"http://$web/nothing\"}\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,echo.example,outer\",\"MATCH,DIRECT\"]\n",
+   "script": [
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "CONNECT $echo HTTP/1.1\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "send",
+     "hello"
+    ],
+    [
+     "read",
+     "5"
+    ],
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "CONNECT echo.example:%echo HTTP/1.1\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "send",
+     "hello"
+    ],
+    [
+     "read",
+     "5"
+    ],
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "CONNECT refused.example:1 HTTP/1.1\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "api",
+     "GET /rules"
+    ],
+    [
+     "api",
+     "PATCH /rules/disable",
+     "{\"0\":true,\"1\":true}"
+    ],
+    [
+     "api",
+     "GET /rules"
+    ],
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "CONNECT echo.example:%echo HTTP/1.1\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "send",
+     "hello"
+    ],
+    [
+     "read",
+     "5"
+    ],
+    [
+     "api",
+     "GET /rules"
+    ],
+    [
+     "api",
+     "PATCH /rules/disable",
+     "{\"1\":false}"
+    ],
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "CONNECT echo.example:%echo HTTP/1.1\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "send",
+     "hello"
+    ],
+    [
+     "read",
+     "5"
+    ],
+    [
+     "api",
+     "GET /rules"
+    ]
+   ]
+  },
+  "rules/wrong": {
+   "profile": "external-controller: 127.0.0.1:$API\nmixed-port: $MIXED\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1}\nproxies:\n- {name: one, type: direct}\n- {name: two, type: direct, tfo: true, mptcp: true, routing-mark: 0, ip-version: ipv4}\n- {name: dead, type: http, server: 127.0.0.1, port: %nobody, interface-name: lo, dialer-proxy: one}\n- {name: \"a/b c\", type: reject}\nproxy-groups:\n- {name: pick, type: select, proxies: [one, two, dead], icon: \"http://icon.example/a.png\", hidden: true}\n- {name: fast, type: url-test, proxies: [dead, one], url: \"http://$web/nothing\", expected-status: 204, lazy: false, interval: 0}\n- {name: first, type: fallback, proxies: [dead, two], url: \"http://$web/nothing\", interval: 0}\n- {name: all, type: load-balance, proxies: [one, two], url: \"http://$web/nothing\", interval: 0, disable-udp: true}\n- {name: outer, type: select, proxies: [pick, fast, \"a/b c\"], url: \"http://$web/nothing\"}\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,echo.example,outer\",\"MATCH,DIRECT\"]\n",
+   "script": [
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "api",
+     "PATCH /rules/disable",
+     ""
+    ],
+    [
+     "api",
+     "PATCH /rules/disable",
+     "{"
+    ],
+    [
+     "api",
+     "PATCH /rules/disable",
+     "null"
+    ],
+    [
+     "api",
+     "PATCH /rules/disable",
+     "{}"
+    ],
+    [
+     "api",
+     "PATCH /rules/disable",
+     "[]"
+    ],
+    [
+     "api",
+     "PATCH /rules/disable",
+     "{\"x\":true}"
+    ],
+    [
+     "api",
+     "PATCH /rules/disable",
+     "{\"0\":1}"
+    ],
+    [
+     "api",
+     "PATCH /rules/disable",
+     "{\"0\":null}"
+    ],
+    [
+     "api",
+     "PATCH /rules/disable",
+     "{\"99\":true}"
+    ],
+    [
+     "api",
+     "PATCH /rules/disable",
+     "{\"-1\":true}"
+    ],
+    [
+     "api",
+     "GET /rules/disable"
+    ],
+    [
+     "api",
+     "POST /rules"
+    ]
+   ]
+  },
+  "rules/kinds": {
+   "profile": "external-controller: 127.0.0.1:$API\nmixed-port: $MIXED\nsub-rules: {sub: [\"DOMAIN,a,DIRECT\"]}\nrules:\n- DOMAIN-SUFFIX,A.example,DIRECT\n- DOMAIN-KEYWORD,B,DIRECT\n- DOMAIN-REGEX,^c,DIRECT\n- DOMAIN-WILDCARD,*.d,DIRECT\n- IP-CIDR,192.0.2.1/24,DIRECT,no-resolve\n- IP-CIDR6,2001:db8::1/32,DIRECT\n- SRC-IP-CIDR,192.0.2.0/24,DIRECT\n- IP-SUFFIX,0.0.0.1/8,DIRECT\n- SRC-PORT,1/2-3,DIRECT\n- DST-PORT,80,DIRECT\n- IN-PORT,1,DIRECT\n- IN-TYPE,socks/HTTP,DIRECT\n- IN-USER,a/b,DIRECT\n- IN-NAME,x,DIRECT\n- NETWORK,udp,DIRECT\n- DSCP,1,DIRECT\n- PROCESS-NAME,x,DIRECT\n- PROCESS-PATH,/x,DIRECT\n- \"AND,((DOMAIN,a),(NETWORK,UDP)),DIRECT\"\n- \"OR,((DOMAIN,a),(NOT,((NETWORK,UDP)))),DIRECT\"\n- \"SUB-RULE,(NETWORK,tcp),sub\"\n- MATCH,DIRECT\n",
+   "script": [
+    [
+     "api",
+     "GET /rules"
+    ]
+   ]
+  },
+  "connections/open": {
+   "profile": "external-controller: 127.0.0.1:$API\nmixed-port: $MIXED\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1}\nproxies:\n- {name: one, type: direct}\n- {name: two, type: direct, tfo: true, mptcp: true, routing-mark: 0, ip-version: ipv4}\n- {name: dead, type: http, server: 127.0.0.1, port: %nobody, interface-name: lo, dialer-proxy: one}\n- {name: \"a/b c\", type: reject}\nproxy-groups:\n- {name: pick, type: select, proxies: [one, two, dead], icon: \"http://icon.example/a.png\", hidden: true}\n- {name: fast, type: url-test, proxies: [dead, one], url: \"http://$web/nothing\", expected-status: 204, lazy: false, interval: 0}\n- {name: first, type: fallback, proxies: [dead, two], url: \"http://$web/nothing\", interval: 0}\n- {name: all, type: load-balance, proxies: [one, two], url: \"http://$web/nothing\", interval: 0, disable-udp: true}\n- {name: outer, type: select, proxies: [pick, fast, \"a/b c\"], url: \"http://$web/nothing\"}\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,echo.example,outer\",\"MATCH,DIRECT\"]\n",
+   "script": [
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "api",
+     "GET /connections"
+    ],
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "CONNECT $echo HTTP/1.1\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "send",
+     "hello"
+    ],
+    [
+     "read",
+     "5"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "api",
+     "GET /connections"
+    ],
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "CONNECT echo.example:%echo HTTP/1.1\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "send",
+     "hello"
+    ],
+    [
+     "read",
+     "5"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "api",
+     "GET /connections"
+    ]
+   ]
+  },
+  "connections/fake": {
+   "profile": "external-controller: 127.0.0.1:$API\nmixed-port: $MIXED\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1}\nproxies:\n- {name: one, type: direct}\n- {name: two, type: direct, tfo: true, mptcp: true, routing-mark: 0, ip-version: ipv4}\n- {name: dead, type: http, server: 127.0.0.1, port: %nobody, interface-name: lo, dialer-proxy: one}\n- {name: \"a/b c\", type: reject}\nproxy-groups:\n- {name: pick, type: select, proxies: [one, two, dead], icon: \"http://icon.example/a.png\", hidden: true}\n- {name: fast, type: url-test, proxies: [dead, one], url: \"http://$web/nothing\", expected-status: 204, lazy: false, interval: 0}\n- {name: first, type: fallback, proxies: [dead, two], url: \"http://$web/nothing\", interval: 0}\n- {name: all, type: load-balance, proxies: [one, two], url: \"http://$web/nothing\", interval: 0, disable-udp: true}\n- {name: outer, type: select, proxies: [pick, fast, \"a/b c\"], url: \"http://$web/nothing\"}\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,echo.example,outer\",\"MATCH,DIRECT\"]\ndns: {enable: true, listen: 127.0.0.1:$DNS, enhanced-mode: fake-ip, nameserver: [$names], default-nameserver: [$names]}\n",
+   "script": [
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "local.example.",
+     "A"
+    ],
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "CONNECT 198.18.0.4:%echo HTTP/1.1\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "send",
+     "hello"
+    ],
+    [
+     "read",
+     "5"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "api",
+     "GET /connections"
+    ]
+   ]
+  },
+  "connections/user": {
+   "profile": "external-controller: 127.0.0.1:$API\nmixed-port: $MIXED\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1}\nproxies:\n- {name: one, type: direct}\n- {name: two, type: direct, tfo: true, mptcp: true, routing-mark: 0, ip-version: ipv4}\n- {name: dead, type: http, server: 127.0.0.1, port: %nobody, interface-name: lo, dialer-proxy: one}\n- {name: \"a/b c\", type: reject}\nproxy-groups:\n- {name: pick, type: select, proxies: [one, two, dead], icon: \"http://icon.example/a.png\", hidden: true}\n- {name: fast, type: url-test, proxies: [dead, one], url: \"http://$web/nothing\", expected-status: 204, lazy: false, interval: 0}\n- {name: first, type: fallback, proxies: [dead, two], url: \"http://$web/nothing\", interval: 0}\n- {name: all, type: load-balance, proxies: [one, two], url: \"http://$web/nothing\", interval: 0, disable-udp: true}\n- {name: outer, type: select, proxies: [pick, fast, \"a/b c\"], url: \"http://$web/nothing\"}\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,echo.example,outer\",\"MATCH,DIRECT\"]\nauthentication: [\"me:pw\"]\n",
+   "script": [
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "\u0005\u0001\u0002"
+    ],
+    [
+     "read",
+     "2"
+    ],
+    [
+     "send",
+     "\u0001\u0002me\u0002pw"
+    ],
+    [
+     "read",
+     "2"
+    ],
+    [
+     "send",
+     "\u0005\u0001\u0000\u0001$echo:"
+    ],
+    [
+     "read",
+     "10"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "api",
+     "GET /connections"
+    ]
+   ]
+  },
+  "connections/close-all": {
+   "profile": "external-controller: 127.0.0.1:$API\nmixed-port: $MIXED\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1}\nproxies:\n- {name: one, type: direct}\n- {name: two, type: direct, tfo: true, mptcp: true, routing-mark: 0, ip-version: ipv4}\n- {name: dead, type: http, server: 127.0.0.1, port: %nobody, interface-name: lo, dialer-proxy: one}\n- {name: \"a/b c\", type: reject}\nproxy-groups:\n- {name: pick, type: select, proxies: [one, two, dead], icon: \"http://icon.example/a.png\", hidden: true}\n- {name: fast, type: url-test, proxies: [dead, one], url: \"http://$web/nothing\", expected-status: 204, lazy: false, interval: 0}\n- {name: first, type: fallback, proxies: [dead, two], url: \"http://$web/nothing\", interval: 0}\n- {name: all, type: load-balance, proxies: [one, two], url: \"http://$web/nothing\", interval: 0, disable-udp: true}\n- {name: outer, type: select, proxies: [pick, fast, \"a/b c\"], url: \"http://$web/nothing\"}\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,echo.example,outer\",\"MATCH,DIRECT\"]\n",
+   "script": [
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "CONNECT $echo HTTP/1.1\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "send",
+     "hello"
+    ],
+    [
+     "read",
+     "5"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "api",
+     "DELETE /connections"
+    ],
+    [
+     "rest"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "api",
+     "GET /connections"
+    ],
+    [
+     "api",
+     "DELETE /connections/x"
+    ],
+    [
+     "api",
+     "DELETE /connections/6ba7b810-9dad-41d1-80b4-00c04fd430c8"
+    ]
+   ]
+  },
+  "connections/socket": {
+   "profile": "external-controller: 127.0.0.1:$API\nmixed-port: $MIXED\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1}\nproxies:\n- {name: one, type: direct}\n- {name: two, type: direct, tfo: true, mptcp: true, routing-mark: 0, ip-version: ipv4}\n- {name: dead, type: http, server: 127.0.0.1, port: %nobody, interface-name: lo, dialer-proxy: one}\n- {name: \"a/b c\", type: reject}\nproxy-groups:\n- {name: pick, type: select, proxies: [one, two, dead], icon: \"http://icon.example/a.png\", hidden: true}\n- {name: fast, type: url-test, proxies: [dead, one], url: \"http://$web/nothing\", expected-status: 204, lazy: false, interval: 0}\n- {name: first, type: fallback, proxies: [dead, two], url: \"http://$web/nothing\", interval: 0}\n- {name: all, type: load-balance, proxies: [one, two], url: \"http://$web/nothing\", interval: 0, disable-udp: true}\n- {name: outer, type: select, proxies: [pick, fast, \"a/b c\"], url: \"http://$web/nothing\"}\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,echo.example,outer\",\"MATCH,DIRECT\"]\n",
+   "script": [
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "CONNECT $echo HTTP/1.1\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "send",
+     "hello"
+    ],
+    [
+     "read",
+     "5"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "socket",
+     "/connections",
+     "2"
+    ],
+    [
+     "socket",
+     "/connections?interval=50",
+     "2"
+    ]
+   ]
+  },
+  "feeds/traffic": {
+   "profile": "external-controller: 127.0.0.1:$API\nmixed-port: $MIXED\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1}\nproxies:\n- {name: one, type: direct}\n- {name: two, type: direct, tfo: true, mptcp: true, routing-mark: 0, ip-version: ipv4}\n- {name: dead, type: http, server: 127.0.0.1, port: %nobody, interface-name: lo, dialer-proxy: one}\n- {name: \"a/b c\", type: reject}\nproxy-groups:\n- {name: pick, type: select, proxies: [one, two, dead], icon: \"http://icon.example/a.png\", hidden: true}\n- {name: fast, type: url-test, proxies: [dead, one], url: \"http://$web/nothing\", expected-status: 204, lazy: false, interval: 0}\n- {name: first, type: fallback, proxies: [dead, two], url: \"http://$web/nothing\", interval: 0}\n- {name: all, type: load-balance, proxies: [one, two], url: \"http://$web/nothing\", interval: 0, disable-udp: true}\n- {name: outer, type: select, proxies: [pick, fast, \"a/b c\"], url: \"http://$web/nothing\"}\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,echo.example,outer\",\"MATCH,DIRECT\"]\n",
+   "script": [
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "feed",
+     "/traffic",
+     "2"
+    ],
+    [
+     "socket",
+     "/traffic",
+     "1"
+    ],
+    [
+     "feed",
+     "/memory",
+     "2"
+    ],
+    [
+     "socket",
+     "/memory",
+     "2"
+    ]
+   ]
+  },
+  "feeds/moved": {
+   "profile": "external-controller: 127.0.0.1:$API\nmixed-port: $MIXED\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1}\nproxies:\n- {name: one, type: direct}\n- {name: two, type: direct, tfo: true, mptcp: true, routing-mark: 0, ip-version: ipv4}\n- {name: dead, type: http, server: 127.0.0.1, port: %nobody, interface-name: lo, dialer-proxy: one}\n- {name: \"a/b c\", type: reject}\nproxy-groups:\n- {name: pick, type: select, proxies: [one, two, dead], icon: \"http://icon.example/a.png\", hidden: true}\n- {name: fast, type: url-test, proxies: [dead, one], url: \"http://$web/nothing\", expected-status: 204, lazy: false, interval: 0}\n- {name: first, type: fallback, proxies: [dead, two], url: \"http://$web/nothing\", interval: 0}\n- {name: all, type: load-balance, proxies: [one, two], url: \"http://$web/nothing\", interval: 0, disable-udp: true}\n- {name: outer, type: select, proxies: [pick, fast, \"a/b c\"], url: \"http://$web/nothing\"}\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,echo.example,outer\",\"MATCH,DIRECT\"]\n",
+   "script": [
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "CONNECT $echo HTTP/1.1\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "send",
+     "hello"
+    ],
+    [
+     "read",
+     "5"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "feed",
+     "/traffic",
+     "1"
+    ]
+   ]
+  },
+  "feeds/wrong": {
+   "profile": "external-controller: 127.0.0.1:$API\nmixed-port: $MIXED\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1}\nproxies:\n- {name: one, type: direct}\n- {name: two, type: direct, tfo: true, mptcp: true, routing-mark: 0, ip-version: ipv4}\n- {name: dead, type: http, server: 127.0.0.1, port: %nobody, interface-name: lo, dialer-proxy: one}\n- {name: \"a/b c\", type: reject}\nproxy-groups:\n- {name: pick, type: select, proxies: [one, two, dead], icon: \"http://icon.example/a.png\", hidden: true}\n- {name: fast, type: url-test, proxies: [dead, one], url: \"http://$web/nothing\", expected-status: 204, lazy: false, interval: 0}\n- {name: first, type: fallback, proxies: [dead, two], url: \"http://$web/nothing\", interval: 0}\n- {name: all, type: load-balance, proxies: [one, two], url: \"http://$web/nothing\", interval: 0, disable-udp: true}\n- {name: outer, type: select, proxies: [pick, fast, \"a/b c\"], url: \"http://$web/nothing\"}\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,echo.example,outer\",\"MATCH,DIRECT\"]\n",
+   "script": [
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "api",
+     "GET /logs?level=x"
+    ],
+    [
+     "api",
+     "GET /logs?level=INFO"
+    ],
+    [
+     "api",
+     "POST /logs"
+    ]
+   ]
+  },
+  "feeds/shake": {
+   "profile": "external-controller: 127.0.0.1:$API\nmixed-port: $MIXED\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1}\nproxies:\n- {name: one, type: direct}\n- {name: two, type: direct, tfo: true, mptcp: true, routing-mark: 0, ip-version: ipv4}\n- {name: dead, type: http, server: 127.0.0.1, port: %nobody, interface-name: lo, dialer-proxy: one}\n- {name: \"a/b c\", type: reject}\nproxy-groups:\n- {name: pick, type: select, proxies: [one, two, dead], icon: \"http://icon.example/a.png\", hidden: true}\n- {name: fast, type: url-test, proxies: [dead, one], url: \"http://$web/nothing\", expected-status: 204, lazy: false, interval: 0}\n- {name: first, type: fallback, proxies: [dead, two], url: \"http://$web/nothing\", interval: 0}\n- {name: all, type: load-balance, proxies: [one, two], url: \"http://$web/nothing\", interval: 0, disable-udp: true}\n- {name: outer, type: select, proxies: [pick, fast, \"a/b c\"], url: \"http://$web/nothing\"}\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,echo.example,outer\",\"MATCH,DIRECT\"]\n",
+   "script": [
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "api",
+     "GET /traffic",
+     "",
+     "Upgrade: websocket"
+    ],
+    [
+     "api",
+     "GET /traffic",
+     "",
+     "Upgrade: websocket",
+     "Connection: keep-alive, Upgrade"
+    ],
+    [
+     "api",
+     "GET /traffic",
+     "",
+     "Upgrade: websocket",
+     "Connection: keep-alive, Upgrade",
+     "Sec-WebSocket-Key: x"
+    ],
+    [
+     "api",
+     "GET /traffic",
+     "",
+     "Upgrade: websocket",
+     "Connection: keep-alive, Upgrade",
+     "Sec-WebSocket-Key: AAAAAAAAAAAAAAAAAAAAAA=="
+    ],
+    [
+     "api",
+     "GET /traffic",
+     "",
+     "Upgrade: websocket",
+     "Connection: keep-alive, Upgrade",
+     "Sec-WebSocket-Key: AAAAAAAAAAAAAAAAAAAAAA==",
+     "Sec-WebSocket-Version: 8"
+    ]
+   ]
+  },
+  "cache/flush": {
+   "profile": "external-controller: 127.0.0.1:$API\nmixed-port: $MIXED\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1}\nproxies:\n- {name: one, type: direct}\n- {name: two, type: direct, tfo: true, mptcp: true, routing-mark: 0, ip-version: ipv4}\n- {name: dead, type: http, server: 127.0.0.1, port: %nobody, interface-name: lo, dialer-proxy: one}\n- {name: \"a/b c\", type: reject}\nproxy-groups:\n- {name: pick, type: select, proxies: [one, two, dead], icon: \"http://icon.example/a.png\", hidden: true}\n- {name: fast, type: url-test, proxies: [dead, one], url: \"http://$web/nothing\", expected-status: 204, lazy: false, interval: 0}\n- {name: first, type: fallback, proxies: [dead, two], url: \"http://$web/nothing\", interval: 0}\n- {name: all, type: load-balance, proxies: [one, two], url: \"http://$web/nothing\", interval: 0, disable-udp: true}\n- {name: outer, type: select, proxies: [pick, fast, \"a/b c\"], url: \"http://$web/nothing\"}\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,echo.example,outer\",\"MATCH,DIRECT\"]\n",
+   "script": [
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "api",
+     "POST /cache/fakeip/flush"
+    ],
+    [
+     "api",
+     "POST /cache/dns/flush"
+    ],
+    [
+     "api",
+     "GET /cache/dns/flush"
+    ],
+    [
+     "api",
+     "POST /cache/dns"
+    ],
+    [
+     "api",
+     "POST /cache"
+    ]
+   ]
+  },
+  "storage/keeps": {
+   "profile": "external-controller: 127.0.0.1:$API\n",
+   "script": [
+    [
+     "api",
+     "GET /storage/a"
+    ],
+    [
+     "api",
+     "PUT /storage/a",
+     "{\"b\":[1,\"x\"]}"
+    ],
+    [
+     "api",
+     "GET /storage/a"
+    ],
+    [
+     "api",
+     "PUT /storage/a",
+     "{"
+    ],
+    [
+     "api",
+     "PUT /storage/a",
+     ""
+    ],
+    [
+     "api",
+     "GET /storage/a"
+    ],
+    [
+     "api",
+     "PUT /storage/b%2Fc",
+     "1"
+    ],
+    [
+     "api",
+     "GET /storage/b%2Fc"
+    ],
+    [
+     "api",
+     "DELETE /storage/a"
+    ],
+    [
+     "api",
+     "GET /storage/a"
+    ],
+    [
+     "api",
+     "DELETE /storage/a"
+    ],
+    [
+     "api",
+     "PUT /storage/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "1"
+    ],
+    [
+     "api",
+     "GET /storage/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    ],
+    [
+     "api",
+     "GET /storage"
+    ],
+    [
+     "api",
+     "POST /storage/a",
+     "1"
+    ]
+   ]
+  },
+  "dns/query": {
+   "profile": "external-controller: 127.0.0.1:$API\ndns: {enable: true, ipv6: true, nameserver: [$names], default-nameserver: [$names]}\nhosts: {in-hosts.example: 192.0.2.77}\n",
+   "script": [
+    [
+     "api",
+     "GET /dns/query?name=one.example"
+    ],
+    [
+     "api",
+     "GET /dns/query?name=one.example&type=AAAA"
+    ],
+    [
+     "api",
+     "GET /dns/query?name=in-hosts.example"
+    ],
+    [
+     "api",
+     "GET /dns/query?name=one.example.&type=TXT"
+    ],
+    [
+     "api",
+     "GET /dns/query?name=none.example"
+    ],
+    [
+     "api",
+     "GET /dns/query?name=one.example&type=x"
+    ],
+    [
+     "api",
+     "GET /dns/query?name=one.example&type=a"
+    ],
+    [
+     "api",
+     "GET /dns/query"
+    ],
+    [
+     "api",
+     "GET /dns/other"
+    ],
+    [
+     "api",
+     "POST /dns/query"
+    ]
+   ]
+  },
+  "dns/disabled": {
+   "profile": "external-controller: 127.0.0.1:$API\ndns: {enable: false}\n",
+   "script": [
+    [
+     "api",
+     "GET /dns/query?name=one.example"
+    ]
+   ]
+  },
+  "dns/doh": {
+   "profile": "external-controller: 127.0.0.1:$API\nsecret: pw\ndns: {enable: true, ipv6: true, nameserver: [$names], default-nameserver: [$names]}\nhosts: {in-hosts.example: 192.0.2.77}\nexternal-doh-server: /names\n",
+   "script": [
+    [
+     "api",
+     "GET /names?dns=x*"
+    ],
+    [
+     "api",
+     "GET /names"
+    ],
+    [
+     "api",
+     "GET /names/x"
+    ],
+    [
+     "api",
+     "GET /other"
+    ],
+    [
+     "api",
+     "POST /names",
+     "x"
+    ],
+    [
+     "api",
+     "POST /names",
+     "x",
+     "Content-Type: application/dns-message"
+    ],
+    [
+     "api",
+     "PUT /names"
+    ]
+   ]
+  },
+  "dns/doh-off": {
+   "profile": "external-controller: 127.0.0.1:$API\nsecret: pw\nexternal-doh-server: /names\ndns: {enable: false}\n",
+   "script": [
+    [
+     "api",
+     "GET /names"
+    ]
+   ]
+  },
+  "ui/nothing": {
+   "profile": "external-controller: 127.0.0.1:$API\n",
+   "script": [
+    [
+     "api",
+     "GET /ui"
+    ],
+    [
+     "api",
+     "GET /ui/"
+    ],
+    [
+     "api",
+     "GET /ui/x"
+    ]
+   ]
+  },
+  "upgrade/wrong": {
+   "profile": "external-controller: 127.0.0.1:$API\n",
+   "script": [
+    [
+     "api",
+     "GET /upgrade"
+    ],
+    [
+     "api",
+     "GET /upgrade/ui"
+    ],
+    [
+     "api",
+     "GET /restart"
+    ],
+    [
+     "api",
+     "GET /configs/geo"
+    ],
+    [
+     "api",
+     "POST /upgrade/other"
+    ]
+   ]
+  }
+ }
+}

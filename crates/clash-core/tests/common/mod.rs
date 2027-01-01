@@ -1,5 +1,12 @@
 //! What the tests that ask the answers of the reference core share.
 
+#[allow(dead_code, reason = "only one test asks the API")]
+pub mod api;
+#[allow(dead_code, reason = "only one test asks for names")]
+pub mod names;
+#[allow(dead_code, reason = "only one test goes through proxies")]
+pub mod shadow;
+
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
@@ -8,12 +15,14 @@ use std::sync::Arc;
 use clash_core::geo::{Data, Geo};
 use serde::de::DeserializeOwned;
 
+#[allow(dead_code, reason = "not every test reads cases")]
 pub fn read<T: DeserializeOwned>(path: &Path) -> T {
     let text = fs::read_to_string(path).unwrap_or_else(|why| panic!("{}: {why}", path.display()));
     serde_json::from_str(&text).unwrap_or_else(|why| panic!("{}: {why}", path.display()))
 }
 
 /// What an error says behind the name of this core.
+#[allow(dead_code, reason = "not every test asks for an error")]
 pub fn said(why: &clash_core::Error) -> String {
     let text = why.to_string();
     text.strip_prefix("Clash Core: ")

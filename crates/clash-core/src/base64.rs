@@ -23,6 +23,39 @@ pub fn decode(text: &[u8], letters: Letters, padded: bool) -> Result<Vec<u8>, Br
     read(text, letters, padded, false)
 }
 
+/// Writes bytes for a URL, without padding.
+pub fn encode_for_url(bytes: &[u8]) -> String {
+    write(bytes, b"-_")
+}
+
+/// Writes bytes as usual, with padding.
+pub fn encode(bytes: &[u8]) -> String {
+    let mut text = write(bytes, b"+/");
+    while !text.len().is_multiple_of(4) {
+        text.push('=');
+    }
+    text
+}
+
+fn write(bytes: &[u8], last: &[u8; 2]) -> String {
+    const LETTERS: &[u8; 62] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for part in bytes.chunks(3) {
+        let byte = |at: usize| u32::from(part.get(at).copied().unwrap_or(0));
+        let held = byte(0) << 16 | byte(1) << 8 | byte(2);
+        for place in 0..=part.len() {
+            let digit = (held >> (18 - 6 * place) & 63) as usize;
+            out.push(char::from(
+                LETTERS
+                    .get(digit)
+                    .copied()
+                    .unwrap_or_else(|| last[digit - 62]),
+            ));
+        }
+    }
+    out
+}
+
 /// Reads a text in standard letters. Bits that are left over have to be zero. The error is in Go's words.
 pub fn decode_strictly(text: &[u8], padded: bool) -> Result<Vec<u8>, String> {
     read(text, Letters::Standard, padded, true)

@@ -7,11 +7,14 @@ use std::net::IpAddr;
 pub struct AddressSet {
     v4: Vec<(u32, u32)>,
     v6: Vec<(u128, u128)>,
+    /// How many networks were added.
+    pub count: usize,
 }
 
 impl AddressSet {
     /// Adds a network. `bits` must not be more than the address has.
     pub fn insert(&mut self, network: IpAddr, bits: u8) {
+        self.count += 1;
         match network {
             IpAddr::V4(ip) => {
                 let host = u32::MAX.checked_shr(bits.into()).unwrap_or(0);

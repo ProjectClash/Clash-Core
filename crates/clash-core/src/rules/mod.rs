@@ -13,9 +13,10 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::fmt;
 use std::net::IpAddr;
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, OnceLock, PoisonError, RwLock};
 
-pub use index::RuleList;
+pub use index::{Count, RuleList};
 pub use matcher::Ranges;
 pub(crate) use matcher::is_lan;
 use matcher::{Matcher, Query};
@@ -138,6 +139,17 @@ pub struct Connection {
     pub process_path: String,
     /// The DSCP mark of its packets.
     pub dscp: u8,
+    /// What rules found out about the address it comes from, and the one it goes to.
+    pub found: [Found; 2],
+}
+
+/// What rules found out about an address on their way.
+#[derive(Clone, Debug, Default)]
+pub struct Found {
+    /// The countries it is in, if a rule looked for them.
+    pub countries: OnceLock<Vec<String>>,
+    /// The network it belongs to, if a rule looked for it.
+    pub asn: OnceLock<String>,
 }
 
 impl Default for Connection {
@@ -159,6 +171,7 @@ impl Default for Connection {
             process: String::new(),
             process_path: String::new(),
             dscp: 0,
+            found: Default::default(),
         }
     }
 }
@@ -209,7 +222,30 @@ pub struct Lists {
     /// They may name each other. Whoever builds them makes sure that they form no circle.
     pub sub_rules: HashMap<String, RuleList>,
     /// The rule sets of `RULE-SET`. One that is not there matches nothing.
-    pub rule_sets: HashMap<String, Arc<RuleSet>>,
+    pub rule_sets: HashMap<String, Arc<Shelf>>,
+}
+
+/// The place of a rule set. What is in it may change while others look for it.
+#[derive(Debug)]
+pub struct Shelf(RwLock<Arc<RuleSet>>);
+
+impl Shelf {
+    /// Puts the first one there.
+    #[must_use]
+    pub fn new(set: RuleSet) -> Self {
+        Self(RwLock::new(Arc::new(set)))
+    }
+
+    /// The one that is there now.
+    #[must_use]
+    pub fn get(&self) -> Arc<RuleSet> {
+        Arc::clone(&self.0.read().unwrap_or_else(PoisonError::into_inner))
+    }
+
+    /// Puts another one in its place.
+    pub fn put(&self, set: RuleSet) {
+        *self.0.write().unwrap_or_else(PoisonError::into_inner) = Arc::new(set);
+    }
 }
 
 /// One line of `rules`.
@@ -220,13 +256,31 @@ pub struct Rule {
     /// Most rules share it with others.
     target: Arc<str>,
     matcher: Matcher,
+    /// Whether the user turned it off.
+    off: AtomicBool,
 }
 
 impl Rule {
+    fn is_off(&self) -> bool {
+        self.off.load(Ordering::Relaxed)
+    }
+
     /// The type of the rule.
     #[must_use]
     pub fn kind(&self) -> RuleType {
         self.kind
+    }
+
+    /// How many entries its list of geodata has. `None` for a rule that has none.
+    #[must_use]
+    pub fn size(&self) -> Option<usize> {
+        match &self.matcher {
+            Matcher::Site(list, _) => Some(list.count),
+            Matcher::CountryList(_, list, _) => Some(list.count),
+            Matcher::Country(..) | Matcher::Lan(_) => Some(0),
+            _ => None,
+        }
+        .filter(|_| matches!(self.kind, RuleType::GeoIp | RuleType::GeoSite))
     }
 
     /// What the rule compares with, as the API shows it.
