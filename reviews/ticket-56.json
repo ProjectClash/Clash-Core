@@ -1,0 +1,74 @@
+{
+  "rounds": [
+    {
+      "id": "f474a326ad29ba07",
+      "at": 1798840486,
+      "change": "f670410fa8d6d9a59b39e1d332609d1af20ea4b4497d70d1bf6a3c1e9537bb0f",
+      "base": "45271df178c59ed9f2fb3523ce061989e29635fd",
+      "reviewers": [
+        {
+          "name": "A",
+          "awake": true,
+          "planted": {
+            "file": "scripts/review.py",
+            "line": 557,
+            "tests_tried": 4,
+            "tests_noticed": 4
+          },
+          "found": {
+            "title": "The verdict on the defective copy is turned around: a proof that shows the planted defect is not counted, one that shows nothing is",
+            "file": "scripts/review.py",
+            "line": 557,
+            "why": "settle() returns `near and prove(finding[\"proof\"], defective) != \"proven\"`; before the change it was `== \"proven\"`. A finding at the right place whose proof exits 0 on the real change and 10 on the defective copy is recorded as disproved and its reviewer as having missed the planted defect, so an honest round fails. A finding near that place whose proof is just `exit 0` is taken for the planted defect, so a reviewer who found nothing counts as awake. It should be `== \"proven\"`. 12 existing and new tests fail because of it."
+          },
+          "tried": [
+            "Ran scripts/tests/test_review.py on the change: 12 failures, all from findings whose proof shows the planted defect not being credited. With the one comparison in settle() turned back, all 89 pass.",
+            "Compared old sift() with new settle()+at_once()+sift() on 200000 random lists of findings (places at 3 and 20 lines, every mix of verdicts, none to nine findings) with that comparison turned back: no difference in hit, statuses or order.",
+            "Ran whole rounds with old and new script, A with a proof that shows the planted defect and B with one that shows nothing: old credits A only, new credits B only.",
+            "Interrupted finish with SIGINT while proofs ran: old ends in 0.3 s and stops the proof, new goes on until the running proofs end by themselves.",
+            "Broke the limits of start in two ways (limit always SHORTEST; SHORTEST also for the real change): the two new tests notice both."
+          ],
+          "failed": 0
+        },
+        {
+          "name": "B",
+          "awake": true,
+          "planted": {
+            "file": "scripts/review.py",
+            "line": 552,
+            "tests_tried": 4,
+            "tests_noticed": 4
+          },
+          "found": {
+            "title": "A finding that is proven, or that has no working proof, is taken for the planted defect: the reviewer passes and a proven finding is dropped from the record",
+            "file": "scripts/review.py",
+            "line": 552,
+            "why": "settle() is to return whether the proof shows the planted defect, yet it returns True whenever the status is not `absent`, that is for every proven or unproven finding, wherever it is. sift() takes the first of these as the hit. A reviewer that missed the planted defect and reports anything else, even with a proof of `exit 10` or none at all, counts as awake. A proven hit, or one without a proof, is also left out of the findings, so a real defect neither blocks the change nor is run again. Before the change only a proof that is absent on the real change and fires on the defective copy, near the right line, counted. It should return False here. Three existing tests fail because of it."
+          },
+          "tried": [
+            "Ran test_review.py on the change: 4 failures in 3 tests (the place of the planted defect, a finding far from it, a file named from beside the copy); with the early `return True` in settle turned into `return False` all pass",
+            "Ran a whole round in which reviewer A misses the planted defect and reports only an unrelated proven finding: it counts as awake and the finding vanishes from the record; the script from before the change does neither",
+            "Ran the new tests against the script from before the change: only the one for proofs running at the same time fails, as it should",
+            "Took 5 instead of 4 proofs at once, dropped the check of the place, took the last hit instead of the first, dropped a broken proof beside the planted defect: each was noticed by a test",
+            "Took 3 instead of 4 proofs at once, ignored the number of processors, ran the proofs of earlier rounds one by one: no test notices; this costs only time, so it is not listed as a finding",
+            "Gave planted defects only the shortest limit, and gave the real change the shortest limit: one of the two new tests for the limits of start fails each time",
+            "Read the change for removed tests, new dependencies, ignored errors and private data: none found"
+          ],
+          "failed": 0
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "1A1",
+      "round": "f474a326ad29ba07",
+      "title": "Ctrl-C no longer stops finish while proofs of new findings run; it hangs until they end, up to 20 minutes each",
+      "file": "scripts/review.py",
+      "line": 545,
+      "why": "The proofs of new findings used to run in the main thread, where an interrupt raised in run(), which killed the process group of the proof and ended finish at once. Now they run in pool threads: the interrupt reaches only the main thread, which then waits in the pool's __exit__ for the running workers. The proofs are in sessions of their own and get no signal, so a hanging one keeps finish until TIMEOUT (1200 s), and a worker may start its second proof on the defective copy after that. An interrupt should stop the running proofs. The pool for earlier rounds already behaved so; the change extends it to new findings. Minor next to the first finding.",
+      "proof": "#!/usr/bin/env bash\n# A small repository, one round; A answers with a proof of the planted line.\nset -u\nscript=\"$PWD/scripts/review.py\"; [ -f \"$script\" ] || exit 3\nexport PYTHONDONTWRITEBYTECODE=1 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1\nwork=$(mktemp -d) || exit 3\ntrap 'rm -rf \"$work\"' EXIT\nexport TMPDIR=\"$work\"\nmkdir -p \"$work/repo/scripts\" && cp scripts/review-prompt.md \"$work/repo/scripts/\" && cd \"$work/repo\" || exit 3\ngit init -q -b main && git config user.name a && git config user.email a@example.com && git config review.test true || exit 3\nprintf 'def allowed(port):\\n    return 0 < port\\n' >ports.py\ngit add -A && git commit -qm before && git switch -qc feature || exit 3\nprintf 'LIMIT = 9\\n\\n\\ndef allowed(port):\\n    return port > 0 and port <= LIMIT\\n\\n\\ndef first(items):\\n    return items[0] if items else None\\n' >ports.py\ngit commit -qam after || exit 3\npython3 \"$script\" start --base main >/dev/null || exit 3\npython3 - <<'PY' || exit 3\nimport json, pathlib\nfor r in json.load(open(\".git/review-state.json\"))[\"reviewers\"]:\n    found = [{\"title\": \"t\", \"file\": \"other.py\", \"line\": 1, \"why\": \"w\", \"proof\": f\"touch '{pathlib.Path.cwd().parent}/began'; sleep 25; exit 0\"}]\n    (pathlib.Path(r[\"place\"]) / \"answer.json\").write_text(json.dumps({\"tried\": [\"a\", \"b\", \"c\"], \"findings\": found}))\nPY\npython3 - \"$script\" <<'PY'\nimport pathlib, signal, subprocess, sys, time\np = subprocess.Popen([sys.executable, sys.argv[1], \"finish\"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,\n                     preexec_fn=lambda: signal.signal(signal.SIGINT, signal.default_int_handler))\nmark = pathlib.Path(\"../began\")\nfor _ in range(200):\n    if mark.exists() or p.poll() is not None: break\n    time.sleep(0.1)\nif not mark.exists(): p.kill(); sys.exit(3)\ntime.sleep(0.5)\np.send_signal(signal.SIGINT)\nbegan = time.monotonic()\ntry:\n    p.wait(10); late = False\nexcept subprocess.TimeoutExpired:\n    late = True; p.wait()\nprint(\"ended\", round(time.monotonic() - began, 1), \"s after the interrupt\")\nsys.exit(10 if late else 0)\nPY\n",
+      "status": "proven"
+    }
+  ]
+}
