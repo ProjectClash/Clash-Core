@@ -90,11 +90,20 @@ fn run(flags: &Flags) -> Result<(), (LogLevel, String)> {
             (text, home.join("config.yaml"))
         }
     };
+    // `file` is where the text is from, if it is from one.
+    let read = |text: &[u8], file: Option<&Path>| match file {
+        // Someone may be writing it just now.
+        Some(file) if text.is_empty() => {
+            Err(format!("configuration file {} is empty", file.display()))
+        }
+        None if text.is_empty() => Err("the configuration is empty".to_owned()),
+        _ => read(text, home.clone(), keys.clone()).map_err(|why| why.to_string()),
+    };
     let read_again = |file: &Path| {
         let text = fs::read(file).map_err(|why| why.to_string())?;
-        read(&text, home.clone(), keys.clone()).map_err(|why| why.to_string())
+        read(&text, Some(file))
     };
-    let config = read(&text, home.clone(), keys.clone());
+    let config = read(&text, place.as_deref());
     if flags.has("t") {
         let shown = shown.display();
         return match config {
@@ -103,7 +112,7 @@ fn run(flags: &Flags) -> Result<(), (LogLevel, String)> {
                 Ok(())
             }
             Err(why) => {
-                say(LogLevel::Error, &why.to_string());
+                say(LogLevel::Error, &why);
                 println!("configuration file {shown} test failed");
                 std::process::exit(1);
             }

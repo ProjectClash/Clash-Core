@@ -46,6 +46,9 @@ A data file that is missing or broken is fetched, and once more if what came is 
 takes even a broken database, and exits when the first connection asks it; this core refuses the profile. It also leaves
 no half of a file behind, and finds a file again whose name was not written as usual.
 
+A file with nothing in it is no profile, as for the reference. Where standard input is empty, or what `-config` stands for,
+the reference turns to a `config.yaml` in the folder it was started in, which nobody asked for; this core refuses that, too.
+
 Where a client asks a server whether it wants the body of a request, with `Expect: 100-continue`, the reference keeps
 the answer to itself, and a client that waits for it waits for ever. Here the client gets it, and after a second without
 one it is told to go on. If the core itself refuses such a request, as it does without a login, it also ends the
