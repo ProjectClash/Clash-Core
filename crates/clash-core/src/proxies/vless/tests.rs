@@ -1,0 +1,978 @@
+//! What is compared with here was said by mihomo v1.19.36: requests by its way out, answers by the server it is built
+//! with, and errors by the reading of its profiles.
+
+use std::io::{self, ErrorKind};
+use std::net::SocketAddr;
+use std::path::PathBuf;
+use std::pin::{Pin, pin};
+use std::sync::{Arc, Mutex};
+use std::task::{Context, Poll, Waker};
+use std::time::Duration;
+
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf};
+use tokio::time::{sleep, timeout};
+
+use crate::Error;
+use crate::config::IpVersion;
+use crate::config::proxy_options::{Ech, Jls, Reality, Restls, ShadowTls, Vless};
+use crate::packets::BoxPackets;
+use crate::proxies::address::Address;
+use crate::proxies::testing::{Near, Server};
+use crate::proxies::{Opening, Protocol, Way};
+use crate::stream::BoxStream;
+
+const USER: &str = "00112233-4455-6677-8899-aabbccddeeff";
+/// What the additions of a flow look like.
+const ADDITIONS: &str = "0a1078746c732d727072782d766973696f6e";
+
+fn with(change: impl FnOnce(&mut Vless)) -> Vless {
+    let mut options = Vless {
+        name: "a".to_owned(),
+        server: "a.test".to_owned(),
+        port: 1,
+        uuid: USER.to_owned(),
+        udp: true,
+        ..Vless::default()
+    };
+    change(&mut options);
+    options
+}
+
+type Change = fn(&mut Vless);
+
+fn plain() -> Vless {
+    with(|_| ())
+}
+
+fn packet_addr() -> Vless {
+    with(|options| options.packet_encoding = "packetaddr".to_owned())
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+fn bytes(hex: &str) -> Vec<u8> {
+    let digits: Vec<_> = hex.chars().filter_map(|digit| digit.to_digit(16)).collect();
+    (digits.chunks(2))
+        .map(|pair| (pair[0] * 16 + pair[1]) as u8)
+        .collect()
+}
+
+fn ip(text: &str) -> SocketAddr {
+    text.parse().unwrap()
+}
+
+/// A way to a stream that a test made.
+struct Given(Mutex<Option<BoxStream>>);
+
+impl Given {
+    fn new(stream: impl AsyncRead + AsyncWrite + Send + Unpin + 'static) -> Self {
+        Self(Mutex::new(Some(Box::new(stream))))
+    }
+}
+
+impl Way for Given {
+    fn name(&self) -> String {
+        "given:1".to_owned()
+    }
+
+    fn stream(&self) -> Opening<'_, BoxStream> {
+        let stream = self.0.lock().unwrap().take();
+        Box::pin(async { Ok(stream.expect("it is opened once")) })
+    }
+
+    fn address(&self, _: Option<IpVersion>) -> Opening<'_, SocketAddr> {
+        Box::pin(async { unreachable!("nothing but a stream is asked for") })
+    }
+
+    fn packets(&self, _: SocketAddr) -> Opening<'_, BoxPackets> {
+        Box::pin(async { unreachable!("nothing but a stream is asked for") })
+    }
+
+    fn file(&self, path: &str) -> Result<PathBuf, Error> {
+        Ok(path.into())
+    }
+}
+
+type Pieces = Arc<Mutex<Vec<Vec<u8>>>>;
+
+/// Keeps every piece that is written to it, and never answers. It takes so many bytes at once, and lets everyone wait
+/// before each piece if that is not all.
+struct Kept {
+    pieces: Pieces,
+    most: usize,
+    waited: bool,
+}
+
+impl Kept {
+    fn way(most: usize) -> (Given, Pieces) {
+        let pieces = Pieces::default();
+        let kept = Self {
+            pieces: Arc::clone(&pieces),
+            most,
+            waited: false,
+        };
+        (Given::new(kept), pieces)
+    }
+}
+
+impl AsyncRead for Kept {
+    fn poll_read(
+        self: Pin<&mut Self>,
+        _: &mut Context<'_>,
+        _: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        Poll::Pending
+    }
+}
+
+impl AsyncWrite for Kept {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        self.waited = !self.waited && self.most < usize::MAX;
+        if self.waited {
+            cx.waker().wake_by_ref();
+            return Poll::Pending;
+        }
+        let count = buf.len().min(self.most);
+        self.pieces.lock().unwrap().push(buf[..count].to_vec());
+        Poll::Ready(Ok(count))
+    }
+
+    fn poll_flush(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Poll::Ready(Ok(()))
+    }
+
+    fn poll_shutdown(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Poll::Ready(Ok(()))
+    }
+}
+
+fn shown(pieces: &Pieces) -> Vec<String> {
+    pieces.lock().unwrap().iter().map(|one| hex(one)).collect()
+}
+
+const TO_NAME: &str = "0000112233445566778899aabbccddeeff000101bb0206612e74657374";
+
+#[tokio::test]
+async fn a_request_goes_with_the_first_bytes() {
+    for (to, wanted) in [
+        (Address::Name("a.test", 443), TO_NAME),
+        (
+            Address::Ip(ip("192.0.2.1:258")),
+            "0000112233445566778899aabbccddeeff0001010201c0000201",
+        ),
+        (
+            Address::Ip(ip("[::ffff:192.0.2.1]:258")),
+            "0000112233445566778899aabbccddeeff0001010201c0000201",
+        ),
+        (
+            Address::Ip(ip("[2001:db8::1]:65535")),
+            "0000112233445566778899aabbccddeeff0001ffff0320010db8000000000000000000000001",
+        ),
+    ] {
+        let (way, pieces) = Kept::way(usize::MAX);
+        let mut stream = plain().connect(&way, to).await.unwrap();
+        stream.write_all(b"ping").await.unwrap();
+        stream.write_all(b"more").await.unwrap();
+        stream.flush().await.unwrap();
+        let wanted = format!("{wanted}70696e67");
+        assert_eq!(shown(&pieces), [&wanted, "6d6f7265"], "{to}");
+
+        // The same through something narrow.
+        let (way, pieces) = Kept::way(3);
+        let mut stream = plain().connect(&way, to).await.unwrap();
+        stream.write_all(b"ping").await.unwrap();
+        stream.write_all(b"more").await.unwrap();
+        stream.flush().await.unwrap();
+        assert_eq!(shown(&pieces).concat(), format!("{wanted}6d6f7265"));
+    }
+}
+
+#[tokio::test]
+async fn much_at_once_arrives_whole() {
+    let much: Vec<_> = (0..100_000_u32).map(|at| (at % 251) as u8).collect();
+    let (way, pieces) = Kept::way(7001);
+    let to = Address::Name("a.test", 443);
+    let mut stream = plain().connect(&way, to).await.unwrap();
+    stream.write_all(&much).await.unwrap();
+    stream.shutdown().await.unwrap();
+    let said = pieces.lock().unwrap().concat();
+    assert_eq!(hex(&said[..29]), TO_NAME);
+    assert!(said[29..] == much);
+}
+
+#[tokio::test]
+async fn names_that_do_not_fit_are_refused() {
+    for (length, fits) in [(0, false), (1, true), (255, true), (256, false)] {
+        let (near, mut server) = Near::new().await;
+        let name = "a".repeat(length);
+        let opened = plain().connect(&near, Address::Name(&name, 1)).await;
+        assert_eq!(opened.is_ok(), fits, "{length}");
+        if let Ok(mut stream) = opened {
+            stream.shutdown().await.unwrap();
+        }
+        let mut said = Vec::new();
+        drop(near);
+        server.stream.read_to_end(&mut said).await.unwrap();
+        assert_eq!(said.len(), if fits { 23 + length } else { 0 });
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_server_may_speak_first() {
+    let (near, mut server) = Near::new().await;
+    let to = Address::Name("a.test", 443);
+    let mut stream = plain().connect(&near, to).await.unwrap();
+    let client = async {
+        let mut heard = [0; 5];
+        stream.read_exact(&mut heard).await.unwrap();
+        stream.write_all(b"ping").await.unwrap();
+        heard
+    };
+    let server = async {
+        let mut asked = [0; 29];
+        server.stream.read_exact(&mut asked).await.unwrap();
+        server.stream.write_all(b"\0\0hello").await.unwrap();
+        let mut said = [0; 4];
+        server.stream.read_exact(&mut said).await.unwrap();
+        (asked, said)
+    };
+    let both = timeout(Duration::from_secs(1), async {
+        tokio::join!(client, server)
+    });
+    let (heard, (asked, said)) = both.await.expect("nobody waits for the other");
+    assert_eq!(hex(&asked), TO_NAME);
+    assert_eq!((&heard, &said), (b"hello", b"ping"));
+}
+
+#[tokio::test(start_paused = true)]
+async fn who_listens_first_still_sends_the_request_with_the_first_bytes() {
+    let (way, pieces) = Kept::way(usize::MAX);
+    let to = Address::Name("a.test", 443);
+    let stream = plain().connect(&way, to).await.unwrap();
+    let (mut reader, mut writer) = tokio::io::split(stream);
+    let late = async {
+        sleep(Duration::from_millis(50)).await;
+        writer.write_all(b"ping").await.unwrap();
+        sleep(Duration::from_secs(1)).await;
+    };
+    tokio::select! {
+        _ = reader.read_u8() => unreachable!("there is no answer"),
+        () = late => {}
+    }
+    assert_eq!(shown(&pieces), [format!("{TO_NAME}70696e67")]);
+}
+
+/// Connects, lets the server say something in pieces and then hang up. Gives what came of it.
+async fn hear(said: &[u8], piece: usize) -> (Vec<u8>, io::Result<()>) {
+    let (near, server) = Near::new().await;
+    let to = Address::Name("a.test", 443);
+    let mut stream = plain().connect(&near, to).await.unwrap();
+    stream.write_all(b"ping").await.unwrap();
+    let mut server = server.stream;
+    let speak = async {
+        for piece in said.chunks(piece) {
+            server.write_all(piece).await.unwrap();
+            tokio::task::yield_now().await;
+        }
+        server.shutdown().await.unwrap();
+    };
+    let mut heard = Vec::new();
+    let (read, ()) = tokio::join!(stream.read_to_end(&mut heard), speak);
+    (heard, read.map(drop))
+}
+
+#[tokio::test]
+async fn answers_are_read_with_and_without_additions() {
+    let with_additions = [&[0, 18], &*bytes(ADDITIONS), b"pongmore"].concat();
+    let longest = [&[0, 255][..], &[7; 255], b"pongmore"].concat();
+    for said in [&bytes("0000706f6e676d6f7265"), &with_additions, &longest] {
+        for piece in [1, 2, 3, 20, 1000] {
+            let (heard, read) = hear(said, piece).await;
+            read.unwrap();
+            assert_eq!(heard, b"pongmore", "{piece}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn an_answer_may_be_cut_anywhere() {
+    for additions in [Vec::new(), bytes(ADDITIONS)] {
+        let front = 2 + additions.len();
+        let said = [&[0, additions.len() as u8], &*additions, b"pong"].concat();
+        for end in 0..=said.len() {
+            let (heard, read) = hear(&said[..end], 1000).await;
+            assert_eq!(heard, &said[front.min(end)..end], "{end}");
+            match read {
+                // So does a server that does not reach the target.
+                Ok(()) => assert!(end == 0 || end >= front, "{end}"),
+                Err(why) => {
+                    assert!((1..front).contains(&end), "{end}");
+                    assert_eq!(why.kind(), ErrorKind::UnexpectedEof);
+                }
+            }
+        }
+    }
+    let (heard, read) = hear(b"\x01\0pong", 1000).await;
+    assert!(heard.is_empty());
+    assert_eq!(
+        read.unwrap_err().to_string(),
+        "Clash Core: unexpected response version"
+    );
+}
+
+const TARGETS: [&str; 3] = ["192.0.2.1:53", "[2001:db8::1]:443", "192.0.2.1:53"];
+
+/// What mihomo sends if `p0`, `p1` and `p2` go to these targets.
+const XUDP: [&str; 3] = [
+    "0000112233445566778899aabbccddeeff0003000c0000010102003501c000020100027030",
+    "0018000002010201bb0320010db800000000000000000000000100027031",
+    "000c0000020102003501c000020100027032",
+];
+const PACKET_ADDR: [&str; 3] = [
+    "0000112233445566778899aabbccddeeff000201bb021973702e7061636b65742d616464722e7632666c792e61727061000901c0000201003570\
+     30",
+    "00150220010db800000000000000000000000101bb7031",
+    "000901c000020100357032",
+];
+
+#[tokio::test]
+async fn packets_are_sent_as_by_mihomo() {
+    for (options, wanted) in [(plain(), XUDP), (packet_addr(), PACKET_ADDR)] {
+        for most in [usize::MAX, 3] {
+            let (way, pieces) = Kept::way(most);
+            let packets = options.packets(&way).await.unwrap();
+            for (at, to) in TARGETS.iter().enumerate() {
+                let packet = format!("p{at}");
+                packets.send(packet.as_bytes(), ip(to)).await.unwrap();
+                // All of it is gone by now.
+                assert_eq!(shown(&pieces).concat(), wanted[..=at].concat());
+            }
+            if most == usize::MAX {
+                assert_eq!(shown(&pieces), wanted);
+            }
+        }
+    }
+}
+
+#[tokio::test]
+async fn ipv4_inside_ipv6_is_sent_as_ipv4() {
+    for (options, wanted) in [(plain(), XUDP), (packet_addr(), PACKET_ADDR)] {
+        let (way, pieces) = Kept::way(usize::MAX);
+        let packets = options.packets(&way).await.unwrap();
+        packets
+            .send(b"p0", ip("[::ffff:192.0.2.1]:53"))
+            .await
+            .unwrap();
+        assert_eq!(shown(&pieces), wanted[..1]);
+    }
+}
+
+#[tokio::test]
+async fn the_encoding_of_packets_is_chosen_as_by_mihomo() {
+    for (encoding, packet_addr, xudp, command) in [
+        ("", false, false, 3),
+        ("", true, false, 2),
+        ("", false, true, 3),
+        ("", true, true, 3),
+        ("packetaddr", false, true, 2),
+        ("packet", false, false, 2),
+        ("xudp", true, false, 2),
+        ("none", false, false, 3),
+        ("other", true, true, 3),
+    ] {
+        let options = with(|options| {
+            options.packet_encoding = encoding.to_owned();
+            (options.packet_addr, options.xudp) = (packet_addr, xudp);
+        });
+        let (way, pieces) = Kept::way(usize::MAX);
+        let packets = options.packets(&way).await.unwrap();
+        packets.send(b"p0", ip(TARGETS[0])).await.unwrap();
+        let sent = pieces.lock().unwrap().concat();
+        assert_eq!(sent[18], command, "{encoding} {packet_addr} {xudp}");
+    }
+}
+
+#[tokio::test]
+async fn the_longest_packets_go_through_and_longer_ones_do_not() {
+    for (options, longest) in [(plain(), 65535), (packet_addr(), 65535 - 7)] {
+        let (way, pieces) = Kept::way(7001);
+        let packets = options.packets(&way).await.unwrap();
+        let long = vec![7; longest + 1];
+        let to = ip(TARGETS[0]);
+        assert!(packets.send(&long, to).await.is_err());
+        assert!(shown(&pieces).is_empty());
+        packets.send(&long[1..], to).await.unwrap();
+        let sent = pieces.lock().unwrap().concat();
+        assert!(sent.ends_with(&long[1..]));
+    }
+}
+
+/// A packet that nobody waits for any more is not taken for the next one.
+#[tokio::test]
+async fn a_packet_that_was_given_up_is_followed_by_the_next() {
+    let (way, pieces) = Kept::way(3);
+    let packets = plain().packets(&way).await.unwrap();
+    {
+        let mut first = pin!(packets.send(b"p0", ip(TARGETS[0])));
+        let mut cx = Context::from_waker(Waker::noop());
+        assert!(first.as_mut().poll(&mut cx).is_pending());
+    }
+    packets.send(b"p1", ip(TARGETS[1])).await.unwrap();
+    assert_eq!(shown(&pieces).concat(), XUDP[..2].concat());
+}
+
+/// Opens a way for packets, sends one to the first target, and has the server answer and hang up.
+async fn receive(options: &Vless, said: &[u8]) -> (Vec<(Vec<u8>, SocketAddr)>, io::Error) {
+    let (near, server) = Near::new().await;
+    let packets = options.packets(&near).await.unwrap();
+    packets.send(b"p0", ip(TARGETS[0])).await.unwrap();
+    let Server { mut stream, .. } = server;
+    stream.write_all(said).await.unwrap();
+    stream.shutdown().await.unwrap();
+    let mut got = Vec::new();
+    let mut room = vec![0; 1 << 16];
+    loop {
+        match packets.receive(&mut room).await {
+            Ok((count, from)) => got.push((room[..count].to_vec(), from)),
+            Err(why) => {
+                // It does not get better, and whoever listens knows that by the kind.
+                let again = packets.receive(&mut room).await.unwrap_err();
+                assert_eq!(again.kind(), ErrorKind::UnexpectedEof);
+                return (got, why);
+            }
+        }
+    }
+}
+
+/// What the server that mihomo is built with sends back, if it puts `re:` in front of each of two packets.
+const XUDP_ANSWER: &str = "0000000c0000020102003501c0000201000572653a7030\
+    0018000002010201bb0320010db8000000000000000000000001000572653a7031\
+    000f000002010200350206612e7465737400056e616d6564000400000300";
+const PACKET_ADDR_ANSWER: &str = "0000000c01c0000201003572653a7030\
+    00180220010db800000000000000000000000101bb72653a7031";
+
+#[tokio::test]
+async fn packets_come_back() {
+    let both = [
+        (b"re:p0".to_vec(), ip(TARGETS[0])),
+        (b"re:p1".to_vec(), ip(TARGETS[1])),
+    ];
+    let (got, why) = receive(&plain(), &bytes(XUDP_ANSWER)).await;
+    assert_eq!(got[..2], both);
+    // It said the name of a host instead of an address. Mihomo takes the first target then.
+    assert_eq!(got[2..], [(b"named".to_vec(), ip(TARGETS[0]))]);
+    assert_eq!(why.kind(), ErrorKind::UnexpectedEof);
+    let (got, why) = receive(&packet_addr(), &bytes(PACKET_ADDR_ANSWER)).await;
+    assert_eq!(got, both);
+    assert_eq!(why.kind(), ErrorKind::UnexpectedEof);
+}
+
+#[tokio::test]
+async fn packets_may_be_cut_anywhere() {
+    for (options, answer, ends) in [
+        (plain(), XUDP_ANSWER, [23, 56, 80].as_slice()),
+        (packet_addr(), PACKET_ADDR_ANSWER, &[16, 42]),
+    ] {
+        let answer = bytes(answer);
+        for end in 0..=answer.len() {
+            let (got, why) = receive(&options, &answer[..end]).await;
+            let whole = ends.iter().filter(|one| **one <= end).count();
+            assert_eq!(got.len(), whole, "{end}");
+            assert_eq!(why.kind(), ErrorKind::UnexpectedEof, "{end}");
+        }
+    }
+}
+
+/// Frames, the packets in them with who sent them, and why there are no more.
+type Said = (
+    &'static str,
+    &'static [(&'static str, &'static str)],
+    &'static str,
+);
+
+#[tokio::test]
+async fn frames_are_read_as_by_mihomo() {
+    const EOF: &str = "unexpected EOF";
+    const FIRST: &str = "192.0.2.1:53";
+    const OTHER: &str = "192.0.2.2:53";
+    let xudp: &[Said] = &[
+        ("0004 0000 01 01 0001 61", &[], "unexpected frame new"),
+        ("0004 0000 03 00", &[], "EOF"),
+        ("0004 0000 03 01 0001 61", &[], "EOF"),
+        ("0004 0000 02 01 0001 61", &[("a", FIRST)], "EOF"),
+        (
+            "0004 0000 02 00 0004 0000 02 01 0001 61",
+            &[("a", FIRST)],
+            "EOF",
+        ),
+        (
+            "0004 0000 04 00 0004 0000 02 01 0001 61",
+            &[("a", FIRST)],
+            "EOF",
+        ),
+        // Mihomo hands on the first as if it came from `:0`.
+        (
+            "0004 0000 04 01 0001 62 0004 0000 02 01 0001 61",
+            &[("a", FIRST)],
+            "EOF",
+        ),
+        ("0004 0000 02 02", &[], "remote closed"),
+        ("0004 0000 09 01 0001 61", &[], "unexpected frame: 9"),
+        (
+            "000e 0000 02 01 02 0035 01 c0000202 ffff 0001 61",
+            &[("a", OTHER)],
+            "EOF",
+        ),
+        (
+            "0018 0000 02 01 02 0035 03 00000000000000000000ffffc0000202 0001 61",
+            &[("a", OTHER)],
+            "EOF",
+        ),
+        (
+            "0012 0000 02 01 02 0035 02 09 3139322e302e322e32 0001 61",
+            &[("a", OTHER)],
+            "EOF",
+        ),
+        (
+            "000c 0007 02 01 02 0035 01 c0000202 0001 61",
+            &[("a", OTHER)],
+            "EOF",
+        ),
+        (
+            "000c 0000 02 01 02 0035 01 c0000202 0000",
+            &[("", OTHER)],
+            "EOF",
+        ),
+        (
+            "000c 0000 02 01 02 0035 09 c0000202 0001 61",
+            &[],
+            "unknown address family: 9",
+        ),
+        (
+            "000a 0000 02 01 02 0035 01 c000 0001 61",
+            &[],
+            "read ipv4 address: unexpected EOF",
+        ),
+        ("0005 0000 02 01 02 0001 61", &[], "read port: EOF"),
+        ("0003 0000 02 01 0001 61", &[], "the frame is too short"),
+        ("0004 0000 02 01 0002 61", &[], EOF),
+    ];
+    let packet_addr_frames: &[Said] = &[
+        ("0008 01 c0000202 0035 61", &[("a", OTHER)], "EOF"),
+        (
+            "0014 02 00000000000000000000ffffc0000202 0035 61",
+            &[("a", OTHER)],
+            "EOF",
+        ),
+        (
+            "0008 03 c0000202 0035 61 0008 01 c0000202 0035 61",
+            &[],
+            "unknown address family: 3",
+        ),
+        ("0007 01 c0000202 0035", &[("", OTHER)], "EOF"),
+        ("0000", &[], "EOF"),
+        ("0003 01 c000", &[], "read ipv4 address: unexpected EOF"),
+        ("0008 01 c0000202 0035", &[], EOF),
+    ];
+    for (options, cases) in [(plain(), xudp), (packet_addr(), packet_addr_frames)] {
+        for (said, wanted, end) in cases {
+            let (got, why) = receive(&options, &bytes(&format!("0000{said}"))).await;
+            let wanted: Vec<_> = (wanted.iter())
+                .map(|(packet, from)| (packet.as_bytes().to_vec(), ip(from)))
+                .collect();
+            assert_eq!(got, wanted, "{said}");
+            assert_eq!(why.to_string(), format!("Clash Core: {end}"), "{said}");
+            assert_eq!(why.kind(), ErrorKind::UnexpectedEof, "{said}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_packet_that_does_not_fit_is_cut_and_the_next_is_whole() {
+    let (near, mut server) = Near::new().await;
+    let packets = plain().packets(&near).await.unwrap();
+    packets.send(b"p0", ip(TARGETS[0])).await.unwrap();
+    server.stream.write_all(&bytes(XUDP_ANSWER)).await.unwrap();
+    let mut room = [0; 4];
+    assert_eq!(packets.receive(&mut room).await.unwrap().0, 4);
+    assert_eq!(&room, b"re:p");
+    let mut room = [0; 9];
+    let (count, from) = packets.receive(&mut room).await.unwrap();
+    assert_eq!((&room[..count], from), (&b"re:p1"[..], ip(TARGETS[1])));
+}
+
+/// As whoever listens may be there before the first packet.
+#[tokio::test(start_paused = true)]
+async fn nothing_is_sent_before_the_first_packet() {
+    let (near, mut server) = Near::new().await;
+    let packets = plain().packets(&near).await.unwrap();
+    let mut room = [0; 9];
+    let listen = packets.receive(&mut room);
+    let send = async {
+        let mut said = [0; 100];
+        let early = timeout(Duration::from_secs(5), server.stream.read(&mut said)).await;
+        assert!(early.is_err());
+        packets.send(b"p0", ip(TARGETS[0])).await.unwrap();
+        let count = server.stream.read(&mut said).await.unwrap();
+        assert_eq!(hex(&said[..count]), XUDP[0]);
+        server.stream.write_all(&bytes(XUDP_ANSWER)).await.unwrap();
+    };
+    let both = timeout(Duration::from_secs(9), async { tokio::join!(listen, send) });
+    let (received, ()) = both.await.expect("whoever listens is told");
+    assert_eq!(received.unwrap(), (5, ip(TARGETS[0])));
+}
+
+#[test]
+fn what_is_taken_is_known() {
+    assert!(plain().is_spoken());
+    assert!(plain().takes_udp());
+    assert!(!with(|options| options.udp = false).takes_udp());
+}
+
+#[tokio::test]
+async fn with_tls_nothing_is_said_in_the_open() {
+    use rustls::ServerConfig;
+    use rustls::pki_types::PrivateKeyDer;
+    use tokio_rustls::TlsAcceptor;
+
+    let made = rcgen::generate_simple_self_signed(["b.test".to_owned()]).unwrap();
+    let key = PrivateKeyDer::Pkcs8(made.signing_key.serialize_der().into());
+    let mut config = ServerConfig::builder_with_provider(Arc::clone(&crate::tls::CRYPTO))
+        .with_safe_default_protocol_versions()
+        .unwrap()
+        .with_no_client_auth()
+        .with_single_cert(vec![made.cert.der().clone()], key)
+        .unwrap();
+    config.alpn_protocols = vec![b"y".to_vec()];
+    let acceptor = TlsAcceptor::from(Arc::new(config));
+    let options = |is_trusting: bool| {
+        with(|options| {
+            options.tls = true;
+            options.servername = "b.test".to_owned();
+            options.alpn = vec!["x".to_owned(), "y".to_owned()];
+            options.skip_cert_verify = is_trusting;
+        })
+    };
+
+    let (near, server) = Near::new().await;
+    let trusting = options(true);
+    let client = async {
+        let to = Address::Name("a.test", 443);
+        let mut stream = trusting.connect(&near, to).await.unwrap();
+        stream.write_all(b"ping").await.unwrap();
+        let mut heard = [0; 4];
+        stream.read_exact(&mut heard).await.unwrap();
+        heard
+    };
+    let server = async {
+        let mut stream = acceptor.accept(server.stream).await.unwrap();
+        let (_, greeting) = stream.get_ref();
+        assert_eq!(greeting.server_name(), Some("b.test"));
+        assert_eq!(greeting.alpn_protocol(), Some(&b"y"[..]));
+        let mut said = [0; 33];
+        stream.read_exact(&mut said).await.unwrap();
+        stream.write_all(b"\0\0pong").await.unwrap();
+        stream.flush().await.unwrap();
+        (said, stream)
+    };
+    let (heard, (said, _)) = tokio::join!(client, server);
+    assert_eq!(hex(&said), format!("{TO_NAME}70696e67"));
+    assert_eq!(&heard, b"pong");
+
+    // Nobody knows who signed this.
+    let (near, server) = Near::new().await;
+    let careful = options(false);
+    let to = Address::Name("a.test", 443);
+    let (opened, accepted) =
+        tokio::join!(careful.connect(&near, to), acceptor.accept(server.stream));
+    assert!(opened.is_err());
+    assert!(accepted.is_err());
+}
+
+const KEY: &str = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+
+fn reality(key: &str, id: &str) -> Option<Box<Reality>> {
+    Some(Box::new(Reality {
+        public_key: key.to_owned(),
+        short_id: id.to_owned(),
+        ..Reality::default()
+    }))
+}
+
+fn ech(enable: bool, config: &str) -> Option<Box<Ech>> {
+    Some(Box::new(Ech {
+        enable,
+        config: config.to_owned(),
+        ..Ech::default()
+    }))
+}
+
+fn jls(username: &str, password: &str) -> Option<Box<Jls>> {
+    Some(Box::new(Jls {
+        username: username.to_owned(),
+        password: password.to_owned(),
+    }))
+}
+
+fn shadow_tls(version: isize, password: &str) -> Option<Box<ShadowTls>> {
+    Some(Box::new(ShadowTls {
+        password: password.to_owned(),
+        version,
+    }))
+}
+
+fn restls(password: &str, hint: &str) -> Option<Box<Restls>> {
+    Some(Box::new(Restls {
+        password: password.to_owned(),
+        version_hint: hint.to_owned(),
+        ..Restls::default()
+    }))
+}
+
+#[test]
+fn what_mihomo_refuses_in_a_profile_is_refused() {
+    let check = |change: Change| match with(change).check() {
+        Ok(()) => String::new(),
+        Err(why) => why.0,
+    };
+    let flow = |flow: &str| match with(|options| options.flow = flow.to_owned()).check() {
+        Ok(()) => String::new(),
+        Err(why) => why.0,
+    };
+    for fine in [
+        "",
+        "xtls-rprx",
+        "xtls-rprx-vision",
+        "xtls-rprx-vision-udp443",
+    ] {
+        assert_eq!(flow(fine), "");
+    }
+    assert_eq!(
+        flow("xtls-rprx-direct-more"),
+        "unsupported xtls flow type: xtls-rprx-direct"
+    );
+    // Cut in the middle of a letter.
+    assert_eq!(
+        flow("\u{540d}\u{5b57}\u{540d}\u{5b57}\u{540d}\u{5b57}"),
+        "unsupported xtls flow type: \u{540d}\u{5b57}\u{540d}\u{5b57}\u{540d}\u{fffd}"
+    );
+
+    let encryption = |text: &str| {
+        let refused = with(|options| options.encryption = text.to_owned()).check();
+        refused.map_err(|why| why.0)
+    };
+    assert_eq!(encryption("none"), Ok(()));
+    assert_eq!(
+        encryption(&format!("mlkem768x25519plus.native.0rtt.{KEY}")),
+        Ok(())
+    );
+    for wrong in [
+        "auto",
+        "mlkem768x25519plus.native.0rtt",
+        &format!("mlkem768x25519plus.other.0rtt.{KEY}"),
+        &format!("mlkem768x25519plus.random.2rtt.{KEY}"),
+        &format!("mlkem768x25519plus.xorpub.1rtt.{}", &KEY[..30]),
+        &format!("mlkem768x25519plus.xorpub.1rtt.{}=", &KEY[..42]),
+    ] {
+        let why = format!("invaild vless encryption value: {wrong}");
+        assert_eq!(encryption(wrong), Err(why));
+    }
+    assert_eq!(
+        encryption("mlkem768x25519plus.xorpub.1rtt.100-111-1111"),
+        Err("failed to use encryption: empty nfsPKeysBytes".to_owned())
+    );
+
+    let cases: &[(Change, &str)] = &[
+        (|options| options.ech_opts = ech(false, "!"), ""),
+        (|options| options.ech_opts = ech(true, "AAAA"), ""),
+        (|options| options.ech_opts = ech(true, ""), ""),
+        (
+            |options| options.ech_opts = ech(true, "AAA!"),
+            "base64 decode ech config string failed: illegal base64 data at input byte 3",
+        ),
+        (
+            |options| options.ech_opts = ech(true, "AAA"),
+            "base64 decode ech config string failed: illegal base64 data at input byte 0",
+        ),
+        (
+            |options| options.shadow_tls_opts = shadow_tls(0, "a"),
+            "ShadowTLS requires TLS",
+        ),
+        (
+            |options| options.shadow_tls_opts = shadow_tls(4, ""),
+            "shadow-tls: unknown protocol version: 4",
+        ),
+        (
+            |options| {
+                options.tls = true;
+                options.shadow_tls_opts = shadow_tls(3, "");
+            },
+            "",
+        ),
+        (
+            |options| options.jls_opts = jls("", "a"),
+            "jls: username is required",
+        ),
+        (
+            |options| options.jls_opts = jls("a", ""),
+            "jls: password is required",
+        ),
+        (
+            |options| options.jls_opts = jls("a", "a"),
+            "JLS requires TLS",
+        ),
+        (
+            |options| options.restls_opts = restls("a", ""),
+            "invalid version hint: should be either tls12 or tls13",
+        ),
+        (
+            |options| options.restls_opts = restls("a", "TLS13"),
+            "Restls requires TLS",
+        ),
+        (
+            |options| options.reality_opts = reality("a", ""),
+            "invalid REALITY public key",
+        ),
+        (
+            |options| options.reality_opts = reality(KEY, ""),
+            "REALITY requires TLS",
+        ),
+        (
+            |options| {
+                options.tls = true;
+                options.reality_opts = reality(KEY, "0011223344556677");
+            },
+            "",
+        ),
+        (
+            |options| options.reality_opts = reality(KEY, "001122334455667788"),
+            "invalid REALITY short id",
+        ),
+        (
+            |options| options.reality_opts = reality(KEY, "00112233445566778"),
+            "invalid REALITY short ID",
+        ),
+        (
+            |options| options.reality_opts = reality(KEY, "001"),
+            "invalid REALITY short ID",
+        ),
+        (
+            |options| options.reality_opts = reality(KEY, "0g"),
+            "invalid REALITY short ID",
+        ),
+        (|options| options.reality_opts = reality("", "0g"), ""),
+        (
+            |options| {
+                options.reality_opts = reality(KEY, "");
+                options.shadow_tls_opts = shadow_tls(1, "");
+                options.jls_opts = jls("a", "a");
+                options.restls_opts = restls("", "tls12");
+            },
+            "security modes are mutually exclusive: ShadowTLS, Restls, JLS, REALITY",
+        ),
+        (|options| options.network = "other".to_owned(), ""),
+        (
+            |options| {
+                options.tls = true;
+                options.fingerprint = "zz".to_owned();
+            },
+            "",
+        ),
+    ];
+    for (at, (change, wanted)) in cases.iter().enumerate() {
+        assert_eq!(check(*change), *wanted, "{at}");
+    }
+}
+
+#[tokio::test]
+async fn what_is_not_done_is_refused_and_nothing_is_sent() {
+    let cases: &[(Change, &str)] = &[
+        (
+            |options| options.flow = "xtls-rprx-vision".to_owned(),
+            "flow",
+        ),
+        (
+            |options| options.encryption = format!("mlkem768x25519plus.native.0rtt.{KEY}"),
+            "encryption",
+        ),
+        (
+            |options| options.encryption = "auto".to_owned(),
+            "encryption",
+        ),
+        (
+            |options| options.network = "xhttp".to_owned(),
+            "network: xhttp",
+        ),
+        (
+            |options| options.reality_opts = reality(KEY, ""),
+            "reality-opts",
+        ),
+        (
+            |options| {
+                options.tls = true;
+                options.ech_opts = ech(true, "");
+            },
+            "ech-opts",
+        ),
+        (
+            |options| {
+                options.tls = true;
+                options.client_fingerprint = "chrome".to_owned();
+            },
+            "client-fingerprint",
+        ),
+        (
+            |options| options.shadow_tls_opts = shadow_tls(3, ""),
+            "shadow-tls-opts",
+        ),
+        (
+            |options| options.restls_opts = restls("", "tls13"),
+            "restls-opts",
+        ),
+        (|options| options.jls_opts = jls("a", ""), "jls-opts"),
+    ];
+    for (change, what) in cases {
+        let options = with(*change);
+        let wanted = format!("{what}: not supported yet");
+        let (near, mut server) = Near::new().await;
+        let to = Address::Name("a.test", 443);
+        let refused = options.connect(&near, to).await.err().expect(what);
+        assert_eq!(refused.to_string(), wanted);
+        assert_eq!(refused.kind(), ErrorKind::Unsupported);
+        let refused = options.packets(&near).await.err().expect(what);
+        assert_eq!(refused.to_string(), wanted);
+        drop(near);
+        assert_eq!(server.stream.read(&mut [0; 1]).await.unwrap(), 0);
+    }
+}
+
+#[tokio::test]
+async fn what_has_no_effect_in_mihomo_does_not_hinder() {
+    let cases: &[Change] = &[
+        |options| options.flow = "xtls-rprx".to_owned(),
+        |options| options.encryption = "none".to_owned(),
+        |options| options.network = "other".to_owned(),
+        |options| options.client_fingerprint = "chrome".to_owned(),
+        |options| options.ech_opts = ech(true, "AAAA"),
+        |options| options.ech_opts = ech(false, "AAAA"),
+        |options| options.reality_opts = reality("", "00"),
+        |options| options.shadow_tls_opts = shadow_tls(0, ""),
+        |options| options.restls_opts = restls("", ""),
+        |options| options.jls_opts = jls("", ""),
+        |options| options.xhttp_opts = Some(Box::default()),
+        |options| options.servername = "b.test".to_owned(),
+    ];
+    for (at, change) in cases.iter().enumerate() {
+        let (way, pieces) = Kept::way(usize::MAX);
+        let to = Address::Name("a.test", 443);
+        let mut stream = with(*change).connect(&way, to).await.unwrap();
+        stream.write_all(b"ping").await.unwrap();
+        assert_eq!(shown(&pieces), [format!("{TO_NAME}70696e67")], "{at}");
+    }
+}
