@@ -95,17 +95,20 @@ pub async fn serve(hub: Arc<Hub>, listener: TcpListener, speaks: Speaks) {
 
 async fn welcome(hub: Arc<Hub>, stream: TcpStream, from: SocketAddr, speaks: Speaks) {
     let Ok(to) = stream.local_addr() else { return };
-    let tunnel = hub.now();
-    let config = tunnel.config();
-    Setup::new(&config.profile, None).tend(&stream);
-    let profile = &config.profile;
-    if !is_welcome(profile, from.ip()) {
-        return;
-    }
-    let users = if is_in(&profile.skip_auth_prefixes, from.ip()) {
-        Users::default()
-    } else {
-        Users::new(&config.users)
+    // The client may stay for longer than the profile.
+    let users = {
+        let tunnel = hub.now();
+        let config = tunnel.config();
+        let profile = &config.profile;
+        Setup::new(profile, None).tend(&stream);
+        if !is_welcome(profile, from.ip()) {
+            return;
+        }
+        if is_in(&profile.skip_auth_prefixes, from.ip()) {
+            Users::default()
+        } else {
+            Users::new(&config.users)
+        }
     };
     let client = Client {
         hub,

@@ -14,7 +14,7 @@ use crate::packets::{BoxPackets, Direct, Packets};
 use crate::rules::Network;
 use crate::socket::Setup;
 use crate::stream::{BoxStream, Holding, Nothing, Silent};
-use crate::tunnel::{Session, Tunnel};
+use crate::tunnel::{Latest, Session, Tunnel};
 
 /// How long `REJECT-DROP` keeps a client waiting.
 const DROP_TIME: Duration = Duration::from_secs(60);
@@ -197,8 +197,7 @@ pub async fn connect(
         }
         ProxyKind::Dns => {
             let (near, far) = tokio::io::duplex(1 << 14);
-            let tunnel = Arc::clone(tunnel);
-            tokio::spawn(async move { serve::answer_stream(&tunnel, far, None).await });
+            tokio::spawn(serve::answer_stream(tunnel.latest.clone(), far, None));
             Ok(Box::new(near))
         }
         kind => Err(not_yet(kind)),
@@ -348,7 +347,7 @@ type Answer = (Vec<u8>, SocketAddr);
 
 /// Answers every packet as a question of DNS, whoever it is for.
 struct ToDns {
-    tunnel: Arc<Tunnel>,
+    latest: Latest,
     sender: mpsc::Sender<Answer>,
     answers: Mutex<mpsc::Receiver<Answer>>,
 }
@@ -360,7 +359,7 @@ impl ToDns {
     fn new(tunnel: &Arc<Tunnel>) -> Self {
         let (sender, answers) = mpsc::channel(16);
         Self {
-            tunnel: Arc::clone(tunnel),
+            latest: tunnel.latest.clone(),
             sender,
             answers: Mutex::new(answers),
         }
@@ -374,7 +373,10 @@ impl Packets for ToDns {
         packet: &[u8],
         to: SocketAddr,
     ) -> std::task::Poll<std::io::Result<()>> {
-        let (tunnel, sender, packet) = (self.tunnel.newest(), self.sender.clone(), packet.to_vec());
+        let Some(tunnel) = self.latest.get() else {
+            return std::task::Poll::Ready(Ok(()));
+        };
+        let (sender, packet) = (self.sender.clone(), packet.to_vec());
         tokio::spawn(async move {
             if let Some(answer) = serve::answer_packet(&tunnel, &packet, Self::LONGEST).await {
                 // The client may be gone.

@@ -9,7 +9,7 @@ use tokio::net::TcpStream;
 use tokio::time::timeout;
 
 use super::{Client, relay};
-use crate::base64::{Letters, decode};
+use crate::base64::{Letters, decode, encode};
 use crate::http1::{Body, Head, copy_body};
 use crate::net::split_host_port;
 use crate::rules::Inbound;
@@ -102,7 +102,11 @@ pub async fn serve(client: &Client, mut stream: Peekable<TcpStream>) -> io::Resu
             host => host,
         };
         let host = host.strip_suffix(":80").unwrap_or(host).to_owned();
-        if url.scheme.is_empty() || host.is_empty() {
+        if is_upgrade && host.is_empty() {
+            return Ok(());
+        }
+        // An upgrade goes by its host alone.
+        if !is_upgrade && (url.scheme.is_empty() || host.is_empty()) {
             if refuse(&mut stream, &request, "400 Bad Request", stays).await? {
                 continue;
             }
@@ -119,6 +123,13 @@ pub async fn serve(client: &Client, mut stream: Peekable<TcpStream>) -> io::Resu
             request.remove_proxy_fields();
         } else {
             request.remove_hop_fields();
+            if let Some((name, password)) = &url.user
+                && request.get("Authorization").is_empty()
+            {
+                let login = format!("{name}:{}", password.as_deref().unwrap_or_default());
+                let login = encode(login.as_bytes());
+                request.set("Authorization", format!("Basic {login}"));
+            }
         }
         request.remove("Content-Length");
         request.set("Host", host.as_bytes());
@@ -134,7 +145,12 @@ pub async fn serve(client: &Client, mut stream: Peekable<TcpStream>) -> io::Resu
         request.line = [method.clone(), url.path_and_query(), "HTTP/1.1".to_owned()];
 
         // A field with an odd name could be read in two ways. `https:` is refused, as parity/README.md says.
-        let may_go = url.scheme == "http" && request.has_plain_names();
+        let is_plain = if is_upgrade {
+            ["", "http", "ws"].contains(&&*url.scheme)
+        } else {
+            url.scheme == "http"
+        };
+        let may_go = is_plain && request.has_plain_names();
         let mut kept = server
             .take_if(|_| may_go)
             .filter(|server| server.address == target && server.user == user);
@@ -175,7 +191,7 @@ pub async fn serve(client: &Client, mut stream: Peekable<TcpStream>) -> io::Resu
             Some((opened, head, body, is_all))
         });
         let Some((mut opened, mut head, answer_body, is_all)) = sent else {
-            if is_upgrade {
+            if is_upgrade && may_go {
                 return Ok(());
             }
             answer(&mut stream, &version, "502 Bad Gateway", stays).await?;
@@ -386,7 +402,6 @@ fn log_in(client: &Client, request: &Head) -> (Option<&'static str>, String) {
     (Some("403 Forbidden"), user.to_owned())
 }
 
-/// Answers in place of a server.
 /// Answers a request that goes nowhere. Tells whether another one may follow.
 async fn refuse(
     stream: &mut Peekable<TcpStream>,
@@ -409,6 +424,7 @@ async fn refuse(
     Ok(stays)
 }
 
+/// Answers in place of a server.
 async fn answer(
     stream: &mut Peekable<TcpStream>,
     version: &str,
