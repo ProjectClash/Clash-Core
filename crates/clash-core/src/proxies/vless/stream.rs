@@ -190,7 +190,7 @@ impl AsyncRead for Connection {
         if this.out.is_empty() {
             this.patience = None;
         }
-        if !ready!(this.poll_answer(cx))? {
+        if !matches!(this.answer, Answer::Read) && !ready!(this.poll_answer(cx))? {
             return Poll::Ready(Ok(()));
         }
         Pin::new(&mut this.stream).poll_read(cx, buf)

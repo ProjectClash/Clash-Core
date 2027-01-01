@@ -15,7 +15,7 @@ use tokio::time::{sleep, timeout};
 use crate::Error;
 use crate::config::IpVersion;
 use crate::config::proxy_options::{Ech, Jls, Reality, Restls, ShadowTls, Vless};
-use crate::packets::BoxPackets;
+use crate::packets::{BoxPackets, Packets};
 use crate::proxies::address::Address;
 use crate::proxies::testing::{Near, Server};
 use crate::proxies::{Opening, Protocol, Way};
@@ -98,7 +98,7 @@ impl Way for Given {
 type Pieces = Arc<Mutex<Vec<Vec<u8>>>>;
 
 /// Keeps every piece that is written to it, and never answers. It takes so many bytes at once, and lets everyone wait
-/// before each piece if that is not all.
+/// before each piece if that is not all. With 0 they wait for ever.
 struct Kept {
     pieces: Pieces,
     most: usize,
@@ -133,6 +133,9 @@ impl AsyncWrite for Kept {
         cx: &mut Context<'_>,
         buf: &[u8],
     ) -> Poll<io::Result<usize>> {
+        if self.most == 0 {
+            return Poll::Pending;
+        }
         self.waited = !self.waited && self.most < usize::MAX;
         if self.waited {
             cx.waker().wake_by_ref();
@@ -204,6 +207,23 @@ async fn much_at_once_arrives_whole() {
     let said = pieces.lock().unwrap().concat();
     assert_eq!(hex(&said[..29]), TO_NAME);
     assert!(said[29..] == much);
+}
+
+/// A server that takes nothing makes whoever writes wait, and no memory is filled for it.
+#[tokio::test]
+async fn a_server_that_takes_nothing_holds_back_who_writes() {
+    let (way, pieces) = Kept::way(0);
+    let to = Address::Name("a.test", 443);
+    let mut stream = plain().connect(&way, to).await.unwrap();
+    let much = vec![7; 1 << 20];
+    let mut cx = Context::from_waker(Waker::noop());
+    let Poll::Ready(Ok(count)) = Pin::new(&mut stream).poll_write(&mut cx, &much) else {
+        panic!("there is room for the first bytes");
+    };
+    assert_eq!(count, 16 << 10);
+    let second = Pin::new(&mut stream).poll_write(&mut cx, &much);
+    assert!(second.is_pending());
+    assert!(shown(&pieces).is_empty());
 }
 
 #[tokio::test]
@@ -522,6 +542,12 @@ async fn frames_are_read_as_by_mihomo() {
             &[("a", FIRST)],
             "EOF",
         ),
+        // What else a sign of life holds is passed over.
+        (
+            "0006 0000 04 00 ffff 0004 0000 02 01 0001 61",
+            &[("a", FIRST)],
+            "EOF",
+        ),
         ("0004 0000 02 02", &[], "remote closed"),
         ("0004 0000 09 01 0001 61", &[], "unexpected frame: 9"),
         (
@@ -611,21 +637,22 @@ async fn a_packet_that_does_not_fit_is_cut_and_the_next_is_whole() {
 #[tokio::test(start_paused = true)]
 async fn nothing_is_sent_before_the_first_packet() {
     let (near, mut server) = Near::new().await;
-    let packets = plain().packets(&near).await.unwrap();
-    let mut room = [0; 9];
-    let listen = packets.receive(&mut room);
-    let send = async {
-        let mut said = [0; 100];
-        let early = timeout(Duration::from_secs(5), server.stream.read(&mut said)).await;
-        assert!(early.is_err());
-        packets.send(b"p0", ip(TARGETS[0])).await.unwrap();
-        let count = server.stream.read(&mut said).await.unwrap();
-        assert_eq!(hex(&said[..count]), XUDP[0]);
-        server.stream.write_all(&bytes(XUDP_ANSWER)).await.unwrap();
-    };
-    let both = timeout(Duration::from_secs(9), async { tokio::join!(listen, send) });
-    let (received, ()) = both.await.expect("whoever listens is told");
-    assert_eq!(received.unwrap(), (5, ip(TARGETS[0])));
+    let packets: Arc<dyn Packets> = Arc::from(plain().packets(&near).await.unwrap());
+    let listener = Arc::clone(&packets);
+    let listen = tokio::spawn(async move {
+        let mut room = [0; 9];
+        listener.receive(&mut room).await.unwrap()
+    });
+    let mut said = [0; 100];
+    let early = timeout(Duration::from_secs(5), server.stream.read(&mut said)).await;
+    assert!(early.is_err());
+    packets.send(b"p0", ip(TARGETS[0])).await.unwrap();
+    let count = server.stream.read(&mut said).await.unwrap();
+    assert_eq!(hex(&said[..count]), XUDP[0]);
+    server.stream.write_all(&bytes(XUDP_ANSWER)).await.unwrap();
+    let received = timeout(Duration::from_secs(5), listen).await;
+    let received = received.expect("whoever listens is told").unwrap();
+    assert_eq!(received, (5, ip(TARGETS[0])));
 }
 
 #[test]
