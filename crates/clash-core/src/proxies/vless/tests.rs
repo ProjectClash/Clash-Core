@@ -1,6 +1,7 @@
 //! What is compared with here was said by mihomo v1.19.36: requests by its way out, answers by the server it is built
 //! with, and errors by the reading of its profiles.
 
+use std::future::{pending, poll_fn};
 use std::io::{self, ErrorKind};
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -250,6 +251,90 @@ async fn the_end_is_said_while_someone_reads() {
     read.abort();
 }
 
+/// Whoever only ends or flushes sends the request, and is not forgotten for someone who reads, either.
+#[tokio::test(start_paused = true)]
+async fn nothing_to_write_is_sent_while_someone_reads() {
+    for ends in [true, false] {
+        let (near, mut server) = duplex(8);
+        let to = Address::Name("a.test", 443);
+        let stream = plain().connect(&Given::new(near), to).await.unwrap();
+        let (mut reads, mut writes) = split(stream);
+        let sent = tokio::spawn(async move {
+            if ends {
+                writes.shutdown().await
+            } else {
+                writes.flush().await
+            }
+        });
+        yield_now().await;
+        let read = tokio::spawn(async move { reads.read(&mut [0; 1]).await });
+        // So long that whoever reads would send it.
+        sleep(Duration::from_secs(1)).await;
+        let mut said = [0; 29];
+        let heard = timeout(Duration::from_secs(5), server.read_exact(&mut said));
+        heard.await.expect("a request").unwrap();
+        assert_eq!(hex(&said), TO_NAME);
+        let sent = timeout(Duration::from_secs(5), sent).await;
+        sent.expect("it ends").unwrap().unwrap();
+        read.abort();
+    }
+}
+
+/// A stream that takes nothing more: it fails, or says that none of it went.
+struct Broken(bool);
+
+impl AsyncRead for Broken {
+    fn poll_read(
+        self: Pin<&mut Self>,
+        _: &mut Context<'_>,
+        _: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        Poll::Pending
+    }
+}
+
+impl AsyncWrite for Broken {
+    fn poll_write(self: Pin<&mut Self>, _: &mut Context<'_>, _: &[u8]) -> Poll<io::Result<usize>> {
+        Poll::Ready(if self.0 {
+            Err(ErrorKind::BrokenPipe.into())
+        } else {
+            Ok(0)
+        })
+    }
+
+    fn poll_flush(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Poll::Ready(Ok(()))
+    }
+
+    fn poll_shutdown(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Poll::Ready(Ok(()))
+    }
+}
+
+#[tokio::test]
+async fn whoever_writes_hears_that_it_did_not_go() {
+    for (fails, kind) in [(true, ErrorKind::BrokenPipe), (false, ErrorKind::WriteZero)] {
+        let to = Address::Name("a.test", 443);
+        let way = Given::new(Broken(fails));
+        let mut stream = plain().connect(&way, to).await.unwrap();
+        let why = stream.write(b"ping").await.unwrap_err();
+        assert_eq!(why.kind(), kind);
+        assert_eq!(stream.flush().await.unwrap_err().kind(), kind);
+    }
+}
+
+/// Mihomo makes an id of any text.
+#[tokio::test]
+async fn a_user_may_have_any_text() {
+    let (way, pieces) = Kept::way(usize::MAX);
+    let options = with(|options| options.uuid = "001122334455-6677-8899-aabbccddeeff".to_owned());
+    let to = Address::Name("a.test", 443);
+    let mut stream = options.connect(&way, to).await.unwrap();
+    stream.flush().await.unwrap();
+    let said = shown(&pieces).concat();
+    assert_eq!(said[2..34], *"bc9c06bdcf295c259ccf2f3a1e7967c5");
+}
+
 /// TLS and others keep bytes until they are told to send them.
 #[tokio::test(start_paused = true)]
 async fn nothing_is_left_below_when_all_has_to_go() {
@@ -416,6 +501,15 @@ const PACKET_ADDR: [&str; 3] = [
     "000901c000020100357032",
 ];
 
+/// Waits for answers until nothing is left to be sent.
+fn settle(packets: &BoxPackets) {
+    let mut cx = Context::from_waker(Waker::noop());
+    for _ in 0..100 {
+        let mut room = ReadBuf::new(&mut []);
+        assert!(packets.poll_receive(&mut cx, &mut room).is_pending());
+    }
+}
+
 #[tokio::test]
 async fn packets_are_sent_as_by_mihomo() {
     for (options, wanted) in [(plain(), XUDP), (packet_addr(), PACKET_ADDR)] {
@@ -425,7 +519,7 @@ async fn packets_are_sent_as_by_mihomo() {
             for (at, to) in TARGETS.iter().enumerate() {
                 let packet = format!("p{at}");
                 packets.send(packet.as_bytes(), ip(to)).await.unwrap();
-                // All of it is gone by now.
+                settle(&packets);
                 assert_eq!(shown(&pieces).concat(), wanted[..=at].concat());
             }
             if most == usize::MAX {
@@ -483,52 +577,148 @@ async fn the_longest_packets_go_through_and_longer_ones_do_not() {
         assert!(packets.send(&long, to).await.is_err());
         assert!(shown(&pieces).is_empty());
         packets.send(&long[1..], to).await.unwrap();
+        settle(&packets);
         let sent = pieces.lock().unwrap().concat();
         assert!(sent.ends_with(&long[1..]));
     }
 }
 
-/// A packet that nobody waits for any more is not taken for the next one.
+/// A packet that had to wait, and that nobody waits for any more, does not go.
 #[tokio::test]
 async fn a_packet_that_was_given_up_is_followed_by_the_next() {
     let (way, pieces) = Kept::way(3);
     let packets = plain().packets(&way).await.unwrap();
+    packets.send(b"p0", ip(TARGETS[0])).await.unwrap();
     {
-        let mut first = pin!(packets.send(b"p0", ip(TARGETS[0])));
+        let mut second = pin!(packets.send(b"no", ip(TARGETS[1])));
         let mut cx = Context::from_waker(Waker::noop());
-        assert!(first.as_mut().poll(&mut cx).is_pending());
+        assert!(second.as_mut().poll(&mut cx).is_pending());
     }
     packets.send(b"p1", ip(TARGETS[1])).await.unwrap();
+    settle(&packets);
     assert_eq!(shown(&pieces).concat(), XUDP[..2].concat());
 }
 
-/// What differs from it in one thing is the next one as well, and so is the same once more when it was sent.
 #[tokio::test]
 async fn packets_that_are_much_the_same_are_all_sent() {
     let [to, other] = [ip(TARGETS[0]), ip(TARGETS[1])];
-    for next in [(b"p0", other), (b"p1", to)] {
-        let mut said = Vec::new();
-        for most in [usize::MAX, 3] {
-            let (way, pieces) = Kept::way(most);
-            let packets = plain().packets(&way).await.unwrap();
-            for _ in 0..3 {
-                packets.send(b"p0", to).await.unwrap();
-            }
-            {
-                let mut given_up = pin!(packets.send(b"p0", to));
-                let mut cx = Context::from_waker(Waker::noop());
-                let sent = given_up.as_mut().poll(&mut cx);
-                assert_eq!(sent.is_pending(), most == 3);
-            }
-            packets.send(next.0, next.1).await.unwrap();
-            said.push(shown(&pieces).concat());
+    let mut said = Vec::new();
+    for most in [usize::MAX, 3] {
+        let (way, pieces) = Kept::way(most);
+        let packets = plain().packets(&way).await.unwrap();
+        for (packet, to) in [(b"p0", to), (b"p0", to), (b"p0", other), (b"p1", other)] {
+            packets.send(packet, to).await.unwrap();
         }
-        assert_eq!(
-            said[0].matches("7030").count(),
-            4 + usize::from(next.0 == b"p0")
-        );
-        assert_eq!(said[0], said[1]);
+        settle(&packets);
+        said.push(shown(&pieces).concat());
     }
+    assert_eq!(said[0].matches("7030").count(), 3);
+    assert_eq!(said[0], said[1]);
+}
+
+/// The server is slow. Each of them waits for its turn, in one task or in several, and nobody is forgotten.
+#[tokio::test(start_paused = true)]
+async fn several_may_send_at_once() {
+    for apart in [false, true] {
+        for room in [20, 64, 1000] {
+            let (near, mut server) = duplex(room);
+            let packets: Arc<dyn Packets> =
+                Arc::from(plain().packets(&Given::new(near)).await.unwrap());
+            let sends = |from: u8| {
+                let packets = Arc::clone(&packets);
+                async move {
+                    for at in from..from + 50 {
+                        let packet = [at; 200];
+                        packets.send(&packet, ip(TARGETS[0])).await.unwrap();
+                    }
+                }
+            };
+            let (one, other) = (sends(0), sends(100));
+            let waits = {
+                let packets = Arc::clone(&packets);
+                tokio::spawn(async move { packets.receive(&mut [0; 1]).await })
+            };
+            let server = async {
+                // The request, then the packets. Only the first has its target.
+                let mut head = [0; 19];
+                server.read_exact(&mut head).await.unwrap();
+                let mut heard = Vec::new();
+                for _ in 0..100 {
+                    let length = server.read_u16().await.unwrap();
+                    let mut head = vec![0; usize::from(length)];
+                    server.read_exact(&mut head).await.unwrap();
+                    assert_eq!(server.read_u16().await.unwrap(), 200);
+                    let mut packet = [0; 200];
+                    server.read_exact(&mut packet).await.unwrap();
+                    assert_eq!(packet, [packet[0]; 200]);
+                    heard.push(packet[0]);
+                }
+                heard
+            };
+            let clients = async {
+                if apart {
+                    let (one, other) = (tokio::spawn(one), tokio::spawn(other));
+                    one.await.unwrap();
+                    other.await.unwrap();
+                } else {
+                    tokio::join!(one, other);
+                }
+            };
+            let both = async { tokio::join!(server, clients) };
+            let (heard, ()) = timeout(Duration::from_secs(5), both).await.expect("an end");
+            let (one, other): (Vec<u8>, Vec<u8>) = heard.into_iter().partition(|at| *at < 100);
+            assert_eq!(one, (0..50).collect::<Vec<u8>>());
+            assert_eq!(other, (100..150).collect::<Vec<u8>>());
+            waits.abort();
+        }
+    }
+}
+
+/// Whoever waited for answers would have got the rest out.
+#[tokio::test(start_paused = true)]
+async fn a_sender_goes_on_when_nobody_waits_for_answers_any_more() {
+    let (near, mut server) = duplex(100);
+    let packets: Arc<dyn Packets> = Arc::from(plain().packets(&Given::new(near)).await.unwrap());
+    let to = ip(TARGETS[0]);
+    packets.send(&[1; 3000], to).await.unwrap();
+    let sender = tokio::spawn({
+        let packets = Arc::clone(&packets);
+        async move { packets.send(b"second", to).await }
+    });
+    yield_now().await;
+    let receiver = tokio::spawn(async move { packets.receive(&mut [0; 1]).await });
+    yield_now().await;
+    receiver.abort();
+    let mut said = Vec::new();
+    let all = timeout(Duration::from_secs(5), server.read_to_end(&mut said));
+    let (_, sent) = tokio::join!(all, sender);
+    sent.unwrap().unwrap();
+    assert!(said.ends_with(b"second"));
+}
+
+/// As the core has it, one task waits for both.
+#[tokio::test(start_paused = true)]
+async fn who_waits_sleeps() {
+    let (near, mut server) = duplex(100);
+    let packets = plain().packets(&Given::new(near)).await.unwrap();
+    let to = ip(TARGETS[0]);
+    packets.send(&[1; 3000], to).await.unwrap();
+    let mut polls = 0;
+    let waiting = poll_fn(|cx| {
+        polls += 1;
+        assert!(packets.poll_send(cx, b"second", to).is_pending());
+        let mut room = ReadBuf::new(&mut []);
+        assert!(packets.poll_receive(cx, &mut room).is_pending());
+        Poll::<()>::Pending
+    });
+    let listening = async {
+        // The server takes a little, and then no more.
+        server.read_exact(&mut [0; 10]).await.unwrap();
+        pending::<()>().await;
+    };
+    let both = async { tokio::join!(waiting, listening) };
+    timeout(Duration::from_secs(1), both).await.unwrap_err();
+    assert!(polls < 6, "{polls} times");
 }
 
 /// Opens a way for packets, sends one to the first target, and has the server answer and hang up.
@@ -633,6 +823,7 @@ async fn frames_are_read_as_by_mihomo() {
             "EOF",
         ),
         ("0004 0000 02 02", &[], "remote closed"),
+        ("0004 0000 02 03 0001 61", &[], "remote closed"),
         ("0004 0000 09 01 0001 61", &[], "unexpected frame: 9"),
         (
             "000e 0000 02 01 02 0035 01 c0000202 ffff 0001 61",
@@ -647,6 +838,12 @@ async fn frames_are_read_as_by_mihomo() {
         // It is no address without the other bracket, and a name tells nothing.
         (
             "0015 0000 02 01 02 0035 02 0c 5b323030313a6462383a3a31 0001 61",
+            &[("a", FIRST)],
+            "EOF",
+        ),
+        // Nor does one that is no text.
+        (
+            "000a 0000 02 01 02 0035 02 01 ff 0001 61",
             &[("a", FIRST)],
             "EOF",
         ),

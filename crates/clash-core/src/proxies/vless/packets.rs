@@ -4,8 +4,8 @@ use std::error;
 use std::io;
 use std::net::{IpAddr, SocketAddr};
 use std::ops::Range;
-use std::sync::{Mutex, PoisonError};
-use std::task::{Context, Poll, Waker, ready};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::task::{Context, Poll, Wake, Waker, ready};
 
 use tokio::io::ReadBuf;
 
@@ -206,14 +206,55 @@ struct State {
     wire: Wire,
     /// Where the first packet went.
     first: Option<SocketAddr>,
-    /// A packet that is being sent and waits. Whoever sends it asks again with the same one, unless it was given up.
-    waiting: Option<(Vec<u8>, SocketAddr)>,
-    /// Who listened before there was anything to hear.
-    early: Option<Waker>,
+    /// Whether something may be on its way to the stream still.
+    is_sending: bool,
+    /// Who waits for that to send the next packet.
+    senders: Vec<Waker>,
+    /// Who listens. That one gets out what a sender left.
+    receiver: Option<Waker>,
 }
 
-/// Packets in the frames of a stream. As with the sockets of tokio, one at a time sends and one receives: who asked last is
-/// woken.
+/// Adds someone to those who wait, unless it is there.
+fn note(waker: &Waker, all: &mut Vec<Waker>) {
+    if !all.iter().any(|other| other.will_wake(waker)) {
+        all.push(waker.clone());
+    }
+}
+
+/// Wakes everyone who waits.
+struct All(Vec<Waker>);
+
+impl Wake for All {
+    fn wake(self: Arc<Self>) {
+        self.0.iter().for_each(Waker::wake_by_ref);
+    }
+}
+
+impl State {
+    /// Gets what was written on its way, for whoever waits. Once that fails it always does.
+    fn poll_flush(&mut self, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        if !self.is_sending {
+            return Poll::Ready(Ok(()));
+        }
+        // A stream knows only who asked last, and that one may be gone by the time it goes on.
+        let mut all = self.senders.clone();
+        if let Some(receiver) = &self.receiver {
+            note(receiver, &mut all);
+        }
+        let waker = match &all[..] {
+            [] => cx.waker().clone(),
+            [one] => one.clone(),
+            _ => Waker::from(Arc::new(All(all))),
+        };
+        let done = ready!(self.wire.poll_flush(&mut Context::from_waker(&waker)));
+        self.is_sending = done.is_err();
+        self.senders.drain(..).for_each(Waker::wake);
+        Poll::Ready(done)
+    }
+}
+
+/// Packets in the frames of a stream. Any number may send, and one listens. A packet is taken as soon as those before it
+/// are gone. What of it does not go at once goes before the next one, or while someone listens, as the core always does.
 pub struct Framed {
     encoding: Encoding,
     state: Mutex<State>,
@@ -224,8 +265,9 @@ impl Framed {
         let state = State {
             wire: Wire::new(stream),
             first: None,
-            waiting: None,
-            early: None,
+            is_sending: false,
+            senders: Vec::new(),
+            receiver: None,
         };
         Self {
             encoding,
@@ -243,13 +285,9 @@ impl Packets for Framed {
     ) -> Poll<io::Result<()>> {
         let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         let state = &mut *state;
-        if let Some((held, at)) = &state.waiting {
-            let is_same = held == packet && *at == to;
-            ready!(state.wire.poll_flush(cx))?;
-            state.waiting = None;
-            if is_same {
-                return Poll::Ready(Ok(()));
-            }
+        if state.is_sending {
+            note(cx.waker(), &mut state.senders);
+            ready!(state.poll_flush(cx))?;
         }
         let is_first = state.first.is_none();
         let written = self
@@ -259,15 +297,15 @@ impl Packets for Framed {
         if is_first {
             state.first = Some(SocketAddr::new(to.ip().to_canonical(), to.port()));
             // The server is asked now, so that there can be an answer.
-            if let Some(early) = state.early.take() {
-                early.wake();
+            if let Some(receiver) = &state.receiver {
+                receiver.wake_by_ref();
             }
         }
-        let sent = state.wire.poll_flush(cx);
-        if sent.is_pending() {
-            state.waiting = Some((packet.to_vec(), to));
+        state.is_sending = true;
+        match state.poll_flush(cx) {
+            Poll::Ready(done) => Poll::Ready(done),
+            Poll::Pending => Poll::Ready(Ok(())),
         }
-        sent
     }
 
     fn poll_receive(
@@ -277,11 +315,13 @@ impl Packets for Framed {
     ) -> Poll<io::Result<SocketAddr>> {
         let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         let state = &mut *state;
+        state.receiver = Some(cx.waker().clone());
         let Some(first) = state.first else {
             // To read would send the request, which goes with the first packet.
-            state.early = Some(cx.waker().clone());
             return Poll::Pending;
         };
+        // What came can be read even if nothing can be sent any more. Whoever sends hears of that.
+        let _ = state.poll_flush(cx);
         loop {
             let held = state.wire.held();
             match self.encoding.read(held).map_err(over)? {

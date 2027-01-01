@@ -14,11 +14,12 @@ use std::io;
 use crate::Error;
 use crate::config::proxy_options::Vless;
 use crate::packets::BoxPackets;
-use crate::proxies::address::{Address, shown};
+use crate::proxies::address::Address;
 use crate::proxies::transport::{grpc, h2, http, ws};
 use crate::proxies::wire::broken;
 use crate::proxies::{Opening, Protocol, Way, tls, user};
 use crate::stream::BoxStream;
+use options::Wrapping;
 use packets::{Encoding, Framed};
 use stream::{Asked, Connection};
 
@@ -27,23 +28,12 @@ impl Vless {
     async fn reach(&self, way: &dyn Way) -> io::Result<BoxStream> {
         let alpn: Vec<_> = self.alpn.iter().map(String::as_str).collect();
         let stream = tls::open(way, self.tls(&alpn)).await?;
-        let wrapped = match &*self.network {
-            // Mihomo makes up a host and a browser if there is no TLS and the profile has no host. Here the server gets its
-            // own name, as it does with TLS.
-            "ws" => {
-                let options = self.ws_opts.as_deref().cloned().unwrap_or_default();
-                ws::open(stream, &self.server, &options).await
-            }
-            "http" => {
-                let options = self.http_opts.as_deref().cloned().unwrap_or_default();
-                http::open(stream, &self.server, &options).await
-            }
-            "h2" => h2::open(stream, &self.h2()).await,
-            "grpc" => {
-                let options = self.grpc_opts.as_deref().cloned().unwrap_or_default();
-                grpc::open(stream, &self.grpc_host(), &options).await
-            }
-            _ => return Ok(stream),
+        let wrapped = match self.wrapping() {
+            Wrapping::None => return Ok(stream),
+            Wrapping::Ws(host, options) => ws::open(stream, host, &options).await,
+            Wrapping::Http(host, options) => http::open(stream, host, &options).await,
+            Wrapping::H2(options) => h2::open(stream, &options).await,
+            Wrapping::Grpc(host, options) => grpc::open(stream, &host, &options).await,
         };
         wrapped.map_err(|why| broken(format!("{} connect error: {why}", way.name())))
     }
@@ -54,15 +44,6 @@ impl Vless {
         let request = stream::request(&user::id(&self.uuid), what)?;
         let stream = self.reach(way).await?;
         Ok(Box::new(Connection::new(stream, request)))
-    }
-
-    /// Who the server is to gRPC.
-    fn grpc_host(&self) -> String {
-        if self.servername.is_empty() {
-            shown(&self.server, self.port)
-        } else {
-            self.servername.clone()
-        }
     }
 }
 
