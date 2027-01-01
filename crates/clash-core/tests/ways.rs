@@ -720,8 +720,17 @@ async fn an_answer_gets_no_answer() {
 async fn a_client_of_the_dns_port_that_says_nothing_has_to_go() {
     let (_core, address) = start_dns().await;
     let mut client = TcpStream::connect(address).await.expect("the core");
-    let hour = Duration::from_secs(3600);
-    assert!(read_for(&mut client, hour).await.1, "it may stay");
+    // The clock jumps whenever nobody is at work, and the network does not. So it gets some real time after each hour.
+    let mut is_over = false;
+    for _ in 0..100 {
+        let read = timeout(Duration::from_secs(3600), client.read(&mut [0; 1])).await;
+        is_over = matches!(read, Ok(Ok(0)));
+        if is_over {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(is_over, "it may stay");
 }
 
 /// Runs a test in a process of its own, for which the system has just the roots in one file.
@@ -1107,6 +1116,8 @@ async fn a_server_that_is_kept_can_be_let_go() {
         let answer = b"HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nbody";
         server.write_all(answer).await.expect("the core");
         read_to(&mut client, b"\r\n\r\nbody").await;
+        // It is about a connection that waits. One that is at work ends, and the client with it.
+        sleep(Duration::from_millis(50)).await;
         let tunnel = core.hub.now();
         for open in tunnel.connections.all() {
             open.close();
@@ -1136,4 +1147,192 @@ async fn a_download_needs_a_server_that_is_known() {
     let fetched = tokio::task::spawn_blocking(fetch).await.expect("no panic");
     let why = format!("{:?}", fetched.expect_err("no answer"));
     assert!(why.to_lowercase().contains("certificate"), "{why}");
+}
+
+/// What cannot go through a proxy must not go around it.
+#[tokio::test]
+async fn packets_for_a_proxy_that_is_not_spoken_to_go_nowhere() {
+    let echo = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0))
+        .await
+        .expect("a socket");
+    let port = echo.local_addr().expect("an address").port().to_be_bytes();
+    let packet = [&[0, 0, 0, 1, 127, 0, 0, 1][..], &port, b"x"].concat();
+    let proxy = "{name: a, type: ss, server: 192.0.2.1, port: 1, cipher: aes-128-gcm, password: b, udp: true}";
+    for rules in [
+        "rules: ['MATCH,a']",
+        "rules: ['MATCH,g']",
+        "rules: ['NETWORK,udp,a', 'MATCH,DIRECT']",
+    ] {
+        let profile = format!(
+            "proxies: [{proxy}]\nproxy-groups: [{{name: g, type: select, proxies: [a, DIRECT]}}]\n{rules}"
+        );
+        let (_core, address) = start(&profile).await;
+        client_of(address)
+            .await
+            .send(&packet)
+            .await
+            .expect("the core");
+        let mut buffer = [0; 10];
+        let came = timeout(Duration::from_millis(300), echo.recv_from(&mut buffer)).await;
+        assert!(came.is_err(), "{rules}: it went out directly");
+    }
+}
+
+/// The rules look at one address of a name. Packets go to that one, whatever the servers say next.
+#[tokio::test]
+async fn packets_go_to_the_address_that_the_rules_saw() {
+    let count = std::sync::atomic::AtomicUsize::new(0);
+    let port = names_from(move |question, _| {
+        // The next answer is another, and none may be kept.
+        let is_first = count.fetch_add(1, std::sync::atomic::Ordering::Relaxed) == 0;
+        let address = if is_first {
+            [127, 0, 0, 1]
+        } else {
+            [192, 0, 2, 66]
+        };
+        let mut answer = answer_with(question, [question[0], question[1]], address);
+        let ttl = answer.len() - 10;
+        answer[ttl..ttl + 4].fill(0);
+        Some(answer)
+    })
+    .await;
+    let profile = format!(
+        "ipv6: false\nrules: ['IP-CIDR,192.0.2.0/24,REJECT', 'MATCH,DIRECT']\ndns: {{enable: true, ipv6: false, use-system-hosts: false, nameserver: ['127.0.0.1:{port}']}}"
+    );
+    let (_core, address) = start(&profile).await;
+    let echo = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0))
+        .await
+        .expect("a socket");
+    let port = echo.local_addr().expect("an address").port().to_be_bytes();
+    let client = client_of(address).await;
+    for _ in 0..2 {
+        let packet = [&b"\0\0\0\x03\x0cmany.example"[..], &port, b"x"].concat();
+        client.send(&packet).await.expect("the core");
+        let mut buffer = [0; 10];
+        timeout(Duration::from_secs(2), echo.recv_from(&mut buffer))
+            .await
+            .expect("it went to an address that the rules refuse")
+            .expect("a packet");
+    }
+}
+
+/// Runs in a thread of its own, as nothing could end it from within.
+#[test]
+fn a_name_that_stands_for_itself_has_no_address() {
+    let (done, is_done) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let runtime = tokio::runtime::Runtime::new().expect("a runtime");
+        runtime.block_on(async {
+            let hosts = "hosts: {'+.a.example': x.a.example}";
+            let (_core, address) = start(&format!("{}\n{hosts}", answering("127.0.0.1:1"))).await;
+            let client = client_of(address).await;
+            let asked = [
+                &question(b"which")[..22],
+                b"\x01y\x01a\x07example\0\0\x01\0\x01",
+            ]
+            .concat();
+            ask_by_packet(&client, &asked, LONG)
+                .await
+                .expect("an answer");
+            let (_core, address) = start(hosts).await;
+            let mut stream = TcpStream::connect(address).await.expect("the core");
+            let request = b"GET http://y.a.example:1/ HTTP/1.1\r\nHost: y.a.example:1\r\n\r\n";
+            stream.write_all(request).await.expect("the core");
+            assert!(read_for(&mut stream, LONG).await.1, "it goes on and on");
+        });
+        done.send(()).expect("the test");
+    });
+    let patience = Duration::from_secs(30);
+    is_done.recv_timeout(patience).expect("the core hangs");
+}
+
+/// The list of members comes from the web, and nobody fetches it yet.
+#[tokio::test]
+async fn a_group_that_waits_for_its_members_lets_nothing_out() {
+    let packets = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0))
+        .await
+        .expect("a socket");
+    let target = packets.local_addr().expect("an address");
+    let streams = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+        .await
+        .expect("a port");
+    let profile = "proxy-providers: {far: {type: http, url: 'http://192.0.2.1/list', path: far.yaml}}
+proxy-groups: [{name: g, type: select, use: [far]}, {name: h, type: url-test, url: 'http://192.0.2.1', proxies: [g]}]
+rules: ['DST-PORT,1,DIRECT', 'MATCH,h']";
+    let (_core, address) = start(profile).await;
+    let port = target.port().to_be_bytes();
+    let packet = [&[0, 0, 0, 1, 127, 0, 0, 1][..], &port, b"x"].concat();
+    client_of(address)
+        .await
+        .send(&packet)
+        .await
+        .expect("the core");
+    let to = streams.local_addr().expect("an address").to_string();
+    let mut stream = connect(address, &to).await;
+    assert!(read_for(&mut stream, LONG).await.1, "it is not refused");
+    let wait = Duration::from_millis(300);
+    assert!(timeout(wait, streams.accept()).await.is_err());
+    let mut buffer = [0; 10];
+    let came = timeout(wait, packets.recv_from(&mut buffer)).await;
+    assert!(came.is_err(), "it went out directly");
+}
+
+/// A server that takes its time must not make the core hold all that a client has to say.
+#[tokio::test]
+async fn a_client_cannot_send_ahead_without_end() {
+    let web = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+        .await
+        .expect("a port");
+    let target = web.local_addr().expect("an address");
+    let (_core, address) = start("").await;
+    let mut client = TcpStream::connect(address).await.expect("the core");
+    let request = format!("GET http://{target}/ HTTP/1.1\r\nHost: {target}\r\n\r\n");
+    client
+        .write_all(request.as_bytes())
+        .await
+        .expect("the core");
+    let _server = web.accept().await.expect("the core");
+    // What the system holds on the way is less than this.
+    let part = vec![b'x'; 1 << 20];
+    let all = async {
+        for _ in 0..64 {
+            client.write_all(&part).await.expect("the core");
+        }
+    };
+    let sent = timeout(Duration::from_secs(3), all).await;
+    assert!(sent.is_err(), "the core took all of it");
+}
+
+/// A connection that is there already must not make a request for `https:` go out for everyone to read.
+#[tokio::test]
+async fn a_plain_request_for_https_is_refused_on_a_kept_connection() {
+    let web = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+        .await
+        .expect("a port");
+    let target = web.local_addr().expect("an address");
+    let (_core, address) = start("").await;
+    let mut client = TcpStream::connect(address).await.expect("the core");
+    let request = |scheme: &str| {
+        format!(
+            "GET {scheme}://{target}/ HTTP/1.1\r\nHost: {target}\r\nProxy-Connection: keep-alive\r\n\r\n"
+        )
+    };
+    client
+        .write_all(request("http").as_bytes())
+        .await
+        .expect("the core");
+    let (mut server, _) = web.accept().await.expect("the core");
+    read_to(&mut server, b"\r\n\r\n").await;
+    server.write_all(OK).await.expect("the core");
+    read_to(&mut client, b"\r\n\r\n").await;
+    client
+        .write_all(request("https").as_bytes())
+        .await
+        .expect("the core");
+    let mut start = [0; 12];
+    let read = timeout(LONG, client.read_exact(&mut start)).await;
+    read.expect("soon").expect("an answer");
+    assert_eq!(&start, b"HTTP/1.1 502");
+    let more = timeout(Duration::from_millis(300), server.read_u8()).await;
+    assert!(!matches!(more, Ok(Ok(_))), "it was sent as it is");
 }
