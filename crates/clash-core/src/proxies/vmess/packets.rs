@@ -18,43 +18,119 @@ use crate::proxies::wire::{Wire, broken, cut_short};
 /// Who is asked for if each packet has its target in front.
 pub const ANYONE: Address<'_> = Address::Name("sp.packet-addr.v2fly.arpa", 443);
 
-/// Gets what was written on its way, whoever asks.
-#[derive(Default)]
-struct Outbox {
-    is_sending: bool,
-    /// Who waits to send the next packet.
-    sender: Option<Waker>,
+/// What puts packets on a connection and takes them off it again.
+trait Packing: Send {
+    fn wire(&mut self) -> &mut Wire;
+
+    /// Writes a packet, unless it is one that is dropped. Gives whether it did.
+    fn write(&mut self, packet: &[u8], to: SocketAddr) -> io::Result<bool>;
+
+    fn poll_read(
+        &mut self,
+        cx: &mut Context<'_>,
+        room: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<SocketAddr>>;
 }
 
-impl Outbox {
-    fn poll_flush(&mut self, wire: &mut Wire, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+struct State<T> {
+    packing: T,
+    /// Whether something may be on its way to the stream still.
+    is_sending: bool,
+    /// Who waits for that.
+    sender: Option<Waker>,
+    /// Who waits for an answer, and gets out what a sender left.
+    receiver: Option<Waker>,
+    /// Whether the server said something that nothing can follow.
+    is_over: bool,
+}
+
+/// A way out for packets that is a connection to the server.
+pub struct Packed<T>(Mutex<State<T>>);
+
+impl<T: Packing> State<T> {
+    /// Gets what was written on its way. Once that fails it always does.
+    fn poll_flush(&mut self, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
         if self.is_sending {
-            ready!(wire.poll_flush(cx))?;
-            self.is_sending = false;
+            let done = ready!(self.packing.wire().poll_flush(cx));
+            self.is_sending = done.is_err();
             if let Some(sender) = self.sender.take() {
                 sender.wake();
             }
+            return Poll::Ready(done);
         }
         Poll::Ready(Ok(()))
     }
 
-    /// Waits until there is room for a packet.
-    fn poll_ready(&mut self, wire: &mut Wire, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
-        let done = self.poll_flush(wire, cx);
-        if done.is_pending() {
-            self.sender = Some(cx.waker().clone());
+    /// Lets whoever waits for an answer get out what could not go at once. A stream knows only of the last one who asked,
+    /// and whoever sends may be gone by then.
+    fn leave_to_receiver(&mut self) {
+        if let Some(receiver) = self.receiver.take() {
+            receiver.wake();
         }
-        done
+    }
+}
+
+impl<T> Packed<T> {
+    fn over(packing: T) -> Self {
+        Self(Mutex::new(State {
+            packing,
+            is_sending: false,
+            sender: None,
+            receiver: None,
+            is_over: false,
+        }))
     }
 
-    /// Takes a packet that was written. What does not go at once goes before the next one, or while an answer is
-    /// waited for.
-    fn take(&mut self, wire: &mut Wire, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
-        self.is_sending = true;
-        Poll::Ready(match self.poll_flush(wire, cx) {
+    fn state(&self) -> MutexGuard<'_, State<T>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+impl<T: Packing> Packets for Packed<T> {
+    fn poll_send(
+        &self,
+        cx: &mut Context<'_>,
+        packet: &[u8],
+        to: SocketAddr,
+    ) -> Poll<io::Result<()>> {
+        let state = &mut *self.state();
+        if state.poll_flush(cx)?.is_pending() {
+            state.sender = Some(cx.waker().clone());
+            state.leave_to_receiver();
+            return Poll::Pending;
+        }
+        if !state.packing.write(packet, plain(to))? {
+            return Poll::Ready(Ok(()));
+        }
+        state.is_sending = true;
+        // It is taken. What does not go at once goes before the next one, or while an answer is waited for.
+        Poll::Ready(match state.poll_flush(cx) {
             Poll::Ready(done) => done,
-            Poll::Pending => Ok(()),
+            Poll::Pending => {
+                state.leave_to_receiver();
+                Ok(())
+            }
         })
+    }
+
+    fn poll_receive(
+        &self,
+        cx: &mut Context<'_>,
+        room: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<SocketAddr>> {
+        let state = &mut *self.state();
+        if state.is_over {
+            return Poll::Ready(Err(io::ErrorKind::UnexpectedEof.into()));
+        }
+        // What came can be read even if nothing can be sent any more. Whoever sends hears of that.
+        let _ = state.poll_flush(cx);
+        let read = state.packing.poll_read(cx, room);
+        match &read {
+            Poll::Ready(Ok(_)) => {}
+            Poll::Ready(Err(_)) => state.is_over = true,
+            Poll::Pending => state.receiver = Some(cx.waker().clone()),
+        }
+        read
     }
 }
 
@@ -66,9 +142,9 @@ fn put(packet: &[u8], room: &mut ReadBuf<'_>) {
     room.put_slice(&packet[..packet.len().min(room.remaining())]);
 }
 
-struct Chunked {
+/// A chunk for each packet.
+pub struct Chunked {
     core: Core,
-    outbox: Outbox,
     user: [u8; 16],
     /// Not yet with its target.
     request: Request<'static>,
@@ -79,31 +155,23 @@ struct Chunked {
     first: Option<SocketAddr>,
 }
 
-/// A way out with a chunk for each packet.
-pub struct Chunks(Mutex<Chunked>);
-
-impl Chunks {
+impl Packed<Chunked> {
     /// `request` needs no target: it is that of the first packet, or anyone.
-    pub fn new(
+    pub fn chunks(
         core: Core,
         user: [u8; 16],
         request: Request<'static>,
         security: Security,
         has_targets: bool,
     ) -> Self {
-        Self(Mutex::new(Chunked {
+        Self::over(Chunked {
             core,
-            outbox: Outbox::default(),
             user,
             request,
             security,
             has_targets,
             first: None,
-        }))
-    }
-
-    fn state(&self) -> MutexGuard<'_, Chunked> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        })
     }
 }
 
@@ -141,71 +209,65 @@ fn take_from_front(bytes: &[u8]) -> Option<(SocketAddr, usize)> {
     Some((plain(from), bytes.len() - rest.len()))
 }
 
-impl Packets for Chunks {
-    fn poll_send(
-        &self,
-        cx: &mut Context<'_>,
-        packet: &[u8],
-        to: SocketAddr,
-    ) -> Poll<io::Result<()>> {
-        let state = &mut *self.state();
-        ready!(state.outbox.poll_ready(&mut state.core.wire, cx))?;
-        let to = plain(to);
+impl Packing for Chunked {
+    fn wire(&mut self) -> &mut Wire {
+        &mut self.core.wire
+    }
+
+    fn write(&mut self, packet: &[u8], to: SocketAddr) -> io::Result<bool> {
         let mut front = Vec::new();
-        if state.has_targets {
+        if self.has_targets {
             put_in_front(to, &mut front);
             // A chunk has room for a little less than the longest packet there is. On the way it would be lost, too.
             if front.len() + packet.len() + TAG + 64 > usize::from(u16::MAX) {
-                return Poll::Ready(Ok(()));
+                return Ok(false);
             }
-        } else if *state.first.get_or_insert(to) != to || packet.is_empty() {
-            // The server sends all of them to the first target, so that this one would get to somebody else. And
-            // nothing at all is how a connection ends.
-            return Poll::Ready(Ok(()));
+        } else if packet.is_empty() || *self.first.get_or_insert(to) != to {
+            // Nothing at all is how a connection ends. And the server sends everything to the first target, so that what
+            // is for another one would get to somebody else.
+            return Ok(false);
         }
-        if !state.core.has_begun() {
-            let to = if state.has_targets {
+        if !self.core.has_begun() {
+            let to = if self.has_targets {
                 ANYONE
             } else {
                 Address::Ip(to)
             };
             let request = Request {
                 to: Some(to),
-                ..state.request
+                ..self.request
             };
-            state.core.begin(&state.user, request)?;
+            self.core.begin(&self.user, request)?;
         }
-        if state.has_targets || state.security == Security::None {
-            state.core.write(&[&front, packet])?;
+        if self.has_targets || self.security == Security::None {
+            self.core.write(&[&front, packet])?;
         } else {
             for part in packet.chunks(LONGEST) {
-                state.core.write(&[part])?;
+                self.core.write(&[part])?;
             }
         }
-        state.outbox.take(&mut state.core.wire, cx)
+        Ok(true)
     }
 
-    fn poll_receive(
-        &self,
+    fn poll_read(
+        &mut self,
         cx: &mut Context<'_>,
         room: &mut ReadBuf<'_>,
     ) -> Poll<io::Result<SocketAddr>> {
-        let state = &mut *self.state();
-        let _ = state.outbox.poll_flush(&mut state.core.wire, cx)?;
         loop {
-            let Some(length) = ready!(state.core.poll_chunk(cx))? else {
+            let Some(length) = ready!(self.core.poll_chunk(cx))? else {
                 return Poll::Ready(Err(cut_short()));
             };
-            let packet = &state.core.wire.held()[..length];
-            let taken = if state.has_targets {
+            let packet = &self.core.wire.held()[..length];
+            let taken = if self.has_targets {
                 take_from_front(packet)
             } else {
-                state.first.map(|first| (first, 0))
+                self.first.map(|first| (first, 0))
             };
             if let Some((_, front)) = taken {
                 put(&packet[front..], room);
             }
-            state.core.skip(length);
+            self.core.skip(length);
             // The reference cuts long packets in two, and the second part says nobody it is from.
             if let Some((from, _)) = taken {
                 return Poll::Ready(Ok(from));
@@ -217,27 +279,19 @@ impl Packets for Chunks {
 /// How long the first part of a frame may be. Names are 255 bytes long at most.
 const HEAD: usize = 512;
 
-struct Framed {
+/// A frame for each packet.
+pub struct Framed {
     wire: Wire,
-    outbox: Outbox,
     /// The first target. It is who sent a packet if the frame does not say so.
     first: Option<SocketAddr>,
 }
 
-/// A way out with a frame for each packet.
-pub struct Frames(Mutex<Framed>);
-
-impl Frames {
-    pub fn new(connection: Connection) -> Self {
-        Self(Mutex::new(Framed {
+impl Packed<Framed> {
+    pub fn frames(connection: Connection) -> Self {
+        Self::over(Framed {
             wire: Wire::new(Box::new(connection)),
-            outbox: Outbox::default(),
             first: None,
-        }))
-    }
-
-    fn state(&self) -> MutexGuard<'_, Framed> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        })
     }
 }
 
@@ -275,62 +329,56 @@ impl Framed {
     }
 }
 
-impl Packets for Frames {
-    fn poll_send(
-        &self,
-        cx: &mut Context<'_>,
-        packet: &[u8],
-        to: SocketAddr,
-    ) -> Poll<io::Result<()>> {
-        let state = &mut *self.state();
-        ready!(state.outbox.poll_ready(&mut state.wire, cx))?;
-        let to = plain(to);
-        let kind = if state.first.is_none() { NEW } else { KEEP };
-        state.first.get_or_insert(to);
-        let out = &mut state.wire.out;
+impl Packing for Framed {
+    fn wire(&mut self) -> &mut Wire {
+        &mut self.wire
+    }
+
+    fn write(&mut self, packet: &[u8], to: SocketAddr) -> io::Result<bool> {
+        let length = u16::try_from(packet.len()).map_err(|_| broken("the packet is too long"))?;
+        let kind = if self.first.is_none() { NEW } else { KEEP };
+        self.first.get_or_insert(to);
+        let out = &mut self.wire.out;
         let start = out.len();
         out.extend([0, 0, 0, 0, kind, HAS_BYTES, PACKETS]);
         put_target(&Address::Ip(to), out)?;
         let head = (out.len() - start - 2) as u16;
         out[start..start + 2].copy_from_slice(&head.to_be_bytes());
-        let length = u16::try_from(packet.len()).map_err(|_| broken("the packet is too long"))?;
         out.extend(length.to_be_bytes());
         out.extend(packet);
-        state.outbox.take(&mut state.wire, cx)
+        Ok(true)
     }
 
-    fn poll_receive(
-        &self,
+    fn poll_read(
+        &mut self,
         cx: &mut Context<'_>,
         room: &mut ReadBuf<'_>,
     ) -> Poll<io::Result<SocketAddr>> {
-        let state = &mut *self.state();
-        let _ = state.outbox.poll_flush(&mut state.wire, cx)?;
         loop {
-            ready!(state.poll_need(cx, 6))?;
-            let held = state.wire.held();
+            ready!(self.poll_need(cx, 6))?;
+            let held = self.wire.held();
             let head = usize::from(u16::from_be_bytes([held[0], held[1]]));
             if !(4..=HEAD).contains(&head) {
                 return Poll::Ready(Err(broken(format!("bad frame: {head} bytes"))));
             }
-            ready!(state.poll_need(cx, 2 + head))?;
-            let from = state.sender(head)?;
-            let held = state.wire.held();
+            ready!(self.poll_need(cx, 2 + head))?;
+            let from = self.sender(head)?;
+            let held = self.wire.held();
             if held[5] & HAS_BYTES == 0 {
-                state.wire.skip(2 + head);
+                self.wire.skip(2 + head);
                 continue;
             }
             let start = 2 + head + 2;
-            ready!(state.poll_need(cx, start))?;
-            let held = state.wire.held();
+            ready!(self.poll_need(cx, start))?;
+            let held = self.wire.held();
             let length = usize::from(u16::from_be_bytes([held[start - 2], held[start - 1]]));
-            ready!(state.poll_need(cx, start + length))?;
+            ready!(self.poll_need(cx, start + length))?;
             let Some(from) = from else {
-                state.wire.skip(start + length);
+                self.wire.skip(start + length);
                 continue;
             };
-            put(&state.wire.held()[start..start + length], room);
-            state.wire.skip(start + length);
+            put(&self.wire.held()[start..start + length], room);
+            self.wire.skip(start + length);
             return Poll::Ready(Ok(from));
         }
     }

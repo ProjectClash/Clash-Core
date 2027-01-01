@@ -6,24 +6,32 @@ use std::collections::BTreeMap;
 use std::future::poll_fn;
 use std::io;
 use std::net::SocketAddr;
-use std::task::Poll;
+use std::path::PathBuf;
+use std::pin::Pin;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::sync::{Arc, Mutex};
+use std::task::{Context, Poll};
 use std::time::Duration;
 
 use rustls::server::Acceptor;
 use serde::Deserialize;
-use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt, DuplexStream, ReadBuf, duplex};
+use tokio::io::{
+    AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufWriter, DuplexStream, ReadBuf, duplex,
+};
+use tokio::task::yield_now;
 use tokio::time::timeout;
 use tokio_rustls::LazyConfigAcceptor;
 
 use super::chunks::{Chunks, Security, Shape};
 use super::header::{Chance, Command, Session};
 use super::{Encoding, Setup, encoding, security};
-use crate::config::proxy_options::{Ech, Jls, Reality, Restls, ShadowTls, TlsMirror, Vmess, Ws};
+use crate::config::IpVersion;
+use crate::config::proxy_options::{Vmess, Ws};
 use crate::packets::BoxPackets;
-use crate::proxies::Protocol;
 use crate::proxies::address::Address;
 use crate::proxies::testing::Near;
-use crate::stream::BoxStream;
+use crate::proxies::{Opening, Protocol, Way};
+use crate::stream::{BoxStream, Stream};
 
 const LONG: Duration = Duration::from_secs(10);
 
@@ -129,7 +137,7 @@ impl Talk {
         Box::new(opened.await.expect("a server"))
     }
 
-    async fn packets(&self, stream: DuplexStream) -> BoxPackets {
+    async fn packets(&self, stream: impl Stream + 'static) -> BoxPackets {
         let encoding = encoding(&self.options());
         let opened = self.setup().packets(Box::new(stream), encoding).await;
         opened.expect("a server")
@@ -494,6 +502,278 @@ async fn a_packet_from_nobody_is_dropped_and_the_next_one_comes() {
     .await;
 }
 
+/// A stream that takes nothing any more once it is told so.
+struct Half(DuplexStream, Arc<AtomicBool>);
+
+impl AsyncRead for Half {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        room: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.0).poll_read(cx, room)
+    }
+}
+
+impl AsyncWrite for Half {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        bytes: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        if self.1.load(Relaxed) {
+            return Poll::Ready(Err(io::ErrorKind::BrokenPipe.into()));
+        }
+        Pin::new(&mut self.0).poll_write(cx, bytes)
+    }
+
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.0).poll_flush(cx)
+    }
+
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.0).poll_shutdown(cx)
+    }
+}
+
+/// What a talk is made of that has nothing sealed, for both ways that have a target in front.
+fn open_talks() -> impl Iterator<Item = Talk> {
+    let names = ["packetaddr/none", "xudp/none"].into_iter();
+    names.map(|name| talks().remove(name).expect("a talk"))
+}
+
+/// Hears everything up to some bytes.
+async fn hear_up_to(server: &mut DuplexStream, end: &[u8]) {
+    let mut heard = Vec::new();
+    while !heard.ends_with(end) {
+        heard.push(server.read_u8().await.expect("more"));
+    }
+}
+
+#[tokio::test]
+async fn what_came_is_read_though_nothing_can_be_sent() {
+    soon(async {
+        for (name, talk) in talks().into_iter().filter(|(_, talk)| !talk.is_stream()) {
+            let (near, mut server) = duplex(1 << 16);
+            let is_broken = Arc::new(AtomicBool::new(false));
+            let packets = talk.packets(Half(near, Arc::clone(&is_broken))).await;
+            talk.say(&packets).await;
+            server.write_all(&from_hex(&talk.response)).await.unwrap();
+            is_broken.store(true, Relaxed);
+            for _ in 0..2 {
+                let sent = packets.send(b"ping", talk.target(0)).await;
+                sent.expect_err("it is broken");
+            }
+            let mut room = [0; 1000];
+            for (at, count) in talk.hears.iter().enumerate() {
+                let received = packets.receive(&mut room).await.expect(&name);
+                assert_eq!(received, (*count, talk.target(at)), "{name}");
+            }
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_packet_gets_there_while_another_task_waits_for_answers() {
+    soon(async {
+        for talk in open_talks() {
+            let (near, mut server) = duplex(1000);
+            let packets = Arc::new(talk.packets(near).await);
+            let receiver = tokio::spawn({
+                let packets = Arc::clone(&packets);
+                async move { packets.receive(&mut [0; 1000]).await }
+            });
+            // It waits before there is anything to send.
+            yield_now().await;
+            let long = [&pattern(3000)[..], b"end"].concat();
+            packets.send(&long, talk.target(0)).await.unwrap();
+            hear_up_to(&mut server, b"end").await;
+            server.write_all(&from_hex(&talk.response)).await.unwrap();
+            let received = receiver.await.unwrap().unwrap();
+            assert_eq!(received, (talk.hears[0], talk.target(0)));
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_sender_goes_on_when_somebody_else_got_its_bytes_out() {
+    soon(async {
+        for talk in open_talks() {
+            let (near, mut server) = duplex(1000);
+            let packets = Arc::new(talk.packets(near).await);
+            let to = talk.target(0);
+            packets.send(&pattern(3000), to).await.unwrap();
+            let sender = tokio::spawn({
+                let packets = Arc::clone(&packets);
+                async move { packets.send(b"second", to).await }
+            });
+            yield_now().await;
+            // The stream knows only of the last one who asked.
+            let receiver = tokio::spawn(async move { packets.receive(&mut [0; 100]).await });
+            yield_now().await;
+            hear_up_to(&mut server, b"second").await;
+            sender.await.unwrap().unwrap();
+            receiver.abort();
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_stream_that_holds_bytes_back_is_told_to_send_them() {
+    soon(async {
+        for talk in open_talks() {
+            let (near, mut server) = duplex(1 << 16);
+            let packets = talk.packets(BufWriter::new(near)).await;
+            packets.send(b"ping", talk.target(0)).await.unwrap();
+            hear_up_to(&mut server, b"ping").await;
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn who_asks_after_an_error_hears_that_it_is_over() {
+    soon(async {
+        for (name, talk) in talks().into_iter().filter(|(_, talk)| !talk.is_stream()) {
+            let (near, mut server) = duplex(1 << 16);
+            let packets = talk.packets(near).await;
+            talk.say(&packets).await;
+            server.write_all(&[0; 100]).await.unwrap();
+            let mut room = [0; 1000];
+            let why = packets.receive(&mut room).await.expect_err(&name);
+            assert_eq!(why.kind(), io::ErrorKind::InvalidData, "{name}");
+            // Who reads goes round for good if it does not hear of an end.
+            let why = packets.receive(&mut room).await.expect_err(&name);
+            assert_eq!(why.kind(), io::ErrorKind::UnexpectedEof, "{name}");
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn an_error_names_the_server() {
+    soon(async {
+        for name in ["tcp/none", "xudp/none"] {
+            let talk = talks().remove(name).unwrap();
+            let (near, _server) = duplex(1 << 16);
+            let stream = Half(near, Arc::new(AtomicBool::new(true)));
+            let way = Once(Mutex::new(Some(Box::new(stream))));
+            let options = talk.options();
+            let why = if talk.is_stream() {
+                let opened = options.connect(&way, Address::Name("a.test", 1)).await;
+                opened.err()
+            } else {
+                options.packets(&way).await.err()
+            };
+            let why = why.expect("it is broken").to_string();
+            assert_eq!(why, "Clash Core: near:1 connect error: broken pipe");
+        }
+    })
+    .await;
+}
+
+/// A way to a server that is there once.
+struct Once(Mutex<Option<BoxStream>>);
+
+impl Way for Once {
+    fn name(&self) -> String {
+        "near:1".to_owned()
+    }
+
+    fn stream(&self) -> Opening<'_, BoxStream> {
+        let stream = self.0.lock().unwrap().take().expect("it is asked for once");
+        Box::pin(async move { Ok(stream) })
+    }
+
+    fn address(&self, _: Option<IpVersion>) -> Opening<'_, SocketAddr> {
+        unreachable!()
+    }
+
+    fn packets(&self, _: SocketAddr) -> Opening<'_, BoxPackets> {
+        unreachable!()
+    }
+
+    fn file(&self, path: &str) -> Result<PathBuf, crate::Error> {
+        Ok(path.into())
+    }
+}
+
+#[tokio::test]
+async fn protocols_that_cannot_be_offered_are_refused_and_nothing_is_sent() {
+    soon(async {
+        for (alpn, why) in [
+            (vec![String::new()], "invalid NextProtos value"),
+            (
+                vec!["h2".to_owned(), "a".repeat(256)],
+                "invalid NextProtos value",
+            ),
+            (vec!["a".repeat(255); 256], "NextProtos values too large"),
+        ] {
+            let (near, mut server) = Near::new().await;
+            let options = Vmess {
+                tls: true,
+                alpn,
+                ..options()
+            };
+            let opened = options.connect(&near, Address::Name("a.test", 1)).await;
+            let found = opened.err().expect("an error").to_string();
+            let expected = format!("Clash Core: near:1 connect error: tls: {why}");
+            assert_eq!(found, expected);
+            drop(near);
+            assert_eq!(server.stream.read(&mut [0]).await.unwrap(), 0);
+        }
+    })
+    .await;
+}
+
+#[test]
+fn packets_are_taken_if_the_profile_says_so() {
+    for udp in [true, false] {
+        assert_eq!(Vmess { udp, ..options() }.takes_udp(), udp);
+    }
+}
+
+/// The request must not go straight to the server where something was asked for in between.
+#[tokio::test]
+async fn a_transport_goes_between() {
+    soon(async {
+        for (network, expected) in [
+            ("ws", &b"GET "[..]),
+            ("http", b"GET "),
+            ("h2", b"PRI "),
+            ("grpc", b"PRI "),
+        ] {
+            let (near, mut server) = Near::new().await;
+            let options = Vmess {
+                network: network.to_owned(),
+                ..options()
+            };
+            let connecting = async {
+                let opened = options.connect(&near, Address::Name("a.test", 1)).await;
+                match opened {
+                    // It is not there yet.
+                    Err(why) if why.kind() == io::ErrorKind::Unsupported => {}
+                    Err(why) => panic!("{network}: {why}"),
+                    Ok(_) => std::future::pending().await,
+                }
+            };
+            let serving = async {
+                let mut first = [0; 4];
+                // Only a transport that is there says something.
+                match server.stream.read_exact(&mut first).await {
+                    Ok(_) => assert_eq!(first, expected, "{network}"),
+                    Err(_) => std::future::pending().await,
+                }
+            };
+            tokio::select! { () = connecting => {}, () = serving => {} }
+        }
+    })
+    .await;
+}
+
 /// Lets a server send these frames, and gives what comes of them.
 async fn framed(frames: &[u8]) -> (Vec<(Vec<u8>, SocketAddr)>, String) {
     let talk = talks().remove("xudp/none").unwrap();
@@ -670,57 +950,83 @@ fn with(change: impl Fn(&mut Vmess)) -> Vmess {
     options
 }
 
-/// Profiles with something that is not done yet, each with how errors call it.
-fn unsupported() -> [(Vmess, &'static str); 11] {
+/// Every browser that mihomo can look like.
+const BROWSERS: [&str; 18] = [
+    "chrome",
+    "firefox",
+    "safari",
+    "ios",
+    "android",
+    "edge",
+    "360",
+    "qq",
+    "random",
+    "chrome120",
+    "firefox120",
+    "safari16",
+    "chrome_psk",
+    "chrome_psk_shuffle",
+    "chrome_padding_psk_shuffle",
+    "chrome_pq",
+    "chrome_pq_psk",
+    "randomized",
+];
+
+/// Profiles that ask for something that is not done yet, for each way to ask, and how errors call it.
+fn unsupported() -> Vec<(Vmess, String)> {
     let text = || "a".to_owned();
-    let (mut ech, mut shadow_tls, mut restls) =
-        (Ech::default(), ShadowTls::default(), Restls::default());
-    let (mut jls, mut reality, mut mirror) =
-        (Jls::default(), Reality::default(), TlsMirror::default());
-    ech.enable = true;
-    shadow_tls.version = 3;
-    restls.version_hint = text();
-    jls.username = text();
-    reality.public_key = text();
-    mirror.primary_key = text();
-    let network = |name: &str| with(|options| options.network = name.to_owned());
-    [
-        (
-            with(|options| options.shadow_tls_opts = Some(Box::new(shadow_tls.clone()))),
-            "shadow-tls-opts",
-        ),
-        (
-            with(|options| options.restls_opts = Some(Box::new(restls.clone()))),
-            "restls-opts",
-        ),
-        (
-            with(|options| options.jls_opts = Some(Box::new(jls.clone()))),
-            "jls-opts",
-        ),
-        (
-            with(|options| options.reality_opts = Some(Box::new(reality.clone()))),
-            "reality-opts",
-        ),
-        (
-            with(|options| options.tlsmirror_opts = Some(Box::new(mirror.clone()))),
-            "tlsmirror-opts",
-        ),
-        (
-            with(|options| options.ech_opts = Some(Box::new(ech.clone()))),
-            "ech-opts",
-        ),
-        (
-            with(|options| options.client_fingerprint = "chrome".to_owned()),
-            "client-fingerprint",
-        ),
-        (with(|options| options.alterid = 1), "alterId other than 0"),
-        (network("mkcp"), "network mkcp"),
-        (network("mekya"), "network mekya"),
-        (
-            with(|options| options.cipher = "aes-128-cfb".to_owned()),
-            "cipher aes-128-cfb",
-        ),
-    ]
+    let mut all = Vec::new();
+    let mut add = |name: &str, change: &dyn Fn(&mut Vmess)| {
+        let mut options = with(|_| {});
+        change(&mut options);
+        all.push((options, name.to_owned()));
+    };
+    add("tlsmirror-opts", &|options| {
+        options.tlsmirror_opts.insert(Box::default()).primary_key = text();
+    });
+    add("alterId other than 0", &|options| options.alterid = 1);
+    add("alterId other than 0", &|options| options.alterid = -1);
+    for network in ["mkcp", "kcp", "mekya"] {
+        add(&format!("network {network}"), &|options| {
+            options.network = network.to_owned();
+        });
+    }
+    add("cipher aes-128-cfb", &|options| {
+        options.cipher = "aes-128-cfb".to_owned();
+    });
+    add("reality-opts", &|options| {
+        options.reality_opts.insert(Box::default()).public_key = text();
+    });
+    add("ech-opts", &|options| {
+        options.ech_opts.insert(Box::default()).enable = true;
+    });
+    add("shadow-tls-opts", &|options| {
+        options.shadow_tls_opts.insert(Box::default()).version = 3;
+    });
+    add("shadow-tls-opts", &|options| {
+        options.shadow_tls_opts.insert(Box::default()).password = text();
+    });
+    add("restls-opts", &|options| {
+        options.restls_opts.insert(Box::default()).version_hint = text();
+    });
+    add("restls-opts", &|options| {
+        options.restls_opts.insert(Box::default()).password = text();
+    });
+    add("restls-opts", &|options| {
+        options.restls_opts.insert(Box::default()).restls_script = text();
+    });
+    add("jls-opts", &|options| {
+        options.jls_opts.insert(Box::default()).username = text();
+    });
+    add("jls-opts", &|options| {
+        options.jls_opts.insert(Box::default()).password = text();
+    });
+    for browser in BROWSERS {
+        add("client-fingerprint", &|options| {
+            options.client_fingerprint = browser.to_owned();
+        });
+    }
+    all
 }
 
 #[tokio::test]
@@ -774,12 +1080,17 @@ async fn what_is_there_but_not_in_use_is_no_reason_to_refuse() {
 #[test]
 fn wrong_options_are_refused_in_the_words_of_mihomo() {
     let why = |options: &Vmess| options.check().expect_err("an error").0;
-    let [(shadow_tls, _), _, (jls, _), _, (mirror, _), ..] = unsupported();
-    let both = Vmess {
+    let shadow_tls = with(|options| {
+        options.shadow_tls_opts.insert(Box::default()).version = 3;
+    });
+    let jls = with(|options| {
+        options.jls_opts.insert(Box::default()).username = "a".to_owned();
+    });
+    let mut both = Vmess {
         jls_opts: jls.jls_opts.clone(),
-        tlsmirror_opts: mirror.tlsmirror_opts,
         ..shadow_tls.clone()
     };
+    both.tlsmirror_opts.insert(Box::default()).primary_key = "a".to_owned();
     assert_eq!(
         why(&both),
         "security modes are mutually exclusive: ShadowTLS, JLS, TLSMirror"

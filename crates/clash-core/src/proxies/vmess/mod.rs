@@ -41,6 +41,7 @@ use crate::stream::BoxStream;
 use crate::tls::random;
 use chunks::{Security, Shape};
 use header::{Chance, Command, Request};
+use packets::Packed;
 use stream::{Connection, Core};
 
 const CHANCE: Chance = Chance {
@@ -208,6 +209,27 @@ fn host_field(options: &Ws) -> Option<&str> {
         .filter(|host| !host.is_empty())
 }
 
+/// Refuses protocols that there is no room for in a greeting, in the words of Go.
+fn offer(protocols: &[&str]) -> io::Result<()> {
+    if !(protocols.iter()).all(|one| (1..=255).contains(&one.len())) {
+        return Err(broken("tls: invalid NextProtos value"));
+    }
+    if protocols.iter().map(|one| 1 + one.len()).sum::<usize>() > usize::from(u16::MAX) {
+        return Err(broken("tls: NextProtos values too large"));
+    }
+    Ok(())
+}
+
+/// Names the server that something went wrong with.
+fn failed(way: &dyn Way, why: io::Error) -> io::Error {
+    if why.kind() == io::ErrorKind::Unsupported {
+        return why;
+    }
+    let why = why.to_string();
+    let why = why.strip_prefix("Clash Core: ").unwrap_or(&why);
+    broken(format!("{} connect error: {why}", way.name()))
+}
+
 /// Opens a stream that leads to the server, and that it takes a request on.
 async fn open(options: &Vmess, way: &dyn Way) -> io::Result<BoxStream> {
     let ws_options = options.ws_opts.as_deref();
@@ -222,6 +244,9 @@ async fn open(options: &Vmess, way: &dyn Way) -> io::Result<BoxStream> {
         "ws" => &["http/1.1"],
         _ => &own,
     };
+    if options.tls {
+        offer(protocols).map_err(|why| failed(way, why))?;
+    }
     let greeting = options.tls.then_some(tls::Options {
         name,
         protocols,
@@ -258,12 +283,7 @@ async fn open(options: &Vmess, way: &dyn Way) -> io::Result<BoxStream> {
         }
         _ => Ok(stream),
     };
-    wrapped.map_err(|why| {
-        if why.kind() == io::ErrorKind::Unsupported {
-            return why;
-        }
-        broken(format!("{} connect error: {why}", way.name()))
-    })
+    wrapped.map_err(|why| failed(way, why))
 }
 
 /// A target as it is told to a server. An address that is written as a name is one.
@@ -328,11 +348,11 @@ impl Setup {
     async fn packets(mut self, stream: BoxStream, encoding: Encoding) -> io::Result<BoxPackets> {
         if encoding == Encoding::Framed {
             let connection = self.connect(stream, Command::Frames, None).await?;
-            return Ok(Box::new(packets::Frames::new(connection)));
+            return Ok(Box::new(Packed::frames(connection)));
         }
         // A packet is a chunk, whatever it is sealed with.
         self.shape.has_chunks = true;
-        Ok(Box::new(packets::Chunks::new(
+        Ok(Box::new(Packed::chunks(
             Core::new(stream, self.shape, self.chance),
             self.user,
             self.request(Command::Packets, None),
@@ -381,7 +401,8 @@ impl Protocol for Vmess {
             header::put_target(&to, &mut Vec::new())?;
             let setup = Setup::new(self, refuse(self)?);
             let stream = open(self, way).await?;
-            let connection = setup.connect(stream, Command::Connect, Some(to)).await?;
+            let connection = setup.connect(stream, Command::Connect, Some(to)).await;
+            let connection = connection.map_err(|why| failed(way, why))?;
             Ok(Box::new(connection) as BoxStream)
         })
     }
@@ -390,7 +411,8 @@ impl Protocol for Vmess {
         Box::pin(async move {
             let setup = Setup::new(self, refuse(self)?);
             let stream = open(self, way).await?;
-            setup.packets(stream, encoding(self)).await
+            let packets = setup.packets(stream, encoding(self)).await;
+            packets.map_err(|why| failed(way, why))
         })
     }
 }
