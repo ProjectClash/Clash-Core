@@ -1652,9 +1652,10 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn what_a_reset_throws_away_is_not_said_to_be_sent() {
         for is_shut in [false, true] {
-            // The server reads no more than it has room for, and then ends this stream alone.
-            let (mut stream, _body, mut answer) = both().await;
-            stream.write_all(&[7; 60_000]).await.unwrap();
+            // The server takes a little of it, ends this stream alone, and then takes all that comes.
+            let (near, mut far) = duplex(1 << 10);
+            let options = Grpc::default();
+            let mut stream = open(boxed(near), "example.com", &options).await.unwrap();
             stream.write_all(&[7; 60_000]).await.unwrap();
             let sent = async {
                 match is_shut {
@@ -1663,12 +1664,14 @@ mod tests {
                 }
             };
             let resets = async {
-                sleep(Duration::from_secs(1)).await;
-                answer.send_reset(Reason::CANCEL);
+                far.read_exact(&mut [0; 2000]).await.unwrap();
+                let reset = bytes("00000004000000000000000403000000000100000008");
+                far.write_all(&reset).await.unwrap();
+                let _ = timeout(Duration::from_secs(1), far.read_to_end(&mut Vec::new())).await;
             };
             let both = async { tokio::join!(sent, resets) };
             let (sent, ()) = timeout(Duration::from_secs(20), both).await.unwrap();
-            sent.unwrap_err();
+            assert_eq!(sent.unwrap_err().kind(), ErrorKind::BrokenPipe);
             stream.flush().await.unwrap_err();
             stream.shutdown().await.unwrap_err();
         }
