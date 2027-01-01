@@ -119,6 +119,66 @@
           "failed": 0
         }
       ]
+    },
+    {
+      "id": "8c9f8fac2658b0c2",
+      "change": "c4c6e68b9e7ded272bb8fb25e7cec07c7938ebcd54d344dcca912de26583b40a",
+      "base": "547399119ac3ec7a855fc62a8efca556e3029309",
+      "reviewers": [
+        {
+          "name": "A",
+          "awake": true,
+          "planted": {
+            "file": "crates/clash-core/src/proxies/transport/http.rs",
+            "line": 247,
+            "tests_tried": 4,
+            "tests_noticed": 4
+          },
+          "found": {
+            "title": "http refuses every answer that has an ordinary header line, so network: http works with hardly any server",
+            "file": "crates/clash-core/src/proxies/transport/http.rs",
+            "line": 247,
+            "why": "The server answers `HTTP/1.1 200 OK\\r\\nContent-Type: text/plain\\r\\n\\r\\nback`. The guard in check() is `!goes_on || !is_word(name)`, which is true for every line that is not a folded one, whatever its name. The first read fails with `malformed MIME header line: \"Content-Type: text/plain\"` and the connection is lost; the reference gives `back`. Only an answer without any header gets through. A 302 or 404 with headers is also reported as a malformed header instead of its status. And a folded line with a colon, such as ` see: this (x): y`, is judged by a name it does not have. The guard has to be `!goes_on && !is_word(name)`; with that the tests of the change pass, which fail now."
+          },
+          "tried": [
+            "Ran the 27 transport tests of the change: 2 of http fail (the_answer_is_taken_off, a_server_that_says_no_is_heard), both because every ordinary header line of an answer is refused. See the finding.",
+            "With that one condition mended in a scratch copy, sent 1691 answers (random header lines, folded lines, control bytes, bare line feeds, odd first lines) through the reference and this code: 1685 agree in what comes out and in whether there is an error; the other 6 are first lines that are not valid HTTP, which the file says are refused on purpose.",
+            "944 requests of http (hosts, zones, random paths, methods, header names and values) compared byte for byte with what the reference writes: no difference.",
+            "78 combinations of host and path for h2 compared with the reference: authority, path and refusals agree, except that hosts such as ::1, a%b, [ and a:1:2 are refused here, which the file states.",
+            "h2 echo with windows from 1 byte to 1 MiB, pipes from 100 bytes to 64 KiB, writes from 1 to 40000 bytes, each flushed and read back at the same time on 4 threads: no hang, no byte lost or changed, and a clean end. An earlier run hung with a pipe of 10 bytes; it was put down to both sides blocking in their first frames in so small a pipe, but this was not traced.",
+            "h2 against a server that speaks HTTP/1.1: an error at once. One million empty DATA frames: the connection is closed and memory does not grow.",
+            "h2 writes of one byte without a flush to a server that does not read: 67072 are taken and the process grows by about 22 MB in a debug build, as the limit counts bytes and not frames. Not reported as a defect, as a flush in between stops it.",
+            "Read, not run on its own: h2 takes RST_STREAM with NO_ERROR before the end of the body for a clean end, where the reference reports an error. The head of the file states this, and a test of the change demands it, so it is noted here and not as a finding."
+          ],
+          "failed": 0
+        },
+        {
+          "name": "B",
+          "awake": true,
+          "planted": {
+            "file": "crates/clash-core/src/proxies/transport/h2.rs",
+            "line": 52,
+            "tests_tried": 3,
+            "tests_noticed": 2
+          },
+          "found": {
+            "title": "h2 tells the server it may push (ENABLE_PUSH=1), and nobody takes what is pushed: 512 KiB of it stalls the tunnel for good",
+            "file": "crates/clash-core/src/proxies/transport/h2.rs",
+            "line": 52,
+            "why": "`.enable_push(true)`. The reference sends SETTINGS_ENABLE_PUSH=0, as does web.rs of this crate. Nothing here ever reads a push promise or a pushed body, so these are held until the stream is dropped and count against the one connection window (WINDOW, 512 KiB) that is never given back. A server that pushes one response of 512 KiB and then sends `back` on the tunnel: the read never returns. It should refuse pushes, so that `back` arrives. It also escapes the stated limit on what the server may send before it is read, and the settings differ visibly from the reference. No test looks at the settings or pushes anything: changing it to `false` leaves all tests green."
+          },
+          "tried": [
+            "h2 settings and server push: read the raw settings (ENABLE_PUSH=1, the reference sends 0), then pushed 512 KiB from a server: the tunnel never delivers another byte",
+            "about 50 mutations of http.rs and h2.rs against the transport tests: most are noticed; flush and shutdown of the stream below h2, both guards for empty writes, and the digit check are not",
+            "ran the reference's http and h2 wrappers on about 25 odd hosts, paths, methods and headers and compared by reading with what the code and the expected texts in the tests say: no difference found beyond those the module comments name",
+            "odd h2 hosts and paths (`*`, trailing colon, zone, port 99999, IPv6 with and without brackets): refused or sent as the comments say",
+            "an h2 server that resets with NO_ERROR before its end passes for a whole answer: read in the code and its test, and the module comment admits it, so not listed as a finding",
+            "transport tests 40 times with three busy loops per core: no failure; formatting, clippy and docs of the crate are clean",
+            "leak gate over the change: nothing found; the change touches no dependency, workflow, limit or permission, adds no unsafe, and removes no test"
+          ],
+          "failed": 0
+        }
+      ]
     }
   ],
   "findings": [
@@ -129,7 +189,9 @@
       "line": 214,
       "why": "The server answers 200, sends DATA `back` without END_STREAM, then RST_STREAM with NO_ERROR. `poll_read` turns any reset with NO_ERROR into end of file without knowing whether END_STREAM came, so a body that was cut is passed on as complete and nobody hears of it. The reference gives the 4 bytes and then `stream error: stream ID 1; NO_ERROR; received from peer`. Only a reset that follows END_STREAM may be taken for an end. The list of intended differences at the top of the file does not name this; two of the new tests assert it.",
       "proof": "#!/usr/bin/env bash\n# 10: the defect is there. 0: it is not. Anything else: the proof did not work.\nset -u\ndir=crates/clash-core/src/proxies/transport\n[ -f \"$dir/mod.rs\" ] || exit 3\nname=\"proof_reset\"\nkept=$(mktemp) && out=$(mktemp) || exit 3\ncp -p \"$dir/mod.rs\" \"$kept\" || exit 3\ntrap 'cp -p \"$kept\" \"$dir/mod.rs\"; rm -f \"${kept:?}\" \"${out:?}\" \"${dir:?}/${name:?}.rs\"' EXIT\nprintf '\\n#[cfg(test)]\\nmod %s;\\n' \"$name\" >> \"$dir/mod.rs\"\ncat > \"$dir/$name.rs\" <<'RUST'\n#![allow(warnings, clippy::all)]\nuse std::time::Duration;\nuse tokio::io::{AsyncReadExt, AsyncWriteExt, duplex};\nuse tokio::time::{sleep, timeout};\nuse super::{h2, http};\nuse crate::config::proxy_options::{H2, HttpTransport};\n\nasync fn asked(options: &HttpTransport, body: &[u8]) -> Option<String> {\n    let (near, mut far) = duplex(1 << 20);\n    let mut stream = http::open(Box::new(near), \"a.test\", options).await.ok()?;\n    stream.write_all(body).await.unwrap();\n    stream.shutdown().await.unwrap();\n    drop(stream);\n    let mut heard = Vec::new();\n    far.read_to_end(&mut heard).await.unwrap();\n    Some(String::from_utf8_lossy(&heard).into_owned())\n}\n\nfn frame(kind: u8, flags: u8, stream: u32, held: &[u8]) -> Vec<u8> {\n    let mut all = vec![0, 0, held.len() as u8, kind, flags];\n    all.extend(stream.to_be_bytes());\n    all.extend(held);\n    all\n}\n\n/// A server that says yes, and then `more`.\nasync fn opened(host: &str, path: &str, more: Vec<Vec<u8>>) -> std::io::Result<crate::stream::BoxStream> {\n    let (near, far) = duplex(1 << 20);\n    let (mut reader, mut writer) = tokio::io::split(far);\n    tokio::spawn(async move {\n        let mut room = [0; 4096];\n        while matches!(reader.read(&mut room).await, Ok(count) if count > 0) {}\n    });\n    tokio::spawn(async move {\n        sleep(Duration::from_millis(50)).await;\n        let _ = writer.write_all(&frame(4, 0, 0, &[])).await;\n        let _ = writer.write_all(&frame(1, 4, 1, &[0x88])).await;\n        for part in more {\n            sleep(Duration::from_millis(50)).await;\n            let _ = writer.write_all(&part).await;\n        }\n        sleep(Duration::from_secs(30)).await;\n    });\n    let options = H2 { host: vec![host.to_owned()], path: path.to_owned() };\n    timeout(Duration::from_secs(10), h2::open(Box::new(near), &options)).await.expect(\"an answer\")\n}\n\n#[tokio::test]\nasync fn proof() {\n    let is_there: bool = {\n        let more = vec![frame(0, 0, 1, b\"back\"), frame(3, 0, 1, &[0; 4])];\n        let mut stream = opened(\"a.test\", \"/\", more).await.expect(\"a stream\");\n        let mut read = Vec::new();\n        let end = timeout(Duration::from_secs(10), stream.read_to_end(&mut read)).await.expect(\"an end\");\n        assert!(b\"back\".starts_with(&read[..]));\n        end.is_ok()\n    };\n    println!(\"\\nVERDICT {}\", if is_there { \"DEFECT\" } else { \"FINE\" });\n}\nRUST\ncargo test --offline -p clash-core --lib \"transport::$name::proof\" -- --nocapture > \"$out\" 2>&1\nif grep -q '^VERDICT DEFECT' \"$out\"; then exit 10; fi\nif grep -q '^VERDICT FINE' \"$out\"; then exit 0; fi\ntail -40 \"$out\" >&2\nexit 2\n",
-      "status": "proven"
+      "status": "proven",
+      "answer": "Let through: a server sends this reset once it needs no more of the request, which is no error (RFC 9113, 8.1), and servers made with Go do it after every early answer. The library does not tell whether the end came before, so that the two cannot be told apart. The head of the file says so.",
+      "answered_for": "c4c6e68b9e7ded272bb8fb25e7cec07c7938ebcd54d344dcca912de26583b40a"
     },
     {
       "id": "1A2",
@@ -138,7 +200,9 @@
       "line": 88,
       "why": "After `is_host`, which is the check of the reference, the host must also pass `http::uri::Authority`, which is stricter. With `host: [\"2001:db8::1\"]` `open` fails with `http2: invalid Host header` before anything is sent; the reference sends `:authority: 2001:db8::1`. The same happens for `a%41`, `a:b:c` and `[::1`. If it is one host of several, the connection fails only now and then, by chance. The http transport of the same change takes such a host. The top of the file lists only non-ASCII hosts as refused on purpose.",
       "proof": "#!/usr/bin/env bash\n# 10: the defect is there. 0: it is not. Anything else: the proof did not work.\nset -u\ndir=crates/clash-core/src/proxies/transport\n[ -f \"$dir/mod.rs\" ] || exit 3\nname=\"proof_host\"\nkept=$(mktemp) && out=$(mktemp) || exit 3\ncp -p \"$dir/mod.rs\" \"$kept\" || exit 3\ntrap 'cp -p \"$kept\" \"$dir/mod.rs\"; rm -f \"${kept:?}\" \"${out:?}\" \"${dir:?}/${name:?}.rs\"' EXIT\nprintf '\\n#[cfg(test)]\\nmod %s;\\n' \"$name\" >> \"$dir/mod.rs\"\ncat > \"$dir/$name.rs\" <<'RUST'\n#![allow(warnings, clippy::all)]\nuse std::time::Duration;\nuse tokio::io::{AsyncReadExt, AsyncWriteExt, duplex};\nuse tokio::time::{sleep, timeout};\nuse super::{h2, http};\nuse crate::config::proxy_options::{H2, HttpTransport};\n\nasync fn asked(options: &HttpTransport, body: &[u8]) -> Option<String> {\n    let (near, mut far) = duplex(1 << 20);\n    let mut stream = http::open(Box::new(near), \"a.test\", options).await.ok()?;\n    stream.write_all(body).await.unwrap();\n    stream.shutdown().await.unwrap();\n    drop(stream);\n    let mut heard = Vec::new();\n    far.read_to_end(&mut heard).await.unwrap();\n    Some(String::from_utf8_lossy(&heard).into_owned())\n}\n\nfn frame(kind: u8, flags: u8, stream: u32, held: &[u8]) -> Vec<u8> {\n    let mut all = vec![0, 0, held.len() as u8, kind, flags];\n    all.extend(stream.to_be_bytes());\n    all.extend(held);\n    all\n}\n\n/// A server that says yes, and then `more`.\nasync fn opened(host: &str, path: &str, more: Vec<Vec<u8>>) -> std::io::Result<crate::stream::BoxStream> {\n    let (near, far) = duplex(1 << 20);\n    let (mut reader, mut writer) = tokio::io::split(far);\n    tokio::spawn(async move {\n        let mut room = [0; 4096];\n        while matches!(reader.read(&mut room).await, Ok(count) if count > 0) {}\n    });\n    tokio::spawn(async move {\n        sleep(Duration::from_millis(50)).await;\n        let _ = writer.write_all(&frame(4, 0, 0, &[])).await;\n        let _ = writer.write_all(&frame(1, 4, 1, &[0x88])).await;\n        for part in more {\n            sleep(Duration::from_millis(50)).await;\n            let _ = writer.write_all(&part).await;\n        }\n        sleep(Duration::from_secs(30)).await;\n    });\n    let options = H2 { host: vec![host.to_owned()], path: path.to_owned() };\n    timeout(Duration::from_secs(10), h2::open(Box::new(near), &options)).await.expect(\"an answer\")\n}\n\n#[tokio::test]\nasync fn proof() {\n    let is_there: bool = {\n        match opened(\"2001:db8::1\", \"/\", vec![]).await {\n            Ok(_) => false,\n            Err(why) => {\n                println!(\"{why}\");\n                true\n            }\n        }\n    };\n    println!(\"\\nVERDICT {}\", if is_there { \"DEFECT\" } else { \"FINE\" });\n}\nRUST\ncargo test --offline -p clash-core --lib \"transport::$name::proof\" -- --nocapture > \"$out\" 2>&1\nif grep -q '^VERDICT DEFECT' \"$out\"; then exit 10; fi\nif grep -q '^VERDICT FINE' \"$out\"; then exit 0; fi\ntail -40 \"$out\" >&2\nexit 2\n",
-      "status": "proven"
+      "status": "proven",
+      "answer": "Let through: nothing goes out and the error says why. The library for HTTP/2 takes only hosts that a URL can have, and the profile can write such an address in brackets. The head of the file names it.",
+      "answered_for": "c4c6e68b9e7ded272bb8fb25e7cec07c7938ebcd54d344dcca912de26583b40a"
     },
     {
       "id": "1A3",
@@ -174,7 +238,9 @@
       "line": 214,
       "why": "The server sends 200, `back`, and then RST_STREAM(NO_ERROR) without ever setting END_STREAM. read_to_end gives Ok with `back`. The comment says 'It has said everything', but the code never looks whether END_STREAM came, so an answer that was cut is passed on as whole. HTTP/2 allows NO_ERROR as no failure only after a complete response. The reference, run against the same frames, returns `stream error: stream ID 1; NO_ERROR; received from peer` after `back`. The head of the file lists what differs from the reference and does not name this; a_server_that_says_no_is_heard and who_wants_to_hear_no_more_got_what_was_sent reset without an end and assert a clean one, so the tests hold the defect in place. Only a reset behind END_STREAM should be an end.",
       "proof": "#!/usr/bin/env bash\n# Adds a test of its own next to the transports, runs it, and takes it away again.\nset -u\ndir=crates/clash-core/src/proxies/transport\n[ -f \"$dir/mod.rs\" ] && [ ! -e \"$dir/zz_proof.rs\" ] || exit 3\nkeep=$(mktemp) && cp \"$dir/mod.rs\" \"$keep\" || exit 3\ntrap 'cp \"$keep\" \"$dir/mod.rs\"; rm -f \"$dir/zz_proof.rs\" \"$keep\"' EXIT\nprintf '\\n#[cfg(test)]\\nmod zz_proof;\\n' >> \"$dir/mod.rs\"\ncat > \"$dir/zz_proof.rs\" <<'RUST'\nuse std::time::Duration;\n\nuse bytes::Bytes;\nuse tokio::io::{AsyncReadExt, AsyncWriteExt, duplex};\nuse tokio::time::{sleep, timeout};\n\nuse super::h2::open;\nuse crate::config::proxy_options::H2;\nuse crate::stream::BoxStream;\n\ntype Server = (::http::Request<::h2::RecvStream>, ::h2::SendStream<Bytes>);\n\nasync fn opened(window: u32) -> (BoxStream, Server) {\n    let (client, server) = duplex(1 << 16);\n    let options = H2 { host: vec![\"a.test\".to_owned()], path: \"/\".to_owned() };\n    let (stream, server) = tokio::join!(open(Box::new(client), &options), async {\n        let mut connection = ::h2::server::Builder::new()\n            .initial_window_size(window)\n            .handshake::<_, Bytes>(server)\n            .await\n            .unwrap();\n        let (request, mut respond) = connection.accept().await.unwrap().unwrap();\n        let sender = respond.send_response(::http::Response::new(()), false).unwrap();\n        tokio::spawn(async move { while connection.accept().await.is_some() {} });\n        (request, sender)\n    });\n    let stream = stream.unwrap();\n    sleep(Duration::from_millis(100)).await;\n    (stream, server)\n}\n\nfn verdict(is_there: bool) {\n    eprintln!(\"{}\", if is_there { \"VERDICT-PRESENT\" } else { \"VERDICT-ABSENT\" });\n}\n\n#[tokio::test]\nasync fn zz_proof() {\n    let (mut stream, (_request, mut sender)) = opened(65535).await;\n    sender.send_data(Bytes::from_static(b\"back\"), false).unwrap();\n    sleep(Duration::from_millis(100)).await;\n    sender.send_reset(::h2::Reason::NO_ERROR);\n    let mut read = Vec::new();\n    let end = timeout(Duration::from_secs(5), stream.read_to_end(&mut read)).await;\n    let end = end.expect(\"an end\");\n    stream.write(b\"x\").await.expect_err(\"it was reset\");\n    verdict(end.is_ok());\n}\nRUST\nout=$(cargo test --offline --locked -p clash-core --lib zz_proof -- --nocapture 2>&1)\ncase $out in\n  *VERDICT-PRESENT*) exit 10 ;;\n  *VERDICT-ABSENT*) exit 0 ;;\nesac\nprintf '%s\\n' \"$out\" | tail -40\nexit 4\n",
-      "status": "proven"
+      "status": "proven",
+      "answer": "Let through: a server sends this reset once it needs no more of the request, which is no error (RFC 9113, 8.1), and servers made with Go do it after every early answer. The library does not tell whether the end came before, so that the two cannot be told apart. The head of the file says so.",
+      "answered_for": "c4c6e68b9e7ded272bb8fb25e7cec07c7938ebcd54d344dcca912de26583b40a"
     },
     {
       "id": "1B2",
@@ -192,7 +258,9 @@
       "line": 282,
       "why": "The only thing that bounds `wire.out` is `ready!(self.wire.poll_send(cx))?` at the start of poll_write. Take that line out and every write is accepted at once while the server reads nothing, so an upload to a slow server is held in memory whole. All transport tests still pass: much_arrives_whole writes 200000 bytes through a pipe of 1000, but only compares what arrives, never that a writer has to wait. A test should write to a server that does not read and expect Pending after a bounded amount.",
       "proof": "#!/usr/bin/env bash\n# Breaks the code on purpose, runs the tests that are there, and puts it back. 10: no test notices.\nset -u\nfile=crates/clash-core/src/proxies/transport/http.rs\nrun() { cargo test --offline --locked -p clash-core --lib proxies::transport; }\n[ -f \"$file\" ] && run > /dev/null 2>&1 || exit 3\nkeep=$(mktemp) && cp \"$file\" \"$keep\" || exit 3\ntrap 'cp \"$keep\" \"$file\"; rm -f \"$keep\"' EXIT\npython3 - \"$file\" <<'PY' || exit 4\nimport sys\npath = sys.argv[1]\ntext = open(path, encoding=\"utf-8\").read()\nold = '        ready!(self.wire.poll_send(cx))?;\\n        let part'\nif text.count(old) != 1:\n    sys.exit(1)\nopen(path, \"w\", encoding=\"utf-8\").write(text.replace(old, '        let part'))\nPY\ncargo test --offline --locked -p clash-core --lib --no-run > /dev/null 2>&1 || exit 5\nif run > /dev/null 2>&1; then exit 10; fi\nexit 0\n",
-      "status": "unproven"
+      "status": "unproven",
+      "answer": "Mended: a_writer_waits_for_the_server fails when a write does not wait for the one before it. The proof changes a line that was written anew and can no longer decide.",
+      "answered_for": "c4c6e68b9e7ded272bb8fb25e7cec07c7938ebcd54d344dcca912de26583b40a"
     },
     {
       "id": "1B4",
@@ -219,7 +287,9 @@
       "line": 88,
       "why": "`request` says it 'names the same errors as the reference'. For the hosts `2001:db8::1`, `fe80::1%eth0` and `a%b.test` is_host says yes, but then `Authority::try_from` of the http crate refuses them, and open fails with `http2: invalid Host header`. The reference, asked with the same hosts, sends the request with `:authority` as written. A profile that works there does not connect here, and the message blames a rule the reference does not have. Neither the list of differences nor a test names it: what_cannot_be_asked_is_refused has only `a/b`, which both refuse.",
       "proof": "#!/usr/bin/env bash\n# Adds a test of its own next to the transports, runs it, and takes it away again.\nset -u\ndir=crates/clash-core/src/proxies/transport\n[ -f \"$dir/mod.rs\" ] && [ ! -e \"$dir/zz_proof.rs\" ] || exit 3\nkeep=$(mktemp) && cp \"$dir/mod.rs\" \"$keep\" || exit 3\ntrap 'cp \"$keep\" \"$dir/mod.rs\"; rm -f \"$dir/zz_proof.rs\" \"$keep\"' EXIT\nprintf '\\n#[cfg(test)]\\nmod zz_proof;\\n' >> \"$dir/mod.rs\"\ncat > \"$dir/zz_proof.rs\" <<'RUST'\nuse std::time::Duration;\n\nuse bytes::Bytes;\nuse tokio::io::{AsyncReadExt, AsyncWriteExt, duplex};\nuse tokio::time::{sleep, timeout};\n\nuse super::h2::open;\nuse crate::config::proxy_options::H2;\nuse crate::stream::BoxStream;\n\ntype Server = (::http::Request<::h2::RecvStream>, ::h2::SendStream<Bytes>);\n\nasync fn opened(window: u32) -> (BoxStream, Server) {\n    let (client, server) = duplex(1 << 16);\n    let options = H2 { host: vec![\"a.test\".to_owned()], path: \"/\".to_owned() };\n    let (stream, server) = tokio::join!(open(Box::new(client), &options), async {\n        let mut connection = ::h2::server::Builder::new()\n            .initial_window_size(window)\n            .handshake::<_, Bytes>(server)\n            .await\n            .unwrap();\n        let (request, mut respond) = connection.accept().await.unwrap().unwrap();\n        let sender = respond.send_response(::http::Response::new(()), false).unwrap();\n        tokio::spawn(async move { while connection.accept().await.is_some() {} });\n        (request, sender)\n    });\n    let stream = stream.unwrap();\n    sleep(Duration::from_millis(100)).await;\n    (stream, server)\n}\n\nfn verdict(is_there: bool) {\n    eprintln!(\"{}\", if is_there { \"VERDICT-PRESENT\" } else { \"VERDICT-ABSENT\" });\n}\n\n#[tokio::test]\nasync fn zz_proof() {\n    drop(opened(65535).await);\n    let (client, mut server) = duplex(1 << 16);\n    let options = H2 { host: vec![\"2001:db8::1\".to_owned()], path: \"/\".to_owned() };\n    let opening = timeout(Duration::from_millis(500), open(Box::new(client), &options)).await;\n    let _ = server.write(b\"\").await;\n    let _ = timeout(Duration::from_millis(100), server.read(&mut [0; 1])).await;\n    // One that asks waits for the answer, which never comes.\n    verdict(matches!(opening, Ok(Err(why)) if why.to_string().contains(\"invalid Host header\")));\n}\nRUST\nout=$(cargo test --offline --locked -p clash-core --lib zz_proof -- --nocapture 2>&1)\ncase $out in\n  *VERDICT-PRESENT*) exit 10 ;;\n  *VERDICT-ABSENT*) exit 0 ;;\nesac\nprintf '%s\\n' \"$out\" | tail -40\nexit 4\n",
-      "status": "proven"
+      "status": "proven",
+      "answer": "Let through: nothing goes out and the error says why. The library for HTTP/2 takes only hosts that a URL can have, and the profile can write such an address in brackets. The head of the file names it.",
+      "answered_for": "c4c6e68b9e7ded272bb8fb25e7cec07c7938ebcd54d344dcca912de26583b40a"
     },
     {
       "id": "1B7",
@@ -237,7 +307,7 @@
       "line": 183,
       "why": "`poll_sent` says it waits until everything was sent, but it counts the parts that were dropped. The HTTP/2 library copies a small part into its own buffer and drops it before it is written to the stream below. With a server that does not read for a while, 100 written bytes are flushed with Ok although at most 20 can have left; drop the stream, let the server read again after 6 s, and it gets 11 of the 100, as the connection was given up after PATIENCE. Flush should stay pending, as it does for 800 bytes, or the bytes should arrive.",
       "proof": "#!/usr/bin/env bash\n# A flush that said Ok, a server that reads again after 6 s: 10 if flushed bytes were lost.\nset -u\nF=crates/clash-core/src/proxies/transport/h2.rs\n[ -f \"$F\" ] || exit 3\nK=$(mktemp); O=$(mktemp); cp \"$F\" \"$K\"\ntrap 'cp \"$K\" \"$F\"; rm -f \"$K\" \"$O\"' EXIT\ncat >> \"$F\" <<'R'\n\n#[cfg(test)]\nmod proof_flush {\n    use std::time::Duration;\n    use tokio::io::{AsyncReadExt, AsyncWriteExt};\n    use tokio::time::{sleep, timeout};\n    // Settings, the answer to those of the client, and `:status: 200`.\n    const YES: &[u8] = b\"\\0\\0\\0\\x04\\0\\0\\0\\0\\0\\0\\0\\0\\x04\\x01\\0\\0\\0\\0\\0\\0\\x01\\x01\\x04\\0\\0\\0\\x01\\x88\";\n    #[tokio::test]\n    async fn proof_flush() {\n        let (near, mut far) = tokio::io::duplex(20);\n        let options = crate::config::proxy_options::H2 { host: vec![\"a.test\".to_owned()], path: \"/\".to_owned() };\n        let server = async {\n            let mut room = [0; 4096];\n            let quiet = Duration::from_millis(200);\n            while let Ok(Ok(1..)) = timeout(quiet, far.read(&mut room)).await {}\n            far.write_all(YES).await.unwrap();\n            while let Ok(Ok(1..)) = timeout(quiet, far.read(&mut room)).await {}\n            far\n        };\n        let (stream, mut far) = tokio::join!(super::open(Box::new(near), &options), server);\n        let mut stream = stream.unwrap();\n        // The server reads nothing now, and only 20 bytes fit in between.\n        let sending = async {\n            stream.write_all(&[0xAB; 100]).await?;\n            stream.flush().await\n        };\n        if !matches!(timeout(Duration::from_secs(1), sending).await, Ok(Ok(()))) {\n            println!(\"PROOF=fine (flush waits)\");\n            return;\n        }\n        drop(stream);\n        sleep(Duration::from_secs(6)).await;\n        let mut heard = Vec::new();\n        let _ = timeout(Duration::from_secs(2), far.read_to_end(&mut heard)).await;\n        let count = heard.iter().filter(|byte| **byte == 0xAB).count();\n        println!(\"PROOF={} ({count} of 100)\", if count < 100 { \"defect\" } else { \"fine\" });\n    }\n}\nR\ntimeout 900 cargo test --offline -p clash-core --lib proof_flush -- --nocapture > \"$O\" 2>&1\ngrep -o 'PROOF=.*' \"$O\"\ngrep -q 'PROOF=defect' \"$O\" && exit 10\ngrep -q 'PROOF=fine' \"$O\" && exit 0\ntail -20 \"$O\"; exit 3\n",
-      "status": "proven"
+      "status": "fixed"
     },
     {
       "id": "2B2",
@@ -246,7 +316,7 @@
       "line": 219,
       "why": "`why.is_reset()` is all that keeps a GOAWAY with NO_ERROR in the middle of a body from reading as a clean end. Without it, `back` followed by such a GOAWAY gives Ok(4) in place of an error, and all tests of h2 pass. The test that cuts the answer at every length only ends the stream below. One with a GOAWAY is missing, though a cut answer is part of what was asked for.",
       "proof": "#!/usr/bin/env bash\n# Takes a GOAWAY without an error in the middle of a body for a clean end.\n# 10 if the tests of this transport still pass with that, 0 if one of them fails.\nset -u\nF=crates/clash-core/src/proxies/transport/h2.rs\n[ -f \"$F\" ] || exit 3\nK=$(mktemp); O=$(mktemp); cp \"$F\" \"$K\"\ntrap 'cp \"$K\" \"$F\"; rm -f \"$K\" \"$O\"' EXIT\nperl -0pi -e 's/ && why\\.is_reset\\(\\)//' \"$F\"\ncmp -s \"$F\" \"$K\" && { echo \"nothing to change\"; exit 3; }\ntimeout 900 cargo test --offline -p clash-core --lib proxies::transport::h2:: > \"$O\" 2>&1\ngrep -qE '^running [1-9]' \"$O\" || { tail -20 \"$O\"; exit 3; }\ngrep -q '^test result: ok' \"$O\" && exit 10\ngrep -q '^test result: FAILED' \"$O\" && exit 0\ntail -20 \"$O\"; exit 3\n",
-      "status": "proven"
+      "status": "fixed"
     },
     {
       "id": "2B3",
@@ -255,7 +325,7 @@
       "line": 66,
       "why": "Once the stream is dropped, the connection goes on for a moment to send what it holds. With that line taken out, a server behind a slow pipe gets 11 of 100 flushed bytes, where it gets all of them now. All tests pass, even `what_was_flushed_arrives_though_nobody_holds_the_stream`: its last part is too long to stay in the buffer of the library. It needs a short one, too.",
       "proof": "#!/usr/bin/env bash\n# Drops the connection with its stream at once, with what was flushed still in it.\n# 10 if the tests of this transport still pass with that, 0 if one of them fails.\nset -u\nF=crates/clash-core/src/proxies/transport/h2.rs\n[ -f \"$F\" ] || exit 3\nK=$(mktemp); O=$(mktemp); cp \"$F\" \"$K\"\ntrap 'cp \"$K\" \"$F\"; rm -f \"$K\" \"$O\"' EXIT\nperl -0pi -e 's/let _ = timeout\\(PATIENCE, connection\\)\\.await;//' \"$F\"\ncmp -s \"$F\" \"$K\" && { echo \"nothing to change\"; exit 3; }\ntimeout 900 cargo test --offline -p clash-core --lib proxies::transport::h2:: > \"$O\" 2>&1\ngrep -qE '^running [1-9]' \"$O\" || { tail -20 \"$O\"; exit 3; }\ngrep -q '^test result: ok' \"$O\" && exit 10\ngrep -q '^test result: FAILED' \"$O\" && exit 0\ntail -20 \"$O\"; exit 3\n",
-      "status": "proven"
+      "status": "fixed"
     },
     {
       "id": "2B4",
@@ -264,7 +334,7 @@
       "line": 66,
       "why": "PATIENCE lets go of the server after 5 s when it does not read. With the limit taken out, a connection whose stream is gone was still held after 6 s with a server that reads nothing, and nothing would ever end it. All tests pass: in `a_connection_ends_with_its_stream` the server reads everything, so the limit is never needed.",
       "proof": "#!/usr/bin/env bash\n# Keeps a connection that nobody holds without any limit in time.\n# 10 if the tests of this transport still pass with that, 0 if one of them fails.\nset -u\nF=crates/clash-core/src/proxies/transport/h2.rs\n[ -f \"$F\" ] || exit 3\nK=$(mktemp); O=$(mktemp); cp \"$F\" \"$K\"\ntrap 'cp \"$K\" \"$F\"; rm -f \"$K\" \"$O\"' EXIT\nperl -0pi -e 's/timeout\\(PATIENCE, connection\\)\\.await/connection.await/' \"$F\"\ncmp -s \"$F\" \"$K\" && { echo \"nothing to change\"; exit 3; }\ntimeout 900 cargo test --offline -p clash-core --lib proxies::transport::h2:: > \"$O\" 2>&1\ngrep -qE '^running [1-9]' \"$O\" || { tail -20 \"$O\"; exit 3; }\ngrep -q '^test result: ok' \"$O\" && exit 10\ngrep -q '^test result: FAILED' \"$O\" && exit 0\ntail -20 \"$O\"; exit 3\n",
-      "status": "proven"
+      "status": "fixed"
     },
     {
       "id": "2B5",
@@ -273,7 +343,7 @@
       "line": 35,
       "why": "WINDOW is what bounds the memory of a stream that is not read. At 512 MiB in place of 512 KiB, a stream that nobody reads took 20 MiB from the server, where I stopped, against 573440 bytes now. All tests pass. Leaving out either call that sets the window, or the one for WAITING, is not noticed either.",
       "proof": "#!/usr/bin/env bash\n# Lets a server send 512 MiB that nobody reads, not 512 KiB.\n# 10 if the tests of this transport still pass with that, 0 if one of them fails.\nset -u\nF=crates/clash-core/src/proxies/transport/h2.rs\n[ -f \"$F\" ] || exit 3\nK=$(mktemp); O=$(mktemp); cp \"$F\" \"$K\"\ntrap 'cp \"$K\" \"$F\"; rm -f \"$K\" \"$O\"' EXIT\nperl -0pi -e 's/const WINDOW: u32 = [^;]*;/const WINDOW: u32 = 512 << 20;/' \"$F\"\ncmp -s \"$F\" \"$K\" && { echo \"nothing to change\"; exit 3; }\ntimeout 900 cargo test --offline -p clash-core --lib proxies::transport::h2:: > \"$O\" 2>&1\ngrep -qE '^running [1-9]' \"$O\" || { tail -20 \"$O\"; exit 3; }\ngrep -q '^test result: ok' \"$O\" && exit 10\ngrep -q '^test result: FAILED' \"$O\" && exit 0\ntail -20 \"$O\"; exit 3\n",
-      "status": "proven"
+      "status": "fixed"
     },
     {
       "id": "2B6",
@@ -282,7 +352,62 @@
       "line": 327,
       "why": "After the first bytes, no more than MOST is to be copied and taken at once. With `let mut part = buf;` a single write of any size is copied whole into the buffer, and all tests of http pass. So the obvious wrong repair of the panic on this line goes through. A second write of more than 16 KiB should be checked to take 16384.",
       "proof": "#!/usr/bin/env bash\n# Takes a write of any size at once, without the limit MOST.\n# 10 if the tests of this transport still pass with that, 0 if one of them fails.\nset -u\nF=crates/clash-core/src/proxies/transport/http.rs\n[ -f \"$F\" ] || exit 3\nK=$(mktemp); O=$(mktemp); cp \"$F\" \"$K\"\ntrap 'cp \"$K\" \"$F\"; rm -f \"$K\" \"$O\"' EXIT\nperl -0pi -e 's/let mut part = &buf\\[[^;]*\\];/let mut part = buf;/' \"$F\"\ncmp -s \"$F\" \"$K\" && { echo \"nothing to change\"; exit 3; }\ntimeout 900 cargo test --offline -p clash-core --lib proxies::transport::http:: > \"$O\" 2>&1\ngrep -qE '^running [1-9]' \"$O\" || { tail -20 \"$O\"; exit 3; }\ngrep -q '^test result: ok' \"$O\" && exit 10\ngrep -q '^test result: FAILED' \"$O\" && exit 0\ntail -20 \"$O\"; exit 3\n",
-      "status": "proven"
+      "status": "fixed"
+    },
+    {
+      "id": "3B1",
+      "title": "No test notices if h2 no longer tells the stream below to flush",
+      "file": "crates/clash-core/src/proxies/transport/h2.rs",
+      "line": 173,
+      "why": "With the `poll_flush` of the stream below replaced by an immediate Ok, all transport tests stay green. Over a stream that holds bytes back until flushed (a BufWriter; what wire.rs says TLS does) the preface and the request then never leave and `open` waits for good; that was confirmed with a BufWriter. `flush` on the tunnel would also report success for bytes that were not sent. http has such a test (`a_stream_that_holds_bytes_back_is_told_to_send_them`), h2 has none: its tests use only a bare duplex, whose flush does nothing.",
+      "proof": "#!/usr/bin/env bash\n# Takes out that the stream below is told to flush, and looks whether a test notices.\nset -u\nfile=crates/clash-core/src/proxies/transport/h2.rs\n[ -f \"$file\" ] || exit 2\nkeep=$(mktemp) && cp \"$file\" \"$keep\" || exit 2\ntrap 'cp \"$keep\" \"$file\"; rm -f \"$keep\"' EXIT\ntests() { timeout 300 cargo test --offline -p clash-core --lib proxies::transport:: 2>&1; }\n# They have to pass as they are.\ntests | grep -q '^test result: ok' || exit 2\npython3 -I - \"$file\" <<'PY' || exit 3\nimport re, sys\ntext = open(sys.argv[1]).read()\nnew, count = re.subn(r'''Pin::new\\(&mut self\\.stream\\)\\.poll_flush\\(cx\\)''', lambda _: '''Poll::Ready(Ok::<(), io::Error>(()))''', text, count=1, flags=re.S)\nif count != 1:\n    sys.exit(1)\nopen(sys.argv[1], 'w').write(new)\nPY\nout=$(tests)\ncase \"$out\" in\n  *\"could not compile\"*) printf '%s\\n' \"$out\" | tail -30 >&2; exit 4 ;;\n  *\"test result: ok\"*) exit 10 ;;\nesac\nexit 0\n",
+      "status": "proven",
+      "answer": "Let through: the code is right, and only a test is missing. It is written on the branch http-tests, which follows this change; there it passes, and fails when the code is broken in this way.",
+      "answered_for": "c4c6e68b9e7ded272bb8fb25e7cec07c7938ebcd54d344dcca912de26583b40a"
+    },
+    {
+      "id": "3B2",
+      "title": "No test notices if an empty first write uses up the http request",
+      "file": "crates/clash-core/src/proxies/transport/http.rs",
+      "line": 323,
+      "why": "Without the guard for an empty buffer all tests stay green. An empty write followed by `hello` then sends the head with `Content-Length: 0`, and `hello` goes out behind it as bytes that no request announced (confirmed). The guard is what keeps the request for the first real bytes, and nothing covers it.",
+      "proof": "#!/usr/bin/env bash\n# Takes out the guard for an empty write, and looks whether a test notices.\nset -u\nfile=crates/clash-core/src/proxies/transport/http.rs\n[ -f \"$file\" ] || exit 2\nkeep=$(mktemp) && cp \"$file\" \"$keep\" || exit 2\ntrap 'cp \"$keep\" \"$file\"; rm -f \"$keep\"' EXIT\ntests() { timeout 300 cargo test --offline -p clash-core --lib proxies::transport:: 2>&1; }\n# They have to pass as they are.\ntests | grep -q '^test result: ok' || exit 2\npython3 -I - \"$file\" <<'PY' || exit 3\nimport re, sys\ntext = open(sys.argv[1]).read()\nnew, count = re.subn(r'''(?<=buf: &\\[u8\\],\\n    \\) -> Poll<io::Result<usize>> \\{\\n)        if buf\\.is_empty\\(\\) \\{.*?\\n        \\}\\n''', lambda _: '''''', text, count=1, flags=re.S)\nif count != 1:\n    sys.exit(1)\nopen(sys.argv[1], 'w').write(new)\nPY\nout=$(tests)\ncase \"$out\" in\n  *\"could not compile\"*) printf '%s\\n' \"$out\" | tail -30 >&2; exit 4 ;;\n  *\"test result: ok\"*) exit 10 ;;\nesac\nexit 0\n",
+      "status": "proven",
+      "answer": "Let through: the code is right, and only a test is missing. It is written on the branch http-tests, which follows this change; there it passes, and fails when the code is broken in this way.",
+      "answered_for": "c4c6e68b9e7ded272bb8fb25e7cec07c7938ebcd54d344dcca912de26583b40a"
+    },
+    {
+      "id": "3B3",
+      "title": "No test notices if an empty write on h2 waits for good",
+      "file": "crates/clash-core/src/proxies/transport/h2.rs",
+      "line": 301,
+      "why": "Without the guard for an empty buffer all tests stay green. `write(&[])` then reserves no capacity and waits for some that never comes (confirmed: no return within 2 s on a healthy stream). It should give Ok(0) at once.",
+      "proof": "#!/usr/bin/env bash\n# Takes out the guard for an empty write, and looks whether a test notices.\nset -u\nfile=crates/clash-core/src/proxies/transport/h2.rs\n[ -f \"$file\" ] || exit 2\nkeep=$(mktemp) && cp \"$file\" \"$keep\" || exit 2\ntrap 'cp \"$keep\" \"$file\"; rm -f \"$keep\"' EXIT\ntests() { timeout 300 cargo test --offline -p clash-core --lib proxies::transport:: 2>&1; }\n# They have to pass as they are.\ntests | grep -q '^test result: ok' || exit 2\npython3 -I - \"$file\" <<'PY' || exit 3\nimport re, sys\ntext = open(sys.argv[1]).read()\nnew, count = re.subn(r'''        if buf\\.is_empty\\(\\) \\{.*?\\n        \\}\\n''', lambda _: '''''', text, count=1, flags=re.S)\nif count != 1:\n    sys.exit(1)\nopen(sys.argv[1], 'w').write(new)\nPY\nout=$(tests)\ncase \"$out\" in\n  *\"could not compile\"*) printf '%s\\n' \"$out\" | tail -30 >&2; exit 4 ;;\n  *\"test result: ok\"*) exit 10 ;;\nesac\nexit 0\n",
+      "status": "proven",
+      "answer": "Let through: the code is right, and only a test is missing. It is written on the branch http-tests, which follows this change; there it passes, and fails when the code is broken in this way.",
+      "answered_for": "c4c6e68b9e7ded272bb8fb25e7cec07c7938ebcd54d344dcca912de26583b40a"
+    },
+    {
+      "id": "3B4",
+      "title": "No test notices if h2 never shuts down the stream below",
+      "file": "crates/clash-core/src/proxies/transport/h2.rs",
+      "line": 185,
+      "why": "With `poll_shutdown` of the stream below replaced by an immediate Ok all tests stay green. The stream below then hears nothing of a shutdown when the tunnel is dropped (confirmed with a stream that records it), so TLS would end without its closing alert. `a_connection_ends_with_its_stream` only sees the duplex being dropped, which looks the same.",
+      "proof": "#!/usr/bin/env bash\n# Takes out that the stream below is shut down, and looks whether a test notices.\nset -u\nfile=crates/clash-core/src/proxies/transport/h2.rs\n[ -f \"$file\" ] || exit 2\nkeep=$(mktemp) && cp \"$file\" \"$keep\" || exit 2\ntrap 'cp \"$keep\" \"$file\"; rm -f \"$keep\"' EXIT\ntests() { timeout 300 cargo test --offline -p clash-core --lib proxies::transport:: 2>&1; }\n# They have to pass as they are.\ntests | grep -q '^test result: ok' || exit 2\npython3 -I - \"$file\" <<'PY' || exit 3\nimport re, sys\ntext = open(sys.argv[1]).read()\nnew, count = re.subn(r'''Pin::new\\(&mut self\\.stream\\)\\.poll_shutdown\\(cx\\)''', lambda _: '''{ let _ = cx; Poll::Ready(Ok(())) }''', text, count=1, flags=re.S)\nif count != 1:\n    sys.exit(1)\nopen(sys.argv[1], 'w').write(new)\nPY\nout=$(tests)\ncase \"$out\" in\n  *\"could not compile\"*) printf '%s\\n' \"$out\" | tail -30 >&2; exit 4 ;;\n  *\"test result: ok\"*) exit 10 ;;\nesac\nexit 0\n",
+      "status": "proven",
+      "answer": "Let through: the code is right, and only a test is missing. It is written on the branch http-tests, which follows this change; there it passes, and fails when the code is broken in this way.",
+      "answered_for": "c4c6e68b9e7ded272bb8fb25e7cec07c7938ebcd54d344dcca912de26583b40a"
+    },
+    {
+      "id": "3B5",
+      "title": "No test notices if a status code with letters passes for a yes",
+      "file": "crates/clash-core/src/proxies/transport/http.rs",
+      "line": 228,
+      "why": "Without the check for digits all tests stay green, and `HTTP/1.1 2x0 OK` is taken for a yes (confirmed), as the code is compared as text with \"300\". The only test of a malformed code is `2000`, which the check of the length catches alone.",
+      "proof": "#!/usr/bin/env bash\n# Lets letters into the status code, and looks whether a test notices.\nset -u\nfile=crates/clash-core/src/proxies/transport/http.rs\n[ -f \"$file\" ] || exit 2\nkeep=$(mktemp) && cp \"$file\" \"$keep\" || exit 2\ntrap 'cp \"$keep\" \"$file\"; rm -f \"$keep\"' EXIT\ntests() { timeout 300 cargo test --offline -p clash-core --lib proxies::transport:: 2>&1; }\n# They have to pass as they are.\ntests | grep -q '^test result: ok' || exit 2\npython3 -I - \"$file\" <<'PY' || exit 3\nimport re, sys\ntext = open(sys.argv[1]).read()\nnew, count = re.subn(r''' \\|\\| !code\\.bytes\\(\\)\\.all\\(\\|byte\\| byte\\.is_ascii_digit\\(\\)\\)''', lambda _: '''''', text, count=1, flags=re.S)\nif count != 1:\n    sys.exit(1)\nopen(sys.argv[1], 'w').write(new)\nPY\nout=$(tests)\ncase \"$out\" in\n  *\"could not compile\"*) printf '%s\\n' \"$out\" | tail -30 >&2; exit 4 ;;\n  *\"test result: ok\"*) exit 10 ;;\nesac\nexit 0\n",
+      "status": "proven",
+      "answer": "Let through: the code is right, and only a test is missing. It is written on the branch http-tests, which follows this change; there it passes, and fails when the code is broken in this way.",
+      "answered_for": "c4c6e68b9e7ded272bb8fb25e7cec07c7938ebcd54d344dcca912de26583b40a"
     }
   ]
 }
