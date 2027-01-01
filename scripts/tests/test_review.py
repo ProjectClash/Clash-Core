@@ -322,6 +322,21 @@ print(review.run(["bash", "-c", "exit 3"], review.Path.cwd()))
         code = "print([review.limit_after(took) for took in (0, 1, 60, 100, 240, 1199)])"
         self.assertEqual(self.python(code), "[120, 120, 300, 500, 1200, 1200]\n")
 
+    def start_with(self, shortest, suite):
+        """Starts a round with a lowered `SHORTEST`. In the suite, REAL says whether it runs on the real change."""
+        (self.root.parent / "real.py").write_text(AFTER)
+        self.git("config", "review.test", suite.replace("REAL", f"cmp -s ports.py '{self.root.parent}/real.py'"))
+        self.python(f"review.SHORTEST = {shortest}; review.sys.argv = ['review.py', 'start', '--base', 'main']; review.main()")
+
+    def test_tests_that_take_longer_get_a_longer_limit_on_planted_defects(self):
+        # They take twice as long on a planted defect and pass: more than the shortest limit, and less than five times as long.
+        self.start_with(1, "REAL && sleep 1 || sleep 2")
+        self.assertEqual([planted["tests_noticed"] for planted in self.planted()], [0, 0])
+
+    def test_the_shortest_limit_is_not_for_the_real_change(self):
+        self.start_with(1, "REAL && sleep 2")
+        self.assertEqual(len(self.planted()), 2)
+
     def test_uncommitted_work_and_failing_tests_are_refused(self):
         self.write("ports.py", AFTER + "\n")
         self.assertIn("commit everything", self.review("start", code=1))
