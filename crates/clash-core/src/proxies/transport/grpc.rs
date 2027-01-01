@@ -2,6 +2,13 @@
 //!
 //! A connection of HTTP/2 carries one request. What is written goes out as messages in its body, and what is read comes as
 //! messages in that of the answer. Each has one field of bytes in the words of Protobuf: `message Hunk { bytes data = 1; }`.
+//!
+//! What differs from the reference on purpose:
+//!
+//! - It sends the name of a service whatever is in it. Here one with a space, `#` or the like is refused, as `http` takes no
+//!   such path. It can be written with `%20` and the like.
+//! - It takes up to 4 MiB that nobody has read yet, and this takes 1 MiB, as a phone has little memory.
+//! - It can share connections. This cannot yet, and refuses the options for it.
 
 use std::io;
 use std::net::Ipv6Addr;
@@ -10,9 +17,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::task::{Context, Poll, Waker, ready};
 use std::time::Duration;
 
-use bytes::{Buf, Bytes};
+use bytes::{Buf, Bytes, BytesMut};
 use h2::client::{Connection, ResponseFuture};
-use h2::{Ping, PingPong, RecvStream, SendStream};
+use h2::{FlowControl, Ping, PingPong, SendStream};
 use http::header::{CONTENT_TYPE, HeaderMap, HeaderValue, USER_AGENT};
 use http::uri::{Authority, PathAndQuery, Scheme, Uri};
 use http::{Method, Request, StatusCode, Version};
@@ -28,9 +35,11 @@ use crate::stream::BoxStream;
 /// How much a server may send before someone reads it. The reference takes four times as much, which is more than a phone
 /// has to give.
 const WINDOW: u32 = 1 << 20;
-/// What short frames may cost in the books of `h2` before someone reads them: 256 bytes each, less what is in them. With
-/// more it ends the connection. With this, messages of 50 bytes and more can fill the whole window.
-const SHORT: usize = 4 * WINDOW as usize;
+/// What short frames may cost in the books of `h2` before they are taken out: 256 bytes each, less what is in them. With
+/// more it ends the connection. The shortest message has eight bytes, so that the window is full before this is used up.
+const SHORT: usize = 32 * WINDOW as usize;
+/// How much is read before the server is told that it may send as much again.
+const SHARE: usize = 64 << 10;
 /// How much is taken to be sent before the server has it.
 const BEHIND: usize = 64 << 10;
 /// How much goes into one message at most. What a server takes ends at 4 MiB, mostly.
@@ -92,20 +101,30 @@ pub async fn open(stream: BoxStream, host: &str, options: &Grpc) -> io::Result<B
     let (answer, sending) = sender.send_request(request, false).map_err(failed)?;
     let pings = connection.ping_pong().filter(|_| every > 0);
     let pings = pings.map(|pings| (pings, Duration::from_secs(every), heard));
-    let (held, dropped) = oneshot::channel();
-    tokio::spawn(drive(connection, pings, dropped));
+    let inbox = Arc::<Mutex<Inbox>>::default();
+    let (writes, writes_no_more) = oneshot::channel();
+    let (reads, reads_no_more) = oneshot::channel();
+    let received = receive(answer, Arc::clone(&inbox));
+    tokio::spawn(async move {
+        let received = async {
+            tokio::select! {
+                () = received => {}
+                _ = reads_no_more => {}
+            }
+        };
+        tokio::join!(drive(connection, pings, writes_no_more), received)
+    });
     Ok(Box::new(Gun {
         sending,
         out: Bytes::new(),
         queue: Arc::default(),
         is_shut: false,
-        answer: Some(answer),
-        body: None,
+        inbox,
         part: Bytes::new(),
         owed: 0,
         place: Place::Head(0),
         message: 0,
-        _held: held,
+        _held: [writes, reads],
     }))
 }
 
@@ -181,7 +200,7 @@ impl AsyncWrite for Heard {
 
 /// Works on a connection until it is over, the server is gone, or nobody needs it any more.
 async fn drive(
-    connection: Connection<Heard, Bytes>,
+    connection: Connection<Heard, Part>,
     pings: Option<(PingPong, Duration, Arc<Mutex<Instant>>)>,
     dropped: oneshot::Receiver<()>,
 ) {
@@ -214,26 +233,106 @@ async fn drive(
     }
 }
 
-/// How many messages wait for the connection, and who waits for it to have them. They would be lost if the stream was
-/// dropped.
-#[derive(Default)]
-struct Queue(usize, Option<Waker>);
+/// An error that is told more than once.
+#[derive(Clone, Debug)]
+struct Told(Arc<io::Error>);
 
-/// A message that waits.
-struct Queued(Vec<u8>, Arc<Mutex<Queue>>);
-
-impl AsRef<[u8]> for Queued {
-    fn as_ref(&self) -> &[u8] {
-        &self.0
+impl std::fmt::Display for Told {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.fmt(out)
     }
 }
 
-impl Drop for Queued {
+impl std::error::Error for Told {}
+
+/// What came and was not read yet. It is taken out of the frames at once, as many short ones take far more memory than
+/// what is in them.
+#[derive(Default)]
+struct Inbox {
+    held: BytesMut,
+    /// It is there once the server has said yes.
+    flow: Option<FlowControl>,
+    /// How it ended.
+    end: Option<Result<(), Told>>,
+    waiting: Option<Waker>,
+}
+
+/// Changes what is shared with the stream, and wakes who waits for it.
+fn tell(inbox: &Mutex<Inbox>, change: impl FnOnce(&mut Inbox)) {
+    let mut inbox = inbox.lock().unwrap_or_else(PoisonError::into_inner);
+    change(&mut inbox);
+    let waiting = inbox.waiting.take();
+    drop(inbox);
+    if let Some(waiting) = waiting {
+        waiting.wake();
+    }
+}
+
+/// Takes what the server sends until the end. There is never more than the window, as only what is read makes room in it.
+async fn receive(answer: ResponseFuture, inbox: Arc<Mutex<Inbox>>) {
+    let all = async {
+        let (head, mut body) = answer.await.map_err(failed)?.into_parts();
+        if head.status != StatusCode::OK {
+            let status = head.status;
+            return Err(wrong(format_args!("the server answered {status}")));
+        }
+        refused(&head.headers)?;
+        let flow = body.flow_control().clone();
+        tell(&inbox, |inbox| inbox.flow = Some(flow));
+        while let Some(part) = body.data().await {
+            let part = part.map_err(failed)?;
+            tell(&inbox, |inbox| inbox.held.extend_from_slice(&part));
+        }
+        match body.trailers().await.map_err(failed)? {
+            Some(trailers) => refused(&trailers),
+            None => Ok(()),
+        }
+    };
+    let end = all.await.map_err(|why| Told(Arc::new(why)));
+    tell(&inbox, |inbox| inbox.end = Some(end));
+}
+
+/// What the connection has still to send.
+#[derive(Default)]
+struct Queue {
+    /// How many parts wait for it.
+    count: usize,
+    /// Whether one was dropped before all of it was sent.
+    is_lost: bool,
+    waiting: Option<Waker>,
+}
+
+/// A part of a message that waits.
+struct Part(Bytes, Arc<Mutex<Queue>>);
+
+impl Part {
+    fn new(bytes: Bytes, queue: &Arc<Mutex<Queue>>) -> Self {
+        queue.lock().unwrap_or_else(PoisonError::into_inner).count += 1;
+        Self(bytes, Arc::clone(queue))
+    }
+}
+
+impl Buf for Part {
+    fn remaining(&self) -> usize {
+        self.0.remaining()
+    }
+
+    fn chunk(&self) -> &[u8] {
+        self.0.chunk()
+    }
+
+    fn advance(&mut self, count: usize) {
+        self.0.advance(count);
+    }
+}
+
+impl Drop for Part {
     fn drop(&mut self) {
         let mut queue = self.1.lock().unwrap_or_else(PoisonError::into_inner);
-        queue.0 -= 1;
-        let waiting = match queue.0 {
-            0 => queue.1.take(),
+        queue.count -= 1;
+        queue.is_lost |= self.0.has_remaining();
+        let waiting = match queue.count {
+            0 => queue.waiting.take(),
             _ => None,
         };
         drop(queue);
@@ -257,23 +356,21 @@ enum Place {
 }
 
 struct Gun {
-    sending: SendStream<Bytes>,
+    sending: SendStream<Part>,
     /// What has to be sent.
     out: Bytes,
     queue: Arc<Mutex<Queue>>,
     is_shut: bool,
-    /// It is there until the server has answered. Then there is a body.
-    answer: Option<ResponseFuture>,
-    body: Option<RecvStream>,
-    /// What came and was not read.
+    inbox: Arc<Mutex<Inbox>>,
+    /// What was taken from there and not read.
     part: Bytes,
-    /// How much the server may send for it once it is read.
+    /// How much was read since the server was told so.
     owed: usize,
     place: Place,
     /// How much of the message is left.
     message: usize,
-    /// Tells [`drive`] when it is dropped.
-    _held: oneshot::Sender<()>,
+    /// Tells those that work on the connection when it is dropped.
+    _held: [oneshot::Sender<()>; 2],
 }
 
 /// Says what a server has against us, if that is in these fields.
@@ -304,6 +401,7 @@ impl Gun {
                 continue;
             }
             let now = self.out.split_to(room.min(self.out.len()));
+            let now = Part::new(now, &self.queue);
             if self.sending.send_data(now, false).is_err() {
                 return Poll::Ready(Err(self.why_not(cx)));
             }
@@ -311,14 +409,18 @@ impl Gun {
         Poll::Ready(Ok(()))
     }
 
-    /// Waits until the connection has all that was sent.
+    /// Waits until the connection has sent everything.
     fn poll_gone(&self, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
         let mut queue = self.queue.lock().unwrap_or_else(PoisonError::into_inner);
-        if queue.0 == 0 {
-            return Poll::Ready(Ok(()));
+        if queue.count > 0 {
+            queue.waiting = Some(cx.waker().clone());
+            return Poll::Pending;
         }
-        queue.1 = Some(cx.waker().clone());
-        Poll::Pending
+        if queue.is_lost {
+            let why = Error("gRPC: the stream ended before everything was sent".to_owned());
+            return Poll::Ready(Err(io::Error::new(io::ErrorKind::BrokenPipe, why)));
+        }
+        Poll::Ready(Ok(()))
     }
 
     /// Why the server takes nothing any more. What was there for it is dropped.
@@ -332,43 +434,33 @@ impl Gun {
         io::Error::new(io::ErrorKind::BrokenPipe, Error(why))
     }
 
+    /// Tells the server that it may send as much as was read.
+    fn make_room(&mut self, inbox: &Inbox) {
+        if let Some(flow) = &inbox.flow {
+            // It only fails for a stream that is gone. That is told elsewhere.
+            let _ = flow
+                .clone()
+                .release_capacity(std::mem::take(&mut self.owed));
+        }
+    }
+
     /// Waits for more of the body. Gives whether there is any.
     fn poll_part(&mut self, cx: &mut Context<'_>) -> Poll<io::Result<bool>> {
-        if let Some(answer) = &mut self.answer {
-            let (head, body) = ready!(Pin::new(answer).poll(cx))
-                .map_err(failed)?
-                .into_parts();
-            self.answer = None;
-            if head.status != StatusCode::OK {
-                return Poll::Ready(Err(wrong(format_args!(
-                    "the server answered {}",
-                    head.status
-                ))));
-            }
-            refused(&head.headers)?;
-            self.body = Some(body);
-        }
-        let Some(body) = &mut self.body else {
-            return Poll::Ready(Ok(false));
-        };
-        if self.owed > 0 {
-            // It only fails for more than there was, or for a stream that is gone. That is told below.
-            let _ = body.flow_control().release_capacity(self.owed);
-            self.owed = 0;
-        }
-        if let Some(part) = ready!(body.poll_data(cx)) {
-            self.part = part.map_err(failed)?;
-            self.owed = self.part.len();
+        let inbox = Arc::clone(&self.inbox);
+        let mut inbox = inbox.lock().unwrap_or_else(PoisonError::into_inner);
+        self.make_room(&inbox);
+        if !inbox.held.is_empty() {
+            self.part = std::mem::take(&mut inbox.held).freeze();
             return Poll::Ready(Ok(true));
         }
-        let trailers = ready!(body.poll_trailers(cx)).map_err(failed)?;
-        self.body = None;
-        if let Some(trailers) = trailers {
-            refused(&trailers)?;
-        }
-        match self.place {
-            Place::Head(0) => Poll::Ready(Ok(false)),
-            _ => Poll::Ready(Err(cut_short())),
+        match &inbox.end {
+            None => {
+                inbox.waiting = Some(cx.waker().clone());
+                Poll::Pending
+            }
+            Some(Err(why)) => Poll::Ready(Err(io::Error::new(why.0.kind(), why.clone()))),
+            Some(Ok(())) if matches!(self.place, Place::Head(0)) => Poll::Ready(Ok(false)),
+            Some(Ok(())) => Poll::Ready(Err(cut_short())),
         }
     }
 
@@ -453,15 +545,21 @@ impl AsyncRead for Gun {
                     return Poll::Ready(Err(why));
                 }
                 this.part.advance(1);
+                this.owed += 1;
                 continue;
             };
             let count = left.min(this.part.len()).min(room.remaining());
             room.put_slice(&this.part.split_to(count));
+            this.owed += count;
             this.message -= count;
             this.place = match left - count {
                 0 => this.next_field(),
                 left => Place::Data(left),
             };
+        }
+        if this.owed >= SHARE {
+            let inbox = Arc::clone(&this.inbox);
+            this.make_room(&inbox.lock().unwrap_or_else(PoisonError::into_inner));
         }
         Poll::Ready(Ok(()))
     }
@@ -493,8 +591,7 @@ impl AsyncWrite for Gun {
         out.extend_from_slice(bytes);
         let whole = (out.len() - 5) as u32;
         out[1..5].copy_from_slice(&whole.to_be_bytes());
-        self.queue.lock().unwrap_or_else(PoisonError::into_inner).0 += 1;
-        self.out = Bytes::from_owner(Queued(out, Arc::clone(&self.queue)));
+        self.out = out.into();
         // It is taken, whether all of it goes out now or not.
         if let Poll::Ready(sent) = self.poll_send(cx) {
             sent?;
@@ -512,7 +609,8 @@ impl AsyncWrite for Gun {
         if !self.is_shut {
             self.is_shut = true;
             // Where the server takes no more, there is nothing to end.
-            let _ = self.sending.send_data(Bytes::new(), true);
+            let end = Part::new(Bytes::new(), &self.queue);
+            let _ = self.sending.send_data(end, true);
         }
         self.poll_gone(cx)
     }
@@ -530,7 +628,7 @@ mod tests {
     use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream, duplex};
     use tokio::time::{Instant, sleep, timeout};
 
-    use super::{LEAVING, PATIENCE, WINDOW, open};
+    use super::{WINDOW, open};
     use crate::config::proxy_options::Grpc;
     use crate::stream::BoxStream;
 
@@ -846,6 +944,107 @@ mod tests {
         assert_eq!(read.len(), count * alphabet().len());
     }
 
+    /// The shortest there are fill the window, too, and take no more memory than what is in them.
+    #[tokio::test]
+    async fn the_shortest_messages_may_wait() {
+        let (mut stream, _body, mut answer) = both().await;
+        let message = Bytes::from_static(&[0, 0, 0, 0, 3, 10, 1, b'x']);
+        let count = 40_000;
+        for _ in 0..count {
+            answer.reserve_capacity(message.len());
+            while answer.capacity() < message.len() {
+                let room = std::future::poll_fn(|cx| answer.poll_capacity(cx));
+                let room = timeout(Duration::from_secs(20), room).await;
+                room.expect("the connection is there").unwrap().unwrap();
+            }
+            answer.send_data(message.clone(), false).unwrap();
+        }
+        answer.send_data(Bytes::new(), true).unwrap();
+        sleep(Duration::from_millis(300)).await;
+        let mut read = Vec::new();
+        stream.read_to_end(&mut read).await.unwrap();
+        assert!(read == vec![b'x'; count]);
+    }
+
+    #[tokio::test]
+    async fn the_end_is_sent_before_the_stream_goes() {
+        let (mut stream, mut body, _answer) = both().await;
+        stream.write_all(b"abcde").await.unwrap();
+        stream.flush().await.unwrap();
+        stream.shutdown().await.unwrap();
+        drop(stream);
+        assert_eq!(whole(&mut body).await, bytes(SAID[0])[9..]);
+        assert!(body.is_end_stream());
+    }
+
+    /// The server has room for much, and then does not read.
+    #[tokio::test(start_paused = true)]
+    async fn little_is_taken_before_the_server_has_it() {
+        let second = Duration::from_secs(1);
+        let (near, mut far) = duplex(256);
+        // Its settings, and that there is more room.
+        far.write_all(&bytes(ANSWER)[..52]).await.unwrap();
+        let options = Grpc::default();
+        let mut stream = open(boxed(near), "example.com", &options).await.unwrap();
+        sleep(second).await;
+        let mut taken = 0;
+        while let Ok(count) = timeout(second, stream.write(&[0; 4096])).await {
+            taken += count.unwrap();
+        }
+        assert!((64 << 10..128 << 10).contains(&taken), "{taken}");
+        assert!(timeout(second, stream.flush()).await.is_err());
+        assert!(timeout(second, stream.shutdown()).await.is_err());
+    }
+
+    /// Whoever asks again must not take it for a good end.
+    #[tokio::test]
+    async fn an_error_is_told_every_time() {
+        let (mut stream, _body, mut answer) = both().await;
+        answer.send_data(messages().into(), false).unwrap();
+        let mut trailers = HeaderMap::new();
+        trailers.insert("grpc-status", "14".parse().unwrap());
+        answer.send_trailers(trailers).unwrap();
+        stream.read_to_end(&mut Vec::new()).await.unwrap_err();
+        let (mut short, _body, mut answer) = both().await;
+        let part = Bytes::copy_from_slice(&messages()[..3]);
+        answer.send_data(part, true).unwrap();
+        let (mut reset, _body, mut answer) = both().await;
+        answer.send_reset(Reason::REFUSED_STREAM);
+        let mut elsewhere = replay(ELSEWHERE).await;
+        for stream in [&mut stream, &mut short, &mut reset, &mut elsewhere] {
+            let mut first = String::new();
+            for _ in 0..3 {
+                let why = stream.read(&mut [0; 9]).await.unwrap_err().to_string();
+                assert!(first.is_empty() || first == why, "{first}, then {why}");
+                first = why;
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn what_is_lost_is_not_said_to_be_sent() {
+        for is_shut in [false, true] {
+            // The server takes the greeting, and little of what follows.
+            let (near, mut far) = duplex(256);
+            let options = Grpc::default();
+            let mut stream = open(boxed(near), "example.com", &options).await.unwrap();
+            stream.write_all(&[7; 30_000]).await.unwrap();
+            let leaves = async move { far.read_exact(&mut [0; 200]).await.map(drop) };
+            let sent = async {
+                match is_shut {
+                    true => stream.shutdown().await,
+                    false => stream.flush().await,
+                }
+            };
+            let both = async { tokio::join!(sent, leaves) };
+            let (sent, _) = timeout(Duration::from_secs(20), both).await.unwrap();
+            assert_eq!(sent.unwrap_err().kind(), ErrorKind::BrokenPipe);
+            // Nor later.
+            stream.flush().await.unwrap_err();
+            stream.shutdown().await.unwrap_err();
+        }
+    }
+
     #[tokio::test]
     async fn a_server_says_in_the_end_how_it_went() {
         let trailers = |status: &'static str| {
@@ -946,7 +1145,7 @@ mod tests {
         let flushed = timeout(Duration::from_secs(1), stream.flush()).await;
         assert!(flushed.is_err());
         drop(stream);
-        sleep(LEAVING * 2).await;
+        sleep(Duration::from_secs(6)).await;
         let mut heard = Vec::new();
         far.read_to_end(&mut heard).await.unwrap();
         assert!(heard.len() <= 64);
@@ -976,7 +1175,7 @@ mod tests {
         let since = Instant::now();
         stream.read_u8().await.unwrap_err();
         let waited = since.elapsed();
-        let whole = Duration::from_secs(30) + PATIENCE;
+        let whole = Duration::from_secs(30 + 15);
         assert!(
             waited >= whole && waited < whole + Duration::from_secs(1),
             "{waited:?}"
