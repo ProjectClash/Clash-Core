@@ -6,8 +6,9 @@ use std::io::{self, ErrorKind};
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::pin::{Pin, pin};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::task::{Context, Poll, Waker};
+use std::task::{Context, Poll, Wake, Waker};
 use std::time::Duration;
 
 use tokio::io::{
@@ -24,6 +25,8 @@ use crate::proxies::address::Address;
 use crate::proxies::testing::{Near, Server};
 use crate::proxies::{Opening, Protocol, Way};
 use crate::stream::BoxStream;
+
+use super::packets::{Encoding, Framed};
 
 const USER: &str = "00112233-4455-6677-8899-aabbccddeeff";
 /// What the additions of a flow look like.
@@ -694,6 +697,81 @@ async fn a_sender_goes_on_when_nobody_waits_for_answers_any_more() {
     let (_, sent) = tokio::join!(all, sender);
     sent.unwrap().unwrap();
     assert!(said.ends_with(b"second"));
+}
+
+/// Says to everything what the test wants, and wakes nobody. Notes the most bytes it was offered at once.
+#[derive(Clone)]
+struct Told(Arc<Mutex<(Poll<Result<(), ErrorKind>>, usize)>>);
+
+impl AsyncRead for Told {
+    fn poll_read(
+        self: Pin<&mut Self>,
+        _: &mut Context<'_>,
+        _: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        Poll::Pending
+    }
+}
+
+impl AsyncWrite for Told {
+    fn poll_write(
+        self: Pin<&mut Self>,
+        _: &mut Context<'_>,
+        buf: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        let mut told = self.0.lock().unwrap();
+        told.1 = told.1.max(buf.len());
+        told.0.map_ok(|()| buf.len()).map_err(io::Error::from)
+    }
+
+    fn poll_flush(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<io::Result<()>> {
+        self.0.lock().unwrap().0.map_err(io::Error::from)
+    }
+
+    fn poll_shutdown(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Poll::Ready(Ok(()))
+    }
+}
+
+/// Notes that someone was woken.
+#[derive(Default)]
+struct Woken(AtomicBool);
+
+impl Wake for Woken {
+    fn wake(self: Arc<Self>) {
+        self.0.store(true, Ordering::Relaxed);
+    }
+}
+
+#[tokio::test]
+async fn a_sender_goes_on_when_someone_else_got_the_bytes_out() {
+    let told = Told(Arc::new(Mutex::new((Poll::Pending, 0))));
+    let packets = plain().packets(&Given::new(told.clone())).await.unwrap();
+    let to = ip(TARGETS[0]);
+    packets.send(b"p0", to).await.unwrap();
+    let woken = Arc::<Woken>::default();
+    let waker = Waker::from(Arc::clone(&woken));
+    let mut cx = Context::from_waker(&waker);
+    assert!(packets.poll_send(&mut cx, b"p1", to).is_pending());
+    assert!(!woken.0.load(Ordering::Relaxed));
+    told.0.lock().unwrap().0 = Poll::Ready(Ok(()));
+    settle(&packets);
+    assert!(woken.0.load(Ordering::Relaxed));
+}
+
+/// What could not go is not followed by more and more.
+#[tokio::test]
+async fn nothing_piles_up_behind_an_error() {
+    let told = Told(Arc::new(Mutex::new((
+        Poll::Ready(Err(ErrorKind::BrokenPipe)),
+        0,
+    ))));
+    let packets: BoxPackets = Box::new(Framed::new(Box::new(told.clone()), Encoding::Xudp));
+    for _ in 0..3 {
+        let why = packets.send(&[1; 100], ip(TARGETS[0])).await.unwrap_err();
+        assert_eq!(why.kind(), ErrorKind::BrokenPipe);
+    }
+    assert!(told.0.lock().unwrap().1 < 200);
 }
 
 /// As the core has it, one task waits for both.
