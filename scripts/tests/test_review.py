@@ -322,6 +322,21 @@ print(review.run(["bash", "-c", "exit 3"], review.Path.cwd()))
         code = "print([review.limit_after(took) for took in (0, 1, 60, 100, 240, 1199)])"
         self.assertEqual(self.python(code), "[120, 120, 300, 500, 1200, 1200]\n")
 
+    def start_with(self, shortest, suite):
+        """Starts a round with a lowered `SHORTEST`. In the suite, REAL says whether it runs on the real change."""
+        (self.root.parent / "real.py").write_text(AFTER)
+        self.git("config", "review.test", suite.replace("REAL", f"cmp -s ports.py '{self.root.parent}/real.py'"))
+        self.python(f"review.SHORTEST = {shortest}; review.sys.argv = ['review.py', 'start', '--base', 'main']; review.main()")
+
+    def test_tests_that_take_longer_get_a_longer_limit_on_planted_defects(self):
+        # They take twice as long on a planted defect and pass: more than the shortest limit, and less than five times as long.
+        self.start_with(1, "REAL && sleep 1 || sleep 2")
+        self.assertEqual([planted["tests_noticed"] for planted in self.planted()], [0, 0])
+
+    def test_the_shortest_limit_is_not_for_the_real_change(self):
+        self.start_with(1, "REAL && sleep 2")
+        self.assertEqual(len(self.planted()), 2)
+
     def test_uncommitted_work_and_failing_tests_are_refused(self):
         self.write("ports.py", AFTER + "\n")
         self.assertIn("commit everything", self.review("start", code=1))
@@ -385,6 +400,45 @@ print(review.run(["bash", "-c", "exit 3"], review.Path.cwd()))
         leaves = "mkdir target; (sleep 2; touch \"$OLDPWD/late\" late) >/dev/null 2>&1 & exit 0"
         self.round(finding("moves", moves), finding("real", real), finding("leaves", leaves), finding("sees", "sleep 3; ls | grep -E 'target|late' && exit 10; exit 0"))
         self.assertEqual(self.statuses(), {"moves": "disproved", "real": "proven", "leaves": "disproved", "sees": "disproved"})
+
+    def finish(self):
+        """Judges a round that leaves nothing open, as on a machine with processors to spare."""
+        self.python("review.os.cpu_count = lambda: 8; review.sys.argv = ['review.py', 'finish']; review.main()")
+
+    def test_the_proofs_of_new_findings_run_at_the_same_time(self):
+        # Each waits for the two others, whoever found them.
+        here = self.root.parent
+        waits = f"touch '{here}'/met-$0; for _ in $(seq 300); do [ $(ls '{here}' | grep -c ^met-) = 3 ] && exit 0; sleep 0.1; done; exit 3"
+        proofs = [waits.replace("$0", name) for name in ("one", "two", "three")]
+        self.review("start")
+        self.answer("A", finding("one", proofs[0]), finding("two", proofs[1]))
+        self.answer("B", finding("three", proofs[2]))
+        self.finish()
+        self.assertEqual([(f["id"], f["title"], f["status"]) for f in self.record()["findings"]], [("1A1", "one", "disproved"), ("1A2", "two", "disproved"), ("1B1", "three", "disproved")])
+
+    def test_no_more_than_four_proofs_run_at_once(self):
+        running = self.root.parent / "running"
+        running.mkdir()
+        proof = f"touch '{running}'/$$; sleep 0.5; ls '{running}' | wc -l >>'{running}.log'; sleep 0.5; rm '{running}'/$$; exit 0"
+        self.review("start")
+        for name in "AB":
+            self.answer(name, *(finding(f"{name}{n}", proof) for n in range(5)))
+        self.finish()
+        counts = [int(line) for line in (self.root.parent / "running.log").read_text().split()]
+        self.assertEqual(len(counts), 10)
+        self.assertLessEqual(max(counts), 4)
+
+    def test_the_first_finding_that_shows_the_planted_defect_is_taken_for_it(self):
+        self.review("start")
+        planted = self.state()["reviewers"][0]["planted"]
+        text = (Path(self.state()["reviewers"][0]["place"]) / "code/ports.py").read_text().split("\n")[planted["line"] - 1]
+        proof = f"grep -qxF -- '{text}' ports.py && exit 10; exit 0"
+        found = [{**finding(title, wait + proof), "file": "ports.py", "line": planted["line"]} for title, wait in (("slow", "sleep 2; "), ("quick", ""))]
+        self.answer("A", finding("before", "sleep 1; exit 0"), *found, planted=False)
+        self.answer("B")
+        self.finish()
+        self.assertEqual(self.record()["rounds"][0]["reviewers"][0]["found"]["title"], "slow")
+        self.assertEqual([(f["id"], f["title"], f["status"]) for f in self.record()["findings"]], [("1A1", "before", "disproved"), ("1A2", "quick", "disproved")])
 
     def test_a_proof_runs_without_the_callers_credentials(self):
         self.env |= {"GH_TOKEN": "secret", "SSH_AUTH_SOCK": "/secret", "HOME": str(self.root.parent / "caller"), "CARGO_HOME": str(self.root.parent / "caller/.cargo")}
