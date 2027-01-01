@@ -53,6 +53,11 @@ impl Session {
         join(&host, connection.dst_port)
     }
 
+    /// Whether the name was found for an address that the client has. Only right before the rules look at it.
+    pub(crate) fn is_told(&self) -> bool {
+        self.connection.dst_ip.is_some() && !self.connection.host.is_empty()
+    }
+
     /// The address that the client has for its target, if it has one.
     pub(crate) fn address(&self) -> Option<IpAddr> {
         let connection = &self.connection;

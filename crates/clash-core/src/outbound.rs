@@ -8,7 +8,7 @@ use std::time::Duration;
 use tokio::io::ReadBuf;
 use tokio::sync::mpsc;
 
-use crate::config::{Config, Group, Outbound, Proxy, ProxyKind};
+use crate::config::{Config, Group, Outbound, Proxy, ProxyKind, Source};
 use crate::dns::{Whose, serve};
 use crate::packets::{BoxPackets, Direct, Packets};
 use crate::rules::Network;
@@ -46,9 +46,19 @@ impl Failure {
     }
 }
 
-/// The member of a group that is in use.
+/// The member of a group that is in use. There is none if it would come from a provider whose file is not read yet: what
+/// stands in for no member at all goes out directly.
 pub fn selected<'a>(config: &'a Config, group: &'a Group) -> Option<&'a Outbound> {
-    config.outbounds.members(group).into_iter().next()
+    let first = config.outbounds.members(group).into_iter().next()?;
+    let stands_in =
+        first.name() == group.empty_fallback && !group.proxies.contains(&group.empty_fallback);
+    let providers = &config.outbounds.providers;
+    let mut own = group
+        .providers
+        .iter()
+        .filter_map(|name| providers.get(name));
+    let waits = own.any(|one| one.source != Source::Inline && one.proxies.is_empty());
+    (!(stands_in && waits)).then_some(first)
 }
 
 /// Whether packets can go out this way. A group may forbid it, and else its member in use decides.
@@ -56,14 +66,12 @@ pub fn takes_udp(config: &Config, outbound: &Outbound) -> bool {
     use ProxyKind as K;
     match outbound {
         Outbound::Proxy(proxy) => {
-            matches!(
-                proxy.kind,
-                K::Direct | K::Compatible | K::Reject | K::RejectDrop | K::Dns
-            )
+            // Also those that this core cannot speak to yet. There it ends, as any other rule could lead around them.
+            !matches!(proxy.kind, K::Pass | K::PassRule)
         }
         Outbound::Group(group) => {
             !group.disable_udp
-                && selected(config, group).is_some_and(|member| takes_udp(config, member))
+                && selected(config, group).is_none_or(|member| takes_udp(config, member))
         }
     }
 }
@@ -150,6 +158,17 @@ fn setup(tunnel: &Tunnel, proxy: &Proxy) -> Setup {
     Setup::new(&tunnel.config().profile, own)
 }
 
+/// What is wrong with a group that nothing can go through.
+pub fn no_member(group: &Outbound) -> Failure {
+    Failure {
+        why: format!(
+            "{} has no member, as its providers are not supported yet",
+            group.name()
+        ),
+        is_final: true,
+    }
+}
+
 fn not_yet(kind: ProxyKind) -> Failure {
     Failure {
         why: format!("{} is not supported yet", kind.name()),
@@ -164,7 +183,7 @@ pub async fn connect(
     session: &Session,
 ) -> Result<BoxStream, Failure> {
     let Outbound::Proxy(proxy) = outbound else {
-        return Err(format!("{} has no member", outbound.name()).into());
+        return Err(no_member(outbound));
     };
     match proxy.kind {
         ProxyKind::Direct | ProxyKind::Compatible => {
@@ -215,7 +234,7 @@ pub async fn packets(
     to: IpAddr,
 ) -> Result<BoxPackets, Failure> {
     let Outbound::Proxy(proxy) = outbound else {
-        return Err(format!("{} has no member", outbound.name()).into());
+        return Err(no_member(outbound));
     };
     match proxy.kind {
         ProxyKind::Direct | ProxyKind::Compatible => {
