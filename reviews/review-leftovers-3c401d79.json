@@ -235,6 +235,63 @@
           "failed": 0
         }
       ]
+    },
+    {
+      "id": "557c4c89a1afb1a7",
+      "change": "ee6774a54a54d4a14880ce037f13c7e9a666043ebbb90b8e86341b62bf0d853c",
+      "base": "0d1c165ab910ce288c779b1fdae501db9677cf6c",
+      "reviewers": [
+        {
+          "name": "A",
+          "awake": true,
+          "planted": {
+            "file": "scripts/review.py",
+            "line": 393,
+            "tests_tried": 4,
+            "tests_noticed": 4
+          },
+          "found": {
+            "title": "restore keeps another clone's finding closed on a verdict from other content, and reopens the wrong ones instead",
+            "file": "scripts/review.py",
+            "line": 393,
+            "why": "When this clone's copy ends with the latest round, `others` has to be the findings of the record that this copy does NOT know, since their proofs were never run on what the latest round looked at. The condition selects those that both copies know. State: this clone has a round on the current content, the record has another clone's round on older content with a finding marked fixed or disproved. After `review.py restore` that finding is still fixed/disproved, so verify can pass with a defect nobody checked on this content. It should be unproven until its proof is run again. The opposite also happens: findings that the latest round did judge are set back to unproven. The suite's own test_what_was_closed_on_other_content_is_open_again fails on it."
+          },
+          "tried": [
+            "Ran python3 -B -m unittest discover -s scripts/tests: 93 tests, test_what_was_closed_on_other_content_is_open_again fails in two subtests; traced to restored().",
+            "Restored a record whose other-clone finding was closed on older content, while this clone's round is the latest: the finding stays closed although its proof fires.",
+            "Restored a record that fell back behind an answer the clone's kept copy holds: the round comes back, the answer does not, and nothing says so.",
+            "Merged 400 random pairs of records of two clones, with that one condition corrected: no round or finding lost or doubled, ids unique, the order of each clone kept.",
+            "Gave read_answer titles nested 500 to 50000 deep: accepted or refused with a message, never a traceback.",
+            "Read merge.sh and the CI step for a fallback to the change's own script or a failure after the merge: none is left; git show failing ends both."
+          ],
+          "failed": 0
+        },
+        {
+          "name": "B",
+          "awake": true,
+          "planted": {
+            "file": "scripts/review.py",
+            "line": 604,
+            "tests_tried": 4,
+            "tests_noticed": 4
+          },
+          "found": {
+            "title": "The limit on findings is turned around: a round counts only if a reviewer listed MORE than 8",
+            "file": "scripts/review.py",
+            "line": 604,
+            "why": "`awake` demands `len(findings) > MOST`. A reviewer who names the planted defect, shows work and lists 1 to 8 findings is judged asleep, so an honest round never counts, while one who casts a net of 9 or more passes. It has to be `<= MOST`, as the constant, the task and the message of open_problems say."
+          },
+          "tried": [
+            "Ran scripts/tests on the copy: 24 failures and 1 error, all from the turned limit on the number of findings; with that one comparison corrected all 93 tests pass",
+            "Made 48 small changes to review.py, merge.sh and ci.yml (with the limit corrected) and ran test_review.py on each: most were noticed, among them every return of the fallback to the change's own script; those to how restore withdraws answers of lost findings and matches old findings were not",
+            "Lost one of two findings of two clones at one place, in a record without `round`: verify passed and the proven finding was gone",
+            "Fed read_answer wrong shapes and titles nested 500 to 50000 deep: refused with a message or read, no traceback",
+            "Broke the fetch after the merge, and the script on main missing, in merge.sh: the first is no failure, the second stops it, and tests notice both",
+            "Looked for private text, new dependencies, `unsafe` and widened permissions in the change: none"
+          ],
+          "failed": 0
+        }
+      ]
     }
   ],
   "findings": [
@@ -394,7 +451,7 @@
       "line": 30,
       "why": "The check that used to fail the script is now only a message on stderr, and the tests assert only the exit status. Replacing the warning with `true` leaves the merge tests passing although the test sets a non-UTC zone, so a leaked time zone could become silent. A test should require the warning for a non-UTC commit.",
       "proof": "#!/usr/bin/env bash\n# Does any merge test notice when merge.sh no longer warns about a time zone?\nwork=$(mktemp -d) || exit 2\ntrap 'rm -rf \"$work\"' EXIT\ncp -a . \"$work/code\" && cd \"$work/code\" || exit 2\nrun() { timeout 900 python3 -B -m unittest discover -s scripts/tests -k merg >\"$work/log\" 2>&1; }\nrun || { tail -20 \"$work/log\" >&2; exit 2; }\ngrep -q 'the commit carries a time zone' scripts/merge.sh || exit 2\nsed -i 's/echo \"merge: the commit carries a time zone\" >&2/true/' scripts/merge.sh\ngrep -q 'carries a time zone' scripts/merge.sh && exit 2\nrun && exit 10\nexit 0\n",
-      "status": "proven",
+      "status": "fixed",
       "answered_for": "f8076562fd958106b453e9972442ba4daced2e1fcef5d05941703f1067ea1499"
     },
     {
@@ -458,7 +515,7 @@
       "line": 363,
       "why": "in_order() takes every shared round from `before`, which is the clone's kept copy, and drops the record's version of it. If a private path or name was removed from `tried` or `found` of a round on purpose (as the leak gate demands) and another round is then lost, `restore` or the next `finish` puts the removed text back into the public record without a word. Before the change, the record's own version of a round that was there was kept. Shared rounds should keep the clone's order but the record's content.",
       "proof": "#!/usr/bin/env bash\nset -u\ntop=$PWD\nd=$(mktemp -d) || exit 2\ntrap 'rm -rf \"$d\"' EXIT\ncd \"$d\" || exit 2\ngit init -q -b feature . || exit 2\ngit -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -q --allow-empty -m x || exit 2\nmkdir -p reviews .git/review-kept\npython3 - <<'P' || exit 2\nimport json\ndef rnd(i, at, text):\n    return {\"id\": i, \"at\": at, \"change\": \"c\", \"base\": \"b\", \"reviewers\": [{\"name\": n, \"awake\": True, \"planted\": {\"file\": \"p\", \"line\": 1, \"tests_tried\": 1, \"tests_noticed\": 0}, \"found\": {\"title\": text, \"file\": \"p\", \"line\": 1, \"why\": text}, \"tried\": [text, \"b\", \"c\"], \"failed\": 0} for n in \"AB\"]}\none, two = rnd(\"r1\", 1, \"fine\"), rnd(\"r2\", 2, \"SECRET\")\njson.dump({\"rounds\": [one, two], \"findings\": []}, open(\".git/review-kept/feature.json\", \"w\"))\n# The author took the text out of the second round, and the first one got lost.\njson.dump({\"rounds\": [rnd(\"r2\", 2, \"removed\")], \"findings\": []}, open(\"reviews/feature.json\", \"w\"))\nP\npython3 -B \"$top/scripts/review.py\" restore >&2 || exit 3\npython3 -c 'import json,sys; sys.exit([r[\"id\"] for r in json.load(open(\"reviews/feature.json\"))[\"rounds\"]] != [\"r1\",\"r2\"])' || exit 4\ngrep -q SECRET reviews/feature.json && exit 10\nexit 0\n",
-      "status": "proven"
+      "status": "fixed"
     },
     {
       "id": "4A2",
@@ -467,7 +524,7 @@
       "line": 341,
       "why": "For findings without `round` (all written by the script before this change), same() compares only number, file and line, and no longer heeds whether the round of the finding is itself lost. Two clones that each have a 1A1 at ports.py:3 with different titles and proofs: the lost round comes back, but its proven finding is taken for the other one. The output says `1 rounds and 0 findings`, the proof never runs again, and verify does not notice. The previous script brought the finding back in this case.",
       "proof": "#!/usr/bin/env bash\nset -u\ntop=$PWD\nd=$(mktemp -d) || exit 2\ntrap 'rm -rf \"$d\"' EXIT\ncd \"$d\" || exit 2\ngit init -q -b feature . || exit 2\ngit -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -q --allow-empty -m x || exit 2\nmkdir -p reviews .git/review-kept\npython3 - <<'P' || exit 2\nimport json\ndef rec(i, title):\n    r = {\"id\": i, \"change\": \"c\", \"base\": \"b\", \"reviewers\": [{\"name\": n, \"awake\": True, \"planted\": {\"file\": \"p\", \"line\": 1, \"tests_tried\": 1, \"tests_noticed\": 0}, \"found\": None, \"tried\": [\"a\", \"b\", \"c\"], \"failed\": 0} for n in \"AB\"]}\n    return {\"rounds\": [r], \"findings\": [{\"id\": \"1A1\", \"title\": title, \"file\": \"ports.py\", \"line\": 3, \"why\": title, \"proof\": \"# \" + title + \"\\nexit 10\", \"status\": \"proven\"}]}\njson.dump(rec(\"r1\", \"ours\"), open(\".git/review-kept/feature.json\", \"w\"))\njson.dump(rec(\"t1\", \"theirs\"), open(\"reviews/feature.json\", \"w\"))\nP\npython3 -B \"$top/scripts/review.py\" restore >&2 || exit 3\npython3 - <<'P'\nimport json, sys\nr = json.load(open(\"reviews/feature.json\"))\nif {x[\"id\"] for x in r[\"rounds\"]} != {\"r1\", \"t1\"}: sys.exit(4)\nt = {f[\"title\"] for f in r[\"findings\"]}\nsys.exit(0 if t == {\"ours\", \"theirs\"} else 10 if t == {\"theirs\"} else 5)\nP\n",
-      "status": "proven"
+      "status": "fixed"
     },
     {
       "id": "4B1",
@@ -476,7 +533,7 @@
       "line": 363,
       "why": "in_order puts rounds that only the record has before the shared ones. If that part is left out, restore and finish delete another clone's rounds, failed ones too, from the committed record, which is the very loss this change is to prevent. All tests still pass, as none has a foreign round in front of a shared one. A test with a record [theirs, shared] and a kept copy [shared, ours] is needed.",
       "proof": "#!/usr/bin/env bash\n# restore drops the rounds of another clone that stand before the shared ones.\n# 10: the tests pass although it is broken. 0: a test notices.\nwork=$(mktemp -d) || exit 2\ntrap 'rm -rf \"$work\"' EXIT\nmkdir -p \"$work/t/.github\" && cp -r scripts \"$work/t/\" && cp -r .github/workflows \"$work/t/.github/\" && cd \"$work/t\" || exit 2\ntests() { python3 -B -m unittest discover -s scripts/tests -p test_review.py >/dev/null 2>&1; }\ntests || exit 3\npython3 - <<'P' || exit 4\npath = \"scripts/review.py\"\ntext = open(path, encoding=\"utf-8\").read()\nif \"def in_order(record, last):\" not in text:\n    raise SystemExit(\"the place is not there\")\ntext = text.replace(\"\\ndef main():\", \"\"\"\nwhole_order = in_order\n\n\ndef in_order(record, last):\n    merged = whole_order(record, last)\n    mine = [round_key(item) for item in last[\"rounds\"]]\n    first = next((n for n, item in enumerate(merged) if round_key(item) in mine), 0)\n    return merged[first:]\n\n\ndef main():\"\"\", 1)\nopen(path, \"w\", encoding=\"utf-8\").write(text)\nP\ntests && exit 10\nexit 0\n",
-      "status": "proven"
+      "status": "fixed"
     },
     {
       "id": "4B2",
@@ -485,7 +542,7 @@
       "line": 383,
       "why": "On a merge of two records a closed finding has to open again if its proof did not run on what the latest round looked at. Only `disproved` is tested. With `fixed` taken out of the condition, a finding once proven and then fixed on other content stays closed, verify passes, and all tests pass.",
       "proof": "#!/usr/bin/env bash\n# A finding fixed on other content stays closed when the records are merged.\n# 10: the tests pass although it is broken. 0: a test notices.\nwork=$(mktemp -d) || exit 2\ntrap 'rm -rf \"$work\"' EXIT\nmkdir -p \"$work/t/.github\" && cp -r scripts \"$work/t/\" && cp -r .github/workflows \"$work/t/.github/\" && cd \"$work/t\" || exit 2\ntests() { python3 -B -m unittest discover -s scripts/tests -p test_review.py >/dev/null 2>&1; }\ntests || exit 3\npython3 - <<'P' || exit 4\nimport re\npath = \"scripts/review.py\"\ntext = open(path, encoding=\"utf-8\").read()\nstart = text.index(\"def restored(\")\nend = text.index(\"\\ndef \", start + 1)\nbody, count = re.subn(r'\\(\"fixed\", \"disproved\"\\)', '(\"disproved\",)', text[start:end])\nif count != 1:\n    raise SystemExit(\"the place is not there\")\nopen(path, \"w\", encoding=\"utf-8\").write(text[:start] + body + text[end:])\nP\ntests && exit 10\nexit 0\n",
-      "status": "proven"
+      "status": "fixed"
     },
     {
       "id": "4B3",
@@ -494,6 +551,33 @@
       "line": 30,
       "why": "The exit 1 for a commit with a time zone became a warning, so the warning is all that is left to tell a maintainer that the location got out. No test reads it, and none checks that the Time-Zone header is sent, though the stand-in for gh writes its arguments down. With both removed all tests pass.",
       "proof": "#!/usr/bin/env bash\n# merge.sh neither asks for UTC nor says that the commit carries a time zone.\n# 10: the tests pass although it is broken. 0: a test notices.\nwork=$(mktemp -d) || exit 2\ntrap 'rm -rf \"$work\"' EXIT\nmkdir -p \"$work/t/.github\" && cp -r scripts \"$work/t/\" && cp -r .github/workflows \"$work/t/.github/\" && cd \"$work/t\" || exit 2\ntests() { python3 -B -m unittest discover -s scripts/tests -p test_review.py >/dev/null 2>&1; }\ntests || exit 3\npython3 - <<'P' || exit 4\nimport re\npath = \"scripts/merge.sh\"\ntext = open(path, encoding=\"utf-8\").read()\ntext, header = re.subn(r\" -H 'Time-Zone: [^']*'\", \"\", text)\ntext, warning = re.subn(r'echo \"merge: the commit carries a time zone\" >&2', \"true\", text)\nif header != 1 or warning != 1:\n    raise SystemExit(\"the place is not there\")\nopen(path, \"w\", encoding=\"utf-8\").write(text)\nP\ntests && exit 10\nexit 0\n",
+      "status": "fixed"
+    },
+    {
+      "id": "5A1",
+      "title": "restore brings a round back but silently drops the answer that was written down with it for an earlier finding",
+      "file": "scripts/review.py",
+      "line": 392,
+      "why": "Round 1 leaves a finding without a proof, the author answers it, round 2 is run, so this clone's kept copy holds both rounds and the answer. The record then falls back to its state after round 1 (git checkout of reviews/). `restore` brings back round 2 and takes over the status of findings both copies know, but not `answer` and `answered_for`. The answer is gone without a word, verify says the finding has no answer, and the next finish overwrites the kept copy, the last place that had it. An answer missing in the record should be taken over, subject to the same rule about the content it was given for. Fails on the safe side, so smaller than the first.",
+      "proof": "#!/usr/bin/env bash\nset -u\ncommand -v python3 >/dev/null && [ -f scripts/review.py ] || exit 3\nexec python3 -B - <<'PY'\nimport json, os, pathlib, subprocess, sys, tempfile\nscript = pathlib.Path(\"scripts/review.py\").resolve()\nwork = tempfile.TemporaryDirectory()\nroot = pathlib.Path(work.name)\nenv = {k: v for k, v in os.environ.items() if not k.startswith(\"GIT_\")}\ndef git(*a): subprocess.run([\"git\", \"-c\", \"user.name=a\", \"-c\", \"user.email=a@example.com\", \"-c\", \"commit.gpgsign=false\", *a], cwd=root, env=env, check=True, capture_output=True)\ngit(\"init\", \"-q\", \"-b\", \"feature\"); git(\"commit\", \"-q\", \"--allow-empty\", \"-m\", \"x\")\ndef rnd(name, at, change):\n    p = {\"file\": \"a.py\", \"line\": 1, \"tests_tried\": 1, \"tests_noticed\": 0}\n    return {\"id\": name, \"at\": at, \"change\": change, \"base\": \"b\", \"reviewers\": [{\"name\": n, \"awake\": True, \"planted\": p, \"found\": None, \"tried\": [\"a\", \"b\", \"c\"], \"failed\": 0} for n in \"AB\"]}\ndef fnd(title, of, status, proof, **more):\n    return {\"id\": \"1A1\", \"round\": of, \"title\": title, \"file\": \"a.py\", \"line\": 3, \"why\": title, \"proof\": proof, \"status\": status, **more}\ndef restore(kept, record):\n    for path, (r, f) in ((\".git/review-kept/feature.json\", kept), (\"reviews/feature.json\", record)):\n        (root / path).parent.mkdir(exist_ok=True)\n        (root / path).write_text(json.dumps({\"rounds\": r, \"findings\": f}))\n    done = subprocess.run([sys.executable, \"-B\", str(script), \"restore\"], cwd=root, env=env, capture_output=True, text=True)\n    if done.returncode: print(done.stderr, file=sys.stderr); sys.exit(4)\n    return json.loads((root / \"reviews/feature.json\").read_text())\n# Round 1 left a hunch; it was answered; round 2 wrote the answer down in this clone too. Then the record fell back to round 1.\none, two = rnd(\"one\", 1, \"c\"), rnd(\"two\", 2, \"c\")\nrecord = restore(([one, two], [fnd(\"hunch\", \"one\", \"unproven\", None, answer=\"because\", answered_for=\"c\")]),\n                 ([one], [fnd(\"hunch\", \"one\", \"unproven\", None)]))\nif [r[\"id\"] for r in record[\"rounds\"]] != [\"one\", \"two\"] or len(record[\"findings\"]) != 1: sys.exit(5)\nprint(record[\"findings\"])\nsys.exit(0 if record[\"findings\"][0].get(\"answer\") == \"because\" else 10)\nPY\n",
+      "status": "proven"
+    },
+    {
+      "id": "5B1",
+      "title": "One recorded finding stands in for two lost-and-kept ones of old records, so verify passes with a proven finding missing",
+      "file": "scripts/review.py",
+      "line": 350,
+      "why": "For findings without `round` (all written before this change) twins() compares only the number before any `x`, file and line, and then takes `is_there` as enough. When two clones found different things at one place, the joined record holds 1A1x and 1A1 there. Drop the proven 1A1 and 1A1x is taken for both: lost() reports nothing, verify says all closed, and restore and start do not bring it back. Before the change the whole id was compared, so the loss was noticed at start. Each finding in the record may be the twin of one finding only, and an exact id or text has to go first.",
+      "proof": "#!/usr/bin/env bash\n# Two clones found different things at one place, in a record from before findings named their round. One is then lost.\n[ -f scripts/review.py ] || exit 3\ncode=$PWD\nwork=$(mktemp -d) || exit 3\ntrap 'rm -rf \"$work\"' EXIT\nexport GIT_CONFIG_GLOBAL=/dev/null\nmkdir \"$work/r\" && cd \"$work/r\" || exit 3\ngit init -q -b main . || exit 3\ngit config user.name a; git config user.email a@example.com; git config commit.gpgsign false\ngit config core.hooksPath /dev/null\nmkdir scripts; cp \"$code/scripts/review-prompt.md\" scripts/ || exit 3\necho 1 >p.py; git add -A; git commit -qm before || exit 3\ngit switch -q -c topic; echo 2 >p.py; git commit -qam after || exit 3\ncat >\"$work/t.py\" <<'P'\nimport json, pathlib, subprocess, sys\nsys.path.insert(0, sys.argv[1])\nimport review\ndigest = review.changed(\"main\", \"HEAD\", \"reviews/topic.json\")[0]\ndef rnd(name):\n    planted = {\"file\": \"p.py\", \"line\": 1, \"tests_tried\": 1, \"tests_noticed\": 0}\n    return {\"id\": name, \"change\": digest, \"base\": \"b\", \"reviewers\": [{\"name\": n, \"awake\": True, \"planted\": planted, \"found\": None, \"tried\": [\"a\", \"b\", \"c\"], \"failed\": 0} for n in \"AB\"]}\ndef fnd(number, title, **more):\n    return {\"id\": number, \"title\": title, \"file\": \"p.py\", \"line\": 1, \"why\": title, \"proof\": f\"# {title}\\nexit 10\", \"status\": \"proven\", **more}\n# As the script before wrote it when it joined the two clones' records.\nours = fnd(\"1A1x\", \"ours\", status=\"fixed\")\ntheirs = fnd(\"1A1\", \"theirs\")\nrounds = [rnd(\"ours\"), rnd(\"theirs\")]\nfor path, findings in ((\".git/review-kept/topic.json\", [ours, theirs]), (\"reviews/topic.json\", [ours])):\n    pathlib.Path(path).parent.mkdir(exist_ok=True)\n    pathlib.Path(path).write_text(json.dumps({\"rounds\": rounds, \"findings\": findings}))\nsubprocess.run(\"git add -A && git commit -qm record\", shell=True, check=True)\ndone = subprocess.run([sys.executable, \"-B\", sys.argv[1] + \"/review.py\", \"verify\", \"--base\", \"main\"], capture_output=True, text=True)\nprint(done.stdout, done.stderr)\nif \"Traceback\" in done.stderr:\n    sys.exit(3)\nsys.exit(10 if done.returncode == 0 else 0)\nP\npython3 -B \"$work/t.py\" \"$code/scripts\"\n",
+      "status": "proven"
+    },
+    {
+      "id": "5B2",
+      "title": "No test notices when restore brings a lost finding back with an answer given for other content",
+      "file": "scripts/review.py",
+      "line": 400,
+      "why": "The loop withdraws answers from `findings + record[\"findings\"]`. Leave out `findings`, the ones that come back, and every test still passes. Then a proven finding that was let through for earlier content returns with its old answer and verify takes it as closed, against the rule that such an answer holds for that content only. The one test of withdrawn answers covers only a finding that was still in the record.",
+      "proof": "#!/usr/bin/env bash\n# Takes away that `restore` withdraws the answer of a finding it brings back, and asks the tests whether they notice.\n[ -f scripts/tests/test_review.py ] || exit 3\nwork=$(mktemp -d) || exit 3\ntrap 'rm -rf \"$work\"' EXIT\nmkdir \"$work/c\" && cp -R scripts .github docs \"$work/c/\" || exit 3\ncp AGENTS.md \"$work/c/\" 2>/dev/null\ncd \"$work/c\" || exit 3\npython3 - <<'P' || exit 3\nimport re\ntext = open(\"scripts/review.py\").read()\nnew, n = re.subn(r'for finding in findings \\+ record\\[\"findings\"\\]:(?=\\n\\s+if finding\\[\"proof\"\\] and finding\\.get\\(\"answered_for\"\\))', 'for finding in record[\"findings\"]:', text)\nassert n == 1\nopen(\"scripts/review.py\", \"w\").write(new)\nP\npython3 -B -m unittest discover -s scripts/tests -p test_review.py >/dev/null 2>&1 && exit 10\nexit 0\n",
       "status": "proven"
     }
   ]
