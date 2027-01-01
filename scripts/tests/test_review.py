@@ -282,6 +282,18 @@ class Review(unittest.TestCase):
         self.review("start")
         self.assertEqual({p["file"] for p in self.planted()}, {"notes.md"})
 
+    def test_what_a_command_leaves_behind_may_be_gone_or_dead(self):
+        # Of a group in which nobody is left but the dead, macOS says that it may not be stopped.
+        for error in ("ProcessLookupError", "PermissionError"):
+            code = f"""
+def gone(group, number):
+    raise {error}
+review.os.killpg = gone
+print(review.run(["bash", "-c", "exit 3"], review.Path.cwd()))
+"""
+            with self.subTest(error):
+                self.assertEqual(self.python(code), "3\n")
+
     def test_a_command_that_hangs_is_stopped_with_all_it_started(self):
         sys.path.insert(0, str(SCRIPTS))
         self.addCleanup(sys.path.remove, str(SCRIPTS))

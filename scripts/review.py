@@ -210,8 +210,8 @@ def run(command, directory):
     finally:
         try:
             os.killpg(process.pid, signal.SIGKILL)  # What it started has to go as well.
-        except ProcessLookupError:
-            pass
+        except (ProcessLookupError, PermissionError):
+            pass  # Nobody is left. On macOS it is the latter while the dead are not collected yet.
         process.wait()
 
 
