@@ -67,11 +67,11 @@ fn read_hosts(text: &str) -> HashMap<String, Vec<IpAddr>> {
 
 /// Finds the servers that the system asks.
 #[derive(Debug, Default)]
-pub struct Servers(Mutex<Option<(Instant, Vec<IpAddr>)>>);
+pub struct Servers(Mutex<Option<(Instant, Vec<String>)>>);
 
 impl Servers {
     /// The servers. The last ones known are kept if there are none now.
-    pub fn all(&self) -> Vec<IpAddr> {
+    pub fn all(&self) -> Vec<String> {
         let mut known = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         if (known.as_ref()).is_none_or(|(looked, _)| looked.elapsed() > SERVERS_LAST) {
             let text = fs::read(Path::new("/etc/resolv.conf")).unwrap_or_default();
@@ -89,13 +89,21 @@ impl Servers {
     }
 }
 
-fn read_servers(text: &str) -> Vec<IpAddr> {
+/// Finds the addresses. One that only counts behind an interface names it.
+fn read_servers(text: &str) -> Vec<String> {
     (text.lines())
         .filter_map(|line| {
             let mut words = line.split_ascii_whitespace();
             (words.next() == Some("nameserver")).then(|| words.next())?
         })
-        .filter_map(|word| Some(crate::net::address(word).ok()?.ip.to_canonical()))
+        .filter_map(|word| {
+            let address = crate::net::address(word).ok()?;
+            let ip = address.ip.to_canonical();
+            Some(match address.zone {
+                Some(zone) => format!("{ip}%{zone}"),
+                None => ip.to_string(),
+            })
+        })
         .collect()
 }
 
@@ -118,8 +126,8 @@ mod tests {
 
     #[test]
     fn servers_are_found() {
-        let text = "# nameserver 192.0.2.9\nsearch example\nnameserver 192.0.2.1\n nameserver  2001:db8::1 x\nnameserver\n";
-        let all: Vec<_> = read_servers(text).iter().map(IpAddr::to_string).collect();
-        assert_eq!(all, ["192.0.2.1", "2001:db8::1"]);
+        let text = "# nameserver 192.0.2.9\nsearch example\nnameserver 192.0.2.1\n nameserver  2001:db8::1 x\nnameserver\nnameserver fe80::1%en0\n";
+        let all = read_servers(text);
+        assert_eq!(all, ["192.0.2.1", "2001:db8::1", "fe80::1%en0"]);
     }
 }

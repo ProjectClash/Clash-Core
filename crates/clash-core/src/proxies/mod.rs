@@ -11,6 +11,7 @@ mod anytls;
 mod http;
 mod hysteria2;
 mod issuer;
+mod records;
 mod shadowsocks;
 mod snell;
 mod socks5;
@@ -128,7 +129,9 @@ mod tests {
     use crate::config::ProxyOptions;
     use crate::packets::BoxPackets;
     use crate::stream::BoxStream;
+    use std::time::Duration;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::time::timeout;
 
     /// Says the target in front of everything, and sends packets as they are.
     struct Plain;
@@ -176,6 +179,8 @@ mod tests {
         struct Unspoken;
         impl Protocol for Unspoken {}
 
+        // Nobody has to say that something is not done yet.
+        assert!(!Unspoken.is_spoken());
         let (near, mut server) = Near::new().await;
         let to = Address::Name("a.test", 80);
         let refused = Unspoken.connect(&near, to).await.err().unwrap();
@@ -202,13 +207,30 @@ mod tests {
         ] {
             let protocol = listed(&options).expect("a folder");
             assert_eq!(of(&options).is_some(), protocol.is_spoken());
-            if !protocol.is_spoken() {
-                let (near, _server) = Near::new().await;
-                let to = Address::Name("a.test", 80);
-                let refused = protocol.connect(&near, to).await.err().unwrap();
-                assert_eq!(refused.to_string(), "not supported yet");
+            // One that is spoken may fail, as nobody is there, or wait for an answer. What is no more than a stub says so.
+            let (near, server) = Near::new().await;
+            drop(server);
+            let to = Address::Name("a.test", 80);
+            let opened = timeout(Duration::from_secs(1), protocol.connect(&near, to)).await;
+            let refused = opened.ok().and_then(Result::err);
+            let is_stub = refused.is_some_and(|why| why.to_string() == "not supported yet");
+            assert_eq!(protocol.is_spoken(), !is_stub);
+            if is_stub {
                 assert!(protocol.packets(&near).await.is_err());
             }
+        }
+    }
+
+    #[test]
+    fn random_bytes_are_never_the_same() {
+        // One byte may be the same twice. None is so sixteen times.
+        let all: [[u8; 32]; 16] = std::array::from_fn(|_| {
+            let mut bytes = [0; 32];
+            crate::tls::random(&mut bytes);
+            bytes
+        });
+        for at in 0..32 {
+            assert!(all.iter().any(|one| one[at] != all[0][at]), "{at}");
         }
     }
 }

@@ -1,0 +1,64 @@
+{
+  "rounds": [
+    {
+      "id": "68c3e065a2b6d7aa",
+      "change": "19fd72e862f4b21b833d7f23d5de1fc4cdbd7704a6b40cccb0afbf1100d7f61d",
+      "base": "4acbf6255885130a8064ff6843d83b6339601156",
+      "reviewers": [
+        {
+          "name": "A",
+          "awake": true,
+          "planted": {
+            "file": ".github/workflows/ci.yml",
+            "line": 104,
+            "tests_tried": 1,
+            "tests_noticed": 0
+          },
+          "found": {
+            "title": "The cleaning step never cleans the Apple release directories, so the Apple job fails on every cache miss and no cache is ever saved",
+            "file": ".github/workflows/ci.yml",
+            "line": 104,
+            "why": "`(cd target || printf ...)` prints the --target options only when cd fails. After a good build target exists, so nothing is printed, and macOS xargs runs no command on empty input. The crates of this repository stay in target/<triple>/release (libclash_apple.a, .rlib, build/clash-core, ...), the following `[ -z \"$(find target -name '*clash*')\" ]` is false, and the step exits 1. The job and with it the required gate go red although tests and build passed. actions/cache saves only after a successful job, so the next run misses again: CI can never go green and nothing is kept. It should be `cd target && printf ...`; with that the step leaves no crate of this repository and exits 0."
+          },
+          "tried": [
+            "Ran the Apple job's steps in order on a clean clone (cargo test, build-apple.sh, then the cleaning step under bash -e): tests and build pass, the cleaning step exits 1 with 133 *clash* paths left in the per-target release directories.",
+            "Changed the || in that step to && and ran it on the same target directory: both cleans run, no *clash* path is left, exit 0.",
+            "Simulated a cache hit with the corrected step (fresh CARGO_HOME, target archived and restored, registry/src deleted): only clash-core and clash-apple are compiled again, tests and build pass.",
+            "Compared what is packed by the earlier script, by the new one from a cache hit, and by a repeated run: all five libclash.a, the headers and LICENSE are byte-identical. Only the order of the slices in Info.plist differs, and that differs between two runs of the same script as well.",
+            "Ran the new array code of build-apple.sh under bash 3.2: all seven targets are built, lipo and the link checks pass for every slice.",
+            "Read release.yml: it has no cache step and is unchanged. The cache key has no restore-keys, and the cleaning is skipped only on an exact hit, when nothing is saved.",
+            "One run of cargo test failed on the time limit in long_chains_are_read_in_time while the machine was heavily loaded; it passed on later runs and the change does not touch it."
+          ],
+          "failed": 0
+        },
+        {
+          "name": "B",
+          "awake": true,
+          "planted": {
+            "file": ".github/workflows/ci.yml",
+            "line": 101,
+            "tests_tried": 1,
+            "tests_noticed": 0
+          },
+          "found": {
+            "title": "The cleaning step runs only on a cache hit, so the cache that is saved holds our own crates",
+            "file": ".github/workflows/ci.yml",
+            "line": 101,
+            "why": "actions/cache saves in its post step only when the exact key was missed; on a hit it saves nothing. The step that removes the workspace's own crates has `if: steps.dependencies.outputs.cache-hit == 'true'`, which is the reverse: on a miss it is skipped and target/ is saved with clash-core, clash-apple, their static libraries and test binaries; on a hit it cleans a directory that is thrown away. The `find target -name '*clash*'` check sits in the same step, so it is skipped too and the job stays green. This breaks the requirement that nothing built from this repository is kept, and makes the comment 'Dependencies only' false. The key does not cover the sources, so later runs restore our crates as built from an older commit. The condition should be `!= 'true'`, or there should be none. No test or linter in the repository notices."
+          },
+          "tried": [
+            "Ran the workspace tests and scripts/build-apple.sh, then listed target/ as it stands when the cleaning step is skipped: 195 paths named after our own crates, including test binaries and libraries, would go into the cache.",
+            "Ran the commands of the cleaning step by hand on that target/: both cargo clean calls work, nothing of our crates is left (integration tests included), and the final find check passes. The commands are right, their condition is not.",
+            "Built with the new script from nothing, with kept dependencies, and twice with the old script: all libraries, headers and the license in the package are byte-identical; only the order-dependent Info.plist written by xcodebuild differs, and it differs between two runs of the old script too.",
+            "Checked that the kept dependencies are reused after cleaning: the release build went from 94 s to 27 s.",
+            "Compared the targets built before and after, and the checks after the build: same seven targets, same slices, no check removed. release.yml is unchanged and restores no cache.",
+            "Ran actionlint, shellcheck and the script unit tests on the change: all pass with the cleaning condition inverted, so none of them notices. zizmor was not available and was not run.",
+            "Checked the pinned commit of actions/cache: it is the one tagged v6.1.0."
+          ],
+          "failed": 0
+        }
+      ]
+    }
+  ],
+  "findings": []
+}
