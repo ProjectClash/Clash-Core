@@ -58,6 +58,66 @@
           "failed": 0
         }
       ]
+    },
+    {
+      "id": "88cbee5f40f9fec8",
+      "at": 1798837876,
+      "change": "a39fe05adb8a780af8a690de71320665cb89c8a3e60f58d3f5bfad65c54e014d",
+      "base": "45271df178c59ed9f2fb3523ce061989e29635fd",
+      "reviewers": [
+        {
+          "name": "A",
+          "awake": true,
+          "planted": {
+            "file": "crates/clash-core/src/sniff/tls.rs",
+            "line": 147,
+            "tests_tried": 1,
+            "tests_noticed": 0
+          },
+          "found": {
+            "title": "The check for a dot at the end of a TLS name looks at the front instead, so it does nothing",
+            "file": "crates/clash-core/src/sniff/tls.rs",
+            "line": 147,
+            "why": "The reference refuses a server name that ends in a dot, in the TLS reader itself. Here the guard is `!name.starts_with('.')`. A name with a dot in front is refused by `is_name` anyway, so the guard never decides anything, and a name such as `example.com.` passes it and is handed to `is_name`, whose comment says that nobody hands over a dot at the end. Today the answer is still right, only because `is_name` refuses the empty last label: no input was found that gives a wrong answer, which is why there is no proof. If `is_name` is brought in line with Go, which allows that dot, TLS would give `example.com.` as a name. It should be `ends_with`. Settled by reading the line, or by letting `is_name` accept one dot at the end and running the case `dot behind`."
+          },
+          "tried": [
+            "Built a program around the reference's own TLS and HTTP sniffers and its host check, and compared about 4.6 million generated inputs (requests, greetings with wrong lengths, many records, other kinds of names, flipped bytes, cut short): name, none or the exact number of bytes wanted. The only differences were beginnings of the HTTP/2 preface (`PR`, `PRI * H`...), where the reference wants more and this says nothing; the comment in `http.rs` says so and HTTP/1 was asked for.",
+            "Compared 46,295 inputs at the edges: records of 255 to 20,000 bytes with the 16384 limit, greetings up to 65 KB, every session length, every byte in a name, in the record header and as the kind of name, names of 0 to 299 bytes, letters up to U+30FF around the host and inside `Host`, lines of 300 KB. No difference.",
+            "Compared 150,000 whole addresses with right and wrong IPv6, embedded IPv4, zones and brackets, where it matters whether the field `Host` is asked next. No difference.",
+            "Watched for panics and changed bytes in all of these runs, in a build that checks overflow. None.",
+            "Made 41 small wrong edits in the sniffers and ran their tests on each: 19 went unnoticed. Some of those change nothing that can be seen; the ones that do are in the findings.",
+            "Did not measure memory or time over a long run, and did not run it from several threads: both functions hold no state."
+          ],
+          "failed": 0
+        },
+        {
+          "name": "B",
+          "awake": true,
+          "planted": {
+            "file": "crates/clash-core/src/sniff/http.rs",
+            "line": 81,
+            "tests_tried": 4,
+            "tests_noticed": 4
+          },
+          "found": {
+            "title": "The crate does not compile: `||` in a let chain when looking for the field `Host`",
+            "file": "crates/clash-core/src/sniff/http.rs",
+            "line": 81,
+            "why": "`if let Some((name, value)) = cut(line, b\":\") || is_same(name, \"host\")` is refused by the pinned compiler (\"`||` operators are not supported in let chain conditions\"). Nothing of clash-core can be built and no test can run. It has to be `&&`: the line has a colon and what is in front of it is `Host`."
+          },
+          "tried": [
+            "Built the change and ran its tests with the pinned toolchain: it does not compile (http.rs:81), so no test of the crate runs. Everything below was done after turning that one `||` into `&&` in the copy; with it the 4 tests, clippy, rustfmt and rustdoc pass.",
+            "Asked the reference's own TLS and HTTP sniffers, followed by its check for a valid name, about every prefix of all 96 recorded cases: no recorded answer differs.",
+            "Fuzzed the repaired code against the reference with about 3.1 million made-up, cut and damaged inputs (records in pieces, wrong lengths, odd hosts, ports, brackets, zones, non-ASCII): no other answer and no panic, leaving out prefixes of the HTTP/2 preface.",
+            "HTTP/2 without TLS: for `PRI` the reference wants a 4th byte, this says there is nothing. http.rs says so itself and the request is for HTTP/1 only, so it is not a finding; no case pins it and no list of differences names it.",
+            "Tried greetings of 1700, 16384 and 16385 bytes in one record: the same as the reference (name, name, nothing).",
+            "Made 95 small edits to the three source files and ran the tests on each: 33 went unnoticed. Some of those change nothing that can be seen; the ones that give wrong names or lose names are the findings on missing cases.",
+            "Put wrong names into cases.json and ran the oracle as CI does: it passes.",
+            "Looked for loosened checks, new dependencies, `unsafe`, ignored errors and private data: the change touches only its own folder and one line of lib.rs, adds none of these, and the leak gate finds nothing in it."
+          ],
+          "failed": 0
+        }
+      ]
     }
   ],
   "findings": [
@@ -69,7 +129,7 @@
       "line": 60,
       "why": "str::to_lowercase turns U+0130 into 'i' followed by the combining mark U+0307, which is not ASCII, so is_name refuses the host. Go's strings.ToLower, which the reference uses, turns it into a plain 'i'. `Host: \\u0130.example` (bytes C4 B0) gives the name `i.example` in the reference and Nothing here; the same holds for a host in the request target. The change does follow Go for the Kelvin sign, which becomes 'k' and is in its cases, so this is the one such letter that was missed. Rare in practice, but it is a difference in what is taken for a name.",
       "proof": "#!/usr/bin/env bash\nset -u\ndir=crates/clash-core/examples\nfile=$dir/sniff_proof_$$.rs\nmade=0\n[ -d \"$dir\" ] || { mkdir -p \"$dir\" || exit 2; made=1; }\ntrap 'rm -f \"$file\"; [ \"$made\" = 1 ] && rmdir \"$dir\" 2>/dev/null' EXIT\ncat > \"$file\" <<'RS'\n//! Proof.\nuse clash_core::sniff::{Found, http};\n\nfn main() {\n    let ask = |host: &str| http(format!(\"GET / HTTP/1.1\\r\\nHost: {host}\\r\\n\\r\\n\").as_bytes());\n    // Control: another letter that is lowered into ASCII, the Kelvin sign.\n    if ask(\"\\u{212a}.example\") != Found::Name(\"k.example\".to_owned()) {\n        std::process::exit(3);\n    }\n    let found = ask(\"\\u{130}.example\");\n    eprintln!(\"{found:?}\");\n    std::process::exit(if found == Found::Name(\"i.example\".to_owned()) { 0 } else { 10 });\n}\nRS\ncargo run --quiet --offline -p clash-core --example \"sniff_proof_$$\"\ncode=$?\ncase $code in 0|10) exit $code;; *) exit 2;; esac\n",
-      "status": "proven"
+      "status": "fixed"
     },
     {
       "id": "1B1",
@@ -79,7 +139,7 @@
       "line": 60,
       "why": "`Host: İnfo.example` (bytes C4 B0). Go's strings.ToLower maps U+0130 to a plain `i`, so the reference answers `info.example`. Rust's `str::to_lowercase` gives `i` and a combining dot, which is not ASCII, and the answer is `Nothing`. What counts as a name was asked to be the same, and the change does follow Go for the Kelvin sign and the long s, with a case for them. A comparison of some 230,000 inputs with the reference showed this, the leading dash and the documented lack of HTTP/2 as the only differences.",
       "proof": "#!/usr/bin/env bash\n# Exits 10 when the defect is there, 0 when it is not.\nset -u\nexport CARGO_NET_OFFLINE=true\ndir=crates/clash-core/examples\nname=proof_sniff_lower\nhad=0; [ -d \"$dir\" ] && had=1\nmkdir -p \"$dir\" || exit 3\ntrap 'rm -f \"$dir/$name.rs\"; [ $had = 1 ] || rmdir \"$dir\" 2>/dev/null' EXIT\ncat > \"$dir/$name.rs\" <<'RS'\nuse clash_core::sniff::{Found, http};\nfn main() {\n    if http(b\"GET / HTTP/1.1\\r\\nHost: INFO.example\\r\\n\\r\\n\") != Found::Name(\"info.example\".to_owned()) {\n        println!(\"BROKEN\");\n        return;\n    }\n    // U+0130, a capital I with a dot above.\n    let found = http(\"GET / HTTP/1.1\\r\\nHost: \\u{130}nfo.example\\r\\n\\r\\n\".as_bytes());\n    let bad = found != Found::Name(\"info.example\".to_owned());\n    println!(\"{} {found:?}\", if bad { \"DEFECT\" } else { \"FINE\" });\n}\nRS\nout=$(cargo run --quiet -p clash-core --example \"$name\" 2>/dev/null) || exit 3\necho \"$out\"\ncase \"$out\" in\n  *DEFECT*) exit 10 ;;\n  *FINE*) exit 0 ;;\n  *) exit 3 ;;\nesac\n",
-      "status": "proven"
+      "status": "fixed"
     },
     {
       "id": "1B2",
@@ -89,7 +149,7 @@
       "line": 107,
       "why": "Asked for were tests of `lengths that are wrong`. Each of these alone goes unnoticed: (1) the name may reach past its own extension, compared with the end of the greeting instead, so bytes of the next extension become part of the name; (2) the count of compression methods is ignored and one is skipped, as every case has exactly one; (3) any kind of name but 1 is taken for a host. Cases are needed with a name longer than its list, with no or two compression methods, and with a name of kind 2.",
       "proof": "#!/usr/bin/env bash\n# Breaks one thing at a time and asks the tests. Exits 10 when they do not notice, 0 when they notice every one.\nset -u\nexport CARGO_NET_OFFLINE=true\npython3 - <<'PY'\nimport subprocess, sys\nPATH = \"crates/clash-core/src/sniff/tls.rs\"\nCHANGES = [('greeting.at + length > end', 'greeting.at + length > greeting.whole'),\n ('greeting.take(compressions)?;', 'greeting.take(compressions.min(1).max(1))?;'),\n ('entry[0] == 0', 'entry[0] != 1')]\ndef tests():\n    run = subprocess.run([\"cargo\", \"test\", \"-p\", \"clash-core\", \"--lib\", \"sniff::\"], capture_output=True, text=True)\n    if \"running 0 tests\" in run.stdout or \"test result:\" not in run.stdout:\n        return None\n    return run.returncode == 0\ntry:\n    source = open(PATH, encoding=\"utf-8\").read()\nexcept OSError:\n    sys.exit(3)\nif tests() is not True:\n    print(\"the tests do not pass as they are\"); sys.exit(3)\nmissed = []\ntry:\n    for old, new in CHANGES:\n        if source.count(old) != 1:\n            print(\"cannot place\", old); sys.exit(3)\n        with open(PATH, \"w\", encoding=\"utf-8\") as file:\n            file.write(source.replace(old, new))\n        result = tests()\n        if result is None:\n            print(\"does not build\", new); sys.exit(3)\n        if result:\n            missed.append(old + \"  ->  \" + new)\nfinally:\n    with open(PATH, \"w\", encoding=\"utf-8\") as file:\n        file.write(source)\nfor one in missed:\n    print(\"not noticed:\", one)\nsys.exit(10 if missed else 0)\nPY\n",
-      "status": "proven"
+      "status": "fixed"
     },
     {
       "id": "1B3",
@@ -99,7 +159,7 @@
       "line": 45,
       "why": "The reference takes `_dmarc.example` or `a_b.example` for a name. The only case with an underscore is `a_-`, which is refused for its dash either way. With `b\"-_\"` changed to `b\"-\"` all tests pass and every such host would be lost.",
       "proof": "#!/usr/bin/env bash\n# Breaks one thing at a time and asks the tests. Exits 10 when they do not notice, 0 when they notice every one.\nset -u\nexport CARGO_NET_OFFLINE=true\npython3 - <<'PY'\nimport subprocess, sys\nPATH = \"crates/clash-core/src/sniff/mod.rs\"\nCHANGES = [('b\"-_\"', 'b\"-\"')]\ndef tests():\n    run = subprocess.run([\"cargo\", \"test\", \"-p\", \"clash-core\", \"--lib\", \"sniff::\"], capture_output=True, text=True)\n    if \"running 0 tests\" in run.stdout or \"test result:\" not in run.stdout:\n        return None\n    return run.returncode == 0\ntry:\n    source = open(PATH, encoding=\"utf-8\").read()\nexcept OSError:\n    sys.exit(3)\nif tests() is not True:\n    print(\"the tests do not pass as they are\"); sys.exit(3)\nmissed = []\ntry:\n    for old, new in CHANGES:\n        if source.count(old) != 1:\n            print(\"cannot place\", old); sys.exit(3)\n        with open(PATH, \"w\", encoding=\"utf-8\") as file:\n            file.write(source.replace(old, new))\n        result = tests()\n        if result is None:\n            print(\"does not build\", new); sys.exit(3)\n        if result:\n            missed.append(old + \"  ->  \" + new)\nfinally:\n    with open(PATH, \"w\", encoding=\"utf-8\") as file:\n        file.write(source)\nfor one in missed:\n    print(\"not noticed:\", one)\nsys.exit(10 if missed else 0)\nPY\n",
-      "status": "proven"
+      "status": "fixed"
     },
     {
       "id": "1B4",
@@ -109,7 +169,7 @@
       "line": 10,
       "why": "The cases use GET, POST, OPTIONS and CONNECT. HEAD, PUT, DELETE, PATCH and TRACE can each be misspelt in `METHODS` and the tests stay green, while requests with that method would then give `Nothing`, where the reference gives the name.",
       "proof": "#!/usr/bin/env bash\n# Breaks one thing at a time and asks the tests. Exits 10 when they do not notice, 0 when they notice every one.\nset -u\nexport CARGO_NET_OFFLINE=true\npython3 - <<'PY'\nimport subprocess, sys\nPATH = \"crates/clash-core/src/sniff/http.rs\"\nCHANGES = [('\"GET\"', '\"GEX\"'),\n ('\"POST\"', '\"POSX\"'),\n ('\"HEAD\"', '\"HEAX\"'),\n ('\"PUT\"', '\"PUX\"'),\n ('\"DELETE\"', '\"DELETX\"'),\n ('\"OPTIONS\"', '\"OPTIONX\"'),\n ('\"CONNECT\"', '\"CONNECX\"'),\n ('\"PATCH\"', '\"PATCX\"'),\n ('\"TRACE\"', '\"TRACX\"')]\ndef tests():\n    run = subprocess.run([\"cargo\", \"test\", \"-p\", \"clash-core\", \"--lib\", \"sniff::\"], capture_output=True, text=True)\n    if \"running 0 tests\" in run.stdout or \"test result:\" not in run.stdout:\n        return None\n    return run.returncode == 0\ntry:\n    source = open(PATH, encoding=\"utf-8\").read()\nexcept OSError:\n    sys.exit(3)\nif tests() is not True:\n    print(\"the tests do not pass as they are\"); sys.exit(3)\nmissed = []\ntry:\n    for old, new in CHANGES:\n        if source.count(old) != 1:\n            print(\"cannot place\", old); sys.exit(3)\n        with open(PATH, \"w\", encoding=\"utf-8\") as file:\n            file.write(source.replace(old, new))\n        result = tests()\n        if result is None:\n            print(\"does not build\", new); sys.exit(3)\n        if result:\n            missed.append(old + \"  ->  \" + new)\nfinally:\n    with open(PATH, \"w\", encoding=\"utf-8\") as file:\n        file.write(source)\nfor one in missed:\n    print(\"not noticed:\", one)\nsys.exit(10 if missed else 0)\nPY\n",
-      "status": "proven"
+      "status": "fixed"
     },
     {
       "id": "1B5",
@@ -119,7 +179,7 @@
       "line": 114,
       "why": "`GET http://a.example?x HTTP/1.1` must give `a.example`, as in the reference. The only case has the slash in front of the question mark. With `b\"/?#\"` cut down to `b\"/\"` every test passes, and the request would give `Nothing` instead.",
       "proof": "#!/usr/bin/env bash\n# Breaks one thing at a time and asks the tests. Exits 10 when they do not notice, 0 when they notice every one.\nset -u\nexport CARGO_NET_OFFLINE=true\npython3 - <<'PY'\nimport subprocess, sys\nPATH = \"crates/clash-core/src/sniff/http.rs\"\nCHANGES = [('b\"/?#\"', 'b\"/#\"'), ('b\"/?#\"', 'b\"/?\"')]\ndef tests():\n    run = subprocess.run([\"cargo\", \"test\", \"-p\", \"clash-core\", \"--lib\", \"sniff::\"], capture_output=True, text=True)\n    if \"running 0 tests\" in run.stdout or \"test result:\" not in run.stdout:\n        return None\n    return run.returncode == 0\ntry:\n    source = open(PATH, encoding=\"utf-8\").read()\nexcept OSError:\n    sys.exit(3)\nif tests() is not True:\n    print(\"the tests do not pass as they are\"); sys.exit(3)\nmissed = []\ntry:\n    for old, new in CHANGES:\n        if source.count(old) != 1:\n            print(\"cannot place\", old); sys.exit(3)\n        with open(PATH, \"w\", encoding=\"utf-8\") as file:\n            file.write(source.replace(old, new))\n        result = tests()\n        if result is None:\n            print(\"does not build\", new); sys.exit(3)\n        if result:\n            missed.append(old + \"  ->  \" + new)\nfinally:\n    with open(PATH, \"w\", encoding=\"utf-8\") as file:\n        file.write(source)\nfor one in missed:\n    print(\"not noticed:\", one)\nsys.exit(10 if missed else 0)\nPY\n",
-      "status": "proven"
+      "status": "fixed"
     },
     {
       "id": "1B6",
@@ -129,6 +189,86 @@
       "line": 1,
       "why": "The comment says that `cases.json` holds what the sniffers of the reference say, but nothing in the repository makes or checks it: the oracle has no command for sniffing and the file is outside of `parity/`. AGENTS.md says that cases the oracle does not know of yet wait with it, as nobody would compare them. All 72 cases agreed with v1.19.36 when run against it here, so today no answer is wrong, but an edited answer or a new version of the reference would not be noticed. Settled by a case file that the oracle writes, or by a maintainer's decision to take the cases first and the oracle in a change that follows.",
       "proof": null,
+      "status": "unproven"
+    },
+    {
+      "id": "2A1",
+      "round": "88cbee5f40f9fec8",
+      "title": "No test has a TLS record of the full 16384 bytes, so refusing it goes unnoticed",
+      "file": "crates/clash-core/src/sniff/tls.rs",
+      "line": 130,
+      "why": "The code is right today: 16384 is taken and 16385 is not, as in the reference. The cases only hold 16385. With `length >= LONGEST`, or a limit one lower, every test passes, and a greeting whose record is as long as allowed would silently lose its name. Lengths at the edge were asked for. Expected: a case with a record of exactly 16384 bytes that gives its name. The proof refuses such records in a copy and exits 10 if the tests still pass.",
+      "proof": "#!/usr/bin/env bash\n# Puts a wrong answer in front of a sniffer in a copy, and sees whether the tests of the change notice.\nset -u\n[ -f crates/clash-core/src/sniff/mod.rs ] || exit 2\ncopy=$(mktemp -d) || exit 2\ntrap 'rm -rf \"$copy\"' EXIT\ntar --exclude=./target --exclude=./.git -cf - . | tar -xf - -C \"$copy\" || exit 2\n# A place of its own: times of files are kept, so a shared one would mix up the builds.\nexport CARGO_TARGET_DIR=$copy/target\ncd \"$copy\" || exit 2\nrun() { cargo test --offline -q -p clash-core --lib \"$@\" >/dev/null 2>&1; }\nrun sniff || exit 2\nmod=crates/clash-core/src/sniff/mod.rs\ncp \"$mod\" \"$copy/mod.rs.saved\"\n# survives SNIFFER BODY: whether the tests still pass with BODY in front of the sniffer\nsurvives() {\n  cp \"$copy/mod.rs.saved\" \"$mod\"\n  grep -qx \"pub use $1::$1;\" \"$mod\" || exit 2\n  sed -i \"/^pub use $1::$1;\\$/d\" \"$mod\"\n  printf '\\n/// Wrong on purpose.\\npub fn %s(bytes: &[u8]) -> Found {\\n%s\\n    %s::%s(bytes)\\n}\\n' \"$1\" \"$2\" \"$1\" \"$1\" >> \"$mod\"\n  run --no-run || exit 2\n  run sniff\n}\n# A first record of 16384 bytes, the longest that the reference takes, is refused.\nsurvives tls '    if bytes.len() >= 5 && bytes[3..5] == [0x40, 0] { return Found::Nothing; }' && exit 10\nexit 0\n",
+      "status": "proven"
+    },
+    {
+      "id": "2A2",
+      "round": "88cbee5f40f9fec8",
+      "title": "No test has a host with several dots behind it, or a request line of 13 bytes",
+      "file": "crates/clash-core/src/sniff/http.rs",
+      "line": 68,
+      "why": "The code is right today, but nothing holds it there. The reference takes all dots off (`Host: example.com..` gives `example.com`); the cases have one dot only, so taking off just one passes every test and loses the name. Likewise `line.len() < 14` can become `< 13` (line 110) unnoticed, as the case `too short` has 12 bytes: `GET / HTTP/1.` would then give a name where the reference gives none. Also unnoticed: dropping the check for an empty zone in the address asked for, and answering an empty target out of `Host`. The proof makes the first two mistakes in a copy and exits 10 if the tests miss either.",
+      "proof": "#!/usr/bin/env bash\n# Puts a wrong answer in front of a sniffer in a copy, and sees whether the tests of the change notice.\nset -u\n[ -f crates/clash-core/src/sniff/mod.rs ] || exit 2\ncopy=$(mktemp -d) || exit 2\ntrap 'rm -rf \"$copy\"' EXIT\ntar --exclude=./target --exclude=./.git -cf - . | tar -xf - -C \"$copy\" || exit 2\n# A place of its own: times of files are kept, so a shared one would mix up the builds.\nexport CARGO_TARGET_DIR=$copy/target\ncd \"$copy\" || exit 2\nrun() { cargo test --offline -q -p clash-core --lib \"$@\" >/dev/null 2>&1; }\nrun sniff || exit 2\nmod=crates/clash-core/src/sniff/mod.rs\ncp \"$mod\" \"$copy/mod.rs.saved\"\n# survives SNIFFER BODY: whether the tests still pass with BODY in front of the sniffer\nsurvives() {\n  cp \"$copy/mod.rs.saved\" \"$mod\"\n  grep -qx \"pub use $1::$1;\" \"$mod\" || exit 2\n  sed -i \"/^pub use $1::$1;\\$/d\" \"$mod\"\n  printf '\\n/// Wrong on purpose.\\npub fn %s(bytes: &[u8]) -> Found {\\n%s\\n    %s::%s(bytes)\\n}\\n' \"$1\" \"$2\" \"$1\" \"$1\" >> \"$mod\"\n  run --no-run || exit 2\n  run sniff\n}\n# The reference takes every dot off the end of a host. Here a second one loses the name.\nsurvives http '    if bytes.windows(4).any(|part| part == b\"..\\r\\n\") { return Found::Nothing; }' && exit 10\n# The reference refuses a request line of 13 bytes. Here it gives a name.\nsurvives http '    if bytes.windows(2).position(|part| part == b\"\\r\\n\") == Some(13) { return Found::Name(\"a.example\".to_owned()); }' && exit 10\nexit 0\n",
+      "status": "proven"
+    },
+    {
+      "id": "2B1",
+      "round": "88cbee5f40f9fec8",
+      "title": "No test has a name with a digit, a dash inside or an empty label, so losing such names goes unnoticed",
+      "file": "crates/clash-core/src/sniff/mod.rs",
+      "line": 45,
+      "why": "With `Host: cdn1.example` or `Host: my-site.example`, and the same in TLS, the name has to be found, and `a..example` has to be refused. The code does that once it compiles, but no case has any of them. Changing `is_ascii_alphanumeric` to `is_ascii_alphabetic`, `b\"-_\"` to `b\"_\"`, or `1..=63` to `0..=63` leaves all tests green, and the first two lose a large part of real names.",
+      "proof": "#!/usr/bin/env bash\n# 10: the tests of `sniff` stay green although the answers were made wrong. 0: they notice. Else: the proof is broken.\nset -u\ncommand -v python3 >/dev/null && command -v cargo >/dev/null || exit 2\nexport CARGO_TARGET_DIR=\"${CARGO_TARGET_DIR:-$PWD/target}\"\nT=$(mktemp -d) || exit 2\ntrap 'rm -rf \"$T\"' EXIT\ntar --exclude=./target --exclude=./.git -cf - . | tar -xf - -C \"$T\" || exit 2\ncd \"$T\" || exit 2\nS=crates/clash-core/src/sniff\n# A let chain with `||` does not compile. That is a finding of its own, so mend it here if it is there.\nsed -i 's/^\\( *\\)|| is_same(name, \"host\")/\\1\\&\\& is_same(name, \"host\")/' $S/http.rs\nrun() { cargo test -p clash-core --lib --offline --locked \"$@\" sniff >\"$T/log\" 2>&1; }\nrun || { tail -20 \"$T/log\"; exit 2; }\ngrep -Eq 'test result: ok\\. [1-9]' \"$T/log\" || exit 2\ncp $S/mod.rs \"$T/mod.rs\"\n# Puts a wrapper around the public function $1, whose body is $2, and runs the tests.\nsurvives() {\n  cp \"$T/mod.rs\" $S/mod.rs\n  python3 - \"$S/mod.rs\" \"$1\" \"$2\" <<'PY' || exit 2\nimport sys\npath, name, body = sys.argv[1:]\ntext = open(path).read()\nuse = f\"pub use {name}::{name};\"\nif text.count(use) != 1: sys.exit(1)\nopen(path, \"w\").write(text.replace(use, f\"\"\"/// Wrong on purpose.\npub fn {name}(bytes: &[u8]) -> Found {{\n    let found = {name}::{name}(bytes);\n    let has = |part: &[u8]| bytes.windows(part.len()).any(|here| here == part);\n    let _ = &has;\n    {body}\n}}\"\"\"))\nPY\n  run --no-run || { tail -20 \"$T/log\"; exit 2; }\n  if run; then echo \"NOT noticed: $3\"; return 0; fi\n  echo \"noticed: $3\"; return 1\n}\nbad=0\nsurvives http 'match found { Found::Name(name) if name.bytes().any(|b| b.is_ascii_digit()) => Found::Nothing, other => other }' 'http refuses every name with a digit' && bad=1\nsurvives http 'match found { Found::Name(name) if name.contains(\"-\") => Found::Nothing, other => other }' 'http refuses every name with a dash' && bad=1\nsurvives tls 'match found { Found::Name(name) if name.bytes().any(|b| b.is_ascii_digit()) => Found::Nothing, other => other }' 'tls refuses every name with a digit' && bad=1\nsurvives tls 'match found { Found::Name(name) if name.contains(\"-\") => Found::Nothing, other => other }' 'tls refuses every name with a dash' && bad=1\nsurvives http 'if found == Found::Nothing && has(b\"Host: a..example\\r\\n\") { Found::Name(\"a..example\".to_owned()) } else { found }' 'http takes a name with an empty label' && bad=1\n[ \"$bad\" = 1 ] && exit 10\nexit 0\n",
+      "status": "proven"
+    },
+    {
+      "id": "2B2",
+      "round": "88cbee5f40f9fec8",
+      "title": "No greeting in the tests is longer than about 730 bytes, so refusing all larger ones goes unnoticed",
+      "file": "crates/clash-core/src/sniff/tls.rs",
+      "line": 10,
+      "why": "Greetings with a post-quantum key share are commonly well over 1 KiB. Lowering LONGEST from 16384 to 1024, or keeping only the low two bits of the upper byte of a length, leaves all tests green, yet a 1700-byte greeting in one record then gives nothing instead of its name. Only a record that is too long (16385) is tested, not one of 16384 or anything in between.",
+      "proof": "#!/usr/bin/env bash\n# 10: the tests of `sniff` stay green although the answers were made wrong. 0: they notice. Else: the proof is broken.\nset -u\ncommand -v python3 >/dev/null && command -v cargo >/dev/null || exit 2\nexport CARGO_TARGET_DIR=\"${CARGO_TARGET_DIR:-$PWD/target}\"\nT=$(mktemp -d) || exit 2\ntrap 'rm -rf \"$T\"' EXIT\ntar --exclude=./target --exclude=./.git -cf - . | tar -xf - -C \"$T\" || exit 2\ncd \"$T\" || exit 2\nS=crates/clash-core/src/sniff\n# A let chain with `||` does not compile. That is a finding of its own, so mend it here if it is there.\nsed -i 's/^\\( *\\)|| is_same(name, \"host\")/\\1\\&\\& is_same(name, \"host\")/' $S/http.rs\nrun() { cargo test -p clash-core --lib --offline --locked \"$@\" sniff >\"$T/log\" 2>&1; }\nrun || { tail -20 \"$T/log\"; exit 2; }\ngrep -Eq 'test result: ok\\. [1-9]' \"$T/log\" || exit 2\ncp $S/mod.rs \"$T/mod.rs\"\n# Puts a wrapper around the public function $1, whose body is $2, and runs the tests.\nsurvives() {\n  cp \"$T/mod.rs\" $S/mod.rs\n  python3 - \"$S/mod.rs\" \"$1\" \"$2\" <<'PY' || exit 2\nimport sys\npath, name, body = sys.argv[1:]\ntext = open(path).read()\nuse = f\"pub use {name}::{name};\"\nif text.count(use) != 1: sys.exit(1)\nopen(path, \"w\").write(text.replace(use, f\"\"\"/// Wrong on purpose.\npub fn {name}(bytes: &[u8]) -> Found {{\n    let found = {name}::{name}(bytes);\n    let has = |part: &[u8]| bytes.windows(part.len()).any(|here| here == part);\n    let _ = &has;\n    {body}\n}}\"\"\"))\nPY\n  run --no-run || { tail -20 \"$T/log\"; exit 2; }\n  if run; then echo \"NOT noticed: $3\"; return 0; fi\n  echo \"noticed: $3\"; return 1\n}\nbad=0\nsurvives tls 'if bytes.len() > 1024 { Found::Nothing } else { found }' 'tls finds nothing in any greeting of more than 1 KiB' && bad=1\n[ \"$bad\" = 1 ] && exit 10\nexit 0\n",
+      "status": "proven"
+    },
+    {
+      "id": "2B3",
+      "round": "88cbee5f40f9fec8",
+      "title": "A list of names that is shorter than its extension is not tested, though wrong lengths were asked for",
+      "file": "crates/clash-core/src/sniff/tls.rs",
+      "line": 101,
+      "why": "When the server_name extension holds bytes behind its list, the reference refuses the greeting. There are cases for a list that is too long and a name beyond its list, none for a list that is too short. Changing `!= length - 2` to `> length - 2` makes the code take the name, and all tests stay green.",
+      "proof": "#!/usr/bin/env bash\n# 10: the tests of `sniff` stay green although the answers were made wrong. 0: they notice. Else: the proof is broken.\nset -u\ncommand -v python3 >/dev/null && command -v cargo >/dev/null || exit 2\nexport CARGO_TARGET_DIR=\"${CARGO_TARGET_DIR:-$PWD/target}\"\nT=$(mktemp -d) || exit 2\ntrap 'rm -rf \"$T\"' EXIT\ntar --exclude=./target --exclude=./.git -cf - . | tar -xf - -C \"$T\" || exit 2\ncd \"$T\" || exit 2\nS=crates/clash-core/src/sniff\n# A let chain with `||` does not compile. That is a finding of its own, so mend it here if it is there.\nsed -i 's/^\\( *\\)|| is_same(name, \"host\")/\\1\\&\\& is_same(name, \"host\")/' $S/http.rs\nrun() { cargo test -p clash-core --lib --offline --locked \"$@\" sniff >\"$T/log\" 2>&1; }\nrun || { tail -20 \"$T/log\"; exit 2; }\ngrep -Eq 'test result: ok\\. [1-9]' \"$T/log\" || exit 2\ncp $S/mod.rs \"$T/mod.rs\"\n# Puts a wrapper around the public function $1, whose body is $2, and runs the tests.\nsurvives() {\n  cp \"$T/mod.rs\" $S/mod.rs\n  python3 - \"$S/mod.rs\" \"$1\" \"$2\" <<'PY' || exit 2\nimport sys\npath, name, body = sys.argv[1:]\ntext = open(path).read()\nuse = f\"pub use {name}::{name};\"\nif text.count(use) != 1: sys.exit(1)\nopen(path, \"w\").write(text.replace(use, f\"\"\"/// Wrong on purpose.\npub fn {name}(bytes: &[u8]) -> Found {{\n    let found = {name}::{name}(bytes);\n    let has = |part: &[u8]| bytes.windows(part.len()).any(|here| here == part);\n    let _ = &has;\n    {body}\n}}\"\"\"))\nPY\n  run --no-run || { tail -20 \"$T/log\"; exit 2; }\n  if run; then echo \"NOT noticed: $3\"; return 0; fi\n  echo \"noticed: $3\"; return 1\n}\nbad=0\nsurvives tls 'let pair = |at: &[u8]| usize::from(at[0]) << 8 | usize::from(at[1]);\n    // A list that ends before its extension does: kind 0, length, length of the list, kind 0, length of the name.\n    let short = bytes.windows(9).any(|w| w[..2] == [0, 0] && w[6] == 0 && pair(&w[7..]) > 0\n        && pair(&w[7..]) + 3 == pair(&w[4..]) && pair(&w[4..]) + 2 < pair(&w[2..]));\n    if short && found == Found::Nothing { Found::Name(\"example.com\".to_owned()) } else { found }' 'tls takes the name from a list that is shorter than its extension' && bad=1\n[ \"$bad\" = 1 ] && exit 10\nexit 0\n",
+      "status": "proven"
+    },
+    {
+      "id": "2B4",
+      "round": "88cbee5f40f9fec8",
+      "title": "A link in the query of a path is not tested, so the wrong target could be taken from it",
+      "file": "crates/clash-core/src/sniff/http.rs",
+      "line": 119,
+      "why": "`GET /?u=http://b.example HTTP/1.1` with `Host: a.example` has to give a.example. Dropping `b'/'` from this arm gives b.example, a name that whoever wrote the link chose, and all tests stay green. No recorded request has `://` in a path.",
+      "proof": "#!/usr/bin/env bash\n# 10: the tests of `sniff` stay green although the answers were made wrong. 0: they notice. Else: the proof is broken.\nset -u\ncommand -v python3 >/dev/null && command -v cargo >/dev/null || exit 2\nexport CARGO_TARGET_DIR=\"${CARGO_TARGET_DIR:-$PWD/target}\"\nT=$(mktemp -d) || exit 2\ntrap 'rm -rf \"$T\"' EXIT\ntar --exclude=./target --exclude=./.git -cf - . | tar -xf - -C \"$T\" || exit 2\ncd \"$T\" || exit 2\nS=crates/clash-core/src/sniff\n# A let chain with `||` does not compile. That is a finding of its own, so mend it here if it is there.\nsed -i 's/^\\( *\\)|| is_same(name, \"host\")/\\1\\&\\& is_same(name, \"host\")/' $S/http.rs\nrun() { cargo test -p clash-core --lib --offline --locked \"$@\" sniff >\"$T/log\" 2>&1; }\nrun || { tail -20 \"$T/log\"; exit 2; }\ngrep -Eq 'test result: ok\\. [1-9]' \"$T/log\" || exit 2\ncp $S/mod.rs \"$T/mod.rs\"\n# Puts a wrapper around the public function $1, whose body is $2, and runs the tests.\nsurvives() {\n  cp \"$T/mod.rs\" $S/mod.rs\n  python3 - \"$S/mod.rs\" \"$1\" \"$2\" <<'PY' || exit 2\nimport sys\npath, name, body = sys.argv[1:]\ntext = open(path).read()\nuse = f\"pub use {name}::{name};\"\nif text.count(use) != 1: sys.exit(1)\nopen(path, \"w\").write(text.replace(use, f\"\"\"/// Wrong on purpose.\npub fn {name}(bytes: &[u8]) -> Found {{\n    let found = {name}::{name}(bytes);\n    let has = |part: &[u8]| bytes.windows(part.len()).any(|here| here == part);\n    let _ = &has;\n    {body}\n}}\"\"\"))\nPY\n  run --no-run || { tail -20 \"$T/log\"; exit 2; }\n  if run; then echo \"NOT noticed: $3\"; return 0; fi\n  echo \"noticed: $3\"; return 1\n}\nbad=0\nsurvives http 'if matches!(found, Found::Name(_)) && has(b\" /\") && bytes.split(|b| *b == 13).next().is_some_and(|line| line.windows(3).any(|w| w == b\"://\") && line.split(|b| *b == 32).nth(1).is_some_and(|t| t.first() == Some(&47))) { Found::Name(\"wrong.example\".to_owned()) } else { found }' 'http takes the name from a link in the query of a path' && bad=1\n[ \"$bad\" = 1 ] && exit 10\nexit 0\n",
+      "status": "proven"
+    },
+    {
+      "id": "2B5",
+      "round": "88cbee5f40f9fec8",
+      "title": "Going on to `Host` after an empty or bracketed host without a port is not tested",
+      "file": "crates/clash-core/src/sniff/http.rs",
+      "line": 66,
+      "why": "`GET http://[2001:db8::1]/` and `GET http:///x` have to go on to the field `Host`, and `Host: [example.com]` has to give example.com. All bracketed hosts in the cases have a port, which takes the brackets off on another path. Not taking them off here, or dropping `!host.is_empty()`, leaves all tests green and loses the name.",
+      "proof": "#!/usr/bin/env bash\n# 10: the tests of `sniff` stay green although the answers were made wrong. 0: they notice. Else: the proof is broken.\nset -u\ncommand -v python3 >/dev/null && command -v cargo >/dev/null || exit 2\nexport CARGO_TARGET_DIR=\"${CARGO_TARGET_DIR:-$PWD/target}\"\nT=$(mktemp -d) || exit 2\ntrap 'rm -rf \"$T\"' EXIT\ntar --exclude=./target --exclude=./.git -cf - . | tar -xf - -C \"$T\" || exit 2\ncd \"$T\" || exit 2\nS=crates/clash-core/src/sniff\n# A let chain with `||` does not compile. That is a finding of its own, so mend it here if it is there.\nsed -i 's/^\\( *\\)|| is_same(name, \"host\")/\\1\\&\\& is_same(name, \"host\")/' $S/http.rs\nrun() { cargo test -p clash-core --lib --offline --locked \"$@\" sniff >\"$T/log\" 2>&1; }\nrun || { tail -20 \"$T/log\"; exit 2; }\ngrep -Eq 'test result: ok\\. [1-9]' \"$T/log\" || exit 2\ncp $S/mod.rs \"$T/mod.rs\"\n# Puts a wrapper around the public function $1, whose body is $2, and runs the tests.\nsurvives() {\n  cp \"$T/mod.rs\" $S/mod.rs\n  python3 - \"$S/mod.rs\" \"$1\" \"$2\" <<'PY' || exit 2\nimport sys\npath, name, body = sys.argv[1:]\ntext = open(path).read()\nuse = f\"pub use {name}::{name};\"\nif text.count(use) != 1: sys.exit(1)\nopen(path, \"w\").write(text.replace(use, f\"\"\"/// Wrong on purpose.\npub fn {name}(bytes: &[u8]) -> Found {{\n    let found = {name}::{name}(bytes);\n    let has = |part: &[u8]| bytes.windows(part.len()).any(|here| here == part);\n    let _ = &has;\n    {body}\n}}\"\"\"))\nPY\n  run --no-run || { tail -20 \"$T/log\"; exit 2; }\n  if run; then echo \"NOT noticed: $3\"; return 0; fi\n  echo \"noticed: $3\"; return 1\n}\nbad=0\nsurvives http 'if has(b\"://[\") && has(b\"]/\") { Found::Nothing } else { found }' 'http://[IPv6]/ without a port does not go on to the field Host' && bad=1\nsurvives http 'if has(b\":///\") { Found::Nothing } else { found }' 'http:///path does not go on to the field Host' && bad=1\nsurvives http 'if has(b\"Host: [\") && has(b\"]\\r\\n\") { Found::Nothing } else { found }' 'a name in brackets without a port is refused' && bad=1\n[ \"$bad\" = 1 ] && exit 10\nexit 0\n",
+      "status": "proven"
+    },
+    {
+      "id": "2B6",
+      "round": "88cbee5f40f9fec8",
+      "title": "The recorded answers are said to be the reference's, but nothing compares them",
+      "file": "crates/clash-core/src/sniff/cases.json",
+      "line": 1,
+      "why": "tests.rs says that this file holds what the reference's sniffers say. It lies outside `parity/`, the oracle does not read it, and nothing in the change makes or checks it. A wrong answer here, or a newer reference that answers otherwise, passes the parity job. AGENTS.md says that cases the oracle does not know of yet wait with it, as nobody would compare them. The 96 answers are right today; that was checked by hand with the reference. The proof puts wrong names into the file and runs the oracle, about a minute or two.",
+      "proof": "#!/usr/bin/env bash\n# 10: a wrong answer in the cases of `sniff` gets past the oracle, which is what CI asks. 0: it is refused, or there are none.\nset -u\ncommand -v go >/dev/null && [ -d parity/oracle ] || exit 2\nexport GOPROXY=off GOFLAGS=-mod=mod\nT=$(mktemp -d) || exit 2\ntrap 'rm -rf \"$T\"' EXIT\ntar --exclude=./target --exclude=./.git -cf - . | tar -xf - -C \"$T\" || exit 2\ncd \"$T\" || exit 2\nfiles=$(find crates/clash-core/src/sniff parity -path '*sniff*' -name '*.json' ! -path 'parity/configs/*' -exec grep -l 'example\\.com' {} +)\n[ -n \"$files\" ] || exit 0\nask() { (cd parity/oracle && go run . >\"$T/log\" 2>&1); }\nmkdir \"$T/keep\"; tar -cf \"$T/keep/all.tar\" $files\n# What the reference is said to answer is now a name it never saw.\nsed -i 's/name example\\.com/name never.example/g' $files\ntar -df \"$T/keep/all.tar\" >/dev/null 2>&1 && exit 2\nif ask; then echo \"the oracle passes with wrong answers in: $files\"; exit 10; fi\ntar -xf \"$T/keep/all.tar\"\nask || { tail -5 \"$T/log\"; exit 2; }\nexit 0\n",
       "status": "unproven"
     }
   ]
