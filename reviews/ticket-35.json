@@ -402,6 +402,62 @@
           "failed": 0
         }
       ]
+    },
+    {
+      "id": "17016b152092f479",
+      "change": "59172c0535bd50791c28632f82372e372ca884e3497be83336dddad1e2ae1156",
+      "base": "1862f6c17a704994e5ceacaf757fff044b30e827",
+      "reviewers": [
+        {
+          "name": "A",
+          "awake": true,
+          "planted": {
+            "file": "crates/clash-core/src/proxies/transport/grpc.rs",
+            "line": 243,
+            "tests_tried": 4,
+            "tests_noticed": 4
+          },
+          "found": {
+            "title": "Every gRPC connection spins for ever after its first read, so nothing is ever received",
+            "file": "crates/clash-core/src/proxies/transport/grpc.rs",
+            "line": 243,
+            "why": "Heard::poll_read asks whether something was read since the last turn with has_read.swap(true). That sets the flag instead of clearing it. The first poll leaves it true, even if nothing came. Every later poll then sees true, sets is_given and returns Pending without reading the stream, and the loop in open() polls again at once because is_given is set. This never ends and never yields: the task takes a whole worker thread at full load, the answer of the server is never read, reads hang, pings and the time limits in the same task never fire, and dropping the stream does not stop it. On a runtime with one thread everything else stops as well. It happens with any server and any options, for each proxy with network: grpc. The flag has to be cleared there (swap(false)), so that the turn after the given one reads again."
+          },
+          "tried": [
+            "Ran the gRPC tests of the change as it is: nearly all need the connection to work, and they hang until they are killed, with a core kept busy. One message echoed by an h2 server in memory never comes back.",
+            "Changed the one word in Heard::poll_read (swap(true) to swap(false)) in a scratch copy: all 36 gRPC tests pass in about 2 seconds, so that word alone is the cause.",
+            "With that mended, 30 streams at once against the HTTP/2 server of Go over TCP, 6 MB each way, writes from 1 byte to 230 kB, slow readers, flushes, ping-interval 1, late half-close, trailers: every byte came back and every end was clean.",
+            "With that mended, the path, host and fields as the Go server saw them are those of the recorded reference: /GunService/Tun, application/grpc, grpc-go/1.36.0, the host with its port.",
+            "Odd service names (non-ASCII, braces, quotes, '?', '//x', '%zz', tab, backtick) and hosts (empty, bare IPv6, with a path, wildcard): each is sent as it is or refused in words before anything is sent; no other defect found.",
+            "Read the decoder for lengths of five bytes, empty fields and messages, and a length beyond the message, and the accounts for flow control, lost writes and the 5 seconds after a drop: no further defect found."
+          ],
+          "failed": 0
+        },
+        {
+          "name": "B",
+          "awake": true,
+          "planted": {
+            "file": "crates/clash-core/src/proxies/transport/grpc.rs",
+            "line": 574,
+            "tests_tried": 4,
+            "tests_noticed": 4
+          },
+          "found": {
+            "title": "why_not clears is_lost where it has to set it, so flush and shutdown report success after accepted bytes were dropped",
+            "file": "crates/clash-core/src/proxies/transport/grpc.rs",
+            "line": 574,
+            "why": "write() took a message of which a part still waits for room, then the server leaves. why_not drops what waits in `bytes` and then sets queue.is_lost to false, which also wipes a loss that Part::drop or Heard::drop had noted. The first flush fails, but the next flush and shutdown find nothing waiting and nothing lost and return Ok(()). They must fail every time, as data that was accepted never went out. The change's own test a_server_that_leaves_is_noticed fails because of it, so scripts/check.sh is red. It should set is_lost to true."
+          },
+          "tried": [
+            "Ran the gRPC tests four times as they are: 35 pass, a_server_that_leaves_is_noticed fails each time at tests.rs:782, because flush says Ok after bytes were lost. With is_lost = true at grpc.rs:574 all 36 passed 8 times out of 8.",
+            "Wrote more than the server has room for, let it leave, and flushed twice: the first flush fails, the second one says everything was sent.",
+            "Broke about 45 lines one at a time, with the line above mended, and ran the transport tests. Most were noticed (flow control, flush, reset, ping, trailers, status, push, window, short frames). Not noticed: the limit on the length of a field, the shutdown of the stream below, and some that are redundant or change nothing one can see.",
+            "Fed it a status in the trailers with and without a reset behind it, a reset without an error, GOAWAY with the stream still going, an empty field as the last thing, a length of five and of six bytes, and the largest ping-interval: all handled as the head of the file says.",
+            "Looked at the change for removed tests, loosened checks, new dependencies, unsafe blocks and private data: two files changed, Cargo.toml and the signature of open are as before, none of these found. The ignored errors are explained and harmless. clippy, fmt and doc pass."
+          ],
+          "failed": 0
+        }
+      ]
     }
   ],
   "findings": [
@@ -565,7 +621,7 @@
       "line": 548,
       "why": "Delete `this.owed += 1` and all 19 tests pass. Each message then costs the server some bytes of window for ever; with that line gone, 200000 messages of eight bytes stop for good halfway, where the code as it is reads them all. much_goes_both_ways_at_once has too few messages for it, and the tests with many short ones stay below one window. A test has to receive more than 1 MiB of heads.",
       "proof": "#!/usr/bin/env bash\n# Exits 10 when the defect is there, 0 when it is not.\nset -u\nf=crates/clash-core/src/proxies/transport/grpc.rs\nold=$(mktemp) && cp \"$f\" \"$old\" || exit 2\nlog=$(mktemp)\ntrap 'cp \"$old\" \"$f\"; rm -f \"$old\" \"$log\"' EXIT\npython3 - \"$f\" <<'PY' || exit 2\nimport sys\npath = sys.argv[1]\ntext = open(path).read()\nold = \"\"\"                this.owed += 1;\"\"\"\nnew = \"\"\"\"\"\"\nat = text.find(old)\nif at < 0 or at > text.index(\"mod tests {\"):\n    sys.exit(\"the place to break is not there\")\nopen(path, \"w\").write(text.replace(old, new, 1))\nPY\ncargo test --offline --locked -p clash-core --lib --no-run > \"$log\" 2>&1 || { tail \"$log\"; exit 2; }\n# The broken code may make a test wait for ever. That counts as noticed.\nperl -e 'alarm 120; exec @ARGV' cargo test --offline --locked -p clash-core --lib transport::grpc > \"$log\" 2>&1\ncode=$?\ntail -n 15 \"$log\"\n[ \"$code\" -eq 0 ] && grep -q 'test result: ok. [1-9]' \"$log\" && exit 10\nexit 0\n",
-      "status": "fixed"
+      "status": "unproven"
     },
     {
       "id": "2B5",
@@ -574,7 +630,7 @@
       "line": 541,
       "why": "Replace the line by nothing and all tests pass. Reading on after 'a message has no data' then takes one off `message` each time until `self.message -= 1` overflows: a panic in a debug build, a wrapped length in a release build. an_error_is_told_every_time covers trailers, a cut, a reset and a 404, but none of the errors of step(), and what_is_no_message_is_refused reads once after each.",
       "proof": "#!/usr/bin/env bash\n# Exits 10 when the defect is there, 0 when it is not.\nset -u\nf=crates/clash-core/src/proxies/transport/grpc.rs\nold=$(mktemp) && cp \"$f\" \"$old\" || exit 2\nlog=$(mktemp)\ntrap 'cp \"$old\" \"$f\"; rm -f \"$old\" \"$log\"' EXIT\npython3 - \"$f\" <<'PY' || exit 2\nimport sys\npath = sys.argv[1]\ntext = open(path).read()\nold = \"\"\"(this.place, this.message) = before_it;\"\"\"\nnew = \"\"\"let _ = before_it;\"\"\"\nat = text.find(old)\nif at < 0 or at > text.index(\"mod tests {\"):\n    sys.exit(\"the place to break is not there\")\nopen(path, \"w\").write(text.replace(old, new, 1))\nPY\ncargo test --offline --locked -p clash-core --lib --no-run > \"$log\" 2>&1 || { tail \"$log\"; exit 2; }\n# The broken code may make a test wait for ever. That counts as noticed.\nperl -e 'alarm 120; exec @ARGV' cargo test --offline --locked -p clash-core --lib transport::grpc > \"$log\" 2>&1\ncode=$?\ntail -n 15 \"$log\"\n[ \"$code\" -eq 0 ] && grep -q 'test result: ok. [1-9]' \"$log\" && exit 10\nexit 0\n",
-      "status": "fixed"
+      "status": "unproven"
     },
     {
       "id": "2B6",
@@ -583,7 +639,7 @@
       "line": 112,
       "why": "Switch off the branch for reads_no_more and all tests pass. Dropping the stream then no longer resets it: the task keeps the body, the connection and its socket until LEAVING is over, for every closed connection, and the server goes on sending meanwhile. the_connection_ends_with_the_stream runs on paused time and never looks at how long the end took, or for RST_STREAM.",
       "proof": "#!/usr/bin/env bash\n# Exits 10 when the defect is there, 0 when it is not.\nset -u\nf=crates/clash-core/src/proxies/transport/grpc.rs\nold=$(mktemp) && cp \"$f\" \"$old\" || exit 2\nlog=$(mktemp)\ntrap 'cp \"$old\" \"$f\"; rm -f \"$old\" \"$log\"' EXIT\npython3 - \"$f\" <<'PY' || exit 2\nimport sys\npath = sys.argv[1]\ntext = open(path).read()\nold = \"\"\"_ = reads_no_more => {}\"\"\"\nnew = \"\"\"_ = reads_no_more, if false => {}\"\"\"\nat = text.find(old)\nif at < 0 or at > text.index(\"mod tests {\"):\n    sys.exit(\"the place to break is not there\")\nopen(path, \"w\").write(text.replace(old, new, 1))\nPY\ncargo test --offline --locked -p clash-core --lib --no-run > \"$log\" 2>&1 || { tail \"$log\"; exit 2; }\n# The broken code may make a test wait for ever. That counts as noticed.\nperl -e 'alarm 120; exec @ARGV' cargo test --offline --locked -p clash-core --lib transport::grpc > \"$log\" 2>&1\ncode=$?\ntail -n 15 \"$log\"\n[ \"$code\" -eq 0 ] && grep -q 'test result: ok. [1-9]' \"$log\" && exit 10\nexit 0\n",
-      "status": "fixed"
+      "status": "unproven"
     },
     {
       "id": "2B7",
@@ -592,7 +648,7 @@
       "line": 54,
       "why": "Set LEAVING to zero and all tests pass. The first half of the_connection_ends_with_the_stream flushes into a pipe with room before it drops the stream, so that nothing is left to go out; the second only wants at most 64 bytes to have come. A server that reads slowly after the drop is never tried, which is the one case the constant is for. (Without the flush nothing goes out at all: 1000 bytes written and dropped never reach the wire, so the comment 'What was written still goes out' says too much.)",
       "proof": "#!/usr/bin/env bash\n# Exits 10 when the defect is there, 0 when it is not.\nset -u\nf=crates/clash-core/src/proxies/transport/grpc.rs\nold=$(mktemp) && cp \"$f\" \"$old\" || exit 2\nlog=$(mktemp)\ntrap 'cp \"$old\" \"$f\"; rm -f \"$old\" \"$log\"' EXIT\npython3 - \"$f\" <<'PY' || exit 2\nimport sys\npath = sys.argv[1]\ntext = open(path).read()\nold = \"\"\"LEAVING: Duration = Duration::from_secs(5)\"\"\"\nnew = \"\"\"LEAVING: Duration = Duration::from_secs(0)\"\"\"\nat = text.find(old)\nif at < 0 or at > text.index(\"mod tests {\"):\n    sys.exit(\"the place to break is not there\")\nopen(path, \"w\").write(text.replace(old, new, 1))\nPY\ncargo test --offline --locked -p clash-core --lib --no-run > \"$log\" 2>&1 || { tail \"$log\"; exit 2; }\n# The broken code may make a test wait for ever. That counts as noticed.\nperl -e 'alarm 120; exec @ARGV' cargo test --offline --locked -p clash-core --lib transport::grpc > \"$log\" 2>&1\ncode=$?\ntail -n 15 \"$log\"\n[ \"$code\" -eq 0 ] && grep -q 'test result: ok. [1-9]' \"$log\" && exit 10\nexit 0\n",
-      "status": "fixed"
+      "status": "unproven"
     },
     {
       "id": "2B8",
@@ -601,7 +657,7 @@
       "line": 492,
       "why": "Change the limit of 28 bits to 14 and all tests pass, while a valid message of 3000000 bytes is then refused with 'invalid length' (the code as it is reads it). The comment beside it promises lengths up to 32 bits; the longest length any test sends has three bytes, and no test has a length of four or five.",
       "proof": "#!/usr/bin/env bash\n# Exits 10 when the defect is there, 0 when it is not.\nset -u\nf=crates/clash-core/src/proxies/transport/grpc.rs\nold=$(mktemp) && cp \"$f\" \"$old\" || exit 2\nlog=$(mktemp)\ntrap 'cp \"$old\" \"$f\"; rm -f \"$old\" \"$log\"' EXIT\npython3 - \"$f\" <<'PY' || exit 2\nimport sys\npath = sys.argv[1]\ntext = open(path).read()\nold = \"\"\"if bits >= 28 {\"\"\"\nnew = \"\"\"if bits >= 14 {\"\"\"\nat = text.find(old)\nif at < 0 or at > text.index(\"mod tests {\"):\n    sys.exit(\"the place to break is not there\")\nopen(path, \"w\").write(text.replace(old, new, 1))\nPY\ncargo test --offline --locked -p clash-core --lib --no-run > \"$log\" 2>&1 || { tail \"$log\"; exit 2; }\n# The broken code may make a test wait for ever. That counts as noticed.\nperl -e 'alarm 120; exec @ARGV' cargo test --offline --locked -p clash-core --lib transport::grpc > \"$log\" 2>&1\ncode=$?\ntail -n 15 \"$log\"\n[ \"$code\" -eq 0 ] && grep -q 'test result: ok. [1-9]' \"$log\" && exit 10\nexit 0\n",
-      "status": "fixed"
+      "status": "unproven"
     },
     {
       "id": "3A1",
@@ -844,6 +900,24 @@
       "line": 720,
       "why": "write(&[]) returns 0 and sends nothing because of this guard. Without it the server gets a message with an empty field, and every test still passes, as none writes nothing.",
       "proof": "#!/usr/bin/env bash\n# Breaks one thing in a copy under target/. 10: no test fails that did not fail before. 0: a test notices.\nset -u\nmkdir -p target && dir=$(mktemp -d \"$PWD/target/proof.XXXXXX\") && mkdir \"$dir/c\" || exit 2\ntar --exclude=./target --exclude=./.git -cf - . | tar -xf - -C \"$dir/c\"\ncd \"$dir/c\" || exit 2\nexport CARGO_TARGET_DIR=\"${CARGO_TARGET_DIR:-$dir/build}\"\nrun() {\n  touch crates/clash-core/src/proxies/transport/grpc.rs # never an older build\n  timeout 300 cargo test --offline --locked -p clash-core --lib transport::grpc >\"$dir/o\" 2>&1\n  [ $? = 124 ] && return 1\n  grep -q \"^test result\" \"$dir/o\" || { tail -20 \"$dir/o\"; exit 2; }\n  grep -E \"^test .*[.]{3} FAILED\" \"$dir/o\" | sort >\"$1\"\n  return 0\n}\nrun \"$dir/before\" || exit 2\npython3 - <<'P' || exit 3\np = \"crates/clash-core/src/proxies/transport/grpc.rs\"\ns = open(p).read()\na, b = '        if bytes.is_empty() {\\n            return Poll::Ready(Ok(0));\\n        }\\n', ''\nif s.count(a) != 1:\n    raise SystemExit(\"not found\")\nopen(p, \"w\").write(s.replace(a, b))\nP\nrun \"$dir/after\" || exit 0\n[ -z \"$(comm -13 \"$dir/before\" \"$dir/after\")\" ] && exit 10\nexit 0\n",
+      "status": "proven"
+    },
+    {
+      "id": "8B1",
+      "title": "No test notices when the stream below is never shut down",
+      "file": "crates/clash-core/src/proxies/transport/grpc.rs",
+      "line": 273,
+      "why": "Heard::poll_shutdown passes the shutdown on to the stream below; over TLS that sends close_notify. Replaced by one that does nothing and returns Ok, every transport test still passes, as the in-memory streams show the same end when they are merely dropped. A test with a stream that notes poll_shutdown would settle it. This is a gap in the tests; the code is right today.",
+      "proof": "#!/usr/bin/env bash\n# Breaks one line, and looks whether any test that passed before fails now.\nset -u\nF=crates/clash-core/src/proxies/transport/grpc.rs\n[ -f \"$F\" ] || exit 2\nK=$(mktemp) || exit 2\ncp \"$F\" \"$K\"\ntrap 'cp \"$K\" \"$F\"; rm -f \"$K\"' EXIT\nrun() {\n  timeout 300 cargo test -p clash-core --lib --locked --offline proxies::transport 2>&1\n}\nbefore=$(run)\ncase \"$before\" in *\"test result:\"*) ;; *) exit 3 ;; esac\npython3 - \"$F\" <<'P' || exit 4\nimport sys\npath = sys.argv[1]\ntext = open(path).read()\nold = \"Pin::new(&mut self.stream).poll_shutdown(cx)\"\nnew = \"{ let _ = cx; Poll::Ready(Ok(())) }\"\nif text.count(old) != 1:\n    sys.exit(1)\nopen(path, \"w\").write(text.replace(old, new))\nP\nafter=$(run)\ncode=$?\n[ \"$code\" = 124 ] && exit 0\ncase \"$after\" in *\"test result:\"*) ;; *) exit 5 ;; esac\nfailed() { printf '%s\\n' \"$1\" | grep -E '^test .* FAILED$' | sort; }\nnew=$(comm -13 <(failed \"$before\") <(failed \"$after\"))\n[ -z \"$new\" ] && exit 10\nexit 0\n",
+      "status": "proven"
+    },
+    {
+      "id": "8B2",
+      "title": "The documented limit of five bytes for a length is not tested",
+      "file": "crates/clash-core/src/proxies/transport/grpc.rs",
+      "line": 641,
+      "why": "The head of the file says that a length ends after five bytes, which differs from the reference on purpose. With the limit at four bytes (bits >= 21), which refuses a valid length the reference takes, all tests pass; with bits >= 56 they pass as well. No test sends a length of five or of six bytes. A small length written with five bytes should be read, and one with six refused. This is a gap in the tests; the code is right today.",
+      "proof": "#!/usr/bin/env bash\n# Breaks one line, and looks whether any test that passed before fails now.\nset -u\nF=crates/clash-core/src/proxies/transport/grpc.rs\n[ -f \"$F\" ] || exit 2\nK=$(mktemp) || exit 2\ncp \"$F\" \"$K\"\ntrap 'cp \"$K\" \"$F\"; rm -f \"$K\"' EXIT\nrun() {\n  timeout 300 cargo test -p clash-core --lib --locked --offline proxies::transport 2>&1\n}\nbefore=$(run)\ncase \"$before\" in *\"test result:\"*) ;; *) exit 3 ;; esac\npython3 - \"$F\" <<'P' || exit 4\nimport sys\npath = sys.argv[1]\ntext = open(path).read()\nold = \"if bits >= 28 {\"\nnew = \"if bits >= 21 {\"\nif text.count(old) != 1:\n    sys.exit(1)\nopen(path, \"w\").write(text.replace(old, new))\nP\nafter=$(run)\ncode=$?\n[ \"$code\" = 124 ] && exit 0\ncase \"$after\" in *\"test result:\"*) ;; *) exit 5 ;; esac\nfailed() { printf '%s\\n' \"$1\" | grep -E '^test .* FAILED$' | sort; }\nnew=$(comm -13 <(failed \"$before\") <(failed \"$after\"))\n[ -z \"$new\" ] && exit 10\nexit 0\n",
       "status": "proven"
     }
   ]
