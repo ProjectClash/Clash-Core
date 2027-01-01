@@ -1,6 +1,7 @@
 //! HTTP/2: one request, whose body is what goes to the server, and the body of the answer is what comes back.
 //!
 //! What differs from the reference, on purpose: it takes an answer with any status for a yes. Here only one below 300 is.
+//! A host with letters beyond ASCII is refused, which the reference writes as punycode.
 
 use std::io;
 use std::pin::Pin;

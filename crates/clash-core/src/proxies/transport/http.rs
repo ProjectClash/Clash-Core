@@ -2,7 +2,8 @@
 //!
 //! What differs from the reference, on purpose: it takes whatever the server answers for a yes. Here an answer that is no
 //! HTTP, has a status from 300 on, or breaks off is an error, and so is one of more than [`LONGEST`] bytes. A `method`
-//! that is none is refused, too.
+//! that is none is refused, too, and so is a host with letters beyond ASCII: the reference writes it as punycode, which
+//! takes tables that are not here.
 
 use std::io;
 use std::pin::Pin;
@@ -208,11 +209,8 @@ fn end_of(answer: &[u8]) -> Option<usize> {
     None
 }
 
-/// Looks whether an answer is a yes.
-fn check(answer: &[u8]) -> io::Result<()> {
-    let text = String::from_utf8_lossy(answer);
-    let mut lines = text.lines();
-    let first = lines.next().unwrap_or_default();
+/// Reads the first line of an answer. Gives the code, and that with what is said about it.
+fn status(first: &str) -> io::Result<(&str, &str)> {
     let status = first.split_once(' ').map(|(version, status)| {
         let status = status.trim_start_matches(' ');
         (version, status, status.split(' ').next())
@@ -229,6 +227,14 @@ fn check(answer: &[u8]) -> io::Result<()> {
         let why = format!("malformed HTTP status code {}", quote(code));
         return Err(broken(why));
     }
+    Ok((code, status))
+}
+
+/// Looks whether an answer is a yes.
+fn check(answer: &[u8]) -> io::Result<()> {
+    let text = String::from_utf8_lossy(answer);
+    let mut lines = text.lines();
+    let (code, status) = status(lines.next().unwrap_or_default())?;
     let broken_line = lines.find(|line| !line.is_empty() && !line.contains(':'));
     if let Some(line) = broken_line {
         let why = format!("malformed MIME header: missing colon: {}", quote(line));
@@ -262,6 +268,11 @@ impl Disguise {
             if length >= LONGEST {
                 let why = "the server answers with too long a header";
                 return Poll::Ready(Err(broken(why)));
+            }
+            if let Some(end) = held.iter().position(|byte| *byte == b'\n') {
+                // Something else may say no more than that, and wait.
+                let first = held[..end].strip_suffix(b"\r").unwrap_or(&held[..end]);
+                status(&String::from_utf8_lossy(first))?;
             }
             if !ready!(self.wire.poll_fill(cx, length + 1))? {
                 return Poll::Ready(Err(cut_short()));
@@ -537,6 +548,20 @@ mod tests {
             let endless = b"HTTP/1.1 200 OK\r\nA: ".repeat(1 << 11);
             let (_, why) = read(&endless, 1 << 12).await;
             assert!(why.is_some_and(|why| why.contains("too long")));
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn something_else_is_no_reason_to_wait() {
+        soon(async {
+            let (client, mut server) = duplex(1 << 16);
+            let options = HttpTransport::default();
+            let mut stream = open(Box::new(client), "a.test", &options).await.unwrap();
+            server.write_all(b"SSH-2.0-x\r\n").await.unwrap();
+            let read = timeout(Duration::from_secs(5), stream.read(&mut [0; 4])).await;
+            let why = read.expect("soon").unwrap_err().to_string();
+            assert_eq!(why, "Clash Core: malformed HTTP response \"SSH-2.0-x\"");
         })
         .await;
     }
