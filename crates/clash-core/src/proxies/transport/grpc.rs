@@ -13,6 +13,8 @@
 //! - It takes any number of frames with nothing in them. Here one at the start and one behind each that has something in it
 //!   are free, and the hundred and first of the others ends the connection, however slowly they come. `h2` counts them so and
 //!   has no option for it.
+//! - It sends the name of a server with letters beyond ASCII in Punycode. Here it is refused, as it is by `tls`, and can be
+//!   written as `xn--` and so on.
 //! - It can share connections. This cannot yet, and refuses the options for it.
 
 use std::future::poll_fn;
@@ -215,7 +217,8 @@ struct Heard {
 impl Drop for Heard {
     fn drop(&mut self) {
         change(&self.queue, |queue| {
-            queue.is_lost |= queue.is_held || queue.is_end_held;
+            queue.is_lost |= queue.is_held;
+            queue.is_end_lost |= queue.is_end_held;
             queue.is_over = true;
         });
     }
@@ -369,8 +372,9 @@ struct Queue {
     /// Whether it took some that may not have gone out yet, and whether it took the end.
     is_held: bool,
     is_end_held: bool,
-    /// Whether something was dropped before all of it was sent.
+    /// Whether something was dropped before all of it was sent, and whether the end was.
     is_lost: bool,
+    is_end_lost: bool,
     /// Whether there is no connection any more.
     is_over: bool,
     waiting: Option<Waker>,
@@ -433,10 +437,11 @@ impl Drop for Part {
     fn drop(&mut self) {
         change(&self.queue, |queue| {
             queue.count -= 1;
-            queue.is_lost |= queue.is_over || self.bytes.has_remaining();
             if self.is_end {
+                queue.is_end_lost |= queue.is_over;
                 queue.is_end_held = true;
             } else {
+                queue.is_lost |= queue.is_over || self.bytes.has_remaining();
                 queue.is_held = true;
             }
         });
@@ -546,7 +551,7 @@ impl Out {
             queue.waiting = Some(cx.waker().clone());
             return Poll::Pending;
         }
-        if queue.is_lost {
+        if queue.is_lost || queue.is_end_lost {
             let why = Error("gRPC: the stream ended before everything was sent".to_owned());
             return Poll::Ready(Err(io::Error::new(io::ErrorKind::BrokenPipe, why)));
         }
@@ -747,8 +752,10 @@ impl AsyncWrite for Gun {
             self.is_shut = true;
             let end = Part::new(Bytes::new(), &out.queue);
             if out.sending.send_data(end, true).is_err() {
-                // Where the server takes no more, there is nothing to end.
-                change(&out.queue, |queue| queue.is_end_held = false);
+                // Where the server takes no more, there is nothing to end, and nothing is lost by that.
+                change(&out.queue, |queue| {
+                    (queue.is_end_held, queue.is_end_lost) = (false, false);
+                });
             }
         }
         out.poll_gone(cx)
@@ -1555,6 +1562,33 @@ mod tests {
         assert_eq!(why.kind(), ErrorKind::BrokenPipe);
         assert!(why.to_string().contains("refused"), "{why}");
         stream.shutdown().await.unwrap_err();
+    }
+
+    /// The server has said all and gone. That we say no more then is no loss, and what it said can still be read.
+    #[tokio::test]
+    async fn a_client_may_end_after_a_server_that_is_done() {
+        for is_closed in [false, true] {
+            let (near, mut far) = duplex(1 << 20);
+            let options = Grpc::default();
+            let mut stream = open(boxed(near), "example.com", &options).await.unwrap();
+            stream.write_all(b"abcde").await.unwrap();
+            stream.flush().await.unwrap();
+            // Settings, that ours are known, the status 200, a message, and the end.
+            let mut all = bytes("00000004000000000000000004010000000000000101040000000188");
+            all.extend(bytes("00000800000000000100000000030a0178"));
+            all.extend(bytes("000000000100000001"));
+            far.write_all(&all).await.unwrap();
+            if is_closed {
+                far.shutdown().await.unwrap();
+            }
+            sleep(Duration::from_millis(50)).await;
+            for _ in 0..2 {
+                stream.shutdown().await.unwrap();
+            }
+            let mut read = Vec::new();
+            stream.read_to_end(&mut read).await.unwrap();
+            assert_eq!(read, b"x");
+        }
     }
 
     #[tokio::test]
