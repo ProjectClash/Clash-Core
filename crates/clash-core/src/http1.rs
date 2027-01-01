@@ -190,20 +190,21 @@ impl Head {
         }
     }
 
-    fn body(&self) -> io::Result<Option<Body>> {
-        let coding = self.get("Transfer-Encoding");
-        if !coding.is_empty() {
-            return if coding.eq_ignore_ascii_case("chunked") {
+    fn body(&self, version: &str) -> io::Result<Option<Body>> {
+        let values = |wanted: &'static str| {
+            (self.fields.iter()).filter(move |(name, _)| name.eq_ignore_ascii_case(wanted))
+        };
+        let mut codings = values("Transfer-Encoding");
+        // Before 1.1 there was no such thing, and who sends it does not mean it.
+        if let Some((_, coding)) = codings.next().filter(|_| self.is_new(version)) {
+            return if coding.eq_ignore_ascii_case(b"chunked") && codings.next().is_none() {
                 let has_trailer = !self.get("Trailer").is_empty();
                 Ok(Some(Body::Chunked { has_trailer }))
             } else {
                 Err(broken("unsupported transfer encoding"))
             };
         }
-        let mut lengths = self
-            .fields
-            .iter()
-            .filter(|(name, _)| name.eq_ignore_ascii_case("Content-Length"));
+        let mut lengths = values("Content-Length");
         let Some((_, first)) = lengths.next() else {
             return Ok(None);
         };
@@ -220,7 +221,7 @@ impl Head {
 
     /// Where the body of a request ends.
     pub fn request_body(&self) -> io::Result<Body> {
-        Ok(match self.body()? {
+        Ok(match self.body(&self.line[2])? {
             None | Some(Body::Length(0)) => Body::None,
             Some(body) => body,
         })
@@ -246,7 +247,7 @@ impl Head {
         if method == "HEAD" || status.starts_with('1') || status == "204" || status == "304" {
             return Ok(Body::None);
         }
-        Ok(self.body()?.unwrap_or(Body::UntilClose))
+        Ok(self.body(&self.line[0])?.unwrap_or(Body::UntilClose))
     }
 
     pub fn write(&self) -> Vec<u8> {

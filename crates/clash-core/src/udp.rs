@@ -14,7 +14,7 @@ use crate::config::{IpVersion, Outbound, ProxyKind};
 use crate::dns::Whose;
 use crate::outbound::{self, Failure};
 use crate::packets::BoxPackets;
-use crate::tunnel::{DIAL_TIMEOUT, Guard, Hub, Session, Tunnel, chain};
+use crate::tunnel::{DIAL_TIMEOUT, Guard, Hub, Latest, Session, Tunnel, chain};
 
 /// How long nothing may happen before a way out is given up.
 const IDLE: Duration = Duration::from_secs(60);
@@ -116,7 +116,7 @@ impl Table {
         clients.insert(from, sender);
         drop(clients);
         tasks.spawn(async move {
-            serve(&tunnel, packets, back).await;
+            serve(tunnel, packets, back).await;
             drop(entry);
         });
     }
@@ -166,7 +166,7 @@ async fn find(
 }
 
 async fn serve(
-    tunnel: &Arc<Tunnel>,
+    tunnel: Arc<Tunnel>,
     mut waiting: mpsc::Receiver<Packet>,
     back: impl Fn(&[u8], SocketAddr),
 ) {
@@ -208,10 +208,10 @@ async fn serve(
         let ip = if is_told {
             session.connection.dst_ip
         } else {
-            find(tunnel, &mut HashMap::new(), how, &session).await?
+            find(&tunnel, &mut HashMap::new(), how, &session).await?
         };
         let ip = ip.ok_or_else(|| Failure::from("no ip address"))?;
-        let packets = outbound::packets(tunnel, last, &session, ip).await?;
+        let packets = outbound::packets(&tunnel, last, &session, ip).await?;
         Ok((ip, packets))
     };
     let opened = tunnel.try_for_a_while(&route, &session, open).await;
@@ -232,9 +232,11 @@ async fn serve(
     if !is_told && !host.is_empty() {
         known.insert(host, ip);
     }
+    let latest = tunnel.latest.clone();
+    drop(tunnel);
     // A name may take long to find. What comes back does not wait for that.
     tokio::select! {
-        () = way.send_all(tunnel, known, how, first, &mut waiting) => {}
+        () = way.send_all(&latest, known, how, first, &mut waiting) => {}
         () = way.receive_all(back) => {}
         () = way.idle() => {}
         () = way.guard.open.closed() => {}
@@ -270,7 +272,7 @@ impl Open {
     /// Sends the packets of the client in their order.
     async fn send_all(
         &self,
-        tunnel: &Arc<Tunnel>,
+        latest: &Latest,
         mut known: HashMap<String, IpAddr>,
         how: Lookup,
         first: Packet,
@@ -286,7 +288,8 @@ impl Open {
             if session.is_told() {
                 session.connection.host.clear();
             }
-            match find(&tunnel.newest(), &mut known, how, &session).await {
+            let Some(tunnel) = latest.get() else { return };
+            match find(&tunnel, &mut known, how, &session).await {
                 Ok(Some(ip)) => {
                     if let Some(given) = given {
                         let mut told = self.told.lock().unwrap_or_else(PoisonError::into_inner);
@@ -301,6 +304,7 @@ impl Open {
                 Ok(None) => {}
                 Err(why) => (tunnel.log).warn(|| format!("[UDP] Resolve Ip error: {}", why.why)),
             }
+            drop(tunnel);
             next = waiting.recv().await;
         }
     }
