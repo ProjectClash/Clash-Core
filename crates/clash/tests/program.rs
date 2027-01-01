@@ -182,21 +182,30 @@ fn a_changed_profile_is_read_again() {
 #[test]
 fn a_profile_is_warned_about_each_time() {
     let home = Folder::new("a_profile_is_warned_about_each_time");
-    let mut core = Running::start(
-        &home,
-        "hosts: {'a..b': 192.0.2.1}\nntp: {enable: true}\nsocks-port: 0",
-    );
-    core.wait_for("a..b");
-    core.wait_for("level=warning msg=\"ntp: ");
-    for name in ["c..d", "e..f"] {
-        let profile = format!("hosts: {{'{name}': 192.0.2.1}}\niptables: {{enable: true}}");
-        fs::write(home.0.join("config.yaml"), profile).unwrap();
-        let asked = Command::new("kill")
-            .args(["-HUP", &core.child.id().to_string()])
-            .status();
-        assert!(asked.unwrap().success());
-        core.wait_for(name);
-        core.wait_for("level=warning msg=\"iptables: ");
+    let profile = |name: &str| {
+        let port = free_port();
+        format!("hosts: {{'{name}': 192.0.2.1}}\nntp: {{enable: true}}\nsocks-port: {port}")
+    };
+    let mut core = Running::start(&home, &profile("a..b"));
+    for (at, name) in ["a..b", "c..d", "e..f"].into_iter().enumerate() {
+        if at > 0 {
+            fs::write(home.0.join("config.yaml"), profile(name)).unwrap();
+            let asked = Command::new("kill")
+                .args(["-HUP", &core.child.id().to_string()])
+                .status();
+            assert!(asked.unwrap().success());
+        }
+        // This line comes last and in any case, so that the test ends if another one is missing.
+        let mut said = String::new();
+        while !said.contains("proxy listening at: ") {
+            assert_ne!(core.lines.read_line(&mut said).unwrap(), 0, "{said}");
+        }
+        let warnings = said.lines().filter(|line| line.contains("level=warning"));
+        let warnings = warnings.collect::<Vec<_>>();
+        for wanted in [name, "ntp: "] {
+            let count = warnings.iter().filter(|line| line.contains(wanted));
+            assert_eq!(count.count(), 1, "{wanted}: {said}");
+        }
     }
 }
 
