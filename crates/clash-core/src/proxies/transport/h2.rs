@@ -557,6 +557,21 @@ mod tests {
         .await;
     }
 
+    /// A server may want to hear no more without an error. What it got is no reason for one then.
+    #[tokio::test]
+    async fn who_wants_to_hear_no_more_got_what_was_sent() {
+        soon(async {
+            let (mut stream, _body, mut sender) = opened(1 << 16).await;
+            stream.write_all(b"hello").await.unwrap();
+            stream.flush().await.unwrap();
+            sender.send_reset(Reason::NO_ERROR);
+            assert_eq!(stream.read(&mut [0; 4]).await.unwrap(), 0);
+            stream.flush().await.unwrap();
+            assert!(stream.write(b"more").await.is_err());
+        })
+        .await;
+    }
+
     /// What the HTTP/2 of Go writes as a server: its settings, a yes, and two pieces.
     const SAID: &[u8] = b"\0\0\0\x04\0\0\0\0\0\0\0\0\x04\x01\0\0\0\0\0\0\x01\x01\x04\0\0\0\x01\x88\0\0\x04\0\0\0\0\0\x01back\0\0\x01\0\x01\0\0\0\x01!";
 
