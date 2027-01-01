@@ -4,6 +4,7 @@
 use std::future::poll_fn;
 use std::io;
 use std::net::SocketAddr;
+use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, LazyLock};
@@ -23,11 +24,12 @@ use tokio_rustls::{LazyConfigAcceptor, StartHandshake};
 
 use super::packets::Packed;
 use super::{is_browser, is_cipher, say};
+use crate::config::IpVersion;
 use crate::config::proxy_options::{Jls, Reality, ShadowTls, Trojan, TrojanSs};
 use crate::packets::BoxPackets;
-use crate::proxies::Protocol;
 use crate::proxies::address::Address;
 use crate::proxies::testing::Near;
+use crate::proxies::{Opening, Protocol, Way};
 use crate::stream::BoxStream;
 use crate::tls::CRYPTO;
 
@@ -443,6 +445,68 @@ async fn a_sender_goes_on_when_somebody_else_got_its_bytes_out() {
 }
 
 #[tokio::test]
+async fn a_sender_goes_on_when_nobody_waits_for_answers_any_more() {
+    soon(async {
+        // The one who waited is stopped, or hears that it is over.
+        for is_over in [false, true] {
+            let (near, mut server) = duplex(100);
+            let packets = Arc::new(over(Box::new(near)));
+            let to = at("192.0.2.1:53");
+            packets.send(&pattern(3000), to).await.unwrap();
+            let sender = tokio::spawn({
+                let packets = Arc::clone(&packets);
+                async move { packets.send(b"second", to).await }
+            });
+            yield_now().await;
+            let receiver = tokio::spawn(async move { packets.receive(&mut [0; 100]).await });
+            yield_now().await;
+            if is_over {
+                server.write_all(&[0]).await.unwrap();
+                receiver.await.unwrap().expect_err("nonsense");
+            } else {
+                receiver.abort();
+                receiver.await.expect_err("it was stopped");
+            }
+            let heard = hear(&mut server, 68 + 11 + 3000 + 11 + 6).await;
+            assert!(heard.ends_with(b"second"));
+            sender.await.unwrap().unwrap();
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn who_waits_sleeps() {
+    soon(async {
+        let (near, mut server) = duplex(100);
+        let packets = over(Box::new(near));
+        let to = at("192.0.2.1:53");
+        packets.send(&pattern(3000), to).await.unwrap();
+        let mut polls = 0;
+        let mut room = [0; 100];
+        // One task for both, as the core has it.
+        let waiting = poll_fn(|cx| {
+            polls += 1;
+            assert!(packets.poll_send(cx, b"second", to).is_pending());
+            let mut room = ReadBuf::new(&mut room);
+            assert!(packets.poll_receive(cx, &mut room).is_pending());
+            Poll::<()>::Pending
+        });
+        let listening = async {
+            yield_now().await;
+            // The server takes a little, and then no more.
+            hear(&mut server, 10).await;
+            std::future::pending::<()>().await;
+        };
+        let both = async { tokio::join!(waiting, listening) };
+        let waited = timeout(Duration::from_millis(50), both).await;
+        waited.expect_err("nothing else happens");
+        assert!(polls < 5, "{polls} times");
+    })
+    .await;
+}
+
+#[tokio::test]
 async fn a_stream_that_holds_bytes_back_is_told_to_send_them() {
     soon(async {
         let (near, mut server) = duplex(1 << 16);
@@ -580,6 +644,53 @@ async fn protocols_that_cannot_be_offered_are_refused_and_nothing_is_sent() {
 }
 
 #[tokio::test]
+async fn our_own_certificate_goes_with_its_key() {
+    soon(async {
+        let (certificate, key) = (MADE.cert.pem(), MADE.signing_key.serialize_pem());
+        for (certificate, private_key, is_right) in [
+            (certificate.clone(), key.clone(), true),
+            (certificate, "none".to_owned(), false),
+            ("none".to_owned(), key, false),
+        ] {
+            let (near, server) = Near::new().await;
+            let options = Trojan {
+                certificate,
+                private_key,
+                ..options()
+            };
+            let serving = async {
+                let hello =
+                    LazyConfigAcceptor::new(rustls::server::Acceptor::default(), server.stream);
+                let Ok(hello) = hello.await else { return };
+                // The client may be gone already.
+                let _ = hello.into_stream(setup()).await;
+            };
+            let connecting = async {
+                let to = Address::Name("a.test", 1);
+                let is_opened = options.connect(&near, to).await.is_ok();
+                drop(near);
+                is_opened
+            };
+            let (is_opened, ()) = tokio::join!(connecting, serving);
+            assert_eq!(is_opened, is_right);
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn the_first_bytes_are_not_held_back() {
+    soon(async {
+        let (near, mut far) = duplex(64);
+        let mut stream: BoxStream = Box::new(BufWriter::new(near));
+        let way = Near::new().await.0;
+        say(&way, &mut stream, b"first").await.unwrap();
+        assert_eq!(hear(&mut far, 5).await, b"first");
+    })
+    .await;
+}
+
+#[tokio::test]
 async fn an_error_names_the_server() {
     soon(async {
         let (near, far) = duplex(1 << 16);
@@ -595,6 +706,49 @@ async fn an_error_names_the_server() {
     .await;
 }
 
+/// A way to a server that refuses, which says its name or not.
+struct Refused(&'static str);
+
+impl Way for Refused {
+    fn name(&self) -> String {
+        "near:1".to_owned()
+    }
+
+    fn stream(&self) -> Opening<'_, BoxStream> {
+        Box::pin(async { Err(io::Error::new(io::ErrorKind::ConnectionRefused, self.0)) })
+    }
+
+    fn address(&self, _: Option<IpVersion>) -> Opening<'_, SocketAddr> {
+        unreachable!()
+    }
+
+    fn packets(&self, _: SocketAddr) -> Opening<'_, BoxPackets> {
+        unreachable!()
+    }
+
+    fn file(&self, path: &str) -> Result<PathBuf, crate::Error> {
+        Ok(path.into())
+    }
+}
+
+#[tokio::test]
+async fn a_server_that_refuses_is_named_once() {
+    soon(async {
+        for said in ["refused", "Clash Core: near:1 connect error: refused"] {
+            let (way, options) = (Refused(said), options());
+            let connected = options.connect(&way, Address::Name("a.test", 1)).await;
+            let packets = options.packets(&way).await;
+            for why in [connected.err(), packets.err()] {
+                let why = why.expect("an error");
+                assert_eq!(why.kind(), io::ErrorKind::ConnectionRefused);
+                let expected = "Clash Core: near:1 connect error: refused";
+                assert_eq!(why.to_string(), expected);
+            }
+        }
+    })
+    .await;
+}
+
 #[test]
 fn packets_are_taken_if_the_profile_says_so() {
     for udp in [true, false] {
@@ -606,10 +760,17 @@ fn packets_are_taken_if_the_profile_says_so() {
 #[tokio::test]
 async fn a_transport_goes_between() {
     soon(async {
-        for (network, expected) in [("ws", &b"GET "[..]), ("grpc", b"PRI ")] {
+        for (network, has_options, expected) in [
+            ("ws", false, &b"GET "[..]),
+            ("ws", true, b"GET "),
+            ("grpc", false, b"PRI "),
+            ("grpc", true, b"PRI "),
+        ] {
             let (near, server) = Near::new().await;
             let options = Trojan {
                 network: network.to_owned(),
+                ws_opts: has_options.then(Box::default),
+                grpc_opts: has_options.then(Box::default),
                 ..options()
             };
             let connecting = async {

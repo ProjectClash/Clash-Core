@@ -191,14 +191,16 @@ fn offer(protocols: &[&str]) -> io::Result<()> {
     Ok(())
 }
 
-/// Names the server that something went wrong with.
+/// Names the server that something went wrong with, unless that was done.
 fn failed(way: &dyn Way, why: io::Error) -> io::Error {
     if why.kind() == io::ErrorKind::Unsupported {
         return why;
     }
-    let why = why.to_string();
+    let (kind, why) = (why.kind(), why.to_string());
     let why = why.strip_prefix("Clash Core: ").unwrap_or(&why);
-    broken(format!("{} connect error: {why}", way.name()))
+    let start = format!("{} connect error: ", way.name());
+    let why = why.strip_prefix(&start).unwrap_or(why);
+    io::Error::new(kind, Error(format!("{start}{why}")))
 }
 
 /// Opens a stream that leads to the server, and that it takes a greeting on.
@@ -225,7 +227,8 @@ async fn open(options: &Trojan, way: &dyn Way) -> io::Result<BoxStream> {
         certificate: &options.certificate,
         private_key: &options.private_key,
     };
-    let stream = tls::open(way, Some(greeting)).await?;
+    let stream = tls::open(way, Some(greeting)).await;
+    let stream = stream.map_err(|why| failed(way, why))?;
     let wrapped = match &*options.network {
         "ws" => match &options.ws_opts {
             Some(more) => ws::open(stream, name, more).await,
