@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::config::{Config, NameServer, Outbound, Source, Transport};
+use crate::config::{Config, NameServer, Outbound, ProxyKind, Source, Transport};
 use crate::outbound;
 use crate::process;
 use crate::rules::{RuleList, RuleType};
@@ -59,7 +59,8 @@ fn parts(config: &Config) -> Vec<String> {
     let proxies: BTreeSet<_> = (config.outbounds.by_name.values())
         .filter_map(|outbound| match outbound {
             Outbound::Proxy(proxy)
-                if outbound::is_way(proxy.kind) && !outbound::is_direct(proxy.kind) =>
+                if outbound::is_way(proxy.kind) && !outbound::is_direct(proxy.kind)
+                    || proxy.kind == ProxyKind::Rematch =>
             {
                 Some(format!("proxies of type {}", proxy.kind.name()))
             }
@@ -83,6 +84,10 @@ fn parts(config: &Config) -> Vec<String> {
                 .rule_providers
                 .values()
                 .any(|one| is_fetched(&one.source)),
+        ),
+        (
+            "tls: custom-certifactes",
+            !profile.tls.custom_certifactes.is_empty(),
         ),
         ("store-fake-ip", profile.profile.store_fake_ip),
         ("listeners", !config.listeners.is_empty()),
@@ -138,6 +143,9 @@ mod tests {
         assert_eq!(parts(text), ["listeners", "tun", "redir-port"]);
         let text = "dns: {enable: true, nameserver: [192.0.2.1], nameserver-policy: {a.example: 'quic://192.0.2.1'}}";
         let wanted = ["name servers over HTTP/3, QUIC, DHCP, Tailscale or EasyTier"];
+        assert_eq!(parts(text), wanted);
+        let text = "tls: {custom-certifactes: [x]}\nproxies: [{name: a, type: rematch}]";
+        let wanted = ["tls: custom-certifactes", "proxies of type Rematch"];
         assert_eq!(parts(text), wanted);
         let text = "external-controller: 127.0.0.1:1
 dns: {enable: true, nameserver: [192.0.2.1, 'quic://192.0.2.1']}

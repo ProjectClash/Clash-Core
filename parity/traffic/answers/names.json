@@ -126,6 +126,61 @@
         "names/udp: AAAA none.example."
       ]
     },
+    "counts/no-question": {
+      "read": [
+        "code 0 qr aa rd ra ? which.other. 1 = which.other. 1 1 60 c0000201",
+        "\u0010\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000"
+      ],
+      "names": [
+        "names/udp: A which.other."
+      ]
+    },
+    "counts/three-extras": {
+      "read": [
+        "code 0 qr aa rd ra ? which.other. 1 = which.other. 1 1 60 c0000201",
+        "\u0010\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000"
+      ],
+      "names": [
+        "names/udp: A which.other."
+      ]
+    },
+    "counts/two-answers": {
+      "read": [
+        "code 0 qr aa rd ra ? which.other. 1 = which.other. 1 1 60 c0000201",
+        "\u0010\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000"
+      ],
+      "names": [
+        "names/udp: A which.other."
+      ]
+    },
+    "counts/two-authorities": {
+      "read": [
+        "code 0 qr aa rd ra ? which.other. 1 = which.other. 1 1 60 c0000201",
+        "\u0010\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000"
+      ],
+      "names": [
+        "names/udp: A which.other."
+      ]
+    },
+    "counts/two-extras": {
+      "read": [
+        "code 0 qr aa rd ra ? which.other. 1 = which.other. 1 1 60 c0000201",
+        "\u0010\u0000\u0001\u0000\u0001\u0000\u0000\u0000\u0000\u0005which\u0007example\u0000\u0000\u0001\u0000\u0001À\f\u0000\u0001\u0000\u0001\u0000\u0000\u0000<\u0000\u0004À\u0000\u0002\u0001"
+      ],
+      "names": [
+        "names/udp: A which.example.",
+        "names/udp: A which.other."
+      ]
+    },
+    "counts/two-questions": {
+      "read": [
+        "code 0 qr aa rd ra ? which.other. 1 = which.other. 1 1 60 c0000201",
+        "\u0010\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000"
+      ],
+      "names": [
+        "names/udp: A which.other."
+      ]
+    },
     "direct/own": {
       "read": [
         "HTTP/1.1 200 OK | connection: close | content-length: 5",
@@ -458,6 +513,20 @@
         "names/udp: A which.example."
       ]
     },
+    "mapped/for-long": {
+      "read": [
+        "code 0 qr aa rd ra ? short.example. 1 = short.example. 1 1 1 c0000215",
+        "\u0000\u0000\u0000\u0001À\u0000\u0002\u0015\u00005\u0010\u0000\u0001\u0000\u0001\u0000\u0000\u0000\u0000\u0005which\u0007example\u0000\u0000\u0001\u0000\u0001À\f\u0000\u0001\u0000\u0001\u0000\u0000\u0000<\u0000\u0004À\u0000\u0002\u0001",
+        "\u0005\u0000",
+        "\u0005\u0000\u0000\u0001$MIXED:",
+        "\u0000/\u0010\u0000\u0001\u0000\u0001\u0000\u0000\u0000\u0000\u0005local\u0007example\u0000\u0000\u0001\u0000\u0001À\f\u0000\u0001\u0000\u0001\u0000\u0000\u0000<\u0000\u0004\u0000\u0000\u0001"
+      ],
+      "names": [
+        "names/udp: A local.example.",
+        "names/udp: A short.example.",
+        "names/udp: A which.example."
+      ]
+    },
     "mapped/not": {
       "read": [
         "code 0 qr aa rd ra ? local.example. 1 = local.example. 1 1 60 7f000001",
@@ -471,6 +540,26 @@
       ],
       "names": [
         "names/udp: A local.example."
+      ]
+    },
+    "mapped/packets": {
+      "read": [
+        "code 0 qr aa rd ra ? moved.example. 1 = moved.example. 1 1 60 c0000233",
+        "<waits>"
+      ],
+      "names": [
+        "names/udp: A moved.example."
+      ]
+    },
+    "mapped/packets-name": {
+      "read": [
+        "code 0 qr aa rd ra ? moved.example. 1 = moved.example. 1 1 60 c0000233",
+        "\u0000\u0000\u0000\u0001$packets:re: x"
+      ],
+      "names": [
+        "names/udp: A moved.example.",
+        "others/udp: A moved.example.",
+        "others/udp: AAAA moved.example."
       ]
     },
     "normal/not-mapped": {
