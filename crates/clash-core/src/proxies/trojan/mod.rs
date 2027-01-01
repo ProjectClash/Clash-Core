@@ -1,6 +1,13 @@
 //! Trojan: inside of TLS, a key and the target in front of a connection, and nothing around what follows.
 //!
 //! Packets go over a connection of their own, each with its target in front.
+//!
+//! What is not done yet, and where that shows:
+//!
+//! - `ss-opts`, `ech-opts`, `shadow-tls-opts`, `restls-opts`, `jls-opts`, `reality-opts` and a `client-fingerprint` are
+//!   refused when a connection wants them, before anything is sent. What mihomo finds wrong inside of them when it reads a
+//!   profile, such as a key that is none, is not looked at until then.
+//! - `alpn: []` offers the usual protocols, where mihomo offers none. The options do not tell it from no `alpn` at all.
 
 mod packets;
 #[cfg(test)]
