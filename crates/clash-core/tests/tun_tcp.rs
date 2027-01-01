@@ -363,6 +363,70 @@ fn patience_is_learned() {
     assert!((500..510).contains(&waited), "{waited}");
 }
 
+/// A program that does not say how much it takes in one segment takes what everyone does.
+#[test]
+fn segments_are_small_if_nobody_says_more() {
+    for (is_v4, wanted) in [(true, 536), (false, 1220)] {
+        let mut asks = request(0, None, 65535);
+        asks.options.largest = None;
+        let mut connection = Connection::accept(&asks, LIMITS, OURS, is_v4);
+        let now = Instant::now();
+        connection.write(&[7; 5000]);
+        assert!(connection.poll(now).is_some());
+        let confirms = Segment {
+            sequence: THEIRS.wrapping_add(1),
+            acknowledged: OURS.wrapping_add(1),
+            flags: flags("A"),
+            window: 65535,
+            ..Segment::default()
+        };
+        connection.receive(&confirms, now);
+        let sent = connection.poll(now).expect("the bytes");
+        assert_eq!(sent.payload.len(), wanted);
+    }
+}
+
+/// Much is on its way at first, twice as much after each answer, half of it after a loss, and then a little more each time.
+#[test]
+fn a_loss_makes_it_slower() {
+    let limits = Limits {
+        sending: 1 << 22,
+        ..LIMITS
+    };
+    let asks = request(1460, Some(10), 65535);
+    let connection = Connection::accept(&asks, limits, OURS, true);
+    let mut hand = Hand {
+        connection,
+        ..Hand::new(limits, 4096)
+    };
+    hand.polled();
+    hand.connection.write(&vec![7; 1 << 22]);
+    let all = |hand: &mut Hand| {
+        let sent = hand.polled();
+        assert!(sent.iter().all(|sent| sent.payload.len() == 1460));
+        sent.len() as u32
+    };
+    let confirm = |hand: &mut Hand, count: u32| {
+        hand.acknowledged = hand.acknowledged.wrapping_add(count * 1460);
+        hand.say("A", b"");
+    };
+    confirm(&mut hand, 0);
+    assert_eq!(all(&mut hand), 65536 / 1460);
+    confirm(&mut hand, 44);
+    assert_eq!(all(&mut hand), (65536 + 44 * 1460) / 1460);
+    for _ in 0..3 {
+        confirm(&mut hand, 0);
+    }
+    assert_eq!(all(&mut hand), 1, "the one that was lost");
+    confirm(&mut hand, 88);
+    assert_eq!(all(&mut hand), 44);
+    for _ in 0..10 {
+        confirm(&mut hand, 44);
+        assert!((44..=45).contains(&all(&mut hand)));
+        confirm(&mut hand, 0);
+    }
+}
+
 /// A program that sends something itself says the same again and again, and so does one that has room again.
 #[test]
 fn not_every_answer_is_a_complaint() {
