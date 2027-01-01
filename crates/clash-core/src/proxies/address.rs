@@ -142,15 +142,23 @@ impl<'a> Address<'a> {
                 let inside = name
                     .strip_prefix('[')
                     .and_then(|name| name.strip_suffix(']'));
-                match inside.unwrap_or(name).parse::<IpAddr>() {
-                    Ok(ip) => ip.to_canonical(),
-                    Err(_) if is_name(name) => return Ok(Self::Name(name, port(bytes)?)),
-                    Err(_) => return Err(Broken::Unsupported),
+                match read_ip(inside.unwrap_or(name)) {
+                    Some(ip) => ip.to_canonical(),
+                    None if is_name(name) => return Ok(Self::Name(name, port(bytes)?)),
+                    None => return Err(Broken::Unsupported),
                 }
             }
             family => return Err(Broken::Family(family)),
         };
         Ok(Self::Ip(SocketAddr::new(ip, port(bytes)?)))
+    }
+}
+
+/// Reads an address that is text. One of IPv6 may say where it is good, which tells nothing to others.
+fn read_ip(text: &str) -> Option<IpAddr> {
+    match text.split_once('%') {
+        Some((ip, zone)) if !zone.is_empty() => ip.parse().ok().map(IpAddr::V6),
+        _ => text.parse().ok(),
     }
 }
 
@@ -161,12 +169,26 @@ fn port(bytes: &mut &[u8]) -> Result<u16, Broken> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Address, Broken, is_name};
+    use std::net::SocketAddr;
+
+    use super::{Address, Broken, is_name, shown};
 
     fn written(address: Address<'_>) -> Vec<u8> {
         let mut out = Vec::new();
         address.write(&mut out).unwrap();
         out
+    }
+
+    #[test]
+    fn a_port_can_be_told_from_an_address() {
+        for (host, text) in [
+            ("a.test", "a.test:443"),
+            ("192.0.2.1", "192.0.2.1:443"),
+            ("2001:db8::1", "[2001:db8::1]:443"),
+            ("fe80::1%en0", "[fe80::1%en0]:443"),
+        ] {
+            assert_eq!(shown(host, 443), text);
+        }
     }
 
     #[test]
@@ -209,6 +231,20 @@ mod tests {
         let mut bytes = b"\x03\x09192.0.2.1\x00\x01".as_slice();
         let plain = Address::Ip("192.0.2.1:1".parse().unwrap());
         assert_eq!(Address::read(&mut bytes), Ok(plain));
+        // Where an address is good at the other end says nothing here.
+        for (name, ip) in [
+            ("fe80::1%en0", Some("fe80::1")),
+            ("[fe80::1%en0]", Some("fe80::1")),
+            ("::ffff:192.0.2.1", Some("192.0.2.1")),
+            ("fe80::1%", None),
+            ("192.0.2.1%en0", None),
+            ("a.test%en0", None),
+        ] {
+            let bytes = [&[3, name.len() as u8], name.as_bytes(), &[0, 1]].concat();
+            let read = Address::read(&mut &*bytes);
+            let expected = ip.map(|ip| Address::Ip(SocketAddr::new(ip.parse().unwrap(), 1)));
+            assert_eq!(read.ok(), expected, "{name}");
+        }
         let mut bytes = b"\x03\x0d[2001:db8::1]\x00\x01".as_slice();
         let plain = Address::Ip("[2001:db8::1]:1".parse().unwrap());
         assert_eq!(Address::read(&mut bytes), Ok(plain));

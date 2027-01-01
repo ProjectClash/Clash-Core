@@ -28,8 +28,8 @@ pub const SERVERS: [&[u8]; 2] = [
     &[0x2b, 0x06, 0x01, 0x05, 0x05, 0x07, 0x03, 0x01],
     &[0x55, 0x1d, 0x25, 0x00],
 ];
-/// What Go knows of `2.5.29`, by the last number. A certificate that has to be understood and has something else is no good.
-const KNOWN: [u8; 12] = [14, 15, 17, 19, 30, 31, 32, 33, 35, 36, 37, 54];
+/// What may be critical of what Go knows of `2.5.29`, by the last number. A certificate that has to be understood and has something else is no good.
+const KNOWN: [u8; 10] = [15, 17, 19, 30, 31, 32, 33, 36, 37, 54];
 /// The bit of a key usage that lets a key sign certificates, and all nine that there are.
 const SIGNS: u16 = 0x0400;
 const USES: u16 = 0xff80;
@@ -251,12 +251,18 @@ mod tests {
     #[test]
     fn nothing_critical_in_it_may_be_unknown() {
         for (is_critical, is_good) in [(false, true), (true, false)] {
-            let made = made(|it| {
-                let mut unknown = CustomExtension::from_oid_content(&[1, 2, 3, 4], vec![5, 0]);
-                unknown.set_criticality(is_critical);
-                it.custom_extensions = vec![unknown];
-            });
-            assert_eq!(check(&made, at(FROM)).is_ok(), is_good, "{is_critical}");
+            // Whatever comes behind it.
+            for others in 0..2 {
+                let made = made(|it| {
+                    let mut unknown = CustomExtension::from_oid_content(&[1, 2, 3, 4], vec![5, 0]);
+                    unknown.set_criticality(is_critical);
+                    let other = CustomExtension::from_oid_content(&[1, 2, 3, 5], vec![5, 0]);
+                    it.custom_extensions = vec![unknown];
+                    it.custom_extensions.extend(vec![other; others]);
+                });
+                let is_taken = check(&made, at(FROM)).is_ok();
+                assert_eq!(is_taken, is_good, "{is_critical} {others}");
+            }
         }
     }
 
@@ -285,7 +291,7 @@ mod tests {
         assert_eq!(check(&made(|params| params.is_ca = few), now), Ok(Some(1)));
     }
 
-    /// Go reads these of `2.5.29`, and no others.
+    /// Go reads these of `2.5.29`, and no others. It refuses 14 and 35, as they may not be critical.
     #[test]
     fn what_is_critical_is_known_by_all_of_its_name() {
         let is_good = |name: &[u64], value: &[u8]| {
@@ -303,7 +309,7 @@ mod tests {
                 37 => &[0x30, 6, 6, 4, 0x55, 0x1d, 0x25, 0],
                 _ => &[5, 0],
             };
-            let is_known = [14, 15, 17, 19, 30, 31, 32, 33, 35, 36, 37, 54].contains(&last);
+            let is_known = [15, 17, 19, 30, 31, 32, 33, 36, 37, 54].contains(&last);
             assert_eq!(is_good(&[2, 5, 29, last], value), is_known, "{last}");
             for name in [
                 &[2, 5, 28, last][..],
