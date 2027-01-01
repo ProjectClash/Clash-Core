@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::io;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, PoisonError, RwLock};
+use std::sync::{Arc, Mutex, PoisonError, RwLock, Weak};
 use std::task::{Context, Poll, ready};
 use std::time::{Duration, SystemTime};
 
@@ -17,7 +17,7 @@ use crate::config::{Config, HostValue, IpVersion, Outbound, ProxyKind};
 use crate::dns::{self, Names, Resolver, Whose};
 use crate::log::Log;
 use crate::outbound::{self, Failure};
-use crate::packets::{BoxPackets, Direct, Packets};
+use crate::packets::{BoxPackets, Connected, Packets};
 use crate::ports::Port;
 use crate::process;
 use crate::rules::{Connection, Inbound, Looked, Need, Network, Rule, RuleList, RuleType};
@@ -217,10 +217,28 @@ pub struct Tunnel {
     /// Finds addresses.
     pub(crate) names: Names,
     mode: Arc<AtomicU8>,
+    /// Finds the one that took over from this one.
+    pub(crate) latest: Latest,
     /// What goes through the core.
     pub connections: Arc<Connections>,
     /// What the core tells.
     pub log: Arc<Log>,
+}
+
+/// Finds the profile at work. Whoever may stay for longer than a profile lasts holds this, as a profile takes much room.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Latest(Arc<Mutex<Weak<Tunnel>>>);
+
+impl Latest {
+    /// Gives none once the core has ended.
+    pub(crate) fn get(&self) -> Option<Arc<Tunnel>> {
+        let latest = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        latest.upgrade()
+    }
+
+    fn set(&self, tunnel: &Arc<Tunnel>) {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Arc::downgrade(tunnel);
+    }
 }
 
 impl Tunnel {
@@ -439,11 +457,12 @@ impl Tunnel {
     }
 
     /// How our own sockets are set up, with the interface that a DNS server names.
-    fn setup_for_dns(&self, via: &str) -> Setup {
+    fn setup_for_dns(&self, host: &str, via: &str) -> Setup {
         let mut setup = Setup::new(&self.config.profile, None);
         if !via.is_empty() {
             via.clone_into(&mut setup.interface);
         }
+        setup.scope = crate::socket::scope(host);
         setup
     }
 
@@ -461,7 +480,8 @@ impl Tunnel {
                 Some(ip) => vec![ip],
                 None => self.names.find_server(self, finder, host).await?,
             };
-            return Ok(Box::new(self.setup_for_dns(via).dial(&all, port).await?));
+            let setup = self.setup_for_dns(host, via);
+            return Ok(Box::new(setup.dial(&all, port).await?));
         };
         let chain = chain(&self.config, &route.outbound);
         let mut to = session.clone();
@@ -490,11 +510,11 @@ impl Tunnel {
         };
         let to = SocketAddr::new(ip, port);
         let Some(route) = route else {
-            let socket = self
-                .setup_for_dns(via)
-                .packets(ip)
-                .map_err(|why| why.to_string())?;
-            return Ok((Box::new(Direct(socket, ())), to));
+            let shown = |why: std::io::Error| why.to_string();
+            let setup = self.setup_for_dns(host, via);
+            let (socket, to) = (setup.packets(ip).map_err(shown)?, setup.place(ip, port));
+            let packets = Connected::new(socket, to).await.map_err(shown)?;
+            return Ok((Box::new(packets), to));
         };
         let chain = chain(&self.config, &route.outbound);
         let last = self.last_of(&chain)?;
@@ -511,19 +531,32 @@ impl Tunnel {
         Ok((Box::new(Tracked { packets, guard }), to))
     }
 
-    /// Tries again for a while: a network that just changed fails at first.
     async fn dial(
         self: &Arc<Self>,
         route: &Route,
         chain: &[String],
         session: &Session,
     ) -> Option<BoxStream> {
-        let end = Instant::now() + DIAL_TIMEOUT;
         let last = self.config.outbounds.by_name.get(chain.first()?)?;
+        let connect = || outbound::connect(self, last, session);
+        self.try_for_a_while(route, session, connect).await
+    }
+
+    /// Tries again for a while: a network that just changed fails at first. Tells of each failure.
+    pub(crate) async fn try_for_a_while<T, F>(
+        &self,
+        route: &Route,
+        session: &Session,
+        mut once: impl FnMut() -> F,
+    ) -> Option<T>
+    where
+        F: Future<Output = Result<T, Failure>>,
+    {
+        let end = Instant::now() + DIAL_TIMEOUT;
         let mut pause = Duration::from_millis(10);
         for _ in 0..10 {
-            let failed = match timeout_at(end, outbound::connect(self, last, session)).await {
-                Ok(Ok(stream)) => return Some(stream),
+            let failed = match timeout_at(end, once()).await {
+                Ok(Ok(done)) => return Some(done),
                 Ok(Err(failed)) => failed,
                 Err(_) => Failure::from("context deadline exceeded"),
             };
@@ -561,6 +594,12 @@ impl Tunnel {
                 connection.dst_ip = Some(ip);
                 return Ok(());
             }
+            // The client did not ask for a name now, so that the rules see the last one.
+            let last = self.config.hosts.follow(&connection.host).last();
+            if let Some(HostValue::Name(last)) = last {
+                connection.host.clone_from(last);
+            }
+            return Ok(());
         }
         // Only one step is taken, so that the rules see the name that it leads to and not one further on.
         if let Some(HostValue::Name(next)) = self.config.hosts.find(&connection.host) {
@@ -635,11 +674,14 @@ impl Hub {
             config,
             names,
             mode,
+            latest: Latest::default(),
             connections: Arc::default(),
             log,
         };
+        let tunnel = Arc::new(tunnel);
+        tunnel.latest.set(&tunnel);
         Ok(Self {
-            now: RwLock::new(Arc::new(tunnel)),
+            now: RwLock::new(tunnel),
             ports: Mutex::default(),
         })
     }
@@ -662,10 +704,13 @@ impl Hub {
             config,
             names,
             mode: Arc::clone(&old.mode),
+            latest: old.latest.clone(),
             connections: Arc::clone(&old.connections),
             log: Arc::clone(&old.log),
         };
-        *self.now.write().unwrap_or_else(PoisonError::into_inner) = Arc::new(tunnel);
+        let tunnel = Arc::new(tunnel);
+        tunnel.latest.set(&tunnel);
+        *self.now.write().unwrap_or_else(PoisonError::into_inner) = tunnel;
         Ok(())
     }
 
@@ -780,4 +825,33 @@ pub(crate) fn fastrand(end: usize) -> usize {
     use std::hash::{BuildHasher, RandomState};
     let random = RandomState::new().hash_one(0) as usize;
     random.checked_rem(end).unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{DIAL_TIMEOUT, Hub, Route, Session};
+    use crate::config::raw::Profile;
+    use crate::config::{Config, Surroundings};
+    use crate::outbound::Failure;
+
+    /// The system may wait for minutes for a target that says nothing.
+    #[tokio::test(start_paused = true)]
+    async fn nobody_waits_for_a_target_for_long() {
+        let config = Config::new(Profile::read(b"{}").unwrap(), &Surroundings::default());
+        let tunnel = Hub::new(config.unwrap()).unwrap().now();
+        let route = Route {
+            outbound: "DIRECT".to_owned(),
+            rule: None,
+        };
+        let start = tokio::time::Instant::now();
+        let (session, silent) = (
+            Session::default(),
+            std::future::pending::<Result<(), Failure>>,
+        );
+        let tried = tunnel.try_for_a_while(&route, &session, silent);
+        // Ten times as long is without end.
+        let tried = tokio::time::timeout(DIAL_TIMEOUT * 10, tried).await;
+        assert_eq!(tried, Ok(None));
+        assert_eq!(start.elapsed(), DIAL_TIMEOUT);
+    }
 }

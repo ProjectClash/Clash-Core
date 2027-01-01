@@ -292,8 +292,11 @@ async fn web(world: Arc<World>, stream: TcpStream) -> io::Result<()> {
 /// A port that nobody else gets, below those that a system gives out. Its bytes are no text.
 fn free_port() -> u16 {
     static NEXT: AtomicU16 = AtomicU16::new(0);
+    // Another run of these tests at the same time starts elsewhere.
+    let start = std::process::id().wrapping_mul(1009) % 6000;
     loop {
-        let port = 26_000 + NEXT.fetch_add(1, Relaxed) % 6000;
+        let port = (start + u32::from(NEXT.fetch_add(1, Relaxed))) % 6000;
+        let port = 26_000 + u16::try_from(port).expect("less than 6000");
         let is_text = port & 0x80 == 0;
         if !is_text && std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, port)).is_ok() {
             return port;

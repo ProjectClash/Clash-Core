@@ -126,13 +126,14 @@ async fn serve(
         say(LogLevel::Warning, why);
     }
     let core = Core::new(config).map_err(|why| (LogLevel::Error, why.to_string()))?;
-    let tunnel = core.hub.now();
-    let mut lines = tunnel.log.listen();
+    // Not the profile, which takes much room and may be replaced.
+    let log = Arc::clone(&core.hub.now().log);
+    let mut lines = log.listen();
     let writer = tokio::spawn(async move {
         use tokio::sync::broadcast::error::RecvError;
         loop {
             match lines.recv().await {
-                Ok(line) if tunnel.log.shows(line.level) => say(line.level, &line.text),
+                Ok(line) if log.shows(line.level) => say(line.level, &line.text),
                 Ok(_) => {}
                 Err(RecvError::Lagged(count)) => {
                     say(LogLevel::Warning, &format!("{count} lines were left out"));
