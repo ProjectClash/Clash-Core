@@ -303,19 +303,21 @@ proxy-providers: {d: {type: inline, payload: [{name: d, type: direct}]}}";
     #[test]
     fn rules_by_process_are_told_of_where_it_is_not_known() {
         let wanted = ["rules by process, on this system"];
-        let by_process = [
+        let mut by_process = vec![
             "PROCESS-NAME,a",
             "PROCESS-PATH,a",
             "PROCESS-NAME-REGEX,a",
             "PROCESS-PATH-REGEX,a",
             "PROCESS-NAME-WILDCARD,a*",
             "PROCESS-PATH-WILDCARD,a*",
-            "UID,1",
             "AND,((NETWORK,tcp),(PROCESS-NAME,a))",
             "OR,((NETWORK,tcp),(PROCESS-PATH-REGEX,a))",
-            "NOT,((UID,1))",
             "AND,((NETWORK,tcp),(NOT,((PROCESS-NAME-WILDCARD,a*))))",
         ];
+        // Elsewhere a profile with such a rule is refused.
+        if cfg!(any(target_os = "linux", target_os = "android")) {
+            by_process.extend(["UID,1", "NOT,((UID,1))"]);
+        }
         for rule in by_process {
             let rules = format!("rules: ['{rule},REJECT']");
             let sub_rules = format!("sub-rules: {{a: ['{rule},REJECT']}}");
