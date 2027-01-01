@@ -3,7 +3,7 @@
 
 use std::time::{Duration, UNIX_EPOCH};
 
-use rustls::pki_types::UnixTime;
+use rustls::pki_types::{SubjectPublicKeyInfoDer, UnixTime};
 use rustls::{CertificateError, Error};
 
 use crate::time::written;
@@ -15,24 +15,27 @@ const OCTETS: u8 = 0x04;
 const NAME: u8 = 0x06;
 const SHORT_TIME: u8 = 0x17;
 const LONG_TIME: u8 = 0x18;
-const SEQUENCE: u8 = 0x30;
-const VERSION: u8 = 0xa0;
-const EXTENSIONS: u8 = 0xa3;
+pub const SEQUENCE: u8 = 0x30;
+pub const VERSION: u8 = 0xa0;
+pub const EXTENSIONS: u8 = 0xa3;
 
 /// What a certificate is for, by the names of the extensions that say so.
 const KEY_USAGE: &[u8] = &[0x55, 0x1d, 0x0f];
 const BASIC_CONSTRAINTS: &[u8] = &[0x55, 0x1d, 0x13];
 const PURPOSES: &[u8] = &[0x55, 0x1d, 0x25];
-/// The purposes that let it sign for servers: this one, and any.
-const SERVERS: [&[u8]; 2] = [
+/// The purposes that are for servers: this one, and any.
+pub const SERVERS: [&[u8]; 2] = [
     &[0x2b, 0x06, 0x01, 0x05, 0x05, 0x07, 0x03, 0x01],
     &[0x55, 0x1d, 0x25, 0x00],
 ];
-/// The bit of the first byte of a key usage that lets a key sign certificates.
-const SIGNS: u8 = 0x04;
+/// What Go knows of `2.5.29`, by the last number. A certificate that has to be understood and has something else is no good.
+const KNOWN: [u8; 12] = [14, 15, 17, 19, 30, 31, 32, 33, 35, 36, 37, 54];
+/// The bit of a key usage that lets a key sign certificates, and all nine that there are.
+const SIGNS: u16 = 0x0400;
+const USES: u16 = 0xff80;
 
 /// Takes a value off the front: its tag, and what is in it.
-fn take<'a>(bytes: &mut &'a [u8]) -> Option<(u8, &'a [u8])> {
+pub fn take<'a>(bytes: &mut &'a [u8]) -> Option<(u8, &'a [u8])> {
     let (&[tag, first], mut rest) = bytes.split_first_chunk()?;
     let length = match first {
         0..=0x7f => usize::from(first),
@@ -49,7 +52,7 @@ fn take<'a>(bytes: &mut &'a [u8]) -> Option<(u8, &'a [u8])> {
 }
 
 /// Takes a value that has to have this tag.
-fn expect<'a>(bytes: &mut &'a [u8], tag: u8) -> Option<&'a [u8]> {
+pub fn expect<'a>(bytes: &mut &'a [u8], tag: u8) -> Option<&'a [u8]> {
     take(bytes)
         .filter(|(found, _)| *found == tag)
         .map(|it| it.1)
@@ -81,6 +84,8 @@ struct Issuer {
     from: String,
     until: String,
     may_sign: bool,
+    /// Whether there is something in it that has to be understood, and is not.
+    is_odd: bool,
     /// How many others may stand between it and the last one.
     between: Option<usize>,
 }
@@ -97,7 +102,7 @@ fn read(certificate: &[u8]) -> Option<Issuer> {
     let (from, until) = (moment(&mut validity)?, moment(&mut validity)?);
 
     let (mut is_authority, mut between, mut usage) = (None, None, 0);
-    let mut is_for_servers = true;
+    let (mut is_for_servers, mut is_odd) = (true, false);
     while let Some((tag, mut held)) = take(&mut fields) {
         if tag != EXTENSIONS {
             continue;
@@ -106,7 +111,9 @@ fn read(certificate: &[u8]) -> Option<Issuer> {
         while !all.is_empty() {
             let mut one = expect(&mut all, SEQUENCE)?;
             let name = expect(&mut one, NAME)?;
-            maybe(&mut one, BOOLEAN); // Whether it is critical.
+            let is_critical = maybe(&mut one, BOOLEAN).is_some_and(|is| is != [0]);
+            let is_known = matches!(name, [0x55, 0x1d, last] if KNOWN.contains(last));
+            is_odd |= is_critical && !is_known;
             let mut value = expect(&mut one, OCTETS)?;
             if name == BASIC_CONSTRAINTS {
                 let mut value = expect(&mut value, SEQUENCE)?;
@@ -124,7 +131,9 @@ fn read(certificate: &[u8]) -> Option<Issuer> {
                 }
             } else if name == KEY_USAGE {
                 // The first byte says how many bits at the end are none.
-                usage = (expect(&mut value, BITS)?.get(1..)?.first()).copied()?;
+                let bits = expect(&mut value, BITS)?.get(1..)?;
+                let byte = |at| bits.get(at).copied().unwrap_or(0);
+                usage = u16::from_be_bytes([byte(0), byte(1)]) & USES;
             }
         }
     }
@@ -135,8 +144,24 @@ fn read(certificate: &[u8]) -> Option<Issuer> {
         may_sign: is_authority.unwrap_or(!is_third)
             && (usage == 0 || usage & SIGNS != 0)
             && is_for_servers,
+        is_odd,
         between,
     })
+}
+
+/// Finds the key of a certificate, whatever else is in it.
+pub fn key(certificate: &[u8]) -> Option<SubjectPublicKeyInfoDer<'_>> {
+    let mut whole = expect(&mut &*certificate, SEQUENCE)?;
+    let mut fields = expect(&mut whole, SEQUENCE)?;
+    maybe(&mut fields, VERSION);
+    expect(&mut fields, INTEGER)?; // Its number.
+    // How it is signed, by whom, when it is good, and whose it is.
+    for _ in 0..4 {
+        expect(&mut fields, SEQUENCE)?;
+    }
+    let before = fields;
+    expect(&mut fields, SEQUENCE)?;
+    Some(before[..before.len() - fields.len()].into())
 }
 
 /// Refuses one that may not sign others now. Gives how many may stand between it and that of a server, if it says so.
@@ -154,6 +179,9 @@ pub fn check(certificate: &[u8], now: UnixTime) -> Result<Option<usize>, Error> 
     if now > &*issuer.until {
         return Err(CertificateError::Expired.into());
     }
+    if issuer.is_odd {
+        return Err(CertificateError::UnhandledCriticalExtension.into());
+    }
     if !issuer.may_sign {
         let why = "the certificate of the fingerprint may not sign others";
         return Err(Error::General(why.to_owned()));
@@ -165,7 +193,9 @@ pub fn check(certificate: &[u8], now: UnixTime) -> Result<Option<usize>, Error> 
 mod tests {
     use std::time::Duration;
 
-    use rcgen::{BasicConstraints, CertificateParams, IsCa, KeyPair, KeyUsagePurpose};
+    use rcgen::{
+        BasicConstraints, CertificateParams, CustomExtension, IsCa, KeyPair, KeyUsagePurpose,
+    };
     use rustls::pki_types::UnixTime;
 
     use super::check;
@@ -217,16 +247,92 @@ mod tests {
         }
     }
 
+    /// What has to be understood, and is not.
+    #[test]
+    fn nothing_critical_in_it_may_be_unknown() {
+        for (is_critical, is_good) in [(false, true), (true, false)] {
+            let made = made(|it| {
+                let mut unknown = CustomExtension::from_oid_content(&[1, 2, 3, 4], vec![5, 0]);
+                unknown.set_criticality(is_critical);
+                it.custom_extensions = vec![unknown];
+            });
+            assert_eq!(check(&made, at(FROM)).is_ok(), is_good, "{is_critical}");
+        }
+    }
+
     #[test]
     fn it_has_to_be_there_for_signing() {
         let now = at(FROM);
         let only = |usage| made(|params| params.key_usages = vec![usage]);
         assert_eq!(check(&only(KeyUsagePurpose::KeyCertSign), now), Ok(None));
-        assert!(check(&only(KeyUsagePurpose::DigitalSignature), now).is_err());
+        for other in [
+            KeyUsagePurpose::DigitalSignature,
+            KeyUsagePurpose::ContentCommitment,
+            KeyUsagePurpose::KeyEncipherment,
+            KeyUsagePurpose::DataEncipherment,
+            KeyUsagePurpose::KeyAgreement,
+            KeyUsagePurpose::CrlSign,
+            KeyUsagePurpose::EncipherOnly,
+            KeyUsagePurpose::DecipherOnly,
+        ] {
+            assert!(check(&only(other), now).is_err(), "{other:?}");
+            let both = vec![KeyUsagePurpose::KeyCertSign, other];
+            assert!(check(&made(|it| it.key_usages = both), now).is_ok());
+        }
         assert!(check(&made(|params| params.is_ca = IsCa::NoCa), now).is_err());
         assert!(check(&made(|params| params.is_ca = IsCa::ExplicitNoCa), now).is_err());
         let few = IsCa::Ca(BasicConstraints::Constrained(1));
         assert_eq!(check(&made(|params| params.is_ca = few), now), Ok(Some(1)));
+    }
+
+    /// Go reads these of `2.5.29`, and no others.
+    #[test]
+    fn what_is_critical_is_known_by_all_of_its_name() {
+        let is_good = |name: &[u64], value: &[u8]| {
+            let made = made(|it| {
+                let mut one = CustomExtension::from_oid_content(name, value.to_vec());
+                one.set_criticality(true);
+                it.custom_extensions = vec![one];
+            });
+            check(&made, at(FROM)).is_ok()
+        };
+        for last in 0..=60 {
+            let value: &[u8] = match last {
+                15 => &[3, 2, 2, 4],
+                19 => &[0x30, 3, 1, 1, 0xff],
+                37 => &[0x30, 6, 6, 4, 0x55, 0x1d, 0x25, 0],
+                _ => &[5, 0],
+            };
+            let is_known = [14, 15, 17, 19, 30, 31, 32, 33, 35, 36, 37, 54].contains(&last);
+            assert_eq!(is_good(&[2, 5, 29, last], value), is_known, "{last}");
+            for name in [
+                &[2, 5, 28, last][..],
+                &[1, 3, 29, last],
+                &[2, 5, 29, last, 1],
+            ] {
+                assert!(!is_good(name, value), "{name:?}");
+            }
+        }
+    }
+
+    /// There are nine bits, and the last is in a byte of its own. Without any nothing is said.
+    #[test]
+    fn every_bit_of_what_a_key_is_for_counts() {
+        for (usage, is_good) in [
+            (&[3, 1, 0][..], true),
+            (&[3, 2, 7, 0], true),
+            (&[3, 2, 2, 4], true),
+            (&[3, 2, 0, 0xfb], false),
+            (&[3, 3, 7, 0, 0x80], false),
+            (&[3, 3, 7, 4, 0x80], true),
+            (&[3, 3, 0, 0, 0x7f], true),
+        ] {
+            let made = made(|it| {
+                let usage = CustomExtension::from_oid_content(&[2, 5, 29, 15], usage.to_vec());
+                it.custom_extensions = vec![usage];
+            });
+            assert_eq!(check(&made, at(FROM)).is_ok(), is_good, "{usage:?}");
+        }
     }
 
     #[test]

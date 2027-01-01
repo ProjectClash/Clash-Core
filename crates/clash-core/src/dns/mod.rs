@@ -54,7 +54,11 @@ fn no_address() -> Failure {
     is_final("couldn't find ip")
 }
 
-/// Waits for the first answer. The others are not waited for.
+fn is_failure(answer: &Message) -> bool {
+    matches!(answer.code, SERVER_FAILURE | REFUSED)
+}
+
+/// Waits for the first answer that is not about a failure of the server. The others are not waited for.
 async fn first_of<F>(asked: impl IntoIterator<Item = F>) -> Result<Message, String>
 where
     F: Future<Output = Result<Message, String>> + Send + 'static,
@@ -63,6 +67,10 @@ where
     let mut first = None;
     while let Some(answer) = all.join_next().await {
         match answer {
+            Ok(Ok(answer)) if is_failure(&answer) => {
+                let why = format!("server failure: {}", shown::code(answer.code));
+                first.get_or_insert(why);
+            }
             Ok(Ok(answer)) => return Ok(answer),
             Ok(Err(why)) => drop(first.get_or_insert(why)),
             Err(_) => {}
@@ -232,8 +240,8 @@ impl Resolver {
             Arc::clone(&own.is_shared),
         );
         tokio::spawn(async move {
-            let answer = timeout(PATIENCE, resolver.ask_servers(&tunnel, &question)).await;
-            let answer = answer.unwrap_or_else(|_| Err("context deadline exceeded".to_owned()));
+            // Each server has its own time. If all ran out together, nobody would look at what the fallback said.
+            let answer = resolver.ask_servers(&tunnel, &question).await;
             let outcome = answer.map(|(answer, stays)| {
                 let answer = Arc::new(answer);
                 if stays {
@@ -435,8 +443,8 @@ fn ask_all<'a>(
                     )
                 });
                 let answer = server.ask(&tunnel, &question).await?;
-                if matches!(answer.code, SERVER_FAILURE | REFUSED) {
-                    return Err(format!("server failure: {}", shown::code(answer.code)));
+                if is_failure(&answer) {
+                    return Ok(answer);
                 }
                 tunnel.log.debug(|| {
                     let all: Vec<_> = answer.addresses().map(|ip| ip.to_string()).collect();
@@ -757,8 +765,21 @@ pub fn pick(all: &[IpAddr], prefers_v6: bool) -> Option<IpAddr> {
 
 #[cfg(test)]
 mod tests {
-    use super::message::Record;
-    use super::{count_down, v6_wait};
+    use super::message::{Message, Record, SERVER_FAILURE};
+    use super::{count_down, first_of, v6_wait};
+
+    /// Of two servers of the system, the broken one may well be the quicker one.
+    #[tokio::test]
+    async fn a_server_that_fails_does_not_win() {
+        let asked = [(SERVER_FAILURE, 0), (0, 50)].map(async |(code, pause)| {
+            tokio::time::sleep(std::time::Duration::from_millis(pause)).await;
+            Ok(Message {
+                code,
+                ..Message::default()
+            })
+        });
+        assert_eq!(first_of(asked).await.map(|answer| answer.code), Ok(0));
+    }
 
     #[test]
     fn addresses_of_ipv6_get_a_while() {

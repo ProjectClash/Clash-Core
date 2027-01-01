@@ -11,6 +11,7 @@ mod anytls;
 mod http;
 mod hysteria2;
 mod issuer;
+mod records;
 mod shadowsocks;
 mod snell;
 mod socks5;
@@ -176,6 +177,8 @@ mod tests {
         struct Unspoken;
         impl Protocol for Unspoken {}
 
+        // Nobody has to say that something is not done yet.
+        assert!(!Unspoken.is_spoken());
         let (near, mut server) = Near::new().await;
         let to = Address::Name("a.test", 80);
         let refused = Unspoken.connect(&near, to).await.err().unwrap();

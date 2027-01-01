@@ -374,11 +374,7 @@ impl Packets for ToDns {
         packet: &[u8],
         to: SocketAddr,
     ) -> std::task::Poll<std::io::Result<()>> {
-        let (tunnel, sender, packet) = (
-            Arc::clone(&self.tunnel),
-            self.sender.clone(),
-            packet.to_vec(),
-        );
+        let (tunnel, sender, packet) = (self.tunnel.newest(), self.sender.clone(), packet.to_vec());
         tokio::spawn(async move {
             if let Some(answer) = serve::answer_packet(&tunnel, &packet, Self::LONGEST).await {
                 // The client may be gone.

@@ -101,6 +101,14 @@ impl Head {
         Ok(head)
     }
 
+    /// Whether the first line is one of a request. What is odd in it may mean something else to the next one who reads it.
+    pub fn is_request(&self) -> bool {
+        let [method, _, version] = &self.line;
+        let is_version = matches!(version.as_bytes(), [b'H', b'T', b'T', b'P', b'/', a, b'.', b]
+            if a.is_ascii_digit() && b.is_ascii_digit());
+        is_version && !method.is_empty() && method.bytes().all(is_token)
+    }
+
     /// Whether no name of a field has a space in it.
     pub fn has_plain_names(&self) -> bool {
         !self.fields.iter().any(|(name, _)| name.contains(' '))
