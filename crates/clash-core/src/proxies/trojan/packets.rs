@@ -25,28 +25,72 @@ struct State {
     is_sending: bool,
     /// Who waits for that.
     sender: Option<Waker>,
+    /// Who waits for an answer, and gets out what a sender left.
+    receiver: Option<Waker>,
+    /// Whether the server said something that nothing can follow.
+    is_over: bool,
 }
 
 /// A way out for packets that is a connection to the server.
 pub struct Packed(Mutex<State>);
 
 impl State {
-    /// Gets what was written on its way.
+    /// Gets what was written on its way. Once that fails it always does.
     fn poll_flush(&mut self, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
         if self.is_sending {
-            ready!(self.wire.poll_flush(cx))?;
-            self.is_sending = false;
+            let done = ready!(self.wire.poll_flush(cx));
+            self.is_sending = done.is_err();
             if let Some(sender) = self.sender.take() {
                 sender.wake();
             }
+            return Poll::Ready(done);
         }
         Poll::Ready(Ok(()))
+    }
+
+    /// Lets whoever waits for an answer get out what could not go at once. A stream knows only of the last one who asked,
+    /// and whoever sends may be gone by then.
+    fn leave_to_receiver(&mut self) {
+        if let Some(receiver) = self.receiver.take() {
+            receiver.wake();
+        }
     }
 
     /// Waits until so many bytes are held.
     fn poll_need(&mut self, cx: &mut Context<'_>, count: usize) -> Poll<io::Result<()>> {
         let is_there = ready!(self.wire.poll_fill(cx, count))?;
         Poll::Ready(if is_there { Ok(()) } else { Err(cut_short()) })
+    }
+
+    fn poll_packet(
+        &mut self,
+        cx: &mut Context<'_>,
+        room: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<SocketAddr>> {
+        ready!(self.poll_need(cx, 1))?;
+        // The kind, the address and the port.
+        let head = match self.wire.held()[0] {
+            1 => 1 + 4 + 2,
+            4 => 1 + 16 + 2,
+            // Packets come from addresses. The reference gives up here, too.
+            3 => return Poll::Ready(Err(broken("parse addr error"))),
+            _ => return Poll::Ready(Err(broken("read addr error"))),
+        };
+        let whole = head + 2 + END.len();
+        ready!(self.poll_need(cx, whole))?;
+        let held = self.wire.held();
+        let Ok(Address::Ip(from)) = Address::read(&mut &held[..head]) else {
+            return Poll::Ready(Err(broken("parse addr error")));
+        };
+        let length = usize::from(u16::from_be_bytes([held[head], held[head + 1]]));
+        if length > LONGEST {
+            return Poll::Ready(Err(broken("packet invalid")));
+        }
+        ready!(self.poll_need(cx, whole + length))?;
+        let packet = &self.wire.held()[whole..whole + length];
+        room.put_slice(&packet[..length.min(room.remaining())]);
+        self.wire.skip(whole + length);
+        Poll::Ready(Ok(from))
     }
 }
 
@@ -57,6 +101,8 @@ impl Packed {
             password: Some(password.into()),
             is_sending: false,
             sender: None,
+            receiver: None,
+            is_over: false,
         }))
     }
 
@@ -75,6 +121,7 @@ impl Packets for Packed {
         let state = &mut *self.state();
         if state.poll_flush(cx)?.is_pending() {
             state.sender = Some(cx.waker().clone());
+            state.leave_to_receiver();
             return Poll::Pending;
         }
         let to = Address::Ip(SocketAddr::new(to.ip().to_canonical(), to.port()));
@@ -98,7 +145,10 @@ impl Packets for Packed {
         // It is taken. What does not go at once goes before the next one, or while we wait for an answer.
         Poll::Ready(match state.poll_flush(cx) {
             Poll::Ready(done) => done,
-            Poll::Pending => Ok(()),
+            Poll::Pending => {
+                state.leave_to_receiver();
+                Ok(())
+            }
         })
     }
 
@@ -108,30 +158,17 @@ impl Packets for Packed {
         room: &mut ReadBuf<'_>,
     ) -> Poll<io::Result<SocketAddr>> {
         let state = &mut *self.state();
-        let _ = state.poll_flush(cx)?;
-        ready!(state.poll_need(cx, 1))?;
-        // The kind, the address and the port.
-        let head = match state.wire.held()[0] {
-            1 => 1 + 4 + 2,
-            4 => 1 + 16 + 2,
-            // Packets come from addresses. The reference gives up here, too.
-            3 => return Poll::Ready(Err(broken("parse addr error"))),
-            _ => return Poll::Ready(Err(broken("read addr error"))),
-        };
-        let whole = head + 2 + END.len();
-        ready!(state.poll_need(cx, whole))?;
-        let held = state.wire.held();
-        let Ok(Address::Ip(from)) = Address::read(&mut &held[..head]) else {
-            return Poll::Ready(Err(broken("parse addr error")));
-        };
-        let length = usize::from(u16::from_be_bytes([held[head], held[head + 1]]));
-        if length > LONGEST {
-            return Poll::Ready(Err(broken("packet invalid")));
+        if state.is_over {
+            return Poll::Ready(Err(io::ErrorKind::UnexpectedEof.into()));
         }
-        ready!(state.poll_need(cx, whole + length))?;
-        let packet = &state.wire.held()[whole..whole + length];
-        room.put_slice(&packet[..length.min(room.remaining())]);
-        state.wire.skip(whole + length);
-        Poll::Ready(Ok(from))
+        // What came can be read even if nothing can be sent any more. Whoever sends hears of that.
+        let _ = state.poll_flush(cx);
+        let read = state.poll_packet(cx, room);
+        match &read {
+            Poll::Ready(Ok(_)) => {}
+            Poll::Ready(Err(_)) => state.is_over = true,
+            Poll::Pending => state.receiver = Some(cx.waker().clone()),
+        }
+        read
     }
 }

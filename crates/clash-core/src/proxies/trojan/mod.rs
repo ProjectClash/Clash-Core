@@ -180,6 +180,27 @@ fn refuse(options: &Trojan) -> io::Result<()> {
     })
 }
 
+/// Refuses protocols that there is no room for in a greeting, in the words of Go.
+fn offer(protocols: &[&str]) -> io::Result<()> {
+    if !(protocols.iter()).all(|one| (1..=255).contains(&one.len())) {
+        return Err(broken("tls: invalid NextProtos value"));
+    }
+    if protocols.iter().map(|one| 1 + one.len()).sum::<usize>() > usize::from(u16::MAX) {
+        return Err(broken("tls: NextProtos values too large"));
+    }
+    Ok(())
+}
+
+/// Names the server that something went wrong with.
+fn failed(way: &dyn Way, why: io::Error) -> io::Error {
+    if why.kind() == io::ErrorKind::Unsupported {
+        return why;
+    }
+    let why = why.to_string();
+    let why = why.strip_prefix("Clash Core: ").unwrap_or(&why);
+    broken(format!("{} connect error: {why}", way.name()))
+}
+
 /// Opens a stream that leads to the server, and that it takes a greeting on.
 async fn open(options: &Trojan, way: &dyn Way) -> io::Result<BoxStream> {
     refuse(options)?;
@@ -194,6 +215,7 @@ async fn open(options: &Trojan, way: &dyn Way) -> io::Result<BoxStream> {
         "ws" => &["http/1.1"],
         _ => &["h2", "http/1.1"],
     };
+    offer(protocols).map_err(|why| failed(way, why))?;
     let greeting = tls::Options {
         name,
         protocols,
@@ -215,12 +237,16 @@ async fn open(options: &Trojan, way: &dyn Way) -> io::Result<BoxStream> {
         },
         _ => Ok(stream),
     };
-    wrapped.map_err(|why| {
-        if why.kind() == io::ErrorKind::Unsupported {
-            return why;
-        }
-        broken(format!("{} connect error: {why}", way.name()))
-    })
+    wrapped.map_err(|why| failed(way, why))
+}
+
+/// Sends something at once.
+async fn say(way: &dyn Way, stream: &mut BoxStream, bytes: &[u8]) -> io::Result<()> {
+    let sent = async {
+        stream.write_all(bytes).await?;
+        stream.flush().await
+    };
+    sent.await.map_err(|why| failed(way, why))
 }
 
 impl Protocol for Trojan {
@@ -256,8 +282,7 @@ impl Protocol for Trojan {
             greet(&self.password, Command::Connect, to, &mut first).map_err(broken)?;
             let mut stream = open(self, way).await?;
             // The server may have to speak first, so that this does not wait for what the client says.
-            stream.write_all(&first).await?;
-            stream.flush().await?;
+            say(way, &mut stream, &first).await?;
             Ok(stream)
         })
     }

@@ -4,25 +4,31 @@
 use std::future::poll_fn;
 use std::io;
 use std::net::SocketAddr;
+use std::pin::Pin;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, LazyLock};
-use std::task::Poll;
+use std::task::{Context, Poll};
 use std::time::Duration;
 
 use rustls::ServerConfig;
 use rustls::pki_types::PrivateKeyDer;
 use sha2::{Digest, Sha256};
-use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream, ReadBuf, duplex};
+use tokio::io::{
+    AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufWriter, DuplexStream, ReadBuf, duplex,
+};
+use tokio::task::yield_now;
 use tokio::time::timeout;
 use tokio_rustls::server::TlsStream;
 use tokio_rustls::{LazyConfigAcceptor, StartHandshake};
 
 use super::packets::Packed;
-use super::{is_browser, is_cipher};
-use crate::config::proxy_options::{Ech, Jls, Reality, Restls, ShadowTls, Trojan, TrojanSs};
+use super::{is_browser, is_cipher, say};
+use crate::config::proxy_options::{Jls, Reality, ShadowTls, Trojan, TrojanSs};
 use crate::packets::BoxPackets;
 use crate::proxies::Protocol;
 use crate::proxies::address::Address;
 use crate::proxies::testing::Near;
+use crate::stream::BoxStream;
 use crate::tls::CRYPTO;
 
 const LONG: Duration = Duration::from_secs(10);
@@ -257,10 +263,15 @@ async fn names_and_certificates_of_the_profile_are_used() {
     .await;
 }
 
-/// A way out for packets with what the server has of it, without TLS.
+/// A way out for packets over a stream, without TLS.
+fn over(stream: BoxStream) -> BoxPackets {
+    Box::new(Packed::new(stream, "made up"))
+}
+
+/// One with what the server has of it.
 fn packed() -> (BoxPackets, DuplexStream) {
     let (stream, server) = duplex(1 << 16);
-    (Box::new(Packed::new(Box::new(stream), "made up")), server)
+    (over(Box::new(stream)), server)
 }
 
 #[tokio::test]
@@ -312,7 +323,7 @@ async fn long_packets_go_in_pieces() {
 async fn a_packet_waits_for_those_before_it() {
     soon(async {
         let (stream, mut server) = duplex(1000);
-        let packets: BoxPackets = Box::new(Packed::new(Box::new(stream), "made up"));
+        let packets = over(Box::new(stream));
         let to = at("192.0.2.1:53");
         // The first is taken, though it does not fit. The next one waits, and the way back is free.
         packets.send(&pattern(3000), to).await.unwrap();
@@ -329,6 +340,115 @@ async fn a_packet_waits_for_those_before_it() {
         let (sent, received, ()) = timeout(LONG, all).await.expect("nobody waits for good");
         sent.unwrap();
         assert_eq!(received.unwrap(), (1, to));
+    })
+    .await;
+}
+
+/// A stream that takes nothing any more once it is told so.
+struct Half(DuplexStream, Arc<AtomicBool>);
+
+impl AsyncRead for Half {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        room: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.0).poll_read(cx, room)
+    }
+}
+
+impl AsyncWrite for Half {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        bytes: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        if self.1.load(Relaxed) {
+            return Poll::Ready(Err(io::ErrorKind::BrokenPipe.into()));
+        }
+        Pin::new(&mut self.0).poll_write(cx, bytes)
+    }
+
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.0).poll_flush(cx)
+    }
+
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.0).poll_shutdown(cx)
+    }
+}
+
+#[tokio::test]
+async fn what_came_is_read_though_nothing_can_be_sent() {
+    soon(async {
+        let (near, mut server) = duplex(1 << 16);
+        let is_broken = Arc::new(AtomicBool::new(false));
+        let stream = Half(near, Arc::clone(&is_broken));
+        let packets = over(Box::new(stream));
+        let to = at("192.0.2.1:53");
+        packets.send(b"ping", to).await.unwrap();
+        server.write_all(&two()).await.unwrap();
+        is_broken.store(true, Relaxed);
+        for _ in 0..2 {
+            packets.send(b"ping", to).await.expect_err("it is broken");
+        }
+        let mut room = [0; 100];
+        assert_eq!(packets.receive(&mut room).await.unwrap(), (4, to));
+        assert_eq!(packets.receive(&mut room).await.unwrap().0, 2);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_packet_gets_there_while_another_task_waits_for_answers() {
+    soon(async {
+        let (near, mut server) = duplex(100);
+        let packets = Arc::new(over(Box::new(near)));
+        let receiver = tokio::spawn({
+            let packets = Arc::clone(&packets);
+            async move { packets.receive(&mut [0; 100]).await }
+        });
+        // It waits before there is anything to send.
+        yield_now().await;
+        let to = at("192.0.2.1:53");
+        packets.send(&pattern(3000), to).await.unwrap();
+        hear(&mut server, 68 + 11 + 3000).await;
+        server.write_all(&two()).await.unwrap();
+        assert_eq!(receiver.await.unwrap().unwrap(), (4, to));
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_sender_goes_on_when_somebody_else_got_its_bytes_out() {
+    soon(async {
+        let (near, mut server) = duplex(100);
+        let packets = Arc::new(over(Box::new(near)));
+        let to = at("192.0.2.1:53");
+        packets.send(&pattern(3000), to).await.unwrap();
+        let sender = tokio::spawn({
+            let packets = Arc::clone(&packets);
+            async move { packets.send(b"second", to).await }
+        });
+        yield_now().await;
+        // The stream knows only of the last one who asked.
+        let receiver = tokio::spawn(async move { packets.receive(&mut [0; 100]).await });
+        yield_now().await;
+        let heard = hear(&mut server, 68 + 11 + 3000 + 11 + 6).await;
+        assert!(heard.ends_with(b"second"));
+        sender.await.unwrap().unwrap();
+        receiver.abort();
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_stream_that_holds_bytes_back_is_told_to_send_them() {
+    soon(async {
+        let (near, mut server) = duplex(1 << 16);
+        let packets = over(Box::new(BufWriter::new(near)));
+        packets.send(b"ping", at("192.0.2.1:53")).await.unwrap();
+        assert!(hear(&mut server, 68 + 11 + 4).await.ends_with(b"ping"));
     })
     .await;
 }
@@ -420,10 +540,11 @@ async fn nonsense_is_an_error() {
             let (packets, mut server) = packed();
             server.write_all(&from_hex(said)).await.unwrap();
             let mut room = [0; 100];
-            for _ in 0..2 {
-                let found = packets.receive(&mut room).await.expect_err("an error");
-                assert_eq!(found.to_string(), format!("Clash Core: {why}"));
-            }
+            let found = packets.receive(&mut room).await.expect_err("an error");
+            assert_eq!(found.to_string(), format!("Clash Core: {why}"));
+            // Who asks again hears that it is over, and does not go round for good.
+            let found = packets.receive(&mut room).await.expect_err("the end");
+            assert_eq!(found.kind(), io::ErrorKind::UnexpectedEof);
         }
         let (packets, mut server) = packed();
         let longest = [&from_hex("01c0000201003520000d0a")[..], &pattern(8192)].concat();
@@ -435,81 +556,154 @@ async fn nonsense_is_an_error() {
     .await;
 }
 
-/// Profiles with something that is not done yet, each with how errors call it.
-fn unsupported() -> [(Trojan, &'static str); 7] {
+#[tokio::test]
+async fn protocols_that_cannot_be_offered_are_refused_and_nothing_is_sent() {
+    soon(async {
+        let long = "a".repeat(256);
+        let many = vec!["a".repeat(255); 256];
+        for (alpn, why) in [
+            (vec![String::new()], "invalid NextProtos value"),
+            (vec!["h2".to_owned(), long], "invalid NextProtos value"),
+            (many, "NextProtos values too large"),
+        ] {
+            let (near, mut server) = Near::new().await;
+            let options = Trojan { alpn, ..options() };
+            let opened = options.connect(&near, Address::Name("a.test", 1)).await;
+            let found = opened.err().expect("an error").to_string();
+            let expected = format!("Clash Core: near:1 connect error: tls: {why}");
+            assert_eq!(found, expected);
+            drop(near);
+            assert_eq!(server.stream.read(&mut [0]).await.unwrap(), 0);
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn an_error_names_the_server() {
+    soon(async {
+        let (near, far) = duplex(1 << 16);
+        let is_broken = Arc::new(AtomicBool::new(false));
+        let stream = Box::new(Half(near, Arc::clone(&is_broken)));
+        let (mut stream, _far): (BoxStream, _) = (stream, far);
+        is_broken.store(true, Relaxed);
+        let way = Near::new().await.0;
+        let why = say(&way, &mut stream, b"first").await;
+        let why = why.expect_err("it is broken").to_string();
+        assert_eq!(why, "Clash Core: near:1 connect error: broken pipe");
+    })
+    .await;
+}
+
+#[test]
+fn packets_are_taken_if_the_profile_says_so() {
+    for udp in [true, false] {
+        assert_eq!(Trojan { udp, ..options() }.takes_udp(), udp);
+    }
+}
+
+/// The password must never stand in front where a web socket or gRPC was asked for.
+#[tokio::test]
+async fn a_transport_goes_between() {
+    soon(async {
+        for (network, expected) in [("ws", &b"GET "[..]), ("grpc", b"PRI ")] {
+            let (near, server) = Near::new().await;
+            let options = Trojan {
+                network: network.to_owned(),
+                ..options()
+            };
+            let connecting = async {
+                let opened = options.connect(&near, Address::Name("a.test", 1)).await;
+                match opened {
+                    // It is not there yet.
+                    Err(why) if why.kind() == io::ErrorKind::Unsupported => {}
+                    Err(why) => panic!("{network}: {why}"),
+                    Ok(_) => std::future::pending().await,
+                }
+            };
+            let serving = async {
+                let mut server = accept(server.stream).await;
+                let mut first = [0; 4];
+                // Only a transport that is there says something.
+                match server.read_exact(&mut first).await {
+                    Ok(_) => assert_eq!(first, expected, "{network}"),
+                    Err(_) => std::future::pending().await,
+                }
+            };
+            tokio::select! { () = connecting => {}, () = serving => {} }
+        }
+    })
+    .await;
+}
+
+/// Every browser that mihomo can look like.
+const BROWSERS: [&str; 18] = [
+    "chrome",
+    "firefox",
+    "safari",
+    "ios",
+    "android",
+    "edge",
+    "360",
+    "qq",
+    "random",
+    "chrome120",
+    "firefox120",
+    "safari16",
+    "chrome_psk",
+    "chrome_psk_shuffle",
+    "chrome_padding_psk_shuffle",
+    "chrome_pq",
+    "chrome_pq_psk",
+    "randomized",
+];
+
+/// Profiles that ask for something that is not done yet, for each way to ask, and how errors call it.
+fn unsupported() -> Vec<(Trojan, &'static str)> {
     let text = || "a".to_owned();
-    let with = |change: &dyn Fn(&mut Trojan)| {
+    let mut all = Vec::new();
+    let mut add = |name, change: &dyn Fn(&mut Trojan)| {
         let mut options = options();
         change(&mut options);
-        options
+        all.push((options, name));
     };
-    [
-        (
-            with(&|options| {
-                let ss = TrojanSs {
-                    enabled: true,
-                    password: text(),
-                    ..TrojanSs::default()
-                };
-                options.ss_opts = Some(Box::new(ss));
-            }),
-            "ss-opts",
-        ),
-        (
-            with(&|options| {
-                let reality = Reality {
-                    public_key: text(),
-                    ..Reality::default()
-                };
-                options.reality_opts = Some(Box::new(reality));
-            }),
-            "reality-opts",
-        ),
-        (
-            with(&|options| {
-                let ech = Ech {
-                    enable: true,
-                    ..Ech::default()
-                };
-                options.ech_opts = Some(Box::new(ech));
-            }),
-            "ech-opts",
-        ),
-        (
-            with(&|options| {
-                let shadow_tls = ShadowTls {
-                    version: 3,
-                    ..ShadowTls::default()
-                };
-                options.shadow_tls_opts = Some(Box::new(shadow_tls));
-            }),
-            "shadow-tls-opts",
-        ),
-        (
-            with(&|options| {
-                let restls = Restls {
-                    version_hint: text(),
-                    ..Restls::default()
-                };
-                options.restls_opts = Some(Box::new(restls));
-            }),
-            "restls-opts",
-        ),
-        (
-            with(&|options| {
-                let jls = Jls {
-                    username: text(),
-                    ..Jls::default()
-                };
-                options.jls_opts = Some(Box::new(jls));
-            }),
-            "jls-opts",
-        ),
-        (
-            with(&|options| options.client_fingerprint = "chrome".to_owned()),
-            "client-fingerprint",
-        ),
-    ]
+    add("ss-opts", &|options| {
+        let ss = options.ss_opts.insert(Box::default());
+        (ss.enabled, ss.password) = (true, text());
+    });
+    add("reality-opts", &|options| {
+        options.reality_opts.insert(Box::default()).public_key = text();
+    });
+    add("ech-opts", &|options| {
+        options.ech_opts.insert(Box::default()).enable = true;
+    });
+    add("shadow-tls-opts", &|options| {
+        options.shadow_tls_opts.insert(Box::default()).version = 3;
+    });
+    add("shadow-tls-opts", &|options| {
+        options.shadow_tls_opts.insert(Box::default()).password = text();
+    });
+    add("restls-opts", &|options| {
+        options.restls_opts.insert(Box::default()).version_hint = text();
+    });
+    add("restls-opts", &|options| {
+        options.restls_opts.insert(Box::default()).password = text();
+    });
+    add("restls-opts", &|options| {
+        options.restls_opts.insert(Box::default()).restls_script = text();
+    });
+    add("jls-opts", &|options| {
+        options.jls_opts.insert(Box::default()).username = text();
+    });
+    add("jls-opts", &|options| {
+        options.jls_opts.insert(Box::default()).password = text();
+    });
+    for browser in BROWSERS {
+        add("client-fingerprint", &|options| {
+            options.client_fingerprint = browser.to_owned();
+        });
+    }
+    all
 }
 
 #[tokio::test]
@@ -571,11 +765,16 @@ fn wrong_options_are_refused_in_the_words_of_mihomo() {
     assert_eq!(why(&ss("no-cipher", "a")), "cipher not supported");
     assert_eq!(ss("", "a").check(), Ok(()));
 
-    let [_, (reality, _), _, (shadow_tls, _), _, (jls, _), _] = unsupported();
+    let (mut shadow_tls, mut jls, mut reality) =
+        (ShadowTls::default(), Jls::default(), Reality::default());
+    shadow_tls.version = 3;
+    jls.username = "a".to_owned();
+    reality.public_key = "a".to_owned();
     let options = Trojan {
-        shadow_tls_opts: shadow_tls.shadow_tls_opts,
-        jls_opts: jls.jls_opts,
-        ..reality
+        shadow_tls_opts: Some(Box::new(shadow_tls)),
+        jls_opts: Some(Box::new(jls)),
+        reality_opts: Some(Box::new(reality)),
+        ..options()
     };
     let expected = "security modes are mutually exclusive: ShadowTLS, JLS, REALITY";
     assert_eq!(why(&options), expected);
