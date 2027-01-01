@@ -349,6 +349,118 @@ async fn a_write_keeps_to_the_window() {
 /// What the HTTP/2 of Go writes as a server: its settings, a yes, and two pieces.
 const SAID: &[u8] = b"\0\0\0\x04\0\0\0\0\0\0\0\0\x04\x01\0\0\0\0\0\0\x01\x01\x04\0\0\0\x01\x88\0\0\x04\0\0\0\0\0\x01back\0\0\x01\0\x01\0\0\0\x01!";
 
+/// Opens one to a server that says something by itself, and that can be stopped from listening.
+async fn opened_raw(room: usize, said: &'static [u8]) -> (BoxStream, DuplexStream) {
+    let (client, mut server) = duplex(room);
+    let saying = async {
+        // The answer may not come before the question.
+        tokio::time::sleep(Duration::from_millis(1)).await;
+        server.write_all(said).await.unwrap();
+    };
+    let options = options(&["a.test"], "/");
+    let (stream, ()) = tokio::join!(open(Box::new(client), &options), saying);
+    (stream.unwrap(), server)
+}
+
+/// A server that goes away breaks off what it was saying, even if it has no error to tell.
+#[tokio::test]
+async fn a_server_that_goes_away_is_no_end() {
+    soon(async {
+        const GONE: &[u8] = b"\0\0\x08\x07\0\0\0\0\0\0\0\0\0\0\0\0\0";
+        let (mut stream, mut server) = opened_raw(1 << 16, &SAID[..41]).await;
+        server.write_all(GONE).await.unwrap();
+        let mut read = Vec::new();
+        assert!(stream.read_to_end(&mut read).await.is_err());
+        assert_eq!(read, b"back");
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn what_waits_anywhere_was_not_sent() {
+    soon(async {
+        let (mut stream, mut server) = opened_raw(1000, &SAID[..28]).await;
+        // Short parts are copied by what speaks HTTP/2, and wait there.
+        for _ in 0..20 {
+            stream.write_all(&[7; 100]).await.unwrap();
+        }
+        let flushed = timeout(Duration::from_millis(50), stream.flush()).await;
+        assert!(flushed.is_err(), "nobody listens: {flushed:?}");
+        let listening = tokio::spawn(async move {
+            let (mut all, mut room) = (0, [0; 1000]);
+            while let Ok(count @ 1..) = server.read(&mut room).await {
+                all += room[..count].iter().filter(|byte| **byte == 7).count();
+            }
+            all
+        });
+        stream.flush().await.unwrap();
+        // It gets there though nobody holds the stream any more.
+        drop(stream);
+        assert!(listening.await.unwrap() >= 2000);
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn nobody_waits_for_good_for_a_server_that_does_not_listen() {
+    let (mut stream, mut server) = opened_raw(1000, &SAID[..28]).await;
+    for _ in 0..20 {
+        stream.write_all(&[7; 100]).await.unwrap();
+        // So that it goes as far as it can.
+        tokio::task::yield_now().await;
+    }
+    drop(stream);
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    server.write_all(b"\0").await.unwrap();
+    tokio::time::sleep(Duration::from_secs(9)).await;
+    assert!(server.write_all(b"\0").await.is_err(), "it is gone");
+}
+
+#[tokio::test]
+async fn what_waits_has_a_limit_both_ways() {
+    soon(async {
+        // Nobody reads what the server says.
+        let (_stream, _body, mut sender) = opened(1 << 22).await;
+        let mut sent = 0;
+        sender.reserve_capacity(1 << 22);
+        while let Ok(Some(Ok(room))) = timeout(
+            Duration::from_millis(50),
+            std::future::poll_fn(|cx| sender.poll_capacity(cx)),
+        )
+        .await
+        {
+            sender.send_data(vec![7; room].into(), false).unwrap();
+            sent += room;
+        }
+        assert_eq!(sent, 512 << 10);
+
+        // The server has room, and the way to it has none.
+        let (client, server) = duplex(1000);
+        let options = options(&["a.test"], "/");
+        let (stream, asked) = tokio::join!(open(Box::new(client), &options), async {
+            let mut connection = (server::Builder::new().initial_window_size(1 << 24))
+                .initial_connection_window_size(1 << 24)
+                .handshake::<_, Bytes>(server)
+                .await
+                .unwrap();
+            let (request, mut respond) = connection.accept().await.unwrap().unwrap();
+            let sender = respond.send_response(answer(200), false).unwrap();
+            let end = timeout(Duration::from_millis(20), connection.accept()).await;
+            assert!(end.is_err());
+            (connection, request, sender)
+        });
+        let mut stream = stream.unwrap();
+        let mut taken = 0;
+        while let Ok(count) = timeout(Duration::from_millis(50), stream.write(&[7; 1000])).await {
+            taken += count.unwrap();
+        }
+        // What speaks HTTP/2 holds a frame by itself.
+        assert!((60_000..90_000).contains(&taken), "{taken}");
+        drop(asked);
+    })
+    .await;
+}
+
 /// What is read when the server breaks off after so many bytes, and whether that was the end.
 async fn cut(length: usize, step: usize) -> (Vec<u8>, bool) {
     let (client, server) = duplex(1 << 16);

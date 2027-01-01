@@ -47,12 +47,16 @@ const PATIENCE: Duration = Duration::from_secs(5);
 pub async fn open(stream: BoxStream, options: &H2) -> io::Result<BoxStream> {
     let host = pick(&options.host).ok_or_else(|| broken("hosts is empty"))?;
     let request = request(host, &options.path)?;
+    let unsent = Arc::new(Unsent::default());
     let (sender, connection) = Builder::new()
         .enable_push(false)
         .initial_window_size(WINDOW)
         .initial_connection_window_size(WINDOW)
         .max_send_buffer_size(WAITING)
-        .handshake::<_, Bytes>(stream)
+        .handshake::<_, Bytes>(Below {
+            stream,
+            unsent: Arc::clone(&unsent),
+        })
         .await
         .map_err(failed)?;
     let (held, gone) = oneshot::channel::<()>();
@@ -71,7 +75,7 @@ pub async fn open(stream: BoxStream, options: &H2) -> io::Result<BoxStream> {
         to: body,
         from: None,
         part: Bytes::new(),
-        unsent: Arc::default(),
+        unsent,
         is_closed: false,
         _held: held,
     };
@@ -120,13 +124,65 @@ fn failed(why: ::h2::Error) -> io::Error {
     broken(why)
 }
 
-/// How many parts were not sent yet, and who waits for that.
+/// What was not sent yet.
 #[derive(Default)]
-struct Unsent(Mutex<(usize, Option<Waker>)>);
+struct Waiting {
+    /// How many parts the connection holds.
+    parts: usize,
+    /// Whether it may have copied some that the stream below did not take yet.
+    is_copied: bool,
+    waker: Option<Waker>,
+}
+
+#[derive(Default)]
+struct Unsent(Mutex<Waiting>);
 
 impl Unsent {
-    fn lock(&self) -> MutexGuard<'_, (usize, Option<Waker>)> {
+    fn lock(&self) -> MutexGuard<'_, Waiting> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// The stream below, which tells when everything went out.
+struct Below {
+    stream: BoxStream,
+    unsent: Arc<Unsent>,
+}
+
+impl AsyncRead for Below {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        room: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.stream).poll_read(cx, room)
+    }
+}
+
+impl AsyncWrite for Below {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        Pin::new(&mut self.stream).poll_write(cx, buf)
+    }
+
+    /// The connection asks for this once it holds no copies any more.
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        ready!(Pin::new(&mut self.stream).poll_flush(cx))?;
+        let mut unsent = self.unsent.lock();
+        unsent.is_copied = false;
+        let waker = (unsent.parts == 0).then(|| unsent.waker.take()).flatten();
+        drop(unsent);
+        if let Some(waker) = waker {
+            waker.wake();
+        }
+        Poll::Ready(Ok(()))
+    }
+
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.stream).poll_shutdown(cx)
     }
 }
 
@@ -138,7 +194,7 @@ struct Part {
 
 impl Part {
     fn of(bytes: &[u8], unsent: &Arc<Unsent>) -> Bytes {
-        unsent.lock().0 += 1;
+        unsent.lock().parts += 1;
         Bytes::from_owner(Self {
             bytes: bytes.into(),
             unsent: Arc::clone(unsent),
@@ -154,13 +210,10 @@ impl AsRef<[u8]> for Part {
 
 impl Drop for Part {
     fn drop(&mut self) {
+        // It was sent, or copied to be. What comes next is that the stream below is told to send everything.
         let mut unsent = self.unsent.lock();
-        unsent.0 -= 1;
-        let waker = (unsent.0 == 0).then(|| unsent.1.take()).flatten();
-        drop(unsent);
-        if let Some(waker) = waker {
-            waker.wake();
-        }
+        unsent.parts -= 1;
+        unsent.is_copied = true;
     }
 }
 
@@ -183,15 +236,17 @@ impl Tube {
     fn poll_sent(&mut self, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
         let is_sent = {
             let mut unsent = self.unsent.lock();
-            if unsent.0 > 0 {
-                unsent.1 = Some(cx.waker().clone());
+            let is_sent = unsent.parts == 0 && !unsent.is_copied;
+            if !is_sent {
+                unsent.waker = Some(cx.waker().clone());
             }
-            unsent.0 == 0
+            is_sent
         };
         // A connection that breaks keeps what waits in it, or drops it. Neither is sent.
         match self.to.poll_reset(cx) {
             Poll::Ready(Err(why)) => Poll::Ready(Err(failed(why))),
-            Poll::Ready(Ok(Reason::NO_ERROR)) if is_sent => Poll::Ready(Ok(())),
+            // It wants to hear no more, and had no trouble with what it heard.
+            Poll::Ready(Ok(Reason::NO_ERROR)) => Poll::Ready(Ok(())),
             Poll::Ready(Ok(_)) => Poll::Ready(Err(io::ErrorKind::BrokenPipe.into())),
             Poll::Pending if is_sent => Poll::Ready(Ok(())),
             Poll::Pending => Poll::Pending,

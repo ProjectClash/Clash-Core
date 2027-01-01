@@ -337,6 +337,12 @@ async fn the_first_bytes_are_announced_whole() {
         let head = String::from_utf8_lossy(head);
         assert!(head.contains("\r\nContent-Length: 100000\r\n"), "{head}");
         assert_eq!(body.len(), 100_000);
+
+        // What follows goes bit by bit.
+        let (client, _server) = duplex(1 << 20);
+        let mut stream = open(Box::new(client), "a.test", &options).await.unwrap();
+        assert_eq!(stream.write(&[7; 100_000]).await.unwrap(), 100_000);
+        assert_eq!(stream.write(&[7; 100_000]).await.unwrap(), 16 << 10);
     })
     .await;
 }
