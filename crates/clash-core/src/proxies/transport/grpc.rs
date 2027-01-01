@@ -10,6 +10,8 @@
 //! - It takes up to 4 MiB that nobody has read yet, and this takes 1 MiB, as a phone has little memory.
 //! - It takes any status and any field of a message, compressed or not, and hands out what is in it. Here the server has to
 //!   answer 200 with messages as above, as all else is no answer to this.
+//! - It takes any number of frames with nothing in them. Here the connection ends with the hundred and first, however slowly
+//!   they come, as `h2` counts them and has no option for it.
 //! - It can share connections. This cannot yet, and refuses the options for it.
 
 use std::io;
@@ -422,11 +424,25 @@ struct Gun {
     _held: [oneshot::Sender<()>; 2],
 }
 
+/// The text of a field, where `%20` and the like stand for bytes.
+fn decoded(field: &[u8]) -> String {
+    let digit = |at: usize| char::from(*field.get(at)?).to_digit(16);
+    let mut bytes = Vec::with_capacity(field.len());
+    let mut at = 0;
+    while let Some(&byte) = field.get(at) {
+        let code = digit(at + 1).zip(digit(at + 2)).filter(|_| byte == b'%');
+        let code = code.and_then(|(high, low)| u8::try_from(high << 4 | low).ok());
+        bytes.push(code.unwrap_or(byte));
+        at += if code.is_some() { 3 } else { 1 };
+    }
+    String::from_utf8_lossy(&bytes).into_owned()
+}
+
 /// Says what a server has against us, if that is in these fields.
 fn refused(fields: &HeaderMap) -> io::Result<()> {
     let get = |name| {
         let value = fields.get(name).map(HeaderValue::as_bytes);
-        String::from_utf8_lossy(value.unwrap_or_default())
+        decoded(value.unwrap_or_default())
     };
     match (&*get("grpc-status"), get("grpc-message")) {
         ("" | "0", _) => Ok(()),
@@ -672,17 +688,24 @@ impl AsyncWrite for Gun {
 
 #[cfg(test)]
 mod tests {
-    use std::io::ErrorKind;
+    use std::io::{self, ErrorKind};
+    use std::pin::Pin;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::task::{Context, Poll};
     use std::time::Duration;
 
     use bytes::Bytes;
     use h2::server::{Connection, SendResponse};
     use h2::{Reason, RecvStream, SendStream};
     use http::{HeaderMap, Request, Response};
-    use tokio::io::{AsyncReadExt, AsyncWriteExt, BufWriter, DuplexStream, duplex};
+    use tokio::io::{
+        AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufWriter, DuplexStream, ReadBuf,
+        duplex,
+    };
     use tokio::time::{Instant, sleep, timeout};
 
-    use super::{WINDOW, open};
+    use super::{WINDOW, decoded, open};
     use crate::config::proxy_options::Grpc;
     use crate::stream::BoxStream;
 
@@ -916,6 +939,13 @@ mod tests {
         let mut read = Vec::new();
         stream.read_to_end(&mut read).await.unwrap_err();
         assert_eq!(read, b"abcde");
+        // A field may hold nothing.
+        let (mut stream, _body, mut answer) = both().await;
+        let parts = [&[0, 0, 0, 0, 2, 10, 0], &whole[..]].concat();
+        answer.send_data(parts.into(), true).unwrap();
+        let mut read = Vec::new();
+        stream.read_to_end(&mut read).await.unwrap();
+        assert_eq!(read, b"abcde");
         // One that is cut short, in its head and in what it holds.
         for count in [3, whole.len() - 1] {
             let (mut stream, _body, mut answer) = both().await;
@@ -1075,6 +1105,81 @@ mod tests {
     }
 
     /// What is around the bytes takes room as well, and is given back.
+    /// What takes nothing more once it is told so.
+    struct Stalled(DuplexStream, Arc<AtomicBool>);
+
+    impl AsyncRead for Stalled {
+        fn poll_read(
+            mut self: Pin<&mut Self>,
+            cx: &mut Context<'_>,
+            room: &mut ReadBuf<'_>,
+        ) -> Poll<io::Result<()>> {
+            Pin::new(&mut self.0).poll_read(cx, room)
+        }
+    }
+
+    impl AsyncWrite for Stalled {
+        fn poll_write(
+            mut self: Pin<&mut Self>,
+            cx: &mut Context<'_>,
+            bytes: &[u8],
+        ) -> Poll<io::Result<usize>> {
+            if self.1.load(Ordering::Relaxed) {
+                return Poll::Pending;
+            }
+            Pin::new(&mut self.0).poll_write(cx, bytes)
+        }
+
+        fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+            Pin::new(&mut self.0).poll_flush(cx)
+        }
+
+        fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+            Pin::new(&mut self.0).poll_shutdown(cx)
+        }
+    }
+
+    /// There is nothing in it, so that it is easily forgotten.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_that_cannot_go_is_not_said_to_be_sent() {
+        let (near, mut far) = duplex(1 << 16);
+        let is_stalled = Arc::new(AtomicBool::new(false));
+        let near = Box::new(Stalled(near, Arc::clone(&is_stalled)));
+        let options = Grpc::default();
+        let mut stream = open(near, "example.com", &options).await.unwrap();
+        stream.write_all(b"abcde").await.unwrap();
+        stream.flush().await.unwrap();
+        is_stalled.store(true, Ordering::Relaxed);
+        let second = Duration::from_secs(1);
+        assert!(timeout(second, stream.shutdown()).await.is_err());
+        // The server leaves, and does not know that this was all.
+        far.read_exact(&mut [0; 24]).await.unwrap();
+        is_stalled.store(false, Ordering::Relaxed);
+        drop(far);
+        sleep(second).await;
+        let said = timeout(second, stream.shutdown()).await.unwrap();
+        said.unwrap_err();
+    }
+
+    #[tokio::test]
+    async fn a_server_is_told_to_open_nothing_and_what_there_is_room_for() {
+        let (near, mut far) = duplex(1 << 16);
+        let options = Grpc::default();
+        let _stream = open(boxed(near), "example.com", &options).await.unwrap();
+        // Behind the greeting comes a frame of settings, of six bytes each.
+        let mut head = [0; 24 + 9];
+        far.read_exact(&mut head).await.unwrap();
+        let [.., 0, 0, length, 4, 0, 0, 0, 0, 0] = head else {
+            panic!("{head:?}");
+        };
+        let mut settings = vec![0; length.into()];
+        far.read_exact(&mut settings).await.unwrap();
+        let settings: Vec<_> = settings.chunks(6).collect();
+        assert!(settings.contains(&&[0, 2, 0, 0, 0, 0][..]), "{settings:?}");
+        let room = [&[0, 4][..], &WINDOW.to_be_bytes()].concat();
+        assert!(settings.contains(&&room[..]), "{settings:?}");
+    }
+
     #[tokio::test]
     async fn short_messages_come_for_longer_than_the_window() {
         let (mut stream, _body, mut answer) = both().await;
@@ -1252,12 +1357,29 @@ mod tests {
         }
     }
 
+    #[test]
+    fn what_a_server_says_is_decoded() {
+        for (sent, text) in [
+            ("made up", "made up"),
+            ("made%20up%3a%3A", "made up::"),
+            ("%E4%BD%A0%E5%A5%BD", "你好"),
+            ("%25", "%"),
+            // What is no code stays as it is.
+            ("%", "%"),
+            ("%2", "%2"),
+            ("100% %zz %+1", "100% %zz %+1"),
+            ("%ff", "\u{fffd}"),
+        ] {
+            assert_eq!(decoded(sent.as_bytes()), text);
+        }
+    }
+
     #[tokio::test]
     async fn a_server_says_in_the_end_how_it_went() {
         let trailers = |status: &'static str| {
             let mut trailers = HeaderMap::new();
             trailers.insert("grpc-status", status.parse().unwrap());
-            trailers.insert("grpc-message", "made up".parse().unwrap());
+            trailers.insert("grpc-message", "made%20up".parse().unwrap());
             trailers
         };
         let (mut stream, _body, mut answer) = both().await;
