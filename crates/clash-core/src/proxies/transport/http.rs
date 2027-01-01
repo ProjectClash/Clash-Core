@@ -235,10 +235,22 @@ fn check(answer: &[u8]) -> io::Result<()> {
     let text = String::from_utf8_lossy(answer);
     let mut lines = text.lines();
     let (code, status) = status(lines.next().unwrap_or_default())?;
-    let broken_line = lines.find(|line| !line.is_empty() && !line.contains(':'));
-    if let Some(line) = broken_line {
-        let why = format!("malformed MIME header: missing colon: {}", quote(line));
-        return Err(broken(why));
+    for (at, line) in lines.take_while(|line| !line.is_empty()).enumerate() {
+        // One may go on in the next lines, which start with a space then.
+        let goes_on = line.starts_with([' ', '\t']);
+        let why = match line.split_once(':') {
+            _ if goes_on && at == 0 => "malformed MIME header initial line",
+            None if !goes_on => "malformed MIME header: missing colon",
+            // A space in a name is let through, as in Go.
+            Some((name, _)) if !goes_on && !is_word(&name.replace(' ', "-")) => {
+                "malformed MIME header line"
+            }
+            _ if line.chars().any(|c| c.is_ascii_control() && c != '\t') => {
+                "malformed MIME header line"
+            }
+            _ => continue,
+        };
+        return Err(broken(format!("{why}: {}", quote(line))));
     }
     if code >= "300" {
         return Err(broken(format!("unexpected status: {status}")));

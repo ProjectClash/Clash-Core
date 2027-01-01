@@ -171,6 +171,9 @@ async fn the_answer_is_taken_off() {
         for step in [1, 2, 7, whole.len()] {
             assert_eq!(read(&whole, step).await, (b"back and more".to_vec(), None));
         }
+        // A header may go on in the next line, and have a space where none belongs.
+        let long = b"HTTP/1.1 200 OK\r\nA: b\r\n c\r\n\t: d\r\nE f : \xff\t\r\n\r\nx";
+        assert_eq!(read(long, 64).await, (b"x".to_vec(), None));
         let bare = read(b"HTTP/1.1 200\nA: b\n\nx", 64).await;
         assert_eq!(bare, (b"x".to_vec(), None));
         assert_eq!(read(head, 64).await, (vec![], None));
@@ -207,9 +210,32 @@ async fn a_server_that_says_no_is_heard() {
                 "HTTP/1.1 200 OK\r\nbad\r\n\r\nx",
                 "malformed MIME header: missing colon: \"bad\"",
             ),
+            (
+                "HTTP/1.1 200 OK\r\n A: b\r\n\r\nx",
+                "malformed MIME header initial line: \" A: b\"",
+            ),
+            (
+                "HTTP/1.1 200 OK\r\nA(: b\r\n\r\nx",
+                "malformed MIME header line: \"A(: b\"",
+            ),
+            (
+                "HTTP/1.1 200 OK\r\n: b\r\n\r\nx",
+                "malformed MIME header line: \": b\"",
+            ),
+            (
+                "HTTP/1.1 200 OK\r\nA: b\u{1}\r\n\r\nx",
+                "malformed MIME header line: \"A: b\\x01\"",
+            ),
         ] {
             let wanted = (vec![], Some(format!("Clash Core: {why}")));
             assert_eq!(read(answer.as_bytes(), 64).await, wanted);
+        }
+        // As much as there is room for, and no more.
+        for (length, is_taken) in [(16 << 10, true), ((16 << 10) + 1, false)] {
+            let rest = "a".repeat(length - "HTTP/1.1 200 OK\r\nA: \r\n\r\n".len());
+            let answer = format!("HTTP/1.1 200 OK\r\nA: {rest}\r\n\r\nx");
+            let (_, why) = read(answer.as_bytes(), 1 << 15).await;
+            assert_eq!(why.is_none(), is_taken, "{length}");
         }
         let endless = b"HTTP/1.1 200 OK\r\nA: ".repeat(1 << 11);
         let (_, why) = read(&endless, 1 << 12).await;
