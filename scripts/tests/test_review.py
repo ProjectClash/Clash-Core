@@ -817,6 +817,63 @@ for name in ("write_bytes", "replace"):
         self.apart(then=then)
         self.assertIn("missed the planted defect", self.review("verify", code=1))
 
+    def brought_back(self, kept, record):
+        """What `restore` makes of a record, when this clone has written down another one."""
+        for path, (rounds, findings) in ((".git/review-kept/feature-ports.json", kept), ("reviews/feature-ports.json", record)):
+            self.write(path, json.dumps({"rounds": rounds, "findings": findings}))
+        self.review("restore")
+        return self.record()
+
+    @staticmethod
+    def a_round(name, change="this", text="text"):
+        planted = {"file": "ports.py", "line": 1, "tests_tried": 1, "tests_noticed": 0}
+        found = {"title": text, "file": "ports.py", "line": 1, "why": text}
+        reviewers = [{"name": one, "awake": True, "planted": planted, "found": found, "tried": [text, "b", "c"], "failed": 0} for one in "AB"]
+        return {"id": name, "at": 1, "change": change, "base": "b", "reviewers": reviewers}
+
+    @staticmethod
+    def a_finding(title, status="proven", **more):
+        return {"id": "1A1", "title": title, "file": "ports.py", "line": 3, "why": title, "proof": f"# {title}\nexit 10", "status": status, **more}
+
+    def test_text_taken_out_of_a_round_stays_out_when_another_round_comes_back(self):
+        first, second = self.a_round("first"), self.a_round("second", text="SECRET")
+        record = self.brought_back(([first, second], []), ([self.a_round("second", text="removed")], []))
+        self.assertEqual([item["id"] for item in record["rounds"]], ["first", "second"])
+        self.assertNotIn("SECRET", json.dumps(record))
+
+    def test_findings_of_two_clones_at_one_place_are_two(self):
+        for ours, theirs in (("proven", "fixed"), ("fixed", "proven"), ("proven", "proven")):
+            for last in ("ours", "theirs"):  # Whichever of them comes last.
+                with self.subTest(ours=ours, theirs=theirs, last=last):
+                    rounds = {name: self.a_round(name) for name in ("ours", "theirs")}
+                    rounds[last]["at"] = 2
+                    record = self.brought_back(
+                        ([rounds["ours"]], [self.a_finding("ours", ours)]), ([rounds["theirs"]], [self.a_finding("theirs", theirs)])
+                    )
+                    self.assertEqual([item["id"] for item in record["rounds"]][-1], last)
+                    self.assertEqual(self.statuses(), {"ours": ours, "theirs": theirs})
+
+    def test_rounds_of_another_clone_stay_wherever_they_stand(self):
+        names = ("theirs", "shared", "ours", "last")
+        theirs, shared, ours, last = (self.a_round(name) for name in names)
+        for record in ([theirs, shared], [shared, theirs], [theirs, shared, last], [shared, theirs, last]):
+            with self.subTest(record=[item["id"] for item in record]):
+                kept = [shared, ours, last] if last in record else [shared, ours]
+                back = [item["id"] for item in self.brought_back((kept, []), (record, []))["rounds"]]
+                self.assertEqual(sorted(back), sorted({item["id"] for item in kept + record}))
+                self.assertLess(back.index("shared"), back.index("ours"))
+
+    def test_what_was_closed_on_other_content_is_open_again(self):
+        now, before = self.a_round("now"), self.a_round("before", "other")
+        now["at"] = 2
+        for status in ("fixed", "disproved"):
+            old = ([before], [self.a_finding("old", status, round="before")])
+            new = ([now], [self.a_finding("new", status, round="now")])
+            for kept, record in ((old, new), (new, old)):
+                with self.subTest(status=status, kept=kept[1][0]["title"]):
+                    self.brought_back(kept, record)
+                    self.assertEqual(self.statuses(), {"old": "unproven", "new": status})
+
     def test_work_is_shown_in_words(self):
         for tried in ([None, None, {}], ["a", "b", " "], "abc"):
             with self.subTest(tried=tried):
@@ -1048,6 +1105,10 @@ esac
         self.assertEqual(done.returncode == 0, merged.exists(), done.stderr)
         if merged.exists():  # What is merged is what was checked, even if someone pushes in between.
             self.assertIn(f"sha={self.git('rev-parse', 'HEAD').strip()}", merged.read_text())
+            self.assertIn("Time-Zone: Etc/UTC", merged.read_text())
+            if not self.env.get("CUT_OFF"):
+                zone = self.git("show", "-s", "--date=format:%z", "--format=%ad%cd", "origin/main").strip()
+                self.assertEqual("carries a time zone" in done.stderr, zone != "+0000+0000", done.stderr)
         return merged.exists()
 
     def test_merging_stops_for_what_was_not_reviewed_and_for_what_needs_a_decision(self):

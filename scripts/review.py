@@ -331,22 +331,32 @@ def load(path):
     return json.loads(path.read_text("utf-8")) if path.is_file() else {"rounds": [], "findings": []}
 
 
-def same(one, other):
-    """Whether two copies of a record mean the same finding, even with its text taken out of one of them."""
-    number = re.compile(r"\d+[A-Z]\d+")
-    if number.match(one["id"])[0] != number.match(other["id"])[0]:
-        return False
-    if "round" in one and "round" in other:
-        return one["round"] == other["round"]
-    return (one["file"], one["line"]) == (other["file"], other["line"])  # From before findings named their round.
+def twins(record, last):
+    """Each finding this clone has written down, with the same one in the record, even if its text was taken out there."""
+    number = re.compile(r"(\d+)[A-Z]\d+")
+    known = {round_key(item) for item in record["rounds"]}
+
+    def same(mine, there):
+        if number.match(mine["id"])[0] != number.match(there["id"])[0]:
+            return False
+        if "round" in mine and "round" in there:
+            return mine["round"] == there["round"]
+        # From before findings named their round. Another clone may have one with this number at this place as well, so if
+        # the round is not there, something of the text has to be the same.
+        if (mine["file"], mine["line"]) != (there["file"], there["line"]):
+            return False
+        of_round = last["rounds"][int(number.match(mine["id"])[1]) - 1 :][:1]
+        is_there = any(round_key(item) in known for item in of_round)
+        return is_there or mine["title"] == there["title"] or mine["proof"] is not None and mine["proof"] == there["proof"]
+
+    return [(mine, next((there for there in record["findings"] if same(mine, there)), None)) for mine in last["findings"]]
 
 
 def lost(name, record):
     """The rounds and findings this clone has written down and the record does not have."""
     last = load(private_path("review-kept") / Path(name).name)
     known = {round_key(item) for item in record["rounds"]}
-    rounds = [item for item in last["rounds"] if round_key(item) not in known]
-    return rounds, [finding for finding in last["findings"] if not any(same(finding, there) for there in record["findings"])]
+    return [item for item in last["rounds"] if round_key(item) not in known], [mine for mine, there in twins(record, last) if not there]
 
 
 def in_order(record, last):
@@ -358,6 +368,9 @@ def in_order(record, last):
         return rounds[:end], rounds[end:]
 
     (before, ours), (others, theirs) = split(last["rounds"]), split(record["rounds"])
+    # Text may have been taken out of the record on purpose, so a round that is there stays as it is there.
+    there = {round_key(item): item for item in others}
+    before = [there.get(round_key(item), item) for item in before]
     # Nobody can say for certain which of two clones came last, so a round that did not count is not hidden by one that did.
     ends = sorted(filter(None, (ours, theirs)), key=lambda end: (not all(r["awake"] for r in end[-1]["reviewers"]), end[-1].get("at", 0)))
     return [item for item in others if round_key(item) not in shared] + before + [item for end in ends for item in end]
@@ -373,17 +386,20 @@ def restored(name):
     merged = in_order(record, last)
     latest = merged[-1]
     # The copy that ends with the latest round has the last word on every finding it knows.
-    final = next(copy for copy in (last, record) if copy["rounds"] and round_key(copy["rounds"][-1]) == round_key(latest))
-    for copy, known in ((last, findings), (record, record["findings"])):
-        judged = copy["rounds"][-1]["change"] if copy["rounds"] else None
-        for finding in known:
-            said = next((there for there in final["findings"] if same(finding, there)), None)
-            if said:
-                finding["status"] = said["status"]
-            elif finding["status"] in ("fixed", "disproved") and judged != latest["change"]:
+    if last["rounds"] and round_key(last["rounds"][-1]) == round_key(latest):
+        both = [(mine, there) for mine, there in twins(record, last) if there]
+        for mine, there in both:
+            there["status"] = mine["status"]
+        others, judged = [finding for finding in record["findings"] if not any(finding is there for _, there in both)], record
+    else:
+        others, judged = findings, last
+    if not judged["rounds"] or judged["rounds"][-1]["change"] != latest["change"]:
+        for finding in others:
+            if finding["status"] in ("fixed", "disproved"):
                 finding["status"] = "unproven"  # Its proof was not run on what the latest round looked at.
-            if finding["proof"] and finding.get("answered_for") != latest["change"]:
-                finding.pop("answer", None)
+    for finding in findings + record["findings"]:
+        if finding["proof"] and finding.get("answered_for") != latest["change"]:
+            finding.pop("answer", None)
     ids = {finding["id"] for finding in record["findings"]}
     for finding in findings:
         while finding["id"] in ids:  # Another clone has counted the same way.
