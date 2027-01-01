@@ -19,7 +19,7 @@ use crate::config::{Config, HostValue, IpVersion, Outbound, ProxyKind};
 use crate::core::Profiles;
 use crate::dns::{self, Names, Resolver, Whose};
 use crate::log::Log;
-use crate::outbound::{self, Failure};
+use crate::outbound::{self, Connected, Failure};
 use crate::packets::{BoxPackets, Direct, Packets};
 use crate::ports::Port;
 use crate::process;
@@ -194,6 +194,7 @@ impl Connections {
         Guard {
             all: Arc::clone(self),
             open,
+            total: Arc::clone(&self.total),
         }
     }
 }
@@ -203,6 +204,8 @@ pub struct Guard {
     all: Arc<Connections>,
     /// The connection.
     pub open: Arc<Open>,
+    /// What went through all of them.
+    total: Arc<Traffic>,
 }
 
 impl Guard {
@@ -210,20 +213,20 @@ impl Guard {
     fn count(&self, stream: BoxStream) -> BoxStream {
         Box::new(Counted {
             inner: stream,
-            counters: vec![Arc::clone(&self.open.traffic), Arc::clone(&self.all.total)],
+            counters: vec![Arc::clone(&self.open.traffic), Arc::clone(&self.total)],
         })
     }
 
     /// Counts what went to the target.
     pub fn count_up(&self, count: usize) {
-        for traffic in [&self.open.traffic, &self.all.total] {
+        for traffic in [&self.open.traffic, &self.total] {
             traffic.up.fetch_add(count as u64, Ordering::Relaxed);
         }
     }
 
     /// Counts what came back.
     pub fn count_down(&self, count: usize) {
-        for traffic in [&self.open.traffic, &self.all.total] {
+        for traffic in [&self.open.traffic, &self.total] {
             traffic.down.fetch_add(count as u64, Ordering::Relaxed);
         }
     }
@@ -788,6 +791,59 @@ impl Tunnel {
         self.tell(&session, &route, &way.chain);
         let guard = self.connections.add(session, &route, way);
         Ok((Box::new(Tracked { packets, guard }), to))
+    }
+
+    /// Finds a proxy or group by which another one gets to its server.
+    fn between(&self, name: &str) -> Result<Route, Failure> {
+        let station = self.stations.get(name);
+        let station = station.ok_or_else(|| format!("proxyName[{name}] not found"))?;
+        Ok(Route {
+            station: Arc::clone(station),
+            rule: None,
+        })
+    }
+
+    /// What goes to the server of a proxy by way of another.
+    fn session_between(host: &str, port: u16) -> Session {
+        let mut session = Session::inner(host, port);
+        session.connection.process.clear();
+        session
+    }
+
+    /// Puts such a connection on the list. The bytes in it are counted with the connection that it is for.
+    fn add_between(&self, session: Session, route: &Route, way: Way) -> Guard {
+        let mut guard = self.connections.add(session, route, way);
+        guard.total = Arc::default();
+        guard
+    }
+
+    /// Connects to the server of a proxy by way of another. That is a connection of its own on the list.
+    pub(crate) async fn connect_by(
+        self: &Arc<Self>,
+        name: &str,
+        host: &str,
+        port: u16,
+    ) -> Result<Connected, Failure> {
+        let route = self.between(name)?;
+        let session = Self::session_between(host, port);
+        let (stream, way) = self.connect(&route.station, &session).await?;
+        let remote = way.remote;
+        let guard = self.add_between(session, &route, way);
+        Ok((Box::new(Holding(guard.count(stream), guard)), remote))
+    }
+
+    /// Opens a way for packets to the server of a proxy by way of another.
+    pub(crate) async fn packets_by(
+        self: &Arc<Self>,
+        name: &str,
+        to: SocketAddr,
+    ) -> Result<BoxPackets, Failure> {
+        let route = self.between(name)?;
+        let mut session = Self::session_between(&to.ip().to_string(), to.port());
+        session.connection.network = Network::Udp;
+        let (packets, way) = self.open_packets(&route.station, &session, to.ip()).await?;
+        let guard = self.add_between(session, &route, way);
+        Ok(Box::new(Tracked { packets, guard }))
     }
 
     /// Tries again for a while: a network that just changed fails at first.

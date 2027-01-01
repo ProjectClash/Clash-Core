@@ -10,6 +10,9 @@ require github.com/metacubex/mihomo v1.19.36
 require (
 	github.com/klauspost/compress v1.20.2
 	github.com/maxmind/mmdbwriter v1.2.0
+	github.com/metacubex/sing v0.5.11
+	github.com/metacubex/sing-shadowsocks v0.2.14
+	github.com/metacubex/sing-shadowsocks2 v0.2.8
 	github.com/miekg/dns v1.1.63
 	go.yaml.in/yaml/v3 v3.0.5
 	google.golang.org/protobuf v1.34.2
@@ -86,11 +89,8 @@ require (
 	github.com/metacubex/randv2 v0.2.0 // indirect
 	github.com/metacubex/restls-client-go v0.1.9 // indirect
 	github.com/metacubex/sevenzip v1.6.6-alpha.1 // indirect
-	github.com/metacubex/sing v0.5.11 // indirect
 	github.com/metacubex/sing-mux v0.3.14 // indirect
 	github.com/metacubex/sing-quic v0.0.0-20260904234848-1c242664697a // indirect
-	github.com/metacubex/sing-shadowsocks v0.2.14 // indirect
-	github.com/metacubex/sing-shadowsocks2 v0.2.8 // indirect
 	github.com/metacubex/sing-tun v0.4.30 // indirect
 	github.com/metacubex/sing-vmess v0.2.5 // indirect
 	github.com/metacubex/sing-wireguard v0.0.0-20261002050126-e5fa1a607406 // indirect

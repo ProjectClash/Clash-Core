@@ -15,7 +15,6 @@ use crate::proxies::address::{self, Address};
 use crate::proxies::{self, shadowsocks};
 use crate::rules::Network;
 use crate::socket::Setup;
-use crate::stations::Station;
 use crate::stream::{BoxStream, Holding, Nothing, Silent};
 use crate::tunnel::{Session, Tunnel};
 
@@ -234,21 +233,15 @@ fn port_of(port: isize) -> Result<u16, Failure> {
     })
 }
 
-/// The station that a proxy gets to its server through, if it names one.
-fn dialer(tunnel: &Tunnel, proxy: &Proxy) -> Result<Option<Arc<Station>>, Failure> {
+/// The name of the proxy or group that a proxy gets to its server through, if it has one.
+fn dialer(proxy: &Proxy) -> Result<Option<&str>, Failure> {
     // Each connection of its own would do as well, but the server expects them together.
     if proxy.smux.as_ref().is_some_and(|smux| smux.enabled) {
         return Err(unsupported(crate::Error(
             "smux is not supported yet".to_owned(),
         )));
     }
-    let Some(name) = proxy.dialer() else {
-        return Ok(None);
-    };
-    match tunnel.stations.get(name) {
-        Some(station) => Ok(Some(Arc::clone(station))),
-        None => Err(format!("proxyName[{name}] not found").into()),
-    }
+    Ok(proxy.dialer())
 }
 
 /// Connects to the server of a proxy: through the one that it names, or by ourselves.
@@ -261,17 +254,13 @@ async fn to_server(
     let at = address::shown(host, port);
     let dial = async {
         let port = port_of(port)?;
-        if let Some(station) = dialer(tunnel, proxy)? {
-            let (stream, way) = tunnel
-                .connect(&station, &Session::inner(host, port))
-                .await?;
-            return Ok((stream, way.remote));
+        if let Some(name) = dialer(proxy)? {
+            return tunnel.connect_by(name, host, port).await;
         }
         let setup = setup(tunnel, proxy);
         let names = &tunnel.names;
-        let all = names
-            .find(tunnel, Whose::Proxy, host, setup.version)
-            .await?;
+        let all = names.find(tunnel, Whose::Proxy, host, setup.version).await;
+        let all = all.map_err(|why| why.of("dns resolve failed"))?;
         let stream = setup.dial(&all, port).await?;
         let other = stream.peer_addr().map_err(|why| why.to_string())?;
         Ok((
@@ -291,23 +280,18 @@ async fn packets_to_server(
     port: isize,
 ) -> Result<(BoxPackets, SocketAddr), Failure> {
     let port = port_of(port)?;
-    let station = dialer(tunnel, proxy)?;
+    let dialer = dialer(proxy)?;
     let setup = setup(tunnel, proxy);
     let names = &tunnel.names;
     let ip = names
         .find_one(tunnel, Whose::Proxy, host, setup.version)
         .await?;
     let at = SocketAddr::new(ip, port);
-    let packets = match station {
-        Some(station) => {
-            let mut session = Session::inner(&ip.to_string(), port);
-            session.connection.network = Network::Udp;
-            tunnel.open_packets(&station, &session, ip).await?.0
-        }
-        None => {
-            let socket = setup.packets(ip).map_err(|why| why.to_string())?;
-            Box::new(Direct(socket, ()))
-        }
+    let packets = if let Some(name) = dialer {
+        tunnel.packets_by(name, at).await?
+    } else {
+        let socket = setup.packets(ip).map_err(|why| why.to_string())?;
+        Box::new(Direct(socket, ()))
     };
     Ok((packets, at))
 }

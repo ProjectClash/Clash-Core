@@ -4,6 +4,8 @@
 pub mod api;
 #[allow(dead_code, reason = "only one test asks for names")]
 pub mod names;
+#[allow(dead_code, reason = "only one test goes through proxies")]
+pub mod shadow;
 
 use std::collections::BTreeMap;
 use std::fs;

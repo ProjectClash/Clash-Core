@@ -414,7 +414,7 @@ async fn serve_http1(notes: Notes, stream: impl AsyncRead + AsyncWrite + Unpin) 
 }
 
 /// Opens one port for packets and streams.
-async fn both() -> io::Result<(UdpSocket, TcpListener)> {
+pub async fn both() -> io::Result<(UdpSocket, TcpListener)> {
     loop {
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await?;
         // Someone else may have the other one.

@@ -1,0 +1,404 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "cases": {
+    "api/chain": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello",
+        "200 OK | content-type: application/json | vary: Origin | {\"connections\":[{\"chains\":[\"s\"],\"download\":5,\"id\":\"<id>\",\"metadata\":{\"destinationGeoIP\":null,\"destinationIP\":\"127.0.0.1\",\"destinationIPASN\":\"\",\"destinationPort\":\"%echo\",\"dnsMode\":\"normal\",\"dscp\":0,\"host\":\"\",\"inboundIP\":\"127.0.0.1\",\"inboundName\":\"DEFAULT-MIXED\",\"inboundPort\":\"$MIXED\",\"inboundUser\":\"\",\"network\":\"tcp\",\"process\":\"\",\"processPath\":\"\",\"rematchName\":\"\",\"remoteDestination\":\"127.0.0.1\",\"sniffHost\":\"\",\"sourceGeoIP\":null,\"sourceIP\":\"127.0.0.1\",\"sourceIPASN\":\"\",\"sourcePort\":\"<port>\",\"specialProxy\":\"\",\"specialRules\":\"\",\"type\":\"HTTPS\",\"uid\":0},\"providerChains\":[\"\"],\"rule\":\"Match\",\"rulePayload\":\"\",\"start\":\"<time>\",\"upload\":5},{\"chains\":[\"t\",\"g\"],\"download\":5,\"id\":\"<id>\",\"metadata\":{\"destinationGeoIP\":null,\"destinationIP\":\"127.0.0.1\",\"destinationIPASN\":\"\",\"destinationPort\":\"%shadow\",\"dnsMode\":\"normal\",\"dscp\":0,\"host\":\"\",\"inboundIP\":\"\",\"inboundName\":\"\",\"inboundPort\":\"0\",\"inboundUser\":\"\",\"network\":\"tcp\",\"process\":\"\",\"processPath\":\"\",\"rematchName\":\"\",\"remoteDestination\":\"127.0.0.1\",\"sniffHost\":\"\",\"sourceGeoIP\":null,\"sourceIP\":\"\",\"sourceIPASN\":\"\",\"sourcePort\":\"<port>\",\"specialProxy\":\"\",\"specialRules\":\"\",\"type\":\"Inner\",\"uid\":0},\"providerChains\":[\"\",\"\"],\"rule\":\"\",\"rulePayload\":\"\",\"start\":\"<time>\",\"upload\":12}],\"downloadTotal\":5,\"memory\":\"<some>\",\"uploadTotal\":5}"
+      ],
+      "web": [
+        "$echo",
+        "$shadow"
+      ]
+    },
+    "api/connections": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello",
+        "200 OK | content-type: application/json | vary: Origin | {\"connections\":[{\"chains\":[\"s\"],\"download\":5,\"id\":\"<id>\",\"metadata\":{\"destinationGeoIP\":null,\"destinationIP\":\"\",\"destinationIPASN\":\"\",\"destinationPort\":\"%echo\",\"dnsMode\":\"normal\",\"dscp\":0,\"host\":\"far.example\",\"inboundIP\":\"127.0.0.1\",\"inboundName\":\"DEFAULT-MIXED\",\"inboundPort\":\"$MIXED\",\"inboundUser\":\"\",\"network\":\"tcp\",\"process\":\"\",\"processPath\":\"\",\"rematchName\":\"\",\"remoteDestination\":\"127.0.0.1\",\"sniffHost\":\"\",\"sourceGeoIP\":null,\"sourceIP\":\"127.0.0.1\",\"sourceIPASN\":\"\",\"sourcePort\":\"<port>\",\"specialProxy\":\"\",\"specialRules\":\"\",\"type\":\"HTTPS\",\"uid\":0},\"providerChains\":[\"\"],\"rule\":\"Match\",\"rulePayload\":\"\",\"start\":\"<time>\",\"upload\":5}],\"downloadTotal\":5,\"memory\":\"<some>\",\"uploadTotal\":5}"
+      ],
+      "web": [
+        "far.example:%echo"
+      ]
+    },
+    "api/delay": {
+      "read": [
+        "200 OK | content-type: application/json | vary: Origin | {\"delay\":\"<some>\"}",
+        "503 Service Unavailable | content-type: application/json | vary: Origin | {\"message\":\"An error occurred in the delay test\"}",
+        "200 OK | content-type: application/json | vary: Origin | {\"alive\":true,\"dialer-proxy\":\"\",\"extra\":{\"http://$web/nothing\":{\"alive\":true,\"history\":[{\"delay\":\"<some>\",\"time\":\"<time>\"}]}},\"history\":[{\"delay\":\"<some>\",\"time\":\"<time>\"}],\"id\":\"<id>\",\"interface\":\"\",\"mptcp\":false,\"name\":\"s\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"Shadowsocks\",\"udp\":true,\"uot\":false,\"xudp\":false}"
+      ],
+      "web": [
+        "$web",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ]
+    },
+    "api/proxies": {
+      "read": [
+        "200 OK | content-type: application/json | vary: Origin | {\"alive\":true,\"dialer-proxy\":\"\",\"extra\":{},\"history\":[],\"id\":\"<id>\",\"interface\":\"x\",\"mptcp\":false,\"name\":\"s\",\"provider-name\":\"\",\"routing-mark\":3,\"smux\":false,\"tfo\":true,\"type\":\"Shadowsocks\",\"udp\":true,\"uot\":false,\"xudp\":false}",
+        "200 OK | content-type: application/json | vary: Origin | {\"alive\":true,\"dialer-proxy\":\"s\",\"extra\":{},\"history\":[],\"id\":\"<id>\",\"interface\":\"\",\"mptcp\":false,\"name\":\"t\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"Shadowsocks\",\"udp\":true,\"uot\":false,\"xudp\":false}"
+      ]
+    },
+    "chain/direct": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 4",
+        "last<ends>"
+      ],
+      "web": [
+        "shadow/tcp $web",
+        "#1 GET /last HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "chain/get": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 4",
+        "last<ends>"
+      ],
+      "web": [
+        "shadow/tcp $shadow",
+        "shadow/tcp far.example:%web",
+        "#1 GET /last HTTP/1.1 | host: far.example:%web | user-agent: test <>"
+      ]
+    },
+    "chain/group": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 4",
+        "last<ends>"
+      ],
+      "web": [
+        "shadow/tcp $shadow",
+        "shadow/tcp $web",
+        "#1 GET /last HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "chain/name": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 4",
+        "last<ends>"
+      ],
+      "web": [
+        "shadow/tcp local.example:%shadow",
+        "shadow/tcp $web",
+        "#1 GET /last HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "chain/packets": {
+      "read": [
+        "\u0000\u0000\u0000\u0001$packets:re: x"
+      ],
+      "web": [
+        "shadow/udp $shadow",
+        "shadow/udp $packets"
+      ]
+    },
+    "chain/packets-off": {
+      "read": [
+        "\u0000\u0000\u0000\u0001$packets:re: x"
+      ],
+      "web": [
+        "shadow/udp $shadow",
+        "shadow/udp $packets"
+      ]
+    },
+    "chain/refused": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>"
+      ]
+    },
+    "dns/through": {
+      "read": [
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000201",
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 59 c0000201"
+      ],
+      "web": [
+        "shadow/udp $names"
+      ],
+      "names": [
+        "names/udp: A which.example."
+      ]
+    },
+    "dns/through-tcp": {
+      "read": [
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000201"
+      ],
+      "web": [
+        "shadow/tcp $names"
+      ],
+      "names": [
+        "names/tcp: A which.example."
+      ]
+    },
+    "groups/fallback": {
+      "read": [
+        "200 OK | content-type: application/json | vary: Origin | {\"alive\":true,\"all\":[\"dead\",\"s\"],\"dialer-proxy\":\"\",\"emptyFallback\":\"COMPATIBLE\",\"expectedStatus\":\"*\",\"extra\":{},\"fixed\":\"\",\"hidden\":false,\"history\":[],\"icon\":\"\",\"interface\":\"\",\"mptcp\":false,\"name\":\"g\",\"now\":\"s\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"testUrl\":\"http://$web/nothing\",\"tfo\":false,\"type\":\"Fallback\",\"udp\":true,\"uot\":false,\"xudp\":false}",
+        "200 OK | content-type: application/json | vary: Origin | {\"s\":\"<some>\"}",
+        "HTTP/1.1 200 OK | connection: close | content-length: 4",
+        "last<ends>",
+        "\u0000\u0000\u0000\u0001$packets:re: x",
+        "200 OK | content-type: application/json | vary: Origin | {\"alive\":false,\"dialer-proxy\":\"\",\"extra\":{\"http://$web/nothing\":{\"alive\":false,\"history\":[{\"delay\":0,\"time\":\"<time>\"},{\"delay\":0,\"time\":\"<time>\"}]}},\"history\":[{\"delay\":0,\"time\":\"<time>\"},{\"delay\":0,\"time\":\"<time>\"}],\"id\":\"<id>\",\"interface\":\"\",\"mptcp\":false,\"name\":\"dead\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"Shadowsocks\",\"udp\":true,\"uot\":false,\"xudp\":false}"
+      ],
+      "web": [
+        "$packets",
+        "$web",
+        "$web",
+        "GET /last HTTP/1.1 | host: far.example:%web | user-agent: test <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "far.example:%web"
+      ]
+    },
+    "groups/provider": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 4",
+        "last<ends>"
+      ],
+      "web": [
+        "shadow/tcp far.example:%web",
+        "#1 GET /last HTTP/1.1 | host: far.example:%web | user-agent: test <>"
+      ]
+    },
+    "groups/url-test": {
+      "read": [
+        "200 OK | content-type: application/json | vary: Origin | {\"alive\":true,\"all\":[\"dead\",\"s\"],\"dialer-proxy\":\"\",\"emptyFallback\":\"COMPATIBLE\",\"expectedStatus\":\"*\",\"extra\":{},\"fixed\":\"\",\"hidden\":false,\"history\":[],\"icon\":\"\",\"interface\":\"\",\"mptcp\":false,\"name\":\"g\",\"now\":\"s\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"testUrl\":\"http://$web/nothing\",\"tfo\":false,\"type\":\"URLTest\",\"udp\":true,\"uot\":false,\"xudp\":false}",
+        "200 OK | content-type: application/json | vary: Origin | {\"s\":\"<some>\"}",
+        "HTTP/1.1 200 OK | connection: close | content-length: 4",
+        "last<ends>",
+        "\u0000\u0000\u0000\u0001$packets:re: x",
+        "200 OK | content-type: application/json | vary: Origin | {\"alive\":false,\"dialer-proxy\":\"\",\"extra\":{\"http://$web/nothing\":{\"alive\":false,\"history\":[{\"delay\":0,\"time\":\"<time>\"},{\"delay\":0,\"time\":\"<time>\"}]}},\"history\":[{\"delay\":0,\"time\":\"<time>\"},{\"delay\":0,\"time\":\"<time>\"}],\"id\":\"<id>\",\"interface\":\"\",\"mptcp\":false,\"name\":\"dead\",\"provider-name\":\"\",\"routing-mark\":0,\"smux\":false,\"tfo\":false,\"type\":\"Shadowsocks\",\"udp\":true,\"uot\":false,\"xudp\":false}"
+      ],
+      "web": [
+        "$packets",
+        "$web",
+        "$web",
+        "GET /last HTTP/1.1 | host: far.example:%web | user-agent: test <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "far.example:%web"
+      ]
+    },
+    "packets/address": {
+      "read": [
+        "\u0000\u0000\u0000\u0001$packets:re: hello",
+        "\u0000\u0000\u0000\u0001$packets:re: again"
+      ],
+      "web": [
+        "shadow/udp $packets",
+        "shadow/udp $packets"
+      ]
+    },
+    "packets/name": {
+      "read": [
+        "\u0000\u0000\u0000\u0001$packets:re: x"
+      ],
+      "web": [
+        "shadow/udp $packets"
+      ],
+      "names": [
+        "names/udp: A local.example.",
+        "names/udp: AAAA local.example."
+      ]
+    },
+    "packets/off": {
+      "read": [
+        "\u0000\u0000\u0000\u0001$packets:re: x"
+      ]
+    },
+    "packets/off-next": {
+      "read": [
+        "\u0000\u0000\u0000\u0001$packets:re: x"
+      ]
+    },
+    "packets/server-name": {
+      "read": [
+        "\u0000\u0000\u0000\u0001$packets:re: x"
+      ],
+      "web": [
+        "shadow/udp $packets"
+      ],
+      "names": [
+        "names/udp: A local.example.",
+        "names/udp: AAAA local.example."
+      ]
+    },
+    "packets/two": {
+      "read": [
+        "\u0000\u0000\u0000\u0001$packets:re: a",
+        "\u0000\u0000\u0000\u0001$packets:re: b"
+      ],
+      "web": [
+        "shadow/udp $packets",
+        "shadow/udp 127.0.0.1:$DNS",
+        "shadow/udp $packets"
+      ]
+    },
+    "packets/version": {
+      "read": [
+        "\u0000\u0000\u0000\u0001$packets:re: x"
+      ],
+      "web": [
+        "shadow/udp $packets"
+      ],
+      "names": [
+        "names/udp: A local.example."
+      ]
+    },
+    "server/hosts": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 4",
+        "last<ends>"
+      ],
+      "web": [
+        "shadow/tcp $web",
+        "#1 GET /last HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "server/name": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 4",
+        "last<ends>"
+      ],
+      "web": [
+        "shadow/tcp $web",
+        "#1 GET /last HTTP/1.1 | host: $web | user-agent: test <>"
+      ],
+      "names": [
+        "names/udp: A local.example.",
+        "names/udp: AAAA local.example."
+      ]
+    },
+    "server/nobody": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>"
+      ]
+    },
+    "server/own-dns": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 4",
+        "last<ends>"
+      ],
+      "web": [
+        "shadow/tcp $web",
+        "#1 GET /last HTTP/1.1 | host: $web | user-agent: test <>"
+      ],
+      "names": [
+        "names/udp: A local.example.",
+        "names/udp: AAAA local.example."
+      ]
+    },
+    "server/unknown": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>"
+      ],
+      "names": [
+        "names/udp: A none.example.",
+        "names/udp: AAAA none.example."
+      ]
+    },
+    "server/v6-only": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>"
+      ]
+    },
+    "through/address": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 4",
+        "last<ends>"
+      ],
+      "web": [
+        "shadow/tcp $web",
+        "#1 GET /last HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "through/alias": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 4",
+        "last<ends>"
+      ],
+      "web": [
+        "shadow/tcp far.example:%web",
+        "#1 GET /last HTTP/1.1 | host: near.example:%web | user-agent: test <>"
+      ]
+    },
+    "through/asked-for-rule": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 4",
+        "last<ends>"
+      ],
+      "web": [
+        "shadow/tcp local.example:%web",
+        "#1 GET /last HTTP/1.1 | host: local.example:%web | user-agent: test <>"
+      ],
+      "names": [
+        "names/udp: A local.example.",
+        "names/udp: AAAA local.example."
+      ]
+    },
+    "through/echo": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello",
+        "<ends>"
+      ],
+      "web": [
+        "shadow/tcp $echo"
+      ]
+    },
+    "through/fake": {
+      "read": [
+        "code 0 qr aa rd ra ? local.example. 1 = local.example. 1 1 1 c6120004",
+        "HTTP/1.1 200 Connection established",
+        "x"
+      ],
+      "web": [
+        "shadow/tcp local.example:%echo"
+      ]
+    },
+    "through/hosts": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 4",
+        "last<ends>"
+      ],
+      "web": [
+        "shadow/tcp $web",
+        "#1 GET /last HTTP/1.1 | host: near.example:%web | user-agent: test <>"
+      ]
+    },
+    "through/name": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 4",
+        "last<ends>"
+      ],
+      "web": [
+        "shadow/tcp far.example:%web",
+        "#1 GET /last HTTP/1.1 | host: far.example:%web | user-agent: test <>"
+      ]
+    },
+    "through/twice": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: keep-alive | content-length: 5 | keep-alive: timeout=4 | proxy-connection: keep-alive",
+        "hello",
+        "HTTP/1.1 200 OK | connection: close | content-length: 4",
+        "last<ends>"
+      ],
+      "web": [
+        "shadow/tcp $web",
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>",
+        "#1 GET /last HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "through/unasked": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 4",
+        "last<ends>"
+      ],
+      "web": [
+        "shadow/tcp local.example:%web",
+        "#1 GET /last HTTP/1.1 | host: local.example:%web | user-agent: test <>"
+      ]
+    }
+  }
+}

@@ -1312,6 +1312,9 @@
      "head"
     ],
     [
+     "pause"
+    ],
+    [
      "api",
      "GET /rules"
     ],
