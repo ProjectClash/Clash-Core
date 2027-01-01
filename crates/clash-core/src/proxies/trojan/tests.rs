@@ -25,7 +25,7 @@ use tokio_rustls::{LazyConfigAcceptor, StartHandshake};
 use super::packets::Packed;
 use super::{is_browser, is_cipher, say};
 use crate::config::IpVersion;
-use crate::config::proxy_options::{Jls, Reality, ShadowTls, Trojan, TrojanSs};
+use crate::config::proxy_options::{Grpc, Trojan, TrojanSs, Ws};
 use crate::packets::BoxPackets;
 use crate::proxies::address::Address;
 use crate::proxies::testing::Near;
@@ -402,6 +402,28 @@ async fn what_came_is_read_though_nothing_can_be_sent() {
 }
 
 #[tokio::test]
+async fn packets_that_cannot_go_do_not_pile_up() {
+    soon(async {
+        let (near, mut server) = duplex(1 << 16);
+        let is_broken = Arc::new(AtomicBool::new(true));
+        let packets = over(Box::new(Half(near, Arc::clone(&is_broken))));
+        let to = at("192.0.2.1:53");
+        for _ in 0..50 {
+            let sent = packets.send(b"lost", to).await;
+            sent.expect_err("it is broken");
+        }
+        // No stream goes on after that. This one does, to show what was held.
+        is_broken.store(false, Relaxed);
+        packets.send(b"last", to).await.unwrap();
+        drop(packets);
+        let mut heard = Vec::new();
+        server.read_to_end(&mut heard).await.unwrap();
+        assert_eq!(heard.len(), 68 + 2 * (11 + 4));
+    })
+    .await;
+}
+
+#[tokio::test]
 async fn a_packet_gets_there_while_another_task_waits_for_answers() {
     soon(async {
         let (near, mut server) = duplex(100);
@@ -471,6 +493,50 @@ async fn a_sender_goes_on_when_nobody_waits_for_answers_any_more() {
             assert!(heard.ends_with(b"second"));
             sender.await.unwrap().unwrap();
         }
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn everyone_who_waits_to_send_goes_on() {
+    soon(async {
+        let (near, mut server) = duplex(100);
+        let packets = Arc::new(over(Box::new(near)));
+        let to = at("192.0.2.1:53");
+        packets.send(&pattern(3000), to).await.unwrap();
+        let senders: Vec<_> = (0..3)
+            .map(|_| {
+                let packets = Arc::clone(&packets);
+                tokio::spawn(async move { packets.send(b"one of them", to).await })
+            })
+            .collect();
+        yield_now().await;
+        hear(&mut server, 68 + 11 + 3000 + 3 * (11 + 11)).await;
+        for sender in senders {
+            sender.await.unwrap().unwrap();
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_packet_gets_there_though_who_waited_to_send_is_gone() {
+    soon(async {
+        let (near, mut server) = duplex(100);
+        let packets = Arc::new(over(Box::new(near)));
+        let to = at("192.0.2.1:53");
+        let receiver = tokio::spawn({
+            let packets = Arc::clone(&packets);
+            async move { packets.receive(&mut [0; 100]).await }
+        });
+        yield_now().await;
+        packets.send(&pattern(3000), to).await.unwrap();
+        let sender = tokio::spawn(async move { packets.send(b"second", to).await });
+        yield_now().await;
+        sender.abort();
+        sender.await.expect_err("it was stopped");
+        hear(&mut server, 68 + 11 + 3000).await;
+        receiver.abort();
     })
     .await;
 }
@@ -760,17 +826,28 @@ fn packets_are_taken_if_the_profile_says_so() {
 #[tokio::test]
 async fn a_transport_goes_between() {
     soon(async {
-        for (network, has_options, expected) in [
-            ("ws", false, &b"GET "[..]),
-            ("ws", true, b"GET "),
-            ("grpc", false, b"PRI "),
-            ("grpc", true, b"PRI "),
+        for (network, sni, has_options) in [
+            ("ws", "", false),
+            ("ws", "b.example", true),
+            ("grpc", "", false),
+            ("grpc", "b.example", true),
         ] {
             let (near, server) = Near::new().await;
             let options = Trojan {
                 network: network.to_owned(),
-                ws_opts: has_options.then(Box::default),
-                grpc_opts: has_options.then(Box::default),
+                sni: sni.to_owned(),
+                ws_opts: has_options.then(|| {
+                    Box::new(Ws {
+                        path: "/here".to_owned(),
+                        ..Ws::default()
+                    })
+                }),
+                grpc_opts: has_options.then(|| {
+                    Box::new(Grpc {
+                        grpc_service_name: "there".to_owned(),
+                        ..Grpc::default()
+                    })
+                }),
                 ..options()
             };
             let connecting = async {
@@ -784,12 +861,26 @@ async fn a_transport_goes_between() {
             };
             let serving = async {
                 let mut server = accept(server.stream).await;
-                let mut first = [0; 4];
+                let mut heard = Vec::new();
                 // Only a transport that is there says something.
-                match server.read_exact(&mut first).await {
-                    Ok(_) => assert_eq!(first, expected, "{network}"),
-                    Err(_) => std::future::pending().await,
+                while let Ok(byte) = server.read_u8().await {
+                    heard.push(byte);
+                    if network == "ws" && heard.ends_with(b"\r\n\r\n") {
+                        let heard = String::from_utf8(heard).expect("a request");
+                        let (path, host) = match has_options {
+                            true => ("/here", "b.example"),
+                            false => ("/", "server.example"),
+                        };
+                        let start = format!("GET {path} HTTP/1.1\r\nHost: {host}\r\n");
+                        assert!(heard.starts_with(&start), "{heard}");
+                        return;
+                    }
+                    if network == "grpc" && heard.len() == 24 {
+                        assert_eq!(heard, b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n");
+                        return;
+                    }
                 }
+                std::future::pending().await
             };
             tokio::select! { () = connecting => {}, () = serving => {} }
         }
@@ -925,20 +1016,30 @@ fn wrong_options_are_refused_in_the_words_of_mihomo() {
     assert_eq!(why(&ss("", "")), "empty password");
     assert_eq!(why(&ss("no-cipher", "a")), "cipher not supported");
     assert_eq!(ss("", "a").check(), Ok(()));
+    // Nobody looks at what is switched off.
+    let mut off = ss("no-cipher", "");
+    off.ss_opts.as_mut().expect("some").enabled = false;
+    assert_eq!(off.check(), Ok(()));
 
-    let (mut shadow_tls, mut jls, mut reality) =
-        (ShadowTls::default(), Jls::default(), Reality::default());
-    shadow_tls.version = 3;
-    jls.username = "a".to_owned();
-    reality.public_key = "a".to_owned();
-    let options = Trojan {
-        shadow_tls_opts: Some(Box::new(shadow_tls)),
-        jls_opts: Some(Box::new(jls)),
-        reality_opts: Some(Box::new(reality)),
-        ..options()
-    };
-    let expected = "security modes are mutually exclusive: ShadowTLS, JLS, REALITY";
-    assert_eq!(why(&options), expected);
+    // Any two of them are too many.
+    let all = ["ShadowTLS", "Restls", "JLS", "REALITY"];
+    for first in 0..all.len() {
+        for second in first + 1..all.len() {
+            let mut options = options();
+            for at in [first, second] {
+                let text = "a".to_owned();
+                match at {
+                    0 => options.shadow_tls_opts.insert(Box::default()).version = 3,
+                    1 => options.restls_opts.insert(Box::default()).password = text,
+                    2 => options.jls_opts.insert(Box::default()).username = text,
+                    _ => options.reality_opts.insert(Box::default()).public_key = text,
+                }
+            }
+            let used = [all[first], all[second]].join(", ");
+            let expected = format!("security modes are mutually exclusive: {used}");
+            assert_eq!(why(&options), expected);
+        }
+    }
 }
 
 /// What `PickCipher` of the reference said to each.
