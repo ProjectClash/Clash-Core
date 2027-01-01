@@ -690,6 +690,15 @@ async fn a_server_that_breaks_off_is_no_end() {
             end(b"\x88\x04\x03\xf0no").await,
             (vec![], why("ws closed: 1008 no"))
         );
+        let long = why("websocket error: a control frame that is too long or in pieces");
+        for said in [
+            &b"\x08\x00"[..],
+            b"\x09\x00",
+            b"\x0a\x00",
+            b"\x8a\x7e\x00\x7e",
+        ] {
+            assert_eq!(end(said).await, (vec![], long.clone()), "{said:?}");
+        }
         // Nothing of these means anything, or it is longer than it can be.
         for said in [
             &b"\x83\x01a"[..],
@@ -1104,6 +1113,26 @@ async fn nobody_knows_masks_and_keys_before() {
                 assert!(seen.insert(said[2..6].to_vec()));
             }
         }
+    })
+    .await;
+}
+
+/// It is the one who writes that has to hear of it, and at once.
+#[tokio::test]
+async fn who_writes_hears_that_the_server_is_gone() {
+    soon(async {
+        for options in [at("/"), upgrade("/", false)] {
+            let (mut stream, server) = opened(&options).await;
+            drop(server);
+            let why = stream.write(b"x").await.unwrap_err();
+            assert_eq!(why.kind(), io::ErrorKind::BrokenPipe);
+        }
+        let (client, server) = duplex(1 << 16);
+        let options = early("/", 3, "x-early");
+        let mut stream = open(Box::new(client), "a.test", &options).await.unwrap();
+        drop(server);
+        let why = stream.write(b"x").await.unwrap_err();
+        assert_eq!(why.kind(), io::ErrorKind::BrokenPipe);
     })
     .await;
 }
