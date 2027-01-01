@@ -69,7 +69,9 @@
       "line": 465,
       "why": "limit_after is tested alone, and the hanging test uses a suite that takes no time. With limit_after(0) in hand_out every test passes (once run() is right), yet every suite then gets 120 s on a planted defect: one that needs longer is always cut off, and each defect is recorded as noticed by the tests. A test with a suite that takes measurable time would settle it.",
       "proof": "#!/usr/bin/env bash\n# Breaks one line of hand_out in a scratch copy and sees whether any test of the script notices.\nwork=$(mktemp -d); trap 'rm -rf \"$work\"' EXIT\ncp -r scripts \"$work/scripts\" || exit 1\ncd \"$work\" || exit 1\n# Another defect, of its own finding, must not hide the answer.\nsed -i 's/process\\.wait(limit and TIMEOUT)/process.wait(limit or TIMEOUT)/' scripts/review.py\ncp scripts/review.py whole.py\npython3 - <<'P' ; code=$?; [ $code = 3 ] && exit 0; [ $code = 0 ] || exit 1\nimport pathlib, sys\nfile = pathlib.Path(\"scripts/review.py\")\ntext = file.read_text()\nif \"def limit_after\" not in text:\n    sys.exit(3)  # No such limit here, so nothing to test.\nold, new = 'limit_after(time.monotonic() - began)', 'limit_after(0)'\nif text.count(old) != 1:\n    sys.exit(4)\nfile.write_text(text.replace(old, new))\nP\ntests() { python3 -B -m unittest discover -s scripts/tests -p test_review.py >/dev/null 2>&1; }\ntests && exit 10\ncp whole.py scripts/review.py\ntests && exit 0\nexit 1\n",
-      "status": "proven"
+      "status": "proven",
+      "answer": "Let through: the code is right, and only a test is missing. It is in the ticket #56.",
+      "answered_for": "987a9e7747c483f7f25ed8f16505703108367a78c60ea2d29877a5b882b17de3"
     },
     {
       "id": "1B2",
@@ -79,7 +81,9 @@
       "line": 463,
       "why": "That this limit stays was asked for. With SHORTEST passed to the run on the real change every test passes (once run() is right), yet any suite over 120 s would then be refused as failing before the review. A start with a suite slower than a lowered SHORTEST would settle it.",
       "proof": "#!/usr/bin/env bash\n# Breaks one line of hand_out in a scratch copy and sees whether any test of the script notices.\nwork=$(mktemp -d); trap 'rm -rf \"$work\"' EXIT\ncp -r scripts \"$work/scripts\" || exit 1\ncd \"$work\" || exit 1\n# Another defect, of its own finding, must not hide the answer.\nsed -i 's/process\\.wait(limit and TIMEOUT)/process.wait(limit or TIMEOUT)/' scripts/review.py\ncp scripts/review.py whole.py\npython3 - <<'P' ; code=$?; [ $code = 3 ] && exit 0; [ $code = 0 ] || exit 1\nimport pathlib, sys\nfile = pathlib.Path(\"scripts/review.py\")\ntext = file.read_text()\nif \"def limit_after\" not in text:\n    sys.exit(3)  # No such limit here, so nothing to test.\nold, new = 'if run([\"bash\", \"-c\", tests], Path(work) / \"code\") != 0:', 'if run([\"bash\", \"-c\", tests], Path(work) / \"code\", SHORTEST) != 0:'\nif text.count(old) != 1:\n    sys.exit(4)\nfile.write_text(text.replace(old, new))\nP\ntests() { python3 -B -m unittest discover -s scripts/tests -p test_review.py >/dev/null 2>&1; }\ntests && exit 10\ncp whole.py scripts/review.py\ntests && exit 0\nexit 1\n",
-      "status": "proven"
+      "status": "proven",
+      "answer": "Let through: the code is right, and only a test is missing. It is in the ticket #56.",
+      "answered_for": "987a9e7747c483f7f25ed8f16505703108367a78c60ea2d29877a5b882b17de3"
     }
   ]
 }
