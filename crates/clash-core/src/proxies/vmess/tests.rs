@@ -17,6 +17,7 @@ use rustls::ServerConfig;
 use rustls::pki_types::PrivateKeyDer;
 use rustls::server::Acceptor;
 use serde::Deserialize;
+use sha2::{Digest, Sha256};
 use tokio::io::{
     AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufWriter, DuplexStream, ReadBuf, duplex,
 };
@@ -25,7 +26,7 @@ use tokio::time::timeout;
 use tokio_rustls::LazyConfigAcceptor;
 
 use super::chunks::{Chunks, Security, Shape};
-use super::header::{Chance, Command, Session};
+use super::header::{Chance, Command, Session, derive};
 use super::{Encoding, Setup, encoding, security};
 use crate::config::IpVersion;
 use crate::config::proxy_options::{HttpTransport, Vmess, Ws};
@@ -313,10 +314,19 @@ async fn an_answer_that_is_cut_gives_nothing_wrong() {
         {
             let response = from_hex(&talk.response);
             let expected: Vec<_> = talk.hears.iter().copied().flat_map(pattern).collect();
+            let mut ends = Vec::new();
             for end in 0..response.len() {
-                let (heard, _) = outcome(&talk, &response[..end]).await;
+                let (heard, is_over) = outcome(&talk, &response[..end]).await;
                 assert!(expected.starts_with(&heard), "{name}: {end}");
                 assert!(heard.len() < expected.len(), "{name}: {end}");
+                if is_over {
+                    ends.push(end);
+                }
+            }
+            // Only between two chunks nothing is missing that was announced.
+            if talk.is_stream() && talk.cipher != "none" {
+                let chunks = talk.hears.iter().filter(|count| **count > 0).count();
+                assert_eq!(ends.len(), 1 + chunks, "{name}: {ends:?}");
             }
             // Inside of the first part it is an error, and before it an end.
             for (end, is_end) in [(0, true), (1, false), (17, false), (18, false), (37, false)] {
@@ -466,21 +476,23 @@ async fn nothing_is_held_for_a_target_that_is_none() {
 #[tokio::test]
 async fn packets_without_a_target_go_to_the_first_one_only() {
     soon(async {
-        let talk = talks().remove("udp/aes-128-gcm").unwrap();
-        let (near, mut server) = duplex(1 << 16);
-        let packets = talk.packets(near).await;
-        let (first, other) = (talk.target(0), "192.0.2.2:53".parse().unwrap());
-        // One that is empty would end the connection.
-        packets.send(b"", first).await.unwrap();
-        packets.send(&pattern(talk.says[0]), first).await.unwrap();
-        packets.send(b"lost", other).await.unwrap();
-        for count in &talk.says[1..] {
-            packets.send(&pattern(*count), first).await.unwrap();
+        for name in ["udp/aes-128-gcm", "udp/none"] {
+            let talk = talks().remove(name).unwrap();
+            let (near, mut server) = duplex(1 << 16);
+            let packets = talk.packets(near).await;
+            let (first, other) = (talk.target(0), "192.0.2.2:53".parse().unwrap());
+            // One that is empty would end the connection.
+            packets.send(b"", first).await.unwrap();
+            packets.send(&pattern(talk.says[0]), first).await.unwrap();
+            packets.send(b"lost", other).await.unwrap();
+            for count in &talk.says[1..] {
+                packets.send(&pattern(*count), first).await.unwrap();
+            }
+            drop(packets);
+            let mut request = Vec::new();
+            server.read_to_end(&mut request).await.unwrap();
+            assert!(request == from_hex(&talk.request));
         }
-        drop(packets);
-        let mut request = Vec::new();
-        server.read_to_end(&mut request).await.unwrap();
-        assert!(request == from_hex(&talk.request));
     })
     .await;
 }
@@ -1497,6 +1509,134 @@ async fn the_longest_packets_go_with_their_target() {
             packets.send(&pattern(65_529), to).await.unwrap();
             let more = timeout(Duration::from_millis(20), server.read_u8()).await;
             assert!(more.is_err(), "{more:?}");
+        }
+    })
+    .await;
+}
+
+/// Opens a request with the key of its user, and gives the command and what stands behind it.
+fn opened(request: &[u8]) -> (u8, Vec<u8>) {
+    let user = super::header::key(&crate::proxies::user::id(&options().uuid));
+    let (who, rest) = request.split_at(16);
+    let (length, rest) = rest.split_at(18);
+    let (once, held) = rest.split_at(8);
+    let open = |name: &[u8], nonce: &[u8], bytes: &[u8]| {
+        let mut bytes = bytes.to_vec();
+        let key = derive(&user, &[name, who, once]);
+        let nonce = derive(&user, &[nonce, who, once]);
+        open_with(&key, nonce, who, &mut bytes);
+        bytes
+    };
+    let length = open(
+        b"VMess Header AEAD Key_Length",
+        b"VMess Header AEAD Nonce_Length",
+        length,
+    );
+    let length = usize::from(u16::from_be_bytes([length[0], length[1]]));
+    let held = open(
+        b"VMess Header AEAD Key",
+        b"VMess Header AEAD Nonce",
+        &held[..length + 16],
+    );
+    (held[37], held[38..length].to_vec())
+}
+
+fn open_with(key: &[u8; 16], nonce: [u8; 12], who: &[u8], bytes: &mut [u8]) {
+    use ring::aead::{AES_128_GCM, Aad, LessSafeKey, Nonce, UnboundKey};
+    let key = LessSafeKey::new(UnboundKey::new(&AES_128_GCM, key).unwrap());
+    let nonce = Nonce::assume_unique_for_key(nonce);
+    key.open_in_place(nonce, Aad::from(who), bytes)
+        .expect("it is ours");
+}
+
+#[tokio::test]
+async fn the_server_hears_of_the_target() {
+    soon(async {
+        let v6 = [&[1, 187, 3][..], &[0x20, 1, 0xd, 0xb8], &[0; 11], &[1]].concat();
+        for (to, expected) in [
+            (
+                Address::Name("a.test", 443),
+                b"\x01\xbb\x02\x06a.test".to_vec(),
+            ),
+            (
+                Address::Name("192.0.2.1", 443),
+                vec![1, 187, 1, 192, 0, 2, 1],
+            ),
+            (Address::Name("2001:db8::1", 443), v6.clone()),
+            (Address::Name("[2001:db8::1]", 443), v6.clone()),
+            (
+                Address::Ip("[2001:db8::1]:443".parse().unwrap()),
+                v6.clone(),
+            ),
+            (
+                Address::Ip("[::ffff:192.0.2.1]:443".parse().unwrap()),
+                vec![1, 187, 1, 192, 0, 2, 1],
+            ),
+        ] {
+            let (near, mut server) = Near::new().await;
+            let _stream = options().connect(&near, to).await.unwrap();
+            let mut request = vec![0; 1000];
+            let count = server.stream.read(&mut request).await.unwrap();
+            let (command, target) = opened(&request[..count]);
+            assert_eq!(command, 1, "{to}");
+            assert_eq!(target[..expected.len()], expected, "{to}");
+        }
+    })
+    .await;
+}
+
+/// The reference reads through a buffer of 16 KiB, and breaks off at a chunk that is longer.
+#[tokio::test]
+async fn much_is_cut_into_chunks() {
+    soon(async {
+        let mut talk = talks().remove("tcp/aes-128-gcm").unwrap();
+        talk.to = vec!["192.0.2.1:443".to_owned()];
+        let (near, mut server) = duplex(1 << 20);
+        let mut stream = talk.connect(near).await;
+        let mut room = vec![0; 1 << 20];
+        let first = server.read(&mut room).await.unwrap();
+        assert!(first > 0);
+        assert_eq!(stream.write(&pattern(100_000)).await.unwrap(), 15_000);
+        assert_eq!(server.read(&mut room).await.unwrap(), 2 + 15_000 + 16);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn nobody_in_between_is_taken_for_the_server() {
+    soon(async {
+        let own: String = Sha256::digest(MADE.cert.der())
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        for (skips, fingerprint, name, is_trusted) in [
+            (false, "", "", false),
+            (true, "", "", true),
+            (false, &*own, "", true),
+            (false, &"00".repeat(32), "", false),
+            (false, "", "other.example", false),
+        ] {
+            let (near, server) = Near::new().await;
+            let options = Vmess {
+                tls: true,
+                skip_cert_verify: skips,
+                fingerprint: fingerprint.to_owned(),
+                name_cert_verify: name.to_owned(),
+                ..options()
+            };
+            let serving = async {
+                let hello = LazyConfigAcceptor::new(Acceptor::default(), server.stream);
+                let Ok(hello) = hello.await else { return };
+                // The client may be gone already.
+                let _ = hello.into_stream(setup()).await;
+            };
+            let connecting = async {
+                let opened = options.connect(&near, Address::Name("a.test", 1)).await;
+                drop(near);
+                opened.map(drop)
+            };
+            let (opened, ()) = tokio::join!(connecting, serving);
+            assert_eq!(opened.is_ok(), is_trusted, "{skips} {fingerprint} {name}");
         }
     })
     .await;
