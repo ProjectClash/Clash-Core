@@ -37,6 +37,7 @@ RECORDS = "reviews"
 PROMPT = "scripts/review-prompt.md"
 SHOWN, ABSENT = 10, 0  # What a proof exits with.
 TIMEOUT = 1200
+SHORTEST = 120  # No limit for the tests on a planted defect is below this.
 MOST = 8  # Findings a reviewer may list, as the task says. More would be a net and not a review.
 CANDIDATES = 4  # Planted changes tried per reviewer, to find one the tests do not notice.
 TESTS = "cargo test --workspace --locked --quiet"
@@ -188,7 +189,7 @@ def put_defect(directory, path, number, text):
     (directory / path).write_bytes("\n".join(lines).encode("utf-8", "surrogateescape"))
 
 
-def run(command, directory):
+def run(command, directory, limit=None):
     """Runs a command without the caller's credentials. This is no sandbox: do not review code nobody has looked at."""
     home = Path.home()
     env = {name: os.environ[name] for name in ("PATH", "RUSTUP_TOOLCHAIN") if name in os.environ}
@@ -204,7 +205,7 @@ def run(command, directory):
     quiet = subprocess.DEVNULL
     process = subprocess.Popen(command, cwd=directory, env=env, stdin=quiet, stdout=quiet, stderr=quiet, start_new_session=True)
     try:
-        return process.wait(TIMEOUT)
+        return process.wait(limit or TIMEOUT)
     except subprocess.TimeoutExpired:
         return -1
     finally:
@@ -240,7 +241,12 @@ def plants(directory, places, mutations):
             yield path, number, line[: match.start()] + (new(match) if callable(new) else new) + line[match.end() :]
 
 
-def choose(directory, base, head, tests, taken):
+def limit_after(took):
+    """How long the tests may take on a planted defect, by the seconds they took without one. Many a defect makes them hang."""
+    return min(TIMEOUT, max(SHORTEST, round(5 * took)))
+
+
+def choose(directory, base, head, tests, taken, limit):
     """Picks a defect to plant, preferably one the tests do not notice, by trying some in a copy that is thrown away."""
     added = [(path, number) for path, side, number, *_ in diff_lines(base, head) if side == "+"]
     source = [place for place in added if Path(place[0]).suffix in SOURCE and not TEST_FILE.search(place[0])]
@@ -259,7 +265,7 @@ def choose(directory, base, head, tests, taken):
             original = file.read_bytes()
             put_defect(directory, path, number, text)
             chosen, tried = (path, number, text), tried + 1
-            caught = run(["bash", "-c", tests], directory) != 0
+            caught = run(["bash", "-c", tests], directory, limit) != 0
             noticed += caught
             file.write_bytes(original)
             if not caught or tried == CANDIDATES:
@@ -453,8 +459,10 @@ def hand_out(options, base, head, branch, digest, paths):
     tests = (config("review.test") or [f"{TESTS} && {SCRIPT_TESTS}" if scripts else TESTS])[-1]
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:
         copy(base, head, Path(work) / "code")
+        began = time.monotonic()
         if run(["bash", "-c", tests], Path(work) / "code") != 0:
             die(f"the tests fail before any review: {tests}")
+        limit = limit_after(time.monotonic() - began)
     # The version of the task before this change, so a change cannot instruct its own reviewers.
     known = subprocess.run(["git", "cat-file", "-e", f"{base}:{PROMPT}"], stderr=subprocess.DEVNULL).returncode == 0
     prompt = git("show", f"{base if known else head}:{PROMPT}")
@@ -465,7 +473,7 @@ def hand_out(options, base, head, branch, digest, paths):
         place = Path(tempfile.mkdtemp()) / secrets.token_hex(8)
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:
             copy(base, head, Path(work) / "code")
-            planted, text = choose(Path(work) / "code", base, head, tests, taken)
+            planted, text = choose(Path(work) / "code", base, head, tests, taken, limit)
         copy(base, head, place / "code", (planted["file"], planted["line"], text))
         # The file written last would otherwise be the one with the defect.
         for item in (place / "code").rglob("*"):
