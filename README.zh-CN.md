@@ -13,8 +13,8 @@ Clash Core 是为 Clash 打造的代理内核：独立研发，用 Rust 从零�
 | 部分 | 状态 |
 | --- | --- |
 | 规则、`sub-rules` | 读取和匹配结果与 mihomo v1.19.36 一致 |
-| 规则集：domain、ipcidr、classical，YAML、文本和 MRS 格式 | 同上 |
-| GEOSITE、GEOIP、IP-ASN | 同上。缺少的数据文件会下载，目前由使用内核的 App 负责联网 |
+| 规则集：domain、ipcidr、classical，YAML、文本和 MRS 格式 | 读取和匹配结果与 mihomo v1.19.36 一致，但配置里目前只有 `inline` 类型可用。`file` 和 `http` 类型的文件不会读取，这样的规则集除 `payload` 外不匹配任何内容，日志会提示 |
+| GEOSITE、GEOIP、IP-ASN | 匹配结果与 mihomo v1.19.36 一致。缺少的数据文件会下载，目前由使用内核的 App 负责联网 |
 | 配置 | 字段、默认值和报错与 mihomo v1.19.36 一致，包括所有类型的代理和监听器。策略组、代理集合、规则、`hosts`、`dns` 和 `sniffer` 已解析成可用的内容。配置和订阅文件可用 age 加密 |
 | 入站：HTTP、SOCKS4、SOCKS4a、SOCKS5（含 UDP），可共用一个端口，支持登录和 `lan-allowed-ips` | 客户端和服务器收发的内容与 mihomo v1.19.36 一致。以普通请求访问 `https:` 地址会被拒绝。UDP 不需要登录，但同样受 `lan-allowed-ips` 限制，这一点比 mihomo 严格 |
 | DNS：UDP、TCP、TLS、HTTPS，支持 `fallback`、分流策略、`hosts`、`fake-ip` 和独立端口 | 查询和应答与 mihomo v1.19.36 一致。HTTP/3、QUIC、DHCP、Tailscale、EasyTier 会被拒绝 |

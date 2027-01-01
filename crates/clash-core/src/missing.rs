@@ -5,23 +5,26 @@ use std::collections::BTreeSet;
 use crate::config::{Config, NameServer, Outbound, ProxyKind, Source, Transport};
 use crate::outbound;
 use crate::process;
-use crate::rules::{RuleList, RuleType};
+use crate::rules::{Rule, RuleList};
 use crate::tunnel::Hub;
 
 /// The parts of a profile that have no effect yet.
 fn parts(config: &Config) -> Vec<String> {
+    parts_on(config, process::IS_KNOWN)
+}
+
+/// The same for a system that tells which program a connection comes from, or for one that does not.
+fn parts_on(config: &Config, knows_process: bool) -> Vec<String> {
     let profile = &config.profile;
-    let asks_for_process = |rules: &RuleList| {
-        rules.rules().iter().any(|rule| {
-            matches!(
-                rule.kind(),
-                RuleType::ProcessName | RuleType::ProcessPath | RuleType::Uid
-            )
-        })
+    let lists = std::iter::once(&config.rules).chain(config.lists.sub_rules.values());
+    let has_process_rules = (lists.map(RuleList::rules))
+        .chain(config.lists.rule_sets.values().map(|set| set.rules()))
+        .flatten()
+        .any(Rule::asks_for_process);
+    let has_rule_sets = |is_from: fn(&Source) -> bool| {
+        let mut providers = config.rule_providers.values();
+        providers.any(|one| is_from(&one.source))
     };
-    let has_process_rules =
-        asks_for_process(&config.rules) || config.lists.sub_rules.values().any(asks_for_process);
-    let is_fetched = |source: &Source| matches!(source, Source::Http { .. });
     let has_api = [
         &profile.external_controller,
         &profile.external_controller_tls,
@@ -86,10 +89,11 @@ fn parts(config: &Config) -> Vec<String> {
         ("proxy-providers", !config.outbounds.providers.is_empty()),
         (
             "rule-providers of type http",
-            config
-                .rule_providers
-                .values()
-                .any(|one| is_fetched(&one.source)),
+            has_rule_sets(|source| matches!(source, Source::Http { .. })),
+        ),
+        (
+            "rule-providers of type file",
+            has_rule_sets(|source| matches!(source, Source::File(_))),
         ),
         (
             "tls: custom-certifactes",
@@ -121,7 +125,7 @@ fn parts(config: &Config) -> Vec<String> {
         ("listen-routing-mark", profile.dns.listen_routing_mark != 0),
         (
             "rules by process, on this system",
-            has_process_rules && !process::IS_KNOWN,
+            has_process_rules && !knows_process,
         ),
     ];
     let mut parts: Vec<_> = (parts.into_iter())
@@ -146,9 +150,15 @@ impl Hub {
 
 #[cfg(test)]
 mod tests {
-    use super::parts;
+    use super::{parts, parts_on};
     use crate::config::raw::Profile;
     use crate::config::{Config, Surroundings};
+    use crate::process;
+
+    fn config(text: &str) -> Config {
+        let profile = Profile::read(text.as_bytes()).unwrap();
+        Config::new(profile, &Surroundings::default()).unwrap()
+    }
 
     #[test]
     fn what_has_no_effect_is_known() {
@@ -196,5 +206,135 @@ proxy-providers: {d: {type: inline, payload: [{name: d, type: direct}]}}";
             "proxies of type Http",
         ];
         assert_eq!(parts(text), wanted);
+    }
+
+    #[test]
+    fn each_part_is_told_of() {
+        let servers = "name servers over HTTP/3, QUIC, DHCP, Tailscale or EasyTier";
+        let options = "tfo and mptcp";
+        for (text, wanted) in [
+            ("external-controller: a", "external-controller"),
+            ("external-controller-tls: a", "external-controller"),
+            ("external-controller-unix: a", "external-controller"),
+            ("external-controller-pipe: a", "external-controller"),
+            (
+                "proxy-groups: [{name: g, type: select, proxies: [DIRECT, REJECT]}]",
+                "proxy-groups, but for the first member of each",
+            ),
+            (
+                "dns: {enable: true, nameserver: ['quic://192.0.2.1']}",
+                servers,
+            ),
+            ("dns: {enable: true, nameserver: ['dhcp://en0']}", servers),
+            (
+                "dns: {enable: true, nameserver: ['https://192.0.2.1/dns-query#h3=true']}",
+                servers,
+            ),
+            (
+                "dns: {enable: true, prefer-h3: true, nameserver: ['https://192.0.2.1/dns-query']}",
+                servers,
+            ),
+            (
+                "dns: {enable: true, nameserver: [192.0.2.1], fallback: ['quic://192.0.2.1'], fallback-filter: {geoip: false}}",
+                servers,
+            ),
+            (
+                "dns: {enable: true, nameserver: [192.0.2.1], default-nameserver: ['quic://192.0.2.1']}",
+                servers,
+            ),
+            (
+                "dns: {enable: true, nameserver: [192.0.2.1], direct-nameserver: ['quic://192.0.2.1']}",
+                servers,
+            ),
+            (
+                "dns: {enable: true, nameserver: [192.0.2.1], proxy-server-nameserver: ['quic://192.0.2.1']}",
+                servers,
+            ),
+            (
+                "proxy-providers: {a: {type: inline, payload: [{name: a, type: direct}]}}",
+                "proxy-providers",
+            ),
+            (
+                "rule-providers: {a: {type: http, behavior: domain, url: 'https://example.com/a'}}",
+                "rule-providers of type http",
+            ),
+            (
+                "rule-providers: {a: {type: file, behavior: domain, path: a}}",
+                "rule-providers of type file",
+            ),
+            ("tls: {custom-certifactes: [a]}", "tls: custom-certifactes"),
+            ("profile: {store-fake-ip: true}", "store-fake-ip"),
+            ("listeners: [{name: a, type: mixed, port: 1}]", "listeners"),
+            ("tunnels: ['tcp,127.0.0.1:1,192.0.2.1:2']", "tunnels"),
+            ("tun: {enable: true}", "tun"),
+            ("redir-port: 1", "redir-port"),
+            ("tproxy-port: 1", "tproxy-port"),
+            ("ss-config: a", "ss-config"),
+            ("vmess-config: a", "vmess-config"),
+            ("tuic-server: {enable: true}", "tuic-server"),
+            ("sniffer: {enable: true}", "sniffer"),
+            ("ntp: {enable: true}", "ntp"),
+            ("iptables: {enable: true}", "iptables"),
+            ("geo-auto-update: true", "geo-auto-update"),
+            ("inbound-tfo: true", options),
+            ("inbound-mptcp: true", options),
+            ("proxies: [{name: a, type: direct, tfo: true}]", options),
+            ("proxies: [{name: a, type: direct, mptcp: true}]", options),
+            (
+                "experimental: {dialer-ip4p-convert: true}",
+                "dialer-ip4p-convert",
+            ),
+            ("dns: {listen-routing-mark: 1}", "listen-routing-mark"),
+            (
+                "proxies: [{name: a, type: http, server: a, port: 1}]",
+                "proxies of type Http",
+            ),
+            (
+                "proxies: [{name: a, type: rematch}]",
+                "proxies of type Rematch",
+            ),
+        ] {
+            assert_eq!(parts(&config(text)), [wanted], "{text}");
+        }
+        let inline = "rule-providers: {a: {type: inline, behavior: domain, payload: [a.example]}}";
+        assert!(parts(&config(inline)).is_empty());
+    }
+
+    #[test]
+    fn rules_by_process_are_told_of_where_it_is_not_known() {
+        let wanted = ["rules by process, on this system"];
+        let mut by_process = vec![
+            "PROCESS-NAME,a",
+            "PROCESS-PATH,a",
+            "PROCESS-NAME-REGEX,a",
+            "PROCESS-PATH-REGEX,a",
+            "PROCESS-NAME-WILDCARD,a*",
+            "PROCESS-PATH-WILDCARD,a*",
+            "AND,((NETWORK,tcp),(PROCESS-NAME,a))",
+            "OR,((NETWORK,tcp),(PROCESS-PATH-REGEX,a))",
+            "AND,((NETWORK,tcp),(NOT,((PROCESS-NAME-WILDCARD,a*))))",
+        ];
+        // Elsewhere a profile with such a rule is refused.
+        if cfg!(any(target_os = "linux", target_os = "android")) {
+            by_process.extend(["UID,1", "NOT,((UID,1))"]);
+        }
+        for rule in by_process {
+            let rules = format!("rules: ['{rule},REJECT']");
+            let sub_rules = format!("sub-rules: {{a: ['{rule},REJECT']}}");
+            let condition =
+                format!("sub-rules: {{a: ['MATCH,REJECT']}}\nrules: ['SUB-RULE,({rule}),a']");
+            let rule_set = format!(
+                "rule-providers: {{a: {{type: inline, behavior: classical, payload: ['{rule}']}}}}"
+            );
+            for text in [rules, sub_rules, condition, rule_set] {
+                let config = config(&text);
+                assert_eq!(parts_on(&config, false), wanted, "{text}");
+                assert!(parts_on(&config, true).is_empty(), "{text}");
+                assert_eq!(parts(&config).is_empty(), process::IS_KNOWN, "{text}");
+            }
+        }
+        let other =
+            "rules: ['AND,((NETWORK,tcp),(NOT,((DOMAIN,a.example)))),REJECT', 'MATCH,DIRECT']";
+        assert!(parts_on(&config(other), false).is_empty());
     }
 }

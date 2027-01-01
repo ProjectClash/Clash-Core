@@ -15,8 +15,8 @@ The table below says which parts already work.
 | Part | State |
 | --- | --- |
 | Rules, `sub-rules` | Read and matched as in mihomo v1.19.36 |
-| Rule sets: domain, ipcidr and classical, in YAML, text and MRS | Same |
-| GEOSITE, GEOIP, IP-ASN | Same. What is missing is fetched, for now by the app that holds the core |
+| Rule sets: domain, ipcidr and classical, in YAML, text and MRS | Read and matched as in mihomo v1.19.36, but a profile can only use those of type `inline` yet. The files of type `file` and `http` are not read, so that such a set matches nothing but its `payload`. The log says so |
+| GEOSITE, GEOIP, IP-ASN | Matched as in mihomo v1.19.36. What is missing is fetched, for now by the app that holds the core |
 | Profiles | Fields, defaults and errors as in mihomo v1.19.36, for all types of proxies and listeners too. Groups, providers, rules, `hosts`, `dns` and `sniffer` are made ready to use. Profiles and the files of providers may be encrypted with age |
 | Ways in: HTTP, SOCKS4, SOCKS4a, SOCKS5 with UDP, all of them on one port, with logins and `lan-allowed-ips` | What clients and servers read and write is as with mihomo v1.19.36. A plain request for an `https:` address is refused. Packets need no login, but `lan-allowed-ips` counts for them too, which is stricter |
 | DNS: over UDP, TCP, TLS and HTTPS, with `fallback`, policies, `hosts`, `fake-ip` and a port of its own | Questions and answers are as with mihomo v1.19.36. HTTP/3, QUIC, DHCP, Tailscale and EasyTier are refused |

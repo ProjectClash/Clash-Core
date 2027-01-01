@@ -232,8 +232,7 @@ async fn fetch(request: &geo::Request) -> io::Result<Vec<u8>> {
             return Ok(answer.body);
         }
         let next = url.join(place).map_err(io::Error::other)?;
-        if next.name() != url.name() {
-            // The login is for the first one alone.
+        if !may_know_login(&url, &next) {
             fields.retain(|(name, _)| name != "Authorization");
         }
         url = next;
@@ -241,13 +240,32 @@ async fn fetch(request: &geo::Request) -> io::Result<Vec<u8>> {
     Err(io::Error::other(format!("stopped after {HOPS} redirects")))
 }
 
+/// Whether the login goes on to where a server points. It is for that server alone, and never for everyone to read.
+fn may_know_login(from: &Url, to: &Url) -> bool {
+    to.name() == from.name() && (to.scheme == from.scheme || to.scheme == "https")
+}
+
 #[cfg(test)]
 mod tests {
     use std::io::{BufRead, BufReader, Write};
     use std::net::TcpListener;
 
-    use super::DirectWeb;
+    use super::{DirectWeb, may_know_login};
     use crate::geo::{Host, Request};
+    use crate::url::Url;
+
+    #[test]
+    fn a_login_is_not_for_everyone_to_read() {
+        let may = |from: &str, to: &str| {
+            let read = |text: &str| Url::of_request(text).unwrap();
+            may_know_login(&read(from), &read(to))
+        };
+        assert!(may("https://one.example/a", "https://one.example/b"));
+        assert!(may("http://one.example/a", "http://one.example/b"));
+        assert!(may("http://one.example/a", "https://one.example/a"));
+        assert!(!may("https://one.example/a", "http://one.example/a"));
+        assert!(!may("https://one.example/a", "https://other.example/a"));
+    }
 
     #[test]
     fn a_login_is_not_for_another_host() {
