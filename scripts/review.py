@@ -31,6 +31,7 @@ import tempfile
 import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+from itertools import islice
 from pathlib import Path
 
 RECORDS = "reviews"
@@ -538,18 +539,27 @@ def same_file(named, path):
     return named == f"/{path}" or named.endswith(f"/code/{path}")
 
 
-def sift(findings, planted, clean, defective):
+def at_once(judge, findings):
+    """What `judge` says of each finding, in their order. A few proofs run at the same time, each in its own copy."""
+    with ThreadPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
+        return list(pool.map(judge, findings))
+
+
+def settle(finding, planted, clean, defective):
+    """Gives a new finding its status. Returns whether its proof shows the planted defect."""
+    finding["status"] = prove(finding["proof"], clean) if finding["proof"] else "unproven"
+    if finding["status"] != "absent":
+        return False
+    # True of the copy and not of the change: the planted defect. The place has to be right as well, or a proof
+    # that does no more than tell the copies apart would do. True of neither: a false alarm.
+    finding["status"] = "disproved"
+    near = same_file(finding["file"], planted["file"]) and abs(finding["line"] - planted["line"]) <= 20
+    return near and prove(finding["proof"], defective) == "proven"
+
+
+def sift(findings, shown, planted):
     """Splits what a reviewer found into the planted defect, if it is there, and everything else."""
-    hit = None
-    for finding in findings:
-        finding["status"] = prove(finding["proof"], clean) if finding["proof"] else "unproven"
-        if finding["status"] == "absent":
-            # True of the copy and not of the change: the planted defect. The place has to be right as well, or a proof
-            # that does no more than tell the copies apart would do. True of neither: a false alarm.
-            finding["status"] = "disproved"
-            near = same_file(finding["file"], planted["file"]) and abs(finding["line"] - planted["line"]) <= 20
-            if near and prove(finding["proof"], defective) == "proven":
-                hit = hit or finding
+    hit = next((finding for finding, shows in zip(findings, shown, strict=True) if shows), None)
     if not hit:
         near = [
             finding
@@ -587,8 +597,7 @@ def finish(options):
 
         # What earlier rounds proved has to stay fixed.
         earlier = [finding for finding in record["findings"] if finding["proof"]]
-        with ThreadPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
-            verdicts = list(pool.map(lambda finding: prove(finding["proof"], clean), earlier))
+        verdicts = at_once(lambda finding: prove(finding["proof"], clean), earlier)
         for finding, verdict in zip(earlier, verdicts, strict=True):
             if verdict != "absent":
                 finding["status"] = verdict
@@ -597,15 +606,21 @@ def finish(options):
             if verdict != "absent" and finding.get("answered_for") != state["digest"]:
                 finding.pop("answer", None)
 
-        this = secrets.token_hex(8)
+        new = []
         for reviewer in state["reviewers"]:
             name, planted = reviewer["name"], reviewer["planted"]
-            tried, findings = answers[name]
             defective = Path(work) / name / "code"
             copy(state["base"], state["head"], defective, (planted["file"], planted["line"], reviewer["text"]), date)
             if (clean / "target").is_dir():
                 shutil.copytree(clean / "target", defective / "target", symlinks=True)
-            hit, others = sift(findings, planted, clean, defective)
+            new += [(finding, planted, clean, defective) for finding in answers[name][1]]
+        shown = iter(at_once(lambda item: settle(*item), new))
+
+        this = secrets.token_hex(8)
+        for reviewer in state["reviewers"]:
+            name, planted = reviewer["name"], reviewer["planted"]
+            tried, findings = answers[name]
+            hit, others = sift(findings, list(islice(shown, len(findings))), planted)
             for index, finding in enumerate(others, 1):
                 record["findings"].append({"id": f"{number}{name}{index}", "round": this, **finding})
             know_proofs(others)
