@@ -13,6 +13,7 @@ mod error;
 pub mod geo;
 mod net;
 pub mod rules;
+pub mod sniff;
 mod url;
 mod yaml;
 
