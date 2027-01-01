@@ -701,7 +701,9 @@ async fn a_sender_goes_on_when_nobody_waits_for_answers_any_more() {
 
 /// Says to everything what the test wants, and wakes nobody. Notes the most bytes it was offered at once.
 #[derive(Clone)]
-struct Told(Arc<Mutex<(Poll<Result<(), ErrorKind>>, usize)>>);
+struct Told(Arc<Mutex<(Saying, usize)>>);
+
+type Saying = Poll<Result<(), ErrorKind>>;
 
 impl AsyncRead for Told {
     fn poll_read(
