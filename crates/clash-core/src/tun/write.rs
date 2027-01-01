@@ -130,6 +130,7 @@ pub fn unreachable(
     target: SocketAddr,
     asked: &Datagram<'_>,
 ) -> bool {
+    out.clear();
     // It has to hold the start of the datagram, by which the system finds who sent it.
     let mut about = Vec::new();
     if !udp(&mut about, source, target, asked.payload) {

@@ -199,7 +199,9 @@ fn what_is_not_taken_is_told_apart() {
         (DATA_V6, 52, 0x60, Refused::Broken),
         // A first part, and a later one.
         (UDP_V4, 6, 0x20, Refused::Fragment),
+        (UDP_V4, 6, 0x10, Refused::Fragment),
         (UDP_V4, 7, 1, Refused::Fragment),
+        (UDP_V4, 7, 0x80, Refused::Fragment),
         // Other protocols, and other questions.
         (UDP_V4, 9, 47, Refused::Protocol(47)),
         (UDP_V4, 9, 58, Refused::Protocol(58)),
@@ -213,6 +215,74 @@ fn what_is_not_taken_is_told_apart() {
         assert_eq!(read, Err(wanted), "{text} {at} {value}");
     }
     assert_eq!(read(&[]), Err(Refused::Broken));
+}
+
+/// Which flag stands where is known to everyone.
+#[test]
+fn flags_have_their_places() {
+    let plain = bytes(DATA_V6);
+    for (bits, text) in [(1, "F"), (2, "S"), (4, "R"), (8, "P"), (16, "A")] {
+        let mut bytes = plain.clone();
+        bytes[53] = bits;
+        let read = Packet::read(&bytes, false).expect("a packet");
+        let Body::Tcp(segment) = read.body else {
+            panic!("no segment")
+        };
+        let flags = Flags {
+            fin: text == "F",
+            syn: text == "S",
+            rst: text == "R",
+            psh: text == "P",
+            ack: text == "A",
+        };
+        assert_eq!(segment.flags, flags);
+        // The start and the end of a stream take a place each.
+        let marks = u32::from(flags.syn || flags.fin);
+        assert_eq!(segment.length(), 3 + marks);
+        let mut out = Vec::new();
+        assert!(write::tcp(&mut out, read.source, read.target, &segment));
+        assert_eq!(out[53], bits);
+    }
+}
+
+/// Only a datagram of IPv4 may have no sum, and no segment.
+#[test]
+fn a_segment_needs_its_sum() {
+    for (text, at) in [(SYN_V4, 36), (DATA_V6, 56), (ECHO_V4, 22), (ECHO_V6, 42)] {
+        let mut bytes = bytes(text);
+        bytes[at..at + 2].fill(0);
+        assert_eq!(Packet::read(&bytes, true), Err(Refused::Damaged), "{text}");
+    }
+}
+
+/// Each kind of addresses has an ICMP of its own.
+#[test]
+fn an_echo_belongs_to_its_kind() {
+    let (mut v4, mut v6) = (bytes(ECHO_V4), bytes(ECHO_V6));
+    (v4[9], v4[20]) = (58, 128);
+    (v6[6], v6[40]) = (1, 8);
+    assert_eq!(Packet::read(&v4, false), Err(Refused::Protocol(58)));
+    assert_eq!(Packet::read(&v6, false), Err(Refused::Protocol(1)));
+}
+
+/// An address of IPv4 in the head of IPv6 would be judged by one kind of rules and reached by the other.
+#[test]
+fn kinds_of_addresses_do_not_mix() {
+    for at in [8, 24] {
+        let mut bytes = bytes(UDP_V6);
+        bytes[at..at + 16].fill(0);
+        bytes[at + 10..at + 16].copy_from_slice(&[0xff, 0xff, 192, 0, 2, 1]);
+        assert_eq!(Packet::read(&bytes, false), Err(Refused::Broken), "{at}");
+    }
+}
+
+/// Nothing of a packet that could not be written is left, and nothing of the one before it.
+#[test]
+fn what_was_there_before_is_gone() {
+    let (mut out, (v4, _), (v6, _)) = (vec![1; 9], ends(true), ends(false));
+    let at = |ip| SocketAddr::new(ip, 1);
+    assert!(!write::unreachable(&mut out, at(v4), at(v6), &HELLO));
+    assert!(out.is_empty());
 }
 
 /// Each bit counts, and only if someone asked for that.
@@ -277,10 +347,17 @@ fn heads_between_are_passed() {
     // The number of the parts of a packet that was never cut.
     let whole = [&heads[..], &[17, 0, 0, 0, 1, 2, 3, 4]].concat();
     assert_eq!(read(&with(&whole)), Ok(true));
-    for place in [[0, 1], [0, 8]] {
+    for place in [[0, 1], [0, 8], [1, 0], [0x80, 0]] {
         let part = [&heads[..], &[17, 0], &place, &[1, 2, 3, 4]].concat();
         assert_eq!(read(&with(&part)), Err(Refused::Fragment));
     }
+    // A route that has not come to its end: the packet is for someone else.
+    let route = [17, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    let mut bytes = with(&route);
+    bytes[6] = 43;
+    assert_eq!(read(&bytes), Err(Refused::Broken));
+    bytes[43] = 0;
+    assert_eq!(read(&bytes), Ok(true));
     // One that is longer than the packet.
     assert_eq!(
         read(&with(&[17, 9, 0, 0, 0, 0, 0, 0])),
@@ -319,6 +396,8 @@ fn options_are_read_as_far_as_they_make_sense() {
     assert_eq!(read(&all, false), (None, None));
     // More than can be is as much as can be.
     assert_eq!(read(&[3, 3, 200, 0], true), (None, Some(14)));
+    // No segment at all would be too little.
+    assert_eq!(read(&[2, 4, 0, 0], true), (None, None));
     // Behind the end, a length that leads nowhere, and one that is too long.
     assert_eq!(read(&[0, 3, 3, 1], true), (None, None));
     assert_eq!(read(&[2, 4, 1, 0, 9, 0, 3, 3], true), (Some(256), None));
