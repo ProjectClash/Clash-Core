@@ -814,6 +814,49 @@ async fn an_error_names_the_server() {
     .await;
 }
 
+/// A way to a server that refuses, which says its name or not.
+struct Refused(&'static str);
+
+impl Way for Refused {
+    fn name(&self) -> String {
+        "near:1".to_owned()
+    }
+
+    fn stream(&self) -> Opening<'_, BoxStream> {
+        Box::pin(async { Err(io::Error::new(io::ErrorKind::ConnectionRefused, self.0)) })
+    }
+
+    fn address(&self, _: Option<IpVersion>) -> Opening<'_, SocketAddr> {
+        unreachable!()
+    }
+
+    fn packets(&self, _: SocketAddr) -> Opening<'_, BoxPackets> {
+        unreachable!()
+    }
+
+    fn file(&self, path: &str) -> Result<PathBuf, crate::Error> {
+        Ok(path.into())
+    }
+}
+
+#[tokio::test]
+async fn a_server_that_refuses_is_named_once() {
+    soon(async {
+        for said in ["refused", "Clash Core: near:1 connect error: refused"] {
+            let (way, options) = (Refused(said), options());
+            let connected = options.connect(&way, Address::Name("a.test", 1)).await;
+            let packets = options.packets(&way).await;
+            for why in [connected.err(), packets.err()] {
+                let why = why.expect("an error");
+                assert_eq!(why.kind(), io::ErrorKind::ConnectionRefused);
+                let expected = "Clash Core: near:1 connect error: refused";
+                assert_eq!(why.to_string(), expected);
+            }
+        }
+    })
+    .await;
+}
+
 /// A way to a server that is there once.
 struct Once(Mutex<Option<BoxStream>>);
 
