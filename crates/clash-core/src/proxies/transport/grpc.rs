@@ -942,7 +942,9 @@ mod tests {
         // A server that takes nothing any more holds it up for a while only.
         let (near, mut far) = duplex(64);
         let mut stream = open(boxed(near), "example.com", &options).await.unwrap();
-        stream.write_all(&[0; 1000]).await.unwrap();
+        stream.write_all(&[0; 10_000]).await.unwrap();
+        let flushed = timeout(Duration::from_secs(1), stream.flush()).await;
+        assert!(flushed.is_err());
         drop(stream);
         sleep(LEAVING * 2).await;
         let mut heard = Vec::new();
