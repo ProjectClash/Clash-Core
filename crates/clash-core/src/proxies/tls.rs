@@ -4,7 +4,9 @@
 //! to them but the greeting.
 //!
 //! - One whose own certificate is of version 1, if not that is pinned but the one that signed it. That one may be.
-//! - One with a key of RSA of fewer than 2048 bits, or on the curve P-521, pinned or not.
+//! - One with a key of RSA of fewer than 2048 bits, or on the curve P-521, pinned or not. Our own may not be such a one,
+//!   either.
+//! - One whose certificate was signed with ECDSA and SHA-512, if the one that signed it is pinned.
 //! - One that says it may sign others, if the one that signed it is pinned. So is one that has policies that are critical,
 //!   itself or in one between the two.
 //! - One that knows nothing newer than AES with CBC.
@@ -38,6 +40,9 @@ use crate::Error;
 use crate::error::error;
 use crate::stream::BoxStream;
 use crate::tls::{CRYPTO, check};
+
+/// How long all protocols that are offered may be. A greeting has 64 KiB for them and for all else that is in it.
+const PROTOCOLS: usize = 60_000;
 
 /// Finds a file that a profile names.
 pub type Find<'a> = &'a (dyn Fn(&str) -> Result<PathBuf, Error> + Sync);
@@ -338,6 +343,19 @@ impl Options<'_> {
     }
 
     fn config(&self, find: Find<'_>) -> io::Result<ClientConfig> {
+        // As Go says it. What this is built on would send nonsense, or panic.
+        if !(self.protocols.iter()).all(|one| (1..=255).contains(&one.len())) {
+            return Err(io::Error::other("tls: invalid NextProtos value"));
+        }
+        if self
+            .protocols
+            .iter()
+            .map(|one| 1 + one.len())
+            .sum::<usize>()
+            > PROTOCOLS
+        {
+            return Err(io::Error::other("tls: NextProtos values too large"));
+        }
         let trust = self.trust().map_err(|why| io::Error::other(why.0))?;
         let builder = ClientConfig::builder_with_provider(Arc::clone(&CRYPTO))
             .with_safe_default_protocol_versions()
@@ -584,12 +602,16 @@ mod tests {
         let no_signer = issuer(Some(&good), |it| {
             it.key_usages = vec![KeyUsagePurpose::DigitalSignature];
         });
+        let old_between = issuer(Some(&good), |it| {
+            it.not_after = rcgen::date_time_ymd(2002, 1, 1);
+        });
         let of_anyone = issuer(Some(&good), |it| {
             it.extended_key_usages = vec![ExtendedKeyUsagePurpose::Any];
         });
         for (case, chain, is_trusted) in [
             ("may not sign", vec![&no_signer, &good], false),
             ("for anyone", vec![&of_anyone, &good], true),
+            ("expired between", vec![&old_between, &good], false),
             ("good", vec![&good], true),
             ("one between", vec![&between, &good], true),
             ("expired", vec![&old], false),
@@ -608,6 +630,27 @@ mod tests {
             };
             let greeted = greet(&shown(&chain), None, options).await;
             assert_eq!(greeted.is_ok(), is_trusted, "{case}: {greeted:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn what_a_server_shows_has_to_be_good_now() {
+        let root = issuer(None, |_| ());
+        let pinned = digest(root.der());
+        for (from, until, is_trusted) in
+            [(2001, 2999, true), (2001, 2002, false), (2998, 2999, false)]
+        {
+            let shown = shown_with(&[&root], |it| {
+                it.not_before = rcgen::date_time_ymd(from, 1, 1);
+                it.not_after = rcgen::date_time_ymd(until, 1, 1);
+            });
+            let options = Options {
+                name: "a.test",
+                fingerprint: &pinned,
+                ..Options::default()
+            };
+            let greeted = greet(&shown, None, options).await;
+            assert_eq!(greeted.is_ok(), is_trusted, "{from} {until}: {greeted:?}");
         }
     }
 
@@ -793,13 +836,16 @@ mod tests {
             ..options
         };
         assert_eq!(greet(&shown, Some(&root), with).await, Ok(()));
-        let wrong = Options {
-            certificate: &own,
-            private_key: "none",
-            ..options
-        };
-        let why = greet(&shown, Some(&root), wrong).await.unwrap_err();
-        assert!(why.contains("parse certificate failed"), "{why}");
+        // Half of it is not none.
+        for (certificate, private_key) in [(&*own, "none"), (&own, ""), ("", &key)] {
+            let wrong = Options {
+                certificate,
+                private_key,
+                ..options
+            };
+            let why = greet(&shown, None, wrong).await.unwrap_err();
+            assert!(why.contains("parse certificate failed"), "{why}");
+        }
     }
 
     /// Only its key has to fit. Whether it is good is for the server to say.
@@ -975,6 +1021,43 @@ mod tests {
             let (_, offered) = tokio::join!(open(&near, Some(options)), heard);
             let expected: Vec<_> = protocols.iter().map(|one| one.as_bytes()).collect();
             assert_eq!(offered, expected);
+        }
+    }
+
+    /// There is a byte for the length of each, and two for that of all.
+    #[tokio::test]
+    async fn protocols_that_do_not_fit_are_refused() {
+        let (long, longer) = ("a".repeat(255), "a".repeat(256));
+        let (many, more) = (vec![&*long; 234], vec![&*long; 256]);
+        for (protocols, why) in [
+            (&[&*long][..], ""),
+            (&many, ""),
+            (&[""], "tls: invalid NextProtos value"),
+            (&["h2", ""], "tls: invalid NextProtos value"),
+            (&[&*longer], "tls: invalid NextProtos value"),
+            (&more, "tls: NextProtos values too large"),
+        ] {
+            let (near, server) = Near::new().await;
+            let options = Options {
+                name: "a.test",
+                protocols,
+                ..Options::default()
+            };
+            let heard = async {
+                let greeting = LazyConfigAcceptor::new(Acceptor::default(), server.stream);
+                let greeting = timeout(Duration::from_secs(20), greeting).await.unwrap();
+                let greeting = greeting.ok()?;
+                Some(greeting.client_hello().alpn().into_iter().flatten().count())
+            };
+            let said = async {
+                let opened = open(&near, Some(options)).await;
+                drop(near);
+                opened.err().unwrap().to_string()
+            };
+            let (said, heard) = tokio::join!(said, heard);
+            assert!(said.ends_with(why), "{said}");
+            let all = why.is_empty().then_some(protocols.len());
+            assert_eq!(heard, all, "{said}");
         }
     }
 
