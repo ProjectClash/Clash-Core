@@ -1,4 +1,10 @@
 //! TLS between us and the server of a proxy.
+//!
+//! Two kinds of servers that mihomo speaks to are refused here, as what this is built on does not know them. Nothing is sent
+//! to them but the greeting.
+//!
+//! - A certificate of version 1, even if it is pinned or nobody asks for a good one. It signs nothing that is believed.
+//! - A name that is none, like `-a.test` or one with letters that are not of ASCII, even with `skip-cert-verify`.
 
 use std::fs;
 use std::io;
