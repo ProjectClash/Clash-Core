@@ -222,7 +222,7 @@ impl Connection {
     fn take_answer(&mut self, segment: &Segment<'_>, now: Instant) -> bool {
         let place = segment.acknowledged;
         if is_before(self.furthest, place) {
-            self.owes_answer = self.state == State::Open;
+            self.owes_answer |= self.state == State::Open;
             return false;
         }
         if self.state == State::Opening {
@@ -315,6 +315,8 @@ impl Connection {
     /// Takes the bytes of a segment, and the end of the stream.
     fn take_bytes(&mut self, segment: &Segment<'_>) {
         if segment.length() == 0 {
+            // From behind the next place comes only the question whether someone is there, or has room now.
+            self.owes_answer |= is_before(segment.sequence, self.next);
             return;
         }
         self.owes_answer = true;
@@ -327,8 +329,15 @@ impl Connection {
         if is_before(self.edge, end) {
             let room = self.edge.wrapping_sub(start) as usize;
             bytes = &bytes[..room.min(bytes.len())];
-        } else if segment.flags.fin && !is_before(end, self.next) {
+        } else if segment.flags.fin && self.end.is_none() && !is_before(end, self.next) {
             self.end = Some(end);
+            // Whatever came from behind it is nothing.
+            self.early.retain_mut(|(at, bytes)| {
+                let room = end.wrapping_sub(*at) as usize;
+                let is_within = is_before(*at, end);
+                bytes.truncate(if is_within { room } else { 0 });
+                is_within
+            });
         }
         if is_before(self.next, start) {
             self.complaints = (self.complaints + 1).min(3);
@@ -385,12 +394,7 @@ impl Connection {
         if count > 0 {
             into[..count].copy_from_slice(found);
             take(&mut self.received, count);
-            // Someone who waits for room is told once there is a good deal more of it.
-            let (left, most) = (self.edge.wrapping_sub(self.next), self.limits.received);
-            if left < most / 2 && self.room() - left >= (most / 2).min(2 * u32::from(self.largest))
-            {
-                self.owes_answer = true;
-            }
+            self.tell_of_room();
             return Read::Bytes(count);
         }
         match self.state {
@@ -465,12 +469,26 @@ impl Connection {
     pub fn limit(&mut self, received: u32, sending: usize) {
         self.limits.received = received;
         self.limits.sending = sending;
+        self.tell_of_room();
     }
 
-    /// How much more may come in, as far as there is room.
+    /// Someone who waits for room is told once there is a good deal more of it.
+    fn tell_of_room(&mut self) {
+        let (left, most) = (self.edge.wrapping_sub(self.next), self.limits.received);
+        let least = (most / 2).min(2 * u32::from(self.largest)).max(1);
+        if self.state == State::Open && left < most / 2 && self.room() - left >= least {
+            self.owes_answer = true;
+        }
+    }
+
+    /// How much more may come in, as far as there is room and can be told.
     fn room(&self) -> u32 {
         let held = u32::try_from(self.received.len()).unwrap_or(u32::MAX);
-        let free = self.limits.received.saturating_sub(held);
+        let free = self
+            .limits
+            .received
+            .saturating_sub(held)
+            .min(0xffff << self.scale);
         free.max(self.edge.wrapping_sub(self.next))
     }
 
@@ -502,7 +520,7 @@ impl Connection {
             State::Broken { .. } => {
                 self.state = State::Broken { is_told: true };
                 return Some(Segment {
-                    sequence: self.furthest,
+                    sequence: self.heard_from(),
                     acknowledged: self.next,
                     flags: Flags {
                         rst: true,
@@ -522,35 +540,34 @@ impl Connection {
         if self.state == State::Opening {
             return self.poll_opening(now);
         }
+        if self.complaints > 0 {
+            // On its own, as a program does not count one that carries bytes.
+            self.complaints -= 1;
+            self.owes_answer = self.complaints > 0;
+            return Some(self.bare());
+        }
         let (from, size, is_last) = self.choose();
-        let (is_empty, is_again) = (size == 0 && !is_last, from != self.furthest);
-        if is_empty && !self.owes_answer {
+        if size == 0 && !is_last {
             self.wait_for_window(now);
-            return None;
+            return std::mem::take(&mut self.owes_answer).then(|| self.bare());
         }
-        self.complaints = self.complaints.saturating_sub(1);
-        self.owes_answer = self.complaints > 0;
-        let window = self.promise();
-        if is_empty {
-            self.wait_for_window(now);
+        self.owes_answer = false;
+        self.sends_again = false;
+        let end = from.wrapping_add(size as u32 + u32::from(is_last));
+        if from == self.furthest {
+            self.measured.get_or_insert((end, now));
         } else {
-            let end = from.wrapping_add(size as u32 + u32::from(is_last));
-            self.sends_again = false;
-            if is_before(self.at, end) {
-                self.at = end;
-            }
-            if is_before(self.furthest, end) {
-                self.furthest = end;
-                if !is_again {
-                    self.measured.get_or_insert((end, now));
-                }
-            }
-            if is_again {
-                // Nobody knows which of the two would be confirmed.
-                self.measured = None;
-            }
-            self.deadline.get_or_insert(now + self.patience());
+            // Nobody knows which of the two would be confirmed.
+            self.measured = None;
         }
+        if is_before(self.at, end) {
+            self.at = end;
+        }
+        if is_before(self.furthest, end) {
+            self.furthest = end;
+        }
+        self.deadline.get_or_insert(now + self.patience());
+        let window = self.promise();
         let offset = from.wrapping_sub(self.first) as usize;
         let payload = part(&self.sending, offset, size);
         Some(Segment {
@@ -566,6 +583,32 @@ impl Connection {
             payload,
             ..Segment::default()
         })
+    }
+
+    /// The place from which a program still hears what carries nothing: it does not listen to what comes from behind the
+    /// room that it has, and one byte may have gone out to ask for more.
+    fn heard_from(&self) -> u32 {
+        let edge = self.first.wrapping_add(self.window);
+        if is_before(edge, self.furthest) {
+            edge
+        } else {
+            self.furthest
+        }
+    }
+
+    /// A segment that only says what has arrived.
+    fn bare(&mut self) -> Segment<'static> {
+        let window = self.promise();
+        Segment {
+            sequence: self.heard_from(),
+            acknowledged: self.next,
+            flags: Flags {
+                ack: true,
+                ..Flags::default()
+            },
+            window,
+            ..Segment::default()
+        }
     }
 
     fn poll_opening(&mut self, now: Instant) -> Option<Segment<'_>> {

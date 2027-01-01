@@ -386,6 +386,144 @@ fn segments_are_small_if_nobody_says_more() {
     }
 }
 
+/// A byte that went out to ask for room is not counted in by a program that had none. Whatever else is said has to come
+/// from where it still listens, or it is not heard.
+#[test]
+fn a_full_program_still_hears() {
+    let mut hand = Hand::open(LIMITS, 65535);
+    hand.window = 0;
+    hand.say("A", b"");
+    hand.connection.write(&[7; 100]);
+    assert!(hand.polled().is_empty());
+    hand.wait();
+    assert_eq!(places(&hand.polled()), [(0, 1)]);
+    hand.say("A", b"upload");
+    assert_eq!(places(&hand.polled()), [(0, 0)]);
+    hand.connection.reset();
+    let all = hand.polled();
+    assert!(all[0].segment.flags.rst);
+    assert_eq!(places(&all), [(0, 0)]);
+}
+
+/// A program may ask whether someone is still there, or whether there is room now, with a segment that says nothing and
+/// comes from just before the next place.
+#[test]
+fn whoever_asks_gets_an_answer() {
+    let mut hand = Hand::open(LIMITS, 65535);
+    for _ in 0..3 {
+        hand.say_at(hand.sequence.wrapping_sub(1), "A", b"");
+        let all = hand.polled();
+        assert_eq!(all.len(), 1);
+        assert_eq!(all[0].segment.acknowledged, hand.sequence);
+        hand.say("A", b"");
+        assert!(hand.polled().is_empty(), "two would never stop answering");
+    }
+}
+
+/// Bytes in the same segment would hide from a program that something is missing.
+#[test]
+fn a_loss_is_told_of_beside_the_bytes() {
+    let mut hand = Hand::open(LIMITS, 65535);
+    for at in 1..4 {
+        hand.say_at(hand.sequence.wrapping_add(at * 1000), "A", &[1; 1000]);
+    }
+    hand.connection.write(&[7; 2000]);
+    assert_eq!(
+        places(&hand.polled()),
+        [(0, 0), (0, 0), (0, 0), (0, 1460), (1460, 540)]
+    );
+}
+
+/// To tell of room that cannot be told of helps nobody.
+#[test]
+fn nothing_is_said_without_news() {
+    let mut hand = Hand::open(LIMITS, 65535);
+    hand.say("A", &[1; 1460]);
+    assert_eq!(hand.polled().len(), 1);
+    for _ in 0..14 {
+        assert_eq!(hand.connection.read(&mut [0; 100]), Read::Bytes(100));
+        assert!(hand.polled().is_empty());
+    }
+}
+
+/// Where a stream ends is said once.
+#[test]
+fn the_end_does_not_move() {
+    let mut hand = Hand::open(LIMITS, 65535);
+    let start = hand.sequence;
+    let at = |place: u32| start.wrapping_add(place);
+    hand.say_at(at(5000), "A", &[1; 1000]);
+    hand.say_at(at(1000), "A", &[1; 500]);
+    hand.say_at(at(2000), "AF", b"");
+    // Another end before that one, and one behind it.
+    hand.say_at(at(1800), "AF", b"");
+    hand.say_at(at(2000), "AF", &[1; 10]);
+    hand.say_at(start, "A", &[1; 1000]);
+    hand.say_at(at(1400), "A", &[1; 600]);
+    assert_eq!(hand.polled().pop().unwrap().segment.acknowledged, at(2001));
+    assert_eq!(hand.read().len(), 2000);
+    assert_eq!(hand.connection.read(&mut [0; 1]), Read::Ended);
+    assert_eq!(hand.connection.held(), 0);
+}
+
+/// Something that fits nowhere may come before the answer is out.
+#[test]
+fn an_opening_is_answered_whatever_comes() {
+    let mut hand = Hand::new(LIMITS, 1000);
+    hand.acknowledged = OURS.wrapping_add(500);
+    hand.say("A", b"");
+    assert!(hand.polled()[0].segment.flags.syn);
+}
+
+/// Room that someone else gave back is told of, too.
+#[test]
+fn more_room_is_told_of() {
+    let mut hand = Hand::open(LIMITS, 65535);
+    hand.connection.limit(0, 0);
+    hand.say("A", &[1; 60_000]);
+    hand.polled();
+    assert_eq!(hand.read().len(), 60_000);
+    hand.polled();
+    hand.connection.limit(1 << 18, 1 << 18);
+    let all = hand.polled();
+    assert_eq!(all.len(), 1);
+    assert_eq!(all[0].segment.window, 65535);
+    hand.connection.limit(1 << 18, 1 << 18);
+    assert!(hand.polled().is_empty());
+}
+
+/// Neither more than the program takes nor more than the device does.
+#[test]
+fn segments_fit_both_ends() {
+    for (packet, largest, wanted) in [(1500, 9000, 1460), (1500, 1000, 1000)] {
+        let limits = Limits { packet, ..LIMITS };
+        let connection = Connection::accept(&request(largest, None, 65535), limits, OURS, true);
+        let mut hand = Hand {
+            connection,
+            ..Hand::new(limits, 65535)
+        };
+        hand.polled();
+        hand.say("A", b"");
+        hand.connection.write(&[7; 9000]);
+        assert_eq!(hand.polled()[0].payload.len(), wanted);
+    }
+}
+
+/// What lies far behind all room is not looked at, not even for what it confirms.
+#[test]
+fn far_segments_confirm_nothing() {
+    let mut hand = Hand::open(LIMITS, 65535);
+    hand.connection.write(b"hello");
+    hand.polled();
+    hand.acknowledged = hand.acknowledged.wrapping_add(5);
+    hand.say_at(hand.sequence.wrapping_add(1 << 20), "A", b"");
+    assert_eq!(hand.polled().len(), 1);
+    assert!(
+        hand.connection.deadline().is_some(),
+        "it still waits for a word"
+    );
+}
+
 /// Much is on its way at first, twice as much after each answer, half of it after a loss, and then a little more each time.
 #[test]
 fn a_loss_makes_it_slower() {
@@ -779,6 +917,16 @@ fn nobody_can_make_it_keep_everything() {
         received: 50_000,
         ..LIMITS
     };
+    // Parts that overlap could be more than there is room for.
+    let mut hand = Hand::open(limits, 65535);
+    for at in 1..50_000 {
+        hand.say_at(hand.sequence.wrapping_add(at), "A", &[1; 1400]);
+    }
+    assert!(
+        hand.connection.held() < 60_000,
+        "{}",
+        hand.connection.held()
+    );
     let mut hand = Hand::open(limits, 65535);
     let start = hand.sequence;
     for at in (1..50_000).rev() {
