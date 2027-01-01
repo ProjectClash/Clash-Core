@@ -4198,6 +4198,104 @@
      "answer"
     ]
    ]
+  },
+  "get/both": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://$web/both HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "get-stays/both": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://$web/both HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\nProxy-Connection: keep-alive\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "read",
+     "15"
+    ],
+    [
+     "send",
+     "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "get/same": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://$web/same HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "get-stays/same": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://$web/same HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\nProxy-Connection: keep-alive\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "read",
+     "2"
+    ],
+    [
+     "send",
+     "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
   }
  }
 }

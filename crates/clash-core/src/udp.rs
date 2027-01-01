@@ -13,7 +13,8 @@ use tokio::time::{Instant, sleep_until, timeout};
 use crate::config::{IpVersion, Outbound, ProxyKind};
 use crate::dns::Whose;
 use crate::outbound;
-use crate::tunnel::{DIAL_TIMEOUT, Hub, Session, Tunnel, chain};
+use crate::packets::BoxPackets;
+use crate::tunnel::{DIAL_TIMEOUT, Guard, Hub, Session, Tunnel, chain};
 
 /// How long nothing may happen before a way out is given up.
 const IDLE: Duration = Duration::from_secs(60);
@@ -106,7 +107,7 @@ impl Table {
 
 /// What a way out needs to know of a target.
 #[derive(Clone, Copy)]
-struct Way {
+struct Lookup {
     /// Whether packets go out by themselves.
     is_direct: bool,
     /// What stands for the address of a name if packets end here, so that nobody is asked for it.
@@ -118,14 +119,14 @@ struct Way {
 async fn find(
     tunnel: &Arc<Tunnel>,
     known: &mut HashMap<String, IpAddr>,
-    way: Way,
+    how: Lookup,
     session: &Session,
 ) -> Result<Option<IpAddr>, String> {
     let connection = &session.connection;
-    if let Some(ip) = way.stands_in {
+    if let Some(ip) = how.stands_in {
         return Ok(connection.dst_ip.or(Some(ip.into())));
     }
-    let is_direct = way.is_direct;
+    let is_direct = how.is_direct;
     let has_own = is_direct && tunnel.names.has_own_for_direct();
     if connection.host.is_empty() || connection.dst_ip.is_some() && !has_own {
         return Ok(connection.dst_ip);
@@ -136,7 +137,7 @@ async fn find(
     let whose = if is_direct { Whose::Direct } else { Whose::Any };
     let found = tunnel
         .names
-        .find_one(tunnel, whose, &connection.host, way.version);
+        .find_one(tunnel, whose, &connection.host, how.version);
     let found = timeout(DIAL_TIMEOUT, found).await;
     let found = found.map_err(|_| "context deadline exceeded".to_owned())?;
     let ip = found.map_err(|why| format!("can't resolve ip: {}", why.why))?;
@@ -180,7 +181,7 @@ async fn serve(
     let Outbound::Proxy(proxy) = last else {
         return;
     };
-    let way = Way {
+    let how = Lookup {
         is_direct: outbound::is_direct(proxy.kind),
         stands_in: match proxy.kind {
             // The answer comes from there.
@@ -191,7 +192,7 @@ async fn serve(
     };
     // Which address stands for which name.
     let mut known = HashMap::new();
-    let ip = match find(tunnel, &mut known, way, &session).await {
+    let ip = match find(tunnel, &mut known, how, &session).await {
         Ok(Some(ip)) => ip,
         Ok(None) => return,
         Err(why) => return tunnel.tell_failure(&session, &route, &why.into()),
@@ -204,55 +205,103 @@ async fn serve(
     tunnel.tell(&session, &route, &chain);
     let guard = tunnel.add(session, &route, chain);
 
-    // Which address the client has for a target. What comes back has to come from that one.
-    let mut told: HashMap<IpAddr, IpAddr> = HashMap::new();
-    let mut next = Some(first);
-    let mut buffer = vec![0; usize::from(u16::MAX)];
-    let mut end = Instant::now() + IDLE;
-    loop {
-        if let Some(Packet {
+    let way = Open {
+        packets,
+        guard,
+        told: Mutex::default(),
+        end: Mutex::new(Instant::now() + IDLE),
+    };
+    // A name may take long to find. What comes back does not wait for that.
+    tokio::select! {
+        () = way.send_all(tunnel, known, how, first, &mut waiting) => {}
+        () = way.receive_all(back) => {}
+        () = way.idle() => {}
+        () = way.guard.open.closed() => {}
+    }
+}
+
+/// A way out that is open.
+struct Open {
+    packets: BoxPackets,
+    guard: Guard,
+    /// Which address the client has for a target. What comes back has to come from that one.
+    told: Mutex<HashMap<IpAddr, IpAddr>>,
+    /// When it is given up if nothing happens.
+    end: Mutex<Instant>,
+}
+
+impl Open {
+    fn note_use(&self) {
+        *self.end.lock().unwrap_or_else(PoisonError::into_inner) = Instant::now() + IDLE;
+    }
+
+    /// Waits until nothing happened for long.
+    async fn idle(&self) {
+        loop {
+            let end = *self.end.lock().unwrap_or_else(PoisonError::into_inner);
+            if end <= Instant::now() {
+                return;
+            }
+            sleep_until(end).await;
+        }
+    }
+
+    /// Sends the packets of the client in their order.
+    async fn send_all(
+        &self,
+        tunnel: &Arc<Tunnel>,
+        mut known: HashMap<String, IpAddr>,
+        how: Lookup,
+        first: Packet,
+        waiting: &mut mpsc::Receiver<Packet>,
+    ) {
+        let mut next = Some(first);
+        while let Some(Packet {
             mut session,
             payload,
-        }) = next.take()
-            && let given = session.address()
-            && tunnel.prepare(&mut session).is_ok()
+        }) = next
         {
-            match find(tunnel, &mut known, way, &session).await {
-                Ok(Some(ip)) => {
-                    if let Some(given) = given {
-                        told.entry(ip).or_insert(given);
+            let given = session.address();
+            if tunnel.prepare(&mut session).is_ok() {
+                match find(tunnel, &mut known, how, &session).await {
+                    Ok(Some(ip)) => {
+                        if let Some(given) = given {
+                            let mut told = self.told.lock().unwrap_or_else(PoisonError::into_inner);
+                            told.entry(ip).or_insert(given);
+                        }
+                        let to = SocketAddr::new(ip, session.connection.dst_port);
+                        if self.packets.send(&payload, to).await.is_ok() {
+                            self.guard.count_up(payload.len());
+                            self.note_use();
+                        }
                     }
-                    let to = SocketAddr::new(ip, session.connection.dst_port);
-                    if packets.send(&payload, to).await.is_ok() {
-                        guard.count_up(payload.len());
-                        end = Instant::now() + IDLE;
-                    }
+                    Ok(None) => {}
+                    Err(why) => tunnel.log.warn(|| format!("[UDP] Resolve Ip error: {why}")),
                 }
-                Ok(None) => {}
-                Err(why) => tunnel.log.warn(|| format!("[UDP] Resolve Ip error: {why}")),
             }
+            next = waiting.recv().await;
         }
-        tokio::select! {
-            packet = waiting.recv() => match packet {
-                Some(packet) => next = Some(packet),
-                None => return,
-            },
-            received = packets.receive(&mut buffer) => {
-                match received {
-                    Ok((count, from)) => {
-                        guard.count_down(count);
-                        end = Instant::now() + IDLE;
-                        let ip = told.get(&from.ip()).copied().unwrap_or(from.ip());
-                        back(&buffer[..count], SocketAddr::new(ip, from.port()));
-                    }
-                    // Nothing will ever come. The next packet may have another way.
-                    Err(why) if why.kind() == ErrorKind::UnexpectedEof => return,
-                    // It is about a packet sent before, which nobody took.
-                    Err(_) => {}
+    }
+
+    /// Hands on what comes back, until nothing can come any more.
+    async fn receive_all(&self, back: impl Fn(&[u8], SocketAddr)) {
+        let mut buffer = vec![0; usize::from(u16::MAX)];
+        loop {
+            match self.packets.receive(&mut buffer).await {
+                Ok((count, from)) => {
+                    self.guard.count_down(count);
+                    self.note_use();
+                    let ip = {
+                        let told = self.told.lock().unwrap_or_else(PoisonError::into_inner);
+                        told.get(&from.ip()).copied().unwrap_or(from.ip())
+                    };
+                    back(&buffer[..count], SocketAddr::new(ip, from.port()));
                 }
+                // The next packet may have another way.
+                Err(why) if why.kind() == ErrorKind::UnexpectedEof => return,
+                // It is about a packet sent before, which nobody took.
+                Err(_) => {}
             }
-            () = sleep_until(end) => return,
-            () = guard.open.closed() => return,
         }
     }
 }

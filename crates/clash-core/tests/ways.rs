@@ -775,3 +775,274 @@ async fn with_a_root_of_our_own() {
         }
     }
 }
+
+#[tokio::test]
+async fn a_client_that_stays_goes_by_the_new_profile() {
+    let web = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+        .await
+        .expect("a port");
+    let target = web.local_addr().expect("an address");
+    let (core, address) = start("rules: ['MATCH,REJECT']").await;
+    let mut client = TcpStream::connect(address).await.expect("the core");
+    let request = format!(
+        "GET http://{target}/ HTTP/1.1\r\nHost: {target}\r\nProxy-Connection: keep-alive\r\n\r\n"
+    );
+    client
+        .write_all(request.as_bytes())
+        .await
+        .expect("the core");
+    let mut start = [0; 12];
+    client.read_exact(&mut start).await.expect("an answer");
+    assert_eq!(&start, b"HTTP/1.1 502");
+    read_to(&mut client, b"\r\n\r\n").await;
+    let profile = format!("mixed-port: {}\nrules: ['MATCH,DIRECT']", address.port());
+    core.change(config(&profile)).await.expect("a change");
+    client
+        .write_all(request.as_bytes())
+        .await
+        .expect("the core");
+    timeout(LONG, web.accept())
+        .await
+        .expect("it still goes by the old rules")
+        .expect("the core");
+}
+
+/// A server of DNS that says what `answers` makes of a question, over UDP and TCP.
+async fn names_from(
+    answers: impl Fn(&[u8], bool) -> Option<Vec<u8>> + Send + Sync + 'static,
+) -> u16 {
+    let (packets, streams) = common::names::both().await.expect("a port");
+    let port = packets.local_addr().expect("an address").port();
+    let answers = std::sync::Arc::new(answers);
+    let own = std::sync::Arc::clone(&answers);
+    tokio::spawn(async move {
+        let mut buffer = [0; 2000];
+        while let Ok((count, from)) = packets.recv_from(&mut buffer).await {
+            if let Some(answer) = own(&buffer[..count], false) {
+                packets.send_to(&answer, from).await.expect("the core");
+            }
+        }
+    });
+    tokio::spawn(async move {
+        while let Ok((mut stream, _)) = streams.accept().await {
+            let length = stream.read_u16().await.expect("a question");
+            let mut asked = vec![0; usize::from(length)];
+            stream.read_exact(&mut asked).await.expect("a question");
+            if let Some(answer) = answers(&asked, true) {
+                let length = u16::try_from(answer.len()).expect("a short answer");
+                let answer = [&length.to_be_bytes()[..], &answer].concat();
+                stream.write_all(&answer).await.expect("the core");
+            }
+        }
+    });
+    port
+}
+
+#[tokio::test]
+async fn what_comes_back_does_not_wait_for_a_name() {
+    let port = names_from(|_, _| None).await;
+    let profile =
+        format!("dns: {{enable: true, use-system-hosts: false, nameserver: ['127.0.0.1:{port}']}}");
+    let (_core, address) = start(&profile).await;
+    let echo = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0))
+        .await
+        .expect("a socket");
+    let port = echo.local_addr().expect("an address").port().to_be_bytes();
+    let client = client_of(address).await;
+    let known = [&[0, 0, 0, 1, 127, 0, 0, 1][..], &port, b"x"].concat();
+    client.send(&known).await.expect("the core");
+    let mut buffer = [0; 100];
+    let (_, way_out) = timeout(LONG, echo.recv_from(&mut buffer))
+        .await
+        .expect("soon")
+        .expect("a packet");
+    let unknown = [&b"\0\0\0\x03\x0cslow.example"[..], &port, b"x"].concat();
+    client.send(&unknown).await.expect("the core");
+    sleep(Duration::from_millis(200)).await;
+    echo.send_to(b"back", way_out).await.expect("the core");
+    let count = timeout(Duration::from_secs(2), client.recv(&mut buffer))
+        .await
+        .expect("it waits for the name")
+        .expect("a packet");
+    assert!(buffer[..count].ends_with(b"back"));
+}
+
+/// An answer with so many addresses, of which the last is good.
+fn many(question: &[u8], count: u16) -> Vec<u8> {
+    let question = &question[..12 + 19];
+    let record = |address: [u8; 4]| {
+        let head = [0xc0, 12, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4];
+        [&head[..], &address].concat()
+    };
+    let mut answer = question.to_vec();
+    answer[2..12].copy_from_slice(&[0x81, 0x80, 0, 1, 0, 0, 0, 0, 0, 0]);
+    answer[6..8].copy_from_slice(&count.to_be_bytes());
+    for _ in 1..count {
+        answer.extend(record(FALSE));
+    }
+    answer.extend(record(TRUE));
+    answer
+}
+
+#[tokio::test]
+async fn an_answer_that_is_cut_is_asked_for_over_tcp() {
+    let port = names_from(|question, is_stream| {
+        let mut answer = many(question, 3);
+        if !is_stream {
+            answer[2] |= 2;
+            answer.truncate(answer.len() - 5);
+        }
+        Some(answer)
+    });
+    let (_core, address) = start(&answering(&format!("127.0.0.1:{}", port.await))).await;
+    let client = client_of(address).await;
+    let answer = ask_by_packet(&client, &question(b"which"), LONG).await;
+    let answer = answer.expect("an answer");
+    assert_eq!(answer[10 + 3] & 15, 0, "the lookup failed");
+    assert_eq!(answer[10 + 7], 3);
+}
+
+#[tokio::test]
+async fn a_client_gets_as_much_as_it_asks_for() {
+    let port = names_from(|question, is_stream| (!is_stream).then(|| many(question, 300))).await;
+    let profile = format!("nameserver: ['127.0.0.1:{port}']");
+    let (_core, address) = loop {
+        let free = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).await;
+        let address = free.and_then(|free| free.local_addr()).expect("a port");
+        let profile = format!("dns: {{enable: true, listen: '{address}', {profile}}}");
+        let core = Core::new(config(&profile)).expect("a core");
+        core.open().await;
+        if TcpStream::connect(address).await.is_ok() {
+            break (core, address);
+        }
+    };
+    let client = client_of(address).await;
+    let mut asked = plain_question(b"which");
+    asked[11] = 1;
+    asked.extend([0, 0, 41, 0x20, 0, 0, 0, 0, 0, 0, 0]);
+    client.send(&asked).await.expect("the core");
+    let mut buffer = vec![0; 9000];
+    let count = timeout(LONG, client.recv(&mut buffer)).await.expect("soon");
+    let count = count.expect("an answer");
+    assert_eq!(buffer[3] & 15, 0, "the lookup failed");
+    assert!(count > 4096, "only {count} bytes");
+}
+
+#[tokio::test]
+async fn all_name_servers_learn_of_another_network() {
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+        .await
+        .expect("a port");
+    let port = listener.local_addr().expect("an address").port();
+    // Plain HTTP, so that there is a connection to keep.
+    let server = format!("http://127.0.0.1:{port}/dns-query");
+    let profile = format!(
+        "{}\n  nameserver-policy: {{'+.example': '{server}'}}",
+        answering("127.0.0.1:1")
+    );
+    let (came, mut counted) = tokio::sync::mpsc::unbounded_channel();
+    tokio::spawn(async move {
+        while let Ok((mut stream, _)) = listener.accept().await {
+            came.send(()).expect("the test");
+            tokio::spawn(async move {
+                loop {
+                    let mut head = Vec::new();
+                    while !head.ends_with(b"\r\n\r\n") {
+                        let Ok(byte) = stream.read_u8().await else {
+                            return;
+                        };
+                        head.push(byte);
+                    }
+                    // Whatever is asked, it is refused, and the connection stays.
+                    let answer = b"HTTP/1.1 200 OK\r\nContent-Length: 12\r\n\r\n\0\0\x81\x83\0\0\0\0\0\0\0\0";
+                    stream.write_all(answer).await.expect("the core");
+                }
+            });
+        }
+    });
+    let (core, address) = start(&profile).await;
+    let client = client_of(address).await;
+    for name in [b"which", b"other"] {
+        ask_by_packet(&client, &question(name), LONG)
+            .await
+            .expect("an answer");
+    }
+    assert!(counted.try_recv().is_ok());
+    assert!(counted.try_recv().is_err(), "nothing is kept");
+    core.hub.network_changed();
+    ask_by_packet(&client, &question(b"again"), LONG)
+        .await
+        .expect("an answer");
+    assert!(counted.try_recv().is_ok(), "the old connection is used");
+}
+
+#[tokio::test]
+async fn packets_do_not_come_back_by_another_address() {
+    let any = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0))
+        .await
+        .expect("a socket");
+    // Nothing is sent. The system says from where it would be.
+    let own = match any.connect((Ipv4Addr::new(192, 0, 2, 1), 1)).await {
+        Ok(()) => any.local_addr().expect("an address").ip(),
+        // This machine has no other address.
+        Err(_) => return,
+    };
+    let (core, address) = start("allow-lan: true").await;
+    let target = any.local_addr().expect("an address");
+    let echo = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0))
+        .await
+        .expect("a socket");
+    let inner = [
+        &[0, 0, 0, 1, 127, 0, 0, 1][..],
+        &echo.local_addr().expect("an address").port().to_be_bytes(),
+        b"round",
+    ];
+    let std::net::IpAddr::V4(ip) = own else {
+        panic!("{target} is no address of IPv4");
+    };
+    let outer = [
+        &[0, 0, 0, 1][..],
+        &ip.octets(),
+        &address.port().to_be_bytes(),
+        &inner.concat(),
+    ];
+    let client = client_of((Ipv4Addr::LOCALHOST, address.port()).into()).await;
+    client.send(&outer.concat()).await.expect("the core");
+    let mut buffer = [0; 100];
+    let came = timeout(Duration::from_millis(500), echo.recv_from(&mut buffer)).await;
+    assert!(came.is_err(), "it went through the core twice");
+    drop(core);
+}
+
+#[tokio::test]
+async fn a_server_that_is_kept_can_be_let_go() {
+    let web = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+        .await
+        .expect("a port");
+    let target = web.local_addr().expect("an address");
+    let (core, address) = start("").await;
+    let mut client = TcpStream::connect(address).await.expect("the core");
+    let request = format!(
+        "GET http://{target}/ HTTP/1.1\r\nHost: {target}\r\nProxy-Connection: keep-alive\r\n\r\n"
+    );
+    for _ in 0..3 {
+        client
+            .write_all(request.as_bytes())
+            .await
+            .expect("the core");
+        let (mut server, _) = timeout(LONG, web.accept())
+            .await
+            .expect("the old one is used")
+            .expect("the core");
+        read_to(&mut server, b"\r\n\r\n").await;
+        let answer = b"HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nbody";
+        server.write_all(answer).await.expect("the core");
+        read_to(&mut client, b"\r\n\r\nbody").await;
+        let tunnel = core.hub.now();
+        for open in tunnel.connections.all() {
+            open.close();
+        }
+        assert!(read_for(&mut server, LONG).await.1, "it is still open");
+        assert!(tunnel.connections.all().is_empty());
+    }
+}
