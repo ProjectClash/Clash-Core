@@ -1,4 +1,6 @@
 //! Requests of HTTP/1. The name is in the address that is asked for, or else in the field `Host`.
+//!
+//! The reference looks into HTTP/2 without TLS as well. That is not done yet: its first bytes say that there is nothing.
 
 use std::net::{IpAddr, Ipv6Addr};
 
