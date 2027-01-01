@@ -10,7 +10,10 @@
 //! - One that says it may sign others, if the one that signed it is pinned. So is one that has policies that are critical,
 //!   itself or in one between the two.
 //! - One that knows nothing newer than AES with CBC.
+//! - One with a name like `*.test`, with a single part behind the star, if the one that signed it is pinned.
 //! - A name that is none, like `-a.test` or one with letters that are not of ASCII, even with `skip-cert-verify`.
+//!
+//! Of our own keys, one of a curve that leaves out its public half is refused as well, and one of RSA of 8192 bits.
 
 use std::fs;
 use std::io;
@@ -21,7 +24,7 @@ use std::sync::Arc;
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::client::{Resumption, verify_server_name};
 use rustls::crypto::verify_tls13_signature_with_raw_key;
-use rustls::pki_types::pem::PemObject;
+use rustls::pki_types::pem::{self, PemObject};
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName, UnixTime};
 use rustls::server::ParsedCertificate;
 use rustls::sign::{CertifiedKey, SingleCertAndKey};
@@ -262,7 +265,17 @@ impl ServerCertVerifier for Verifier {
     }
 }
 
-/// Our own certificate and its key: both the text itself, or both a path.
+/// Says why this is no PEM, without what is in it: it may be a key.
+fn damaged(why: pem::Error) -> String {
+    match why {
+        pem::Error::NoItemsFound => "no items found".to_owned(),
+        pem::Error::Io(why) => why.to_string(),
+        _ => "damaged PEM".to_owned(),
+    }
+}
+
+/// Our own certificate and its key: both the text itself, or both a path. Errors are shown and logged, so they say nothing of
+/// either, not even what was taken for a path.
 fn own(
     options: &Options<'_>,
     find: Find<'_>,
@@ -272,17 +285,17 @@ fn own(
         key: &[u8],
     ) -> Result<(Vec<CertificateDer<'static>>, PrivateKeyDer<'static>), String> {
         let chain = CertificateDer::pem_slice_iter(certificate).collect::<Result<Vec<_>, _>>();
-        let chain = chain.map_err(|why| why.to_string())?;
+        let chain = chain.map_err(damaged)?;
         if chain.is_empty() {
             return Err("tls: failed to find any PEM data in certificate input".to_owned());
         }
-        let key = PrivateKeyDer::from_pem_slice(key).map_err(|why| why.to_string())?;
+        let key = PrivateKeyDer::from_pem_slice(key).map_err(damaged)?;
         Ok((chain, key))
     }
     let (certificate, key) = (options.certificate, options.private_key);
     parse(certificate.as_bytes(), key.as_bytes()).or_else(|as_text| {
         let read = |path| {
-            let path = find(path).map_err(|why| why.0)?;
+            let path = find(path).map_err(|_| "no file that may be read")?;
             fs::read(path).map_err(|why| why.to_string())
         };
         let as_path = || parse(&read(certificate)?, &read(key)?);
@@ -383,7 +396,10 @@ impl Options<'_> {
 /// # Errors
 /// Returns why there is none, or why the server is not trusted.
 pub async fn open(way: &dyn Way, options: Option<Options<'_>>) -> io::Result<BoxStream> {
-    let stream = way.stream().await?;
+    let stream = way.stream().await.map_err(|why| {
+        let said = format!("{} connect error: {why}", way.name());
+        io::Error::new(why.kind(), Error(said))
+    })?;
     let Some(options) = options else {
         return Ok(stream);
     };
@@ -396,6 +412,9 @@ mod tests {
     use tokio::io::{AsyncReadExt, AsyncWriteExt, BufWriter, duplex};
     use tokio::time::timeout;
 
+    use std::io::{self, ErrorKind};
+    use std::net::SocketAddr;
+    use std::path::PathBuf;
     use std::sync::Arc;
     use std::time::Duration;
 
@@ -417,7 +436,11 @@ mod tests {
         own, pin, server_name,
     };
     use crate::Error;
+    use crate::config::IpVersion;
+    use crate::packets::BoxPackets;
     use crate::proxies::testing::Near;
+    use crate::proxies::{Opening, Way};
+    use crate::stream::BoxStream;
     use crate::tls::CRYPTO;
 
     type Issuer = CertifiedIssuer<'static, KeyPair>;
@@ -759,6 +782,8 @@ mod tests {
             (&[23, 3], false),
             (&[23, 3, 3, 0, 50], false),
             (&[23, 3, 3, 0, 50, 1, 2], false),
+            // All of one, but not from the server.
+            (&[&[23, 3, 3, 0, 32][..], &[7; 32]].concat(), false),
         ] {
             let setup = ServerConfig::builder_with_provider(Arc::clone(&CRYPTO))
                 .with_safe_default_protocol_versions()
@@ -772,19 +797,27 @@ mod tests {
                 skip_cert_verify: true,
                 ..Options::default()
             };
+            let (hears, was_heard) = tokio::sync::oneshot::channel();
             let served = async {
                 let mut stream = greeter.accept(server.stream).await.unwrap();
                 stream.write_all(b"bye").await.unwrap();
                 stream.flush().await.unwrap();
                 let (mut stream, _) = stream.into_inner();
+                // What is no good can take with it what came before.
+                was_heard.await.unwrap();
                 stream.write_all(rest).await.unwrap();
             };
-            let (opened, ()) = tokio::join!(open(&near, Some(options)), served);
-            let mut heard = Vec::new();
-            let mut stream = opened.unwrap();
-            let end = stream.read_to_end(&mut heard).await;
-            assert_eq!(heard, b"bye");
-            assert_eq!(end.is_ok(), is_end, "{rest:?}: {end:?}");
+            let client = async {
+                let mut stream = open(&near, Some(options)).await.unwrap();
+                let mut heard = [0; 3];
+                stream.read_exact(&mut heard).await.unwrap();
+                assert_eq!(&heard, b"bye");
+                hears.send(()).unwrap();
+                stream
+            };
+            let (mut stream, ()) = tokio::join!(client, served);
+            let end = stream.read_to_end(&mut Vec::new()).await;
+            assert_eq!(end.as_ref().ok(), is_end.then_some(&0), "{rest:?}: {end:?}");
             assert_eq!(stream.read(&mut [0; 1]).await.is_ok(), is_end);
         }
     }
@@ -920,6 +953,30 @@ mod tests {
                     let is_signature = why.is_none_or(|why| why.contains("BadSignature"));
                     assert!(is_signature, "{case}");
                 }
+            }
+        }
+    }
+
+    /// The check of TLS 1.2 is our own.
+    #[tokio::test]
+    async fn servers_may_have_keys_of_any_kind() {
+        for kind in [
+            &rcgen::PKCS_ECDSA_P256_SHA256,
+            &rcgen::PKCS_ECDSA_P384_SHA384,
+            &rcgen::PKCS_ED25519,
+        ] {
+            let key = KeyPair::generate_for(kind).unwrap();
+            let own = CertificateParams::new(Vec::new()).unwrap();
+            let own = own.self_signed(&key).unwrap();
+            let key = PrivateKeyDer::Pkcs8(key.serialize_der().into());
+            for version in [&TLS12, &TLS13] {
+                let options = Options {
+                    name: "a.test",
+                    skip_cert_verify: true,
+                    ..Options::default()
+                };
+                let why = met(&[own.der().clone()], &key, version, options).await;
+                assert_eq!(why, None, "{kind:?} {version:?}");
             }
         }
     }
@@ -1092,7 +1149,118 @@ mod tests {
         assert_eq!(found, Ok(vec![certificate.der().clone()]));
         for refused in refused {
             let why = refused.unwrap_err();
-            assert!(why.ends_with("or path error: not there"), "{why}");
+            assert!(
+                why.ends_with("or path error: no file that may be read"),
+                "{why}"
+            );
+        }
+    }
+
+    /// A server whose profile may read no file, or that cannot be reached.
+    struct Strict(Near, bool);
+
+    impl Way for Strict {
+        fn name(&self) -> String {
+            self.0.name()
+        }
+
+        fn stream(&self) -> Opening<'_, BoxStream> {
+            if self.1 {
+                return self.0.stream();
+            }
+            Box::pin(async { Err(io::Error::new(ErrorKind::ConnectionRefused, "refused")) })
+        }
+
+        fn address(&self, version: Option<IpVersion>) -> Opening<'_, SocketAddr> {
+            self.0.address(version)
+        }
+
+        fn packets(&self, at: SocketAddr) -> Opening<'_, BoxPackets> {
+            self.0.packets(at)
+        }
+
+        fn file(&self, path: &str) -> Result<PathBuf, Error> {
+            Err(Error(format!("path is not allowed: {path}")))
+        }
+    }
+
+    /// What is no key is taken for a path, and both are told about when they fail. Whoever reads that must not get the key.
+    #[tokio::test]
+    async fn no_error_says_what_is_in_a_key() {
+        let key = KeyPair::generate().unwrap();
+        let own = CertificateParams::new(Vec::new()).unwrap();
+        let own = own.self_signed(&key).unwrap().pem();
+        let key = key.serialize_pem();
+        let secret = key.lines().nth(1).unwrap();
+        let broken = [
+            // As YAML folds it.
+            key.replace('\n', " "),
+            key.replace("-----\n", "----- "),
+            key.replace("-----END", "----END"),
+            key.replace("-----BEGIN", "----BEGIN"),
+            key.replace("-----BEGIN PRIVATE", "-----BEGIN PUBLIC"),
+            key.replacen(secret, &format!("{secret}!"), 1),
+            secret.to_owned(),
+        ];
+        for broken in &broken {
+            // Someone may take one for the other.
+            for (certificate, private_key) in [(&own, broken), (broken, &key), (broken, broken)] {
+                let way = Strict(Near::new().await.0, true);
+                let options = Options {
+                    name: "a.test",
+                    certificate,
+                    private_key,
+                    ..Options::default()
+                };
+                let why = open(&way, Some(options)).await.err().unwrap().to_string();
+                assert!(why.contains("parse certificate failed"), "{why}");
+                // Not as text, and not as numbers either.
+                let digits: Vec<_> = secret.bytes().take(8).map(|it| it.to_string()).collect();
+                for part in [
+                    &secret[..8],
+                    &digits.join(", "),
+                    "BEGIN",
+                    "66, 69, 71, 73, 78",
+                ] {
+                    assert!(!why.contains(part), "{part} is in {why}");
+                }
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn the_way_says_which_files_may_be_read() {
+        let key = KeyPair::generate().unwrap();
+        let own = CertificateParams::new(Vec::new()).unwrap();
+        let own = own.self_signed(&key).unwrap();
+        let folder = std::env::temp_dir().join(format!("clash-way-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let (one, other) = (folder.join("certificate"), folder.join("key"));
+        std::fs::write(&one, own.pem()).unwrap();
+        std::fs::write(&other, key.serialize_pem()).unwrap();
+        let options = Options {
+            name: "a.test",
+            certificate: one.to_str().unwrap(),
+            private_key: other.to_str().unwrap(),
+            ..Options::default()
+        };
+        let way = Strict(Near::new().await.0, true);
+        let why = open(&way, Some(options)).await.err().unwrap().to_string();
+        std::fs::remove_dir_all(&folder).unwrap();
+        assert!(
+            why.ends_with("or path error: no file that may be read"),
+            "{why}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_server_that_cannot_be_reached_is_named() {
+        let way = Strict(Near::new().await.0, false);
+        for options in [None, Some(Options::default())] {
+            let why = open(&way, options).await.err().unwrap();
+            assert_eq!(why.kind(), ErrorKind::ConnectionRefused);
+            let expected = "Clash Core: near:1 connect error: refused";
+            assert_eq!(why.to_string(), expected);
         }
     }
 
