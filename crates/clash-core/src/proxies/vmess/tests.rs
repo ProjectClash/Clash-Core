@@ -41,6 +41,7 @@ const LONG: Duration = Duration::from_secs(10);
 thread_local! {
     static NEXT: Cell<u8> = const { Cell::new(0) };
     static PADDING: Cell<u8> = const { Cell::new(0) };
+    static CLOCK: Cell<u64> = const { Cell::new(1_800_000_000) };
 }
 
 /// What comes instead of chance: 0, 1, 2 and so on.
@@ -51,6 +52,7 @@ const COUNTING: Chance = Chance {
         }
     },
     padding: || PADDING.get(),
+    clock: || CLOCK.get(),
 };
 
 static MADE: LazyLock<rcgen::CertifiedKey<rcgen::KeyPair>> = LazyLock::new(|| {
@@ -133,7 +135,6 @@ impl Talk {
         let security = security(&options.cipher).unwrap().unwrap();
         Setup {
             chance: COUNTING,
-            now: 1_800_000_000,
             ..Setup::new(&options, security)
         }
     }
@@ -1423,9 +1424,9 @@ fn a_request_has_the_time_and_chance_of_its_own() {
         let since = SystemTime::now().duration_since(UNIX_EPOCH);
         since.expect("later").as_secs()
     };
-    let before = seconds();
     let setup = Setup::new(&options(), Security::None);
-    assert!((before..=seconds()).contains(&setup.now));
+    let before = seconds();
+    assert!((before..=seconds()).contains(&(setup.chance.clock)()));
 
     let all: HashSet<[u8; 32]> = (0..8)
         .map(|_| {
@@ -1437,4 +1438,66 @@ fn a_request_has_the_time_and_chance_of_its_own() {
     assert_eq!(all.len(), 8);
     let paddings: HashSet<u8> = (0..2000).map(|_| (setup.chance.padding)()).collect();
     assert_eq!(paddings, (0..16).collect());
+}
+
+/// The first packet may come long after the way for it was opened, and a server refuses a request that is two minutes off.
+#[tokio::test]
+async fn the_time_is_that_of_the_request_and_not_of_the_way() {
+    soon(async {
+        let talk = talks()
+            .into_values()
+            .find(|talk| talk.packet_encoding.is_empty())
+            .expect("one");
+        let mut heard = Vec::new();
+        for opened in [1_800_000_500, 1_800_000_000] {
+            CLOCK.set(opened);
+            let (near, mut server) = duplex(1 << 16);
+            let packets = talk.setup().packets(Box::new(near), Encoding::Plain).await;
+            let packets = packets.unwrap();
+            NEXT.set(0);
+            CLOCK.set(1_800_000_500);
+            packets.send(b"hello", talk.target(0)).await.unwrap();
+            drop(packets);
+            let mut all = Vec::new();
+            server.read_to_end(&mut all).await.unwrap();
+            heard.push(all);
+        }
+        assert!(!heard[0].is_empty());
+        assert_eq!(heard[0], heard[1]);
+        CLOCK.set(1_800_000_000);
+    })
+    .await;
+}
+
+/// The longest packet of UDP over IPv4 has 65,507 bytes, and a chunk has room for it unless it may be padded.
+#[tokio::test]
+async fn the_longest_packets_go_with_their_target() {
+    soon(async {
+        for (cipher, tag) in [("none", 0), ("aes-128-gcm", 16), ("chacha20-poly1305", 16)] {
+            let options = Vmess {
+                cipher: cipher.to_owned(),
+                ..options()
+            };
+            let setup = Setup::new(&options, security(cipher).unwrap().unwrap());
+            let (near, mut server) = duplex(1 << 20);
+            let packets = setup.packets(Box::new(near), Encoding::Addressed).await;
+            let packets = packets.unwrap();
+            let to = "192.0.2.1:53".parse().unwrap();
+            packets.send(b"", to).await.unwrap();
+            let mut room = vec![0; 1 << 20];
+            let first = server.read(&mut room).await.unwrap();
+            assert!(first > 0);
+            for length in [65_448, 65_449, 65_507] {
+                packets.send(&pattern(length), to).await.unwrap();
+                let chunk = 2 + 1 + 4 + 2 + length + tag;
+                let read = timeout(LONG, server.read_exact(&mut room[..chunk])).await;
+                read.expect("it was sent").unwrap();
+            }
+            // One that no packet of UDP can hold is not sent.
+            packets.send(&pattern(65_529), to).await.unwrap();
+            let more = timeout(Duration::from_millis(20), server.read_u8()).await;
+            assert!(more.is_err(), "{more:?}");
+        }
+    })
+    .await;
 }

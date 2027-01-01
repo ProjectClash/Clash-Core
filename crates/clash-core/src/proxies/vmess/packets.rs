@@ -9,7 +9,7 @@ use std::task::{Context, Poll, Wake, Waker, ready};
 use tokio::io::ReadBuf;
 
 use super::chunks::{LONGEST, Security};
-use super::header::{Request, TAG, put_target, take_target};
+use super::header::{Request, put_target, take_target};
 use super::stream::{Connection, Core};
 use crate::packets::Packets;
 use crate::proxies::address::Address;
@@ -234,8 +234,8 @@ impl Packing for Chunked {
         let mut front = Vec::new();
         if self.has_targets {
             put_in_front(to, &mut front);
-            // A chunk has room for a little less than the longest packet there is. On the way it would be lost, too.
-            if front.len() + packet.len() + TAG + 64 > usize::from(u16::MAX) {
+            // The longest packets there are have no room beside padding. On the way they would be lost, too.
+            if front.len() + packet.len() > self.core.room() {
                 return Ok(false);
             }
         } else if packet.is_empty() || *self.first.get_or_insert(to) != to {

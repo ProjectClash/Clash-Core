@@ -18,12 +18,14 @@ pub const TAG: usize = 16;
 /// How long a target can be: the port, the kind, and the longest name.
 const TARGET: usize = 2 + 1 + 1 + 255;
 
-/// Where bytes and numbers come from that nobody can guess.
+/// Where bytes and numbers come from that nobody can guess, and the time.
 #[derive(Clone, Copy)]
 pub struct Chance {
     pub fill: fn(&mut [u8]),
     /// How many bytes are put behind a request, which is less than 16.
     pub padding: fn() -> u8,
+    /// Seconds since 1970. It is asked when a request is written, as that may be long after the way was opened.
+    pub clock: fn() -> u64,
 }
 
 impl Chance {
@@ -172,8 +174,6 @@ pub struct Request<'a> {
     pub to: Option<Address<'a>>,
     pub security: u8,
     pub option: u8,
-    /// Seconds since 1970.
-    pub now: u64,
 }
 
 impl Request<'_> {
@@ -181,7 +181,7 @@ impl Request<'_> {
     pub fn write(self, user: &[u8; 16], chance: Chance, out: &mut Vec<u8>) -> io::Result<Session> {
         let (key, nonce) = (chance.bytes(), chance.bytes());
         let mut who = [0; 16];
-        who[..8].copy_from_slice(&self.now.to_be_bytes());
+        who[..8].copy_from_slice(&(chance.clock)().to_be_bytes());
         who[8..12].copy_from_slice(&chance.bytes::<4>());
         let sum = crc32(&who[..12]);
         who[12..].copy_from_slice(&sum.to_be_bytes());

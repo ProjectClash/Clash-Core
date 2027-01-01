@@ -6,7 +6,7 @@ use std::task::{Context, Poll, ready};
 
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 
-use super::chunks::{Chunks, LONGEST, Shape};
+use super::chunks::{Chunks, LONGEST, Security, Shape};
 use super::header::{Chance, Request, Session, TAG};
 use crate::proxies::wire::{Wire, broken, cut_short};
 use crate::stream::BoxStream;
@@ -53,6 +53,14 @@ impl Core {
             talk: None,
             behind: 0,
         }
+    }
+
+    /// How much fits into a chunk, whatever padding it gets.
+    pub fn room(&self) -> usize {
+        let is_sealed = self.shape.security != Security::None;
+        let tag = if is_sealed { TAG } else { 0 };
+        let padding = if is_sealed && self.shape.pads { 63 } else { 0 };
+        usize::from(u16::MAX) - tag - padding
     }
 
     pub fn has_begun(&self) -> bool {

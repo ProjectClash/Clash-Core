@@ -51,6 +51,7 @@ const CHANCE: Chance = Chance {
         random(&mut byte);
         byte[0] % 16
     },
+    clock: now,
 };
 
 fn now() -> u64 {
@@ -309,7 +310,6 @@ struct Setup {
     user: [u8; 16],
     shape: Shape,
     chance: Chance,
-    now: u64,
 }
 
 impl Setup {
@@ -323,7 +323,6 @@ impl Setup {
                 seals_lengths: options.authenticated_length,
             },
             chance: CHANCE,
-            now: now(),
         }
     }
 
@@ -334,7 +333,6 @@ impl Setup {
             to,
             security,
             option,
-            now: self.now,
         }
     }
 
