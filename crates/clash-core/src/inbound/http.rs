@@ -9,7 +9,7 @@ use tokio::net::TcpStream;
 use tokio::time::timeout;
 
 use super::{Client, relay};
-use crate::base64::{Letters, decode};
+use crate::base64::{Letters, decode, encode};
 use crate::http1::{Body, Head, copy_body};
 use crate::net::split_host_port;
 use crate::rules::Inbound;
@@ -61,7 +61,7 @@ pub async fn serve(client: &Client, mut stream: Peekable<TcpStream>) -> io::Resu
             return Ok(());
         };
         let [method, address, version] = request.line.clone();
-        if !version.starts_with("HTTP/") {
+        if !request.is_request() {
             return Ok(());
         }
         let stays = request
@@ -73,14 +73,10 @@ pub async fn serve(client: &Client, mut stream: Peekable<TcpStream>) -> io::Resu
             is_trusted = true;
         }
         if let Some(status) = refused.filter(|_| !is_trusted) {
-            // What the client sent along is in the way of its next request.
-            let body = request.request_body()?;
-            answer(&mut stream, &version, status, stays).await?;
-            if !stays {
-                return Ok(());
+            if refuse(&mut stream, &request, status, stays).await? {
+                continue;
             }
-            copy_body(&mut stream, &mut tokio::io::sink(), body).await?;
-            continue;
+            return Ok(());
         }
 
         if method == "CONNECT" {
@@ -106,14 +102,15 @@ pub async fn serve(client: &Client, mut stream: Peekable<TcpStream>) -> io::Resu
             host => host,
         };
         let host = host.strip_suffix(":80").unwrap_or(host).to_owned();
-        if url.scheme.is_empty() || host.is_empty() {
-            let body = request.request_body()?;
-            answer(&mut stream, &version, "400 Bad Request", stays).await?;
-            if !stays {
-                return Ok(());
+        if is_upgrade && host.is_empty() {
+            return Ok(());
+        }
+        // An upgrade goes by its host alone.
+        if !is_upgrade && (url.scheme.is_empty() || host.is_empty()) {
+            if refuse(&mut stream, &request, "400 Bad Request", stays).await? {
+                continue;
             }
-            copy_body(&mut stream, &mut tokio::io::sink(), body).await?;
-            continue;
+            return Ok(());
         }
         let target = match split_host_port(&host) {
             Ok((name, port)) => (name.to_owned(), port.parse().unwrap_or(0)),
@@ -126,6 +123,13 @@ pub async fn serve(client: &Client, mut stream: Peekable<TcpStream>) -> io::Resu
             request.remove_proxy_fields();
         } else {
             request.remove_hop_fields();
+            if let Some((name, password)) = &url.user
+                && request.get("Authorization").is_empty()
+            {
+                let login = format!("{name}:{}", password.as_deref().unwrap_or_default());
+                let login = encode(login.as_bytes());
+                request.set("Authorization", format!("Basic {login}"));
+            }
         }
         request.remove("Content-Length");
         request.set("Host", host.as_bytes());
@@ -141,7 +145,12 @@ pub async fn serve(client: &Client, mut stream: Peekable<TcpStream>) -> io::Resu
         request.line = [method.clone(), url.path_and_query(), "HTTP/1.1".to_owned()];
 
         // A field with an odd name could be read in two ways. `https:` is refused, as parity/README.md says.
-        let may_go = url.scheme == "http" && request.has_plain_names();
+        let is_plain = if is_upgrade {
+            ["", "http", "ws"].contains(&&*url.scheme)
+        } else {
+            url.scheme == "http"
+        };
+        let may_go = is_plain && request.has_plain_names();
         let mut kept = server
             .take_if(|_| may_go)
             .filter(|server| server.address == target && server.user == user);
@@ -182,7 +191,7 @@ pub async fn serve(client: &Client, mut stream: Peekable<TcpStream>) -> io::Resu
             Some((opened, head, body, is_all))
         });
         let Some((mut opened, mut head, answer_body, is_all)) = sent else {
-            if is_upgrade {
+            if is_upgrade && may_go {
                 return Ok(());
             }
             answer(&mut stream, &version, "502 Bad Gateway", stays).await?;
@@ -391,6 +400,28 @@ fn log_in(client: &Client, request: &Head) -> (Option<&'static str>, String) {
         .log
         .info(|| format!("Auth failed from {}", client.from));
     (Some("403 Forbidden"), user.to_owned())
+}
+
+/// Answers a request that goes nowhere. Tells whether another one may follow.
+async fn refuse(
+    stream: &mut Peekable<TcpStream>,
+    request: &Head,
+    status: &str,
+    stays: bool,
+) -> io::Result<bool> {
+    // What the client sent along is in the way of its next request.
+    let body = request.request_body()?;
+    // A client that asks first may send its body now, or not. Nobody could tell it from the next request.
+    let stays = stays && !request.lists("Expect", "100-continue");
+    answer(stream, &request.line[2], status, stays).await?;
+    if stays {
+        copy_body(stream, &mut tokio::io::sink(), body).await?;
+    } else {
+        // The system would take the answer back if something came that nobody reads.
+        stream.shutdown().await?;
+        let _ = timeout(WANTS_BODY, copy_body(stream, &mut tokio::io::sink(), body)).await;
+    }
+    Ok(stays)
 }
 
 /// Answers in place of a server.
