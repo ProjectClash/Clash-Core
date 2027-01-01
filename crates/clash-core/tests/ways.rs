@@ -745,6 +745,60 @@ fn the_name_to_verify_is_verified() {
     );
 }
 
+/// A server of DNS that shows the usual certificate, and signs with a key that may be another.
+#[cfg(target_os = "linux")]
+async fn signing_with(
+    key: &rcgen::KeyPair,
+    version: &'static tokio_rustls::rustls::SupportedProtocolVersion,
+) -> u16 {
+    use std::sync::Arc;
+    use tokio_rustls::rustls::{ServerConfig, crypto::ring, server, sign};
+
+    #[derive(Debug)]
+    struct Shown(Arc<sign::CertifiedKey>);
+
+    impl server::ResolvesServerCert for Shown {
+        fn resolve(&self, _: server::ClientHello<'_>) -> Option<Arc<sign::CertifiedKey>> {
+            Some(Arc::clone(&self.0))
+        }
+    }
+
+    let key = tokio_rustls::rustls::pki_types::PrivateKeyDer::Pkcs8(key.serialize_der().into());
+    let key = ring::sign::any_supported_type(&key).expect("a key");
+    let chain = vec![common::names::MADE.cert.der().clone()];
+    let shown = Shown(Arc::new(sign::CertifiedKey::new(chain, key)));
+    #[allow(deprecated, reason = "the core uses it as well")]
+    let setup = ServerConfig::builder_with_provider(Arc::new(ring::default_provider()))
+        .with_protocol_versions(&[version])
+        .expect("a version")
+        .with_no_client_auth()
+        .with_cert_resolver(Arc::new(shown));
+    let greeter = tokio_rustls::TlsAcceptor::from(Arc::new(setup));
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+        .await
+        .expect("a port");
+    let port = listener.local_addr().expect("an address").port();
+    tokio::spawn(async move {
+        while let Ok((stream, _)) = listener.accept().await {
+            // The core may refuse it.
+            let Ok(mut stream) = greeter.accept(stream).await else {
+                continue;
+            };
+            let Ok(length) = stream.read_u16().await else {
+                continue;
+            };
+            let mut asked = vec![0; usize::from(length)];
+            stream.read_exact(&mut asked).await.expect("a question");
+            let answer = many(&asked, 1);
+            let length = u16::try_from(answer.len()).expect("a short answer");
+            let answer = [&length.to_be_bytes()[..], &answer].concat();
+            stream.write_all(&answer).await.expect("the core");
+            stream.flush().await.expect("the core");
+        }
+    });
+    port
+}
+
 #[cfg(target_os = "linux")]
 #[tokio::test]
 #[ignore = "another test starts it, with a file for the roots"]
@@ -754,10 +808,25 @@ async fn with_a_root_of_our_own() {
     let ports = common::names::serve(&common::names::Notes::default())
         .await
         .expect("name servers");
+    let other = rcgen::KeyPair::generate().expect("a key");
     let port = |wanted: &str| {
         let found = ports.iter().find(|(name, _)| *name == wanted);
         found.expect("a server").1
     };
+    for version in [
+        &tokio_rustls::rustls::version::TLS12,
+        &tokio_rustls::rustls::version::TLS13,
+    ] {
+        for (key, is_own) in [(&common::names::MADE.signing_key, true), (&other, false)] {
+            let port = signing_with(key, version).await;
+            let server = format!("tls://127.0.0.1:{port}#name-cert-verify=server.example");
+            let (_core, address) = start(&answering(&server)).await;
+            let client = client_of(address).await;
+            let answer = ask_by_packet(&client, &question(b"which"), LONG).await;
+            let answer = answer.expect("an answer");
+            assert_eq!(answer[10 + 3] & 15 == 0, is_own, "{version:?}");
+        }
+    }
     for server in [
         format!("tls://127.0.0.1:{}", port("tls")),
         format!("https://127.0.0.1:{}/dns-query", port("https")),
@@ -1045,4 +1114,26 @@ async fn a_server_that_is_kept_can_be_let_go() {
         assert!(read_for(&mut server, LONG).await.1, "it is still open");
         assert!(tunnel.connections.all().is_empty());
     }
+}
+
+#[tokio::test]
+async fn a_download_needs_a_server_that_is_known() {
+    use clash_core::geo::{Host, Request};
+
+    let ports = common::names::serve(&common::names::Notes::default())
+        .await
+        .expect("servers");
+    let (_, port) = ports
+        .into_iter()
+        .find(|(name, _)| *name == "https")
+        .expect("one that speaks HTTPS");
+    let request = Request {
+        url: format!("https://127.0.0.1:{port}/"),
+        login: None,
+        user_agent: String::new(),
+    };
+    let fetch = move || clash_core::DirectWeb.fetch(&request, &mut Vec::new());
+    let fetched = tokio::task::spawn_blocking(fetch).await.expect("no panic");
+    let why = format!("{:?}", fetched.expect_err("no answer"));
+    assert!(why.to_lowercase().contains("certificate"), "{why}");
 }

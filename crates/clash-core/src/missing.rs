@@ -37,6 +37,7 @@ fn parts(config: &Config) -> Vec<String> {
         Outbound::Proxy(_) => false,
     };
     let dns = &config.dns;
+    let policies = dns.policy.iter().chain(&dns.proxy_policy);
     let mut servers = [
         &dns.nameservers,
         &dns.fallback,
@@ -45,7 +46,8 @@ fn parts(config: &Config) -> Vec<String> {
         &dns.direct_nameservers,
     ]
     .into_iter()
-    .flatten();
+    .flatten()
+    .chain(policies.flat_map(|policy| policy.servers.iter()));
     let is_unknown = |server: &NameServer| {
         use Transport as T;
         let is_h3 = server.prefer_h3 || server.params.get("h3").is_some_and(|is| is == "true");
@@ -134,6 +136,9 @@ mod tests {
         let text =
             "tun: {enable: true}\nredir-port: 1\nlisteners: [{name: a, type: mixed, port: 1}]";
         assert_eq!(parts(text), ["listeners", "tun", "redir-port"]);
+        let text = "dns: {enable: true, nameserver: [192.0.2.1], nameserver-policy: {a.example: 'quic://192.0.2.1'}}";
+        let wanted = ["name servers over HTTP/3, QUIC, DHCP, Tailscale or EasyTier"];
+        assert_eq!(parts(text), wanted);
         let text = "external-controller: 127.0.0.1:1
 dns: {enable: true, nameserver: [192.0.2.1, 'quic://192.0.2.1']}
 proxy-groups: [{name: g, type: select, proxies: [a, c]}]

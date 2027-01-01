@@ -250,6 +250,37 @@ mod tests {
     use crate::geo::{Host, Request};
 
     #[test]
+    fn a_login_is_not_for_another_host() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            let mut asked = Vec::new();
+            for answer in [
+                format!("302 Found\r\nLocation: http://localhost:{port}/b"),
+                "200 OK".to_owned(),
+            ] {
+                let (stream, _) = listener.accept().unwrap();
+                let mut stream = BufReader::new(stream);
+                let mut head = String::new();
+                while !head.ends_with("\r\n\r\n") {
+                    stream.read_line(&mut head).unwrap();
+                }
+                asked.push(head.contains("Authorization"));
+                let answer = format!("HTTP/1.1 {answer}\r\nContent-Length: 0\r\n\r\n");
+                stream.get_mut().write_all(answer.as_bytes()).unwrap();
+            }
+            asked
+        });
+        let request = Request {
+            url: format!("http://127.0.0.1:{port}/a"),
+            login: Some(("me".to_owned(), "pw".to_owned())),
+            user_agent: String::new(),
+        };
+        DirectWeb.fetch(&request, &mut Vec::new()).unwrap();
+        assert_eq!(server.join().unwrap(), [true, false]);
+    }
+
+    #[test]
     fn a_file_is_followed_to_where_it_is() {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
