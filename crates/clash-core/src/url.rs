@@ -73,6 +73,11 @@ impl Url {
         Ok(read)
     }
 
+    /// Reads the URL in a request, in which a `#` means nothing.
+    pub fn of_request(text: &str) -> Result<Self, String> {
+        Self::without_fragment(text)
+    }
+
     fn without_fragment(text: &str) -> Result<Self, String> {
         if text.bytes().any(|byte| byte < b' ' || byte == 0x7f) {
             return Err("net/url: invalid control character in URL".to_owned());
@@ -128,6 +133,66 @@ impl Url {
             path: self.path.clone(),
             ..Self::default()
         }
+    }
+
+    /// What a request asks its server for.
+    pub fn path_and_query(&self) -> String {
+        let path = as_written(&self.written.0, &self.path, Part::Path);
+        let path = if path.starts_with('/') || path == "*" {
+            path
+        } else {
+            format!("/{path}")
+        };
+        if self.query.is_empty() && !self.asks_nothing {
+            path
+        } else {
+            format!("{path}?{}", self.query)
+        }
+    }
+
+    /// The URL that a page at this one means by `place`.
+    pub fn join(&self, place: &str) -> Result<Self, String> {
+        let (scheme, host) = (&self.scheme, &self.host);
+        if place.starts_with("//") {
+            return Self::parse(&format!("{scheme}:{place}"));
+        }
+        if self::scheme(place).is_ok_and(|(scheme, _)| !scheme.is_empty()) {
+            return Self::parse(place);
+        }
+        let end = place.find(['?', '#']).unwrap_or(place.len());
+        let (path, rest) = place.split_at(end);
+        let own = self.path_and_query();
+        let own_path = own.split('?').next().unwrap_or_default();
+        let path = if path.is_empty() {
+            let query = if rest.starts_with('?') {
+                ""
+            } else {
+                &own[own_path.len()..]
+            };
+            return Self::parse(&format!("{scheme}://{host}{own_path}{query}{rest}"));
+        } else if path.starts_with('/') {
+            path.to_owned()
+        } else {
+            let folder = own_path.rfind('/').map_or("/", |at| &own_path[..=at]);
+            format!("{folder}{path}")
+        };
+        let mut parts: Vec<&str> = Vec::new();
+        let mut all = path.split('/').skip(1).peekable();
+        while let Some(part) = all.next() {
+            let is_last = all.peek().is_none();
+            match part {
+                "." | ".." => {
+                    if part == ".." {
+                        parts.pop();
+                    }
+                    if is_last {
+                        parts.push("");
+                    }
+                }
+                part => parts.push(part),
+            }
+        }
+        Self::parse(&format!("{scheme}://{host}/{}{rest}", parts.join("/")))
     }
 
     /// The host without its port and brackets.
@@ -413,6 +478,25 @@ fn escape(text: &str, part: Part) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_place_is_seen_from_a_page() {
+        let page = super::Url::parse("http://a.example:1/b/c%20d/e?f=g#h").unwrap();
+        for (place, wanted) in [
+            ("https://x.example/y", "https://x.example/y"),
+            ("//x.example/y", "http://x.example/y"),
+            ("/y?z", "http://a.example:1/y?z"),
+            ("y", "http://a.example:1/b/c%20d/y"),
+            ("./y/", "http://a.example:1/b/c%20d/y/"),
+            ("../y", "http://a.example:1/b/y"),
+            ("../../../..", "http://a.example:1/"),
+            ("y/..", "http://a.example:1/b/c%20d/"),
+            ("?i", "http://a.example:1/b/c%20d/e?i"),
+            ("", "http://a.example:1/b/c%20d/e?f=g"),
+        ] {
+            assert_eq!(page.join(place).unwrap().to_string(), wanted, "{place}");
+        }
+    }
+
     use super::Url;
 
     /// Only made here, as no file may hold what looks like a login.

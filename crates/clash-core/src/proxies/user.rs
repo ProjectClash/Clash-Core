@@ -1,0 +1,95 @@
+//! Who a user is to a server, as `uuid` says.
+
+/// The bytes of a UUID.
+pub type Id = [u8; 16];
+
+/// Reads a UUID: with dashes or without, also in braces or behind `urn:uuid:`.
+pub fn read(text: &str) -> Option<Id> {
+    let bytes = text.as_bytes();
+    let bytes = match bytes.len() {
+        32 | 36 => bytes,
+        34 | 38 => bytes.strip_prefix(b"{")?.strip_suffix(b"}")?,
+        41 | 45 => bytes.strip_prefix(b"urn:uuid:")?,
+        _ => return None,
+    };
+    let has_dashes = bytes.len() == 36;
+    let mut digits = Vec::with_capacity(32);
+    for (at, byte) in bytes.iter().enumerate() {
+        if has_dashes && matches!(at, 8 | 13 | 18 | 23) {
+            if *byte != b'-' {
+                return None;
+            }
+        } else {
+            digits.push(char::from(*byte).to_digit(16)? as u8);
+        }
+    }
+    let mut id = Id::default();
+    for (byte, pair) in id.iter_mut().zip(digits.chunks(2)) {
+        *byte = pair[0] << 4 | pair[1];
+    }
+    Some(id)
+}
+
+/// Reads a UUID, or makes one of any other text, as VMess and VLESS do.
+pub fn id(text: &str) -> Id {
+    read(text).unwrap_or_else(|| {
+        // Version 5, in the space of the UUID that is all zeros.
+        let mut hash = ring::digest::Context::new(&ring::digest::SHA1_FOR_LEGACY_USE_ONLY);
+        hash.update(&Id::default());
+        hash.update(text.as_bytes());
+        let mut id = Id::default();
+        id.copy_from_slice(&hash.finish().as_ref()[..16]);
+        id[6] = id[6] & 0x0f | 0x50;
+        id[8] = id[8] & 0x3f | 0x80;
+        id
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{id, read};
+
+    /// What `UUIDMap` of mihomo v1.19.36 makes of them.
+    #[test]
+    fn any_text_is_a_user_as_in_mihomo() {
+        let shown = |text| id(text).map(|byte| format!("{byte:02x}")).concat();
+        for text in [
+            "00112233-4455-6677-8899-aabbccddeeff",
+            "00112233445566778899AABBCCDDEEFF",
+            "{00112233-4455-6677-8899-aabbccddeeff}",
+            "{00112233445566778899aabbccddeeff}",
+            "urn:uuid:00112233-4455-6677-8899-aabbccddeeff",
+            "urn:uuid:00112233445566778899aabbccddeeff",
+        ] {
+            assert_eq!(shown(text), "00112233445566778899aabbccddeeff", "{text}");
+        }
+        for (text, made) in [
+            ("", "e129f27c51035c5c844bcdf0a15e160d"),
+            ("made up", "461b4653d47e54cbb2953230aff01320"),
+            ("名字", "fbbc8e2cab0357f9b325d015f46961e7"),
+            (
+                "00112233-4455-6677-8899-aabbccddeefg",
+                "fdd1c5da4cc05d959f0b88417c927570",
+            ),
+            (
+                "0011223-34455-6677-8899-aabbccddeeff",
+                "a0ab888550155fbc989328c1ade2d963",
+            ),
+            (
+                "001122334455-6677-8899-aabbccddeeff",
+                "bc9c06bdcf295c259ccf2f3a1e7967c5",
+            ),
+            (
+                "[00112233-4455-6677-8899-aabbccddeeff}",
+                "7c07ae47d9eb58158e4289a7a91415eb",
+            ),
+            (
+                "URN:UUID:00112233-4455-6677-8899-aabbccddeeff",
+                "458ad9fe440b5b74ac7ab0ef5416bafa",
+            ),
+        ] {
+            assert_eq!(read(text), None, "{text}");
+            assert_eq!(shown(text), made, "{text}");
+        }
+    }
+}
