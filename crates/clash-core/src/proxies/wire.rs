@@ -168,9 +168,11 @@ mod tests {
     use std::future::poll_fn;
     use std::net::Ipv4Addr;
     use std::task::Poll;
+    use std::time::Duration;
 
-    use tokio::io::{AsyncReadExt, AsyncWriteExt, ReadBuf, duplex};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt, BufWriter, ReadBuf, duplex};
     use tokio::net::UdpSocket;
+    use tokio::time::timeout;
 
     use super::{ROOM, Wire, place, poll_receive};
     use crate::packets::{BoxPackets, Direct};
@@ -250,6 +252,24 @@ mod tests {
         poll_fn(|cx| wire.poll_shutdown(cx)).await.unwrap();
         drop(wire);
         assert_eq!(reader.await.unwrap(), "first part, second part, last");
+    }
+
+    /// What is below may hold something back, as TLS does, until it is told.
+    #[tokio::test]
+    async fn the_stream_is_told_to_send_and_that_it_is_over() {
+        let long = Duration::from_secs(20);
+        let (near, mut far) = duplex(64);
+        let mut wire = Wire::new(Box::new(BufWriter::new(near)));
+        wire.out.extend(b"now");
+        poll_fn(|cx| wire.poll_flush(cx)).await.unwrap();
+        let mut heard = [0; 3];
+        let read = timeout(long, far.read_exact(&mut heard)).await;
+        read.expect("it was sent").unwrap();
+        assert_eq!(&heard, b"now");
+        poll_fn(|cx| wire.poll_shutdown(cx)).await.unwrap();
+        let read = timeout(long, far.read(&mut heard)).await;
+        assert_eq!(read.expect("it is over").unwrap(), 0);
+        drop(wire);
     }
 
     #[tokio::test]

@@ -195,3 +195,18 @@ impl Client {
         self.0.connect(name, stream).await
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::random;
+
+    #[test]
+    fn random_bytes_are_never_the_same() {
+        let (mut first, mut second) = ([0; 32], [0; 32]);
+        random(&mut first);
+        random(&mut second);
+        assert_ne!(first, [0; 32]);
+        assert_ne!(second, [0; 32]);
+        assert_ne!(first, second);
+    }
+}

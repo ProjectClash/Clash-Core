@@ -212,7 +212,13 @@ mod tests {
         let mut bytes = b"\x03\x0d[2001:db8::1]\x00\x01".as_slice();
         let plain = Address::Ip("[2001:db8::1]:1".parse().unwrap());
         assert_eq!(Address::read(&mut bytes), Ok(plain));
-        for broken in [b"\x03\x02[]\x00\x01".as_slice(), b"\x03\x03[a]\x00\x01"] {
+        for broken in [
+            b"\x03\x02[]\x00\x01".as_slice(),
+            b"\x03\x03[a]\x00\x01",
+            // Not UTF-8.
+            b"\x03\x01\xff\x00\x01",
+            b"\x03\x03a\xc3.\x00\x01",
+        ] {
             assert_eq!(Address::read(&mut &*broken), Err(Broken::Unsupported));
         }
     }

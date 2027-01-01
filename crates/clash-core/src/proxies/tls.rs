@@ -1,9 +1,11 @@
 //! TLS between us and the server of a proxy.
 //!
-//! Two kinds of servers that mihomo speaks to are refused here, as what this is built on does not know them. Nothing is sent
+//! Some servers that mihomo speaks to are refused here, as what this is built on does not know them. Nothing is sent
 //! to them but the greeting.
 //!
 //! - A certificate of version 1, even if it is pinned or nobody asks for a good one. It signs nothing that is believed.
+//! - One with a key of RSA of fewer than 2048 bits, or on the curve P-521, pinned or not.
+//! - One that says it may sign others, if the one that signed it is pinned.
 //! - A name that is none, like `-a.test` or one with letters that are not of ASCII, even with `skip-cert-verify`.
 
 use std::fs;
@@ -12,12 +14,12 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
-use rustls::client::{Resumption, verify_server_cert_signed_by_trust_anchor, verify_server_name};
+use rustls::client::{Resumption, verify_server_name};
 use rustls::crypto::{verify_tls12_signature, verify_tls13_signature};
 use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName, UnixTime};
 use rustls::server::ParsedCertificate;
-use rustls::{ClientConfig, DigitallySignedStruct, RootCertStore, SignatureScheme};
+use rustls::{ClientConfig, DigitallySignedStruct, SignatureScheme};
 use sha2::{Digest, Sha256};
 use tokio_rustls::TlsConnector;
 
@@ -140,16 +142,27 @@ impl ServerCertVerifier for Verifier {
                 };
                 if at > 0 {
                     let most = issuer::check(chain[at], now)?.unwrap_or(usize::MAX);
-                    let mut roots = RootCertStore::empty();
-                    roots.add(CertificateDer::clone(chain[at]))?;
+                    let bad = |why| rustls::Error::General(format!("bad certificate: {why}"));
+                    let root = webpki::anchor_from_trusted_cert(chain[at]).map_err(bad)?;
+                    // Of what the server sends, only what leads to the root counts.
+                    let is_short = |path: &webpki::VerifiedPath<'_>| {
+                        let is_short = path.intermediate_certificates().count() <= most;
+                        let why = webpki::Error::PathLenConstraintViolated;
+                        if is_short { Ok(()) } else { Err(why) }
+                    };
+                    let parsed = webpki::EndEntityCert::try_from(own).map_err(bad)?;
+                    parsed
+                        .verify_for_usage(
+                            CRYPTO.signature_verification_algorithms.all,
+                            &[root],
+                            &between[..at - 1],
+                            now,
+                            webpki::KeyUsage::server_auth(),
+                            None,
+                            Some(&is_short),
+                        )
+                        .map_err(bad)?;
                     let own = ParsedCertificate::try_from(own)?;
-                    verify_server_cert_signed_by_trust_anchor(
-                        &own,
-                        &roots,
-                        &between[..most.min(at - 1)],
-                        now,
-                        CRYPTO.signature_verification_algorithms.all,
-                    )?;
                     let name = other.as_ref().unwrap_or(name);
                     // An address is not sent to the server, so that the reference has no name to compare.
                     if other.is_some() || matches!(name, ServerName::DnsName(_)) {
@@ -286,15 +299,21 @@ mod tests {
 
     use std::sync::Arc;
 
-    use rcgen::{BasicConstraints, CertificateParams, CertifiedIssuer, IsCa, KeyPair};
+    use rcgen::{
+        BasicConstraints, CertificateParams, CertifiedIssuer, ExtendedKeyUsagePurpose, IsCa,
+        KeyPair,
+    };
     use rustls::pki_types::pem::PemObject;
     use rustls::pki_types::{CertificateDer, PrivateKeyDer};
-    use rustls::server::WebPkiClientVerifier;
+    use rustls::server::{Acceptor, WebPkiClientVerifier};
+    use rustls::sign::{CertifiedKey, SingleCertAndKey};
+    use rustls::version::{TLS12, TLS13};
     use rustls::{RootCertStore, ServerConfig};
     use sha2::{Digest, Sha256};
-    use tokio_rustls::TlsAcceptor;
+    use tokio_rustls::{LazyConfigAcceptor, TlsAcceptor};
 
-    use super::{Options, open, pin};
+    use super::{Options, open, own, pin};
+    use crate::Error;
     use crate::proxies::testing::Near;
     use crate::tls::CRYPTO;
 
@@ -423,6 +442,9 @@ mod tests {
         let behind_one = issuer(Some(&one), |_| ());
         let last = issuer(None, |it| it.is_ca = few(0));
         let behind_last = issuer(Some(&last), |_| ());
+        let of_clients = issuer(None, |it| {
+            it.extended_key_usages = vec![ExtendedKeyUsagePurpose::ClientAuth];
+        });
         for (case, chain, is_trusted) in [
             ("good", vec![&good], true),
             ("one between", vec![&between, &good], true),
@@ -432,6 +454,7 @@ mod tests {
             ("one may be between", vec![&behind_one, &one], true),
             ("none may be between", vec![&behind_last, &last], false),
             ("none is between", vec![&last], true),
+            ("for clients", vec![&of_clients], false),
         ] {
             let pinned = digest(chain[chain.len() - 1].der());
             let options = Options {
@@ -441,6 +464,27 @@ mod tests {
             };
             let greeted = greet(&shown(&chain), None, options).await;
             assert_eq!(greeted.is_ok(), is_trusted, "{case}: {greeted:?}");
+        }
+    }
+
+    /// Servers send more than what is needed, and in any order.
+    #[tokio::test]
+    async fn only_what_leads_to_a_pinned_issuer_counts() {
+        let few = |count| IsCa::Ca(BasicConstraints::Constrained(count));
+        let root = issuer(None, |it| it.is_ca = few(1));
+        let between = issuer(Some(&root), |_| ());
+        let pinned = digest(root.der());
+        let options = Options {
+            name: "a.test",
+            fingerprint: &pinned,
+            ..Options::default()
+        };
+        let other = issuer(None, |_| ());
+        let good = shown(&[&between, &root]);
+        for more in [good.0[0].clone(), other.der().clone()] {
+            let mut shown = (good.0.clone(), good.1.clone_key());
+            shown.0.insert(1, more);
+            assert_eq!(greet(&shown, None, options).await, Ok(()));
         }
     }
 
@@ -472,6 +516,100 @@ mod tests {
         };
         let why = greet(&shown, Some(&root), wrong).await.unwrap_err();
         assert!(why.contains("parse certificate failed"), "{why}");
+    }
+
+    /// Anyone can show the certificate of a server. Only the server has its key.
+    #[tokio::test]
+    async fn a_server_has_to_have_the_key_of_what_it_shows() {
+        let root = issuer(None, |_| ());
+        let shown = shown(&[&root]);
+        let other = PrivateKeyDer::Pkcs8(KeyPair::generate().unwrap().serialize_der().into());
+        let (own, root) = (digest(&shown.0[0]), digest(root.der()));
+        for version in [&TLS12, &TLS13] {
+            for (key, is_trusted) in [(&shown.1, true), (&other, false)] {
+                for (pinned, skip_cert_verify) in [(&*own, false), (&*root, false), ("", true)] {
+                    let key = CRYPTO.key_provider.load_private_key(key.clone_key());
+                    let shown = CertifiedKey::new(shown.0.clone(), key.unwrap());
+                    let setup = ServerConfig::builder_with_provider(Arc::clone(&CRYPTO))
+                        .with_protocol_versions(&[version])
+                        .unwrap()
+                        .with_no_client_auth()
+                        .with_cert_resolver(Arc::new(SingleCertAndKey::from(shown)));
+                    let (near, server) = Near::new().await;
+                    let options = Options {
+                        name: "a.test",
+                        fingerprint: pinned,
+                        skip_cert_verify,
+                        ..Options::default()
+                    };
+                    let greeter = TlsAcceptor::from(Arc::new(setup));
+                    let (opened, _) =
+                        tokio::join!(open(&near, Some(options)), greeter.accept(server.stream));
+                    let why = opened.err().map(|why| why.to_string());
+                    let case = format!("{version:?} {pinned} {why:?}");
+                    assert_eq!(why.is_none(), is_trusted, "{case}");
+                    let is_signature = why.is_none_or(|why| why.contains("BadSignature"));
+                    assert!(is_signature, "{case}");
+                }
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn protocols_are_offered_the_best_first() {
+        for protocols in [&["h2", "http/1.1"][..], &["http/1.1", "h2"], &[]] {
+            let (near, server) = Near::new().await;
+            let options = Options {
+                name: "a.test",
+                protocols,
+                ..Options::default()
+            };
+            let heard = async {
+                let greeting = LazyConfigAcceptor::new(Acceptor::default(), server.stream);
+                let greeting = greeting.await.unwrap();
+                let hello = greeting.client_hello();
+                let offered = hello.alpn().into_iter().flatten();
+                offered.map(<[u8]>::to_vec).collect::<Vec<_>>()
+            };
+            let (_, offered) = tokio::join!(open(&near, Some(options)), heard);
+            let expected: Vec<_> = protocols.iter().map(|one| one.as_bytes()).collect();
+            assert_eq!(offered, expected);
+        }
+    }
+
+    #[test]
+    fn files_are_read_only_where_the_profile_may() {
+        let key = KeyPair::generate().unwrap();
+        let params = CertificateParams::new(Vec::new()).unwrap();
+        let certificate = params.self_signed(&key).unwrap();
+        let folder = std::env::temp_dir().join(format!("clash-own-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let (one, other) = (folder.join("certificate"), folder.join("key"));
+        std::fs::write(&one, certificate.pem()).unwrap();
+        std::fs::write(&other, key.serialize_pem()).unwrap();
+
+        let find = |path: &str| match path {
+            "certificate" | "key" => Ok(folder.join(path)),
+            _ => Err(Error("not there".to_owned())),
+        };
+        let read = |certificate: &str, private_key: &str| {
+            let options = Options {
+                certificate,
+                private_key,
+                ..Options::default()
+            };
+            own(&options, &find).map(|(chain, _)| chain)
+        };
+        let found = read("certificate", "key");
+        // They are there, but are not to be read.
+        let (one, other) = (one.to_str().unwrap(), other.to_str().unwrap());
+        let refused = [read(one, "key"), read("certificate", other)];
+        std::fs::remove_dir_all(&folder).unwrap();
+        assert_eq!(found, Ok(vec![certificate.der().clone()]));
+        for refused in refused {
+            let why = refused.unwrap_err();
+            assert!(why.ends_with("or path error: not there"), "{why}");
+        }
     }
 
     #[tokio::test]

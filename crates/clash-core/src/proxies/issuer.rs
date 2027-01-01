@@ -22,6 +22,12 @@ const EXTENSIONS: u8 = 0xa3;
 /// What a certificate is for, by the names of the extensions that say so.
 const KEY_USAGE: &[u8] = &[0x55, 0x1d, 0x0f];
 const BASIC_CONSTRAINTS: &[u8] = &[0x55, 0x1d, 0x13];
+const PURPOSES: &[u8] = &[0x55, 0x1d, 0x25];
+/// The purposes that let it sign for servers: this one, and any.
+const SERVERS: [&[u8]; 2] = [
+    &[0x2b, 0x06, 0x01, 0x05, 0x05, 0x07, 0x03, 0x01],
+    &[0x55, 0x1d, 0x25, 0x00],
+];
 /// The bit of the first byte of a key usage that lets a key sign certificates.
 const SIGNS: u8 = 0x04;
 
@@ -91,6 +97,7 @@ fn read(certificate: &[u8]) -> Option<Issuer> {
     let (from, until) = (moment(&mut validity)?, moment(&mut validity)?);
 
     let (mut is_authority, mut between, mut usage) = (None, None, 0);
+    let mut is_for_servers = true;
     while let Some((tag, mut held)) = take(&mut fields) {
         if tag != EXTENSIONS {
             continue;
@@ -109,6 +116,12 @@ fn read(certificate: &[u8]) -> Option<Issuer> {
                         all.saturating_mul(256).saturating_add(usize::from(*byte))
                     })
                 });
+            } else if name == PURPOSES {
+                let mut value = expect(&mut value, SEQUENCE)?;
+                is_for_servers = false;
+                while !value.is_empty() {
+                    is_for_servers |= SERVERS.contains(&expect(&mut value, NAME)?);
+                }
             } else if name == KEY_USAGE {
                 // The first byte says how many bits at the end are none.
                 usage = (expect(&mut value, BITS)?.get(1..)?.first()).copied()?;
@@ -119,7 +132,9 @@ fn read(certificate: &[u8]) -> Option<Issuer> {
         from,
         until,
         // Older ones had no way to say it.
-        may_sign: is_authority.unwrap_or(!is_third) && (usage == 0 || usage & SIGNS != 0),
+        may_sign: is_authority.unwrap_or(!is_third)
+            && (usage == 0 || usage & SIGNS != 0)
+            && is_for_servers,
         between,
     })
 }
@@ -183,6 +198,22 @@ mod tests {
             (UNTIL + 1, false),
         ] {
             assert_eq!(check(&made, at(now)).is_ok(), is_good, "{now}");
+        }
+    }
+
+    #[test]
+    fn it_has_to_be_there_for_servers() {
+        use rcgen::ExtendedKeyUsagePurpose::{Any, ClientAuth, ServerAuth};
+        for (purposes, is_good) in [
+            (vec![], true),
+            (vec![ServerAuth], true),
+            (vec![ClientAuth, ServerAuth], true),
+            (vec![Any], true),
+            (vec![ClientAuth], false),
+        ] {
+            let case = format!("{purposes:?}");
+            let made = made(|it| it.extended_key_usages = purposes);
+            assert_eq!(check(&made, at(FROM)).is_ok(), is_good, "{case}");
         }
     }
 
