@@ -198,6 +198,7 @@ mod tests {
                     break;
                 }
             }
+            assert_eq!(at, sent.len());
             writer.await.unwrap();
             assert!(!poll_fn(|cx| wire.poll_fill(cx, 1)).await.unwrap());
         }

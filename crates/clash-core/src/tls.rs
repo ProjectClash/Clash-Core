@@ -202,11 +202,14 @@ mod tests {
 
     #[test]
     fn random_bytes_are_never_the_same() {
-        let (mut first, mut second) = ([0; 32], [0; 32]);
-        random(&mut first);
-        random(&mut second);
-        assert_ne!(first, [0; 32]);
-        assert_ne!(second, [0; 32]);
-        assert_ne!(first, second);
+        // One byte may be the same twice. None is so sixteen times.
+        let all: [[u8; 32]; 16] = std::array::from_fn(|_| {
+            let mut bytes = [0; 32];
+            random(&mut bytes);
+            bytes
+        });
+        for at in 0..32 {
+            assert!(all.iter().any(|one| one[at] != all[0][at]), "{at}");
+        }
     }
 }
