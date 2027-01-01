@@ -2,7 +2,7 @@
 //! bytes that count up from 0 and a clock that stands still.
 
 use std::cell::Cell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::future::poll_fn;
 use std::io;
 use std::net::SocketAddr;
@@ -11,7 +11,7 @@ use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::task::{Context, Poll};
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use rustls::ServerConfig;
 use rustls::pki_types::PrivateKeyDer;
@@ -1414,4 +1414,27 @@ fn wrong_options_are_refused_in_the_words_of_mihomo() {
         ..shadow_tls
     };
     assert_eq!(why(&kcp), "ShadowTLS only supports TCP transports");
+}
+
+/// A server refuses a request that is two minutes off, and one that it heard before.
+#[test]
+fn a_request_has_the_time_and_chance_of_its_own() {
+    let seconds = || {
+        let since = SystemTime::now().duration_since(UNIX_EPOCH);
+        since.expect("later").as_secs()
+    };
+    let before = seconds();
+    let setup = Setup::new(&options(), Security::None);
+    assert!((before..=seconds()).contains(&setup.now));
+
+    let all: HashSet<[u8; 32]> = (0..8)
+        .map(|_| {
+            let mut bytes = [0; 32];
+            (setup.chance.fill)(&mut bytes);
+            bytes
+        })
+        .collect();
+    assert_eq!(all.len(), 8);
+    let paddings: HashSet<u8> = (0..2000).map(|_| (setup.chance.padding)()).collect();
+    assert_eq!(paddings, (0..16).collect());
 }
