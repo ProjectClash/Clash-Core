@@ -220,4 +220,17 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn random_bytes_are_never_the_same() {
+        // One byte may be the same twice. None is so sixteen times.
+        let all: [[u8; 32]; 16] = std::array::from_fn(|_| {
+            let mut bytes = [0; 32];
+            crate::tls::random(&mut bytes);
+            bytes
+        });
+        for at in 0..32 {
+            assert!(all.iter().any(|one| one[at] != all[0][at]), "{at}");
+        }
+    }
 }

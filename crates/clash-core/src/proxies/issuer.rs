@@ -24,6 +24,9 @@ const KEY_USAGE: &[u8] = &[0x55, 0x1d, 0x0f];
 const BASIC_CONSTRAINTS: &[u8] = &[0x55, 0x1d, 0x13];
 const NAMES: &[u8] = &[0x55, 0x1d, 0x11];
 const PURPOSES: &[u8] = &[0x55, 0x1d, 0x25];
+const LIMITS: &[u8] = &[0x55, 0x1d, 0x1e];
+/// The kinds of names that Go reads: of a mailbox, a host, a link and an address.
+const KINDS: [u8; 4] = [0x81, 0x82, 0x86, 0x87];
 /// The purposes that are for servers: this one, and any.
 pub const SERVERS: [&[u8]; 2] = [
     &[0x2b, 0x06, 0x01, 0x05, 0x05, 0x07, 0x03, 0x01],
@@ -117,13 +120,22 @@ fn read(certificate: &[u8]) -> Option<Issuer> {
             is_odd |= is_critical && !is_known;
             let mut value = expect(&mut one, OCTETS)?;
             if name == NAMES {
-                // Go has to find one that it can read: of a mailbox, a host, a link or an address.
+                // Go has to find one that it can read.
                 let mut names = maybe(&mut value, SEQUENCE).unwrap_or_default();
                 let mut is_read = false;
                 while let Some((kind, _)) = take(&mut names) {
-                    is_read |= matches!(kind, 0x81 | 0x82 | 0x86 | 0x87);
+                    is_read |= KINDS.contains(&kind);
                 }
                 is_odd |= is_critical && !is_read;
+            } else if name == LIMITS {
+                // Here it has to be able to read all. What is allowed comes first, then what is not.
+                let mut value = expect(&mut value, SEQUENCE)?;
+                while let Some((_, mut limits)) = take(&mut value) {
+                    while !limits.is_empty() {
+                        let (kind, _) = take(&mut expect(&mut limits, SEQUENCE)?)?;
+                        is_odd |= is_critical && !KINDS.contains(&kind);
+                    }
+                }
             } else if name == BASIC_CONSTRAINTS {
                 let mut value = expect(&mut value, SEQUENCE)?;
                 is_authority = Some(maybe(&mut value, BOOLEAN).is_some_and(|is| is != [0]));
@@ -316,6 +328,7 @@ mod tests {
                 15 => &[3, 2, 2, 4],
                 17 => &[0x30, 3, 0x82, 1, b'a'],
                 19 => &[0x30, 3, 1, 1, 0xff],
+                30 => &[0x30, 7, 0xa0, 5, 0x30, 3, 0x82, 1, b'a'],
                 37 => &[0x30, 6, 6, 4, 0x55, 0x1d, 0x25, 0],
                 _ => &[5, 0],
             };
@@ -353,6 +366,51 @@ mod tests {
                 });
                 let is_taken = check(&made, at(FROM)).is_ok();
                 assert_eq!(is_taken, is_good || !is_critical, "{value:?}");
+            }
+        }
+    }
+
+    /// Whoever signs may be good for some names only. Go reads limits for the same four kinds, and does not trust one that
+    /// has others if they have to be understood.
+    #[test]
+    fn critical_limits_have_to_be_readable() {
+        const HOST: &[u8] = &[0x30, 3, 0x82, 1, b'a'];
+        const MAILBOX: &[u8] = &[0x30, 3, 0x81, 1, b'a'];
+        const LINK: &[u8] = &[0x30, 3, 0x86, 1, b'a'];
+        const ADDRESS: &[u8] = &[0x30, 10, 0x87, 8, 192, 0, 2, 0, 255, 255, 255, 0];
+        const DIRECTORY: &[u8] = &[0x30, 4, 0xa4, 2, 0x30, 0];
+        const NUMBER: &[u8] = &[0x30, 4, 0x88, 2, 0x2a, 3];
+        const OTHER: &[u8] = &[0x30, 8, 0xa0, 6, 6, 1, 0x2a, 0xa0, 1, 5];
+        for (limits, is_good) in [
+            (&[HOST][..], true),
+            (&[MAILBOX], true),
+            (&[LINK], true),
+            (&[ADDRESS], true),
+            (&[HOST, ADDRESS], true),
+            (&[DIRECTORY], false),
+            (&[NUMBER], false),
+            (&[OTHER], false),
+            (&[HOST, NUMBER], false),
+            (&[NUMBER, HOST], false),
+        ] {
+            let limits = limits.concat();
+            let list = |tag: u8| [&[tag, limits.len() as u8], &*limits].concat();
+            let host = [&[0xa0, 5], HOST].concat();
+            for (held, is_critical) in [
+                (list(0xa0), true),
+                (list(0xa1), true),
+                ([host, list(0xa1)].concat(), true),
+                (list(0xa0), false),
+            ] {
+                let value = [&[0x30, held.len() as u8], &*held].concat();
+                let made = made(|it| {
+                    let mut limits =
+                        CustomExtension::from_oid_content(&[2, 5, 29, 30], value.clone());
+                    limits.set_criticality(is_critical);
+                    it.custom_extensions = vec![limits];
+                });
+                let is_taken = check(&made, at(FROM)).is_ok();
+                assert_eq!(is_taken, is_good || !is_critical, "{value:x?}");
             }
         }
     }

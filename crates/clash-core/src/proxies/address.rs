@@ -40,7 +40,7 @@ impl fmt::Display for Broken {
 
 /// The address of a server as errors show it. The port is as a profile has it.
 pub fn shown(host: &str, port: isize) -> String {
-    if host.contains([':', '%']) {
+    if host.contains(':') {
         format!("[{host}]:{port}")
     } else {
         format!("{host}:{port}")
@@ -186,6 +186,8 @@ mod tests {
             ("192.0.2.1", "192.0.2.1:443"),
             ("2001:db8::1", "[2001:db8::1]:443"),
             ("fe80::1%en0", "[fe80::1%en0]:443"),
+            // Only a colon counts.
+            ("a%b", "a%b:443"),
         ] {
             assert_eq!(shown(host, 443), text);
         }

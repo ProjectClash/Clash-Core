@@ -199,7 +199,7 @@ impl Connector {
             Way::Tls { .. } => format!("tls://{address}"),
             Way::Https(_) => address.clone(),
             Way::System { servers, .. } => {
-                let all = servers.all().into_iter().map(|ip| plain(ip).shown());
+                let all = servers.all().into_iter().map(|ip| plain(&ip).shown());
                 format!("system({})", all.collect::<Vec<_>>().join(","))
             }
             Way::Code(_) => format!("rcode://{address}"),
@@ -259,7 +259,7 @@ impl Connector {
                 }
                 Way::Https(way) => self.over_https(tunnel, &way.0, &way.1, question).await,
                 Way::System { servers, has_usual } => {
-                    let mut all: Vec<_> = servers.all().into_iter().map(plain).collect();
+                    let mut all: Vec<_> = servers.all().iter().map(|ip| plain(ip)).collect();
                     if all.is_empty() && *has_usual {
                         all = USUAL.iter().map(|address| plain_at(address)).collect();
                     }
@@ -465,8 +465,12 @@ impl Connector {
 }
 
 /// The way to a server of the system.
-fn plain(ip: IpAddr) -> Connector {
-    plain_at(&std::net::SocketAddr::new(ip, 53).to_string())
+fn plain(ip: &str) -> Connector {
+    plain_at(&if ip.contains(':') {
+        format!("[{ip}]:53")
+    } else {
+        format!("{ip}:53")
+    })
 }
 
 fn plain_at(address: &str) -> Connector {
