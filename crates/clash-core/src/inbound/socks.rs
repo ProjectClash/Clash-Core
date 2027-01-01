@@ -206,7 +206,7 @@ pub async fn serve_packets(hub: Arc<Hub>, socket: UdpSocket) {
             continue;
         };
         let client = Client {
-            tunnel,
+            hub: Arc::clone(&hub),
             users: Users::default(),
             from,
             to,

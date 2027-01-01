@@ -385,14 +385,20 @@ impl Resolver {
     pub fn reset(&self) {
         lock(&self.asked).clear();
         let policy = self.policy.iter().flat_map(|part| match part {
-            Part::Patterns(_) => &[][..],
-            Part::List(_, servers) => servers,
+            Part::Patterns(tree) => tree.values(),
+            Part::List(_, servers) => vec![servers],
         });
+        let policy = policy.flat_map(|servers| servers.iter());
         let fallback = self.fallback.iter().flat_map(|fallback| &fallback.servers);
         for server in self.servers.iter().chain(fallback).chain(policy) {
             server.connector.reset();
         }
     }
+}
+
+/// How long to wait for addresses of IPv6 once those of IPv4 are there. A profile cannot do without.
+fn v6_wait(milliseconds: u64) -> Duration {
+    Duration::from_millis(if milliseconds == 0 { 100 } else { milliseconds })
 }
 
 /// Lowers the time that records are good for, so that the lowest is `left`.
@@ -560,7 +566,7 @@ impl Names {
             .ok()
             .filter(|room| *room > 0)
             .unwrap_or(ROOM);
-        let v6_wait = Duration::from_millis(raw.ipv6_timeout as u64);
+        let v6_wait = v6_wait(raw.ipv6_timeout as u64);
         let system = Server::new(Arc::new(Connector::system()), &NameServer::system());
         let system = Resolver::new(vec![Arc::new(system)], ROOM, Duration::from_millis(100));
         let mut names = Self {
@@ -812,8 +818,13 @@ pub fn pick(all: &[IpAddr], prefers_v6: bool) -> Option<IpAddr> {
 
 #[cfg(test)]
 mod tests {
-    use super::count_down;
     use super::message::Record;
+    use super::{count_down, v6_wait};
+
+    #[test]
+    fn addresses_of_ipv6_get_a_while() {
+        assert_eq!([0, 7].map(|set| v6_wait(set).as_millis()), [100, 7]);
+    }
 
     #[test]
     fn times_go_down_together() {

@@ -72,6 +72,12 @@ impl<T> Default for Tree<T> {
 }
 
 impl<T: Clone> Tree<T> {
+    /// What stands for all patterns, in no order.
+    pub fn values(&self) -> Vec<&T> {
+        let below = self.below.values().flat_map(Self::values);
+        self.value.iter().chain(below).collect()
+    }
+
     /// Adds a pattern, in the place of one that is the same.
     pub fn insert(&mut self, pattern: &str, value: T) -> Result<(), String> {
         let mut labels = split(pattern)?;

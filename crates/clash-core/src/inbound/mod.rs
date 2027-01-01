@@ -19,7 +19,7 @@ use crate::ports::Speaks;
 use crate::rules::{Connection, Inbound};
 use crate::socket::Setup;
 use crate::stream::{Peekable, Stream};
-use crate::tunnel::{Hub, Session, Tunnel};
+use crate::tunnel::{Hub, Session};
 
 /// How much of a connection is held on its way through, for each direction.
 const BUFFER: usize = 16 * 1024;
@@ -44,7 +44,8 @@ impl Users {
 
 /// A client that came in.
 struct Client {
-    tunnel: Arc<Tunnel>,
+    /// The profile may change while the client is there.
+    hub: Arc<Hub>,
     users: Users,
     from: SocketAddr,
     to: SocketAddr,
@@ -84,7 +85,7 @@ pub async fn serve(hub: Arc<Hub>, listener: TcpListener, speaks: Speaks) {
         };
         match accepted {
             Ok((stream, from)) => {
-                clients.spawn(welcome(hub.now(), stream, from, speaks));
+                clients.spawn(welcome(Arc::clone(&hub), stream, from, speaks));
             }
             // No more files, for one. It passes, but not at once.
             Err(_) => tokio::time::sleep(Duration::from_millis(50)).await,
@@ -92,8 +93,9 @@ pub async fn serve(hub: Arc<Hub>, listener: TcpListener, speaks: Speaks) {
     }
 }
 
-async fn welcome(tunnel: Arc<Tunnel>, stream: TcpStream, from: SocketAddr, speaks: Speaks) {
+async fn welcome(hub: Arc<Hub>, stream: TcpStream, from: SocketAddr, speaks: Speaks) {
     let Ok(to) = stream.local_addr() else { return };
+    let tunnel = hub.now();
     let config = tunnel.config();
     let profile = tunnel.settings();
     Setup::new(&profile, None).tend(&stream);
@@ -106,7 +108,7 @@ async fn welcome(tunnel: Arc<Tunnel>, stream: TcpStream, from: SocketAddr, speak
         Users::new(&config.users)
     };
     let client = Client {
-        tunnel,
+        hub,
         users,
         from,
         to,
@@ -153,7 +155,7 @@ fn holds(prefix: &Prefix, ip: IpAddr) -> bool {
 
 /// Joins a client with its target until both are done, or someone ends the connection.
 async fn relay(client: &Client, session: Session, mut stream: impl Stream) {
-    let Some((guard, mut target)) = client.tunnel.open(session).await else {
+    let Some((guard, mut target)) = client.hub.now().open(session).await else {
         return;
     };
     tokio::select! {

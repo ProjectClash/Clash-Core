@@ -392,6 +392,8 @@ func (world *world) web(conn net.Conn) {
 			"empty":      "200 OK\r\nContent-Length: 0\r\n\r\n",
 			"nothing":    "204 No Content\r\n\r\n",
 			"chunks":     "200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n6;x=y\r\n world\r\n0\r\n\r\n",
+			"both":       "200 OK\r\nContent-Length: 3\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n",
+			"same":       "200 OK\r\nContent-Length: 2\r\nContent-Length: 2\r\n\r\nok",
 			"trailer":    "200 OK\r\nTransfer-Encoding: chunked\r\nTrailer: X-Sum\r\n\r\n5\r\nhello\r\n0\r\nX-Sum: 7\r\n\r\n",
 			"head":       "200 OK\r\nContent-Length: 5\r\n\r\n",
 			"moved":      "302 Found\r\nLocation: http://server.example/\r\nContent-Length: 0\r\n\r\n",

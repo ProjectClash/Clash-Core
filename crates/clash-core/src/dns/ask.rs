@@ -295,23 +295,27 @@ impl Connector {
         let asked = question.write().map_err(|why| why.0.to_owned())?;
         let shown = |why: std::io::Error| crate::socket::say(&why);
         packets.send(&asked, to).await.map_err(shown)?;
-        let mut room = vec![0; 4096];
+        // The client may have said that it takes more than is usual.
+        let mut room = vec![0; question.room().max(4096)];
         let answer = loop {
             let (length, from) = packets.receive(&mut room).await.map_err(shown)?;
             // Someone else, or an answer to an older question.
             if from != to || length < 2 || room[..2] != asked[..2] {
                 continue;
             }
-            break Message::read(&room[..length]).map_err(|why| why.0.to_owned())?;
+            break &room[..length];
         };
-        if answer.is_cut_short {
+        // It may be cut anywhere, so that the rest makes no sense.
+        let is_cut_short = answer.get(2).is_some_and(|bits| bits & 2 != 0);
+        let answer = Message::read(answer).map_err(|why| why.0.to_owned());
+        if is_cut_short {
             tunnel.log.debug(|| {
                 let (to, name) = (&self.server.address, question.host());
                 format!("[DNS] Truncated reply from {to} for {name} over UDP, retrying over TCP")
             });
             return self.over_tcp(tunnel, question).await;
         }
-        Ok(answer)
+        answer
     }
 
     async fn over_tcp(&self, tunnel: &Arc<Tunnel>, question: &Message) -> Result<Message, String> {

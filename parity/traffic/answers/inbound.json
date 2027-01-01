@@ -333,6 +333,18 @@
         "#2 GET /last HTTP/1.1 | host: $web | user-agent: test <>"
       ]
     },
+    "get-stays/both": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: keep-alive | keep-alive: timeout=4 | proxy-connection: keep-alive | transfer-encoding: chunked",
+        "5\r\nhello\r\n0\r\n\r\n",
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET /both HTTP/1.1 | host: $web | user-agent: test <>",
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
     "get-stays/broken": {
       "read": [
         "HTTP/1.1 502 Bad Gateway | connection: keep-alive | content-length: 0 | keep-alive: timeout=4 | proxy-connection: keep-alive",
@@ -458,6 +470,18 @@
         "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
       ]
     },
+    "get-stays/same": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: keep-alive | content-length: 2 | keep-alive: timeout=4 | proxy-connection: keep-alive",
+        "ok",
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET /same HTTP/1.1 | host: $web | user-agent: test <>",
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
     "get-stays/short": {
       "read": [
         "HTTP/1.1 200 OK | connection: keep-alive | content-length: 50 | keep-alive: timeout=4 | proxy-connection: keep-alive",
@@ -520,6 +544,15 @@
     "get/blank-before": {
       "read": [
         "<ends>"
+      ]
+    },
+    "get/both": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | transfer-encoding: chunked",
+        "5\r\nhello\r\n0\r\n\r\n<ends>"
+      ],
+      "web": [
+        "#1 GET /both HTTP/1.1 | host: $web | user-agent: test <>"
       ]
     },
     "get/broken": {
@@ -789,6 +822,15 @@
       ],
       "web": [
         "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get/same": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 2",
+        "ok<ends>"
+      ],
+      "web": [
+        "#1 GET /same HTTP/1.1 | host: $web | user-agent: test <>"
       ]
     },
     "get/short": {

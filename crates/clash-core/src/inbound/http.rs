@@ -30,7 +30,9 @@ impl Server {
     async fn is_open(&mut self) -> bool {
         tokio::select! {
             biased;
-            // It ended the connection, or says what nobody asked for.
+            // Someone else ended the connection.
+            () = self.guard.open.closed() => false,
+            // The server ended it, or says what nobody asked for.
             _ = self.stream.more() => false,
             () = std::future::ready(()) => true,
         }
@@ -41,6 +43,20 @@ pub async fn serve(client: &Client, mut stream: Peekable<TcpStream>) -> io::Resu
     let mut is_trusted = client.users.is_empty();
     let mut server: Option<Server> = None;
     loop {
+        if let Some(kept) = &server
+            && stream.held().is_empty()
+        {
+            let is_closed = tokio::select! {
+                more = stream.more() => {
+                    more?;
+                    false
+                }
+                () = kept.guard.open.closed() => true,
+            };
+            if is_closed {
+                server = None;
+            }
+        }
         let Some(mut request) = Head::read(&mut stream).await? else {
             return Ok(());
         };
@@ -145,7 +161,7 @@ pub async fn serve(client: &Client, mut stream: Peekable<TcpStream>) -> io::Resu
         // A field with an odd name could be read in two ways. `https:` is refused, as parity/README.md says.
         if is_new && url.scheme == "http" && request.has_plain_names() {
             let session = client.session(Inbound::Http, &target.0, target.1, &user);
-            if let Some((guard, opened)) = client.tunnel.open(session).await {
+            if let Some((guard, opened)) = client.hub.now().open(session).await {
                 let mut opened = Server {
                     address: target,
                     user,
@@ -185,8 +201,14 @@ pub async fn serve(client: &Client, mut stream: Peekable<TcpStream>) -> io::Resu
         let has_length = matches!(body, Body::Length(length) if length > 0);
         // What the server did not wait for is in the way of the next request.
         let is_end = !is_all || !(stays && has_length) && (server_closes || !stays);
-        if matches!(body, Body::Chunked { .. }) {
-            head.set("Transfer-Encoding", "chunked");
+        // Two lengths, or both kinds of an end, could be read in two ways.
+        match body {
+            Body::Chunked { .. } => {
+                head.remove("Content-Length");
+                head.set("Transfer-Encoding", "chunked");
+            }
+            Body::Length(length) => head.set("Content-Length", length.to_string()),
+            _ => {}
         }
         if is_end {
             head.set("Connection", "close");
@@ -362,8 +384,7 @@ fn log_in(client: &Client, request: &Head) -> (Option<&'static str>, String) {
     if client.users.is_empty() || client.users.knows(user, password) {
         return (None, user.to_owned());
     }
-    client
-        .tunnel
+    (client.hub.now())
         .log
         .info(|| format!("Auth failed from {}", client.from));
     (Some("403 Forbidden"), user.to_owned())

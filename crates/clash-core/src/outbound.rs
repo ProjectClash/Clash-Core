@@ -82,6 +82,11 @@ fn own() -> std::sync::MutexGuard<'static, HashSet<Ends>> {
     OWN.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// Whether an address is one of this machine. Others cannot be had for a socket.
+fn is_of_this_machine(ip: IpAddr) -> bool {
+    ip.is_loopback() || std::net::UdpSocket::bind((ip, 0)).is_ok()
+}
+
 /// Notes the ends of a connection for as long as it is there.
 pub struct Own(Ends);
 
@@ -106,7 +111,7 @@ impl Own {
                 IpAddr::V4(_) => std::net::Ipv4Addr::UNSPECIFIED.into(),
                 IpAddr::V6(_) => std::net::Ipv6Addr::UNSPECIFIED.into(),
             };
-            ip.is_loopback() && own().contains(&(SocketAddr::new(any, from.port()), None))
+            own().contains(&(SocketAddr::new(any, from.port()), None)) && is_of_this_machine(ip)
         } else {
             let came_in = session.in_ip.map(|ip| (ip, connection.in_port));
             let goes_to = connection.dst_ip.map(|ip| (ip, connection.dst_port));
@@ -227,6 +232,7 @@ pub async fn packets(
                 port: session.connection.src_port,
                 v4: OnceLock::new(),
                 v6: OnceLock::new(),
+                waiting: Mutex::default(),
             };
             free.socket(to).map_err(|why| why.to_string())?;
             Ok(Box::new(free))
@@ -248,6 +254,8 @@ struct Free {
     port: u16,
     v4: OnceLock<Direct<Own>>,
     v6: OnceLock<Direct<Own>>,
+    /// Who waits for packets. A socket that is opened later may have some, too.
+    waiting: Mutex<Option<std::task::Waker>>,
 }
 
 impl Free {
@@ -265,7 +273,12 @@ impl Free {
             socket = other;
         }
         let own = Own::new(socket.local_addr()?, None);
-        Ok(place.get_or_init(|| Direct(socket, own)))
+        let socket = place.get_or_init(|| Direct(socket, own));
+        let mut waiting = self.waiting.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(waiting) = waiting.take() {
+            waiting.wake();
+        }
+        Ok(socket)
     }
 }
 
@@ -284,13 +297,16 @@ impl Packets for Free {
         cx: &mut std::task::Context<'_>,
         room: &mut ReadBuf<'_>,
     ) -> std::task::Poll<std::io::Result<SocketAddr>> {
+        {
+            let mut waiting = self.waiting.lock().unwrap_or_else(PoisonError::into_inner);
+            *waiting = Some(cx.waker().clone());
+        }
         for socket in [&self.v4, &self.v6].into_iter().filter_map(OnceLock::get) {
             let received = socket.poll_receive(cx, room);
             if received.is_ready() {
                 return received;
             }
         }
-        // Whoever opens the other socket asks again after that.
         std::task::Poll::Pending
     }
 }
