@@ -1,4 +1,21 @@
 //! VMess: a header that only the server can read, and behind it chunks that are sealed or not, each way.
+//!
+//! What differs from the reference, on purpose:
+//!
+//! - Without `packet-encoding` a connection has one target for all packets. The reference sends those for another target to
+//!   the first one as well. Here they are dropped.
+//! - The first part of an answer has to have the sign of the request. The reference does not look at it.
+//! - The first part of a frame may be 512 bytes long, which is more than any address needs.
+//! - Padding behind a request is zeros. The reference has there whatever was in the memory before.
+//!
+//! What is not done yet:
+//!
+//! - `alterId` other than 0, `cipher: aes-128-cfb`, `mkcp`, `mekya`, `ech-opts`, `shadow-tls-opts`, `restls-opts`,
+//!   `jls-opts`, `reality-opts`, `tlsmirror-opts` and a `client-fingerprint` are refused when a connection wants them, before
+//!   anything is sent. What mihomo finds wrong inside of them when it reads a profile, such as a key that is none, is not
+//!   looked at until then.
+//! - Frames do not hold a number for the client, by which a server may know it again on another connection. A protocol does
+//!   not hear who the client is.
 
 mod chunks;
 mod header;
