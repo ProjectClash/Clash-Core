@@ -3,10 +3,14 @@
 //! What differs from the reference, on purpose:
 //! - A close with the code 1000 or 1001, or without one, is the end of the stream. There it is an error, as is every other
 //!   code here.
+//! - When all is over the connection just ends. The reference sends a `close` of its own then, though never when only one
+//!   direction is done: a server stops with what it says once it hears one.
 //! - Frames that no server may send are refused, where the reference guesses what they mean: kinds that there are none of,
-//!   bits that were not agreed on, and a `ping` or `close` that is too long or in pieces.
+//!   pieces that go on with nothing, bits that were not agreed on, and a `ping` or `close` that is too long or in pieces.
 //! - Of several pings that wait for an answer only the last one gets it, so that a server cannot fill the memory with them.
 //! - An `early-data-header-name` that cannot be a header is refused. The reference leaves it out, and what it holds.
+//! - A `Host` with letters beyond ASCII is refused as not supported yet. The reference writes it as punycode, which takes
+//!   tables that are not here.
 //! - A server has to answer within [`LONGEST`] bytes.
 
 use std::future::poll_fn;
@@ -56,8 +60,8 @@ pub async fn open(stream: BoxStream, host: &str, options: &Ws) -> io::Result<Box
 /// What a server is asked.
 struct Request {
     host: String,
-    /// Without what has to be escaped being so.
-    path: String,
+    /// Without what has to be escaped being so. It may be no text.
+    path: Vec<u8>,
     query: String,
     /// By their names as Go writes them, and sorted by these.
     headers: Vec<(String, String)>,
@@ -111,6 +115,44 @@ fn clean(host: &str) -> io::Result<String> {
     })
 }
 
+/// What the path of a URL says that could be read, byte for byte: what is escaped in it may be no text.
+fn path_of(url: &Url, text: &str) -> Vec<u8> {
+    let text = text.split(['#', '?']).next().unwrap_or_default();
+    let rest = match &*url.scheme {
+        "" => text,
+        scheme => &text[scheme.len() + 1..],
+    };
+    let has_host = !url.scheme.is_empty() || !rest.starts_with("///");
+    let path = match rest.strip_prefix("//") {
+        Some(rest) if has_host => &rest[rest.find('/').unwrap_or(rest.len())..],
+        // What stands right behind a scheme is no path.
+        _ if url.opaque.is_empty() => rest,
+        _ => "",
+    };
+    let (mut out, mut bytes) = (Vec::new(), path.bytes());
+    if !path.starts_with('/') {
+        out.push(b'/');
+    }
+    while let Some(byte) = bytes.next() {
+        let mut digit = || char::from(bytes.next()?).to_digit(16);
+        out.push(match byte {
+            b'%' => (digit().unwrap_or(0) * 16 + digit().unwrap_or(0)) as u8,
+            byte => byte,
+        });
+    }
+    out
+}
+
+/// Escapes what may not stand in the path of a request as Go does.
+fn escape(path: &[u8]) -> String {
+    let is_kept = |byte: u8| byte.is_ascii_alphanumeric() || b"-_.~$&+,/:;=@".contains(&byte);
+    let write = |&byte: &u8| match byte {
+        byte if is_kept(byte) => char::from(byte).to_string(),
+        byte => format!("%{byte:02X}"),
+    };
+    path.iter().map(write).collect()
+}
+
 /// Puts a header in the place of all that have its name.
 fn set(headers: &mut Vec<(String, String)>, name: &str, value: &str) {
     headers.retain(|(other, _)| other != name);
@@ -126,6 +168,7 @@ impl Request {
             options.max_early_data,
             options.early_data_header_name.as_str(),
         );
+        let path = path_of(&url, &options.path);
         let mut query = url.query;
         let mut parts = Query::parse(&query).0;
         if let Ok(most) = parts.get("ed").parse() {
@@ -134,11 +177,6 @@ impl Request {
             query = parts.to_string();
         }
         let early = usize::try_from(early).unwrap_or(0);
-
-        let mut path = url.path;
-        if !path.starts_with('/') {
-            path.insert(0, '/');
-        }
 
         let mut headers = Vec::new();
         for (name, value) in options.headers.iter() {
@@ -192,19 +230,18 @@ impl Request {
         if self.early > 0 {
             let first = base64::encode_for_url(first);
             if self.early_name.is_empty() {
-                self.path.push_str(&first);
+                self.path.extend(first.as_bytes());
             } else {
                 set(&mut self.headers, &self.early_name, &first);
             }
         }
         // The reference forgets how the path was written, so that it is escaped anew.
-        let mut url = Url::default();
-        (url.path, url.query) = (self.path, self.query);
-        let mut text = format!(
-            "GET {} HTTP/1.1\r\nHost: {}\r\n",
-            url.path_and_query(),
-            self.host
-        );
+        let mut text = format!("GET {}", escape(&self.path));
+        if !self.query.is_empty() {
+            text.push('?');
+            text.push_str(&self.query);
+        }
+        text.push_str(&format!(" HTTP/1.1\r\nHost: {}\r\n", self.host));
         let mut add = |name: &str, value: &str| {
             let value = value.replace(['\r', '\n'], " ");
             let value = value.trim_matches([' ', '\t']);
@@ -236,11 +273,8 @@ fn end_of(answer: &[u8]) -> Option<usize> {
     None
 }
 
-/// Looks whether the answer of a server is a yes.
-fn check(answer: &[u8]) -> io::Result<()> {
-    let text = String::from_utf8_lossy(answer);
-    let mut lines = text.lines();
-    let first = lines.next().unwrap_or_default();
+/// Reads the first line of an answer. Gives the code, and that with what is said about it.
+fn status(first: &str) -> io::Result<(&str, &str)> {
     let Some((version, status)) = first.split_once(' ') else {
         let why = format!("malformed HTTP response {}", quote(first));
         return Err(broken(why));
@@ -256,6 +290,14 @@ fn check(answer: &[u8]) -> io::Result<()> {
         let why = format!("malformed HTTP version {}", quote(version));
         return Err(broken(why));
     }
+    Ok((code, status))
+}
+
+/// Looks whether the answer of a server is a yes.
+fn check(answer: &[u8]) -> io::Result<()> {
+    let text = String::from_utf8_lossy(answer);
+    let mut lines = text.lines();
+    let (code, status) = status(lines.next().unwrap_or_default())?;
     let (mut connection, mut upgrade) = (None, None);
     for line in lines.take_while(|line| !line.is_empty()) {
         let Some((name, value)) = line.split_once(':') else {
@@ -364,7 +406,7 @@ struct Socket {
     owes: bool,
     /// Whether the server said that it is over.
     is_over: bool,
-    /// Whether we did.
+    /// Whether nothing of ours may follow any more.
     is_closed: bool,
 }
 
@@ -448,12 +490,15 @@ impl Socket {
     }
 
     fn poll_yes(&mut self, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
-        ready!(self.wire.poll_flush(cx))?;
+        // Who says no may read no more, so that the answer does not wait for what has to be sent.
+        let sent = self.wire.poll_flush(cx);
         loop {
             let held = self.wire.held();
             if let Some(end) = end_of(held) {
                 check(&held[..end])?;
                 self.wire.skip(end);
+                // Nobody may write anything for long.
+                self.owes = sent.is_pending();
                 return Poll::Ready(Ok(()));
             }
             let length = held.len();
@@ -461,8 +506,21 @@ impl Socket {
                 let why = "the server answers with too long a header";
                 return Poll::Ready(Err(broken(why)));
             }
-            if !ready!(self.wire.poll_fill(cx, length + 1))? {
-                return Poll::Ready(Err(cut_short()));
+            if let Some(end) = held.iter().position(|byte| *byte == b'\n') {
+                // Something else may say no more than that, and wait.
+                let first = held[..end].strip_suffix(b"\r").unwrap_or(&held[..end]);
+                status(&String::from_utf8_lossy(first))?;
+            }
+            match self.wire.poll_fill(cx, length + 1) {
+                Poll::Ready(Ok(true)) => {}
+                Poll::Ready(Ok(false)) => return Poll::Ready(Err(cut_short())),
+                Poll::Ready(Err(why)) => return Poll::Ready(Err(why)),
+                Poll::Pending => {
+                    if let Poll::Ready(Err(why)) = sent {
+                        return Poll::Ready(Err(why));
+                    }
+                    return Poll::Pending;
+                }
             }
         }
     }
@@ -535,6 +593,10 @@ impl Socket {
                 return Poll::Ready(Err(broken("websocket error: a length that there is not")));
             }
             match kind {
+                0 if !self.is_piece => {
+                    let why = "websocket error: a piece that goes on with nothing";
+                    return Poll::Ready(Err(broken(why)));
+                }
                 // A piece of any kind goes on where the last one ended, as in the reference.
                 0..=2 => {
                     self.wire.skip(head);
@@ -550,7 +612,8 @@ impl Socket {
                     self.wire.skip(whole);
                     let mut heard = Ok(());
                     match kind {
-                        PING => self.pong = Some(held),
+                        // Nothing may come after the end.
+                        PING if !self.is_closed => self.pong = Some(held),
                         CLOSE => heard = self.close(&held),
                         _ => {}
                     }
@@ -576,7 +639,10 @@ impl Socket {
         self.is_over = true;
         self.pong = None;
         let code = held.first_chunk().map(|code| u16::from_be_bytes(*code));
-        let is_right = held.is_empty() || code.is_some_and(|code| (1000..5000).contains(&code));
+        // The others mean nothing, or something that no frame may say.
+        let is_known = |code| matches!(code, 1000..=1003 | 1007..=1011 | 3000..=4999);
+        let is_right = held.is_empty()
+            || code.is_some_and(is_known) && std::str::from_utf8(&held[2..]).is_ok();
         if !self.is_closed {
             self.is_closed = true;
             self.owes = true;
@@ -616,6 +682,8 @@ impl AsyncRead for Socket {
         if room.remaining() == 0 {
             return Poll::Ready(Ok(()));
         }
+        // What becomes of it shows when something is written.
+        let _ = socket.poll_owed(cx, Side::Reader);
         if socket.is_upgrade {
             if ready!(socket.wire.poll_fill(cx, 1))? {
                 let held = socket.wire.held();
@@ -625,8 +693,6 @@ impl AsyncRead for Socket {
             }
             return Poll::Ready(Ok(()));
         }
-        // What becomes of it shows when something is written.
-        let _ = socket.poll_owed(cx, Side::Reader);
         if ready!(socket.poll_frame(cx))? {
             if !ready!(socket.wire.poll_fill(cx, 1))? {
                 return Poll::Ready(Err(cut_short()));
@@ -702,13 +768,8 @@ impl AsyncWrite for Socket {
         if socket.state == State::Asked && !socket.is_fast {
             ready!(socket.poll_answer(cx, Side::Writer))?;
         }
-        if !socket.is_closed {
-            socket.is_closed = true;
-            if !socket.is_upgrade {
-                push(&mut socket.wire.out, CLOSE, &1000_u16.to_be_bytes());
-            }
-        }
-        // It would come after the end.
+        // No frame says so: a server that hears a `close` stops with its answer.
+        socket.is_closed = true;
         socket.pong = None;
         let waker = socket.wait(Side::Writer, cx);
         let sent = ready!(socket.wire.poll_shutdown(&mut Context::from_waker(&waker)));
@@ -738,7 +799,7 @@ mod tests {
     use std::task::Poll;
     use std::time::Duration;
 
-    use tokio::io::{AsyncReadExt, AsyncWrite, AsyncWriteExt, DuplexStream, duplex};
+    use tokio::io::{AsyncReadExt, AsyncWrite, AsyncWriteExt, BufWriter, DuplexStream, duplex};
     use tokio::time::timeout;
 
     use super::{Request, frame, open};
@@ -897,6 +958,14 @@ mod tests {
             ("/p;a=(1)!'[]", "/p;a=%281%29%21%27%5B%5D"),
             ("*", "/%2A"),
             ("?a=b", "/?a=b"),
+            // Bytes that are no text stay what they are.
+            ("/%D6%D0", "/%D6%D0"),
+            ("/a b/%d6é?%D6#%D6", "/a%20b/%D6%C3%A9?%D6"),
+            ("http://h.test/%ff", "/%FF"),
+            ("//h.test/%ff", "/%FF"),
+            ("///%ff", "///%FF"),
+            ("//h.test?/%ff", "/?/%ff"),
+            ("%ff", "/%FF"),
         ] {
             assert_eq!(
                 asked("a.test", &at(path), b"hello").await,
@@ -1216,6 +1285,15 @@ mod tests {
                 "{answer}"
             );
         }
+            // Nobody waits for the rest of something else.
+            let (client, mut server) = duplex(1 << 16);
+            let options = at("/");
+            server.write_all(b"220 hello\r\n").await.unwrap();
+            let opened = open(Box::new(client), "a.test", &options);
+            let opened = timeout(Duration::from_secs(5), opened).await;
+            let why = opened.expect("soon").err().expect("an error").to_string();
+            assert_eq!(why, "Clash Core: malformed HTTP status code \"hello\"");
+
             let endless = refused(&b"HTTP/1.1 101 x\r\nA: ".repeat(1 << 12)).await;
             assert_eq!(
                 endless,
@@ -1355,6 +1433,9 @@ mod tests {
                 b"\x89\x7e\x00\x7e",
                 b"\x88\x01a",
                 b"\x88\x02\x00\x01",
+                // It goes on with nothing.
+                b"\x80\x01a",
+                b"\x00\x01a",
                 b"\x82\x7f\x80\0\0\0\0\0\0\0",
             ] {
                 let (read, why) = end(said).await;
@@ -1372,6 +1453,20 @@ mod tests {
                 (&b"\x88\x04\x03\xf0no"[..], &[0x03, 0xf0][..]),
                 (b"\x88\x00", &[]),
                 (b"\x88\x01a", &[0x03, 0xea]),
+                (b"\x88\x02\x03\xe7", &[0x03, 0xea]),
+                (b"\x88\x02\x03\xeb", &[0x03, 0xeb]),
+                (b"\x88\x02\x03\xec", &[0x03, 0xea]),
+                (b"\x88\x02\x03\xed", &[0x03, 0xea]),
+                (b"\x88\x02\x03\xee", &[0x03, 0xea]),
+                (b"\x88\x02\x03\xef", &[0x03, 0xef]),
+                (b"\x88\x02\x03\xf3", &[0x03, 0xf3]),
+                (b"\x88\x02\x03\xf4", &[0x03, 0xea]),
+                (b"\x88\x02\x03\xf7", &[0x03, 0xea]),
+                (b"\x88\x02\x0b\xb7", &[0x03, 0xea]),
+                (b"\x88\x02\x0b\xb8", &[0x0b, 0xb8]),
+                (b"\x88\x02\x13\x87", &[0x13, 0x87]),
+                (b"\x88\x02\x13\x88", &[0x03, 0xea]),
+                (b"\x88\x03\x03\xe8\xff", &[0x03, 0xea]),
             ] {
                 let (mut stream, mut server) = opened(&at("/")).await;
                 server.write_all(said).await.unwrap();
@@ -1416,19 +1511,236 @@ mod tests {
                 },
                 async {
                     let mut whole = Vec::new();
-                    loop {
-                        match framed(&mut server).await {
-                            (0x82, held) => whole.extend(held),
-                            (first, held) => {
-                                assert_eq!((first, held), (0x88, vec![0x03, 0xe8]));
-                                break;
-                            }
-                        }
+                    while whole.len() < sent.len() {
+                        let (first, held) = framed(&mut server).await;
+                        assert_eq!(first, 0x82);
+                        whole.extend(held);
                     }
                     assert!(whole == sent);
+                    // That it was all is said by the end, and not by a frame.
+                    assert_eq!(server.read(&mut [0; 4]).await.unwrap(), 0);
                 }
             );
             assert!(stream.write(b"x").await.is_err());
+        })
+        .await;
+    }
+
+    /// A server stops with what it says when it hears a `close`. Who sends no more waits for the rest all the same.
+    #[tokio::test]
+    async fn who_sends_no_more_hears_the_answer() {
+        soon(async {
+            let (mut stream, mut server) = opened(&at("/")).await;
+            stream.write_all(b"ask").await.unwrap();
+            server.write_all(b"\x89\x01a").await.unwrap();
+            stream.shutdown().await.unwrap();
+            assert!(stream.write(b"x").await.is_err());
+            assert_eq!(framed(&mut server).await, (0x82, b"ask".to_vec()));
+            assert_eq!(server.read(&mut [0; 4]).await.unwrap(), 0);
+            // Nobody can be told any more that these came.
+            server.write_all(b"\x89\x01b\x82\x06answer").await.unwrap();
+            let mut read = [0; 6];
+            stream.read_exact(&mut read).await.unwrap();
+            assert_eq!(&read, b"answer");
+            server.write_all(b"\x88\x02\x03\xe8").await.unwrap();
+            assert_eq!(stream.read(&mut read).await.unwrap(), 0);
+            stream.shutdown().await.unwrap();
+        })
+        .await;
+    }
+
+    /// Nothing may follow the last frame, and a ping that comes too late is no reason to.
+    #[tokio::test]
+    async fn no_ping_is_answered_after_the_end() {
+        soon(async {
+            let (client, mut server) = duplex(1000);
+            let options = at("/");
+            let (stream, _) = tokio::join!(open(Box::new(client), "a.test", &options), async {
+                heard(&mut server).await;
+                server.write_all(YES).await.unwrap();
+            });
+            let mut stream = stream.unwrap();
+            full(&mut stream).await;
+            let (mut reader, mut writer) = tokio::io::split(stream);
+            let ending = tokio::spawn(async move { writer.shutdown().await });
+            tokio::task::yield_now().await;
+            server.write_all(b"\x89\x01a\x82\x01b").await.unwrap();
+            assert_eq!(reader.read_u8().await.unwrap(), b'b');
+            let reading = tokio::spawn(async move { reader.read(&mut [0; 4]).await });
+            let mut said = Vec::new();
+            server.read_to_end(&mut said).await.unwrap();
+            ending.await.unwrap().unwrap();
+            reading.abort();
+            let mut said = &said[..];
+            while let [first, second, rest @ ..] = said {
+                assert_eq!((*first, *second), (0x82, 0xfe), "1000 bytes");
+                said = &rest[2 + 4 + 1000..];
+            }
+        })
+        .await;
+    }
+
+    /// A server that says no reads no more, and one that says yes may speak before it reads.
+    #[tokio::test]
+    async fn an_answer_is_heard_though_nothing_can_be_sent() {
+        soon(async {
+            let first = [early("/", 2000, "x-early"), early("/", 2000, "")];
+            let fast = [upgrade("/", true), upgrade("/?ed=2000", true)];
+            for options in first.into_iter().chain(fast) {
+                for is_wanted in [true, false] {
+                    let (client, mut server) = duplex(1000);
+                    let (stream, ()) =
+                        tokio::join!(open(Box::new(client), "a.test", &options), async {
+                            if options.max_early_data == 0 && !options.path.contains("ed=") {
+                                heard(&mut server).await;
+                            }
+                        });
+                    let (mut reader, mut writer) = tokio::io::split(stream.unwrap());
+                    let writing = tokio::spawn(async move { writer.write_all(&[7; 9000]).await });
+                    tokio::task::yield_now().await;
+                    let back: &[u8] = if options.v2ray_http_upgrade {
+                        b"back"
+                    } else {
+                        b"\x82\x04back"
+                    };
+                    let answer = match is_wanted {
+                        true => [YES, back].concat(),
+                        false => b"HTTP/1.1 403 Forbidden\r\n\r\n".to_vec(),
+                    };
+                    server.write_all(&answer).await.unwrap();
+                    let mut read = [0; 4];
+                    let end = reader.read_exact(&mut read).await;
+                    match end {
+                        Ok(_) => assert!(is_wanted && &read == b"back"),
+                        Err(why) => {
+                            let expected = "Clash Core: unexpected status: 403 Forbidden";
+                            assert!(!is_wanted && why.to_string() == expected, "{why}");
+                        }
+                    }
+                    writing.abort();
+                }
+            }
+        })
+        .await;
+    }
+
+    /// Whoever was asked may say yes before all of it came, and then nobody has to write anything for the rest to go.
+    #[tokio::test]
+    async fn who_reads_gets_the_rest_of_the_request_out() {
+        soon(async {
+            let mut fast = upgrade("/", true);
+            fast.max_early_data = 2000;
+            for options in [early("/", 2000, "x-early"), fast] {
+                let (client, mut server) = duplex(1000);
+                let mut stream = open(Box::new(client), "a.test", &options).await.unwrap();
+                assert_eq!(stream.write(&[7; 2000]).await.unwrap(), 2000);
+                server.write_all(YES).await.unwrap();
+                let reading = tokio::spawn(async move { stream.read(&mut [0; 4]).await });
+                assert!(heard(&mut server).await.len() > 2000);
+                reading.abort();
+            }
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn a_stream_that_holds_bytes_back_is_told_to_send_them() {
+        soon(async {
+            for options in [
+                at("/"),
+                early("/", 3, "x-early"),
+                upgrade("/", false),
+                upgrade("/", true),
+                upgrade("/?ed=3", true),
+            ] {
+                let (client, mut server) = duplex(1 << 16);
+                let client = Box::new(BufWriter::new(client));
+                let serving = async {
+                    heard(&mut server).await;
+                    server.write_all(YES).await.unwrap();
+                    server.write_all(b"\x89\x01a").await.unwrap();
+                    if !options.v2ray_http_upgrade {
+                        // The last of it goes as well.
+                        while framed(&mut server).await.0 != 0x8a {}
+                    }
+                };
+                let asking = async {
+                    let mut stream = open(client, "a.test", &options).await.unwrap();
+                    stream.write_all(b"hello").await.unwrap();
+                    stream.flush().await.unwrap();
+                    let _ = stream.read(&mut [0; 4]).await;
+                    std::future::pending::<()>().await;
+                };
+                tokio::select! { () = serving => {} () = asking => {} }
+            }
+            // It may be that nobody writes anything.
+            let (client, mut server) = duplex(1 << 16);
+            let options = upgrade("/", true);
+            let _stream = open(Box::new(BufWriter::new(client)), "a.test", &options).await;
+            heard(&mut server).await;
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn nothing_overtakes_the_answer() {
+        soon(async {
+            // One of these says more than it can, and has to wait as if it did not.
+            let quick = Ws {
+                v2ray_http_upgrade_fast_open: true,
+                ..early("/", 9, "x-early")
+            };
+            for options in [early("/", 9, "x-early"), quick] {
+                let (client, mut server) = duplex(1 << 16);
+                let mut stream = open(Box::new(client), "a.test", &options).await.unwrap();
+                stream.write_all(b"hello").await.unwrap();
+                let ending = tokio::spawn(async move { stream.shutdown().await.map(|()| stream) });
+                heard(&mut server).await;
+                let early = timeout(Duration::from_millis(20), server.read_u8()).await;
+                assert!(early.is_err(), "{early:?}");
+                server.write_all(YES).await.unwrap();
+                let _stream = ending.await.unwrap().unwrap();
+                assert_eq!(server.read(&mut [0; 4]).await.unwrap(), 0);
+            }
+            // So it is without early data.
+            let (client, mut server) = duplex(1 << 16);
+            let options = Ws {
+                v2ray_http_upgrade_fast_open: true,
+                ..at("/")
+            };
+            let opening =
+                tokio::spawn(async move { open(Box::new(client), "a.test", &options).await });
+            heard(&mut server).await;
+            server.write_all(b"HTTP/1.1 403 No\r\n\r\n").await.unwrap();
+            assert!(opening.await.unwrap().is_err());
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn nobody_knows_masks_and_keys_before() {
+        soon(async {
+            let mut seen = std::collections::HashSet::new();
+            for _ in 0..4 {
+                let (client, mut server) = duplex(1 << 16);
+                let options = at("/");
+                let (stream, request) =
+                    tokio::join!(open(Box::new(client), "a.test", &options), async {
+                        let request = heard(&mut server).await;
+                        server.write_all(YES).await.unwrap();
+                        request
+                    });
+                let key = request.split_once("Sec-Websocket-Key: ").unwrap().1;
+                assert!(seen.insert(key.as_bytes()[..24].to_vec()));
+                let mut stream = stream.unwrap();
+                for _ in 0..4 {
+                    stream.write_all(b"\0\0\0\0").await.unwrap();
+                    let mut said = [0; 10];
+                    server.read_exact(&mut said).await.unwrap();
+                    assert_eq!(said[2..6], said[6..]);
+                    assert!(seen.insert(said[2..6].to_vec()));
+                }
+            }
         })
         .await;
     }
