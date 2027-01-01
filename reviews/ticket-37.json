@@ -1,0 +1,135 @@
+{
+  "rounds": [
+    {
+      "id": "c1488c98a35cccf4",
+      "at": 1798834453,
+      "change": "843f08767618bd8917db18a6369619b5e16421f2b6effec20128265b902e519c",
+      "base": "45271df178c59ed9f2fb3523ce061989e29635fd",
+      "reviewers": [
+        {
+          "name": "A",
+          "awake": true,
+          "planted": {
+            "file": "crates/clash-core/src/sniff/http.rs",
+            "line": 49,
+            "tests_tried": 2,
+            "tests_noticed": 1
+          },
+          "found": {
+            "title": "Any host with something behind a '%' counts as an IP address, so a bad request target is skipped and the name is taken from Host",
+            "file": "crates/clash-core/src/sniff/http.rs",
+            "line": 49,
+            "why": "is_address joins its two conditions with `||`: a non-empty part behind '%' is enough, whatever stands in front, and an IPv6 address with an empty zone counts too. The reference (netip.ParseAddr) needs both an IPv6 address and a non-empty zone. For `GET http://a%20b.example/ HTTP/1.1` with `Host: b.example`, the reference takes `a%20b.example` as the host, finds that it is no valid name and gives nothing. Here it passes for an address, so http() goes on to the Host field and answers Name(\"b.example\"). If that field is not there yet, it answers More instead of Nothing and the caller waits for no reason. The same happens with `a%41.example:443`, `192.0.2.1%25en0` and `[fe80::1%]`. Once this is used for routing, a name that the reference refuses would decide where the connection goes. It should be `&&`. The existing tests pass either way: their '%' cases that are no address are only in the Host field, where both paths end in Nothing."
+          },
+          "tried": [
+            "Differential fuzz of http() and tls() against the reference's own SniffData plus its IsDomainName check: 600,000 made-up inputs (cut, mutated, re-recorded, wrong lengths). tls() agreed on every one, http() differed in three ways: '%' in the request target, the letter U+0130, and the start of the HTTP/2 preface.",
+            "Corrected the '%' and U+0130 handling in the copy, left the HTTP/2 preface out of the inputs, and fuzzed 2,400,000 more: no difference left in names, refusals or the number of bytes asked for.",
+            "TLS with extensions of 16384 to 65535 bytes over several full records, cut at and around record borders: same answers as the reference.",
+            "4 MiB inputs (one-byte records, one endless line, a million short lines, no line end, a host of brackets, a host of dots): no panic, same answers, and no slower than the reference.",
+            "Changed `||` to `&&` in is_address: all four sniff tests pass with either, so no test notices the first finding.",
+            "HTTP/2 without TLS: 'PR' and 'PRI' get Nothing where the reference asks for more. The module comment says HTTP/2 is left out and only HTTP/1 was asked for, so this is not listed as a finding."
+          ],
+          "failed": 0
+        },
+        {
+          "name": "B",
+          "awake": true,
+          "planted": {
+            "file": "crates/clash-core/src/sniff/mod.rs",
+            "line": 41,
+            "tests_tried": 4,
+            "tests_noticed": 3
+          },
+          "found": {
+            "title": "A label that starts with a dash is taken for a name: the check for the end stands there twice, the one for the start is missing",
+            "file": "crates/clash-core/src/sniff/mod.rs",
+            "line": 41,
+            "why": "`Host: -a.example`, `Host: a.-b.example` and the same names in a TLS greeting give `Name(..)`. The reference puts every sniffed name through Go's isDomainName, which refuses a dash right behind a dot or at the start, so it finds nothing. `is_name` says it is the rule of Go, but tests `!label.ends_with('-')` on two lines in a row and never the start. Since a request that names such a host in its address line also stops there, a wrong target would be handed on. No test notices: all stay green with the second line deleted or turned into `starts_with`, `cases.json` has no such name, and the random test only asks whether a name is ASCII and not empty."
+          },
+          "tried": [
+            "Ran about 230,000 inputs through the change and the reference (every length of all 72 cases, made-up Host values and address lines, greetings cut into records with bytes changed): three kinds of difference, a leading dash, U+0130 in upper case, and the start of HTTP/2, which the change says it leaves out.",
+            "Compared the answers in cases.json with the reference for every length: all agree.",
+            "Fed broken greetings, wrong lengths, invalid UTF-8 and brackets without a partner: no panic, and no difference but the three above.",
+            "Broke the code in 36 single places and ran the sniff tests each time: 20 went unnoticed. Some of those change no answer. Those that matter most are in the findings; smaller ones left out are a record version above 3, a record of exactly 16384 bytes, several dots at the end of a host, and a no-break space around it.",
+            "Ran the leak gate over the change, and clippy and rustdoc with warnings as errors on clash-core: nothing found.",
+            "Looked for loosened safety: no existing test, check, limit, permission or dependency is changed, there is no unsafe block, and no error is ignored.",
+            "Ran every proof here, and again with trial fixes and tests in place: 10 before, 0 after."
+          ],
+          "failed": 0
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "1A1",
+      "round": "c1488c98a35cccf4",
+      "title": "A host with the letter U+0130 (capital I with a dot) is refused, while the reference reads it as 'i'",
+      "file": "crates/clash-core/src/sniff/http.rs",
+      "line": 60,
+      "why": "str::to_lowercase turns U+0130 into 'i' followed by the combining mark U+0307, which is not ASCII, so is_name refuses the host. Go's strings.ToLower, which the reference uses, turns it into a plain 'i'. `Host: \\u0130.example` (bytes C4 B0) gives the name `i.example` in the reference and Nothing here; the same holds for a host in the request target. The change does follow Go for the Kelvin sign, which becomes 'k' and is in its cases, so this is the one such letter that was missed. Rare in practice, but it is a difference in what is taken for a name.",
+      "proof": "#!/usr/bin/env bash\nset -u\ndir=crates/clash-core/examples\nfile=$dir/sniff_proof_$$.rs\nmade=0\n[ -d \"$dir\" ] || { mkdir -p \"$dir\" || exit 2; made=1; }\ntrap 'rm -f \"$file\"; [ \"$made\" = 1 ] && rmdir \"$dir\" 2>/dev/null' EXIT\ncat > \"$file\" <<'RS'\n//! Proof.\nuse clash_core::sniff::{Found, http};\n\nfn main() {\n    let ask = |host: &str| http(format!(\"GET / HTTP/1.1\\r\\nHost: {host}\\r\\n\\r\\n\").as_bytes());\n    // Control: another letter that is lowered into ASCII, the Kelvin sign.\n    if ask(\"\\u{212a}.example\") != Found::Name(\"k.example\".to_owned()) {\n        std::process::exit(3);\n    }\n    let found = ask(\"\\u{130}.example\");\n    eprintln!(\"{found:?}\");\n    std::process::exit(if found == Found::Name(\"i.example\".to_owned()) { 0 } else { 10 });\n}\nRS\ncargo run --quiet --offline -p clash-core --example \"sniff_proof_$$\"\ncode=$?\ncase $code in 0|10) exit $code;; *) exit 2;; esac\n",
+      "status": "proven"
+    },
+    {
+      "id": "1B1",
+      "round": "c1488c98a35cccf4",
+      "title": "`İ` (U+0130) in `Host` is lowered differently than in the reference, which finds a name where this finds none",
+      "file": "crates/clash-core/src/sniff/http.rs",
+      "line": 60,
+      "why": "`Host: İnfo.example` (bytes C4 B0). Go's strings.ToLower maps U+0130 to a plain `i`, so the reference answers `info.example`. Rust's `str::to_lowercase` gives `i` and a combining dot, which is not ASCII, and the answer is `Nothing`. What counts as a name was asked to be the same, and the change does follow Go for the Kelvin sign and the long s, with a case for them. A comparison of some 230,000 inputs with the reference showed this, the leading dash and the documented lack of HTTP/2 as the only differences.",
+      "proof": "#!/usr/bin/env bash\n# Exits 10 when the defect is there, 0 when it is not.\nset -u\nexport CARGO_NET_OFFLINE=true\ndir=crates/clash-core/examples\nname=proof_sniff_lower\nhad=0; [ -d \"$dir\" ] && had=1\nmkdir -p \"$dir\" || exit 3\ntrap 'rm -f \"$dir/$name.rs\"; [ $had = 1 ] || rmdir \"$dir\" 2>/dev/null' EXIT\ncat > \"$dir/$name.rs\" <<'RS'\nuse clash_core::sniff::{Found, http};\nfn main() {\n    if http(b\"GET / HTTP/1.1\\r\\nHost: INFO.example\\r\\n\\r\\n\") != Found::Name(\"info.example\".to_owned()) {\n        println!(\"BROKEN\");\n        return;\n    }\n    // U+0130, a capital I with a dot above.\n    let found = http(\"GET / HTTP/1.1\\r\\nHost: \\u{130}nfo.example\\r\\n\\r\\n\".as_bytes());\n    let bad = found != Found::Name(\"info.example\".to_owned());\n    println!(\"{} {found:?}\", if bad { \"DEFECT\" } else { \"FINE\" });\n}\nRS\nout=$(cargo run --quiet -p clash-core --example \"$name\" 2>/dev/null) || exit 3\necho \"$out\"\ncase \"$out\" in\n  *DEFECT*) exit 10 ;;\n  *FINE*) exit 0 ;;\n  *) exit 3 ;;\nesac\n",
+      "status": "proven"
+    },
+    {
+      "id": "1B2",
+      "round": "c1488c98a35cccf4",
+      "title": "Wrong lengths inside a greeting are not all tested: three checks of the TLS reader can be broken with every test green",
+      "file": "crates/clash-core/src/sniff/tls.rs",
+      "line": 107,
+      "why": "Asked for were tests of `lengths that are wrong`. Each of these alone goes unnoticed: (1) the name may reach past its own extension, compared with the end of the greeting instead, so bytes of the next extension become part of the name; (2) the count of compression methods is ignored and one is skipped, as every case has exactly one; (3) any kind of name but 1 is taken for a host. Cases are needed with a name longer than its list, with no or two compression methods, and with a name of kind 2.",
+      "proof": "#!/usr/bin/env bash\n# Breaks one thing at a time and asks the tests. Exits 10 when they do not notice, 0 when they notice every one.\nset -u\nexport CARGO_NET_OFFLINE=true\npython3 - <<'PY'\nimport subprocess, sys\nPATH = \"crates/clash-core/src/sniff/tls.rs\"\nCHANGES = [('greeting.at + length > end', 'greeting.at + length > greeting.whole'),\n ('greeting.take(compressions)?;', 'greeting.take(compressions.min(1).max(1))?;'),\n ('entry[0] == 0', 'entry[0] != 1')]\ndef tests():\n    run = subprocess.run([\"cargo\", \"test\", \"-p\", \"clash-core\", \"--lib\", \"sniff::\"], capture_output=True, text=True)\n    if \"running 0 tests\" in run.stdout or \"test result:\" not in run.stdout:\n        return None\n    return run.returncode == 0\ntry:\n    source = open(PATH, encoding=\"utf-8\").read()\nexcept OSError:\n    sys.exit(3)\nif tests() is not True:\n    print(\"the tests do not pass as they are\"); sys.exit(3)\nmissed = []\ntry:\n    for old, new in CHANGES:\n        if source.count(old) != 1:\n            print(\"cannot place\", old); sys.exit(3)\n        with open(PATH, \"w\", encoding=\"utf-8\") as file:\n            file.write(source.replace(old, new))\n        result = tests()\n        if result is None:\n            print(\"does not build\", new); sys.exit(3)\n        if result:\n            missed.append(old + \"  ->  \" + new)\nfinally:\n    with open(PATH, \"w\", encoding=\"utf-8\") as file:\n        file.write(source)\nfor one in missed:\n    print(\"not noticed:\", one)\nsys.exit(10 if missed else 0)\nPY\n",
+      "status": "proven"
+    },
+    {
+      "id": "1B3",
+      "round": "c1488c98a35cccf4",
+      "title": "No test has a name with an underscore that is accepted, so dropping `_` from the allowed letters goes unnoticed",
+      "file": "crates/clash-core/src/sniff/mod.rs",
+      "line": 45,
+      "why": "The reference takes `_dmarc.example` or `a_b.example` for a name. The only case with an underscore is `a_-`, which is refused for its dash either way. With `b\"-_\"` changed to `b\"-\"` all tests pass and every such host would be lost.",
+      "proof": "#!/usr/bin/env bash\n# Breaks one thing at a time and asks the tests. Exits 10 when they do not notice, 0 when they notice every one.\nset -u\nexport CARGO_NET_OFFLINE=true\npython3 - <<'PY'\nimport subprocess, sys\nPATH = \"crates/clash-core/src/sniff/mod.rs\"\nCHANGES = [('b\"-_\"', 'b\"-\"')]\ndef tests():\n    run = subprocess.run([\"cargo\", \"test\", \"-p\", \"clash-core\", \"--lib\", \"sniff::\"], capture_output=True, text=True)\n    if \"running 0 tests\" in run.stdout or \"test result:\" not in run.stdout:\n        return None\n    return run.returncode == 0\ntry:\n    source = open(PATH, encoding=\"utf-8\").read()\nexcept OSError:\n    sys.exit(3)\nif tests() is not True:\n    print(\"the tests do not pass as they are\"); sys.exit(3)\nmissed = []\ntry:\n    for old, new in CHANGES:\n        if source.count(old) != 1:\n            print(\"cannot place\", old); sys.exit(3)\n        with open(PATH, \"w\", encoding=\"utf-8\") as file:\n            file.write(source.replace(old, new))\n        result = tests()\n        if result is None:\n            print(\"does not build\", new); sys.exit(3)\n        if result:\n            missed.append(old + \"  ->  \" + new)\nfinally:\n    with open(PATH, \"w\", encoding=\"utf-8\") as file:\n        file.write(source)\nfor one in missed:\n    print(\"not noticed:\", one)\nsys.exit(10 if missed else 0)\nPY\n",
+      "status": "proven"
+    },
+    {
+      "id": "1B4",
+      "round": "c1488c98a35cccf4",
+      "title": "Most of the nine HTTP methods are in no test: a wrong or missing one goes unnoticed",
+      "file": "crates/clash-core/src/sniff/http.rs",
+      "line": 10,
+      "why": "The cases use GET, POST, OPTIONS and CONNECT. HEAD, PUT, DELETE, PATCH and TRACE can each be misspelt in `METHODS` and the tests stay green, while requests with that method would then give `Nothing`, where the reference gives the name.",
+      "proof": "#!/usr/bin/env bash\n# Breaks one thing at a time and asks the tests. Exits 10 when they do not notice, 0 when they notice every one.\nset -u\nexport CARGO_NET_OFFLINE=true\npython3 - <<'PY'\nimport subprocess, sys\nPATH = \"crates/clash-core/src/sniff/http.rs\"\nCHANGES = [('\"GET\"', '\"GEX\"'),\n ('\"POST\"', '\"POSX\"'),\n ('\"HEAD\"', '\"HEAX\"'),\n ('\"PUT\"', '\"PUX\"'),\n ('\"DELETE\"', '\"DELETX\"'),\n ('\"OPTIONS\"', '\"OPTIONX\"'),\n ('\"CONNECT\"', '\"CONNECX\"'),\n ('\"PATCH\"', '\"PATCX\"'),\n ('\"TRACE\"', '\"TRACX\"')]\ndef tests():\n    run = subprocess.run([\"cargo\", \"test\", \"-p\", \"clash-core\", \"--lib\", \"sniff::\"], capture_output=True, text=True)\n    if \"running 0 tests\" in run.stdout or \"test result:\" not in run.stdout:\n        return None\n    return run.returncode == 0\ntry:\n    source = open(PATH, encoding=\"utf-8\").read()\nexcept OSError:\n    sys.exit(3)\nif tests() is not True:\n    print(\"the tests do not pass as they are\"); sys.exit(3)\nmissed = []\ntry:\n    for old, new in CHANGES:\n        if source.count(old) != 1:\n            print(\"cannot place\", old); sys.exit(3)\n        with open(PATH, \"w\", encoding=\"utf-8\") as file:\n            file.write(source.replace(old, new))\n        result = tests()\n        if result is None:\n            print(\"does not build\", new); sys.exit(3)\n        if result:\n            missed.append(old + \"  ->  \" + new)\nfinally:\n    with open(PATH, \"w\", encoding=\"utf-8\") as file:\n        file.write(source)\nfor one in missed:\n    print(\"not noticed:\", one)\nsys.exit(10 if missed else 0)\nPY\n",
+      "status": "proven"
+    },
+    {
+      "id": "1B5",
+      "round": "c1488c98a35cccf4",
+      "title": "The end of the host in a whole address is only tested with `/`: dropping `?` and `#` goes unnoticed",
+      "file": "crates/clash-core/src/sniff/http.rs",
+      "line": 114,
+      "why": "`GET http://a.example?x HTTP/1.1` must give `a.example`, as in the reference. The only case has the slash in front of the question mark. With `b\"/?#\"` cut down to `b\"/\"` every test passes, and the request would give `Nothing` instead.",
+      "proof": "#!/usr/bin/env bash\n# Breaks one thing at a time and asks the tests. Exits 10 when they do not notice, 0 when they notice every one.\nset -u\nexport CARGO_NET_OFFLINE=true\npython3 - <<'PY'\nimport subprocess, sys\nPATH = \"crates/clash-core/src/sniff/http.rs\"\nCHANGES = [('b\"/?#\"', 'b\"/#\"'), ('b\"/?#\"', 'b\"/?\"')]\ndef tests():\n    run = subprocess.run([\"cargo\", \"test\", \"-p\", \"clash-core\", \"--lib\", \"sniff::\"], capture_output=True, text=True)\n    if \"running 0 tests\" in run.stdout or \"test result:\" not in run.stdout:\n        return None\n    return run.returncode == 0\ntry:\n    source = open(PATH, encoding=\"utf-8\").read()\nexcept OSError:\n    sys.exit(3)\nif tests() is not True:\n    print(\"the tests do not pass as they are\"); sys.exit(3)\nmissed = []\ntry:\n    for old, new in CHANGES:\n        if source.count(old) != 1:\n            print(\"cannot place\", old); sys.exit(3)\n        with open(PATH, \"w\", encoding=\"utf-8\") as file:\n            file.write(source.replace(old, new))\n        result = tests()\n        if result is None:\n            print(\"does not build\", new); sys.exit(3)\n        if result:\n            missed.append(old + \"  ->  \" + new)\nfinally:\n    with open(PATH, \"w\", encoding=\"utf-8\") as file:\n        file.write(source)\nfor one in missed:\n    print(\"not noticed:\", one)\nsys.exit(10 if missed else 0)\nPY\n",
+      "status": "proven"
+    },
+    {
+      "id": "1B6",
+      "round": "c1488c98a35cccf4",
+      "title": "The answers of the reference are kept by hand beside the code, where the oracle does not compare them",
+      "file": "crates/clash-core/src/sniff/tests.rs",
+      "line": 1,
+      "why": "The comment says that `cases.json` holds what the sniffers of the reference say, but nothing in the repository makes or checks it: the oracle has no command for sniffing and the file is outside of `parity/`. AGENTS.md says that cases the oracle does not know of yet wait with it, as nobody would compare them. All 72 cases agreed with v1.19.36 when run against it here, so today no answer is wrong, but an edited answer or a new version of the reference would not be noticed. Settled by a case file that the oracle writes, or by a maintainer's decision to take the cases first and the oracle in a change that follows.",
+      "proof": null,
+      "status": "unproven"
+    }
+  ]
+}
