@@ -180,6 +180,70 @@
           "failed": 0
         }
       ]
+    },
+    {
+      "id": "270b7f29d1d98756",
+      "change": "a552d2f18234fbb7f034b9145b0218249a85ff95b50de12f09b720739e9e449f",
+      "base": "c7590e90eab9228676d2c1c492f2a1d55be8a728",
+      "reviewers": [
+        {
+          "name": "A",
+          "awake": true,
+          "planted": {
+            "file": "crates/clash-core/src/proxies/vless/packets.rs",
+            "line": 236,
+            "tests_tried": 4,
+            "tests_noticed": 4
+          },
+          "found": {
+            "title": "Packets are reported as sent but never leave: State::poll_flush returns early when there IS something to send",
+            "file": "crates/clash-core/src/proxies/vless/packets.rs",
+            "line": 236,
+            "why": "The condition is the wrong way round. poll_send writes the frame into wire.out, sets is_sending = true and calls poll_flush, which returns Ready(Ok) at once because is_sending is true, so that wire.poll_flush is never reached. poll_receive calls the same and skips it as well. With any packet-encoding every send gives Ok(()), the server gets at most the bare request (after 200 ms, as someone listens) and no packet at all, nobody hears of an error, and each further packet is added to wire.out, which grows without a bound for as long as the client sends. There is no back pressure, and a broken connection is not told to who sends, either. It should return early only if nothing is on its way: `if !self.is_sending`. 12 tests of the change itself fail because of this."
+          },
+          "tried": [
+            "Ran the tests of the change as it is: 12 of the 41 for vless fail, all of them about packets that are sent. With the one condition in State::poll_flush turned around all 41 pass.",
+            "Sent packets with packet-encoding empty and packetaddr through the in-memory server: every send says Ok, and the server gets no packet, neither the first nor the second (finding 1).",
+            "Asked the pinned reference (mihomo v1.19.36, built offline with the go.mod of the oracle) about 69 profiles with odd flow, encryption, ech, reality, jls, restls, shadow-tls, fingerprint and network, and compared the words with check(): the same but for three that the code names as left out (script of restls-opts, padding of encryption, xhttp-opts).",
+            "Compared what the reference sends for packets of 0 to 65535 bytes with the writer here. XUDP is the same but for the id of the client, which the reference adds when it knows the source; the code says it leaves that out, and the trait does not hand it over. packetaddr is the same up to 65528 bytes; above that the reference writes a length that wraps, here it is an error.",
+            "Fed 300 random packetaddr answers, whole and cut, to both: all the same. Of 189 random XUDP answers the rest differ where a frame holds no packet, has bytes behind the address, or names a host. In the first two the reference loses its place in the stream or even panics, and the code here reads on.",
+            "Names as the source of an XUDP packet, 21 of them: addresses in text, with brackets or mapped, are read alike. Real names fall back to the first target on purpose. One with a zone, such as fe80::1%en0, falls back too while the reference takes the address; too rare to be listed as a finding.",
+            "Looked at what the reference offers in the greeting of TLS for tcp, http, h2, grpc, ws and an unknown network, with alpn, servername and a Host field: name and protocols agree with tls(). A Host with a port is a name that the shared TLS code refuses, with an error.",
+            "Asked the reference about 33 words for client-fingerprint: it knows just the 18 that are refused here.",
+            "Answers for streams cut inside the version, the length and the additions: the reference takes a cut inside the additions for a quiet end, here it is an error, which the tests say.",
+            "Made 16 small changes to a repaired copy (patience, wakers, sticky error, refusals, alpn, remote closed and others): the tests notice 15, and the last one makes no difference to what happens."
+          ],
+          "failed": 0
+        },
+        {
+          "name": "B",
+          "awake": true,
+          "planted": {
+            "file": "crates/clash-core/src/proxies/vless/options.rs",
+            "line": 281,
+            "tests_tried": 4,
+            "tests_noticed": 4
+          },
+          "found": {
+            "title": "The check of ML-KEM-768 keys in `encryption` is the wrong way round: good keys are refused, broken ones pass",
+            "file": "crates/clash-core/src/proxies/vless/options.rs",
+            "line": 281,
+            "why": "`is_broken |= EncapsulationKey::new(key).is_ok()` notes a key as broken when it can be read. A profile whose `encryption` is `mlkem768x25519plus.native.0rtt.` and a valid key of 1184 bytes is refused by `check()` with `mlkem: invalid polynomial encoding`, and one whose numbers are not below 3329 is taken. It has to be `is_err()`. The change's own test `what_mihomo_refuses_in_a_profile_is_refused` fails because of it (40 pass, 1 fails), so the change is not green, and that test stops there before it looks at anything behind it."
+          },
+          "tried": [
+            "Ran the tests of vless on the change: 40 pass, 1 fails (what_mihomo_refuses_in_a_profile_is_refused). The cause is the inverted check of ML-KEM keys.",
+            "With that corrected in a scratch copy, broke about 80 places of stream.rs, packets.rs, options.rs and mod.rs one at a time and ran the tests each time. Most were noticed; the survivors that matter are the findings.",
+            "Took out the refusal of options that are not done, each part of what counts as used for shadow-tls, restls and jls, and the TLS condition of ech-opts and client-fingerprint: a test failed each time.",
+            "Handed out the bare stream for h2, and skipped certificate checks: no_network_is_passed_over and two TLS tests failed, as they should.",
+            "Forgot wakers of senders and of whoever listens, dropped the flush, let bytes pile up behind an error: each was noticed, some by a test that hangs instead of failing.",
+            "Cut the length of received packets to 15 bits: no test notices, as only sent packets are tried at full length. Left out as a small gap.",
+            "Dropped to_canonical for an address written as text in an XUDP frame and for the first target: no test notices. Left out as small gaps.",
+            "Looked for removed or loosened tests, lints, workflows, new dependencies, unsafe and private data: only the folder of vless changes, there is none of these, and the leak gate finds nothing.",
+            "cargo fmt --check, clippy with -D warnings and cargo doc with -D warnings pass for clash-core."
+          ],
+          "failed": 0
+        }
+      ]
     }
   ],
   "findings": [
@@ -190,7 +254,7 @@
       "line": 244,
       "why": "Packets is shared (`&self`, Send + Sync), and the reference wraps its own in a thread-safe one. Here `waiting` holds one packet and takes it for granted that the same sender asks again. If A waits with its packet and B is polled, B flushes A's packet, clears `waiting` and writes its own. A then does not find its packet there and writes it a second time. In one task, 100 packets through a pipe of 20 bytes became 300 frames. In two tasks the waker of the first sender is replaced and nobody wakes it when B has flushed for it: it hangs for ever. Each packet should go out once and each send should end. udp.rs has only one sender for each way today.",
       "proof": "#!/usr/bin/env bash\n# 10: the defect is there. 0: it is not. Anything else: this script is broken.\nset -uo pipefail\ncommand -v cargo >/dev/null || for d in \"$HOME\"/.cargo/bin \"$HOME\"/.rustup/toolchains/*/bin; do [ -x \"$d/cargo\" ] && PATH=\"$d:$PATH\"; done\nwork=$(mktemp -d) || exit 2\ntrap 'rm -rf \"$work\"' EXIT\nmkdir \"$work/code\" && tar -cf - --exclude ./target --exclude ./.git . | tar -xf - -C \"$work/code\" || exit 2\ncd \"$work/code\" || exit 2\nfolder=crates/clash-core/src/proxies/vless\n[ -f \"$folder/mod.rs\" ] || exit 2\nprintf '\\n#[cfg(test)]\\nmod outside_proof;\\n' >> \"$folder/mod.rs\"\ncat > \"$folder/outside_proof.rs\" <<'RUST'\n#![allow(warnings)]\nuse std::{io, net::SocketAddr, path::PathBuf, sync::{Arc, Mutex}, time::Duration};\nuse tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream, duplex, split};\nuse tokio::time::{sleep, timeout};\nuse crate::{Error, config::IpVersion, config::proxy_options::Vless, packets::{BoxPackets, Packets}};\nuse crate::proxies::{Opening, Protocol, Way, address::Address};\nuse crate::stream::BoxStream;\n\nstruct Given(Mutex<Option<DuplexStream>>);\nimpl Way for Given {\n    fn name(&self) -> String { \"given:1\".to_owned() }\n    fn stream(&self) -> Opening<'_, BoxStream> {\n        let stream = self.0.lock().unwrap().take().unwrap();\n        Box::pin(async move { Ok(Box::new(stream) as BoxStream) })\n    }\n    fn address(&self, _: Option<IpVersion>) -> Opening<'_, SocketAddr> { unreachable!() }\n    fn packets(&self, _: SocketAddr) -> Opening<'_, BoxPackets> { unreachable!() }\n    fn file(&self, path: &str) -> Result<PathBuf, Error> { Ok(path.into()) }\n}\nfn way(size: usize) -> (Given, DuplexStream) {\n    let (near, far) = duplex(size);\n    (Given(Mutex::new(Some(near))), far)\n}\nfn options() -> Vless {\n    Vless { name: \"a\".into(), server: \"a.test\".into(), port: 1, udp: true,\n        uuid: \"00112233-4455-6677-8899-aabbccddeeff\".into(), ..Vless::default() }\n}\n\n/// Two tasks send 50 packets each. Gives whether they end, and how many frames the server got.\nasync fn sends(pipe: usize, apart: bool) -> Option<(bool, usize)> {\n    let (way, mut far) = way(pipe);\n    let packets: Arc<dyn Packets> = Arc::from(options().packets(&way).await.ok()?);\n    let all = |packets: Arc<dyn Packets>, from: u8| async move {\n        for at in from..from + 50 {\n            packets.send(&[at; 200], \"192.0.2.1:53\".parse().unwrap()).await.unwrap();\n        }\n    };\n    let (one, other) = (all(Arc::clone(&packets), 0), all(Arc::clone(&packets), 100));\n    let got = Arc::new(Mutex::new(Vec::<u8>::new()));\n    let keep = Arc::clone(&got);\n    let server = tokio::spawn(async move {\n        let mut room = [0; 4096];\n        while let Ok(count @ 1..) = far.read(&mut room).await { keep.lock().unwrap().extend(&room[..count]); }\n    });\n    let both = async {\n        if apart {\n            let (one, other) = (tokio::spawn(one), tokio::spawn(other));\n            one.await.unwrap();\n            other.await.unwrap();\n        } else { tokio::join!(one, other); }\n    };\n    let ended = timeout(Duration::from_secs(600), both).await.is_ok();\n    sleep(Duration::from_secs(1)).await;\n    server.abort();\n    let got = got.lock().unwrap();\n    // Each payload is 200 times one byte.\n    let (mut at, mut frames) = (19, 0);\n    while at + 2 <= got.len() {\n        let head = usize::from(got[at]) << 8 | usize::from(got[at + 1]);\n        at += 2 + head + 2 + 200;\n        frames += 1;\n    }\n    Some((ended, frames))\n}\n#[tokio::test(start_paused = true)]\nasync fn outside_proof() {\n    let mut bad = Vec::new();\n    for pipe in [20, 64, 1000] {\n        for apart in [false, true] {\n            match sends(pipe, apart).await {\n                None => return println!(\"VERDICT fine: not spoken\"),\n                Some((true, 100)) => {}\n                Some((ended, frames)) => bad.push(format!(\"pipe {pipe}, own tasks {apart}: ended {ended}, {frames} frames for 100 packets\")),\n            }\n        }\n    }\n    if bad.is_empty() { println!(\"VERDICT fine\") } else { println!(\"VERDICT defect: {bad:?}\") }\n}\nRUST\nexport CARGO_TARGET_DIR=\"$work/target\"\nout=$(cargo test --offline --locked -p clash-core --lib outside_proof -- --nocapture 2>&1)\nif grep -q 'VERDICT defect' <<<\"$out\"; then grep VERDICT <<<\"$out\"; exit 10; fi\nif grep -q 'VERDICT fine' <<<\"$out\"; then exit 0; fi\ntail -40 <<<\"$out\" >&2\nexit 3\n",
-      "status": "proven"
+      "status": "fixed"
     },
     {
       "id": "1A2",
@@ -217,7 +281,9 @@
       "line": 33,
       "why": "What was asked for is that ws, grpc, h2 and http go by way of transport and that nothing is ever ignored. No test opens a connection or a way for packets with one of these networks; only the names and protocols of the greeting are tested. Every arm of the `match` can be taken out, and as the last arm takes any other word for TCP, the UUID and the target then go to the server without the transport, in the open if there is no TLS. All tests give the same result. The errors of the transports, their prefix and the host handed to them are not tested either. A test per network should hold that what arrives is not a bare request: today an error and not one byte.",
       "proof": "#!/usr/bin/env bash\n# Changes the code in one place at a time and runs the tests of vless. Exits 10 if one of the changes goes unnoticed.\nexec python3 -I - <<'PY'\nimport os, re, signal, subprocess, sys\nFOLDER = \"crates/clash-core/src/proxies/vless/\"\nCHANGES = [\n    (network, \"mod.rs\", [(r'\"%s\"(\\s*=>)' % network, r'\"no-%s\"\\1' % network)])\n    for network in (\"ws\", \"http\", \"h2\", \"grpc\")\n]\n\ndef failing():\n    \"\"\"The tests that fail, or None if they hang.\"\"\"\n    build = [\"cargo\", \"test\", \"--locked\", \"--offline\", \"-p\", \"clash-core\", \"--lib\", \"--no-run\"]\n    if subprocess.run(build).returncode:\n        sys.exit(3)\n    run = subprocess.Popen(\n        [\"cargo\", \"test\", \"--locked\", \"--offline\", \"-p\", \"clash-core\", \"--lib\", \"proxies::vless\"],\n        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)\n    try:\n        said = run.communicate(timeout=60)[0]\n    except subprocess.TimeoutExpired:\n        os.killpg(run.pid, signal.SIGKILL)\n        run.communicate()\n        return None\n    if \"test result:\" not in said:\n        print(said[-3000:])\n        sys.exit(3)\n    return set(re.findall(r\"^test (\\S+) \\.\\.\\. FAILED\", said, re.M))\n\nbefore = failing()\nif before is None:\n    sys.exit(3)\nunnoticed = []\nfor name, file, edits in CHANGES:\n    path = FOLDER + file\n    with open(path, encoding=\"utf-8\") as source:\n        text = source.read()\n    changed = text\n    for old, new in edits:\n        changed, count = re.subn(old, new, changed, count=1)\n        if not count:\n            print(\"nothing to change for\", name)\n            sys.exit(3)\n    try:\n        with open(path, \"w\", encoding=\"utf-8\") as source:\n            source.write(changed)\n        if failing() == before:\n            unnoticed.append(name)\n    finally:\n        with open(path, \"w\", encoding=\"utf-8\") as source:\n            source.write(text)\nprint(\"unnoticed:\", unnoticed)\nsys.exit(10 if unnoticed else 0)\nPY\n",
-      "status": "fixed"
+      "status": "unproven",
+      "answer": "There is a test now: no_network_is_passed_over asks for each network and fails when one of them goes over plain TCP. The proof breaks code that is no longer there, so it cannot show this any more.",
+      "answered_for": "a552d2f18234fbb7f034b9145b0218249a85ff95b50de12f09b720739e9e449f"
     },
     {
       "id": "1B2",
@@ -262,7 +328,9 @@
       "line": 249,
       "why": "poll_send keeps a packet that waits, and takes the next call with the same bytes and target for the same send. Only `state.waiting = None` tells a real repetition, such as a DNS query asked again, from that. Without this line every further send of that packet returns Ok and sends nothing, and all tests still pass, as none sends the same packet twice through a narrow stream. Comparing only the bytes, or only the target, in the line of is_same passes all tests as well: the test of a packet that was given up changes both at once. Missing are a test that sends one packet several times through something narrow and counts them, and one that changes only the bytes or only the target.",
       "proof": "#!/usr/bin/env bash\n# 10: the defect is there. 0: it is not. Anything else: this script did not work.\nset -u\ntop=$PWD\nat=$(mktemp -d) || exit 2\ntrap 'rm -rf \"$at\"' EXIT\nexport CARGO_TARGET_DIR=\"${CARGO_TARGET_DIR:-$top/target}\"\ntar -cf - --exclude=./.git --exclude=./target . | tar -xf - -C \"$at\" || exit 2\ncd \"$at\" || exit 2\nvless=crates/clash-core/src/proxies/vless\n# Breaks one thing on purpose. If no test of vless fails that did not fail before, nothing guards it.\nfailing() {\n    out=$(cargo test --offline -p clash-core --lib proxies::vless 2>&1)\n    case $out in *\"test result: \"*) ;; *) printf '%s\\n' \"$out\" | tail -20 >&2; return 1 ;; esac\n    printf '%s\\n' \"$out\" | sed -n 's/^test \\(.*\\) \\.\\.\\. FAILED$/\\1/p' | sort\n}\nbefore=$(failing) || exit 3\ncp \"$vless/packets.rs\" \"$at/kept\" || exit 2\nperl -0pi -e 's/\\bstate\\.waiting = None;//' \"$vless/packets.rs\" || exit 2\nif cmp -s \"$vless/packets.rs\" \"$at/kept\"; then echo \"nothing was changed\" >&2; exit 4; fi\ntouch \"$vless/packets.rs\"\nafter=$(failing) || exit 3\nif [ \"$before\" = \"$after\" ]; then exit 10; fi\nexit 0\n",
-      "status": "fixed"
+      "status": "unproven",
+      "answer": "The code that compared a packet with the one that waited is gone: a packet is taken or it is not, and none is asked for again. packets_that_are_much_the_same_are_all_sent holds that packets that are the same all go.",
+      "answered_for": "a552d2f18234fbb7f034b9145b0218249a85ff95b50de12f09b720739e9e449f"
     },
     {
       "id": "2B2",
@@ -289,7 +357,7 @@
       "line": 217,
       "why": "`poll_write` sends the request with the first bytes and passes an error on by `sent?`. If that is dropped, `out` is cleared and the writer is told that its bytes went out, though the server never got who asks and for what. All tests of vless still pass: none has a stream that fails when it is written to. The same goes for the `WriteZero` branch of `poll_request` (line 120), which can be removed unnoticed although the loop then never ends.",
       "proof": "#!/usr/bin/env bash\n# Breaks the code in one place and looks whether the tests of vless notice.\nset -u\nexport PATH=\"$PATH:$HOME/.cargo/bin\"\nfile=crates/clash-core/src/proxies/vless/stream.rs\nkeep=$(mktemp) || exit 3\nlog=$(mktemp) || exit 3\ncp \"$file\" \"$keep\" || exit 3\ntrap 'cp \"$keep\" \"$file\"; rm -f \"$keep\" \"$log\"' EXIT\ntests() {\n    # One that hangs has noticed as well: 300 seconds are for building and running.\n    perl -e 'alarm shift; exec @ARGV' 300 cargo test --offline -p clash-core --lib 'proxies::vless' >\"$log\" 2>&1\n}\ntests || { tail -n 20 \"$log\"; exit 3; }\ngrep -q '[1-9][0-9]* passed' \"$log\" || { echo \"no such test\"; exit 3; }\npython3 - \"$file\" <<'PY' || exit 3\nimport sys\npath = sys.argv[1]\ntext = open(path).read()\nold = '                    sent?;\\n'\nnew = '                    let _ = sent;\\n'\nif old not in text:\n    sys.exit(\"the place to break is not there\")\nopen(path, \"w\").write(text.replace(old, new, 1))\nPY\nif tests; then\n    echo \"nothing noticed\"\n    exit 10\nfi\nif grep -q 'could not compile' \"$log\"; then\n    tail -n 20 \"$log\"\n    exit 3\nfi\nexit 0\n",
-      "status": "proven"
+      "status": "fixed"
     },
     {
       "id": "3B2",
@@ -298,7 +366,7 @@
       "line": 54,
       "why": "The user was to come from proxies/user.rs, which makes an id of any text. Every test of vless uses the same well-formed UUID. If `ask` used `user::read(..).unwrap_or_default()`, a profile with `uuid: made up` would log in as the user of all zeros, and no test of vless would notice. A test should hold the request for such a text.",
       "proof": "#!/usr/bin/env bash\n# Breaks the code in one place and looks whether the tests of vless notice.\nset -u\nexport PATH=\"$PATH:$HOME/.cargo/bin\"\nfile=crates/clash-core/src/proxies/vless/mod.rs\nkeep=$(mktemp) || exit 3\nlog=$(mktemp) || exit 3\ncp \"$file\" \"$keep\" || exit 3\ntrap 'cp \"$keep\" \"$file\"; rm -f \"$keep\" \"$log\"' EXIT\ntests() {\n    # One that hangs has noticed as well: 300 seconds are for building and running.\n    perl -e 'alarm shift; exec @ARGV' 300 cargo test --offline -p clash-core --lib 'proxies::vless' >\"$log\" 2>&1\n}\ntests || { tail -n 20 \"$log\"; exit 3; }\ngrep -q '[1-9][0-9]* passed' \"$log\" || { echo \"no such test\"; exit 3; }\npython3 - \"$file\" <<'PY' || exit 3\nimport sys\npath = sys.argv[1]\ntext = open(path).read()\nold = 'user::id(&self.uuid)'\nnew = 'user::read(&self.uuid).unwrap_or_default()'\nif old not in text:\n    sys.exit(\"the place to break is not there\")\nopen(path, \"w\").write(text.replace(old, new, 1))\nPY\nif tests; then\n    echo \"nothing noticed\"\n    exit 10\nfi\nif grep -q 'could not compile' \"$log\"; then\n    tail -n 20 \"$log\"\n    exit 3\nfi\nexit 0\n",
-      "status": "proven"
+      "status": "fixed"
     },
     {
       "id": "3B3",
@@ -307,7 +375,7 @@
       "line": 63,
       "why": "The bytes of a name in an XUDP frame are the server's. `from_utf8(name).unwrap_or_default()` copes with any, but with `unwrap()` in its place a frame such as `000a 0000 02 01 02 0035 02 01 ff 0001 61` panics, and all tests pass. The list of frames holds only names of ASCII.",
       "proof": "#!/usr/bin/env bash\n# Breaks the code in one place and looks whether the tests of vless notice.\nset -u\nexport PATH=\"$PATH:$HOME/.cargo/bin\"\nfile=crates/clash-core/src/proxies/vless/packets.rs\nkeep=$(mktemp) || exit 3\nlog=$(mktemp) || exit 3\ncp \"$file\" \"$keep\" || exit 3\ntrap 'cp \"$keep\" \"$file\"; rm -f \"$keep\" \"$log\"' EXIT\ntests() {\n    # One that hangs has noticed as well: 300 seconds are for building and running.\n    perl -e 'alarm shift; exec @ARGV' 300 cargo test --offline -p clash-core --lib 'proxies::vless' >\"$log\" 2>&1\n}\ntests || { tail -n 20 \"$log\"; exit 3; }\ngrep -q '[1-9][0-9]* passed' \"$log\" || { echo \"no such test\"; exit 3; }\npython3 - \"$file\" <<'PY' || exit 3\nimport sys\npath = sys.argv[1]\ntext = open(path).read()\nold = 'std::str::from_utf8(name).unwrap_or_default()'\nnew = 'std::str::from_utf8(name).unwrap()'\nif old not in text:\n    sys.exit(\"the place to break is not there\")\nopen(path, \"w\").write(text.replace(old, new, 1))\nPY\nif tests; then\n    echo \"nothing noticed\"\n    exit 10\nfi\nif grep -q 'could not compile' \"$log\"; then\n    tail -n 20 \"$log\"\n    exit 3\nfi\nexit 0\n",
-      "status": "proven"
+      "status": "fixed"
     },
     {
       "id": "3B4",
@@ -316,7 +384,7 @@
       "line": 234,
       "why": "`poll_shutdown` sets `writes`, so that a reader does not take the request, and with it the wake-up, from whoever ends the connection. Without that line `shutdown` on a slow server never returns when a reader in another task sends the rest of the request. `the_end_is_said_while_someone_reads` is about this, but writes first, which has set `writes` already, so that it passes without the line. `poll_flush` (line 227) has the same line, and removing it goes unnoticed as well.",
       "proof": "#!/usr/bin/env bash\n# Breaks the code in one place and looks whether the tests of vless notice.\nset -u\nexport PATH=\"$PATH:$HOME/.cargo/bin\"\nfile=crates/clash-core/src/proxies/vless/stream.rs\nkeep=$(mktemp) || exit 3\nlog=$(mktemp) || exit 3\ncp \"$file\" \"$keep\" || exit 3\ntrap 'cp \"$keep\" \"$file\"; rm -f \"$keep\" \"$log\"' EXIT\ntests() {\n    # One that hangs has noticed as well: 300 seconds are for building and running.\n    perl -e 'alarm shift; exec @ARGV' 300 cargo test --offline -p clash-core --lib 'proxies::vless' >\"$log\" 2>&1\n}\ntests || { tail -n 20 \"$log\"; exit 3; }\ngrep -q '[1-9][0-9]* passed' \"$log\" || { echo \"no such test\"; exit 3; }\npython3 - \"$file\" <<'PY' || exit 3\nimport sys\npath = sys.argv[1]\ntext = open(path).read()\nold = \"fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {\\n        self.writes = true;\\n\"\nnew = \"fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {\\n\"\nif old not in text:\n    sys.exit(\"the place to break is not there\")\nopen(path, \"w\").write(text.replace(old, new, 1))\nPY\nif tests; then\n    echo \"nothing noticed\"\n    exit 10\nfi\nif grep -q 'could not compile' \"$log\"; then\n    tail -n 20 \"$log\"\n    exit 3\nfi\nexit 0\n",
-      "status": "proven"
+      "status": "fixed"
     },
     {
       "id": "3B5",
@@ -325,7 +393,7 @@
       "line": 145,
       "why": "The option is a set of flags, and the only frame tested with the error has the option 2 alone. If the check were `option == 2`, a frame with option 3 would be handed on as a packet of the target instead of ending with `remote closed`, and all tests pass.",
       "proof": "#!/usr/bin/env bash\n# Breaks the code in one place and looks whether the tests of vless notice.\nset -u\nexport PATH=\"$PATH:$HOME/.cargo/bin\"\nfile=crates/clash-core/src/proxies/vless/packets.rs\nkeep=$(mktemp) || exit 3\nlog=$(mktemp) || exit 3\ncp \"$file\" \"$keep\" || exit 3\ntrap 'cp \"$keep\" \"$file\"; rm -f \"$keep\" \"$log\"' EXIT\ntests() {\n    # One that hangs has noticed as well: 300 seconds are for building and running.\n    perl -e 'alarm shift; exec @ARGV' 300 cargo test --offline -p clash-core --lib 'proxies::vless' >\"$log\" 2>&1\n}\ntests || { tail -n 20 \"$log\"; exit 3; }\ngrep -q '[1-9][0-9]* passed' \"$log\" || { echo \"no such test\"; exit 3; }\npython3 - \"$file\" <<'PY' || exit 3\nimport sys\npath = sys.argv[1]\ntext = open(path).read()\nold = 'if option & 2 != 0 {'\nnew = 'if option == 2 {'\nif old not in text:\n    sys.exit(\"the place to break is not there\")\nopen(path, \"w\").write(text.replace(old, new, 1))\nPY\nif tests; then\n    echo \"nothing noticed\"\n    exit 10\nfi\nif grep -q 'could not compile' \"$log\"; then\n    tail -n 20 \"$log\"\n    exit 3\nfi\nexit 0\n",
-      "status": "proven"
+      "status": "fixed"
     },
     {
       "id": "3B6",
@@ -334,7 +402,53 @@
       "line": 34,
       "why": "`reach` can hand `Ws::default()` to the transport instead of `ws-opts` of the profile, and all tests pass; the same was tried with the options of http, h2 and grpc and with the host for ws and gRPC. The transports are placeholders that ignore what they get, so this shows only once they are done: a path or header of the profile would then be dropped silently. Choosing host and options in a function that is tested, as `h2()` is, would hold it now. The proof breaks ws only.",
       "proof": "#!/usr/bin/env bash\n# Breaks the code in one place and looks whether the tests of vless notice.\nset -u\nexport PATH=\"$PATH:$HOME/.cargo/bin\"\nfile=crates/clash-core/src/proxies/vless/mod.rs\nkeep=$(mktemp) || exit 3\nlog=$(mktemp) || exit 3\ncp \"$file\" \"$keep\" || exit 3\ntrap 'cp \"$keep\" \"$file\"; rm -f \"$keep\" \"$log\"' EXIT\ntests() {\n    # One that hangs has noticed as well: 300 seconds are for building and running.\n    perl -e 'alarm shift; exec @ARGV' 300 cargo test --offline -p clash-core --lib 'proxies::vless' >\"$log\" 2>&1\n}\ntests || { tail -n 20 \"$log\"; exit 3; }\ngrep -q '[1-9][0-9]* passed' \"$log\" || { echo \"no such test\"; exit 3; }\npython3 - \"$file\" <<'PY' || exit 3\nimport sys\npath = sys.argv[1]\ntext = open(path).read()\nold = 'self.ws_opts.as_deref().cloned().unwrap_or_default()'\nnew = 'crate::config::proxy_options::Ws::default()'\nif old not in text:\n    sys.exit(\"the place to break is not there\")\nopen(path, \"w\").write(text.replace(old, new, 1))\nPY\nif tests; then\n    echo \"nothing noticed\"\n    exit 10\nfi\nif grep -q 'could not compile' \"$log\"; then\n    tail -n 20 \"$log\"\n    exit 3\nfi\nexit 0\n",
-      "status": "proven"
+      "status": "unproven",
+      "answer": "There is a test now: a_transport_gets_what_the_profile_says_about_it fails when ws-opts, http-opts or grpc-opts do not reach the transport. The proof breaks code that was moved to options.rs.",
+      "answered_for": "a552d2f18234fbb7f034b9145b0218249a85ff95b50de12f09b720739e9e449f"
+    },
+    {
+      "id": "4B1",
+      "title": "No test holds that answers are still read when nothing can be sent any more",
+      "file": "crates/clash-core/src/proxies/vless/packets.rs",
+      "line": 324,
+      "why": "A comment promises that what came can be read even if nothing can be sent, and `let _ =` drops the error of the flush for that reason. Let `poll_receive` return that error instead: every test of vless still passes, and packets that the server had sent before the write side broke are lost, as the core ends the way out on `UnexpectedEof`. `packets_are_over_when_reading_fails` breaks only the reading side and `nothing_piles_up_behind_an_error` only sends. What is missing is a stream whose writes fail from the second packet on while a whole frame waits to be read.",
+      "proof": "#!/usr/bin/env bash\n# Lets a failed write end the reading of packets that are there.\n# 10: the tests of vless do not notice. 0: one of them does. 3: the place was not found, or the tests do not run.\nset -u\ndir=crates/clash-core/src/proxies/vless\nkeep=$(mktemp -d) || exit 3\ncp \"$dir/packets.rs\" \"$dir/options.rs\" \"$keep/\" || exit 3\ntrap 'cp \"$keep\"/*.rs \"$dir/\"; rm -rf \"$keep\"' EXIT\nchange() {\n  python3 -I - \"$1\" \"$2\" \"$3\" \"$4\" <<'PY'\nimport re, sys\npath, old, new, must = sys.argv[1:]\ntext = open(path, encoding=\"utf-8\").read()\npattern = r\"\\s*\".join(re.escape(word) for word in old.split())\ntext, count = re.subn(pattern, lambda _: new, text)\nif must == \"yes\" and count != 1:\n    sys.exit(f\"found {count} times: {old}\")\nopen(path, \"w\", encoding=\"utf-8\").write(text)\nPY\n}\nrun() {\n  out=$(cargo test -p clash-core --lib --locked --offline proxies::vless 2>&1)\n  code=$?\n  case \"$out\" in *\"test result: \"*) return $code ;; esac\n  printf '%s\\n' \"$out\" | tail -30\n  exit 3\n}\n# Another defect of its own, which would hide the answer of the tests.\nchange \"$dir/options.rs\" 'EncapsulationKey::new(key).is_ok()' 'EncapsulationKey::new(key).is_err()' no || exit 3\nrun || exit 3\nchange \"$dir/packets.rs\" 'let _ = state.poll_flush(cx);' 'if let Poll::Ready(Err(why)) = state.poll_flush(cx) { return Poll::Ready(Err(over(why))); }' yes || exit 3\nif run; then exit 10; fi\nexit 0\n",
+      "status": "proven",
+      "answer": "True, and the code does what its comment says. Only a test is missing, which is in ticket 54.",
+      "answered_for": "a552d2f18234fbb7f034b9145b0218249a85ff95b50de12f09b720739e9e449f"
+    },
+    {
+      "id": "4B2",
+      "title": "No test notices when a broken connection is passed off as a regular end before the answer",
+      "file": "crates/clash-core/src/proxies/vless/stream.rs",
+      "line": 151,
+      "why": "`poll_answer` hands on the error of a read with `?`. Turn each such error into `Ok(false)`, which means that the server hung up in order, and every test still passes: a reset or a failure of TLS in front of or inside the answer would reach the client as a clean end of an empty reply. The tests cut the answer only by an orderly shutdown (`hear`), and never let a read of a connection fail; the one reader that fails, `Reset`, is used for packets, where every error becomes the same kind anyway.",
+      "proof": "#!/usr/bin/env bash\n# Takes a read that failed for an orderly end.\n# 10: the tests of vless do not notice. 0: one of them does. 3: the place was not found, or the tests do not run.\nset -u\ndir=crates/clash-core/src/proxies/vless\nkeep=$(mktemp -d) || exit 3\ncp \"$dir/stream.rs\" \"$dir/options.rs\" \"$keep/\" || exit 3\ntrap 'cp \"$keep\"/*.rs \"$dir/\"; rm -rf \"$keep\"' EXIT\nchange() {\n  python3 -I - \"$1\" \"$2\" \"$3\" \"$4\" <<'PY'\nimport re, sys\npath, old, new, must = sys.argv[1:]\ntext = open(path, encoding=\"utf-8\").read()\npattern = r\"\\s*\".join(re.escape(word) for word in old.split())\ntext, count = re.subn(pattern, lambda _: new, text)\nif must == \"yes\" and count != 1:\n    sys.exit(f\"found {count} times: {old}\")\nopen(path, \"w\", encoding=\"utf-8\").write(text)\nPY\n}\nrun() {\n  out=$(cargo test -p clash-core --lib --locked --offline proxies::vless 2>&1)\n  code=$?\n  case \"$out\" in *\"test result: \"*) return $code ;; esac\n  printf '%s\\n' \"$out\" | tail -30\n  exit 3\n}\n# Another defect of its own, which would hide the answer of the tests.\nchange \"$dir/options.rs\" 'EncapsulationKey::new(key).is_ok()' 'EncapsulationKey::new(key).is_err()' no || exit 3\nrun || exit 3\nchange \"$dir/stream.rs\" 'ready!(Pin::new(&mut self.stream).poll_read(cx, &mut part))?;' 'if ready!(Pin::new(&mut self.stream).poll_read(cx, &mut part)).is_err() { return Poll::Ready(Ok(false)); }' yes || exit 3\nif run; then exit 10; fi\nexit 0\n",
+      "status": "proven",
+      "answer": "True, and the code hands the error on. Only a test is missing, which is in ticket 54.",
+      "answered_for": "a552d2f18234fbb7f034b9145b0218249a85ff95b50de12f09b720739e9e449f"
+    },
+    {
+      "id": "4B3",
+      "title": "The test of packets that are too long would not notice that the next one no longer opens the session",
+      "file": "crates/clash-core/src/proxies/vless/packets.rs",
+      "line": 298,
+      "why": "With XUDP the first frame has to say that it is new, and `first` is set only once a frame was written. Set it before the packet is written: a first packet that is too long is refused, and the next goes out as `2` (keep) for a session that the server never heard of, so nothing of this way out arrives. All tests still pass, as `the_longest_packets_go_through_and_longer_ones_do_not`, which has exactly this order of events, looks only at how the sent bytes end (`ends_with`) and not at the head of the frame.",
+      "proof": "#!/usr/bin/env bash\n# Takes the session for opened even if the first packet was refused.\n# 10: the tests of vless do not notice. 0: one of them does. 3: the place was not found, or the tests do not run.\nset -u\ndir=crates/clash-core/src/proxies/vless\nkeep=$(mktemp -d) || exit 3\ncp \"$dir/packets.rs\" \"$dir/options.rs\" \"$keep/\" || exit 3\ntrap 'cp \"$keep\"/*.rs \"$dir/\"; rm -rf \"$keep\"' EXIT\nchange() {\n  python3 -I - \"$1\" \"$2\" \"$3\" \"$4\" <<'PY'\nimport re, sys\npath, old, new, must = sys.argv[1:]\ntext = open(path, encoding=\"utf-8\").read()\npattern = r\"\\s*\".join(re.escape(word) for word in old.split())\ntext, count = re.subn(pattern, lambda _: new, text)\nif must == \"yes\" and count != 1:\n    sys.exit(f\"found {count} times: {old}\")\nopen(path, \"w\", encoding=\"utf-8\").write(text)\nPY\n}\nrun() {\n  out=$(cargo test -p clash-core --lib --locked --offline proxies::vless 2>&1)\n  code=$?\n  case \"$out\" in *\"test result: \"*) return $code ;; esac\n  printf '%s\\n' \"$out\" | tail -30\n  exit 3\n}\n# Another defect of its own, which would hide the answer of the tests.\nchange \"$dir/options.rs\" 'EncapsulationKey::new(key).is_ok()' 'EncapsulationKey::new(key).is_err()' no || exit 3\nrun || exit 3\nchange \"$dir/packets.rs\" 'let written = self .encoding' 'if is_first { state.first = Some(to); } let written = self.encoding' yes || exit 3\nif run; then exit 10; fi\nexit 0\n",
+      "status": "proven",
+      "answer": "True, and the code opens the session with the first packet that is written. Only a closer look in the test is missing, which is in ticket 54.",
+      "answered_for": "a552d2f18234fbb7f034b9145b0218249a85ff95b50de12f09b720739e9e449f"
+    },
+    {
+      "id": "4B4",
+      "title": "How long a REALITY public key is can go unchecked without a test that fails",
+      "file": "crates/clash-core/src/proxies/vless/options.rs",
+      "line": 295,
+      "why": "`check_reality` refuses a key that is not 32 bytes. Drop the length and keep only the reading of base64: all tests pass, as the only wrong key they try is `a`, which is no base64 at all. A key such as `AAAA` (3 bytes) would then get past the reading of the profile. Nothing holds these either, each tried the same way: `random` as a mode of `encryption` that is accepted, 20 letters as the border between padding and a key (14, 21 and 30 pass as well), a negative `version` of `shadow-tls-opts`, and the letters `+` and `/` in the `config` of `ech-opts`.",
+      "proof": "#!/usr/bin/env bash\n# Takes a REALITY key of any length.\n# 10: the tests of vless do not notice. 0: one of them does. 3: the place was not found, or the tests do not run.\nset -u\ndir=crates/clash-core/src/proxies/vless\nkeep=$(mktemp -d) || exit 3\ncp \"$dir/options.rs\" \"$dir/options.rs\" \"$keep/\" || exit 3\ntrap 'cp \"$keep\"/*.rs \"$dir/\"; rm -rf \"$keep\"' EXIT\nchange() {\n  python3 -I - \"$1\" \"$2\" \"$3\" \"$4\" <<'PY'\nimport re, sys\npath, old, new, must = sys.argv[1:]\ntext = open(path, encoding=\"utf-8\").read()\npattern = r\"\\s*\".join(re.escape(word) for word in old.split())\ntext, count = re.subn(pattern, lambda _: new, text)\nif must == \"yes\" and count != 1:\n    sys.exit(f\"found {count} times: {old}\")\nopen(path, \"w\", encoding=\"utf-8\").write(text)\nPY\n}\nrun() {\n  out=$(cargo test -p clash-core --lib --locked --offline proxies::vless 2>&1)\n  code=$?\n  case \"$out\" in *\"test result: \"*) return $code ;; esac\n  printf '%s\\n' \"$out\" | tail -30\n  exit 3\n}\n# Another defect of its own, which would hide the answer of the tests.\nchange \"$dir/options.rs\" 'EncapsulationKey::new(key).is_ok()' 'EncapsulationKey::new(key).is_err()' no || exit 3\nrun || exit 3\nchange \"$dir/options.rs\" 'key.is_ok_and(|key| key.len() == 32)' 'key.is_ok()' yes || exit 3\nif run; then exit 10; fi\nexit 0\n",
+      "status": "proven",
+      "answer": "True, and the code checks the 32 bytes and the other limits. Only the tests are missing, which are in ticket 54.",
+      "answered_for": "a552d2f18234fbb7f034b9145b0218249a85ff95b50de12f09b720739e9e449f"
     }
   ]
 }
