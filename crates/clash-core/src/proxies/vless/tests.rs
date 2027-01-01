@@ -9,7 +9,9 @@ use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
 use std::time::Duration;
 
-use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf, duplex, split};
+use tokio::io::{
+    AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufWriter, ReadBuf, duplex, split,
+};
 use tokio::task::yield_now;
 use tokio::time::{sleep, timeout};
 
@@ -248,6 +250,37 @@ async fn the_end_is_said_while_someone_reads() {
     read.abort();
 }
 
+/// TLS and others keep bytes until they are told to send them.
+#[tokio::test(start_paused = true)]
+async fn nothing_is_left_below_when_all_has_to_go() {
+    for writes in [true, false] {
+        let (near, mut server) = duplex(1 << 10);
+        let way = Given::new(BufWriter::new(near));
+        let to = Address::Name("a.test", 443);
+        let mut stream = plain().connect(&way, to).await.unwrap();
+        let mut said = [0; 33];
+        let count = if writes { 33 } else { 29 };
+        let hears = timeout(
+            Duration::from_secs(5),
+            server.read_exact(&mut said[..count]),
+        );
+        let client = async {
+            if writes {
+                stream.write_all(b"ping").await.unwrap();
+                stream.flush().await.unwrap();
+            }
+            // Who only listens has the request sent, too.
+            stream.read_u8().await
+        };
+        tokio::select! {
+            heard = hears => heard.expect("all of it").unwrap(),
+            _ = client => unreachable!("there is no answer"),
+        };
+        assert_eq!(hex(&said[..29]), TO_NAME);
+        assert_eq!(&said[29..count], &b"ping"[..count - 29]);
+    }
+}
+
 #[tokio::test]
 async fn names_that_do_not_fit_are_refused() {
     for (length, fits) in [(0, false), (1, true), (255, true), (256, false)] {
@@ -467,6 +500,35 @@ async fn a_packet_that_was_given_up_is_followed_by_the_next() {
     }
     packets.send(b"p1", ip(TARGETS[1])).await.unwrap();
     assert_eq!(shown(&pieces).concat(), XUDP[..2].concat());
+}
+
+/// What differs from it in one thing is the next one as well, and so is the same once more when it was sent.
+#[tokio::test]
+async fn packets_that_are_much_the_same_are_all_sent() {
+    let [to, other] = [ip(TARGETS[0]), ip(TARGETS[1])];
+    for next in [(b"p0", other), (b"p1", to)] {
+        let mut said = Vec::new();
+        for most in [usize::MAX, 3] {
+            let (way, pieces) = Kept::way(most);
+            let packets = plain().packets(&way).await.unwrap();
+            for _ in 0..3 {
+                packets.send(b"p0", to).await.unwrap();
+            }
+            {
+                let mut given_up = pin!(packets.send(b"p0", to));
+                let mut cx = Context::from_waker(Waker::noop());
+                let sent = given_up.as_mut().poll(&mut cx);
+                assert_eq!(sent.is_pending(), most == 3);
+            }
+            packets.send(next.0, next.1).await.unwrap();
+            said.push(shown(&pieces).concat());
+        }
+        assert_eq!(
+            said[0].matches("7030").count(),
+            4 + usize::from(next.0 == b"p0")
+        );
+        assert_eq!(said[0], said[1]);
+    }
 }
 
 /// Opens a way for packets, sends one to the first target, and has the server answer and hang up.
@@ -846,6 +908,13 @@ fn shadow_tls(version: isize, password: &str) -> Option<Box<ShadowTls>> {
     }))
 }
 
+fn restls_script(script: &str) -> Option<Box<Restls>> {
+    Some(Box::new(Restls {
+        restls_script: script.to_owned(),
+        ..Restls::default()
+    }))
+}
+
 fn restls(password: &str, hint: &str) -> Option<Box<Restls>> {
     Some(Box::new(Restls {
         password: password.to_owned(),
@@ -906,6 +975,17 @@ fn what_mihomo_refuses_in_a_profile_is_refused() {
         encryption("mlkem768x25519plus.xorpub.1rtt.100-111-1111"),
         Err("failed to use encryption: empty nfsPKeysBytes".to_owned())
     );
+    // A key of ML-KEM-768 holds numbers below 3329. Zeros are some, and ones are not.
+    let long = |digit: &str| digit.repeat(1579);
+    let keys = |keys: &str| encryption(&format!("mlkem768x25519plus.native.0rtt.{keys}"));
+    assert_eq!(keys(&long("A")), Ok(()));
+    let broken = "failed to use encryption: mlkem: invalid polynomial encoding";
+    for some in [long("_"), format!("{KEY}.{}.{}", long("_"), long("A"))] {
+        assert_eq!(keys(&some), Err(broken.to_owned()));
+    }
+    // How they are written is looked at first.
+    let why = keys(&format!("{}.{}", long("_"), &KEY[..30])).unwrap_err();
+    assert!(why.starts_with("invaild vless encryption value: "), "{why}");
 
     let cases: &[(Change, &str)] = &[
         (|options| options.ech_opts = ech(false, "!"), ""),
@@ -1052,6 +1132,10 @@ async fn what_is_not_done_is_refused_and_nothing_is_sent() {
         ),
         (
             |options| options.restls_opts = restls("", "tls13"),
+            "restls-opts",
+        ),
+        (
+            |options| options.restls_opts = restls_script("300?100"),
             "restls-opts",
         ),
         (|options| options.jls_opts = jls("a", ""), "jls-opts"),

@@ -2,6 +2,8 @@
 
 use std::io;
 
+use ml_kem::ml_kem_768::EncapsulationKey;
+
 use super::packets::Encoding;
 use crate::Error;
 use crate::base64::{self, Letters};
@@ -33,8 +35,8 @@ const BROWSERS: [&str; 18] = [
 
 /// The only flow there is. What is behind it in a profile does not count.
 const VISION: &[u8] = b"xtls-rprx-vision";
-/// How long the keys of `encryption` may be.
-const KEYS: [usize; 2] = [32, 1184];
+/// How long a key of X25519 is in `encryption`. All others are of ML-KEM-768.
+const X25519: usize = 32;
 
 impl Vless {
     /// The flow, if there is one. Mihomo takes what is shorter for none.
@@ -235,11 +237,19 @@ fn check_encryption(text: &str) -> Result<(), Error> {
     if keys.peek().is_none() {
         return error("failed to use encryption: empty nfsPKeysBytes");
     }
+    let mut is_broken = false;
     for key in keys {
         match base64::decode(key.as_bytes(), Letters::Url, false) {
-            Ok(key) if KEYS.contains(&key.len()) => {}
-            _ => return wrong(),
+            Ok(key) if key.len() == X25519 => {}
+            Ok(key) => match key.as_slice().try_into() {
+                Ok(key) => is_broken |= EncapsulationKey::new(key).is_err(),
+                Err(_) => return wrong(),
+            },
+            Err(_) => return wrong(),
         }
+    }
+    if is_broken {
+        return error("failed to use encryption: mlkem: invalid polynomial encoding");
     }
     Ok(())
 }
