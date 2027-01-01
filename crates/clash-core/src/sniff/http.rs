@@ -10,12 +10,11 @@ const METHODS: [&str; 9] = [
     "GET", "POST", "HEAD", "PUT", "DELETE", "OPTIONS", "CONNECT", "PATCH", "TRACE",
 ];
 
-/// Whether both are the same but for upper and lower case. Two letters that are not of ASCII count as an `s` and a `k`, as
-/// in Go.
+/// Whether both are the same but for upper and lower case. One letter that is not of ASCII counts as an `s`, as in Go. So
+/// does another as a `k`, which is in no word that is looked for.
 fn is_same(bytes: &[u8], word: &str) -> bool {
     let plain = |letter| match letter {
         '\u{17f}' => 's',
-        '\u{212a}' => 'k',
         _ => letter.to_ascii_lowercase(),
     };
     std::str::from_utf8(bytes).is_ok_and(|text| text.chars().map(plain).eq(word.chars().map(plain)))

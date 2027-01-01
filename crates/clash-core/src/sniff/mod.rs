@@ -26,7 +26,7 @@ pub enum Found {
 impl Found {
     /// Takes a text for the name of a target if it can be one. An address is none.
     fn name(text: &str) -> Self {
-        if text != "." && is_name(text) {
+        if is_name(text) {
             Self::Name(text.to_owned())
         } else {
             Self::Nothing
@@ -34,13 +34,8 @@ impl Found {
     }
 }
 
-/// Whether Go takes a text for the name of a host.
+/// Whether Go takes a text for the name of a host. It would let one dot stand at the end, which nobody hands over here.
 fn is_name(text: &str) -> bool {
-    let longest = if text.ends_with('.') { 254 } else { 253 };
-    if text.is_empty() || text.len() > longest {
-        return false;
-    }
-    let labels = text.strip_suffix('.').unwrap_or(text);
     let is_label = |label: &str| {
         (1..=63).contains(&label.len())
             && !label.starts_with('-')
@@ -49,5 +44,7 @@ fn is_name(text: &str) -> bool {
                 .bytes()
                 .all(|byte| byte.is_ascii_alphanumeric() || b"-_".contains(&byte))
     };
-    labels.split('.').all(is_label) && labels.bytes().any(|b| !b.is_ascii_digit() && b != b'.')
+    text.len() <= 253
+        && text.split('.').all(is_label)
+        && text.bytes().any(|b| !b.is_ascii_digit() && b != b'.')
 }
