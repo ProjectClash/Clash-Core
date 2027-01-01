@@ -12,7 +12,7 @@
 //! - An `early-data-header-name` that cannot be a header is refused. The reference leaves it out, and what it holds.
 //! - A `Host` with letters beyond ASCII is refused as not supported yet. The reference writes it as punycode, which takes
 //!   tables that are not here.
-//! - A server has to answer within [`LONGEST`] bytes.
+//! - A server has to answer within [`LONGEST`] bytes. Headers about its body are not looked at, as there is none.
 
 use std::future::poll_fn;
 use std::io;
@@ -116,6 +116,43 @@ fn clean(host: &str) -> io::Result<String> {
     })
 }
 
+/// Gives the bytes that a part of a URL stands for. They may be no text.
+fn unescape(part: &str) -> Option<Vec<u8>> {
+    let (mut out, mut bytes) = (Vec::with_capacity(part.len()), part.bytes());
+    while let Some(byte) = bytes.next() {
+        let mut digit = || char::from(bytes.next()?).to_digit(16);
+        out.push(match byte {
+            b'%' => (digit()? * 16 + digit()?) as u8,
+            byte => byte,
+        });
+    }
+    Some(out)
+}
+
+/// Takes `ed` out of a query, and writes the rest anew as Go does: by name, and without what is wrong in it.
+fn without_ed(query: &str) -> String {
+    let fields = query
+        .split('&')
+        .filter(|field| !field.is_empty() && !field.contains(';'));
+    let read = |part: &str| unescape(&part.replace('+', " "));
+    let mut fields: Vec<_> = fields
+        .filter_map(|field| {
+            let (name, value) = field.split_once('=').unwrap_or((field, ""));
+            Some((read(name)?, read(value)?))
+        })
+        .filter(|(name, _)| name != b"ed")
+        .collect();
+    fields.sort_by(|(one, _), (other, _)| one.cmp(other));
+    let write = |part: &[u8]| {
+        let is_kept = |byte: u8| byte.is_ascii_alphanumeric() || b"-_.~".contains(&byte);
+        escape(part, is_kept).replace("%20", "+")
+    };
+    let fields = fields
+        .iter()
+        .map(|(name, value)| format!("{}={}", write(name), write(value)));
+    fields.collect::<Vec<_>>().join("&")
+}
+
 /// What the path of a URL says that could be read, byte for byte: what is escaped in it may be no text.
 fn path_of(url: &Url, text: &str) -> Vec<u8> {
     let text = text.split(['#', '?']).next().unwrap_or_default();
@@ -130,28 +167,25 @@ fn path_of(url: &Url, text: &str) -> Vec<u8> {
         _ if url.opaque.is_empty() => rest,
         _ => "",
     };
-    let (mut out, mut bytes) = (Vec::new(), path.bytes());
-    while let Some(byte) = bytes.next() {
-        let mut digit = || char::from(bytes.next()?).to_digit(16);
-        out.push(match byte {
-            b'%' => (digit().unwrap_or(0) * 16 + digit().unwrap_or(0)) as u8,
-            byte => byte,
-        });
-    }
+    // It could be read, so that nothing in it is wrong.
+    let mut out = unescape(path).unwrap_or_default();
     if out.first() != Some(&b'/') {
         out.insert(0, b'/');
     }
     out
 }
 
-/// Escapes what may not stand in the path of a request as Go does.
-fn escape(path: &[u8]) -> String {
-    let is_kept = |byte: u8| byte.is_ascii_alphanumeric() || b"-_.~$&+,/:;=@".contains(&byte);
+/// Whether a byte stands in the path of a request as it is, as in Go.
+fn is_of_path(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || b"-_.~$&+,/:;=@".contains(&byte)
+}
+
+fn escape(bytes: &[u8], is_kept: impl Fn(u8) -> bool) -> String {
     let write = |&byte: &u8| match byte {
         byte if is_kept(byte) => char::from(byte).to_string(),
         byte => format!("%{byte:02X}"),
     };
-    path.iter().map(write).collect()
+    bytes.iter().map(write).collect()
 }
 
 /// Puts a header in the place of all that have its name.
@@ -171,11 +205,9 @@ impl Request {
         );
         let path = path_of(&url, &options.path);
         let mut query = url.query;
-        let mut parts = Query::parse(&query).0;
-        if let Ok(most) = parts.get("ed").parse() {
+        if let Ok(most) = Query::parse(&query).0.get("ed").parse() {
             (early, early_name) = (most, "Sec-WebSocket-Protocol");
-            parts.remove("ed");
-            query = parts.to_string();
+            query = without_ed(&query);
         }
         let early = usize::try_from(early).unwrap_or(0);
 
@@ -237,7 +269,7 @@ impl Request {
             }
         }
         // The reference forgets how the path was written, so that it is escaped anew.
-        let mut text = format!("GET {}", escape(&self.path));
+        let mut text = format!("GET {}", escape(&self.path, is_of_path));
         if !self.query.is_empty() {
             text.push('?');
             text.push_str(&self.query);
@@ -686,7 +718,7 @@ impl Socket {
         self.pong = None;
         let code = held.first_chunk().map(|code| u16::from_be_bytes(*code));
         // The others mean nothing, or something that no frame may say.
-        let is_known = |code| matches!(code, 1000..=1003 | 1007..=1011 | 3000..=4999);
+        let is_known = |code| matches!(code, 1000..=1003 | 1007..=1011 | 3000..);
         let is_right = held.is_empty()
             || code.is_some_and(is_known) && std::str::from_utf8(&held[2..]).is_ok();
         if !self.is_closed {

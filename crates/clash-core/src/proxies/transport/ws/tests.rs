@@ -178,6 +178,8 @@ async fn requests_are_those_of_mihomo() {
         // That it is escaped does not matter for where it starts.
         ("%2Fchat", "/chat"),
         ("%2fchat?ed=x", "/chat?ed=x"),
+        ("/p?x=%ff&ed=0", "/p?x=%FF"),
+        ("/p?%d6=a+b%2B&ed=0&b=1&B&&a=%zz&b=0&c;d&=", "/p?=&B=&b=1&b=0&%D6=a+b%2B"),
     ] {
         assert_eq!(
             asked("a.test", &at(path), b"hello").await,
@@ -560,6 +562,16 @@ async fn answers_are_taken_as_in_mihomo() {
         let why = opened.expect("soon").err().expect("an error").to_string();
         assert_eq!(why, "Clash Core: malformed HTTP status code \"hello\"");
 
+        // As much as there is room for, and no more.
+        for (length, is_taken) in [(16 << 10, true), ((16 << 10) + 1, false)] {
+            let start = "HTTP/1.1 101 x\r\nA: ";
+            let rest = length - start.len() - 2 - UP.len();
+            let answer = format!("{start}{}\r\n{UP}", "a".repeat(rest));
+            let (client, mut server) = duplex(1 << 16);
+            server.write_all(answer.as_bytes()).await.unwrap();
+            let opened = open(Box::new(client), "a.test", &at("/")).await;
+            assert_eq!(opened.is_ok(), is_taken, "{length}");
+        }
         let endless = refused(&b"HTTP/1.1 101 x\r\nA: ".repeat(1 << 12)).await;
         assert_eq!(
             endless,
@@ -679,7 +691,14 @@ async fn a_server_that_breaks_off_is_no_end() {
         let why = |why: &str| Some(format!("Clash Core: {why}"));
         assert_eq!(end(b"").await, (vec![], None));
         assert_eq!(end(b"\x82\x01a").await, (b"a".to_vec(), None));
-        assert_eq!(end(b"\x88\x00").await, (vec![], None));
+        for good in [
+            &b"\x88\x00"[..],
+            b"\x88\x02\x03\xe8",
+            b"\x88\x02\x03\xe9",
+            b"\x88\x82\x01\x02\x03\xfa\x02\xea",
+        ] {
+            assert_eq!(end(good).await, (vec![], None), "{good:?}");
+        }
         let cut = why("unexpected EOF");
         assert_eq!(end(b"\x82").await, (vec![], cut.clone()));
         assert_eq!(end(b"\x82\x7e\x00").await, (vec![], cut.clone()));
@@ -703,6 +722,8 @@ async fn a_server_that_breaks_off_is_no_end() {
         for said in [
             &b"\x83\x01a"[..],
             b"\xc2\x01a",
+            b"\xa2\x01a",
+            b"\x92\x01a",
             b"\x8b\x00",
             b"\x09\x00",
             b"\x89\x7e\x00\x7e",
@@ -740,7 +761,10 @@ async fn a_close_is_answered_whatever_its_reason() {
             (b"\x88\x02\x0b\xb7", &[0x03, 0xea]),
             (b"\x88\x02\x0b\xb8", &[0x0b, 0xb8]),
             (b"\x88\x02\x13\x87", &[0x13, 0x87]),
-            (b"\x88\x02\x13\x88", &[0x03, 0xea]),
+            (b"\x88\x02\x13\x88", &[0x13, 0x88]),
+            (b"\x88\x02\xff\xff", &[0xff, 0xff]),
+            // One that is masked though it should not be.
+            (b"\x88\x82\x01\x02\x03\xfa\x02\xea", &[0x03, 0xe8]),
             (b"\x88\x03\x03\xe8\xff", &[0x03, 0xea]),
         ] {
             let (mut stream, mut server) = opened(&at("/")).await;
@@ -753,8 +777,8 @@ async fn a_close_is_answered_whatever_its_reason() {
     .await;
 }
 
-/// Notes the most that anyone wanted to read at once.
-struct Greedy(DuplexStream, Arc<AtomicUsize>);
+/// Notes the most that anyone wanted to read at once, and how often it was told to send what it holds.
+struct Greedy(DuplexStream, Arc<AtomicUsize>, Arc<AtomicUsize>);
 
 impl AsyncRead for Greedy {
     fn poll_read(
@@ -777,6 +801,7 @@ impl AsyncWrite for Greedy {
     }
 
     fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        self.2.fetch_add(1, Relaxed);
         Pin::new(&mut self.0).poll_flush(cx)
     }
 
@@ -802,7 +827,7 @@ async fn a_length_that_is_made_up_takes_no_memory() {
     soon(async {
         let (client, mut server) = duplex(1 << 16);
         let most = Arc::new(AtomicUsize::new(0));
-        let client = Box::new(Greedy(client, Arc::clone(&most)));
+        let client = Box::new(Greedy(client, Arc::clone(&most), Arc::default()));
         let mut socket = open_socket(client, &mut server).await;
         server
             .write_all(b"\x82\x7f\x7f\xff\xff\xff\xff\xff\xff\xffabc")
@@ -813,6 +838,27 @@ async fn a_length_that_is_made_up_takes_no_memory() {
         assert_eq!(&read, b"abc");
         assert!(most.load(Relaxed) <= 16 << 10);
         assert_eq!(socket.wire.out.capacity(), 0);
+    })
+    .await;
+}
+
+/// Who answered a ping once has nothing more to send because of it.
+#[tokio::test]
+async fn who_reads_does_not_send_for_nothing() {
+    soon(async {
+        let (client, mut server) = duplex(1 << 16);
+        let flushes = Arc::new(AtomicUsize::new(0));
+        let client = Box::new(Greedy(client, Arc::default(), Arc::clone(&flushes)));
+        let mut socket = open_socket(client, &mut server).await;
+        server.write_all(b"\x89\x01a\x82\x01b").await.unwrap();
+        assert_eq!(socket.read_u8().await.unwrap(), b'b');
+        assert_eq!(framed(&mut server).await, (0x8a, b"a".to_vec()));
+        let before = flushes.load(Relaxed);
+        for _ in 0..100 {
+            server.write_all(b"\x82\x01c").await.unwrap();
+            assert_eq!(socket.read_u8().await.unwrap(), b'c');
+        }
+        assert_eq!(flushes.load(Relaxed), before);
     })
     .await;
 }
