@@ -60,12 +60,13 @@ fn read_address(bytes: &[u8]) -> Result<Option<SocketAddr>, Broken> {
             let (length, rest) = rest.split_first().ok_or(Broken::Short("fqdn", false))?;
             let name = rest.get(..usize::from(*length));
             let name = name.ok_or(Broken::Short("fqdn", !rest.is_empty()))?;
-            match std::str::from_utf8(name)
-                .ok()
-                .and_then(|name| name.parse::<IpAddr>().ok())
-            {
-                Some(ip) => ip.to_canonical(),
-                None => return Ok(None),
+            let name = std::str::from_utf8(name).unwrap_or_default();
+            let inside = name
+                .strip_prefix('[')
+                .and_then(|name| name.strip_suffix(']'));
+            match inside.unwrap_or(name).parse::<IpAddr>() {
+                Ok(ip) => ip.to_canonical(),
+                Err(_) => return Ok(None),
             }
         }
         family => return Err(Broken::Family(*family)),
@@ -211,7 +212,8 @@ struct State {
     early: Option<Waker>,
 }
 
-/// Packets in the frames of a stream.
+/// Packets in the frames of a stream. As with the sockets of tokio, one at a time sends and one receives: who asked last is
+/// woken.
 pub struct Framed {
     encoding: Encoding,
     state: Mutex<State>,

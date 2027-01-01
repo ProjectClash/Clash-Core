@@ -9,6 +9,28 @@ use crate::config::proxy_options::{H2, Vless};
 use crate::error::error;
 use crate::proxies::tls;
 
+/// The browsers whose greeting mihomo can send. With any other word it sends its own.
+const BROWSERS: [&str; 18] = [
+    "360",
+    "android",
+    "chrome",
+    "chrome120",
+    "chrome_padding_psk_shuffle",
+    "chrome_pq",
+    "chrome_pq_psk",
+    "chrome_psk",
+    "chrome_psk_shuffle",
+    "edge",
+    "firefox",
+    "firefox120",
+    "ios",
+    "qq",
+    "random",
+    "randomized",
+    "safari",
+    "safari16",
+];
+
 /// The only flow there is. What is behind it in a profile does not count.
 const VISION: &[u8] = b"xtls-rprx-vision";
 /// How long the keys of `encryption` may be.
@@ -122,7 +144,7 @@ impl Vless {
     /// Refuses what would make a difference on the way and is not done yet.
     pub(super) fn refuse_undone(&self) -> io::Result<()> {
         let ech = self.ech_opts.as_ref().is_some_and(|options| options.enable);
-        let browser = !matches!(&*self.client_fingerprint, "" | "none");
+        let browser = BROWSERS.contains(&&*self.client_fingerprint);
         let undone = [
             ("flow", self.used_flow().is_some()),
             ("encryption", self.uses_encryption()),
@@ -292,6 +314,30 @@ mod tests {
         let (name, _) = greeting("ws", |options| options.ws_opts = ws("Host", ""));
         assert_eq!(name, "a.test");
         assert!(Vless::default().tls(&[]).is_none());
+    }
+
+    #[test]
+    fn all_that_makes_a_server_trusted_is_handed_on() {
+        let mut options = Vless {
+            tls: true,
+            fingerprint: "a".to_owned(),
+            name_cert_verify: "b".to_owned(),
+            certificate: "c".to_owned(),
+            private_key: "d".to_owned(),
+            ..Vless::default()
+        };
+        for skip_cert_verify in [false, true] {
+            options.skip_cert_verify = skip_cert_verify;
+            let tls = options.tls(&[]).unwrap();
+            assert_eq!(tls.skip_cert_verify, skip_cert_verify);
+            let told = [
+                tls.fingerprint,
+                tls.name_cert_verify,
+                tls.certificate,
+                tls.private_key,
+            ];
+            assert_eq!(told, ["a", "b", "c", "d"]);
+        }
     }
 
     #[test]

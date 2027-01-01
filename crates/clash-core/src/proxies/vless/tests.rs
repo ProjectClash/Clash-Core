@@ -9,7 +9,8 @@ use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
 use std::time::Duration;
 
-use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf, duplex, split};
+use tokio::task::yield_now;
 use tokio::time::{sleep, timeout};
 
 use crate::Error;
@@ -226,6 +227,27 @@ async fn a_server_that_takes_nothing_holds_back_who_writes() {
     assert!(shown(&pieces).is_empty());
 }
 
+/// The server is slow, so that part of the first bytes waits when it comes to the end. Whoever reads in another task is no
+/// reason to forget who waits for that.
+#[tokio::test(start_paused = true)]
+async fn the_end_is_said_while_someone_reads() {
+    let (near, mut server) = duplex(8);
+    let to = Address::Name("a.test", 443);
+    let stream = plain().connect(&Given::new(near), to).await.unwrap();
+    let (mut reads, mut writes) = split(stream);
+    writes.write_all(b"ping").await.unwrap();
+    let ended = tokio::spawn(async move { writes.shutdown().await });
+    yield_now().await;
+    let read = tokio::spawn(async move { reads.read(&mut [0; 1]).await });
+    yield_now().await;
+    let mut said = Vec::new();
+    let heard = timeout(Duration::from_secs(5), server.read_to_end(&mut said));
+    heard.await.expect("an end").unwrap();
+    assert!(said.ends_with(b"ping"));
+    ended.await.unwrap().unwrap();
+    read.abort();
+}
+
 #[tokio::test]
 async fn names_that_do_not_fit_are_refused() {
     for (length, fits) in [(0, false), (1, true), (255, true), (256, false)] {
@@ -262,7 +284,7 @@ async fn a_server_may_speak_first() {
         server.stream.read_exact(&mut said).await.unwrap();
         (asked, said)
     };
-    let both = timeout(Duration::from_secs(1), async {
+    let both = timeout(Duration::from_millis(210), async {
         tokio::join!(client, server)
     });
     let (heard, (asked, said)) = both.await.expect("nobody waits for the other");
@@ -277,7 +299,7 @@ async fn who_listens_first_still_sends_the_request_with_the_first_bytes() {
     let stream = plain().connect(&way, to).await.unwrap();
     let (mut reader, mut writer) = tokio::io::split(stream);
     let late = async {
-        sleep(Duration::from_millis(50)).await;
+        sleep(Duration::from_millis(199)).await;
         writer.write_all(b"ping").await.unwrap();
         sleep(Duration::from_secs(1)).await;
     };
@@ -556,6 +578,17 @@ async fn frames_are_read_as_by_mihomo() {
             "EOF",
         ),
         (
+            "0016 0000 02 01 02 0035 02 0d 5b323030313a6462383a3a315d 0001 61",
+            &[("a", "[2001:db8::1]:53")],
+            "EOF",
+        ),
+        // It is no address without the other bracket, and a name tells nothing.
+        (
+            "0015 0000 02 01 02 0035 02 0c 5b323030313a6462383a3a31 0001 61",
+            &[("a", FIRST)],
+            "EOF",
+        ),
+        (
             "0018 0000 02 01 02 0035 03 00000000000000000000ffffc0000202 0001 61",
             &[("a", OTHER)],
             "EOF",
@@ -653,6 +686,65 @@ async fn nothing_is_sent_before_the_first_packet() {
     let received = timeout(Duration::from_secs(5), listen).await;
     let received = received.expect("whoever listens is told").unwrap();
     assert_eq!(received, (5, ip(TARGETS[0])));
+}
+
+/// A server that is gone in any way sends nothing more. Whoever listens asks again after every other kind of error.
+#[tokio::test]
+async fn packets_are_over_when_reading_fails() {
+    struct Reset;
+
+    impl AsyncRead for Reset {
+        fn poll_read(
+            self: Pin<&mut Self>,
+            _: &mut Context<'_>,
+            _: &mut ReadBuf<'_>,
+        ) -> Poll<io::Result<()>> {
+            Poll::Ready(Err(ErrorKind::ConnectionReset.into()))
+        }
+    }
+
+    for options in [plain(), packet_addr()] {
+        let way = Given::new(tokio::io::join(Reset, tokio::io::sink()));
+        let packets = options.packets(&way).await.unwrap();
+        packets.send(b"p0", ip(TARGETS[0])).await.unwrap();
+        for _ in 0..2 {
+            let why = packets.receive(&mut [0; 8]).await.unwrap_err();
+            assert_eq!(why.kind(), ErrorKind::UnexpectedEof);
+        }
+    }
+}
+
+/// Who the user is goes to the server inside of what the profile asks for, or not at all.
+#[tokio::test(start_paused = true)]
+async fn no_network_is_passed_over() {
+    let second = Duration::from_secs(1);
+    for network in ["ws", "http", "h2", "grpc"] {
+        for is_stream in [true, false] {
+            let options = with(|options| options.network = network.to_owned());
+            let (near, mut server) = Near::new().await;
+            let said = async {
+                if is_stream {
+                    let to = Address::Name("a.test", 443);
+                    let mut stream = options.connect(&near, to).await?;
+                    stream.write_all(b"ping").await?;
+                    stream.flush().await
+                } else {
+                    let packets = options.packets(&near).await?;
+                    packets.send(b"p0", ip(TARGETS[0])).await
+                }
+            };
+            // Some wait for an answer first, which never comes.
+            if let Ok(Err(why)) = timeout(second, said).await {
+                let why = why.to_string();
+                assert!(why.contains("near:1 connect error: "), "{network}: {why}");
+            }
+            let mut heard = [0; 64];
+            let read = timeout(second, server.stream.read(&mut heard)).await;
+            let heard = &heard[..read.map_or(0, Result::unwrap)];
+            // What is bare begins with the version, and then the user.
+            assert_ne!(heard.first(), Some(&0), "{network}: {}", hex(heard));
+        }
+    }
 }
 
 #[test]
@@ -976,6 +1068,50 @@ async fn what_is_not_done_is_refused_and_nothing_is_sent() {
         assert_eq!(refused.to_string(), wanted);
         drop(near);
         assert_eq!(server.stream.read(&mut [0; 1]).await.unwrap(), 0);
+    }
+}
+
+#[test]
+fn only_browsers_that_mihomo_knows_are_refused() {
+    let refused = |name: &str| {
+        let options = with(|options| {
+            options.tls = true;
+            options.client_fingerprint = name.to_owned();
+        });
+        options.refuse_undone().is_err()
+    };
+    for known in [
+        "360",
+        "android",
+        "chrome",
+        "chrome120",
+        "chrome_padding_psk_shuffle",
+        "chrome_pq",
+        "chrome_pq_psk",
+        "chrome_psk",
+        "chrome_psk_shuffle",
+        "edge",
+        "firefox",
+        "firefox120",
+        "ios",
+        "qq",
+        "random",
+        "randomized",
+        "safari",
+        "safari16",
+    ] {
+        assert!(refused(known), "{known}");
+    }
+    for other in [
+        "",
+        "none",
+        "None",
+        "Chrome",
+        " chrome",
+        "chrom",
+        "chrome121",
+    ] {
+        assert!(!refused(other), "{other}");
     }
 }
 
