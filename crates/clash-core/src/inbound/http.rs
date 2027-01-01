@@ -112,10 +112,16 @@ pub async fn serve(client: &Client, mut stream: Peekable<TcpStream>) -> io::Resu
             }
             return Ok(());
         }
-        let target = match split_host_port(&host) {
-            Ok((name, port)) => (name.to_owned(), port.parse().unwrap_or(0)),
-            Err(_) => (host.trim_matches(['[', ']']).to_owned(), 80),
+        let (name, port) = match split_host_port(&host) {
+            // The reference does without a port in an upgrade as well, but not with an empty one.
+            Ok((name, "")) if !is_upgrade => (name, Some(80)),
+            Ok((name, port)) => (name, number(port)),
+            Err(_) => (host.trim_matches(['[', ']']), Some(80)),
         };
+        if is_upgrade && port.is_none() {
+            return Ok(());
+        }
+        let target = (name.to_owned(), port.unwrap_or_default());
 
         let body = request.request_body()?;
         let closes = request.closes(&version);
@@ -150,7 +156,7 @@ pub async fn serve(client: &Client, mut stream: Peekable<TcpStream>) -> io::Resu
         } else {
             url.scheme == "http"
         };
-        let may_go = is_plain && request.has_plain_names();
+        let may_go = is_plain && port.is_some() && request.has_plain_names();
         let mut kept = server
             .take_if(|_| may_go)
             .filter(|server| server.address == target && server.user == user);
@@ -246,6 +252,12 @@ pub async fn serve(client: &Client, mut stream: Peekable<TcpStream>) -> io::Resu
             server = Some(opened);
         }
     }
+}
+
+/// Reads a port, which is digits alone.
+fn number(port: &str) -> Option<u16> {
+    let is_number = port.bytes().all(|byte| byte.is_ascii_digit());
+    port.parse().ok().filter(|_| is_number)
 }
 
 enum Broken {

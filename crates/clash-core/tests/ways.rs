@@ -6,7 +6,7 @@ use std::io;
 use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::time::Duration;
 
-use clash_core::config::raw::Profile;
+use clash_core::config::raw::{LogLevel, Profile};
 use clash_core::config::{Config, Surroundings};
 use clash_core::{Core, Speaks};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -1783,4 +1783,24 @@ async fn a_client_that_sends_no_more_packets_is_forgotten() {
     }
     target.try_recv(&mut [0; 10]).expect("the packet came");
     assert!(waited < Duration::from_secs(100), "it stays for {waited:?}");
+}
+
+/// What a profile asks for in vain is in the log of a core that opens, and of one that goes on with another profile.
+#[tokio::test]
+async fn what_has_no_effect_is_told_of() {
+    let core = Core::new(config("ntp: {enable: true}\ngeo-auto-update: true")).expect("a core");
+    let mut lines = core.hub.now().log.listen();
+    let mut warnings = || {
+        let all = std::iter::from_fn(|| lines.try_recv().ok());
+        let all = all.filter(|line| line.level == LogLevel::Warning);
+        all.map(|line| line.text).collect::<Vec<_>>()
+    };
+    let told = |what: &str| format!("{what}: not supported yet, and has no effect");
+    core.open().await;
+    assert_eq!(warnings(), [told("ntp"), told("geo-auto-update")]);
+    let change = core.change(config("iptables: {enable: true}")).await;
+    change.expect("a change");
+    assert_eq!(warnings(), [told("iptables")]);
+    core.change(config("")).await.expect("a change");
+    assert!(warnings().is_empty());
 }

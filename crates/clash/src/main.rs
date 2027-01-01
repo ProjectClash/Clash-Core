@@ -117,14 +117,19 @@ fn run(flags: &Flags) -> Result<(), (LogLevel, String)> {
     runtime.block_on(serve(config, || place.as_deref().map(read_again)))
 }
 
+/// Says what is odd about a profile.
+fn warn(config: &Config) {
+    for why in &config.warnings {
+        say(LogLevel::Warning, why);
+    }
+}
+
 /// Runs a core until the system asks it to stop. `again` reads the profile once more, if it is in a file.
 async fn serve(
     config: Config,
     again: impl Fn() -> Option<Result<Config, String>>,
 ) -> Result<(), (LogLevel, String)> {
-    for why in &config.warnings {
-        say(LogLevel::Warning, why);
-    }
+    warn(&config);
     let core = Core::new(config).map_err(|why| (LogLevel::Error, why.to_string()))?;
     // Not the profile, which takes much room and may be replaced.
     let log = Arc::clone(&core.hub.now().log);
@@ -148,7 +153,10 @@ async fn serve(
         // It may have to fetch a file, for which this thread cannot wait.
         let changed = match tokio::task::block_in_place(&again) {
             None => continue,
-            Some(Ok(config)) => core.change(config).await.map_err(|why| why.to_string()),
+            Some(Ok(config)) => {
+                warn(&config);
+                core.change(config).await.map_err(|why| why.to_string())
+            }
             Some(Err(why)) => Err(why),
         };
         match changed {

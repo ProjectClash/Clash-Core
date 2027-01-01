@@ -177,6 +177,29 @@ fn a_changed_profile_is_read_again() {
     assert!(TcpStream::connect(("127.0.0.1", first)).is_err());
 }
 
+/// What is odd about a profile and what has no effect are told of at the start and each time it is read again.
+#[cfg(unix)]
+#[test]
+fn a_profile_is_warned_about_each_time() {
+    let home = Folder::new("a_profile_is_warned_about_each_time");
+    let mut core = Running::start(
+        &home,
+        "hosts: {'a..b': 192.0.2.1}\nntp: {enable: true}\nsocks-port: 0",
+    );
+    core.wait_for("a..b");
+    core.wait_for("level=warning msg=\"ntp: ");
+    for name in ["c..d", "e..f"] {
+        let profile = format!("hosts: {{'{name}': 192.0.2.1}}\niptables: {{enable: true}}");
+        fs::write(home.0.join("config.yaml"), profile).unwrap();
+        let asked = Command::new("kill")
+            .args(["-HUP", &core.child.id().to_string()])
+            .status();
+        assert!(asked.unwrap().success());
+        core.wait_for(name);
+        core.wait_for("level=warning msg=\"iptables: ");
+    }
+}
+
 #[cfg(unix)]
 #[test]
 fn it_ends_when_it_is_asked_to() {
