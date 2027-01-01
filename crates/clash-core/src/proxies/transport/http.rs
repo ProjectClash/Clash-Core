@@ -322,8 +322,10 @@ impl AsyncWrite for Disguise {
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;
+    use std::time::Duration;
 
     use tokio::io::{AsyncReadExt, AsyncWriteExt, duplex};
+    use tokio::time::timeout;
 
     use super::open;
     use crate::config::proxy_options::HttpTransport;
@@ -353,9 +355,16 @@ mod tests {
         heard
     }
 
+    /// Runs a test that would wait for good if something broke.
+    async fn soon(test: impl Future<Output = ()>) {
+        let done = timeout(Duration::from_secs(20), test).await;
+        done.expect("nobody waits for good");
+    }
+
     /// Requests of the reference for the same options.
     #[tokio::test]
     async fn requests_are_those_of_mihomo() {
+        soon(async {
         let plain = |method: &str, path: &str, host: &str| {
             format!(
                 "{method} {path} HTTP/1.1\r\nHost: {host}\r\nUser-Agent: Go-http-client/1.1\r\nContent-Length: 5\r\n\r\nhello more"
@@ -414,43 +423,51 @@ mod tests {
             asked("a.test", &options("", &[], &headers)).await,
             "GET / HTTP/1.1\r\nHost: b.test:1\r\nUser-Agent: me\r\nContent-Length: 5\r\nConnection: close\r\nContent-Type: x  y\r\nEmpty: \r\n\r\nhello more"
         );
+        })
+        .await;
     }
 
     #[tokio::test]
     async fn each_of_several_comes_out() {
-        let several = options(
-            "",
-            &["/a", "/b", "/c"],
-            &[("Host", &["x.test", "y.test"]), ("Accept", &["1", "2"])],
-        );
-        let mut seen = BTreeSet::new();
-        // That one of twelve is missing after so many is less likely than a broken machine.
-        for _ in 0..1000 {
-            seen.insert(asked("a.test", &several).await);
-        }
-        assert_eq!(seen.len(), 12);
+        soon(async {
+            let several = options(
+                "",
+                &["/a", "/b", "/c"],
+                &[("Host", &["x.test", "y.test"]), ("Accept", &["1", "2"])],
+            );
+            let mut seen = BTreeSet::new();
+            // That one of twelve is missing after so many is less likely than a broken machine.
+            for _ in 0..1000 {
+                seen.insert(asked("a.test", &several).await);
+            }
+            assert_eq!(seen.len(), 12);
+        })
+        .await;
     }
 
     #[tokio::test]
     async fn what_cannot_be_asked_is_refused() {
-        let refused = async |host: &str, options: &HttpTransport| {
-            let (client, mut server) = duplex(64);
-            let why = open(Box::new(client), host, options).await.err();
-            assert_eq!(server.read(&mut [0; 1]).await.unwrap(), 0);
-            why.expect("an error").to_string()
-        };
-        for method in ["a b", "x\r\n"] {
-            let why = refused("a.test", &options(method, &[], &[])).await;
-            assert!(why.starts_with("Clash Core: invalid method "), "{why}");
-        }
-        let wide = "b\u{fc}cher.test";
-        for (host, options) in [
-            (wide, HttpTransport::default()),
-            ("a.test", options("", &[], &[("Host", &[wide])])),
-        ] {
-            let why = refused(host, &options).await;
-            assert!(why.contains("not supported yet"), "{why}");
-        }
+        soon(async {
+            let refused = async |host: &str, options: &HttpTransport| {
+                let (client, mut server) = duplex(64);
+                let why = open(Box::new(client), host, options).await.err();
+                assert_eq!(server.read(&mut [0; 1]).await.unwrap(), 0);
+                why.expect("an error").to_string()
+            };
+            for method in ["a b", "x\r\n"] {
+                let why = refused("a.test", &options(method, &[], &[])).await;
+                assert!(why.starts_with("Clash Core: invalid method "), "{why}");
+            }
+            let wide = "b\u{fc}cher.test";
+            for (host, options) in [
+                (wide, HttpTransport::default()),
+                ("a.test", options("", &[], &[("Host", &[wide])])),
+            ] {
+                let why = refused(host, &options).await;
+                assert!(why.contains("not supported yet"), "{why}");
+            }
+        })
+        .await;
     }
 
     /// What comes out of an answer, and why it ends.
@@ -471,69 +488,78 @@ mod tests {
 
     #[tokio::test]
     async fn the_answer_is_taken_off() {
-        let head = b"HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\n";
-        let whole = [&head[..], b"back and more"].concat();
-        for step in [1, 2, 7, whole.len()] {
-            assert_eq!(read(&whole, step).await, (b"back and more".to_vec(), None));
-        }
-        let bare = read(b"HTTP/1.1 200\nA: b\n\nx", 64).await;
-        assert_eq!(bare, (b"x".to_vec(), None));
-        assert_eq!(read(head, 64).await, (vec![], None));
-        for length in 0..head.len() {
-            let why = Some("Clash Core: unexpected EOF".to_owned());
-            assert_eq!(read(&head[..length], 64).await, (vec![], why), "{length}");
-        }
+        soon(async {
+            let head = b"HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\n";
+            let whole = [&head[..], b"back and more"].concat();
+            for step in [1, 2, 7, whole.len()] {
+                assert_eq!(read(&whole, step).await, (b"back and more".to_vec(), None));
+            }
+            let bare = read(b"HTTP/1.1 200\nA: b\n\nx", 64).await;
+            assert_eq!(bare, (b"x".to_vec(), None));
+            assert_eq!(read(head, 64).await, (vec![], None));
+            for length in 0..head.len() {
+                let why = Some("Clash Core: unexpected EOF".to_owned());
+                assert_eq!(read(&head[..length], 64).await, (vec![], why), "{length}");
+            }
+        })
+        .await;
     }
 
     #[tokio::test]
     async fn a_server_that_says_no_is_heard() {
-        for (answer, why) in [
-            (
-                "HTTP/1.1 404 Not Found\r\n\r\nx",
-                "unexpected status: 404 Not Found",
-            ),
-            (
-                "HTTP/1.1 302 Found\r\nLocation: /\r\n\r\n",
-                "unexpected status: 302 Found",
-            ),
-            ("hello\r\n\r\nx", "malformed HTTP response \"hello\""),
-            (
-                "SSH-2.0 200 x\r\n\r\n",
-                "malformed HTTP version \"SSH-2.0\"",
-            ),
-            (
-                "HTTP/1.1 2000 x\r\n\r\n",
-                "malformed HTTP status code \"2000\"",
-            ),
-            (
-                "HTTP/1.1 200 OK\r\nbad\r\n\r\nx",
-                "malformed MIME header: missing colon: \"bad\"",
-            ),
-        ] {
-            let wanted = (vec![], Some(format!("Clash Core: {why}")));
-            assert_eq!(read(answer.as_bytes(), 64).await, wanted);
-        }
-        let endless = b"HTTP/1.1 200 OK\r\nA: ".repeat(1 << 11);
-        let (_, why) = read(&endless, 1 << 12).await;
-        assert!(why.is_some_and(|why| why.contains("too long")));
+        soon(async {
+            for (answer, why) in [
+                (
+                    "HTTP/1.1 404 Not Found\r\n\r\nx",
+                    "unexpected status: 404 Not Found",
+                ),
+                (
+                    "HTTP/1.1 302 Found\r\nLocation: /\r\n\r\n",
+                    "unexpected status: 302 Found",
+                ),
+                ("hello\r\n\r\nx", "malformed HTTP response \"hello\""),
+                (
+                    "SSH-2.0 200 x\r\n\r\n",
+                    "malformed HTTP version \"SSH-2.0\"",
+                ),
+                (
+                    "HTTP/1.1 2000 x\r\n\r\n",
+                    "malformed HTTP status code \"2000\"",
+                ),
+                (
+                    "HTTP/1.1 200 OK\r\nbad\r\n\r\nx",
+                    "malformed MIME header: missing colon: \"bad\"",
+                ),
+            ] {
+                let wanted = (vec![], Some(format!("Clash Core: {why}")));
+                assert_eq!(read(answer.as_bytes(), 64).await, wanted);
+            }
+            let endless = b"HTTP/1.1 200 OK\r\nA: ".repeat(1 << 11);
+            let (_, why) = read(&endless, 1 << 12).await;
+            assert!(why.is_some_and(|why| why.contains("too long")));
+        })
+        .await;
     }
 
     #[tokio::test]
     async fn much_arrives_whole() {
-        let (client, mut server) = duplex(1000);
-        let options = HttpTransport::default();
-        let mut stream = open(Box::new(client), "a.test", &options).await.unwrap();
-        let sent: Vec<u8> = (0..200_000_u32).map(|at| (at % 251) as u8).collect();
-        let mut heard = Vec::new();
-        let (_, read) = tokio::join!(
-            async {
-                stream.write_all(&sent).await.unwrap();
-                stream.shutdown().await.unwrap();
-            },
-            server.read_to_end(&mut heard)
-        );
-        read.unwrap();
-        let start = heard.windows(4).position(|part| part == b"\r\n\r\n");
-        assert!(heard[start.expect("a head") + 4..] == sent);
+        soon(async {
+            let (client, mut server) = duplex(1000);
+            let options = HttpTransport::default();
+            let mut stream = open(Box::new(client), "a.test", &options).await.unwrap();
+            let sent: Vec<u8> = (0..200_000_u32).map(|at| (at % 251) as u8).collect();
+            let mut heard = Vec::new();
+            let (_, read) = tokio::join!(
+                async {
+                    stream.write_all(&sent).await.unwrap();
+                    stream.shutdown().await.unwrap();
+                },
+                server.read_to_end(&mut heard)
+            );
+            read.unwrap();
+            let start = heard.windows(4).position(|part| part == b"\r\n\r\n");
+            assert!(heard[start.expect("a head") + 4..] == sent);
+        })
+        .await;
     }
 }
