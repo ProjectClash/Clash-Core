@@ -422,6 +422,16 @@
         "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
       ]
     },
+    "get-stays/odd-name": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: keep-alive | content-length: 0 | keep-alive: timeout=4 | proxy-connection: keep-alive",
+        "HTTP/1.1 502 Bad Gateway | connection: keep-alive | content-length: 0 | keep-alive: timeout=4 | proxy-connection: keep-alive",
+        "<waits>"
+      ],
+      "web": [
+        "#1 GET /empty HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
     "get-stays/old": {
       "read": [
         "HTTP/1.0 200 OK | connection: keep-alive | content-length: 3 | keep-alive: timeout=4 | proxy-connection: keep-alive",
@@ -596,6 +606,15 @@
       "web": [
         "#1 GET / HTTP/1.1 | connection: close | host: $web | user-agent: test <>",
         "#2 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get/control-answer": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>"
+      ],
+      "web": [
+        "#1 GET /control HTTP/1.1 | host: $web | user-agent: test <>"
       ]
     },
     "get/early": {
@@ -813,6 +832,15 @@
       "read": [
         "HTTP/1.1 400 Bad Request | connection: close | content-length: 0",
         "<ends>"
+      ]
+    },
+    "get/return-answer": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>"
+      ],
+      "web": [
+        "#1 GET /return HTTP/1.1 | host: $web | user-agent: test <>"
       ]
     },
     "get/root": {
@@ -1524,6 +1552,90 @@
       ],
       "web": [
         "#1 GET /switch HTTP/1.1 | connection: Upgrade | host: $web | sec-websocket-key: x | upgrade: echo | user-agent: test <>"
+      ]
+    },
+    "value-stays/bare-return": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: keep-alive | content-length: 0 | keep-alive: timeout=4 | proxy-connection: keep-alive",
+        "<ends>",
+        "<ends>"
+      ],
+      "web": [
+        "#1 GET /empty HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "value-stays/control": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: keep-alive | content-length: 0 | keep-alive: timeout=4 | proxy-connection: keep-alive",
+        "<ends>",
+        "<ends>"
+      ],
+      "web": [
+        "#1 GET /empty HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "value-stays/delete": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: keep-alive | content-length: 0 | keep-alive: timeout=4 | proxy-connection: keep-alive",
+        "<ends>",
+        "<ends>"
+      ],
+      "web": [
+        "#1 GET /empty HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "value-stays/tab": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: keep-alive | content-length: 0 | keep-alive: timeout=4 | proxy-connection: keep-alive",
+        "HTTP/1.1 200 OK | connection: keep-alive | content-length: 5 | keep-alive: timeout=4 | proxy-connection: keep-alive",
+        "hello<waits>"
+      ],
+      "web": [
+        "#1 GET /empty HTTP/1.1 | host: $web | user-agent: test <>",
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test | x-a: a\tb <>"
+      ]
+    },
+    "value-stays/zero": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: keep-alive | content-length: 0 | keep-alive: timeout=4 | proxy-connection: keep-alive",
+        "<ends>",
+        "<ends>"
+      ],
+      "web": [
+        "#1 GET /empty HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "value/bare-return": {
+      "read": [
+        "<ends>",
+        "<ends>"
+      ]
+    },
+    "value/control": {
+      "read": [
+        "<ends>",
+        "<ends>"
+      ]
+    },
+    "value/delete": {
+      "read": [
+        "<ends>",
+        "<ends>"
+      ]
+    },
+    "value/tab": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 4",
+        "last<ends>"
+      ],
+      "web": [
+        "#1 GET /last HTTP/1.1 | host: $web | user-agent: test | x-a: a\tb <>"
+      ]
+    },
+    "value/zero": {
+      "read": [
+        "<ends>",
+        "<ends>"
       ]
     }
   }

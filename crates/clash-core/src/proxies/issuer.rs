@@ -1,0 +1,239 @@
+//! Whether a certificate that a profile names may sign others. What looks at the rest of a chain takes the last one as it
+//! is: neither when it ends nor what it is for.
+
+use std::time::{Duration, UNIX_EPOCH};
+
+use rustls::pki_types::UnixTime;
+use rustls::{CertificateError, Error};
+
+use crate::time::written;
+
+const INTEGER: u8 = 0x02;
+const BOOLEAN: u8 = 0x01;
+const BITS: u8 = 0x03;
+const OCTETS: u8 = 0x04;
+const NAME: u8 = 0x06;
+const SHORT_TIME: u8 = 0x17;
+const LONG_TIME: u8 = 0x18;
+const SEQUENCE: u8 = 0x30;
+const VERSION: u8 = 0xa0;
+const EXTENSIONS: u8 = 0xa3;
+
+/// What a certificate is for, by the names of the extensions that say so.
+const KEY_USAGE: &[u8] = &[0x55, 0x1d, 0x0f];
+const BASIC_CONSTRAINTS: &[u8] = &[0x55, 0x1d, 0x13];
+const PURPOSES: &[u8] = &[0x55, 0x1d, 0x25];
+/// The purposes that let it sign for servers: this one, and any.
+const SERVERS: [&[u8]; 2] = [
+    &[0x2b, 0x06, 0x01, 0x05, 0x05, 0x07, 0x03, 0x01],
+    &[0x55, 0x1d, 0x25, 0x00],
+];
+/// The bit of the first byte of a key usage that lets a key sign certificates.
+const SIGNS: u8 = 0x04;
+
+/// Takes a value off the front: its tag, and what is in it.
+fn take<'a>(bytes: &mut &'a [u8]) -> Option<(u8, &'a [u8])> {
+    let (&[tag, first], mut rest) = bytes.split_first_chunk()?;
+    let length = match first {
+        0..=0x7f => usize::from(first),
+        0x81..=0x84 => {
+            let (length, after) = rest.split_at_checked(usize::from(first & 0x7f))?;
+            rest = after;
+            (length.iter()).fold(0, |all, byte| all << 8 | usize::from(*byte))
+        }
+        _ => return None,
+    };
+    let (held, rest) = rest.split_at_checked(length)?;
+    *bytes = rest;
+    Some((tag, held))
+}
+
+/// Takes a value that has to have this tag.
+fn expect<'a>(bytes: &mut &'a [u8], tag: u8) -> Option<&'a [u8]> {
+    take(bytes)
+        .filter(|(found, _)| *found == tag)
+        .map(|it| it.1)
+}
+
+/// Takes a value if it has this tag.
+fn maybe<'a>(bytes: &mut &'a [u8], tag: u8) -> Option<&'a [u8]> {
+    let mut rest = *bytes;
+    let held = expect(&mut rest, tag)?;
+    *bytes = rest;
+    Some(held)
+}
+
+/// Takes a moment as `20060102150405`.
+fn moment(bytes: &mut &[u8]) -> Option<String> {
+    let (tag, held) = take(bytes)?;
+    let digits = std::str::from_utf8(held).ok()?.strip_suffix('Z')?;
+    let (century, length) = match tag {
+        SHORT_TIME if *digits.as_bytes().first()? >= b'5' => ("19", 12),
+        SHORT_TIME => ("20", 12),
+        LONG_TIME => ("", 14),
+        _ => return None,
+    };
+    let is_good = digits.len() == length && digits.bytes().all(|byte| byte.is_ascii_digit());
+    is_good.then(|| format!("{century}{digits}"))
+}
+
+struct Issuer {
+    from: String,
+    until: String,
+    may_sign: bool,
+    /// How many others may stand between it and the last one.
+    between: Option<usize>,
+}
+
+fn read(certificate: &[u8]) -> Option<Issuer> {
+    let mut whole = expect(&mut &*certificate, SEQUENCE)?;
+    let mut fields = expect(&mut whole, SEQUENCE)?;
+    let version = maybe(&mut fields, VERSION).unwrap_or(&[INTEGER, 1, 0]);
+    let is_third = version == [INTEGER, 1, 2];
+    expect(&mut fields, INTEGER)?; // Its number.
+    expect(&mut fields, SEQUENCE)?; // How it is signed.
+    expect(&mut fields, SEQUENCE)?; // By whom.
+    let mut validity = expect(&mut fields, SEQUENCE)?;
+    let (from, until) = (moment(&mut validity)?, moment(&mut validity)?);
+
+    let (mut is_authority, mut between, mut usage) = (None, None, 0);
+    let mut is_for_servers = true;
+    while let Some((tag, mut held)) = take(&mut fields) {
+        if tag != EXTENSIONS {
+            continue;
+        }
+        let mut all = expect(&mut held, SEQUENCE)?;
+        while !all.is_empty() {
+            let mut one = expect(&mut all, SEQUENCE)?;
+            let name = expect(&mut one, NAME)?;
+            maybe(&mut one, BOOLEAN); // Whether it is critical.
+            let mut value = expect(&mut one, OCTETS)?;
+            if name == BASIC_CONSTRAINTS {
+                let mut value = expect(&mut value, SEQUENCE)?;
+                is_authority = Some(maybe(&mut value, BOOLEAN).is_some_and(|is| is != [0]));
+                between = maybe(&mut value, INTEGER).map(|count| {
+                    (count.iter()).fold(0_usize, |all, byte| {
+                        all.saturating_mul(256).saturating_add(usize::from(*byte))
+                    })
+                });
+            } else if name == PURPOSES {
+                let mut value = expect(&mut value, SEQUENCE)?;
+                is_for_servers = false;
+                while !value.is_empty() {
+                    is_for_servers |= SERVERS.contains(&expect(&mut value, NAME)?);
+                }
+            } else if name == KEY_USAGE {
+                // The first byte says how many bits at the end are none.
+                usage = (expect(&mut value, BITS)?.get(1..)?.first()).copied()?;
+            }
+        }
+    }
+    Some(Issuer {
+        from,
+        until,
+        // Older ones had no way to say it.
+        may_sign: is_authority.unwrap_or(!is_third)
+            && (usage == 0 || usage & SIGNS != 0)
+            && is_for_servers,
+        between,
+    })
+}
+
+/// Refuses one that may not sign others now. Gives how many may stand between it and that of a server, if it says so.
+///
+/// # Errors
+/// Returns why it may not.
+pub fn check(certificate: &[u8], now: UnixTime) -> Result<Option<usize>, Error> {
+    let issuer = read(certificate).ok_or(CertificateError::BadEncoding)?;
+    let mut now = written(UNIX_EPOCH + Duration::from_secs(now.as_secs()));
+    now.retain(|letter| letter.is_ascii_digit());
+    let now = &now[..14];
+    if now < &*issuer.from {
+        return Err(CertificateError::NotValidYet.into());
+    }
+    if now > &*issuer.until {
+        return Err(CertificateError::Expired.into());
+    }
+    if !issuer.may_sign {
+        let why = "the certificate of the fingerprint may not sign others";
+        return Err(Error::General(why.to_owned()));
+    }
+    Ok(issuer.between)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use rcgen::{BasicConstraints, CertificateParams, IsCa, KeyPair, KeyUsagePurpose};
+    use rustls::pki_types::UnixTime;
+
+    use super::check;
+
+    fn made(change: impl FnOnce(&mut CertificateParams)) -> Vec<u8> {
+        let mut params = CertificateParams::new(Vec::new()).unwrap();
+        params.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
+        params.not_before = rcgen::date_time_ymd(2020, 1, 1);
+        params.not_after = rcgen::date_time_ymd(2060, 1, 1);
+        change(&mut params);
+        let made = params.self_signed(&KeyPair::generate().unwrap());
+        made.unwrap().der().to_vec()
+    }
+
+    fn at(seconds: u64) -> UnixTime {
+        UnixTime::since_unix_epoch(Duration::from_secs(seconds))
+    }
+
+    /// The first moment of 2020, and of 2060.
+    const FROM: u64 = 1_577_836_800;
+    const UNTIL: u64 = 2_840_140_800;
+
+    #[test]
+    fn it_is_good_from_its_first_second_to_its_last() {
+        let made = made(|_| ());
+        for (now, is_good) in [
+            (FROM - 1, false),
+            (FROM, true),
+            (UNTIL, true),
+            (UNTIL + 1, false),
+        ] {
+            assert_eq!(check(&made, at(now)).is_ok(), is_good, "{now}");
+        }
+    }
+
+    #[test]
+    fn it_has_to_be_there_for_servers() {
+        use rcgen::ExtendedKeyUsagePurpose::{Any, ClientAuth, ServerAuth};
+        for (purposes, is_good) in [
+            (vec![], true),
+            (vec![ServerAuth], true),
+            (vec![ClientAuth, ServerAuth], true),
+            (vec![Any], true),
+            (vec![ClientAuth], false),
+        ] {
+            let case = format!("{purposes:?}");
+            let made = made(|it| it.extended_key_usages = purposes);
+            assert_eq!(check(&made, at(FROM)).is_ok(), is_good, "{case}");
+        }
+    }
+
+    #[test]
+    fn it_has_to_be_there_for_signing() {
+        let now = at(FROM);
+        let only = |usage| made(|params| params.key_usages = vec![usage]);
+        assert_eq!(check(&only(KeyUsagePurpose::KeyCertSign), now), Ok(None));
+        assert!(check(&only(KeyUsagePurpose::DigitalSignature), now).is_err());
+        assert!(check(&made(|params| params.is_ca = IsCa::NoCa), now).is_err());
+        assert!(check(&made(|params| params.is_ca = IsCa::ExplicitNoCa), now).is_err());
+        let few = IsCa::Ca(BasicConstraints::Constrained(1));
+        assert_eq!(check(&made(|params| params.is_ca = few), now), Ok(Some(1)));
+    }
+
+    #[test]
+    fn what_is_cut_is_refused_and_no_panic() {
+        let made = made(|_| ());
+        for end in 0..made.len() {
+            assert!(check(&made[..end], at(FROM)).is_err(), "{end}");
+        }
+    }
+}

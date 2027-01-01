@@ -55,14 +55,12 @@ async fn from_hosts(tunnel: &Arc<Tunnel>, question: &Message) -> Result<Message,
     }
     let host = asked.host();
     // Follows names to the last one, or to the addresses.
-    let (mut last, mut found) = (None, config.hosts.find(host));
-    while let Some(HostValue::Name(next)) = found {
-        last = Some(next.clone());
-        if asked.kind == CNAME {
-            break;
-        }
-        found = config.hosts.find(next);
-    }
+    let steps = if asked.kind == CNAME { 1 } else { usize::MAX };
+    let names = (config.hosts.follow(host).take(steps)).filter_map(|value| match value {
+        HostValue::Name(next) => Some(next.clone()),
+        HostValue::Addresses(_) => None,
+    });
+    let last = names.last();
     let mut answer = question.clone();
     let done = |mut answer: Message| {
         answer.answer_to(question, SUCCESS);
@@ -88,7 +86,7 @@ async fn from_hosts(tunnel: &Arc<Tunnel>, question: &Message) -> Result<Message,
                 .answers
                 .push(Record::address(&asked.name, ip, HOSTS_TTL));
             if let Some(told) = &tunnel.names.told {
-                told.remember(ip, host, HOSTS_TTL);
+                told.remember(ip, host);
             }
         }
         return Ok(done(answer));
@@ -158,7 +156,7 @@ async fn noted(tunnel: &Arc<Tunnel>, told: &Told, question: &Message) -> Result<
     if asked.is_for_address() {
         for record in &answer.answers {
             if let Some(ip) = record.ip().filter(|ip| is_of_the_net(*ip)) {
-                told.remember(ip, asked.host(), record.ttl.max(1));
+                told.remember(ip, asked.host());
             }
         }
     }

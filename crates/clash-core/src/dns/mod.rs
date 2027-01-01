@@ -467,8 +467,8 @@ pub enum Whose {
 struct Told {
     v4: Option<Mutex<Pool>>,
     v6: Option<Mutex<Pool>>,
-    /// Real addresses, with when the name is forgotten.
-    real: Mutex<Lru<IpAddr, (String, Option<Instant>)>>,
+    /// Real addresses. A client may use one for longer than it is good for, so that only newer ones push a name out.
+    real: Mutex<Lru<IpAddr, String>>,
 }
 
 impl Told {
@@ -476,9 +476,8 @@ impl Told {
         self.v4.iter().chain(&self.v6)
     }
 
-    fn remember(&self, ip: IpAddr, name: &str, ttl: u32) {
-        let end = Instant::now() + Duration::from_secs(u64::from(ttl));
-        lock(&self.real).put(ip, (name.to_owned(), Some(end)));
+    fn remember(&self, ip: IpAddr, name: &str) {
+        lock(&self.real).put(ip, name.to_owned());
     }
 }
 
@@ -612,13 +611,11 @@ impl Names {
 
     /// The addresses that `hosts` has for a name.
     pub fn in_hosts(&self, config: &Config, name: &str) -> Option<Vec<IpAddr>> {
-        let mut name = name;
         let mut was_found = false;
-        loop {
-            match config.hosts.find(name) {
-                Some(HostValue::Addresses(all)) => return Some(all.clone()),
-                Some(HostValue::Name(next)) => (name, was_found) = (next, true),
-                None => break,
+        for value in config.hosts.follow(name) {
+            match value {
+                HostValue::Addresses(all) => return Some(all.clone()),
+                HostValue::Name(_) => was_found = true,
             }
         }
         if was_found || !self.uses_system_hosts {
@@ -712,10 +709,7 @@ impl Names {
         if let Some(name) = told.pools().find_map(|pool| lock(pool).name_of(ip)) {
             return Some(name);
         }
-        let (name, _) = (lock(&told.real).get(&ip))
-            .filter(|(_, end)| end.is_none_or(|end| end > Instant::now()))?
-            .clone();
-        Some(name)
+        lock(&told.real).get(&ip).cloned()
     }
 
     /// Whether an address is made up.
