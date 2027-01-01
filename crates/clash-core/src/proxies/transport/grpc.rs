@@ -8,6 +8,8 @@
 //! - It sends the name of a service whatever is in it. Here one with a space, `#` or the like is refused, as `http` takes no
 //!   such path. It can be written with `%20` and the like.
 //! - It takes up to 4 MiB that nobody has read yet, and this takes 1 MiB, as a phone has little memory.
+//! - It takes any status and any field of a message, compressed or not, and hands out what is in it. Here the server has to
+//!   answer 200 with messages as above, as all else is no answer to this.
 //! - It can share connections. This cannot yet, and refuses the options for it.
 
 use std::io;
@@ -36,8 +38,8 @@ use crate::stream::BoxStream;
 /// has to give.
 const WINDOW: u32 = 1 << 20;
 /// What short frames may cost in the books of `h2` before they are taken out: 256 bytes each, less what is in them. With
-/// more it ends the connection. The shortest message has eight bytes, so that the window is full before this is used up.
-const SHORT: usize = 32 * WINDOW as usize;
+/// more it ends the connection. They are taken out as they come, and the window is full before this is used up.
+const SHORT: usize = 256 * WINDOW as usize;
 /// How much is read before the server is told that it may send as much again.
 const SHARE: usize = 64 << 10;
 /// How much is taken to be sent before the server has it.
@@ -83,12 +85,13 @@ pub async fn open(stream: BoxStream, host: &str, options: &Grpc) -> io::Result<B
             return Err(wrong(format_args!("{name} is not supported yet")));
         }
     }
-    let every = u64::try_from(options.ping_interval)
-        .map_err(|_| wrong("ping-interval must not be negative"))?;
+    // As in the reference, a negative one is none.
+    let every = u64::try_from(options.ping_interval).unwrap_or(0);
     let request = request(host, options)?;
 
     let heard = Arc::new(Mutex::new(Instant::now()));
-    let stream = Heard(stream, Arc::clone(&heard));
+    let queue = Arc::<Mutex<Queue>>::default();
+    let stream = Heard(stream, Arc::clone(&heard), Arc::clone(&queue));
     let (mut sender, mut connection) = h2::client::Builder::new()
         .enable_push(false)
         .initial_window_size(WINDOW)
@@ -117,7 +120,7 @@ pub async fn open(stream: BoxStream, host: &str, options: &Grpc) -> io::Result<B
     Ok(Box::new(Gun {
         sending,
         out: Bytes::new(),
-        queue: Arc::default(),
+        queue,
         is_shut: false,
         inbox,
         part: Bytes::new(),
@@ -165,8 +168,17 @@ fn request(host: &str, options: &Grpc) -> io::Result<Request<()>> {
         .map_err(wrong)
 }
 
-/// A stream that notes when something came last.
-struct Heard(BoxStream, Arc<Mutex<Instant>>);
+/// A stream that notes when something came last, and when everything went out.
+struct Heard(BoxStream, Arc<Mutex<Instant>>, Arc<Mutex<Queue>>);
+
+impl Drop for Heard {
+    fn drop(&mut self) {
+        change(&self.2, |queue| {
+            queue.is_lost |= queue.is_held || queue.is_end_held;
+            queue.is_over = true;
+        });
+    }
+}
 
 impl AsyncRead for Heard {
     fn poll_read(
@@ -190,7 +202,12 @@ impl AsyncWrite for Heard {
     }
 
     fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
-        Pin::new(&mut self.0).poll_flush(cx)
+        ready!(Pin::new(&mut self.0).poll_flush(cx))?;
+        // `h2` asks for this when it has written all that it held.
+        change(&self.2, |queue| {
+            (queue.is_held, queue.is_end_held) = (false, false);
+        });
+        Poll::Ready(Ok(()))
     }
 
     fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
@@ -297,48 +314,80 @@ async fn receive(answer: ResponseFuture, inbox: Arc<Mutex<Inbox>>) {
 struct Queue {
     /// How many parts wait for it.
     count: usize,
-    /// Whether one was dropped before all of it was sent.
+    /// Whether it took some that may not have gone out yet, and whether it took the end.
+    is_held: bool,
+    is_end_held: bool,
+    /// Whether something was dropped before all of it was sent.
     is_lost: bool,
+    /// Whether there is no connection any more.
+    is_over: bool,
     waiting: Option<Waker>,
 }
 
-/// A part of a message that waits.
-struct Part(Bytes, Arc<Mutex<Queue>>);
+impl Queue {
+    fn is_empty(&self) -> bool {
+        self.count == 0 && (self.is_over || !(self.is_held || self.is_end_held))
+    }
+}
+
+/// Changes what is shared with the connection, and wakes who waits until everything is sent.
+fn change(queue: &Mutex<Queue>, change: impl FnOnce(&mut Queue)) {
+    let mut queue = queue.lock().unwrap_or_else(PoisonError::into_inner);
+    change(&mut queue);
+    let waiting = if queue.is_empty() {
+        queue.waiting.take()
+    } else {
+        None
+    };
+    drop(queue);
+    if let Some(waiting) = waiting {
+        waiting.wake();
+    }
+}
+
+/// A part of a message that waits, or the end if there is nothing in it.
+struct Part {
+    bytes: Bytes,
+    is_end: bool,
+    queue: Arc<Mutex<Queue>>,
+}
 
 impl Part {
     fn new(bytes: Bytes, queue: &Arc<Mutex<Queue>>) -> Self {
         queue.lock().unwrap_or_else(PoisonError::into_inner).count += 1;
-        Self(bytes, Arc::clone(queue))
+        Self {
+            is_end: bytes.is_empty(),
+            bytes,
+            queue: Arc::clone(queue),
+        }
     }
 }
 
 impl Buf for Part {
     fn remaining(&self) -> usize {
-        self.0.remaining()
+        self.bytes.remaining()
     }
 
     fn chunk(&self) -> &[u8] {
-        self.0.chunk()
+        self.bytes.chunk()
     }
 
     fn advance(&mut self, count: usize) {
-        self.0.advance(count);
+        self.bytes.advance(count);
     }
 }
 
 impl Drop for Part {
     fn drop(&mut self) {
-        let mut queue = self.1.lock().unwrap_or_else(PoisonError::into_inner);
-        queue.count -= 1;
-        queue.is_lost |= self.0.has_remaining();
-        let waiting = match queue.count {
-            0 => queue.waiting.take(),
-            _ => None,
-        };
-        drop(queue);
-        if let Some(waiting) = waiting {
-            waiting.wake();
-        }
+        change(&self.queue, |queue| {
+            queue.count -= 1;
+            queue.is_lost |= queue.is_over || self.bytes.has_remaining();
+            if self.is_end {
+                queue.is_end_held = true;
+            } else {
+                queue.is_held = true;
+            }
+        });
     }
 }
 
@@ -412,7 +461,7 @@ impl Gun {
     /// Waits until the connection has sent everything.
     fn poll_gone(&self, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
         let mut queue = self.queue.lock().unwrap_or_else(PoisonError::into_inner);
-        if queue.count > 0 {
+        if !queue.is_empty() {
             queue.waiting = Some(cx.waker().clone());
             return Poll::Pending;
         }
@@ -425,7 +474,10 @@ impl Gun {
 
     /// Why the server takes nothing any more. What was there for it is dropped.
     fn why_not(&mut self, cx: &mut Context<'_>) -> io::Error {
-        self.out = Bytes::new();
+        if !self.out.is_empty() {
+            self.out = Bytes::new();
+            change(&self.queue, |queue| queue.is_lost = true);
+        }
         let why = match self.sending.poll_reset(cx) {
             Poll::Ready(Ok(reason)) => format!("gRPC: the server takes no more: {reason}"),
             Poll::Ready(Err(why)) => format!("gRPC: {why}"),
@@ -608,9 +660,11 @@ impl AsyncWrite for Gun {
         ready!(self.poll_send(cx))?;
         if !self.is_shut {
             self.is_shut = true;
-            // Where the server takes no more, there is nothing to end.
             let end = Part::new(Bytes::new(), &self.queue);
-            let _ = self.sending.send_data(end, true);
+            if self.sending.send_data(end, true).is_err() {
+                // Where the server takes no more, there is nothing to end.
+                change(&self.queue, |queue| queue.is_end_held = false);
+            }
         }
         self.poll_gone(cx)
     }
@@ -625,7 +679,7 @@ mod tests {
     use h2::server::{Connection, SendResponse};
     use h2::{Reason, RecvStream, SendStream};
     use http::{HeaderMap, Request, Response};
-    use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream, duplex};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt, BufWriter, DuplexStream, duplex};
     use tokio::time::{Instant, sleep, timeout};
 
     use super::{WINDOW, open};
@@ -850,8 +904,10 @@ mod tests {
             let mut message = whole.clone();
             message[at] = byte;
             answer.send_data(message.into(), true).unwrap();
-            let said = stream.read_u8().await.unwrap_err().to_string();
-            assert_eq!(said, format!("Clash Core: gRPC: {why}"), "{at}");
+            for _ in 0..3 {
+                let said = stream.read_u8().await.unwrap_err().to_string();
+                assert_eq!(said, format!("Clash Core: gRPC: {why}"), "{at}");
+            }
         }
         // What came before it is read all the same.
         let (mut stream, _body, mut answer) = both().await;
@@ -944,12 +1000,12 @@ mod tests {
         assert_eq!(read.len(), count * alphabet().len());
     }
 
-    /// The shortest there are fill the window, too, and take no more memory than what is in them.
+    /// The shortest there are can fill the window, too.
     #[tokio::test]
     async fn the_shortest_messages_may_wait() {
         let (mut stream, _body, mut answer) = both().await;
         let message = Bytes::from_static(&[0, 0, 0, 0, 3, 10, 1, b'x']);
-        let count = 40_000;
+        let count = WINDOW as usize / message.len();
         for _ in 0..count {
             answer.reserve_capacity(message.len());
             while answer.capacity() < message.len() {
@@ -961,6 +1017,157 @@ mod tests {
         }
         answer.send_data(Bytes::new(), true).unwrap();
         sleep(Duration::from_millis(300)).await;
+        let mut read = Vec::new();
+        stream.read_to_end(&mut read).await.unwrap();
+        assert!(read == vec![b'x'; count]);
+    }
+
+    /// What takes everything and keeps it until it is told to send, as TLS may.
+    #[tokio::test]
+    async fn short_messages_are_sent_before_it_is_said() {
+        for is_shut in [false, true] {
+            let (near, mut far) = duplex(1 << 16);
+            let options = Grpc::default();
+            let near = Box::new(BufWriter::with_capacity(1 << 16, near));
+            let mut stream = open(near, "example.com", &options).await.unwrap();
+            stream.write_all(b"abcde").await.unwrap();
+            match is_shut {
+                true => stream.shutdown().await.unwrap(),
+                false => stream.flush().await.unwrap(),
+            }
+            // It is there already, without waiting for it.
+            let mut heard = vec![0; 1 << 16];
+            let count = timeout(Duration::ZERO, far.read(&mut heard))
+                .await
+                .unwrap()
+                .unwrap();
+            let message = bytes(SAID[0])[9..].to_vec();
+            assert!(
+                heard[..count]
+                    .windows(message.len())
+                    .any(|part| part == message)
+            );
+            let end = [0, 0, 0, 0, 1, 0, 0, 0, 1];
+            assert_eq!(heard[..count].ends_with(&end), is_shut);
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn short_messages_that_cannot_go_are_not_said_to_be_sent() {
+        // The server takes the greeting and no more.
+        let (near, mut far) = duplex(200);
+        let options = Grpc::default();
+        let mut stream = open(boxed(near), "example.com", &options).await.unwrap();
+        let second = Duration::from_secs(1);
+        stream.flush().await.unwrap();
+        sleep(second).await;
+        far.read_exact(&mut [0; 20]).await.unwrap();
+        for _ in 0..40 {
+            stream.write_all(b"abcde").await.unwrap();
+        }
+        assert!(timeout(second, stream.flush()).await.is_err());
+        assert!(timeout(second, stream.shutdown()).await.is_err());
+        drop(far);
+        for _ in 0..2 {
+            stream.flush().await.unwrap_err();
+            stream.shutdown().await.unwrap_err();
+        }
+    }
+
+    /// What is around the bytes takes room as well, and is given back.
+    #[tokio::test]
+    async fn short_messages_come_for_longer_than_the_window() {
+        let (mut stream, _body, mut answer) = both().await;
+        let message = Bytes::from_static(&[0, 0, 0, 0, 3, 10, 1, b'x']);
+        let count = 3 * WINDOW as usize / message.len();
+        let sent = async {
+            for _ in 0..count {
+                answer.reserve_capacity(message.len());
+                while answer.capacity() < message.len() {
+                    let room = std::future::poll_fn(|cx| answer.poll_capacity(cx)).await;
+                    room.unwrap().unwrap();
+                }
+                answer.send_data(message.clone(), false).unwrap();
+            }
+            answer.send_data(Bytes::new(), true).unwrap();
+        };
+        let mut read = Vec::new();
+        let both = async { tokio::join!(sent, stream.read_to_end(&mut read)) };
+        let ((), end) = timeout(Duration::from_secs(40), both).await.expect("room");
+        assert_eq!(end.unwrap(), count);
+    }
+
+    #[tokio::test]
+    async fn a_message_may_be_longer_than_the_window() {
+        let (mut stream, _body, mut answer) = both().await;
+        let length = 3 * WINDOW as usize;
+        // As long as it is, this takes four times seven bits.
+        let size = [0x80, 0x80, 0xc0, 0x01];
+        let whole = (1 + size.len() + length) as u32;
+        let head = [&[0], &whole.to_be_bytes()[..], &[10], &size].concat();
+        let sent = async {
+            answer.send_data(head.into(), false).unwrap();
+            let mut left = length;
+            while left > 0 {
+                answer.reserve_capacity(left);
+                let room = std::future::poll_fn(|cx| answer.poll_capacity(cx)).await;
+                let room = room.unwrap().unwrap().min(left);
+                answer.send_data(vec![7; room].into(), false).unwrap();
+                left -= room;
+            }
+            answer.send_data(Bytes::new(), true).unwrap();
+        };
+        let mut read = Vec::new();
+        let both = async { tokio::join!(sent, stream.read_to_end(&mut read)) };
+        let ((), end) = timeout(Duration::from_secs(40), both).await.expect("room");
+        assert_eq!(end.unwrap(), length);
+        assert!(read.iter().all(|byte| *byte == 7));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_server_hears_at_once_that_nobody_listens() {
+        let (stream, mut body, mut answer) = both().await;
+        drop(stream);
+        let since = Instant::now();
+        let why = body.data().await.unwrap().unwrap_err();
+        assert_eq!(why.reason(), Some(Reason::CANCEL));
+        let gone = std::future::poll_fn(|cx| answer.poll_reset(cx)).await;
+        assert_eq!(gone.unwrap(), Reason::CANCEL);
+        assert!(since.elapsed() < Duration::from_secs(1));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_slow_server_hears_it_too() {
+        let (near, mut far) = duplex(64);
+        let options = Grpc::default();
+        let mut stream = open(boxed(near), "example.com", &options).await.unwrap();
+        stream.write_all(&[0; 10_000]).await.unwrap();
+        let second = Duration::from_secs(1);
+        assert!(timeout(second, stream.flush()).await.is_err());
+        drop(stream);
+        sleep(3 * second).await;
+        let mut heard = Vec::new();
+        far.read_to_end(&mut heard).await.unwrap();
+        // Behind the greeting there are frames, each with its length and its kind. One of the last is a reset, of kind 3.
+        let (mut left, mut kinds) = (&heard[24..], Vec::new());
+        while let Some((head, rest)) = left.split_first_chunk::<9>() {
+            let length = u32::from_be_bytes([0, head[0], head[1], head[2]]) as usize;
+            kinds.push(head[3]);
+            left = rest.get(length..).expect("a whole frame");
+        }
+        assert!(kinds.contains(&3), "{kinds:?}");
+    }
+
+    #[tokio::test]
+    async fn the_shortest_frames_may_come_at_once() {
+        let (mut stream, _body, mut answer) = both().await;
+        let message = [0, 0, 0, 0, 3, 10, 1, b'x'];
+        let count = 30_000;
+        for byte in message.repeat(count) {
+            let byte = Bytes::copy_from_slice(&[byte]);
+            answer.send_data(byte, false).unwrap();
+        }
+        answer.send_data(Bytes::new(), true).unwrap();
         let mut read = Vec::new();
         stream.read_to_end(&mut read).await.unwrap();
         assert!(read == vec![b'x'; count]);
@@ -1095,7 +1302,10 @@ mod tests {
             }
         };
         timeout(Duration::from_secs(5), wrote).await.unwrap();
-        stream.flush().await.unwrap();
+        for _ in 0..2 {
+            stream.flush().await.unwrap_err();
+            stream.shutdown().await.unwrap_err();
+        }
 
         // Or from this stream alone.
         let (mut stream, _body, mut answer) = both().await;
@@ -1106,7 +1316,7 @@ mod tests {
         let why = stream.write_all(b"?").await.unwrap_err();
         assert_eq!(why.kind(), ErrorKind::BrokenPipe);
         assert!(why.to_string().contains("refused"), "{why}");
-        stream.shutdown().await.unwrap();
+        stream.shutdown().await.unwrap_err();
     }
 
     #[tokio::test]
@@ -1182,16 +1392,21 @@ mod tests {
         );
 
         // Nobody is asked who should not be.
-        let (near, mut far) = duplex(1 << 16);
-        let options = Grpc::default();
-        let mut stream = open(boxed(near), "example.com", &options).await.unwrap();
-        let quiet = timeout(Duration::from_secs(3600), stream.read_u8()).await;
-        assert!(quiet.is_err());
-        let mut heard = vec![0; 1 << 16];
-        let count = far.read(&mut heard).await.unwrap();
-        // A ping has eight bytes, and is of kind 6.
-        let ping = [0, 0, 8, 6, 0];
-        assert!(!heard[..count].windows(5).any(|part| part == ping));
+        for ping_interval in [0, -1] {
+            let (near, mut far) = duplex(1 << 16);
+            let options = Grpc {
+                ping_interval,
+                ..Grpc::default()
+            };
+            let mut stream = open(boxed(near), "example.com", &options).await.unwrap();
+            let quiet = timeout(Duration::from_secs(3600), stream.read_u8()).await;
+            assert!(quiet.is_err());
+            let mut heard = vec![0; 1 << 16];
+            let count = far.read(&mut heard).await.unwrap();
+            // A ping has eight bytes, and is of kind 6.
+            let ping = [0, 0, 8, 6, 0];
+            assert!(!heard[..count].windows(5).any(|part| part == ping));
+        }
     }
 
     #[tokio::test]
@@ -1222,13 +1437,6 @@ mod tests {
                     ..plain()
                 },
                 "max-streams is not supported yet",
-            ),
-            (
-                Grpc {
-                    ping_interval: -1,
-                    ..plain()
-                },
-                "ping-interval must not be negative",
             ),
             (
                 Grpc {
