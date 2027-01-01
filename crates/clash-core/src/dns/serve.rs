@@ -12,7 +12,7 @@ use tokio::time::timeout;
 use super::message::{A, AAAA, CNAME, HTTPS, Message, OPT, Record, SERVER_FAILURE, SUCCESS, SVCB};
 use super::{Told, Whose, lock};
 use crate::config::HostValue;
-use crate::tunnel::{Hub, Tunnel};
+use crate::tunnel::{Hub, Latest, Tunnel};
 
 /// How long an address of `hosts` is good for.
 const HOSTS_TTL: u32 = 10;
@@ -207,7 +207,7 @@ async fn respond(tunnel: &Arc<Tunnel>, question: &Message) -> Message {
 }
 
 /// Answers what comes over a stream, one question after the other, until it ends or says nothing for so long.
-pub async fn answer_stream<S>(tunnel: &Arc<Tunnel>, mut stream: S, idle: Option<Duration>)
+pub async fn answer_stream<S>(latest: Latest, mut stream: S, idle: Option<Duration>)
 where
     S: AsyncRead + AsyncWrite + Unpin,
 {
@@ -220,8 +220,9 @@ where
         ) {
             break;
         }
-        // The client may stay for longer than the profile.
-        let answer = checked(&tunnel.newest(), &packet, usize::from(u16::MAX)).await;
+        let Some(tunnel) = latest.get() else { break };
+        let answer = checked(&tunnel, &packet, usize::from(u16::MAX)).await;
+        drop(tunnel);
         let Some(answer) = answer else {
             break;
         };
@@ -310,8 +311,8 @@ pub async fn serve_streams(hub: Arc<Hub>, listener: TcpListener) {
         };
         match accepted {
             Ok((stream, _)) => {
-                let tunnel = hub.now();
-                clients.spawn(async move { answer_stream(&tunnel, stream, Some(IDLE)).await });
+                let latest = hub.now().latest.clone();
+                clients.spawn(answer_stream(latest, stream, Some(IDLE)));
             }
             // No more files, for one. It passes, but not at once.
             Err(_) => tokio::time::sleep(Duration::from_millis(50)).await,

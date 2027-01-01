@@ -1,7 +1,7 @@
 //! Sockets that go out, set up as the profile says.
 
 use std::io;
-use std::net::{IpAddr, SocketAddr};
+use std::net::{IpAddr, SocketAddr, SocketAddrV6, ToSocketAddrs};
 use std::pin::pin;
 use std::time::Duration;
 
@@ -30,6 +30,8 @@ pub struct Setup {
     pub mark: u32,
     /// How long nothing is sent before the other end is asked whether it is there, and how often then.
     keep_alive: Option<(Duration, Duration)>,
+    /// The number of the interface behind which an address is that only counts there. 0 for none.
+    pub scope: u32,
     /// Which addresses are used.
     pub version: IpVersion,
     /// Whether all addresses are tried at once.
@@ -59,8 +61,17 @@ impl Setup {
                 let (idle, interval) = (profile.keep_alive_idle, profile.keep_alive_interval);
                 (seconds(idle), seconds(interval))
             }),
+            scope: 0,
             version: own.map_or(IpVersion::Dual, |own| own.ip_version),
             is_hasty: profile.tcp_concurrent,
+        }
+    }
+
+    /// Where a connection goes.
+    pub fn place(&self, ip: IpAddr, port: u16) -> SocketAddr {
+        match ip {
+            IpAddr::V4(_) => SocketAddr::new(ip, port),
+            IpAddr::V6(ip) => SocketAddrV6::new(ip, port, 0, self.scope).into(),
         }
     }
 
@@ -166,7 +177,7 @@ impl Setup {
     /// Tries the addresses one after the other, or all at once if the profile says so.
     async fn dial_kind(&self, all: &[IpAddr], port: u16) -> Result<TcpStream, Vec<String>> {
         let one = async |ip: IpAddr| {
-            let to = SocketAddr::new(ip, port);
+            let to = self.place(ip, port);
             let connected = self.connect(to).await;
             connected.map_err(|why| format!("dial tcp {to}: {}", say(&why)))
         };
@@ -174,7 +185,7 @@ impl Setup {
         if self.is_hasty && all.len() > 1 {
             let mut tries = tokio::task::JoinSet::new();
             for ip in all {
-                let (setup, to) = (self.clone(), SocketAddr::new(*ip, port));
+                let (setup, to) = (self.clone(), self.place(*ip, port));
                 tries.spawn(async move {
                     let connected = setup.connect(to).await;
                     connected.map_err(|why| format!("dial tcp {to}: {}", say(&why)))
@@ -195,6 +206,19 @@ impl Setup {
             }
         }
         Err(errors)
+    }
+}
+
+/// The number of the interface that an address like `fe80::1%en0` names, or 0.
+pub fn scope(address: &str) -> u32 {
+    if !crate::net::address(address).is_ok_and(|address| address.zone.is_some()) {
+        return 0;
+    }
+    // Nobody is asked for a number.
+    let found = (address, 0).to_socket_addrs();
+    match found.ok().and_then(|mut all| all.next()) {
+        Some(SocketAddr::V6(address)) => address.scope_id(),
+        _ => 0,
     }
 }
 
@@ -238,7 +262,8 @@ pub fn say(why: &io::Error) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::Setup;
+    use super::{Setup, scope};
+    use crate::config::raw::Profile;
 
     #[tokio::test]
     async fn an_interface_that_is_not_there_is_not_ignored() {
@@ -251,5 +276,61 @@ mod tests {
         assert!(setup.dial(&[far], 80).await.is_err());
         // This machine is not behind any.
         assert!(setup.packets([127, 0, 0, 1].into()).is_ok());
+    }
+
+    /// Without these the core may send into its own tunnel.
+    #[tokio::test]
+    async fn sockets_are_as_the_profile_says() {
+        let setup = |text: &str| Setup::new(&Profile::read(text.as_bytes()).unwrap(), None);
+        let setup_of_all = setup(
+            "{interface-name: one0, routing-mark: 7, keep-alive-idle: 30, keep-alive-interval: 8}",
+        );
+        assert_eq!(setup_of_all.interface, "one0");
+        assert_eq!(setup_of_all.mark, 7);
+        let far = [192, 0, 2, 1].into();
+        #[cfg(target_os = "linux")]
+        match setup("routing-mark: 7").packets(far) {
+            Ok(socket) => assert_eq!(socket2::SockRef::from(&socket).mark().unwrap(), 7),
+            // Not everyone may set it, but the system was asked to.
+            Err(why) => assert_eq!(why.kind(), std::io::ErrorKind::PermissionDenied),
+        }
+        assert!(setup_of_all.packets(far).is_err());
+
+        let server = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await;
+        let server = server.unwrap();
+        let (near, port) = (["127.0.0.1".parse().unwrap()], server.local_addr().unwrap());
+        for (text, is_kept) in [
+            ("keep-alive-idle: 30", true),
+            ("disable-keep-alive: true", false),
+        ] {
+            let stream = setup(text).dial(&near, port.port()).await;
+            let Ok(stream) = stream else {
+                panic!("no connection")
+            };
+            let socket = socket2::SockRef::from(&stream);
+            assert_eq!(socket.keepalive().unwrap(), is_kept, "{text}");
+            #[cfg(target_os = "linux")]
+            if is_kept {
+                let idle = socket.tcp_keepalive_time().unwrap();
+                assert_eq!(idle, std::time::Duration::from_secs(30));
+            }
+        }
+    }
+
+    #[test]
+    fn an_address_may_name_its_interface() {
+        let own = if cfg!(target_vendor = "apple") {
+            "lo0"
+        } else {
+            "lo"
+        };
+        let setup = Setup {
+            scope: scope(&format!("fe80::1%{own}")),
+            ..Setup::default()
+        };
+        assert_ne!(setup.scope, 0);
+        let place = setup.place("fe80::1".parse().unwrap(), 53);
+        assert_eq!(place.to_string(), format!("[fe80::1%{}]:53", setup.scope));
+        assert_eq!(["fe80::1", "192.0.2.1", "one.example"].map(scope), [0; 3]);
     }
 }
