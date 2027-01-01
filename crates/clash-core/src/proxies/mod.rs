@@ -10,6 +10,7 @@ pub mod address;
 mod anytls;
 mod http;
 mod hysteria2;
+mod issuer;
 mod shadowsocks;
 mod snell;
 mod socks5;
@@ -99,6 +100,11 @@ fn unspoken() -> io::Error {
 
 /// The protocol of a proxy, if it is spoken here.
 pub fn of(options: &ProxyOptions) -> Option<&dyn Protocol> {
+    listed(options).filter(|protocol| protocol.is_spoken())
+}
+
+/// The protocol of a proxy, if it has a folder here.
+fn listed(options: &ProxyOptions) -> Option<&dyn Protocol> {
     let protocol: &dyn Protocol = match options {
         ProxyOptions::AnyTls(options) => &**options,
         ProxyOptions::Http(options) => &**options,
@@ -112,13 +118,13 @@ pub fn of(options: &ProxyOptions) -> Option<&dyn Protocol> {
         ProxyOptions::Vmess(options) => &**options,
         _ => return None,
     };
-    protocol.is_spoken().then_some(protocol)
+    Some(protocol)
 }
 
 #[cfg(test)]
 mod tests {
     use super::testing::Near;
-    use super::{Address, Opening, Protocol, Way, of};
+    use super::{Address, Opening, Protocol, Way, listed, of};
     use crate::config::ProxyOptions;
     use crate::packets::BoxPackets;
     use crate::stream::BoxStream;
@@ -178,5 +184,31 @@ mod tests {
         drop(near);
         assert_eq!(server.stream.read(&mut [0; 1]).await.unwrap(), 0);
         assert!(of(&ProxyOptions::None).is_none());
+    }
+
+    #[tokio::test]
+    async fn a_protocol_is_handed_out_only_when_it_is_spoken() {
+        for options in [
+            ProxyOptions::AnyTls(Box::default()),
+            ProxyOptions::Http(Box::default()),
+            ProxyOptions::Hysteria2(Box::default()),
+            ProxyOptions::Shadowsocks(Box::default()),
+            ProxyOptions::Snell(Box::default()),
+            ProxyOptions::Socks5(Box::default()),
+            ProxyOptions::Trojan(Box::default()),
+            ProxyOptions::Tuic(Box::default()),
+            ProxyOptions::Vless(Box::default()),
+            ProxyOptions::Vmess(Box::default()),
+        ] {
+            let protocol = listed(&options).expect("a folder");
+            assert_eq!(of(&options).is_some(), protocol.is_spoken());
+            if !protocol.is_spoken() {
+                let (near, _server) = Near::new().await;
+                let to = Address::Name("a.test", 80);
+                let refused = protocol.connect(&near, to).await.err().unwrap();
+                assert_eq!(refused.to_string(), "not supported yet");
+                assert!(protocol.packets(&near).await.is_err());
+            }
+        }
     }
 }
