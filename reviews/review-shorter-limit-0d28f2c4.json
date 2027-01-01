@@ -1,0 +1,85 @@
+{
+  "rounds": [
+    {
+      "id": "af33ffaec07c8558",
+      "at": 1798823096,
+      "change": "987a9e7747c483f7f25ed8f16505703108367a78c60ea2d29877a5b882b17de3",
+      "base": "a6916ee912ea0c7c16fbb4ef80d767407bf74b0a",
+      "reviewers": [
+        {
+          "name": "A",
+          "awake": true,
+          "planted": {
+            "file": "scripts/review.py",
+            "line": 268,
+            "tests_tried": 2,
+            "tests_noticed": 2
+          },
+          "found": {
+            "title": "choose() takes passing tests for tests that noticed the planted defect, and failing or hanging ones for not noticing",
+            "file": "scripts/review.py",
+            "line": 268,
+            "why": "`caught = run(...) == 0` is the wrong way round; before the change it was `!= 0`. When the tests fail or run into the limit (-1) on a planted defect, it counts as not noticed and is chosen at once; when they pass, it counts as noticed and the script goes on looking. So reviewers by preference get defects the tests already catch, and tests_noticed in the record is inverted. It was asked to judge the same as before. Two of the script's own tests fail because of it."
+          },
+          "tried": [
+            "Ran the script tests: 2 of 95 fail (test_a_defect_the_tests_do_not_notice_is_planted_first and the new test for a hang); both pass once the comparison in choose() is != 0 again.",
+            "Ran start on a small repository with tests that fail on every defect, and with tests that always pass: tests_noticed is the reverse of the truth in both; HEAD~1 is right.",
+            "Read limit_after at its edges (0, 1, 60, 100, 240, 1199 s): 120 to 1200 s, never 0, so `limit or TIMEOUT` does not fall back by accident; its unit test passes.",
+            "Checked that the run on the real change, the run in finish and the proofs still get TIMEOUT: they pass no limit.",
+            "Replaced the measured time in hand_out with 0, so the limit is always 120 s, with the comparison mended: all of test_review.py still passes. No test ties the limit in use to the measured time; the code itself does it right, so this is a gap in the tests only.",
+            "Clock starts after the copy is made and both kinds of run start from a fresh copy, so the build is in the measured time; found nothing wrong there."
+          ],
+          "failed": 0
+        },
+        {
+          "name": "B",
+          "awake": true,
+          "planted": {
+            "file": "scripts/review.py",
+            "line": 208,
+            "tests_tried": 1,
+            "tests_noticed": 1
+          },
+          "found": {
+            "title": "run() has its limit inverted: without one nothing is ever stopped, and a given one is replaced by TIMEOUT",
+            "file": "scripts/review.py",
+            "line": 208,
+            "why": "`limit and TIMEOUT` is None when no limit is given, so the tests on the real change and every proof in finish may hang for ever, although their 20 minutes were to stay. With a limit it is TIMEOUT, so a planted defect that hangs still costs 20 minutes, which is what the change was to end. It should be `limit or TIMEOUT`. Two script tests fail because of it."
+          },
+          "tried": [
+            "Ran the script tests as they are: 2 of 95 fail, the one for a hanging command and the new one for a hanging planted defect (60 s, not under 30 s)",
+            "Called run() with TIMEOUT lowered, without a limit and with one: without it nothing is stopped, with it TIMEOUT applies and not the limit",
+            "Corrected that expression in a scratch copy: all tests of the review script pass, and hanging defects are stopped at the limit and counted as noticed",
+            "In the corrected copy gave limit_after a constant 0 in place of the measured time: no test notices",
+            "In the corrected copy put the run on the real change under SHORTEST: no test notices",
+            "Added a test with a 2 s suite and SHORTEST of 1 to the corrected copy: it catches both of these, so the gap can be closed cheaply",
+            "Checked for new dependencies, loosened permissions, removed tests and private data in the change: none found"
+          ],
+          "failed": 0
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "1B1",
+      "round": "af33ffaec07c8558",
+      "title": "No test notices when the limit ignores the time the tests took on the real change",
+      "file": "scripts/review.py",
+      "line": 465,
+      "why": "limit_after is tested alone, and the hanging test uses a suite that takes no time. With limit_after(0) in hand_out every test passes (once run() is right), yet every suite then gets 120 s on a planted defect: one that needs longer is always cut off, and each defect is recorded as noticed by the tests. A test with a suite that takes measurable time would settle it.",
+      "proof": "#!/usr/bin/env bash\n# Breaks one line of hand_out in a scratch copy and sees whether any test of the script notices.\nwork=$(mktemp -d); trap 'rm -rf \"$work\"' EXIT\ncp -r scripts \"$work/scripts\" || exit 1\ncd \"$work\" || exit 1\n# Another defect, of its own finding, must not hide the answer.\nsed -i 's/process\\.wait(limit and TIMEOUT)/process.wait(limit or TIMEOUT)/' scripts/review.py\ncp scripts/review.py whole.py\npython3 - <<'P' ; code=$?; [ $code = 3 ] && exit 0; [ $code = 0 ] || exit 1\nimport pathlib, sys\nfile = pathlib.Path(\"scripts/review.py\")\ntext = file.read_text()\nif \"def limit_after\" not in text:\n    sys.exit(3)  # No such limit here, so nothing to test.\nold, new = 'limit_after(time.monotonic() - began)', 'limit_after(0)'\nif text.count(old) != 1:\n    sys.exit(4)\nfile.write_text(text.replace(old, new))\nP\ntests() { python3 -B -m unittest discover -s scripts/tests -p test_review.py >/dev/null 2>&1; }\ntests && exit 10\ncp whole.py scripts/review.py\ntests && exit 0\nexit 1\n",
+      "status": "proven"
+    },
+    {
+      "id": "1B2",
+      "round": "af33ffaec07c8558",
+      "title": "No test notices when the run on the real change gets the short limit",
+      "file": "scripts/review.py",
+      "line": 463,
+      "why": "That this limit stays was asked for. With SHORTEST passed to the run on the real change every test passes (once run() is right), yet any suite over 120 s would then be refused as failing before the review. A start with a suite slower than a lowered SHORTEST would settle it.",
+      "proof": "#!/usr/bin/env bash\n# Breaks one line of hand_out in a scratch copy and sees whether any test of the script notices.\nwork=$(mktemp -d); trap 'rm -rf \"$work\"' EXIT\ncp -r scripts \"$work/scripts\" || exit 1\ncd \"$work\" || exit 1\n# Another defect, of its own finding, must not hide the answer.\nsed -i 's/process\\.wait(limit and TIMEOUT)/process.wait(limit or TIMEOUT)/' scripts/review.py\ncp scripts/review.py whole.py\npython3 - <<'P' ; code=$?; [ $code = 3 ] && exit 0; [ $code = 0 ] || exit 1\nimport pathlib, sys\nfile = pathlib.Path(\"scripts/review.py\")\ntext = file.read_text()\nif \"def limit_after\" not in text:\n    sys.exit(3)  # No such limit here, so nothing to test.\nold, new = 'if run([\"bash\", \"-c\", tests], Path(work) / \"code\") != 0:', 'if run([\"bash\", \"-c\", tests], Path(work) / \"code\", SHORTEST) != 0:'\nif text.count(old) != 1:\n    sys.exit(4)\nfile.write_text(text.replace(old, new))\nP\ntests() { python3 -B -m unittest discover -s scripts/tests -p test_review.py >/dev/null 2>&1; }\ntests && exit 10\ncp whole.py scripts/review.py\ntests && exit 0\nexit 1\n",
+      "status": "proven"
+    }
+  ]
+}
