@@ -51,13 +51,21 @@ fn is_address(text: &str) -> bool {
     }
 }
 
+/// Writes a text in small letters, each of which stays one, as in Go: an `I` with a dot is no more than an `i` then.
+fn lower(text: &str) -> String {
+    let letters = text
+        .chars()
+        .filter_map(|letter| letter.to_lowercase().next());
+    letters.collect()
+}
+
 /// Reads the name out of a host that may have a port. Gives none if there is an address, or nothing.
 fn host(bytes: &[u8]) -> Option<Found> {
     let text = String::from_utf8_lossy(bytes);
     let host = without_port(&text).unwrap_or(&text);
     let inside = host.strip_prefix('[');
     let inside = inside.and_then(|host| host.strip_suffix(']'));
-    let host = inside.unwrap_or(host).trim_end_matches('.').to_lowercase();
+    let host = lower(inside.unwrap_or(host).trim_end_matches('.'));
     (!host.is_empty() && !is_address(&host)).then(|| Found::name(&host))
 }
 
