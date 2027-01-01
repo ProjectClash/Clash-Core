@@ -66,7 +66,7 @@ fn every_length_is_answered_as_in_the_reference() {
         assert_eq!(length, bytes.len() + 1, "{name}");
         count += 1;
     }
-    assert_eq!(count, 72);
+    assert_eq!(count, 96);
 }
 
 #[test]
