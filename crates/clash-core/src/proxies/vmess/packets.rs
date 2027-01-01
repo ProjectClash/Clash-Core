@@ -3,8 +3,8 @@
 
 use std::io;
 use std::net::{IpAddr, SocketAddr};
-use std::sync::{Mutex, MutexGuard, PoisonError};
-use std::task::{Context, Poll, Waker, ready};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::task::{Context, Poll, Wake, Waker, ready};
 
 use tokio::io::ReadBuf;
 
@@ -36,37 +36,51 @@ struct State<T> {
     packing: T,
     /// Whether something may be on its way to the stream still.
     is_sending: bool,
-    /// Who waits for that.
+    /// Who waits for that to send the next one.
     sender: Option<Waker>,
-    /// Who waits for an answer, and gets out what a sender left.
+    /// Who waits for an answer. It gets out what a sender left.
     receiver: Option<Waker>,
     /// Whether the server said something that nothing can follow.
     is_over: bool,
+}
+
+/// Wakes both of those who wait.
+struct Both(Waker, Waker);
+
+impl Wake for Both {
+    fn wake(self: Arc<Self>) {
+        self.0.wake_by_ref();
+        self.1.wake_by_ref();
+    }
 }
 
 /// A way out for packets that is a connection to the server.
 pub struct Packed<T>(Mutex<State<T>>);
 
 impl<T: Packing> State<T> {
-    /// Gets what was written on its way. Once that fails it always does.
+    /// Gets what was written on its way, for whoever waits. Once that fails it always does.
     fn poll_flush(&mut self, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
-        if self.is_sending {
-            let done = ready!(self.packing.wire().poll_flush(cx));
-            self.is_sending = done.is_err();
-            if let Some(sender) = self.sender.take() {
-                sender.wake();
+        if !self.is_sending {
+            return Poll::Ready(Ok(()));
+        }
+        // A stream knows only of the last one who asked, and that one may be gone by the time it goes on.
+        let waker = match (&self.sender, &self.receiver) {
+            (Some(one), Some(other)) if !one.will_wake(other) => {
+                Waker::from(Arc::new(Both(one.clone(), other.clone())))
             }
-            return Poll::Ready(done);
+            (Some(one), _) | (None, Some(one)) => one.clone(),
+            (None, None) => cx.waker().clone(),
+        };
+        let done = ready!(
+            self.packing
+                .wire()
+                .poll_flush(&mut Context::from_waker(&waker))
+        );
+        self.is_sending = done.is_err();
+        if let Some(sender) = self.sender.take() {
+            sender.wake();
         }
-        Poll::Ready(Ok(()))
-    }
-
-    /// Lets whoever waits for an answer get out what could not go at once. A stream knows only of the last one who asked,
-    /// and whoever sends may be gone by then.
-    fn leave_to_receiver(&mut self) {
-        if let Some(receiver) = self.receiver.take() {
-            receiver.wake();
-        }
+        Poll::Ready(done)
     }
 }
 
@@ -94,11 +108,9 @@ impl<T: Packing> Packets for Packed<T> {
         to: SocketAddr,
     ) -> Poll<io::Result<()>> {
         let state = &mut *self.state();
-        if state.poll_flush(cx)?.is_pending() {
-            state.sender = Some(cx.waker().clone());
-            state.leave_to_receiver();
-            return Poll::Pending;
-        }
+        state.sender = Some(cx.waker().clone());
+        ready!(state.poll_flush(cx))?;
+        state.sender = None;
         if !state.packing.write(packet, plain(to))? {
             return Poll::Ready(Ok(()));
         }
@@ -106,10 +118,7 @@ impl<T: Packing> Packets for Packed<T> {
         // It is taken. What does not go at once goes before the next one, or while an answer is waited for.
         Poll::Ready(match state.poll_flush(cx) {
             Poll::Ready(done) => done,
-            Poll::Pending => {
-                state.leave_to_receiver();
-                Ok(())
-            }
+            Poll::Pending => Ok(()),
         })
     }
 
@@ -122,13 +131,13 @@ impl<T: Packing> Packets for Packed<T> {
         if state.is_over {
             return Poll::Ready(Err(io::ErrorKind::UnexpectedEof.into()));
         }
+        state.receiver = Some(cx.waker().clone());
         // What came can be read even if nothing can be sent any more. Whoever sends hears of that.
         let _ = state.poll_flush(cx);
         let read = state.packing.poll_read(cx, room);
-        match &read {
-            Poll::Ready(Ok(_)) => {}
-            Poll::Ready(Err(_)) => state.is_over = true,
-            Poll::Pending => state.receiver = Some(cx.waker().clone()),
+        state.is_over = matches!(read, Poll::Ready(Err(_)));
+        if read.is_ready() {
+            state.receiver = None;
         }
         read
     }

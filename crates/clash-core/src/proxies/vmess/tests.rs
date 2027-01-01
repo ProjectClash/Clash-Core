@@ -9,10 +9,12 @@ use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::task::{Context, Poll};
 use std::time::Duration;
 
+use rustls::ServerConfig;
+use rustls::pki_types::PrivateKeyDer;
 use rustls::server::Acceptor;
 use serde::Deserialize;
 use tokio::io::{
@@ -32,6 +34,7 @@ use crate::proxies::address::Address;
 use crate::proxies::testing::Near;
 use crate::proxies::{Opening, Protocol, Way};
 use crate::stream::{BoxStream, Stream};
+use crate::tls::CRYPTO;
 
 const LONG: Duration = Duration::from_secs(10);
 
@@ -49,6 +52,22 @@ const COUNTING: Chance = Chance {
     },
     padding: || PADDING.get(),
 };
+
+static MADE: LazyLock<rcgen::CertifiedKey<rcgen::KeyPair>> = LazyLock::new(|| {
+    rcgen::generate_simple_self_signed(["server.example".to_owned()]).expect("a certificate")
+});
+
+/// What a server needs for TLS.
+fn setup() -> Arc<ServerConfig> {
+    let key = PrivateKeyDer::Pkcs8(MADE.signing_key.serialize_der().into());
+    let config = ServerConfig::builder_with_provider(Arc::clone(&CRYPTO))
+        .with_safe_default_protocol_versions()
+        .expect("versions")
+        .with_no_client_auth()
+        .with_single_cert(vec![MADE.cert.der().clone()], key)
+        .expect("a certificate");
+    Arc::new(config)
+}
 
 #[derive(Clone, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -622,6 +641,71 @@ async fn a_sender_goes_on_when_somebody_else_got_its_bytes_out() {
 }
 
 #[tokio::test]
+async fn a_sender_goes_on_when_nobody_waits_for_answers_any_more() {
+    soon(async {
+        for talk in open_talks() {
+            // The one who waited is stopped, or hears that it is over.
+            for is_over in [false, true] {
+                let (near, mut server) = duplex(1000);
+                let packets = Arc::new(talk.packets(near).await);
+                let to = talk.target(0);
+                packets.send(&pattern(3000), to).await.unwrap();
+                let sender = tokio::spawn({
+                    let packets = Arc::clone(&packets);
+                    async move { packets.send(b"second", to).await }
+                });
+                yield_now().await;
+                let receiver = tokio::spawn(async move { packets.receive(&mut [0; 100]).await });
+                yield_now().await;
+                if is_over {
+                    server.write_all(&[0; 100]).await.unwrap();
+                    receiver.await.unwrap().expect_err("nonsense");
+                } else {
+                    receiver.abort();
+                    receiver.await.expect_err("it was stopped");
+                }
+                hear_up_to(&mut server, b"second").await;
+                sender.await.unwrap().unwrap();
+            }
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn who_waits_sleeps() {
+    soon(async {
+        for talk in open_talks() {
+            let (near, mut server) = duplex(1000);
+            let packets = talk.packets(near).await;
+            let to = talk.target(0);
+            packets.send(&pattern(3000), to).await.unwrap();
+            let mut polls = 0;
+            let mut room = [0; 100];
+            // One task for both, as the core has it.
+            let waiting = poll_fn(|cx| {
+                polls += 1;
+                assert!(packets.poll_send(cx, b"second", to).is_pending());
+                let mut room = ReadBuf::new(&mut room);
+                assert!(packets.poll_receive(cx, &mut room).is_pending());
+                Poll::<()>::Pending
+            });
+            let listening = async {
+                yield_now().await;
+                // The server takes a little, and then no more.
+                server.read_exact(&mut [0; 10]).await.unwrap();
+                std::future::pending::<()>().await;
+            };
+            let both = async { tokio::join!(waiting, listening) };
+            let waited = timeout(Duration::from_millis(50), both).await;
+            waited.expect_err("nothing else happens");
+            assert!(polls < 5, "{polls} times");
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
 async fn a_stream_that_holds_bytes_back_is_told_to_send_them() {
     soon(async {
         for talk in open_talks() {
@@ -649,6 +733,61 @@ async fn who_asks_after_an_error_hears_that_it_is_over() {
             let why = packets.receive(&mut room).await.expect_err(&name);
             assert_eq!(why.kind(), io::ErrorKind::UnexpectedEof, "{name}");
         }
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn our_own_certificate_goes_with_its_key() {
+    soon(async {
+        let (certificate, key) = (MADE.cert.pem(), MADE.signing_key.serialize_pem());
+        for (certificate, private_key, is_right) in [
+            (certificate.clone(), key.clone(), true),
+            (certificate, "none".to_owned(), false),
+            ("none".to_owned(), key, false),
+        ] {
+            let (near, server) = Near::new().await;
+            let options = Vmess {
+                tls: true,
+                skip_cert_verify: true,
+                certificate,
+                private_key,
+                ..options()
+            };
+            let serving = async {
+                let hello =
+                    LazyConfigAcceptor::new(rustls::server::Acceptor::default(), server.stream);
+                let Ok(hello) = hello.await else { return };
+                // The client may be gone already.
+                let _ = hello.into_stream(setup()).await;
+            };
+            let connecting = async {
+                let to = Address::Name("a.test", 1);
+                let is_opened = options.connect(&near, to).await.is_ok();
+                drop(near);
+                is_opened
+            };
+            let (is_opened, ()) = tokio::join!(connecting, serving);
+            assert_eq!(is_opened, is_right);
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_request_is_not_held_back() {
+    soon(async {
+        let talk = talks().remove("tcp/none").unwrap();
+        let (near, mut server) = duplex(1 << 16);
+        let to = Some(Address::Ip(talk.target(0)));
+        let stream = Box::new(BufWriter::new(near));
+        let opened = talk.setup().connect(stream, Command::Connect, to).await;
+        let _opened = opened.unwrap();
+        // All but what is said after it.
+        let request = from_hex(&talk.request);
+        let mut heard = vec![0; request.len() - talk.says.iter().sum::<usize>()];
+        server.read_exact(&mut heard).await.unwrap();
+        assert!(request.starts_with(&heard));
     })
     .await;
 }
@@ -740,15 +879,23 @@ fn packets_are_taken_if_the_profile_says_so() {
 #[tokio::test]
 async fn a_transport_goes_between() {
     soon(async {
-        for (network, expected) in [
-            ("ws", &b"GET "[..]),
-            ("http", b"GET "),
-            ("h2", b"PRI "),
-            ("grpc", b"PRI "),
+        for (network, has_options, expected) in [
+            ("ws", false, &b"GET "[..]),
+            ("ws", true, b"GET "),
+            ("http", false, b"GET "),
+            ("http", true, b"GET "),
+            ("h2", false, b"PRI "),
+            ("h2", true, b"PRI "),
+            ("grpc", false, b"PRI "),
+            ("grpc", true, b"PRI "),
         ] {
             let (near, mut server) = Near::new().await;
             let options = Vmess {
                 network: network.to_owned(),
+                ws_opts: has_options.then(Box::default),
+                http_opts: has_options.then(Box::default),
+                h2_opts: has_options.then(Box::default),
+                grpc_opts: has_options.then(Box::default),
                 ..options()
             };
             let connecting = async {
