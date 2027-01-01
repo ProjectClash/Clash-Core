@@ -264,7 +264,8 @@ fn look(notes: &Notes, asked: &[u8], from: &str, number: u8) -> Option<Vec<u8>> 
     let first = full.to_lowercase();
     match (first.split('.').next().unwrap_or(""), *kind) {
         ("which", 1) => add(60, 1, v4(192, 0, 2, number)),
-        ("local", 1) => add(60, 1, v4(127, 0, 0, 1)),
+        ("moved", 1) if number == 1 => add(60, 1, v4(192, 0, 2, 51)),
+        ("local" | "moved", 1) => add(60, 1, v4(127, 0, 0, 1)),
         ("both", 1) => {
             add(60, 1, v4(192, 0, 2, 11));
             add(30, 1, v4(192, 0, 2, 12));

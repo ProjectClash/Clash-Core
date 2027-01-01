@@ -28,6 +28,22 @@ impl Hosts {
         self.0.find(name)
     }
 
+    /// What a name stands for, and what that stands for, to the last. A pattern may hold for the name it leads to, which
+    /// would never end.
+    pub(crate) fn follow(&self, name: &str) -> impl Iterator<Item = &HostValue> {
+        const LONGEST: usize = 64;
+        let mut next = self.find(name);
+        let values = std::iter::from_fn(move || {
+            let value = next?;
+            next = match value {
+                HostValue::Name(name) => self.find(name),
+                HostValue::Addresses(_) => None,
+            };
+            Some(value)
+        });
+        values.take(LONGEST)
+    }
+
     fn insert(&mut self, pattern: &str, value: HostValue) -> Result<(), String> {
         self.0.insert(pattern, value)
     }
