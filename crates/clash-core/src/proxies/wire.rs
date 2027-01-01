@@ -162,3 +162,119 @@ pub fn place(part: &[u8], whole: &Range<*const u8>) -> Range<usize> {
     let start = part.as_ptr() as usize - whole.start as usize;
     start..start + part.len()
 }
+
+#[cfg(test)]
+mod tests {
+    use std::future::poll_fn;
+    use std::net::Ipv4Addr;
+    use std::task::Poll;
+
+    use tokio::io::{AsyncReadExt, AsyncWriteExt, ReadBuf, duplex};
+    use tokio::net::UdpSocket;
+
+    use super::{ROOM, Wire, place, poll_receive};
+    use crate::packets::{BoxPackets, Direct};
+
+    #[tokio::test]
+    async fn bytes_come_in_any_pieces_and_are_passed_over() {
+        let sent: Vec<u8> = (0..3 * ROOM).map(|at| (at % 251) as u8).collect();
+        for piece in [1000, ROOM, ROOM + 1] {
+            let (near, mut far) = duplex(piece);
+            let mut wire = Wire::new(Box::new(near));
+            let all = sent.clone();
+            let writer = tokio::spawn(async move { far.write_all(&all).await.unwrap() });
+            let mut at = 0;
+            for count in [1, 2, 700, ROOM + 5, 3, 0, ROOM].iter().cycle() {
+                let count = (*count).min(sent.len() - at);
+                if !poll_fn(|cx| wire.poll_fill(cx, count)).await.unwrap() {
+                    break;
+                }
+                assert_eq!(wire.held()[..count], sent[at..at + count], "{at}");
+                wire.skip(count);
+                at += count;
+                if at == sent.len() {
+                    break;
+                }
+            }
+            writer.await.unwrap();
+            assert!(!poll_fn(|cx| wire.poll_fill(cx, 1)).await.unwrap());
+        }
+    }
+
+    #[tokio::test]
+    async fn an_end_in_between_is_no_end() {
+        let (near, mut far) = duplex(64);
+        let mut wire = Wire::new(Box::new(near));
+        far.write_all(b"abc").await.unwrap();
+        drop(far);
+        assert!(poll_fn(|cx| wire.poll_fill(cx, 2)).await.unwrap());
+        wire.skip(2);
+        let why = poll_fn(|cx| wire.poll_fill(cx, 2)).await.unwrap_err();
+        assert_eq!(why.kind(), std::io::ErrorKind::UnexpectedEof);
+        // What is there can be had all the same.
+        assert!(poll_fn(|cx| wire.poll_fill(cx, 1)).await.unwrap());
+        assert_eq!(wire.held(), b"c");
+        // No more than there is.
+        wire.skip(9);
+        assert!(!poll_fn(|cx| wire.poll_fill(cx, 1)).await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn who_waits_holds_no_more_than_was_read() {
+        let (near, mut far) = duplex(64);
+        let mut wire = Wire::new(Box::new(near));
+        far.write_all(b"abc").await.unwrap();
+        let waits = poll_fn(|cx| Poll::Ready(wire.poll_fill(cx, 9).is_pending())).await;
+        assert!(waits);
+        assert_eq!(
+            (wire.held().to_vec(), wire.room.capacity()),
+            (b"abc".to_vec(), 3)
+        );
+    }
+
+    #[tokio::test]
+    async fn what_has_to_be_sent_goes_out_once_and_in_order() {
+        let (near, mut far) = duplex(5);
+        let mut wire = Wire::new(Box::new(near));
+        let reader = tokio::spawn(async move {
+            let mut heard = String::new();
+            far.read_to_string(&mut heard).await.unwrap();
+            heard
+        });
+        wire.out.extend(b"first part, ");
+        poll_fn(|cx| wire.poll_send(cx)).await.unwrap();
+        wire.out.extend(b"second part, ");
+        poll_fn(|cx| wire.poll_flush(cx)).await.unwrap();
+        assert_eq!(wire.out.capacity(), 0);
+        wire.out.extend(b"last");
+        poll_fn(|cx| wire.poll_shutdown(cx)).await.unwrap();
+        drop(wire);
+        assert_eq!(reader.await.unwrap(), "first part, second part, last");
+    }
+
+    #[tokio::test]
+    async fn packets_are_opened_and_others_dropped() {
+        let bind = || UdpSocket::bind((Ipv4Addr::LOCALHOST, 0));
+        let (ours, server) = (bind().await.unwrap(), bind().await.unwrap());
+        let at = ours.local_addr().unwrap();
+        let inner: BoxPackets = Box::new(Direct(ours, ()));
+        let from = "192.0.2.1:53".parse().unwrap();
+        // Those that begin with a mark have it in front of what they hold, and a letter behind it.
+        let open = |packet: &mut [u8]| {
+            let whole = packet.as_ptr_range();
+            let held = packet.strip_prefix(b"##")?.strip_suffix(b"$")?;
+            Some((from, place(held, &whole)))
+        };
+        // Someone has room for all there can be, or for four bytes.
+        for (length, expected) in [(1 << 16, b"=inside".as_slice()), (1 + 4, b"=insi")] {
+            server.send_to(b"from someone else", at).await.unwrap();
+            server.send_to(b"##inside$", at).await.unwrap();
+            let mut room = vec![0; length];
+            let mut room = ReadBuf::new(&mut room);
+            // What is there already stays.
+            room.put_slice(b"=");
+            let read = poll_fn(|cx| poll_receive(&inner, cx, &mut room, open)).await;
+            assert_eq!((read.unwrap(), room.filled()), (from, expected));
+        }
+    }
+}

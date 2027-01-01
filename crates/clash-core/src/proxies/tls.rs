@@ -16,6 +16,7 @@ use sha2::{Digest, Sha256};
 use tokio_rustls::TlsConnector;
 
 use super::Way;
+use super::issuer;
 use super::wire::broken;
 use crate::Error;
 use crate::error::error;
@@ -75,7 +76,9 @@ fn pin(text: &str) -> Result<[u8; 32], Error> {
         let digit = char::from(byte).to_digit(16);
         digit.ok_or_else(|| {
             let shown = match byte {
-                b' '..=b'~' => format!("U+{byte:04X} '{}'", char::from(byte)),
+                b' '..=b'~' | 0xa1..=0xac | 0xae.. => {
+                    format!("U+{byte:04X} '{}'", char::from(byte))
+                }
                 _ => format!("U+{byte:04X}"),
             };
             Error(format!(
@@ -130,13 +133,14 @@ impl ServerCertVerifier for Verifier {
                     ));
                 };
                 if at > 0 {
+                    let most = issuer::check(chain[at], now)?.unwrap_or(usize::MAX);
                     let mut roots = RootCertStore::empty();
                     roots.add(CertificateDer::clone(chain[at]))?;
                     let own = ParsedCertificate::try_from(own)?;
                     verify_server_cert_signed_by_trust_anchor(
                         &own,
                         &roots,
-                        &between[..at - 1],
+                        &between[..most.min(at - 1)],
                         now,
                         CRYPTO.signature_verification_algorithms.all,
                     )?;
@@ -176,7 +180,7 @@ impl ServerCertVerifier for Verifier {
     }
 }
 
-/// Our own certificate and its key: each the text itself, or a path.
+/// Our own certificate and its key: both the text itself, or both a path.
 fn own(
     options: &Options<'_>,
     find: Find<'_>,
@@ -274,8 +278,195 @@ pub async fn open(way: &dyn Way, options: Option<Options<'_>>) -> io::Result<Box
 mod tests {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
+    use std::sync::Arc;
+
+    use rcgen::{BasicConstraints, CertificateParams, CertifiedIssuer, IsCa, KeyPair};
+    use rustls::pki_types::pem::PemObject;
+    use rustls::pki_types::{CertificateDer, PrivateKeyDer};
+    use rustls::server::WebPkiClientVerifier;
+    use rustls::{RootCertStore, ServerConfig};
+    use sha2::{Digest, Sha256};
+    use tokio_rustls::TlsAcceptor;
+
     use super::{Options, open, pin};
     use crate::proxies::testing::Near;
+    use crate::tls::CRYPTO;
+
+    type Issuer = CertifiedIssuer<'static, KeyPair>;
+
+    /// One that may sign others, unless `change` says something else.
+    fn issuer(by: Option<&Issuer>, change: impl FnOnce(&mut CertificateParams)) -> Issuer {
+        let mut params = CertificateParams::new(Vec::new()).unwrap();
+        let name = if by.is_some() { "between" } else { "root" };
+        (params.distinguished_name).push(rcgen::DnType::CommonName, name);
+        params.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
+        change(&mut params);
+        let key = KeyPair::generate().unwrap();
+        match by {
+            Some(by) => Issuer::signed_by(params, key, by).unwrap(),
+            None => Issuer::self_signed(params, key).unwrap(),
+        }
+    }
+
+    /// What a server for a.test and 192.0.2.1 shows: its own certificate, and those that signed it, the nearest first.
+    fn shown(by: &[&Issuer]) -> (Vec<CertificateDer<'static>>, PrivateKeyDer<'static>) {
+        let names = vec!["a.test".to_owned(), "192.0.2.1".to_owned()];
+        let key = KeyPair::generate().unwrap();
+        let own = CertificateParams::new(names).unwrap();
+        let own = own.signed_by(&key, by[0]).unwrap();
+        let others = by.iter().map(|one| one.der().clone());
+        let chain = std::iter::once(own.der().clone()).chain(others).collect();
+        (chain, PrivateKeyDer::Pkcs8(key.serialize_der().into()))
+    }
+
+    fn digest(one: &[u8]) -> String {
+        let digest: [u8; 32] = Sha256::digest(one).into();
+        digest.map(|byte| format!("{byte:02x}")).concat()
+    }
+
+    /// Greets a server that shows this. Gives why one of the two did not want the other.
+    async fn greet(
+        shown: &(Vec<CertificateDer<'static>>, PrivateKeyDer<'static>),
+        clients: Option<&Issuer>,
+        options: Options<'_>,
+    ) -> Result<(), String> {
+        let setup = ServerConfig::builder_with_provider(Arc::clone(&CRYPTO))
+            .with_safe_default_protocol_versions()
+            .unwrap();
+        let setup = if let Some(issuer) = clients {
+            let mut roots = RootCertStore::empty();
+            roots.add(issuer.der().clone()).unwrap();
+            let known =
+                WebPkiClientVerifier::builder_with_provider(Arc::new(roots), Arc::clone(&CRYPTO));
+            setup.with_client_cert_verifier(known.build().unwrap())
+        } else {
+            setup.with_no_client_auth()
+        };
+        let setup = setup.with_single_cert(shown.0.clone(), shown.1.clone_key());
+        let greeter = TlsAcceptor::from(Arc::new(setup.unwrap()));
+        let (near, server) = Near::new().await;
+        let (ours, theirs) = tokio::join!(
+            async {
+                let mut stream = open(&near, Some(options)).await?;
+                stream.write_all(b"hello").await?;
+                stream.flush().await?;
+                Ok::<_, std::io::Error>(stream)
+            },
+            async {
+                let mut stream = greeter.accept(server.stream).await?;
+                let mut heard = [0; 5];
+                stream.read_exact(&mut heard).await?;
+                assert_eq!(&heard, b"hello");
+                Ok::<_, std::io::Error>(stream)
+            }
+        );
+        ours.map_err(|why| why.to_string())?;
+        theirs.map_err(|why| why.to_string())?;
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn a_server_is_trusted_as_the_profile_says() {
+        let root = issuer(None, |_| ());
+        let other = issuer(None, |_| ());
+        let shown = shown(&[&root]);
+        let (own, root, other) = (digest(&shown.0[0]), digest(root.der()), digest(other.der()));
+        for (name, pinned, verify, skip, is_trusted) in [
+            // The system does not know it.
+            ("a.test", "", "", false, false),
+            ("a.test", "", "", true, true),
+            ("b.test", "", "", true, true),
+            ("a.test", "", "a.test", true, false),
+            // Its own, whatever it is for.
+            ("a.test", &*own, "", false, true),
+            ("b.test", &own, "b.test", false, true),
+            // The one that signed it.
+            ("a.test", &root, "", false, true),
+            ("b.test", &root, "", false, false),
+            ("b.test", &root, "", true, false),
+            ("b.test", &root, "a.test", false, true),
+            ("a.test", &root, "b.test", false, false),
+            ("b.test", &root, "192.0.2.1", false, true),
+            ("a.test", &root, "192.0.2.2", false, false),
+            // An address is not sent, so that there is no name to compare.
+            ("192.0.2.2", &root, "", false, true),
+            ("a.test", &other, "", true, false),
+        ] {
+            let options = Options {
+                name,
+                fingerprint: pinned,
+                name_cert_verify: verify,
+                skip_cert_verify: skip,
+                ..Options::default()
+            };
+            let greeted = greet(&shown, None, options).await;
+            let case = format!("{name} {pinned} {verify} {skip}: {greeted:?}");
+            assert_eq!(greeted.is_ok(), is_trusted, "{case}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_pinned_issuer_has_to_be_good_itself() {
+        let few = |count| IsCa::Ca(BasicConstraints::Constrained(count));
+        let good = issuer(None, |_| ());
+        let between = issuer(Some(&good), |_| ());
+        let old = issuer(None, |it| it.not_after = rcgen::date_time_ymd(2002, 1, 1));
+        let early = issuer(None, |it| it.not_before = rcgen::date_time_ymd(2999, 1, 1));
+        let none = issuer(None, |it| it.is_ca = IsCa::ExplicitNoCa);
+        let one = issuer(None, |it| it.is_ca = few(1));
+        let behind_one = issuer(Some(&one), |_| ());
+        let last = issuer(None, |it| it.is_ca = few(0));
+        let behind_last = issuer(Some(&last), |_| ());
+        for (case, chain, is_trusted) in [
+            ("good", vec![&good], true),
+            ("one between", vec![&between, &good], true),
+            ("expired", vec![&old], false),
+            ("not yet", vec![&early], false),
+            ("no authority", vec![&none], false),
+            ("one may be between", vec![&behind_one, &one], true),
+            ("none may be between", vec![&behind_last, &last], false),
+            ("none is between", vec![&last], true),
+        ] {
+            let pinned = digest(chain[chain.len() - 1].der());
+            let options = Options {
+                name: "a.test",
+                fingerprint: &pinned,
+                ..Options::default()
+            };
+            let greeted = greet(&shown(&chain), None, options).await;
+            assert_eq!(greeted.is_ok(), is_trusted, "{case}: {greeted:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_server_gets_the_certificate_of_the_profile() {
+        let root = issuer(None, |_| ());
+        let shown = shown(&[&root]);
+        let key = KeyPair::generate().unwrap();
+        let own = CertificateParams::new(Vec::new()).unwrap();
+        let own = own.signed_by(&key, &root).unwrap();
+        let (own, key) = (own.pem(), key.serialize_pem());
+        assert!(CertificateDer::from_pem_slice(own.as_bytes()).is_ok());
+        let options = Options {
+            name: "a.test",
+            skip_cert_verify: true,
+            ..Options::default()
+        };
+        assert!(greet(&shown, Some(&root), options).await.is_err());
+        let with = Options {
+            certificate: &own,
+            private_key: &key,
+            ..options
+        };
+        assert_eq!(greet(&shown, Some(&root), with).await, Ok(()));
+        let wrong = Options {
+            certificate: &own,
+            private_key: "none",
+            ..options
+        };
+        let why = greet(&shown, Some(&root), wrong).await.unwrap_err();
+        assert!(why.contains("parse certificate failed"), "{why}");
+    }
 
     #[tokio::test]
     async fn a_server_is_greeted_only_if_it_wants_that() {
@@ -313,6 +504,12 @@ mod tests {
             why("00:zz"),
             "fingerprint string decode error: encoding/hex: invalid byte: U+007A 'z'"
         );
+        assert_eq!(
+            why("\u{e9}"),
+            "fingerprint string decode error: encoding/hex: invalid byte: U+00C3 '\u{c3}'"
+        );
+        // A hyphen that is not shown.
+        assert!(why("0\u{ad}").ends_with("invalid byte: U+00C2 '\u{c2}'"));
         assert_eq!(
             why("000"),
             "fingerprint string decode error: encoding/hex: odd length hex string"
