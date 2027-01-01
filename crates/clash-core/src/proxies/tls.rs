@@ -3,7 +3,7 @@
 //! Some servers that mihomo speaks to are refused here, as what this is built on does not know them. Nothing is sent
 //! to them but the greeting.
 //!
-//! - One with a certificate of version 1, if it is the one that signed it that is pinned.
+//! - One whose own certificate is of version 1, if not that is pinned but the one that signed it. That one may be.
 //! - One with a key of RSA of fewer than 2048 bits, or on the curve P-521, pinned or not.
 //! - One that says it may sign others, if the one that signed it is pinned.
 //! - A name that is none, like `-a.test` or one with letters that are not of ASCII, even with `skip-cert-verify`.
@@ -644,6 +644,24 @@ mod tests {
                     assert_eq!(why.is_none(), is_trusted, "{pinned} {version:?}: {why:?}");
                 }
             }
+        }
+    }
+
+    /// It had no way to say whether it may sign, so that it may, as in Go.
+    #[tokio::test]
+    async fn an_issuer_of_version_1_can_be_pinned() {
+        let root = issuer(None, |_| ());
+        let mut shown = shown(&[&root]);
+        shown.0[1] = first_version(root.der());
+        for (name, is_trusted) in [("a.test", true), ("b.test", false)] {
+            let pinned = digest(&shown.0[1]);
+            let options = Options {
+                name,
+                fingerprint: &pinned,
+                ..Options::default()
+            };
+            let greeted = greet(&shown, None, options).await;
+            assert_eq!(greeted.is_ok(), is_trusted, "{name}: {greeted:?}");
         }
     }
 
