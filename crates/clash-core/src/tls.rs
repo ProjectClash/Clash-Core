@@ -28,6 +28,18 @@ pub struct Trust {
 pub(crate) static CRYPTO: LazyLock<Arc<CryptoProvider>> =
     LazyLock::new(|| Arc::new(rustls::crypto::ring::default_provider()));
 
+/// Fills a place with bytes that nobody can guess.
+///
+/// # Panics
+/// Panics if the system has none, as nothing that is secret could be made then.
+#[allow(dead_code, reason = "the protocols of proxies will need it")]
+pub fn random(out: &mut [u8]) {
+    CRYPTO
+        .secure_random
+        .fill(out)
+        .expect("the system has random bytes");
+}
+
 /// Asks the system whether a certificate is good. It knows what its owner added or took away, and its roots take no
 /// memory here.
 #[cfg(target_vendor = "apple")]

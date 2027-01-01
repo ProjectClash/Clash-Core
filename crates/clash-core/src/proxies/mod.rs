@@ -3,6 +3,8 @@
 //! Each protocol has a folder of its own and is a [`Protocol`] there. All of them are listed here already, so that a new
 //! one changes nothing outside of its folder but what it adds to `parity/`. None opens a connection by itself, looks up a
 //! name or knows of a tunnel: it asks the [`Way`] to its server.
+//!
+//! What several of them need is here, too: [`address`], [`tls`], [`transport`], [`user`] and [`wire`].
 
 pub mod address;
 mod anytls;
@@ -14,8 +16,10 @@ mod socks5;
 #[cfg(test)]
 mod testing;
 pub mod tls;
+mod transport;
 mod trojan;
 mod tuic;
+mod user;
 mod vless;
 mod vmess;
 mod wire;
