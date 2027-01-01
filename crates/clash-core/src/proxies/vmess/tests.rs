@@ -28,7 +28,7 @@ use super::chunks::{Chunks, Security, Shape};
 use super::header::{Chance, Command, Session};
 use super::{Encoding, Setup, encoding, security};
 use crate::config::IpVersion;
-use crate::config::proxy_options::{Vmess, Ws};
+use crate::config::proxy_options::{HttpTransport, Vmess, Ws};
 use crate::packets::BoxPackets;
 use crate::proxies::address::Address;
 use crate::proxies::testing::Near;
@@ -594,6 +594,30 @@ async fn what_came_is_read_though_nothing_can_be_sent() {
 }
 
 #[tokio::test]
+async fn packets_that_cannot_go_do_not_pile_up() {
+    soon(async {
+        for talk in open_talks() {
+            let (near, mut server) = duplex(1 << 16);
+            let is_broken = Arc::new(AtomicBool::new(false));
+            let packets = talk.packets(Half(near, Arc::clone(&is_broken))).await;
+            is_broken.store(true, Relaxed);
+            for _ in 0..50 {
+                let sent = packets.send(&[b'#'; 1000], talk.target(0)).await;
+                sent.expect_err("it is broken");
+            }
+            // No stream goes on after that. This one does, to show what was held.
+            is_broken.store(false, Relaxed);
+            packets.send(b"last", talk.target(0)).await.unwrap();
+            drop(packets);
+            let mut heard = Vec::new();
+            server.read_to_end(&mut heard).await.unwrap();
+            assert!(heard.len() < 4000, "{} bytes", heard.len());
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
 async fn a_packet_gets_there_while_another_task_waits_for_answers() {
     soon(async {
         for talk in open_talks() {
@@ -667,6 +691,57 @@ async fn a_sender_goes_on_when_nobody_waits_for_answers_any_more() {
                 hear_up_to(&mut server, b"second").await;
                 sender.await.unwrap().unwrap();
             }
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn everyone_who_waits_to_send_goes_on() {
+    soon(async {
+        for talk in open_talks() {
+            let (near, mut server) = duplex(1000);
+            let packets = Arc::new(talk.packets(near).await);
+            let to = talk.target(0);
+            packets.send(&pattern(3000), to).await.unwrap();
+            let senders: Vec<_> = (0..3)
+                .map(|_| {
+                    let packets = Arc::clone(&packets);
+                    tokio::spawn(async move { packets.send(b"one of them", to).await })
+                })
+                .collect();
+            yield_now().await;
+            for _ in 0..3 {
+                hear_up_to(&mut server, b"one of them").await;
+            }
+            for sender in senders {
+                sender.await.unwrap().unwrap();
+            }
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_packet_gets_there_though_who_waited_to_send_is_gone() {
+    soon(async {
+        for talk in open_talks() {
+            let (near, mut server) = duplex(1000);
+            let packets = Arc::new(talk.packets(near).await);
+            let to = talk.target(0);
+            let receiver = tokio::spawn({
+                let packets = Arc::clone(&packets);
+                async move { packets.receive(&mut [0; 100]).await }
+            });
+            yield_now().await;
+            let long = [&pattern(3000)[..], b"end"].concat();
+            packets.send(&long, to).await.unwrap();
+            let sender = tokio::spawn(async move { packets.send(b"second", to).await });
+            yield_now().await;
+            sender.abort();
+            sender.await.expect_err("it was stopped");
+            hear_up_to(&mut server, b"end").await;
+            receiver.abort();
         }
     })
     .await;
@@ -922,21 +997,29 @@ fn packets_are_taken_if_the_profile_says_so() {
 #[tokio::test]
 async fn a_transport_goes_between() {
     soon(async {
-        for (network, has_options, expected) in [
-            ("ws", false, &b"GET "[..]),
-            ("ws", true, b"GET "),
-            ("http", false, b"GET "),
-            ("http", true, b"GET "),
-            ("h2", false, b"PRI "),
-            ("h2", true, b"PRI "),
-            ("grpc", false, b"PRI "),
-            ("grpc", true, b"PRI "),
+        for (network, has_options) in [
+            ("ws", false),
+            ("ws", true),
+            ("http", false),
+            ("http", true),
+            ("h2", false),
+            ("h2", true),
+            ("grpc", false),
+            ("grpc", true),
         ] {
             let (near, mut server) = Near::new().await;
+            let ws = || Ws {
+                path: "/here".to_owned(),
+                ..Ws::default()
+            };
+            let http = || HttpTransport {
+                path: vec!["/here".to_owned()],
+                ..HttpTransport::default()
+            };
             let options = Vmess {
                 network: network.to_owned(),
-                ws_opts: has_options.then(Box::default),
-                http_opts: has_options.then(Box::default),
+                ws_opts: has_options.then(|| Box::new(ws())),
+                http_opts: has_options.then(|| Box::new(http())),
                 h2_opts: has_options.then(Box::default),
                 grpc_opts: has_options.then(Box::default),
                 ..options()
@@ -951,12 +1034,23 @@ async fn a_transport_goes_between() {
                 }
             };
             let serving = async {
-                let mut first = [0; 4];
+                let mut heard = Vec::new();
                 // Only a transport that is there says something.
-                match server.stream.read_exact(&mut first).await {
-                    Ok(_) => assert_eq!(first, expected, "{network}"),
-                    Err(_) => std::future::pending().await,
+                while let Ok(byte) = server.stream.read_u8().await {
+                    heard.push(byte);
+                    if ["ws", "http"].contains(&network) && heard.ends_with(b"\r\n\r\n") {
+                        let heard = String::from_utf8(heard).expect("a request");
+                        let path = if has_options { "/here" } else { "/" };
+                        let start = format!("GET {path} HTTP/1.1\r\nHost: server.example\r\n");
+                        assert!(heard.starts_with(&start), "{heard}");
+                        return;
+                    }
+                    if ["h2", "grpc"].contains(&network) && heard.len() == 24 {
+                        assert_eq!(heard, b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n");
+                        return;
+                    }
                 }
+                std::future::pending().await
             };
             tokio::select! { () = connecting => {}, () = serving => {} }
         }
@@ -1276,15 +1370,27 @@ fn wrong_options_are_refused_in_the_words_of_mihomo() {
     let jls = with(|options| {
         options.jls_opts.insert(Box::default()).username = "a".to_owned();
     });
-    let mut both = Vmess {
-        jls_opts: jls.jls_opts.clone(),
-        ..shadow_tls.clone()
-    };
-    both.tlsmirror_opts.insert(Box::default()).primary_key = "a".to_owned();
-    assert_eq!(
-        why(&both),
-        "security modes are mutually exclusive: ShadowTLS, JLS, TLSMirror"
-    );
+    // Any two of them are too many.
+    let all = ["ShadowTLS", "Restls", "JLS", "REALITY", "TLSMirror"];
+    for first in 0..all.len() {
+        for second in first + 1..all.len() {
+            let options = with(|options| {
+                for at in [first, second] {
+                    let text = "a".to_owned();
+                    match at {
+                        0 => options.shadow_tls_opts.insert(Box::default()).version = 3,
+                        1 => options.restls_opts.insert(Box::default()).password = text,
+                        2 => options.jls_opts.insert(Box::default()).username = text,
+                        3 => options.reality_opts.insert(Box::default()).public_key = text,
+                        _ => options.tlsmirror_opts.insert(Box::default()).primary_key = text,
+                    }
+                }
+            });
+            let used = [all[first], all[second]].join(", ");
+            let expected = format!("security modes are mutually exclusive: {used}");
+            assert_eq!(why(&options), expected);
+        }
+    }
     let plain = Vmess {
         tls: false,
         ..jls.clone()

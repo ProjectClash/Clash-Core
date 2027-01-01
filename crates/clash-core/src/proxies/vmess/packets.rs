@@ -37,20 +37,26 @@ struct State<T> {
     /// Whether something may be on its way to the stream still.
     is_sending: bool,
     /// Who waits for that to send the next one.
-    sender: Option<Waker>,
+    senders: Vec<Waker>,
     /// Who waits for an answer. It gets out what a sender left.
     receiver: Option<Waker>,
     /// Whether the server said something that nothing can follow.
     is_over: bool,
 }
 
-/// Wakes both of those who wait.
-struct Both(Waker, Waker);
+/// Adds someone to those who wait, unless it is there.
+fn note(waker: &Waker, all: &mut Vec<Waker>) {
+    if !all.iter().any(|other| other.will_wake(waker)) {
+        all.push(waker.clone());
+    }
+}
 
-impl Wake for Both {
+/// Wakes everyone who waits.
+struct All(Vec<Waker>);
+
+impl Wake for All {
     fn wake(self: Arc<Self>) {
-        self.0.wake_by_ref();
-        self.1.wake_by_ref();
+        self.0.iter().for_each(Waker::wake_by_ref);
     }
 }
 
@@ -64,12 +70,14 @@ impl<T: Packing> State<T> {
             return Poll::Ready(Ok(()));
         }
         // A stream knows only of the last one who asked, and that one may be gone by the time it goes on.
-        let waker = match (&self.sender, &self.receiver) {
-            (Some(one), Some(other)) if !one.will_wake(other) => {
-                Waker::from(Arc::new(Both(one.clone(), other.clone())))
-            }
-            (Some(one), _) | (None, Some(one)) => one.clone(),
-            (None, None) => cx.waker().clone(),
+        let mut all = self.senders.clone();
+        if let Some(receiver) = &self.receiver {
+            note(receiver, &mut all);
+        }
+        let waker = match &all[..] {
+            [] => cx.waker().clone(),
+            [one] => one.clone(),
+            _ => Waker::from(Arc::new(All(all))),
         };
         let done = ready!(
             self.packing
@@ -77,9 +85,7 @@ impl<T: Packing> State<T> {
                 .poll_flush(&mut Context::from_waker(&waker))
         );
         self.is_sending = done.is_err();
-        if let Some(sender) = self.sender.take() {
-            sender.wake();
-        }
+        self.senders.drain(..).for_each(Waker::wake);
         Poll::Ready(done)
     }
 }
@@ -89,7 +95,7 @@ impl<T> Packed<T> {
         Self(Mutex::new(State {
             packing,
             is_sending: false,
-            sender: None,
+            senders: Vec::new(),
             receiver: None,
             is_over: false,
         }))
@@ -108,9 +114,10 @@ impl<T: Packing> Packets for Packed<T> {
         to: SocketAddr,
     ) -> Poll<io::Result<()>> {
         let state = &mut *self.state();
-        state.sender = Some(cx.waker().clone());
-        ready!(state.poll_flush(cx))?;
-        state.sender = None;
+        if state.is_sending {
+            note(cx.waker(), &mut state.senders);
+            ready!(state.poll_flush(cx))?;
+        }
         if !state.packing.write(packet, plain(to))? {
             return Poll::Ready(Ok(()));
         }
