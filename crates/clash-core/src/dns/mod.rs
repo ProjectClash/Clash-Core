@@ -318,6 +318,8 @@ impl Resolver {
                 .filter(|ip| (dns.fallback_addresses.iter()).any(|filter| is_wrong(filter, *ip)));
             if has_any && wrong.next().is_none() {
                 drop(wrong);
+                // They were asked already, and whether that is so must not hang on who is quicker.
+                ahead.detach_all();
                 return Ok((answer, stays));
             }
         }
