@@ -22,6 +22,7 @@ pub const EXTENSIONS: u8 = 0xa3;
 /// What a certificate is for, by the names of the extensions that say so.
 const KEY_USAGE: &[u8] = &[0x55, 0x1d, 0x0f];
 const BASIC_CONSTRAINTS: &[u8] = &[0x55, 0x1d, 0x13];
+const NAMES: &[u8] = &[0x55, 0x1d, 0x11];
 const PURPOSES: &[u8] = &[0x55, 0x1d, 0x25];
 /// The purposes that are for servers: this one, and any.
 pub const SERVERS: [&[u8]; 2] = [
@@ -115,7 +116,15 @@ fn read(certificate: &[u8]) -> Option<Issuer> {
             let is_known = matches!(name, [0x55, 0x1d, last] if KNOWN.contains(last));
             is_odd |= is_critical && !is_known;
             let mut value = expect(&mut one, OCTETS)?;
-            if name == BASIC_CONSTRAINTS {
+            if name == NAMES {
+                // Go has to find one that it can read: of a mailbox, a host, a link or an address.
+                let mut names = maybe(&mut value, SEQUENCE).unwrap_or_default();
+                let mut is_read = false;
+                while let Some((kind, _)) = take(&mut names) {
+                    is_read |= matches!(kind, 0x81 | 0x82 | 0x86 | 0x87);
+                }
+                is_odd |= is_critical && !is_read;
+            } else if name == BASIC_CONSTRAINTS {
                 let mut value = expect(&mut value, SEQUENCE)?;
                 is_authority = Some(maybe(&mut value, BOOLEAN).is_some_and(|is| is != [0]));
                 between = maybe(&mut value, INTEGER).map(|count| {
@@ -305,6 +314,7 @@ mod tests {
         for last in 0..=60 {
             let value: &[u8] = match last {
                 15 => &[3, 2, 2, 4],
+                17 => &[0x30, 3, 0x82, 1, b'a'],
                 19 => &[0x30, 3, 1, 1, 0xff],
                 37 => &[0x30, 6, 6, 4, 0x55, 0x1d, 0x25, 0],
                 _ => &[5, 0],
@@ -317,6 +327,32 @@ mod tests {
                 &[2, 5, 29, last, 1],
             ] {
                 assert!(!is_good(name, value), "{name:?}");
+            }
+        }
+    }
+
+    /// Go reads names of hosts, addresses and links. It wants one of them if the names have to be understood.
+    #[test]
+    fn critical_names_have_to_be_readable() {
+        for (value, is_good) in [
+            (&[0x30, 3, 0x81, 1, b'a'][..], true),
+            (&[0x30, 3, 0x82, 1, b'a'], true),
+            (&[0x30, 3, 0x86, 1, b'a'], true),
+            (&[0x30, 6, 0x87, 4, 192, 0, 2, 1], true),
+            (&[0x30, 4, 0x88, 2, 0x2a, 3], false),
+            (&[0x30, 7, 0x88, 2, 0x2a, 3, 0x82, 1, b'a'], true),
+            (&[0x30, 0], false),
+            (&[5, 0], false),
+        ] {
+            for is_critical in [true, false] {
+                let made = made(|it| {
+                    let mut names =
+                        CustomExtension::from_oid_content(&[2, 5, 29, 17], value.into());
+                    names.set_criticality(is_critical);
+                    it.custom_extensions = vec![names];
+                });
+                let is_taken = check(&made, at(FROM)).is_ok();
+                assert_eq!(is_taken, is_good || !is_critical, "{value:?}");
             }
         }
     }
