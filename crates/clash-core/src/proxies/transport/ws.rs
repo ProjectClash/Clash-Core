@@ -6,7 +6,8 @@
 //! - When all is over the connection just ends. The reference sends a `close` of its own then, though never when only one
 //!   direction is done: a server stops with what it says once it hears one.
 //! - Frames that no server may send are refused, where the reference guesses what they mean: kinds that there are none of,
-//!   pieces that go on with nothing, bits that were not agreed on, and a `ping` or `close` that is too long or in pieces.
+//!   pieces that go on with nothing, bits that were not agreed on, and a `ping`, `pong` or `close` that is too long or
+//!   in pieces.
 //! - Of several pings that wait for an answer only the last one gets it, so that a server cannot fill the memory with them.
 //! - An `early-data-header-name` that cannot be a header is refused. The reference leaves it out, and what it holds.
 //! - A `Host` with letters beyond ASCII is refused as not supported yet. The reference writes it as punycode, which takes
@@ -130,15 +131,15 @@ fn path_of(url: &Url, text: &str) -> Vec<u8> {
         _ => "",
     };
     let (mut out, mut bytes) = (Vec::new(), path.bytes());
-    if !path.starts_with('/') {
-        out.push(b'/');
-    }
     while let Some(byte) = bytes.next() {
         let mut digit = || char::from(bytes.next()?).to_digit(16);
         out.push(match byte {
             b'%' => (digit().unwrap_or(0) * 16 + digit().unwrap_or(0)) as u8,
             byte => byte,
         });
+    }
+    if out.first() != Some(&b'/') {
+        out.insert(0, b'/');
     }
     out
 }
@@ -293,27 +294,60 @@ fn status(first: &str) -> io::Result<(&str, &str)> {
     Ok((code, status))
 }
 
+/// Reads headers as Go does. One may go on in the next lines, which start with a space then.
+fn headers<'a>(lines: impl Iterator<Item = &'a str>) -> io::Result<Vec<(String, String)>> {
+    let mut all: Vec<String> = Vec::new();
+    for line in lines {
+        let trimmed = line.trim_matches([' ', '\t']);
+        if !line.starts_with([' ', '\t']) {
+            if !line.contains(':') {
+                let why = format!("malformed MIME header: missing colon: {}", quote(line));
+                return Err(broken(why));
+            }
+            all.push(trimmed.to_owned());
+        } else if let Some(last) = all.last_mut() {
+            last.push(' ');
+            last.push_str(trimmed);
+        } else {
+            let why = format!("malformed MIME header initial line: {}", quote(line));
+            return Err(broken(why));
+        }
+    }
+    let read = |line: String| {
+        let (name, value) = line.split_once(':').unwrap_or_default();
+        // A space is let through, and makes it a name that nobody looks for.
+        let is_name = canonical(&name.replace(' ', "-")).is_some();
+        let is_value = !(value.chars()).any(|c| c.is_ascii_control() && c != '\t');
+        if !is_name || !is_value {
+            let why = format!("malformed MIME header line: {}", quote(&line));
+            return Err(broken(why));
+        }
+        let value = value.trim_matches([' ', '\t']);
+        Ok((name.to_owned(), value.to_owned()))
+    };
+    all.into_iter().map(read).collect()
+}
+
 /// Looks whether the answer of a server is a yes.
 fn check(answer: &[u8]) -> io::Result<()> {
     let text = String::from_utf8_lossy(answer);
     let mut lines = text.lines();
-    let (code, status) = status(lines.next().unwrap_or_default())?;
-    let (mut connection, mut upgrade) = (None, None);
-    for line in lines.take_while(|line| !line.is_empty()) {
-        let Some((name, value)) = line.split_once(':') else {
-            let why = format!("malformed MIME header: missing colon: {}", quote(line));
-            return Err(broken(why));
-        };
-        // The first one counts.
-        let value = value.trim_matches([' ', '\t']);
-        if name.eq_ignore_ascii_case("connection") {
-            connection.get_or_insert(value);
-        } else if name.eq_ignore_ascii_case("upgrade") {
-            upgrade.get_or_insert(value);
-        }
-    }
-    let is = |value: Option<&str>, wanted| value.is_some_and(|it| it.eq_ignore_ascii_case(wanted));
-    if code != "101" || !is(connection, "upgrade") || !is(upgrade, "websocket") {
+    let first = lines.next().unwrap_or_default();
+    let (code, status) = status(first)?;
+    let headers = headers(lines.take_while(|line| !line.is_empty()))?;
+    let all = |name| {
+        let named = headers
+            .iter()
+            .filter(move |(it, _)| it.eq_ignore_ascii_case(name));
+        named.map(|(_, value)| value.as_str())
+    };
+    // The first one counts.
+    let is = |name, wanted| (all(name).next()).is_some_and(|it| it.eq_ignore_ascii_case(wanted));
+    // Go leaves out all of these then, but not for a version this old.
+    let is_end = |one: &str| one.trim().eq_ignore_ascii_case("close");
+    let is_old = first.starts_with("HTTP/1.0") || first.starts_with("HTTP/0");
+    let ends = !is_old && all("connection").flat_map(|one| one.split(',')).any(is_end);
+    if code != "101" || ends || !is("connection", "upgrade") || !is("upgrade", "websocket") {
         return Err(broken(format!("unexpected status: {status}")));
     }
     // `Sec-WebSocket-Accept` says nothing about who answers. The reference looks at it only when it is debugged.
@@ -383,6 +417,8 @@ enum State {
     /// The server was asked and has not answered.
     Asked,
     Open,
+    /// It was over before anything was asked.
+    Never,
 }
 
 struct Socket {
@@ -559,6 +595,16 @@ impl Socket {
     /// Reads up to the next frame with something in it. Gives whether there is one.
     fn poll_frame(&mut self, cx: &mut Context<'_>) -> Poll<io::Result<bool>> {
         while self.left == 0 {
+            if self.is_over {
+                // Who is asked for more gives back its memory, and the other direction may go on for long.
+                loop {
+                    let held = self.wire.held().len();
+                    self.wire.skip(held);
+                    if !matches!(self.wire.poll_fill(cx, 1), Poll::Ready(Ok(true))) {
+                        break;
+                    }
+                }
+            }
             if self.is_over || !ready!(self.wire.poll_fill(cx, 2))? {
                 let end = if self.is_piece {
                     Err(cut_short())
@@ -678,6 +724,8 @@ impl AsyncRead for Socket {
             }
             State::Asked => ready!(socket.poll_answer(cx, Side::Reader))?,
             State::Open => {}
+            // Whatever comes is no answer to us.
+            State::Never => return Poll::Ready(Ok(())),
         }
         if room.remaining() == 0 {
             return Poll::Ready(Ok(()));
@@ -761,7 +809,7 @@ impl AsyncWrite for Socket {
         if socket.state == State::Waits {
             // Nobody asks any more.
             socket.request = None;
-            socket.state = State::Open;
+            socket.state = State::Never;
             socket.is_closed = true;
             socket.wake();
         }
@@ -796,13 +844,18 @@ mod tests {
     use std::future::poll_fn;
     use std::io;
     use std::pin::Pin;
-    use std::task::Poll;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+    use std::task::{Context, Poll};
     use std::time::Duration;
 
-    use tokio::io::{AsyncReadExt, AsyncWrite, AsyncWriteExt, BufWriter, DuplexStream, duplex};
+    use tokio::io::{
+        AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufWriter, DuplexStream, ReadBuf,
+        duplex,
+    };
     use tokio::time::timeout;
 
-    use super::{Request, frame, open};
+    use super::{Request, Socket, frame, open};
     use crate::config::proxy_options::Ws;
     use crate::stream::BoxStream;
 
@@ -966,6 +1019,9 @@ mod tests {
             ("///%ff", "///%FF"),
             ("//h.test?/%ff", "/?/%ff"),
             ("%ff", "/%FF"),
+            // That it is escaped does not matter for where it starts.
+            ("%2Fchat", "/chat"),
+            ("%2fchat?ed=x", "/chat?ed=x"),
         ] {
             assert_eq!(
                 asked("a.test", &at(path), b"hello").await,
@@ -1140,6 +1196,24 @@ mod tests {
             let read = timeout(Duration::from_secs(5), reading).await.unwrap();
             assert_eq!(read.unwrap().unwrap(), 0);
             assert!(writer.write(b"x").await.is_err());
+
+            // Nothing was agreed on, so that what a server says means nothing.
+            for is_upgrade in [false, true] {
+                let (client, mut server) = duplex(64);
+                let options = Ws {
+                    v2ray_http_upgrade: is_upgrade,
+                    ..early("/", 3, "x-early")
+                };
+                let mut stream = open(Box::new(client), "a.test", &options).await.unwrap();
+                server
+                    .write_all(b"HTTP/1.1 408 Late\r\n\r\n")
+                    .await
+                    .unwrap();
+                stream.shutdown().await.unwrap();
+                assert_eq!(stream.read(&mut [0; 4]).await.unwrap(), 0);
+                stream.flush().await.unwrap();
+                stream.shutdown().await.unwrap();
+            }
         })
         .await;
     }
@@ -1217,6 +1291,10 @@ mod tests {
                 "HTTP/1.1  101 x\r\n",
                 "HTTP/1.0 101 x\r\n",
                 "HTTP/1.1 101 x\nconnection:UPGRADE\nUPGRADE:  WebSocket \n\n",
+                "HTTP/1.1 101 x\r\nX-Info: one\r\n two\r\n\t: three\r\na b: ÿ\t\r\n",
+                "HTTP/1.1 101 x\nConnection:\n upgrade\nUpgrade:\n\twebsocket\n\n",
+                "HTTP/1.1 101 x\r\nX: close\r\n",
+                "HTTP/1.0 101 x\nConnection: upgrade\nConnection: close\nUpgrade: websocket\n\n",
             ] {
                 let (client, mut server) = duplex(1 << 16);
                 let answer = if head.ends_with("\n\n") {
@@ -1252,6 +1330,14 @@ mod tests {
                 "unexpected status: 101 x",
             ),
             (
+                "HTTP/1.1 101 x\r\nConnection: upgrade\r\n\r\n".to_owned(),
+                "unexpected status: 101 x",
+            ),
+            (
+                "HTTP/1.1 101 x\r\nConnection: upgrade\r\nUpgrade: h2c\r\n\r\n".to_owned(),
+                "unexpected status: 101 x",
+            ),
+            (
                 format!("HTTP/1.1 101 x\r\nConnection: close\r\n{UP}"),
                 "unexpected status: 101 x",
             ),
@@ -1275,6 +1361,31 @@ mod tests {
             (
                 format!("HTTP/1.1 101 x\r\nbad line\r\n{UP}"),
                 "malformed MIME header: missing colon: \"bad line\"",
+            ),
+            (
+                "HTTP/1.1 101 x\r\nConnection: upgrade\r\nUpgrade: websocket\r\nConnection: a, Close\r\n\r\n"
+                    .to_owned(),
+                "unexpected status: 101 x",
+            ),
+            (
+                format!("HTTP/1.1 403 No\r\nX: a\r\n b\r\n{UP}"),
+                "unexpected status: 403 No",
+            ),
+            (
+                format!("HTTP/1.1 101 x\r\n X: a\r\n{UP}"),
+                "malformed MIME header initial line: \" X: a\"",
+            ),
+            (
+                format!("HTTP/1.1 101 x\r\nX(: 1\r\n{UP}"),
+                "malformed MIME header line: \"X(: 1\"",
+            ),
+            (
+                format!("HTTP/1.1 101 x\r\n: x\r\n{UP}"),
+                "malformed MIME header line: \": x\"",
+            ),
+            (
+                format!("HTTP/1.1 101 x\r\nX: a\u{1}\r\n b\r\n{UP}"),
+                "malformed MIME header line: \"X: a\\x01 b\"",
             ),
             ("HTTP/1.1 101 x\r\nConn".to_owned(), "unexpected EOF"),
             (String::new(), "unexpected EOF"),
@@ -1478,17 +1589,80 @@ mod tests {
         .await;
     }
 
+    /// Notes the most that anyone wanted to read at once.
+    struct Greedy(DuplexStream, Arc<AtomicUsize>);
+
+    impl AsyncRead for Greedy {
+        fn poll_read(
+            mut self: Pin<&mut Self>,
+            cx: &mut Context<'_>,
+            room: &mut ReadBuf<'_>,
+        ) -> Poll<io::Result<()>> {
+            self.1.fetch_max(room.remaining(), Relaxed);
+            Pin::new(&mut self.0).poll_read(cx, room)
+        }
+    }
+
+    impl AsyncWrite for Greedy {
+        fn poll_write(
+            mut self: Pin<&mut Self>,
+            cx: &mut Context<'_>,
+            buf: &[u8],
+        ) -> Poll<io::Result<usize>> {
+            Pin::new(&mut self.0).poll_write(cx, buf)
+        }
+
+        fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+            Pin::new(&mut self.0).poll_flush(cx)
+        }
+
+        fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+            Pin::new(&mut self.0).poll_shutdown(cx)
+        }
+    }
+
+    /// Opens one that can be looked into.
+    async fn open_socket(client: BoxStream, server: &mut DuplexStream) -> Socket {
+        let request = Request::new("a.test", &at("/")).unwrap();
+        let mut socket = Socket::new(client, request);
+        let (opened, ()) = tokio::join!(socket.ask(), async {
+            heard(server).await;
+            server.write_all(YES).await.unwrap();
+        });
+        opened.unwrap();
+        socket
+    }
+
     #[tokio::test]
     async fn a_length_that_is_made_up_takes_no_memory() {
         soon(async {
-            let (mut stream, mut server) = opened(&at("/")).await;
+            let (client, mut server) = duplex(1 << 16);
+            let most = Arc::new(AtomicUsize::new(0));
+            let client = Box::new(Greedy(client, Arc::clone(&most)));
+            let mut socket = open_socket(client, &mut server).await;
             server
                 .write_all(b"\x82\x7f\x7f\xff\xff\xff\xff\xff\xff\xffabc")
                 .await
                 .unwrap();
             let mut read = [0; 3];
-            stream.read_exact(&mut read).await.unwrap();
+            socket.read_exact(&mut read).await.unwrap();
             assert_eq!(&read, b"abc");
+            assert!(most.load(Relaxed) <= 16 << 10);
+            assert_eq!(socket.wire.out.capacity(), 0);
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn much_is_written_bit_by_bit() {
+        soon(async {
+            let (client, mut server) = duplex(1 << 16);
+            let mut socket = open_socket(Box::new(client), &mut server).await;
+            assert_eq!(socket.write(&[7; 100_000]).await.unwrap(), 16 << 10);
+            assert_eq!(framed(&mut server).await, (0x82, vec![7; 16 << 10]));
+            // No more than that is there at any time, though nothing goes.
+            full_of(&mut socket, &[7; 100_000]).await;
+            assert!(socket.wire.out.capacity() <= 14 + (16 << 10));
         })
         .await;
     }
@@ -1560,7 +1734,7 @@ mod tests {
                 server.write_all(YES).await.unwrap();
             });
             let mut stream = stream.unwrap();
-            full(&mut stream).await;
+            full_of(&mut stream, &[7; 1000]).await;
             let (mut reader, mut writer) = tokio::io::split(stream);
             let ending = tokio::spawn(async move { writer.shutdown().await });
             tokio::task::yield_now().await;
@@ -1624,6 +1798,31 @@ mod tests {
         .await;
     }
 
+    /// The one who waits for an answer hears that there was a question, and no more has to be said for that.
+    #[tokio::test]
+    async fn who_waits_hears_of_the_first_bytes() {
+        soon(async {
+            for options in [early("/", 9, "x-early"), upgrade("/?ed=9", true)] {
+                let (client, mut server) = duplex(1 << 16);
+                let stream = open(Box::new(client), "a.test", &options).await.unwrap();
+                let (mut reader, mut writer) = tokio::io::split(stream);
+                let reading = tokio::spawn(async move { reader.read_u8().await });
+                tokio::task::yield_now().await;
+                assert_eq!(writer.write(b"hello").await.unwrap(), 5);
+                heard(&mut server).await;
+                server.write_all(YES).await.unwrap();
+                let back: &[u8] = if options.v2ray_http_upgrade {
+                    b"x"
+                } else {
+                    b"\x82\x01x"
+                };
+                server.write_all(back).await.unwrap();
+                assert_eq!(reading.await.unwrap().unwrap(), b'x');
+            }
+        })
+        .await;
+    }
+
     /// Whoever was asked may say yes before all of it came, and then nobody has to write anything for the rest to go.
     #[tokio::test]
     async fn who_reads_gets_the_rest_of_the_request_out() {
@@ -1656,13 +1855,23 @@ mod tests {
                 let (client, mut server) = duplex(1 << 16);
                 let client = Box::new(BufWriter::new(client));
                 let serving = async {
-                    heard(&mut server).await;
+                    let request = heard(&mut server).await;
                     server.write_all(YES).await.unwrap();
-                    server.write_all(b"\x89\x01a").await.unwrap();
-                    if !options.v2ray_http_upgrade {
-                        // The last of it goes as well.
-                        while framed(&mut server).await.0 != 0x8a {}
+                    // Nobody says more before this is here.
+                    let rest: &[u8] = if request.contains("aGVs\r\n") {
+                        b"lo"
+                    } else {
+                        b"hello"
+                    };
+                    if options.v2ray_http_upgrade {
+                        let mut said = vec![0; rest.len()];
+                        server.read_exact(&mut said).await.unwrap();
+                        assert_eq!(said, rest);
+                        return;
                     }
+                    assert_eq!(framed(&mut server).await, (0x82, rest.to_vec()));
+                    server.write_all(b"\x89\x01a").await.unwrap();
+                    assert_eq!(framed(&mut server).await, (0x8a, b"a".to_vec()));
                 };
                 let asking = async {
                     let mut stream = open(client, "a.test", &options).await.unwrap();
@@ -1746,9 +1955,9 @@ mod tests {
     }
 
     /// Fills the way to the server, so that nothing more goes.
-    async fn full(stream: &mut BoxStream) {
+    async fn full_of(stream: &mut (impl AsyncWrite + Unpin), bytes: &[u8]) {
         poll_fn(|cx| {
-            while Pin::new(&mut *stream).poll_write(cx, &[7; 1000]).is_ready() {}
+            while Pin::new(&mut *stream).poll_write(cx, bytes).is_ready() {}
             Poll::Ready(())
         })
         .await;
@@ -1764,7 +1973,7 @@ mod tests {
                 server.write_all(YES).await.unwrap();
             });
             let mut stream = stream.unwrap();
-            full(&mut stream).await;
+            full_of(&mut stream, &[7; 1000]).await;
             let (mut reader, mut writer) = tokio::io::split(stream);
             let writing = tokio::spawn(async move {
                 writer.write_all(b"last").await.unwrap();
@@ -1805,13 +2014,7 @@ mod tests {
     async fn a_quiet_connection_holds_nothing() {
         soon(async {
             let (client, mut server) = duplex(1 << 16);
-            let request = Request::new("a.test", &at("/")).unwrap();
-            let mut socket = super::Socket::new(Box::new(client), request);
-            let (opened, ()) = tokio::join!(socket.ask(), async {
-                heard(&mut server).await;
-                server.write_all(YES).await.unwrap();
-            });
-            opened.unwrap();
+            let mut socket = open_socket(Box::new(client), &mut server).await;
             server.write_all(b"\x82\x02hi\x89\x01x").await.unwrap();
             socket.read_exact(&mut [0; 2]).await.unwrap();
             socket.write_all(&[7; 5000]).await.unwrap();
@@ -1827,6 +2030,12 @@ mod tests {
             assert_eq!(socket.wire.out.capacity(), 0);
             assert!(socket.wire.held().is_empty());
             assert!(socket.pong.is_none() && socket.request.is_none());
+
+            // So it is when the server is done and we are not.
+            server.write_all(b"\x88\x02\x03\xe8").await.unwrap();
+            assert_eq!(socket.read(&mut [0; 8]).await.unwrap(), 0);
+            // Nothing is nowhere.
+            assert!(socket.wire.held().as_ptr().addr() < 16);
         })
         .await;
     }
