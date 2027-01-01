@@ -734,6 +734,89 @@ for name in ("write_bytes", "replace"):
         self.review("restore")
         self.assertEqual(len(self.record()["findings"]), 2)
 
+    def test_an_answer_that_a_lost_round_withdrew_stays_withdrawn(self):
+        self.round(finding("real", "exit 10"))
+        self.review("answer", "1A1", "fine for this content")
+        self.commit()
+        self.review("verify")
+        self.write("more.py", "MORE = 1\n")
+        self.commit()
+        self.tick()
+        self.round()
+        self.git("checkout", "-q", "--", "reviews")
+        self.review("restore")
+        self.commit()
+        self.assertIn("1A1 is proven and has no answer", self.review("verify", code=1))
+
+    def test_the_order_of_rounds_does_not_hang_on_the_clock(self):
+        self.round()
+        self.tick()
+        self.reviewers(CAREFUL, SLEEPY)
+        self.review("run", code=1)
+        path, kept = self.root / "reviews/feature-ports.json", self.root / ".git/review-kept/feature-ports.json"
+        whole = self.record()
+        order = [item["id"] for item in whole["rounds"]]
+        for times in ((2000, 1000), (1000, 1000), (None, None)):
+            for keep in ([0], [1], []):
+                with self.subTest(times=times, keep=keep):
+                    rounds = [{key: value for key, value in item.items() if key != "at"} for item in whole["rounds"]]
+                    for item, at in zip(rounds, times, strict=True):
+                        item.update({"at": at} if at else {})
+                    kept.write_text(json.dumps({**whole, "rounds": rounds}))
+                    path.write_text(json.dumps({**whole, "rounds": [rounds[n] for n in keep]}))
+                    self.review("restore")
+                    self.assertEqual([item["id"] for item in self.record()["rounds"]], order)
+
+    def test_a_finding_that_does_not_name_its_round_comes_back_once(self):
+        self.round()
+        self.tick()
+        self.round(finding("hunch", None))
+        path, kept = self.root / "reviews/feature-ports.json", self.root / ".git/review-kept/feature-ports.json"
+        old = self.record()
+        for item in old["findings"]:
+            del item["round"]
+        kept.write_text(json.dumps(old))
+        path.write_text(json.dumps({**old, "rounds": old["rounds"][1:]}))
+        self.review("restore")
+        self.assertEqual([item["id"] for item in self.record()["findings"]], ["2A1"])
+
+    def apart(self, *ours, then):
+        """A round that only this clone knows, and then one of another clone that does not know of it."""
+        kept, aside = self.root / ".git/review-kept", self.root.parent / "ours"
+        self.round(*ours)
+        kept.rename(aside)
+        shutil.rmtree(self.root / "reviews")
+        self.tick()
+        then()
+        self.commit()
+        shutil.rmtree(kept)
+        aside.rename(kept)
+        self.assertIn("has lost", self.review("verify", code=1))
+        self.review("restore")
+        self.commit()
+
+    def test_a_verdict_on_other_content_does_not_close_a_finding(self):
+        def then():
+            self.write("broken.txt", "x\n")
+            self.commit()
+            self.round()
+
+        self.apart(finding("real", "[ -e broken.txt ] && exit 10; exit 0"), then=then)
+        self.assertIn("real", self.review("verify", code=1))
+        self.round()
+        self.assertEqual(self.statuses(), {"real": "proven"})
+
+    def test_a_failed_round_of_another_clone_is_not_hidden(self):
+        def then():
+            self.reviewers(CAREFUL, SLEEPY)
+            self.review("run", code=1)
+            record = self.record()
+            record["rounds"][0]["at"] = 1  # The clock of that clone is behind.
+            self.write("reviews/feature-ports.json", json.dumps(record))
+
+        self.apart(then=then)
+        self.assertIn("missed the planted defect", self.review("verify", code=1))
+
     def test_work_is_shown_in_words(self):
         for tried in ([None, None, {}], ["a", "b", " "], "abc"):
             with self.subTest(tried=tried):

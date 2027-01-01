@@ -331,21 +331,36 @@ def load(path):
     return json.loads(path.read_text("utf-8")) if path.is_file() else {"rounds": [], "findings": []}
 
 
-def origin(finding, record):
-    """What a finding is known by in every copy of a record, even with its text taken out: its round and its number there."""
-    number, rest = re.match(r"(\d+)([A-Z]\d+)", finding["id"]).groups()
-    rounds = record["rounds"]  # Findings written down before rounds had an id do not name theirs.
-    of_round = finding.get("round") or (round_key(rounds[int(number) - 1]) if int(number) <= len(rounds) else number)
-    return of_round, number, rest
+def same(one, other):
+    """Whether two copies of a record mean the same finding, even with its text taken out of one of them."""
+    number = re.compile(r"\d+[A-Z]\d+")
+    if number.match(one["id"])[0] != number.match(other["id"])[0]:
+        return False
+    if "round" in one and "round" in other:
+        return one["round"] == other["round"]
+    return (one["file"], one["line"]) == (other["file"], other["line"])  # From before findings named their round.
 
 
 def lost(name, record):
     """The rounds and findings this clone has written down and the record does not have."""
     last = load(private_path("review-kept") / Path(name).name)
     known = {round_key(item) for item in record["rounds"]}
-    there = {origin(finding, record) for finding in record["findings"]}
     rounds = [item for item in last["rounds"] if round_key(item) not in known]
-    return rounds, [finding for finding in last["findings"] if origin(finding, last) not in there]
+    return rounds, [finding for finding in last["findings"] if not any(same(finding, there) for there in record["findings"])]
+
+
+def in_order(record, last):
+    """The rounds of both copies. What this clone wrote down keeps its order, whatever the clocks said."""
+    shared = {round_key(item) for item in record["rounds"]} & {round_key(item) for item in last["rounds"]}
+
+    def split(rounds):
+        end = max((number for number, item in enumerate(rounds, 1) if round_key(item) in shared), default=0)
+        return rounds[:end], rounds[end:]
+
+    (before, ours), (others, theirs) = split(last["rounds"]), split(record["rounds"])
+    # Nobody can say for certain which of two clones came last, so a round that did not count is not hidden by one that did.
+    ends = sorted(filter(None, (ours, theirs)), key=lambda end: (not all(r["awake"] for r in end[-1]["reviewers"]), end[-1].get("at", 0)))
+    return [item for item in others if round_key(item) not in shared] + before + [item for end in ends for item in end]
 
 
 def restored(name):
@@ -355,22 +370,26 @@ def restored(name):
     if not rounds and not findings:
         return record
     print(f"review: {name} had lost {len(rounds)} rounds and {len(findings)} findings, which are back", file=sys.stderr)
-
-    def age(item):
-        return item.get("at", 0)
-
-    if max(map(age, rounds), default=0) >= max(map(age, record["rounds"]), default=0):
-        # The latest round is among the lost ones, and so is what it said about the findings of the others.
-        status = {origin(finding, last): finding["status"] for finding in last["findings"]}
-        for finding in record["findings"]:
-            finding["status"] = status.get(origin(finding, record), finding["status"])
+    merged = in_order(record, last)
+    latest = merged[-1]
+    # The copy that ends with the latest round has the last word on every finding it knows.
+    final = next(copy for copy in (last, record) if copy["rounds"] and round_key(copy["rounds"][-1]) == round_key(latest))
+    for copy, known in ((last, findings), (record, record["findings"])):
+        judged = copy["rounds"][-1]["change"] if copy["rounds"] else None
+        for finding in known:
+            said = next((there for there in final["findings"] if same(finding, there)), None)
+            if said:
+                finding["status"] = said["status"]
+            elif finding["status"] in ("fixed", "disproved") and judged != latest["change"]:
+                finding["status"] = "unproven"  # Its proof was not run on what the latest round looked at.
+            if finding["proof"] and finding.get("answered_for") != latest["change"]:
+                finding.pop("answer", None)
     ids = {finding["id"] for finding in record["findings"]}
     for finding in findings:
-        finding.setdefault("round", origin(finding, last)[0])
         while finding["id"] in ids:  # Another clone has counted the same way.
             finding["id"] += "x"
         ids.add(finding["id"])
-    return {"rounds": sorted(record["rounds"] + rounds, key=age), "findings": findings + record["findings"]}
+    return {"rounds": merged, "findings": findings + record["findings"]}
 
 
 def restore(options):
