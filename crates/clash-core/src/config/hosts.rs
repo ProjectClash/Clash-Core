@@ -1,11 +1,10 @@
 //! `hosts`: names with a fixed answer.
 
-use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr};
 
 use super::{Map, Surroundings, Value};
 use crate::Error;
-use crate::domains;
+use crate::domains::Tree;
 use crate::error::error;
 use crate::net;
 
@@ -19,57 +18,34 @@ pub enum HostValue {
 }
 
 /// The names of `hosts`, and `localhost`.
-///
-/// One written in full goes before `*`, which stands for one label, and that before a leading `+` or dot, which stand
-/// for any number of them. The label at the end is compared first.
 #[derive(Clone, Debug, Default)]
-pub struct Hosts(Node);
-
-#[derive(Clone, Debug, Default)]
-struct Node {
-    value: Option<HostValue>,
-    below: HashMap<Box<str>, Node>,
-}
-
-impl Node {
-    fn insert(&mut self, labels: &[String], value: HostValue) {
-        let mut node = self;
-        for label in labels.iter().rev() {
-            node = node.below.entry(label.as_str().into()).or_default();
-        }
-        node.value = Some(value);
-    }
-
-    fn find(&self, labels: &[String]) -> Option<&HostValue> {
-        let Some((last, rest)) = labels.split_last() else {
-            return self.value.as_ref();
-        };
-        let through = |label: &str| self.below.get(label)?.find(rest);
-        // An empty label stands for the rest of the name, however long.
-        (through(last).or_else(|| through("*")))
-            .or_else(|| self.below.get("").and_then(|node| node.value.as_ref()))
-    }
-}
+pub struct Hosts(Tree<HostValue>);
 
 impl Hosts {
     /// What a name stands for, if it is one of them.
     #[must_use]
     pub fn find(&self, name: &str) -> Option<&HostValue> {
-        let labels = domains::split(name).ok()?;
-        if labels[0].is_empty() {
-            return None;
-        }
-        self.0.find(&labels)
+        self.0.find(name)
+    }
+
+    /// What a name stands for, and what that stands for, to the last. A pattern may hold for the name it leads to, which
+    /// would never end.
+    pub(crate) fn follow(&self, name: &str) -> impl Iterator<Item = &HostValue> {
+        const LONGEST: usize = 64;
+        let mut next = self.find(name);
+        let values = std::iter::from_fn(move || {
+            let value = next?;
+            next = match value {
+                HostValue::Name(name) => self.find(name),
+                HostValue::Addresses(_) => None,
+            };
+            Some(value)
+        });
+        values.take(LONGEST)
     }
 
     fn insert(&mut self, pattern: &str, value: HostValue) -> Result<(), String> {
-        let mut labels = domains::split(pattern)?;
-        if labels[0] == "+" {
-            self.0.insert(&labels[1..], value.clone());
-            labels[0].clear();
-        }
-        self.0.insert(&labels, value);
-        Ok(())
+        self.0.insert(pattern, value)
     }
 
     /// Reads `hosts`. `warn` gets a message for each name that is left out.

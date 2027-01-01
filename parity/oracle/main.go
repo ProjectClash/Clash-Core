@@ -24,14 +24,21 @@ const module = "github.com/metacubex/mihomo"
 func main() {
 	log.SetFlags(0)
 	log.SetPrefix("oracle: ")
-	root := flag.String("root", "..", "directory that holds rules/, profiles/, configs/, options/, links/, expressions/, age/ and downloads/, each with cases/ and answers/")
+	root := flag.String("root", "..", "directory that holds rules/, profiles/, configs/, options/, links/, expressions/, age/, downloads/ and traffic/, each with cases/ and answers/")
 	write := flag.Bool("write", false, "write the answers instead of comparing them")
 	load := flag.String("load", "", "read a profile with this home folder, and do nothing else")
+	serve := flag.String("serve", "", "run the reference with this home folder, and do nothing else")
 	flag.Parse()
 
 	mihomolog.SetLevel(mihomolog.SILENT)
 	if *load != "" {
 		if err := loadProfile(*load); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+	if *serve != "" {
+		if err := serveProfile(*serve); err != nil {
 			log.Fatal(err)
 		}
 		return
@@ -83,13 +90,21 @@ func main() {
 		answers, err := answerDownloads(cases, reference)
 		return answers, len(cases.Profiles), err
 	})
+	traffic, trafficErr := run(filepath.Join(*root, "traffic"), *write, func(path string) (any, int, error) {
+		cases := &TrafficCases{}
+		if err := readCases(path, cases); err != nil {
+			return nil, 0, err
+		}
+		answers, err := answerTraffic(cases, reference)
+		return answers, len(cases.Cases), err
+	})
 	if err := errors.Join(
-		rulesErr, profilesErr, configsErr, optionsErr, linksErr, expressionsErr, encryptedErr, downloadsErr,
+		rulesErr, profilesErr, configsErr, optionsErr, linksErr, expressionsErr, encryptedErr, downloadsErr, trafficErr,
 	); err != nil {
 		log.Fatal(err)
 	}
-	fmt.Printf("oracle: %d rules, %d profiles, %d proxies and listeners, %d subscriptions, %d expressions, %d encrypted files, %d downloads, answers of %s\n",
-		rules, profiles+configs, options, links, expressions, encrypted, downloads, reference)
+	fmt.Printf("oracle: %d rules, %d profiles, %d proxies and listeners, %d subscriptions, %d expressions, %d encrypted files, %d downloads, %d scripts, answers of %s\n",
+		rules, profiles+configs, options, links, expressions, encrypted, downloads, traffic, reference)
 }
 
 // reference names the version this program was really built with.

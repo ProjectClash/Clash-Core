@@ -1,2 +1,4 @@
 # Reviewed exceptions of leak_gate.py, one a line:
 # <rule> <path> <digest the gate printed> <why it is safe to publish>
+url-credentials reviews/feat-traffic.json 57fb61a50d40c39a a reviewer's example of a login in an address, made of the words name and password
+url-credentials reviews/feat-traffic.json 093866188144b021 a reviewer's example of a login in an address, made of the words user and password

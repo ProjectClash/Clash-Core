@@ -50,6 +50,19 @@ pub struct NameServer {
     pub prefer_h3: bool,
 }
 
+impl NameServer {
+    /// Those of the system.
+    pub(crate) fn system() -> Self {
+        Self {
+            transport: Transport::System,
+            address: String::new(),
+            proxy: String::new(),
+            params: BTreeMap::new(),
+            prefer_h3: false,
+        }
+    }
+}
+
 /// Stands for the way that the rules give.
 const BY_RULES: &str = "RULES";
 
@@ -159,7 +172,7 @@ pub enum PolicyNames {
     /// A pattern. Of all that match a name, the one that says the most of it counts.
     Pattern(String),
     /// A list. The first that has a name counts.
-    List(NameFilter),
+    List(Arc<NameFilter>),
 }
 
 /// One line of `nameserver-policy`: the servers for some names.
@@ -202,9 +215,9 @@ fn policy(
     }
     let read = |(at, (names, servers)): (usize, (String, _))| {
         let names = if let Some(name) = names.strip_prefix("rule-set:") {
-            PolicyNames::List(filters::names_of_rule_set(name, prepared.rule_providers)?)
+            PolicyNames::List(filters::names_of_rule_set(name, prepared.rule_providers)?.into())
         } else if let Some(name) = names.strip_prefix("geosite:") {
-            PolicyNames::List(filters::site(name, prepared.geo)?)
+            PolicyNames::List(filters::site(name, prepared.geo)?.into())
         } else {
             domains::split(&names).map_err(|why| Error(format!("{place}[{at}]: {why}")))?;
             PolicyNames::Pattern(names)
