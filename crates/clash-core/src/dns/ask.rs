@@ -22,7 +22,7 @@ use crate::stream::BoxStream;
 use crate::tls::{Client, Trust};
 use crate::tunnel::Tunnel;
 use crate::url::Url;
-use crate::web::{Link, Request};
+use crate::web::{Answer, Link, Request};
 
 /// How long a server may take.
 const PATIENCE: Duration = Duration::from_secs(5);
@@ -376,20 +376,28 @@ impl Connector {
             url: &url,
             fields: vec![("Accept".to_owned(), b"application/dns-message".to_vec())],
         };
-        loop {
+        let mut tries = 0..SPARE;
+        // Whatever it answers, it would only say the same again.
+        let answer = loop {
             let (link, is_old) = self.any_link(tunnel, &url, links).await?;
             match self.answer(link, &request, links).await {
-                Ok(answer) => {
-                    return Ok(Message {
-                        id: question.id,
-                        ..answer
-                    });
-                }
+                Ok(answer) => break answer,
                 // The server may have closed it long ago.
-                Err(_) if is_old => {}
+                Err(_) if is_old && tries.next().is_some() => {}
                 Err(why) => return Err(why),
             }
+        };
+        let shown = &self.server.address;
+        if answer.status != 200 {
+            let status = answer.status;
+            return Err(format!("expected status 200, got {status} from {shown}"));
         }
+        let answer = Message::read(&answer.body)
+            .map_err(|why| format!("unpacking response from {shown}: {}", why.0))?;
+        Ok(Message {
+            id: question.id,
+            ..answer
+        })
     }
 
     /// Finds a connection for a request, or opens one. Tells whether it was there before.
@@ -432,7 +440,7 @@ impl Connector {
         mut link: Link,
         request: &Request<'_>,
         links: &Links,
-    ) -> Result<Message, String> {
+    ) -> Result<Answer, String> {
         let url = &self.server.address;
         let waiting = matches!(link, Link::Many(_)).then(|| Waiting(links, Instant::now()));
         let asked = link.ask(request, 1 << 20).await;
@@ -452,12 +460,7 @@ impl Connector {
         if stays && matches!(link, Link::One(_)) {
             keep(&links.spare, link);
         }
-        if answer.status != 200 {
-            let status = answer.status;
-            return Err(format!("expected status 200, got {status} from {url}"));
-        }
-        Message::read(&answer.body)
-            .map_err(|why| format!("unpacking response from {url}: {}", why.0))
+        Ok(answer)
     }
 }
 

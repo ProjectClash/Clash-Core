@@ -4,12 +4,17 @@
 //! to them but the greeting.
 //!
 //! - One whose own certificate is of version 1, if not that is pinned but the one that signed it. That one may be.
-//! - One with a key of RSA of fewer than 2048 bits, or on the curve P-521, pinned or not.
-//! - One that says it may sign others, if the one that signed it is pinned.
+//! - One with a key of RSA of fewer than 2048 bits, or on the curve P-521, pinned or not. Our own may not be such a one,
+//!   either.
+//! - One whose certificate was signed with ECDSA and SHA-512, if the one that signed it is pinned.
+//! - One that says it may sign others, if the one that signed it is pinned. So is one that has policies that are critical,
+//!   itself or in one between the two.
+//! - One that knows nothing newer than AES with CBC.
 //! - A name that is none, like `-a.test` or one with letters that are not of ASCII, even with `skip-cert-verify`.
 
 use std::fs;
 use std::io;
+use std::net::IpAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -19,7 +24,10 @@ use rustls::crypto::verify_tls13_signature_with_raw_key;
 use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName, UnixTime};
 use rustls::server::ParsedCertificate;
-use rustls::{CertificateError, ClientConfig, DigitallySignedStruct, SignatureScheme};
+use rustls::sign::{CertifiedKey, SingleCertAndKey};
+use rustls::{
+    CertificateError, ClientConfig, DigitallySignedStruct, InconsistentKeys, SignatureScheme,
+};
 use sha2::{Digest, Sha256};
 use tokio_rustls::TlsConnector;
 use webpki::{ExtendedKeyUsageValidator, KeyPurposeId, KeyPurposeIdIter, RawPublicKeyEntity};
@@ -32,6 +40,9 @@ use crate::Error;
 use crate::error::error;
 use crate::stream::BoxStream;
 use crate::tls::{CRYPTO, check};
+
+/// How long all protocols that are offered may be. A greeting has 64 KiB for them and for all else that is in it.
+const PROTOCOLS: usize = 60_000;
 
 /// Finds a file that a profile names.
 pub type Find<'a> = &'a (dyn Fn(&str) -> Result<PathBuf, Error> + Sync);
@@ -115,6 +126,15 @@ fn server_name(text: &str) -> Result<ServerName<'static>, Error> {
     let text = text.trim_start_matches('[').trim_end_matches(']');
     ServerName::try_from(text.to_owned())
         .map_err(|_| Error(format!("tls: {text} is not the name of a server")))
+}
+
+/// The name of a server by its address, which may say where it is good, like `fe80::1%en0`. That is no part of the name.
+fn name_of(address: &str) -> Result<ServerName<'static>, Error> {
+    let bare = address.trim_start_matches('[').trim_end_matches(']');
+    match bare.rsplit_once('%') {
+        Some((bare, _)) if bare.parse::<IpAddr>().is_ok() => server_name(bare),
+        _ => server_name(address),
+    }
 }
 
 /// Takes a certificate that is for servers, or for anything, or does not say what it is for.
@@ -274,6 +294,20 @@ fn own(
     })
 }
 
+/// Puts our certificate and its key together. `rustls` would read all of the certificate, and refuse one of version 1.
+fn fitting(
+    chain: Vec<CertificateDer<'static>>,
+    key: PrivateKeyDer<'static>,
+) -> Result<CertifiedKey, rustls::Error> {
+    let key = CRYPTO.key_provider.load_private_key(key)?;
+    let of_chain = chain.first().and_then(|own| issuer::key(own));
+    let of_chain = of_chain.ok_or(CertificateError::BadEncoding)?;
+    if key.public_key().is_some_and(|key| key != of_chain) {
+        return Err(InconsistentKeys::KeyMismatch.into());
+    }
+    Ok(CertifiedKey::new(chain, key))
+}
+
 impl Options<'_> {
     /// Refuses what is wrong in every case.
     pub fn check(&self) -> Result<(), Error> {
@@ -302,9 +336,27 @@ impl Options<'_> {
     /// # Errors
     /// Returns what is wrong with the options, the certificate or the greeting.
     pub async fn connect(&self, stream: BoxStream, find: Find<'_>) -> io::Result<BoxStream> {
-        let wrong = |why: Error| io::Error::other(why.0);
-        let name = server_name(self.name).map_err(wrong)?;
-        let trust = self.trust().map_err(wrong)?;
+        let name = name_of(self.name).map_err(|why| io::Error::other(why.0))?;
+        let connector = TlsConnector::from(Arc::new(self.config(find)?));
+        let greeted = connector.connect(name, Records::new(stream)).await?;
+        Ok(Box::new(Greeted(greeted)))
+    }
+
+    fn config(&self, find: Find<'_>) -> io::Result<ClientConfig> {
+        // As Go says it. What this is built on would send nonsense, or panic.
+        if !(self.protocols.iter()).all(|one| (1..=255).contains(&one.len())) {
+            return Err(io::Error::other("tls: invalid NextProtos value"));
+        }
+        if self
+            .protocols
+            .iter()
+            .map(|one| 1 + one.len())
+            .sum::<usize>()
+            > PROTOCOLS
+        {
+            return Err(io::Error::other("tls: NextProtos values too large"));
+        }
+        let trust = self.trust().map_err(|why| io::Error::other(why.0))?;
         let builder = ClientConfig::builder_with_provider(Arc::clone(&CRYPTO))
             .with_safe_default_protocol_versions()
             .map_err(io::Error::other)?
@@ -314,17 +366,15 @@ impl Options<'_> {
             builder.with_no_client_auth()
         } else {
             let (chain, key) = own(self, find).map_err(io::Error::other)?;
-            let config = builder.with_client_auth_cert(chain, key);
-            config.map_err(io::Error::other)?
+            let own = fitting(chain, key).map_err(io::Error::other)?;
+            builder.with_client_cert_resolver(Arc::new(SingleCertAndKey::from(own)))
         };
         // A session that goes on shows a server, and whoever looks on, who came before. The reference keeps none, either.
         config.resumption = Resumption::disabled();
         config.alpn_protocols = (self.protocols.iter())
             .map(|name| name.as_bytes().to_vec())
             .collect();
-        let connector = TlsConnector::from(Arc::new(config));
-        let greeted = connector.connect(name, Records::new(stream)).await?;
-        Ok(Box::new(Greeted(greeted)))
+        Ok(config)
     }
 }
 
@@ -343,9 +393,11 @@ pub async fn open(way: &dyn Way, options: Option<Options<'_>>) -> io::Result<Box
 
 #[cfg(test)]
 mod tests {
-    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt, BufWriter, duplex};
+    use tokio::time::timeout;
 
     use std::sync::Arc;
+    use std::time::Duration;
 
     use rcgen::{
         BasicConstraints, CertificateParams, CertifiedIssuer, CustomExtension,
@@ -356,13 +408,13 @@ mod tests {
     use rustls::server::{Acceptor, WebPkiClientVerifier};
     use rustls::sign::{CertifiedKey, SingleCertAndKey};
     use rustls::version::{TLS12, TLS13};
-    use rustls::{RootCertStore, ServerConfig, SupportedProtocolVersion};
+    use rustls::{HandshakeKind, RootCertStore, ServerConfig, SupportedProtocolVersion};
     use sha2::{Digest, Sha256};
-    use tokio_rustls::{LazyConfigAcceptor, TlsAcceptor};
+    use tokio_rustls::{LazyConfigAcceptor, TlsAcceptor, TlsConnector};
 
     use super::{
-        Options, ServerCertVerifier, Trust, UnixTime, Verifier, issuer as reader, open, own, pin,
-        server_name,
+        Options, Resumption, ServerCertVerifier, Trust, UnixTime, Verifier, issuer as reader, open,
+        own, pin, server_name,
     };
     use crate::Error;
     use crate::proxies::testing::Near;
@@ -474,6 +526,13 @@ mod tests {
             ("a.test", &root, "192.0.2.2", false, false),
             // An address is not sent, so that there is no name to compare.
             ("192.0.2.2", &root, "", false, true),
+            // Where an address is good is not for the server, and is no part of a name.
+            ("fe80::1%en0", &root, "", false, true),
+            ("[fe80::1%en0]", &own, "", false, true),
+            ("fe80::1%en0", "", "", true, true),
+            ("fe80::1%en0", "", "", false, false),
+            ("fe80::1%a%b", "", "", true, false),
+            ("a.test%en0", "", "", true, false),
             ("a.test", &other, "", true, false),
         ] {
             let options = Options {
@@ -543,12 +602,16 @@ mod tests {
         let no_signer = issuer(Some(&good), |it| {
             it.key_usages = vec![KeyUsagePurpose::DigitalSignature];
         });
+        let old_between = issuer(Some(&good), |it| {
+            it.not_after = rcgen::date_time_ymd(2002, 1, 1);
+        });
         let of_anyone = issuer(Some(&good), |it| {
             it.extended_key_usages = vec![ExtendedKeyUsagePurpose::Any];
         });
         for (case, chain, is_trusted) in [
             ("may not sign", vec![&no_signer, &good], false),
             ("for anyone", vec![&of_anyone, &good], true),
+            ("expired between", vec![&old_between, &good], false),
             ("good", vec![&good], true),
             ("one between", vec![&between, &good], true),
             ("expired", vec![&old], false),
@@ -567,6 +630,27 @@ mod tests {
             };
             let greeted = greet(&shown(&chain), None, options).await;
             assert_eq!(greeted.is_ok(), is_trusted, "{case}: {greeted:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn what_a_server_shows_has_to_be_good_now() {
+        let root = issuer(None, |_| ());
+        let pinned = digest(root.der());
+        for (from, until, is_trusted) in
+            [(2001, 2999, true), (2001, 2002, false), (2998, 2999, false)]
+        {
+            let shown = shown_with(&[&root], |it| {
+                it.not_before = rcgen::date_time_ymd(from, 1, 1);
+                it.not_after = rcgen::date_time_ymd(until, 1, 1);
+            });
+            let options = Options {
+                name: "a.test",
+                fingerprint: &pinned,
+                ..Options::default()
+            };
+            let greeted = greet(&shown, None, options).await;
+            assert_eq!(greeted.is_ok(), is_trusted, "{from} {until}: {greeted:?}");
         }
     }
 
@@ -724,6 +808,11 @@ mod tests {
             shown.0.insert(1, more);
             assert_eq!(greet(&shown, None, options).await, Ok(()));
         }
+        // What is behind it is not looked at.
+        let (chain, key) = good;
+        let chain = vec![chain[0].clone(), chain[2].clone(), chain[1].clone()];
+        let why = greet(&(chain, key), None, options).await.unwrap_err();
+        assert!(why.contains("UnknownIssuer"), "{why}");
     }
 
     #[tokio::test]
@@ -747,13 +836,46 @@ mod tests {
             ..options
         };
         assert_eq!(greet(&shown, Some(&root), with).await, Ok(()));
-        let wrong = Options {
-            certificate: &own,
-            private_key: "none",
-            ..options
+        // Half of it is not none.
+        for (certificate, private_key) in [(&*own, "none"), (&own, ""), ("", &key)] {
+            let wrong = Options {
+                certificate,
+                private_key,
+                ..options
+            };
+            let why = greet(&shown, None, wrong).await.unwrap_err();
+            assert!(why.contains("parse certificate failed"), "{why}");
+        }
+    }
+
+    /// Only its key has to fit. Whether it is good is for the server to say.
+    #[tokio::test]
+    async fn our_certificate_may_be_odd_but_not_that_of_another() {
+        let shown = shown(&[&issuer(None, |_| ())]);
+        let key = KeyPair::generate().unwrap();
+        let own = CertificateParams::new(Vec::new()).unwrap();
+        let own = own.self_signed(&key).unwrap();
+        let pem = |der: &[u8]| {
+            let text = crate::base64::encode(der);
+            format!("-----BEGIN CERTIFICATE-----\n{text}\n-----END CERTIFICATE-----\n")
         };
-        let why = greet(&shown, Some(&root), wrong).await.unwrap_err();
-        assert!(why.contains("parse certificate failed"), "{why}");
+        let (own, old) = (pem(own.der()), pem(&first_version(own.der())));
+        let (key, other) = (key.serialize_pem(), KeyPair::generate().unwrap());
+        for certificate in [&own, &old] {
+            for (private_key, is_good) in [(&key, true), (&other.serialize_pem(), false)] {
+                let options = Options {
+                    name: "a.test",
+                    skip_cert_verify: true,
+                    certificate,
+                    private_key,
+                    ..Options::default()
+                };
+                let greeted = greet(&shown, None, options).await;
+                assert_eq!(greeted.is_ok(), is_good, "{greeted:?}");
+                let why = greeted.err().unwrap_or_default();
+                assert!(is_good || why.contains("KeyMismatch"), "{why}");
+            }
+        }
     }
 
     /// Greets a server that shows this and has this key, whether it is the right one or not. Gives why it is not trusted.
@@ -802,6 +924,84 @@ mod tests {
         }
     }
 
+    /// One setup may be used again. A server is not told that it was there before.
+    #[tokio::test]
+    async fn no_session_goes_on() {
+        let shown = shown(&[&issuer(None, |_| ())]);
+        let setup = ServerConfig::builder_with_provider(Arc::clone(&CRYPTO))
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_no_client_auth()
+            .with_single_cert(shown.0, shown.1);
+        let greeter = TlsAcceptor::from(Arc::new(setup.unwrap()));
+        let options = Options {
+            skip_cert_verify: true,
+            ..Options::default()
+        };
+        let ours = options.config(&|_| unreachable!("no file")).unwrap();
+        let mut keeps = ours.clone();
+        keeps.resumption = Resumption::default();
+        for (config, second) in [(ours, HandshakeKind::Full), (keeps, HandshakeKind::Resumed)] {
+            let connector = TlsConnector::from(Arc::new(config));
+            for expected in [HandshakeKind::Full, second] {
+                let (near, far) = duplex(1 << 16);
+                let client = async {
+                    let name = server_name("a.test").unwrap();
+                    let mut stream = connector.connect(name, near).await.unwrap();
+                    // What lets a session go on comes in front of it.
+                    assert_eq!(stream.read_u8().await.unwrap(), 1);
+                };
+                let server = async {
+                    let mut stream = greeter.accept(far).await.unwrap();
+                    stream.write_u8(1).await.unwrap();
+                    stream.flush().await.unwrap();
+                    stream.get_ref().1.handshake_kind()
+                };
+                let ((), kind) = tokio::join!(client, server);
+                assert_eq!(kind, Some(expected));
+            }
+        }
+    }
+
+    /// What is below may keep what it gets until it is told to send it.
+    #[tokio::test]
+    async fn what_is_flushed_and_the_end_get_to_the_server() {
+        let shown = shown(&[&issuer(None, |_| ())]);
+        let setup = ServerConfig::builder_with_provider(Arc::clone(&CRYPTO))
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_no_client_auth()
+            .with_single_cert(shown.0, shown.1);
+        let greeter = TlsAcceptor::from(Arc::new(setup.unwrap()));
+        let (near, far) = duplex(1 << 16);
+        let near = Box::new(BufWriter::with_capacity(1 << 16, near));
+        let options = Options {
+            name: "a.test",
+            skip_cert_verify: true,
+            ..Options::default()
+        };
+        let all = async {
+            let find = |_: &str| unreachable!("no file");
+            let (ours, theirs) = tokio::join!(options.connect(near, &find), greeter.accept(far));
+            let (mut ours, mut theirs) = (ours.unwrap(), theirs.unwrap());
+            ours.write_all(b"ping").await.unwrap();
+            ours.flush().await.unwrap();
+            let mut heard = [0; 4];
+            theirs.read_exact(&mut heard).await.unwrap();
+            assert_eq!(&heard, b"ping");
+            ours.shutdown().await.unwrap();
+            // It is said, and then the stream below ends as well.
+            assert_eq!(theirs.read(&mut heard).await.unwrap(), 0);
+            assert_eq!(theirs.get_mut().0.read(&mut heard).await.unwrap(), 0);
+            // The other way is still open.
+            theirs.write_all(b"pong").await.unwrap();
+            theirs.flush().await.unwrap();
+            ours.read_exact(&mut heard).await.unwrap();
+            assert_eq!(&heard, b"pong");
+        };
+        timeout(Duration::from_secs(20), all).await.expect("sent");
+    }
+
     #[tokio::test]
     async fn protocols_are_offered_the_best_first() {
         for protocols in [&["h2", "http/1.1"][..], &["http/1.1", "h2"], &[]] {
@@ -821,6 +1021,43 @@ mod tests {
             let (_, offered) = tokio::join!(open(&near, Some(options)), heard);
             let expected: Vec<_> = protocols.iter().map(|one| one.as_bytes()).collect();
             assert_eq!(offered, expected);
+        }
+    }
+
+    /// There is a byte for the length of each, and two for that of all.
+    #[tokio::test]
+    async fn protocols_that_do_not_fit_are_refused() {
+        let (long, longer) = ("a".repeat(255), "a".repeat(256));
+        let (many, more) = (vec![&*long; 234], vec![&*long; 256]);
+        for (protocols, why) in [
+            (&[&*long][..], ""),
+            (&many, ""),
+            (&[""], "tls: invalid NextProtos value"),
+            (&["h2", ""], "tls: invalid NextProtos value"),
+            (&[&*longer], "tls: invalid NextProtos value"),
+            (&more, "tls: NextProtos values too large"),
+        ] {
+            let (near, server) = Near::new().await;
+            let options = Options {
+                name: "a.test",
+                protocols,
+                ..Options::default()
+            };
+            let heard = async {
+                let greeting = LazyConfigAcceptor::new(Acceptor::default(), server.stream);
+                let greeting = timeout(Duration::from_secs(20), greeting).await.unwrap();
+                let greeting = greeting.ok()?;
+                Some(greeting.client_hello().alpn().into_iter().flatten().count())
+            };
+            let said = async {
+                let opened = open(&near, Some(options)).await;
+                drop(near);
+                opened.err().unwrap().to_string()
+            };
+            let (said, heard) = tokio::join!(said, heard);
+            assert!(said.ends_with(why), "{said}");
+            let all = why.is_empty().then_some(protocols.len());
+            assert_eq!(heard, all, "{said}");
         }
     }
 
@@ -890,7 +1127,20 @@ mod tests {
 
     #[test]
     fn fingerprints_are_read_as_in_mihomo() {
-        let why = |text: &str| pin(text).unwrap_err().0;
+        // A profile is refused for it, and not only a connection.
+        let checked = |fingerprint: &str| {
+            let options = Options {
+                fingerprint,
+                ..Options::default()
+            };
+            options.check()
+        };
+        assert_eq!(checked(""), Ok(()));
+        let why = |text: &str| {
+            let why = pin(text).unwrap_err();
+            assert_eq!(checked(text), Err(Error(why.0.clone())));
+            why.0
+        };
         assert_eq!(
             why("00:zz"),
             "fingerprint string decode error: encoding/hex: invalid byte: U+007A 'z'"
@@ -912,6 +1162,7 @@ mod tests {
         assert!(why("chrome").starts_with("`fingerprint` is used for"));
         let (plain, parted) = ("Ab".repeat(32), ["aB"; 32].join(":"));
         assert_eq!(pin(&plain), Ok([0xab; 32]));
+        assert_eq!(checked(&plain), Ok(()));
         assert_eq!(pin(&format!(" {parted} ")), Ok([0xab; 32]));
     }
 }

@@ -220,7 +220,9 @@ where
         ) {
             break;
         }
-        let Some(answer) = checked(tunnel, &packet, usize::from(u16::MAX)).await else {
+        // The client may stay for longer than the profile.
+        let answer = checked(&tunnel.newest(), &packet, usize::from(u16::MAX)).await;
+        let Some(answer) = answer else {
             break;
         };
         let length = (answer.len() as u16).to_be_bytes();

@@ -28,10 +28,11 @@ pub const SERVERS: [&[u8]; 2] = [
     &[0x2b, 0x06, 0x01, 0x05, 0x05, 0x07, 0x03, 0x01],
     &[0x55, 0x1d, 0x25, 0x00],
 ];
-/// What Go knows of `2.5.29`, by the last number. A certificate that has to be understood and has something else is no good.
-const KNOWN: [u8; 12] = [14, 15, 17, 19, 30, 31, 32, 33, 35, 36, 37, 54];
-/// The bit of the first byte of a key usage that lets a key sign certificates.
-const SIGNS: u8 = 0x04;
+/// What may be critical of what Go knows of `2.5.29`, by the last number. A certificate that has to be understood and has something else is no good.
+const KNOWN: [u8; 10] = [15, 17, 19, 30, 31, 32, 33, 36, 37, 54];
+/// The bit of a key usage that lets a key sign certificates, and all nine that there are.
+const SIGNS: u16 = 0x0400;
+const USES: u16 = 0xff80;
 
 /// Takes a value off the front: its tag, and what is in it.
 pub fn take<'a>(bytes: &mut &'a [u8]) -> Option<(u8, &'a [u8])> {
@@ -130,7 +131,9 @@ fn read(certificate: &[u8]) -> Option<Issuer> {
                 }
             } else if name == KEY_USAGE {
                 // The first byte says how many bits at the end are none.
-                usage = (expect(&mut value, BITS)?.get(1..)?.first()).copied()?;
+                let bits = expect(&mut value, BITS)?.get(1..)?;
+                let byte = |at| bits.get(at).copied().unwrap_or(0);
+                usage = u16::from_be_bytes([byte(0), byte(1)]) & USES;
             }
         }
     }
@@ -248,12 +251,18 @@ mod tests {
     #[test]
     fn nothing_critical_in_it_may_be_unknown() {
         for (is_critical, is_good) in [(false, true), (true, false)] {
-            let made = made(|it| {
-                let mut unknown = CustomExtension::from_oid_content(&[1, 2, 3, 4], vec![5, 0]);
-                unknown.set_criticality(is_critical);
-                it.custom_extensions = vec![unknown];
-            });
-            assert_eq!(check(&made, at(FROM)).is_ok(), is_good, "{is_critical}");
+            // Whatever comes behind it.
+            for others in 0..2 {
+                let made = made(|it| {
+                    let mut unknown = CustomExtension::from_oid_content(&[1, 2, 3, 4], vec![5, 0]);
+                    unknown.set_criticality(is_critical);
+                    let other = CustomExtension::from_oid_content(&[1, 2, 3, 5], vec![5, 0]);
+                    it.custom_extensions = vec![unknown];
+                    it.custom_extensions.extend(vec![other; others]);
+                });
+                let is_taken = check(&made, at(FROM)).is_ok();
+                assert_eq!(is_taken, is_good, "{is_critical} {others}");
+            }
         }
     }
 
@@ -262,11 +271,74 @@ mod tests {
         let now = at(FROM);
         let only = |usage| made(|params| params.key_usages = vec![usage]);
         assert_eq!(check(&only(KeyUsagePurpose::KeyCertSign), now), Ok(None));
-        assert!(check(&only(KeyUsagePurpose::DigitalSignature), now).is_err());
+        for other in [
+            KeyUsagePurpose::DigitalSignature,
+            KeyUsagePurpose::ContentCommitment,
+            KeyUsagePurpose::KeyEncipherment,
+            KeyUsagePurpose::DataEncipherment,
+            KeyUsagePurpose::KeyAgreement,
+            KeyUsagePurpose::CrlSign,
+            KeyUsagePurpose::EncipherOnly,
+            KeyUsagePurpose::DecipherOnly,
+        ] {
+            assert!(check(&only(other), now).is_err(), "{other:?}");
+            let both = vec![KeyUsagePurpose::KeyCertSign, other];
+            assert!(check(&made(|it| it.key_usages = both), now).is_ok());
+        }
         assert!(check(&made(|params| params.is_ca = IsCa::NoCa), now).is_err());
         assert!(check(&made(|params| params.is_ca = IsCa::ExplicitNoCa), now).is_err());
         let few = IsCa::Ca(BasicConstraints::Constrained(1));
         assert_eq!(check(&made(|params| params.is_ca = few), now), Ok(Some(1)));
+    }
+
+    /// Go reads these of `2.5.29`, and no others. It refuses 14 and 35, as they may not be critical.
+    #[test]
+    fn what_is_critical_is_known_by_all_of_its_name() {
+        let is_good = |name: &[u64], value: &[u8]| {
+            let made = made(|it| {
+                let mut one = CustomExtension::from_oid_content(name, value.to_vec());
+                one.set_criticality(true);
+                it.custom_extensions = vec![one];
+            });
+            check(&made, at(FROM)).is_ok()
+        };
+        for last in 0..=60 {
+            let value: &[u8] = match last {
+                15 => &[3, 2, 2, 4],
+                19 => &[0x30, 3, 1, 1, 0xff],
+                37 => &[0x30, 6, 6, 4, 0x55, 0x1d, 0x25, 0],
+                _ => &[5, 0],
+            };
+            let is_known = [15, 17, 19, 30, 31, 32, 33, 36, 37, 54].contains(&last);
+            assert_eq!(is_good(&[2, 5, 29, last], value), is_known, "{last}");
+            for name in [
+                &[2, 5, 28, last][..],
+                &[1, 3, 29, last],
+                &[2, 5, 29, last, 1],
+            ] {
+                assert!(!is_good(name, value), "{name:?}");
+            }
+        }
+    }
+
+    /// There are nine bits, and the last is in a byte of its own. Without any nothing is said.
+    #[test]
+    fn every_bit_of_what_a_key_is_for_counts() {
+        for (usage, is_good) in [
+            (&[3, 1, 0][..], true),
+            (&[3, 2, 7, 0], true),
+            (&[3, 2, 2, 4], true),
+            (&[3, 2, 0, 0xfb], false),
+            (&[3, 3, 7, 0, 0x80], false),
+            (&[3, 3, 7, 4, 0x80], true),
+            (&[3, 3, 0, 0, 0x7f], true),
+        ] {
+            let made = made(|it| {
+                let usage = CustomExtension::from_oid_content(&[2, 5, 29, 15], usage.to_vec());
+                it.custom_extensions = vec![usage];
+            });
+            assert_eq!(check(&made, at(FROM)).is_ok(), is_good, "{usage:?}");
+        }
     }
 
     #[test]
