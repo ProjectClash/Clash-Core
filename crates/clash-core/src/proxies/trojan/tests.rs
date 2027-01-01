@@ -35,6 +35,12 @@ static MADE: LazyLock<rcgen::CertifiedKey<rcgen::KeyPair>> = LazyLock::new(|| {
     rcgen::generate_simple_self_signed(["server.example".to_owned()]).expect("a certificate")
 });
 
+/// Runs a test that would wait for good if something broke.
+async fn soon(test: impl Future<Output = ()>) {
+    let done = timeout(LONG, test).await;
+    done.expect("nobody waits for good");
+}
+
 fn from_hex(text: &str) -> Vec<u8> {
     let digit = |at: usize| u8::from_str_radix(&text[at..at + 2], 16).expect("hex");
     (0..text.len()).step_by(2).map(digit).collect()
@@ -92,148 +98,163 @@ async fn hear(stream: &mut (impl AsyncReadExt + Unpin), count: usize) -> Vec<u8>
 
 #[tokio::test]
 async fn a_connection_starts_with_the_key_and_the_target() {
-    for (to, rest) in [
-        (
-            Address::Name("example.com", 443),
-            "01030b6578616d706c652e636f6d01bb0d0a",
-        ),
-        (Address::Ip(at("192.0.2.1:53")), "0101c000020100350d0a"),
-        (
-            Address::Ip(at("[2001:db8::1]:53")),
-            "010420010db800000000000000000000000100350d0a",
-        ),
-    ] {
-        let (near, server) = Near::new().await;
-        let options = options();
-        let (stream, greeted) = tokio::join!(options.connect(&near, to), accept(server.stream));
-        let (mut stream, mut server) = (stream.expect("a server"), greeted);
-        // It does not wait for what the client says.
-        let expected = from_hex(&format!("{KEY}{rest}"));
-        assert_eq!(hear(&mut server, expected.len()).await, expected, "{to}");
+    soon(async {
+        for (to, rest) in [
+            (
+                Address::Name("example.com", 443),
+                "01030b6578616d706c652e636f6d01bb0d0a",
+            ),
+            (Address::Ip(at("192.0.2.1:53")), "0101c000020100350d0a"),
+            (
+                Address::Ip(at("[2001:db8::1]:53")),
+                "010420010db800000000000000000000000100350d0a",
+            ),
+        ] {
+            let (near, server) = Near::new().await;
+            let options = options();
+            let (stream, greeted) = tokio::join!(options.connect(&near, to), accept(server.stream));
+            let (mut stream, mut server) = (stream.expect("a server"), greeted);
+            // It does not wait for what the client says.
+            let expected = from_hex(&format!("{KEY}{rest}"));
+            assert_eq!(hear(&mut server, expected.len()).await, expected, "{to}");
 
-        // What follows has nothing around it, and each side ends by itself.
-        stream.write_all(b"ping").await.unwrap();
-        stream.shutdown().await.unwrap();
-        let mut heard = Vec::new();
-        server.read_to_end(&mut heard).await.unwrap();
-        assert_eq!(heard, b"ping");
-        server.write_all(b"pong").await.unwrap();
-        server.shutdown().await.unwrap();
-        heard.clear();
-        stream.read_to_end(&mut heard).await.unwrap();
-        assert_eq!(heard, b"pong");
-    }
+            // What follows has nothing around it, and each side ends by itself.
+            stream.write_all(b"ping").await.unwrap();
+            stream.shutdown().await.unwrap();
+            let mut heard = Vec::new();
+            server.read_to_end(&mut heard).await.unwrap();
+            assert_eq!(heard, b"ping");
+            server.write_all(b"pong").await.unwrap();
+            server.shutdown().await.unwrap();
+            heard.clear();
+            stream.read_to_end(&mut heard).await.unwrap();
+            assert_eq!(heard, b"pong");
+        }
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn a_name_that_is_too_long_is_refused_before_anything_is_sent() {
-    let (near, mut server) = Near::new().await;
-    let name = "a".repeat(256);
-    let refused = options().connect(&near, Address::Name(&name, 1)).await;
-    let why = refused.err().expect("an error").to_string();
-    assert_eq!(why, "Clash Core: unsupported address");
-    drop(near);
-    assert_eq!(server.stream.read(&mut [0]).await.unwrap(), 0);
+    soon(async {
+        let (near, mut server) = Near::new().await;
+        let name = "a".repeat(256);
+        let refused = options().connect(&near, Address::Name(&name, 1)).await;
+        let why = refused.err().expect("an error").to_string();
+        assert_eq!(why, "Clash Core: unsupported address");
+        drop(near);
+        assert_eq!(server.stream.read(&mut [0]).await.unwrap(), 0);
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn tls_asks_for_what_the_profile_says() {
-    let none: &[&str] = &[];
-    for (sni, alpn, network, name, protocols) in [
-        ("", none, "", "server.example", &["h2", "http/1.1"][..]),
-        ("", none, "tcp", "server.example", &["h2", "http/1.1"]),
-        ("b.example", &["a", "b"], "", "b.example", &["a", "b"]),
-        ("", none, "ws", "server.example", &["http/1.1"]),
-        ("", &["a"], "ws", "server.example", &["a"]),
-        // Nothing else would do.
-        ("", &["a"], "grpc", "server.example", &["h2"]),
-    ] {
-        let (near, server) = Near::new().await;
-        let options = Trojan {
-            sni: sni.to_owned(),
-            alpn: alpn.iter().map(|&one| one.to_owned()).collect(),
-            network: network.to_owned(),
-            ..options()
-        };
-        let connecting = async {
-            // What is said inside of TLS is for other tests.
-            let opened = options.connect(&near, Address::Name("a.test", 1)).await;
-            std::future::pending::<()>().await;
-            drop(opened);
-        };
-        let greeted = tokio::select! {
-            greeted = greeting(server.stream) => greeted,
-            () = connecting => unreachable!(),
-        };
-        let hello = greeted.client_hello();
-        assert_eq!(hello.server_name(), Some(name), "{network}");
-        let found = hello.alpn().expect("some");
-        let wanted = protocols.iter().map(|name| name.as_bytes());
-        assert!(found.eq(wanted), "{network}");
-    }
+    soon(async {
+        let none: &[&str] = &[];
+        for (sni, alpn, network, name, protocols) in [
+            ("", none, "", "server.example", &["h2", "http/1.1"][..]),
+            ("", none, "tcp", "server.example", &["h2", "http/1.1"]),
+            ("b.example", &["a", "b"], "", "b.example", &["a", "b"]),
+            ("", none, "ws", "server.example", &["http/1.1"]),
+            ("", &["a"], "ws", "server.example", &["a"]),
+            // Nothing else would do.
+            ("", &["a"], "grpc", "server.example", &["h2"]),
+        ] {
+            let (near, server) = Near::new().await;
+            let options = Trojan {
+                sni: sni.to_owned(),
+                alpn: alpn.iter().map(|&one| one.to_owned()).collect(),
+                network: network.to_owned(),
+                ..options()
+            };
+            let connecting = async {
+                // What is said inside of TLS is for other tests.
+                let opened = options.connect(&near, Address::Name("a.test", 1)).await;
+                std::future::pending::<()>().await;
+                drop(opened);
+            };
+            let greeted = tokio::select! {
+                greeted = greeting(server.stream) => greeted,
+                () = connecting => unreachable!(),
+            };
+            let hello = greeted.client_hello();
+            assert_eq!(hello.server_name(), Some(name), "{network}");
+            let found = hello.alpn().expect("some");
+            let wanted = protocols.iter().map(|name| name.as_bytes());
+            assert!(found.eq(wanted), "{network}");
+        }
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn a_server_that_is_not_trusted_hears_nothing() {
-    let digest = |bytes: &[u8]| {
-        let digest = Sha256::digest(bytes);
-        digest.iter().map(|byte| format!("{byte:02x}")).collect()
-    };
-    for (fingerprint, is_trusted) in [
-        (String::new(), false),
-        (digest(b"another"), false),
-        (digest(MADE.cert.der()), true),
-    ] {
-        let (near, server) = Near::new().await;
-        let options = Trojan {
-            skip_cert_verify: false,
-            fingerprint,
-            ..options()
+    soon(async {
+        let digest = |bytes: &[u8]| {
+            let digest = Sha256::digest(bytes);
+            digest.iter().map(|byte| format!("{byte:02x}")).collect()
         };
-        let serving = async {
-            let hello = greeting(server.stream).await;
-            let mut stream = hello.into_stream(setup()).await.ok()?;
-            let mut first = [0; 3];
-            stream.read_exact(&mut first).await.ok()
-        };
-        let to = Address::Name("a.test", 1);
-        let (opened, heard) = tokio::join!(options.connect(&near, to), serving);
-        let found = (opened.is_ok(), heard.is_some());
-        assert_eq!(found, (is_trusted, is_trusted));
-        if let Err(why) = opened {
-            let why = why.to_string();
-            let start = "Clash Core: near:1 connect error: ";
-            assert!(why.starts_with(start), "{why}");
+        for (fingerprint, is_trusted) in [
+            (String::new(), false),
+            (digest(b"another"), false),
+            (digest(MADE.cert.der()), true),
+        ] {
+            let (near, server) = Near::new().await;
+            let options = Trojan {
+                skip_cert_verify: false,
+                fingerprint,
+                ..options()
+            };
+            let serving = async {
+                let hello = greeting(server.stream).await;
+                let mut stream = hello.into_stream(setup()).await.ok()?;
+                let mut first = [0; 3];
+                stream.read_exact(&mut first).await.ok()
+            };
+            let to = Address::Name("a.test", 1);
+            let (opened, heard) = tokio::join!(options.connect(&near, to), serving);
+            let found = (opened.is_ok(), heard.is_some());
+            assert_eq!(found, (is_trusted, is_trusted));
+            if let Err(why) = opened {
+                let why = why.to_string();
+                let start = "Clash Core: near:1 connect error: ";
+                assert!(why.starts_with(start), "{why}");
+            }
         }
-    }
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn names_and_certificates_of_the_profile_are_used() {
-    let text = str::to_owned;
-    for (options, part) in [
-        (
-            Trojan {
-                name_cert_verify: text("no name"),
-                ..options()
-            },
-            "no name is not the name of a server",
-        ),
-        (
-            Trojan {
-                certificate: text("none"),
-                private_key: text("none"),
-                ..options()
-            },
-            "parse certificate failed",
-        ),
-    ] {
-        let (near, mut server) = Near::new().await;
-        let opened = options.connect(&near, Address::Name("a.test", 1)).await;
-        let why = opened.err().expect("an error").to_string();
-        assert!(why.contains(part), "{why}");
-        assert_eq!(server.stream.read(&mut [0]).await.unwrap(), 0);
-    }
+    soon(async {
+        let text = str::to_owned;
+        for (options, part) in [
+            (
+                Trojan {
+                    name_cert_verify: text("no name"),
+                    ..options()
+                },
+                "no name is not the name of a server",
+            ),
+            (
+                Trojan {
+                    certificate: text("none"),
+                    private_key: text("none"),
+                    ..options()
+                },
+                "parse certificate failed",
+            ),
+        ] {
+            let (near, mut server) = Near::new().await;
+            let opened = options.connect(&near, Address::Name("a.test", 1)).await;
+            let why = opened.err().expect("an error").to_string();
+            assert!(why.contains(part), "{why}");
+            assert_eq!(server.stream.read(&mut [0]).await.unwrap(), 0);
+        }
+    })
+    .await;
 }
 
 /// A way out for packets with what the server has of it, without TLS.
@@ -244,63 +265,72 @@ fn packed() -> (BoxPackets, DuplexStream) {
 
 #[tokio::test]
 async fn packets_have_their_target_in_front() {
-    let (near, server) = Near::new().await;
-    let options = options();
-    let (packets, greeted) = tokio::join!(options.packets(&near), accept(server.stream));
-    let (packets, mut server) = (packets.expect("a server"), greeted);
-    let (first, second) = (at("192.0.2.1:53"), at("[2001:db8::1]:53"));
-    packets.send(b"ping", first).await.unwrap();
-    packets.send(b"", second).await.unwrap();
-    let expected = from_hex(&format!(
-        "{KEY}0301c000020100350d0a01c0000201003500040d0a70696e67\
+    soon(async {
+        let (near, server) = Near::new().await;
+        let options = options();
+        let (packets, greeted) = tokio::join!(options.packets(&near), accept(server.stream));
+        let (packets, mut server) = (packets.expect("a server"), greeted);
+        let (first, second) = (at("192.0.2.1:53"), at("[2001:db8::1]:53"));
+        packets.send(b"ping", first).await.unwrap();
+        packets.send(b"", second).await.unwrap();
+        let expected = from_hex(&format!(
+            "{KEY}0301c000020100350d0a01c0000201003500040d0a70696e67\
          0420010db8000000000000000000000001003500000d0a"
-    ));
-    assert_eq!(hear(&mut server, expected.len()).await, expected);
+        ));
+        assert_eq!(hear(&mut server, expected.len()).await, expected);
 
-    // They come back in the same shape.
-    server.write_all(&expected[68..]).await.unwrap();
-    server.flush().await.unwrap();
-    let mut room = [0; 100];
-    let received = timeout(LONG, packets.receive(&mut room)).await;
-    assert_eq!(received.unwrap().unwrap(), (4, first));
-    assert_eq!(&room[..4], b"ping");
-    let received = timeout(LONG, packets.receive(&mut room)).await;
-    assert_eq!(received.unwrap().unwrap(), (0, second));
+        // They come back in the same shape.
+        server.write_all(&expected[68..]).await.unwrap();
+        server.flush().await.unwrap();
+        let mut room = [0; 100];
+        let received = timeout(LONG, packets.receive(&mut room)).await;
+        assert_eq!(received.unwrap().unwrap(), (4, first));
+        assert_eq!(&room[..4], b"ping");
+        let received = timeout(LONG, packets.receive(&mut room)).await;
+        assert_eq!(received.unwrap().unwrap(), (0, second));
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn long_packets_go_in_pieces() {
-    let (packets, mut server) = packed();
-    // An address of IPv4 inside of IPv6 is one of IPv4.
-    let to = at("[::ffff:192.0.2.1]:53");
-    for count in [8192, 8193, 20_000] {
-        packets.send(&pattern(count), to).await.unwrap();
-    }
-    let heard = hear(&mut server, 36_519).await;
-    let digest = "64629d75dee6e265dc33bc25e61ce9c7aa9fe2feaa2aeb400e92051c370278d1";
-    assert_eq!(Sha256::digest(&heard)[..], from_hex(digest));
+    soon(async {
+        let (packets, mut server) = packed();
+        // An address of IPv4 inside of IPv6 is one of IPv4.
+        let to = at("[::ffff:192.0.2.1]:53");
+        for count in [8192, 8193, 20_000] {
+            packets.send(&pattern(count), to).await.unwrap();
+        }
+        let heard = hear(&mut server, 36_519).await;
+        let digest = "64629d75dee6e265dc33bc25e61ce9c7aa9fe2feaa2aeb400e92051c370278d1";
+        assert_eq!(Sha256::digest(&heard)[..], from_hex(digest));
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn a_packet_waits_for_those_before_it() {
-    let (stream, mut server) = duplex(1000);
-    let packets: BoxPackets = Box::new(Packed::new(Box::new(stream), "made up"));
-    let to = at("192.0.2.1:53");
-    // The first is taken, though it does not fit. The next one waits, and the way back is free.
-    packets.send(&pattern(3000), to).await.unwrap();
-    let mut room = [0; 100];
-    let sending = packets.send(b"second", to);
-    let receiving = packets.receive(&mut room);
-    let serving = async {
-        let heard = hear(&mut server, 68 + 11 + 3000 + 11 + 6).await;
-        assert!(heard.ends_with(b"second"));
-        let back = from_hex("01c0000201003500010d0a21");
-        server.write_all(&back).await.unwrap();
-    };
-    let all = async { tokio::join!(sending, receiving, serving) };
-    let (sent, received, ()) = timeout(LONG, all).await.expect("nobody waits for good");
-    sent.unwrap();
-    assert_eq!(received.unwrap(), (1, to));
+    soon(async {
+        let (stream, mut server) = duplex(1000);
+        let packets: BoxPackets = Box::new(Packed::new(Box::new(stream), "made up"));
+        let to = at("192.0.2.1:53");
+        // The first is taken, though it does not fit. The next one waits, and the way back is free.
+        packets.send(&pattern(3000), to).await.unwrap();
+        let mut room = [0; 100];
+        let sending = packets.send(b"second", to);
+        let receiving = packets.receive(&mut room);
+        let serving = async {
+            let heard = hear(&mut server, 68 + 11 + 3000 + 11 + 6).await;
+            assert!(heard.ends_with(b"second"));
+            let back = from_hex("01c0000201003500010d0a21");
+            server.write_all(&back).await.unwrap();
+        };
+        let all = async { tokio::join!(sending, receiving, serving) };
+        let (sent, received, ()) = timeout(LONG, all).await.expect("nobody waits for good");
+        sent.unwrap();
+        assert_eq!(received.unwrap(), (1, to));
+    })
+    .await;
 }
 
 /// Two packets as a server sends them.
@@ -310,87 +340,99 @@ fn two() -> Vec<u8> {
 
 #[tokio::test]
 async fn an_answer_that_is_cut_is_an_error() {
-    let whole = two();
-    for end in 0..whole.len() {
-        let (packets, mut server) = packed();
-        server.write_all(&whole[..end]).await.unwrap();
-        drop(server);
-        let mut room = [0; 100];
-        if end >= 15 {
-            assert_eq!(packets.receive(&mut room).await.unwrap().0, 4);
-            assert_eq!(&room[..4], b"ping");
+    soon(async {
+        let whole = two();
+        for end in 0..whole.len() {
+            let (packets, mut server) = packed();
+            server.write_all(&whole[..end]).await.unwrap();
+            drop(server);
+            let mut room = [0; 100];
+            if end >= 15 {
+                assert_eq!(packets.receive(&mut room).await.unwrap().0, 4);
+                assert_eq!(&room[..4], b"ping");
+            }
+            for _ in 0..2 {
+                let why = packets.receive(&mut room).await.expect_err("an error");
+                assert_eq!(why.kind(), io::ErrorKind::UnexpectedEof, "{end}");
+            }
         }
-        for _ in 0..2 {
-            let why = packets.receive(&mut room).await.expect_err("an error");
-            assert_eq!(why.kind(), io::ErrorKind::UnexpectedEof, "{end}");
-        }
-    }
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn an_answer_may_come_in_any_pieces() {
-    let (packets, mut server) = packed();
-    let mut room = [0; 100];
-    for _ in 0..3 {
-        for byte in two() {
-            let mut free = ReadBuf::new(&mut room);
-            let waits = poll_fn(|cx| Poll::Ready(packets.poll_receive(cx, &mut free))).await;
-            assert!(waits.is_pending());
-            server.write_all(&[byte]).await.unwrap();
-            let mut free = ReadBuf::new(&mut room);
-            let got = poll_fn(|cx| Poll::Ready(packets.poll_receive(cx, &mut free))).await;
-            match (byte, got) {
-                (b'g', Poll::Ready(from)) => {
-                    assert_eq!(from.unwrap(), at("192.0.2.1:53"));
-                    assert_eq!(free.filled(), b"ping");
+    soon(async {
+        let (packets, mut server) = packed();
+        let mut room = [0; 100];
+        for _ in 0..3 {
+            for byte in two() {
+                let mut free = ReadBuf::new(&mut room);
+                let waits = poll_fn(|cx| Poll::Ready(packets.poll_receive(cx, &mut free))).await;
+                assert!(waits.is_pending());
+                server.write_all(&[byte]).await.unwrap();
+                let mut free = ReadBuf::new(&mut room);
+                let got = poll_fn(|cx| Poll::Ready(packets.poll_receive(cx, &mut free))).await;
+                match (byte, got) {
+                    (b'g', Poll::Ready(from)) => {
+                        assert_eq!(from.unwrap(), at("192.0.2.1:53"));
+                        assert_eq!(free.filled(), b"ping");
+                    }
+                    (b'k', Poll::Ready(from)) => {
+                        assert_eq!(from.unwrap(), at("[2001:db8::1]:53"));
+                        assert_eq!(free.filled(), b"ok");
+                    }
+                    (_, got) => assert!(got.is_pending()),
                 }
-                (b'k', Poll::Ready(from)) => {
-                    assert_eq!(from.unwrap(), at("[2001:db8::1]:53"));
-                    assert_eq!(free.filled(), b"ok");
-                }
-                (_, got) => assert!(got.is_pending()),
             }
         }
-    }
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn what_does_not_fit_is_lost_and_the_next_one_is_whole() {
-    let (packets, mut server) = packed();
-    server.write_all(&two()).await.unwrap();
-    let mut room = [0; 2];
-    assert_eq!(packets.receive(&mut room).await.unwrap().0, 2);
-    assert_eq!(&room, b"pi");
-    assert_eq!(packets.receive(&mut room).await.unwrap().0, 2);
-    assert_eq!(&room, b"ok");
+    soon(async {
+        let (packets, mut server) = packed();
+        server.write_all(&two()).await.unwrap();
+        let mut room = [0; 2];
+        assert_eq!(packets.receive(&mut room).await.unwrap().0, 2);
+        assert_eq!(&room, b"pi");
+        assert_eq!(packets.receive(&mut room).await.unwrap().0, 2);
+        assert_eq!(&room, b"ok");
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn nonsense_is_an_error() {
-    for (said, why) in [
-        // One byte more than the longest packet.
-        ("01c0000201003520010d0a", "packet invalid"),
-        (
-            "030b6578616d706c652e636f6d003500010d0a21",
-            "parse addr error",
-        ),
-        ("00", "read addr error"),
-        ("485454502f312e31", "read addr error"),
-    ] {
-        let (packets, mut server) = packed();
-        server.write_all(&from_hex(said)).await.unwrap();
-        let mut room = [0; 100];
-        for _ in 0..2 {
-            let found = packets.receive(&mut room).await.expect_err("an error");
-            assert_eq!(found.to_string(), format!("Clash Core: {why}"));
+    soon(async {
+        for (said, why) in [
+            // One byte more than the longest packet.
+            ("01c0000201003520010d0a", "packet invalid"),
+            (
+                "030b6578616d706c652e636f6d003500010d0a21",
+                "parse addr error",
+            ),
+            ("00", "read addr error"),
+            ("485454502f312e31", "read addr error"),
+        ] {
+            let (packets, mut server) = packed();
+            server.write_all(&from_hex(said)).await.unwrap();
+            let mut room = [0; 100];
+            for _ in 0..2 {
+                let found = packets.receive(&mut room).await.expect_err("an error");
+                assert_eq!(found.to_string(), format!("Clash Core: {why}"));
+            }
         }
-    }
-    let (packets, mut server) = packed();
-    let longest = [&from_hex("01c0000201003520000d0a")[..], &pattern(8192)].concat();
-    server.write_all(&longest).await.unwrap();
-    let mut room = vec![0; 65_535];
-    assert_eq!(packets.receive(&mut room).await.unwrap().0, 8192);
-    assert_eq!(room[..8192], pattern(8192));
+        let (packets, mut server) = packed();
+        let longest = [&from_hex("01c0000201003520000d0a")[..], &pattern(8192)].concat();
+        server.write_all(&longest).await.unwrap();
+        let mut room = vec![0; 65_535];
+        assert_eq!(packets.receive(&mut room).await.unwrap().0, 8192);
+        assert_eq!(room[..8192], pattern(8192));
+    })
+    .await;
 }
 
 /// Profiles with something that is not done yet, each with how errors call it.
@@ -472,40 +514,46 @@ fn unsupported() -> [(Trojan, &'static str); 7] {
 
 #[tokio::test]
 async fn what_is_not_done_yet_is_refused_and_nothing_is_sent() {
-    for (options, name) in unsupported() {
-        assert_eq!(options.check(), Ok(()), "the rest of the profile works");
-        let (near, mut server) = Near::new().await;
-        let connected = options.connect(&near, Address::Name("a.test", 1)).await;
-        let packets = options.packets(&near).await;
-        for why in [connected.err(), packets.err()] {
-            let why = why.expect("an error");
-            assert_eq!(why.kind(), io::ErrorKind::Unsupported);
-            let text = format!("Clash Core: {name} is not supported yet");
-            assert_eq!(why.to_string(), text);
+    soon(async {
+        for (options, name) in unsupported() {
+            assert_eq!(options.check(), Ok(()), "the rest of the profile works");
+            let (near, mut server) = Near::new().await;
+            let connected = options.connect(&near, Address::Name("a.test", 1)).await;
+            let packets = options.packets(&near).await;
+            for why in [connected.err(), packets.err()] {
+                let why = why.expect("an error");
+                assert_eq!(why.kind(), io::ErrorKind::Unsupported);
+                let text = format!("Clash Core: {name} is not supported yet");
+                assert_eq!(why.to_string(), text);
+            }
+            drop(near);
+            assert_eq!(server.stream.read(&mut [0]).await.unwrap(), 0, "{name}");
         }
-        drop(near);
-        assert_eq!(server.stream.read(&mut [0]).await.unwrap(), 0, "{name}");
-    }
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn what_is_there_but_not_in_use_is_no_reason_to_refuse() {
-    let options = Trojan {
-        ss_opts: Some(Box::default()),
-        reality_opts: Some(Box::default()),
-        ech_opts: Some(Box::default()),
-        shadow_tls_opts: Some(Box::default()),
-        restls_opts: Some(Box::default()),
-        jls_opts: Some(Box::default()),
-        client_fingerprint: "none".to_owned(),
-        ..options()
-    };
-    assert_eq!(options.check(), Ok(()));
-    let (near, server) = Near::new().await;
-    let to = Address::Name("a.test", 1);
-    let (stream, _greeted) = tokio::join!(options.connect(&near, to), accept(server.stream));
-    stream.expect("a server");
-    assert!(is_browser("chrome120") && !is_browser("") && !is_browser("Chrome"));
+    soon(async {
+        let options = Trojan {
+            ss_opts: Some(Box::default()),
+            reality_opts: Some(Box::default()),
+            ech_opts: Some(Box::default()),
+            shadow_tls_opts: Some(Box::default()),
+            restls_opts: Some(Box::default()),
+            jls_opts: Some(Box::default()),
+            client_fingerprint: "none".to_owned(),
+            ..options()
+        };
+        assert_eq!(options.check(), Ok(()));
+        let (near, server) = Near::new().await;
+        let to = Address::Name("a.test", 1);
+        let (stream, _greeted) = tokio::join!(options.connect(&near, to), accept(server.stream));
+        stream.expect("a server");
+        assert!(is_browser("chrome120") && !is_browser("") && !is_browser("Chrome"));
+    })
+    .await;
 }
 
 #[test]
