@@ -48,7 +48,8 @@ no half of a file behind, and finds a file again whose name was not written as u
 
 Where a client asks a server whether it wants the body of a request, with `Expect: 100-continue`, the reference keeps the
 answer to itself, and a client that waits for it waits for ever. Here the client gets it, and after a second without one
-it is told to go on. A plain request for an `https:` address, without `CONNECT`, is refused: the client would never see
+it is told to go on. If the core itself refuses such a request, as it does without a login, it also ends the connection: the
+body may still come, and nobody could tell it from the next request, for which the reference takes it. A plain request for an `https:` address, without `CONNECT`, is refused: the client would never see
 whose certificate the server has. `lan-allowed-ips` and `lan-disallowed-ips` count for packets here as well.
 
 Three things of `override-expr` are not taken over either. An assignment such as `.servers[] = .` gives every place the

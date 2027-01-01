@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::io;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, PoisonError, RwLock};
+use std::sync::{Arc, Mutex, PoisonError, RwLock, Weak};
 use std::task::{Context, Poll, ready};
 use std::time::{Duration, SystemTime};
 
@@ -17,7 +17,7 @@ use crate::config::{Config, HostValue, IpVersion, Outbound, ProxyKind};
 use crate::dns::{self, Names, Resolver, Whose};
 use crate::log::Log;
 use crate::outbound::{self, Failure};
-use crate::packets::{BoxPackets, Direct, Packets};
+use crate::packets::{BoxPackets, Connected, Packets};
 use crate::ports::Port;
 use crate::process;
 use crate::rules::{Connection, Inbound, Looked, Need, Network, Rule, RuleList, RuleType};
@@ -217,6 +217,8 @@ pub struct Tunnel {
     /// Finds addresses.
     pub(crate) names: Names,
     mode: Arc<AtomicU8>,
+    /// The one at work now, for what is open for longer than a profile lasts.
+    newest: Arc<Mutex<Weak<Self>>>,
     /// What goes through the core.
     pub connections: Arc<Connections>,
     /// What the core tells.
@@ -228,6 +230,12 @@ impl Tunnel {
     #[must_use]
     pub fn config(&self) -> &Config {
         &self.config
+    }
+
+    /// The one that took over from this one, or itself.
+    pub(crate) fn newest(self: &Arc<Self>) -> Arc<Self> {
+        let newest = self.newest.lock().unwrap_or_else(PoisonError::into_inner);
+        newest.upgrade().unwrap_or_else(|| Arc::clone(self))
     }
 
     /// Which connections the rules decide on.
@@ -490,11 +498,10 @@ impl Tunnel {
         };
         let to = SocketAddr::new(ip, port);
         let Some(route) = route else {
-            let socket = self
-                .setup_for_dns(via)
-                .packets(ip)
-                .map_err(|why| why.to_string())?;
-            return Ok((Box::new(Direct(socket, ())), to));
+            let shown = |why: std::io::Error| why.to_string();
+            let socket = self.setup_for_dns(via).packets(ip).map_err(shown)?;
+            let packets = Connected::new(socket, to).await.map_err(shown)?;
+            return Ok((Box::new(packets), to));
         };
         let chain = chain(&self.config, &route.outbound);
         let last = self.last_of(&chain)?;
@@ -511,19 +518,32 @@ impl Tunnel {
         Ok((Box::new(Tracked { packets, guard }), to))
     }
 
-    /// Tries again for a while: a network that just changed fails at first.
     async fn dial(
         self: &Arc<Self>,
         route: &Route,
         chain: &[String],
         session: &Session,
     ) -> Option<BoxStream> {
-        let end = Instant::now() + DIAL_TIMEOUT;
         let last = self.config.outbounds.by_name.get(chain.first()?)?;
+        let connect = || outbound::connect(self, last, session);
+        self.try_for_a_while(route, session, connect).await
+    }
+
+    /// Tries again for a while: a network that just changed fails at first. Tells of each failure.
+    pub(crate) async fn try_for_a_while<T, F>(
+        &self,
+        route: &Route,
+        session: &Session,
+        mut once: impl FnMut() -> F,
+    ) -> Option<T>
+    where
+        F: Future<Output = Result<T, Failure>>,
+    {
+        let end = Instant::now() + DIAL_TIMEOUT;
         let mut pause = Duration::from_millis(10);
         for _ in 0..10 {
-            let failed = match timeout_at(end, outbound::connect(self, last, session)).await {
-                Ok(Ok(stream)) => return Some(stream),
+            let failed = match timeout_at(end, once()).await {
+                Ok(Ok(done)) => return Some(done),
                 Ok(Err(failed)) => failed,
                 Err(_) => Failure::from("context deadline exceeded"),
             };
@@ -561,6 +581,12 @@ impl Tunnel {
                 connection.dst_ip = Some(ip);
                 return Ok(());
             }
+            // The client did not ask for a name now, so that the rules see the last one.
+            let last = self.config.hosts.follow(&connection.host).last();
+            if let Some(HostValue::Name(last)) = last {
+                connection.host.clone_from(last);
+            }
+            return Ok(());
         }
         // Only one step is taken, so that the rules see the name that it leads to and not one further on.
         if let Some(HostValue::Name(next)) = self.config.hosts.find(&connection.host) {
@@ -635,6 +661,7 @@ impl Hub {
             config,
             names,
             mode,
+            newest: Arc::default(),
             connections: Arc::default(),
             log,
         };
@@ -662,10 +689,13 @@ impl Hub {
             config,
             names,
             mode: Arc::clone(&old.mode),
+            newest: Arc::clone(&old.newest),
             connections: Arc::clone(&old.connections),
             log: Arc::clone(&old.log),
         };
-        *self.now.write().unwrap_or_else(PoisonError::into_inner) = Arc::new(tunnel);
+        let tunnel = Arc::new(tunnel);
+        *old.newest.lock().unwrap_or_else(PoisonError::into_inner) = Arc::downgrade(&tunnel);
+        *self.now.write().unwrap_or_else(PoisonError::into_inner) = tunnel;
         Ok(())
     }
 

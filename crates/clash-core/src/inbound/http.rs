@@ -61,7 +61,7 @@ pub async fn serve(client: &Client, mut stream: Peekable<TcpStream>) -> io::Resu
             return Ok(());
         };
         let [method, address, version] = request.line.clone();
-        if !version.starts_with("HTTP/") {
+        if !request.is_request() {
             return Ok(());
         }
         let stays = request
@@ -73,14 +73,10 @@ pub async fn serve(client: &Client, mut stream: Peekable<TcpStream>) -> io::Resu
             is_trusted = true;
         }
         if let Some(status) = refused.filter(|_| !is_trusted) {
-            // What the client sent along is in the way of its next request.
-            let body = request.request_body()?;
-            answer(&mut stream, &version, status, stays).await?;
-            if !stays {
-                return Ok(());
+            if refuse(&mut stream, &request, status, stays).await? {
+                continue;
             }
-            copy_body(&mut stream, &mut tokio::io::sink(), body).await?;
-            continue;
+            return Ok(());
         }
 
         if method == "CONNECT" {
@@ -107,13 +103,10 @@ pub async fn serve(client: &Client, mut stream: Peekable<TcpStream>) -> io::Resu
         };
         let host = host.strip_suffix(":80").unwrap_or(host).to_owned();
         if url.scheme.is_empty() || host.is_empty() {
-            let body = request.request_body()?;
-            answer(&mut stream, &version, "400 Bad Request", stays).await?;
-            if !stays {
-                return Ok(());
+            if refuse(&mut stream, &request, "400 Bad Request", stays).await? {
+                continue;
             }
-            copy_body(&mut stream, &mut tokio::io::sink(), body).await?;
-            continue;
+            return Ok(());
         }
         let target = match split_host_port(&host) {
             Ok((name, port)) => (name.to_owned(), port.parse().unwrap_or(0)),
@@ -394,6 +387,28 @@ fn log_in(client: &Client, request: &Head) -> (Option<&'static str>, String) {
 }
 
 /// Answers in place of a server.
+/// Answers a request that goes nowhere. Tells whether another one may follow.
+async fn refuse(
+    stream: &mut Peekable<TcpStream>,
+    request: &Head,
+    status: &str,
+    stays: bool,
+) -> io::Result<bool> {
+    // What the client sent along is in the way of its next request.
+    let body = request.request_body()?;
+    // A client that asks first may send its body now, or not. Nobody could tell it from the next request.
+    let stays = stays && !request.lists("Expect", "100-continue");
+    answer(stream, &request.line[2], status, stays).await?;
+    if stays {
+        copy_body(stream, &mut tokio::io::sink(), body).await?;
+    } else {
+        // The system would take the answer back if something came that nobody reads.
+        stream.shutdown().await?;
+        let _ = timeout(WANTS_BODY, copy_body(stream, &mut tokio::io::sink(), body)).await;
+    }
+    Ok(stays)
+}
+
 async fn answer(
     stream: &mut Peekable<TcpStream>,
     version: &str,
