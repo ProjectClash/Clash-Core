@@ -3,7 +3,10 @@
 //! What differs from the reference, on purpose:
 //!
 //! - Without `packet-encoding` a connection has one target for all packets. The reference sends those for another target to
-//!   the first one as well. Here they are dropped.
+//!   the first one as well. Here they are dropped, and so is a packet that holds nothing, as that would end the connection.
+//! - With a target in front, a packet goes as one chunk. The reference cuts it after 15,000 bytes, and some servers take each
+//!   part for a packet of its own. One that has no room beside padding is dropped.
+//! - Packets that come from a name are dropped. The reference hands the name on, for which there is no place here.
 //! - The first part of an answer has to have the sign of the request. The reference does not look at it.
 //! - The first part of a frame may be 512 bytes long, which is more than any address needs.
 //! - Padding behind a request is zeros. The reference has there whatever was in the memory before.
@@ -90,7 +93,8 @@ fn encoding(options: &Vmess) -> Encoding {
 fn security(name: &str) -> Result<Option<Security>, Error> {
     let name = name.to_lowercase();
     Ok(Some(match &*name {
-        // The one that the machine is quicker with, by the same list as in the reference.
+        // The one that the machine is quicker with. The reference has one more machine in its list, which nothing here is
+        // built for.
         "auto" if cfg!(any(target_arch = "x86_64", target_arch = "aarch64")) => Security::Aes,
         "auto" => Security::ChaCha,
         "aes-128-gcm" => Security::Aes,
@@ -293,10 +297,18 @@ async fn open(options: &Vmess, way: &dyn Way) -> io::Result<BoxStream> {
     wrapped.map_err(|why| failed(way, why))
 }
 
+/// Takes the brackets off an address of IPv6.
+fn bare(name: &str) -> &str {
+    let inside = name
+        .strip_prefix('[')
+        .and_then(|name| name.strip_suffix(']'));
+    inside.filter(|name| name.contains(':')).unwrap_or(name)
+}
+
 /// A target as it is told to a server. An address that is written as a name is one.
 fn target(to: Address<'_>) -> Address<'_> {
     match to {
-        Address::Name(name, port) => match name.parse() {
+        Address::Name(name, port) => match bare(name).parse() {
             Ok(ip) => Address::Ip(SocketAddr::new(ip, port)),
             Err(_) => to,
         },
