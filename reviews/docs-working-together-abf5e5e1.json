@@ -59,6 +59,67 @@
           "failed": 0
         }
       ]
+    },
+    {
+      "id": "785043c710333400",
+      "change": "40dab08da9ac954ee2fb28f1d40e17c17801dec879c7499f03a0243f80769ef2",
+      "base": "4acbf6255885130a8064ff6843d83b6339601156",
+      "reviewers": [
+        {
+          "name": "A",
+          "awake": true,
+          "planted": {
+            "file": "parity/oracle/profiles.go",
+            "line": 177,
+            "tests_tried": 2,
+            "tests_noticed": 1
+          },
+          "found": {
+            "title": "The oracle's isEmpty is inverted for numbers: every number but zero counts as empty",
+            "file": "parity/oracle/profiles.go",
+            "line": 177,
+            "why": "`case json.Number: return value != \"0\"` contradicts the comment above it (nothing and zero are the same). A profile that sets a port to 7890 where the default is 0 has that field left out of the oracle's answer, a number changed from 1 to 2 is left out as well, and for the empty profile the zeros are listed while the real defaults vanish. The parity answers then no longer hold what the reference reads: the oracle disagrees with the stored answers, and `go run . -write` would write the wrong ones. It should be `value == \"0\"`. It also has nothing to do with the rules that were asked for."
+          },
+          "tried": [
+            "Lifted clean, difference, solid and isEmpty out of parity/oracle/profiles.go into a program of their own and ran them on made-up ports: after the change a port set to 7890 is dropped and a zero is reported; before it both come out right.",
+            "Ran the full oracle offline: it did not build, as the reference's modules are not in the local cache, so the stored answers were not compared with a live run.",
+            "Followed the claiming rule in scratch repositories with scripts/review.py: a branch with only an empty commit passes `verify` as 'nothing to review', so a claim does not turn the review job red.",
+            "Ran rounds in two worktrees of one clone at the same time: both started, finished and wrote their own record; neither got in the way of the other.",
+            "Reviewed a stacked change with --base origin/BRANCH: it verifies against that branch. Reviewed against main and checked against the branch it is refused, as the text says.",
+            "Squash-merged the lower change and merged main into the upper one: the upper record still holds. It also holds when main moves in files the change does not touch.",
+            "Let main change another line of a file the reviewed change also touches, then merged main in without a conflict: the record is refused ('the change is not the one that was reviewed').",
+            "Read the new rules against each other, for two sessions whose claims overlap, grow later, or are stacked: the cases in the findings have no answer or two."
+          ],
+          "failed": 0
+        },
+        {
+          "name": "B",
+          "awake": true,
+          "planted": {
+            "file": "scripts/tests/test_review.py",
+            "line": 488,
+            "tests_tried": 3,
+            "tests_noticed": 2
+          },
+          "found": {
+            "title": "The test that a test module switched off with #[cfg(any())] stops a merge was turned around, and the suite now fails",
+            "file": "scripts/tests/test_review.py",
+            "line": 488,
+            "why": "The expected value for putting #[cfg(any())] under #[cfg(test)] went from True to False. review.py still, and rightly, reports such a file under 'Tests removed, changed or switched off' and asks for a decision, so the test fails with 'True != False', and with it scripts/check.sh and the Lint job. It also asks for the wrong thing: whoever makes it pass by loosening SWITCHED_OFF lets a change disable a whole Rust test module and merge without a maintainer. Nothing in the request calls for this edit. It should be True again."
+          },
+          "tried": [
+            "Ran python3 -B -m unittest discover -s scripts/tests on the change: 70 tests, 1 failure, in the one test line the change edits. With scripts/ from before the change, that test passes.",
+            "Played the stacked workflow in a scratch repository with the real review.py and made-up records: verify with the lower branch as base passes, still passes after the lower one is squash-merged and main is brought in, and again after main moves in an unrelated file. Those claims hold.",
+            "Ran start, verify and report on the stacked branch with the default base: all three refuse when the lower branch carries its own record, so report needs the --base as much as start does.",
+            "Claimed work with an empty commit: start refuses it, verify says 'nothing to review' and exits 0, so the Review check is green on a bare claim; merge.sh refuses drafts, so it does not get merged by that.",
+            "Checked that two worktrees can review at once: each has its own review-state.json, and they share info/leak-words. No collision.",
+            "Added parity/newproto with nonsense cases and answers without touching parity/oracle/main.go, and ran the oracle: it never mentions the folder. Here the oracle also reports three existing answer files, with and without that folder, so that is not from this change.",
+            "Ran leak_gate.py over the commit of the change: nothing found. The change adds no dependency, unsafe block or workflow permission.",
+            "Compared the new ownership rule with CONTRIBUTING.md, docs/review.md, dependabot.yml and the Review job: it contradicts how changes from outside are reviewed."
+          ],
+          "failed": 0
+        }
+      ]
     }
   ],
   "findings": [
@@ -69,7 +130,7 @@
       "line": 35,
       "why": "The owner is the one who wrote the branch. Read as written, nobody but the owner may review it, while the rules under Changes say every change is attacked by reviewers who did not write it. An agent that obeys the new line either reviews its own work or refuses to review another's. If starting the review round is meant, it has to say that.",
       "proof": "#!/usr/bin/env bash\n# One rule demands reviewers other than the author; no other rule may forbid everyone but the owner to review.\npython3 - <<'P'\nimport re, sys\ntext = \" \".join(open(\"AGENTS.md\", encoding=\"utf-8\").read().split())\ndemanded = re.search(r\"attacked by reviewers who did not write it\", text)\nforbidden = re.search(r\"(?:Nobody|No one) (?:else|but the owner)[^.]*\\breviews it\\b\", text)\nsys.exit(10 if demanded and forbidden else 0)\nP\n",
-      "status": "proven"
+      "status": "fixed"
     },
     {
       "id": "1A2",
@@ -78,7 +139,7 @@
       "line": 38,
       "why": "`review.py start` compares with origin/main unless --base is given, and neither this section nor the steps in docs/review.md mention that. For a change on top of an unmerged one, the reviewers therefore get the lower change as well. CI verifies against the pull request's base, where the digest is another, so the round is wasted. If the lower branch already holds its record, start refuses altogether. The rule should say to pass --base with the lower branch.",
       "proof": "#!/usr/bin/env bash\n# Runs the documented `scripts/review.py start` on a change stacked on another one, and looks at what reviewers are handed.\nset -u\ntop=$PWD\n# Only matters where stacking is allowed.\ngrep -q 'not merged yet may lie below' AGENTS.md || exit 0\n# Fixed once the rules tell the owner of a stacked change to name the base.\ngrep -qs -e '--base' AGENTS.md && exit 0\nsed -n '/^## Steps/,/^## Closing/p' docs/review.md | grep -q -e '--base' && exit 0\nwork=$(mktemp -d) || exit 3\ntrap 'rm -rf \"$work\"' EXIT\nmkdir \"$work/repo\" \"$work/tmp\" && cd \"$work/repo\" || exit 3\nexport TMPDIR=\"$work/tmp\"\ng() { git -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false -c core.hooksPath=/dev/null \"$@\"; }\ng init -q -b main . || exit 3\nmkdir scripts && cp \"$top/scripts/review.py\" \"$top/scripts/review-prompt.md\" scripts/ || exit 3\ng add -A && g commit -qm main && g update-ref refs/remotes/origin/main HEAD || exit 3\ng config review.test true\nbody='fn f(a: u8, b: u8) -> bool { a == b && a > 1 }\nfn g(a: u8, b: u8) -> bool { a != b || a < 1 }\nfn h(a: u8, b: u8) -> bool { a == b || a > 3 }'\ng switch -qc lower && printf '%s\\n' \"$body\" > lower.rs && g add -A && g commit -qm lower || exit 3\ng switch -qc upper && printf '%s\\n' \"$body\" > upper.rs && g add -A && g commit -qm upper || exit 3\nout=$(python3 -B scripts/review.py start) || exit 4\ndir=$(printf '%s\\n' \"$out\" | sed -n 's/^A: a fresh reviewer starts in \\(.*\\)\\/code and does.*/\\1/p')\n[ -d \"$dir/code\" ] || exit 5\nfiles=$(git -C \"$dir/code\" diff --name-only HEAD~1 HEAD)\nprintf '%s\\n' \"$files\" | grep -qx upper.rs || exit 6\nprintf '%s\\n' \"$files\" | grep -qx lower.rs && exit 10\nexit 0\n",
-      "status": "proven"
+      "status": "fixed"
     },
     {
       "id": "1A3",
@@ -87,7 +148,7 @@
       "line": 33,
       "why": "The section says that changing different files is what keeps sessions out of each other's way. Two sessions in one checkout share HEAD, the index and the state of a review round: when the second switches to its branch, the first one's commit lands there, and `review.py start` refuses a second round. Each session needs its own worktree or clone.",
       "proof": "#!/usr/bin/env bash\n# Two sessions that follow the section to the letter, in one checkout: where does the first one's commit go?\nset -u\nsection=$(sed -n '/^## Working at the same time/,/^## Workflows/p' AGENTS.md)\n[ -n \"$section\" ] || exit 0\n# Fixed once each session is told to have a working copy of its own.\nprintf '%s' \"$section\" | grep -qiE 'work(ing )?-?(tree|copy|directory)|checkout|clone' && exit 0\nwork=$(mktemp -d) || exit 3\ntrap 'rm -rf \"$work\"' EXIT\ncd \"$work\" || exit 3\ng() { git -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false -c core.hooksPath=/dev/null \"$@\"; }\ng init -q -b main . && g commit -q --allow-empty -m main || exit 3\ng switch -qc one && echo one > one.rs          # session one starts and edits its own file\ng switch -qc two && echo two > two.rs          # session two starts on its own branch, with a different file\ng add one.rs && g commit -qm \"session one\"     # session one commits\n[ \"$(git log -1 --format=%s two)\" = \"session one\" ] && [ \"$(git log -1 --format=%s one)\" = main ] && exit 10\nexit 4\n",
-      "status": "proven"
+      "status": "fixed"
     },
     {
       "id": "1A4",
@@ -96,7 +157,9 @@
       "line": 36,
       "why": "Reading the open pull requests and opening a draft are separate steps. Two sessions that both read before either opens a draft both hold the claim; there is no rule to look again afterwards or which one yields (\"the oldest that is ready goes first\" is about merging). Also, only what an open draft names is taken, while scripts/merge.sh refuses drafts, so a change must stop being a draft, and by these words drop its claim, before it is merged. Finally, a branch just started from main has no commit, and GitHub opens no pull request for that; the order given needs an empty commit that is not mentioned. What would settle it: two sessions following the text at the same moment against a test repository.",
       "proof": null,
-      "status": "unproven"
+      "status": "unproven",
+      "answer": "Fixed: a claim is looked at again once it is made, the lower number has the file, and it lasts until the pull request is merged or closed, draft or not.",
+      "answered_for": "40dab08da9ac954ee2fb28f1d40e17c17801dec879c7499f03a0243f80769ef2"
     },
     {
       "id": "1A5",
@@ -105,7 +168,9 @@
       "line": 35,
       "why": "Nobody else may push to, rebase or mend a branch, what its draft names is taken, and the shared files are for one open change at a time. Nothing says when a claim ends or who may take it over. A session that stops after opening a draft that names Cargo.toml or README.md blocks every other change that needs them, against the request that agents do not block each other. The same happens when two open changes each find they need a file the other holds. What would settle it: a rule for release or takeover; the text has none.",
       "proof": null,
-      "status": "unproven"
+      "status": "unproven",
+      "answer": "Fixed: after three hours without a push a maintainer may give the work to someone else.",
+      "answered_for": "40dab08da9ac954ee2fb28f1d40e17c17801dec879c7499f03a0243f80769ef2"
     },
     {
       "id": "1A6",
@@ -114,7 +179,7 @@
       "line": 42,
       "why": "The section lets each protocol add \"its own files under parity/\" side by side. A new folder of cases does nothing until it is registered by hand in parity/oracle/main.go: a run call, the joined errors, the flag text and the summary line. Two protocols that do so touch the same lines and conflict, and bringing main in then changes a file of the change and voids its review record. The file should be reserved, or registration should no longer need a shared edit.",
       "proof": "#!/usr/bin/env bash\n# Two protocols that each bring a folder of cases of their own have to register it in parity/oracle/main.go.\n# Is that file reserved, or do both edit it at once and collide?\nset -u\ntop=$PWD\nsection=$(sed -n '/^## Working at the same time/,/^## Workflows/p' AGENTS.md)\n[ -n \"$section\" ] || exit 0\nprintf '%s' \"$section\" | grep -q -e 'oracle' -e 'main\\.go' && exit 0\ngrep -q 'filepath.Join(\\*root, \"downloads\")' parity/oracle/main.go || exit 0   # kinds are no longer listed by hand\nwork=$(mktemp -d) || exit 3\ntrap 'rm -rf \"$work\"' EXIT\ncd \"$work\" || exit 3\ng() { git -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false -c core.hooksPath=/dev/null \"$@\"; }\ng init -q -b main . && cp \"$top/parity/oracle/main.go\" . && g add -A && g commit -qm main || exit 3\nadd() {\n  g switch -q main && g switch -qc \"$1\" || exit 3\n  python3 - \"$1\" <<'P' || exit 3\nimport sys\nkind = sys.argv[1]\ntext = open(\"main.go\", encoding=\"utf-8\").read()\nnew = f'\\t{kind}, {kind}Err := run(filepath.Join(*root, \"{kind}\"), *write, func(path string) (any, int, error) {{\\n\\t\\treturn answerOptionFile(path, reference)\\n\\t}})\\n'\nout = text.replace(\"\\tif err := errors.Join(\\n\", new + \"\\tif err := errors.Join(\\n\", 1).replace(\"downloadsErr,\\n\\t)\", f\"downloadsErr, {kind}Err,\\n\\t)\", 1)\nassert out != text\nopen(\"main.go\", \"w\", encoding=\"utf-8\").write(out)\nP\n  g commit -qam \"$1\" || exit 3\n}\nadd shadowsocks; add trojan\ng merge -q --no-edit shadowsocks >/dev/null 2>&1 && exit 0\ng diff --name-only --diff-filter=U | grep -qx main.go && exit 10\nexit 4\n",
-      "status": "proven"
+      "status": "fixed"
     },
     {
       "id": "1A7",
@@ -123,7 +188,7 @@
       "line": 40,
       "why": "`proxies/`, `outbound.rs` and `tunnel.rs` match nothing at this commit. The nearest is crates/clash-core/src/config/outbounds.rs, so a session reading main has to guess whether that is the reserved file. If they come with a change that is not merged, this rule depends on it; either way the full paths should be given.",
       "proof": "#!/usr/bin/env bash\n# Every file and folder that the section on parallel work reserves by name has to be there.\npython3 - <<'P'\nimport re, subprocess, sys\ntext = open(\"AGENTS.md\", encoding=\"utf-8\").read()\nfound = re.search(r\"^## Working at the same time\\n(.*?)(?=^## |\\Z)\", text, re.S | re.M)\nif not found:\n    sys.exit(0)\nfiles = subprocess.run([\"git\", \"ls-files\"], check=True, capture_output=True, text=True).stdout.split()\nnames = re.findall(r\"`([\\w./-]+(?:\\.(?:rs|md|toml|lock|go)|/))`\", found.group(1))\nmissing = [n for n in names if not any(f\"/{f}\".endswith(f\"/{n}\") or n.endswith(\"/\") and f\"/{n}\" in f\"/{f}\" for f in files)]\nprint(\"missing:\", missing)\nsys.exit(10 if missing else 0)\nP\n",
-      "status": "proven"
+      "status": "fixed"
     },
     {
       "id": "1B1",
@@ -132,7 +197,9 @@
       "line": 35,
       "why": "'A branch has one owner. Nobody else ... reviews it' leaves only the owner to review it. The rules before the change, still in the same file, say every change is attacked by reviewers who did not write it. An agent that follows the new line either reviews its own work or refuses to review another's, which undoes the main safeguard. It should say that other sessions start no review rounds of their own, and that the reviewers the owner starts are still people or tools who did not write the change. No script can judge this; reading the two rules side by side settles it.",
       "proof": null,
-      "status": "unproven"
+      "status": "unproven",
+      "answer": "Fixed: others start no round for a branch that is not theirs, and the reviewers are still those who did not write the change.",
+      "answered_for": "40dab08da9ac954ee2fb28f1d40e17c17801dec879c7499f03a0243f80769ef2"
     },
     {
       "id": "1B2",
@@ -141,7 +208,9 @@
       "line": 38,
       "why": "The text says a stacked change has the lower one as its base 'so that CI and reviewers see its own part only'. CI takes the base from the pull request, but scripts/review.py start defaults to --base origin/main, and docs/review.md gives the command without --base. Tried with two stacked branches: if the lower one has committed its record, start dies with 'only reviews/upper.json may change under reviews/'; if not, both reviewers get the files of both changes, and the record names a different digest from the one for the lower base, so the Review job would refuse it. The text has to say to pass --base with the lower branch. Proof left out because the script behaves the same before the change; running start on a stacked branch with and without --base shows it.",
       "proof": null,
-      "status": "unproven"
+      "status": "unproven",
+      "answer": "Fixed: the text says to name the lower branch with --base.",
+      "answered_for": "40dab08da9ac954ee2fb28f1d40e17c17801dec879c7499f03a0243f80769ef2"
     },
     {
       "id": "1B3",
@@ -150,7 +219,9 @@
       "line": 36,
       "why": "'Before starting ... push the branch and open a draft'. A branch fresh from main equals main, and GitHub refuses a pull request without a commit between the two. An agent that follows the steps gets an error and has no claim, or starts to work unclaimed, which is what the rule is to prevent. It should say what to commit first, such as an empty commit. Not tried here, since it needs the network; opening a draft from a branch without commits settles it.",
       "proof": null,
-      "status": "unproven"
+      "status": "unproven",
+      "answer": "Fixed: the branch is pushed with an empty commit.",
+      "answered_for": "40dab08da9ac954ee2fb28f1d40e17c17801dec879c7499f03a0243f80769ef2"
     },
     {
       "id": "1B4",
@@ -159,7 +230,9 @@
       "line": 36,
       "why": "Reading the open pull requests and then opening a draft is a check followed by a claim. Two sessions that both read before either has opened its draft both see the files free, and both then hold a claim. 'What an open draft names is taken' is true for both, so they do the work twice or wait for each other. It should say to look again after opening the draft, and that for example the lower number wins. Playing two sessions through the written steps in that order settles it.",
       "proof": null,
-      "status": "unproven"
+      "status": "unproven",
+      "answer": "Fixed: look again after opening the draft; the lower number has the file.",
+      "answered_for": "40dab08da9ac954ee2fb28f1d40e17c17801dec879c7499f03a0243f80769ef2"
     },
     {
       "id": "1B5",
@@ -168,7 +241,73 @@
       "line": 40,
       "why": "Protocols are to stay in `proxies/`, and `outbound.rs` and `tunnel.rs` are for one change at a time, yet none of the three is anywhere in the tree at this change. 'A protocol stays in its folder' describes a layout that is not there, and a session that starts from main cannot tell where it belongs or which crate is meant. It should name what exists, with its path, or come with the change that adds these files.",
       "proof": "#!/usr/bin/env bash\n# Every source file and folder AGENTS.md names in backticks has to be somewhere in the tree.\nset -u\n[ -f AGENTS.md ] || exit 2\nnames=$(grep -oE '`[A-Za-z0-9_./-]+(\\.rs|/)`' AGENTS.md | tr -d '`' | sort -u)\nmissing=0\nfor name in $names; do\n    found=$(find . \\( -name .git -o -name target \\) -prune -o -path \"*/${name%/}\" -print | head -n 1)\n    [ -n \"$found\" ] || { echo \"not in the tree: $name\"; missing=1; }\ndone\n[ \"$missing\" = 0 ] || exit 10\n",
-      "status": "proven"
+      "status": "fixed"
+    },
+    {
+      "id": "2A1",
+      "title": "The rule for two claims on one file forbids the stacked changes that the next rule allows",
+      "file": "AGENTS.md",
+      "line": 39,
+      "why": "State: change 1 is open and names a file; change 2 lies on top of it, as the section allows, and has to touch the same file, which is a usual reason to stack. By 'if two name the same file, the lower number has it, and the other one yields' and 'what an open pull request names is taken until it is merged or closed', change 2 has to stop until change 1 is merged. By 'at most one that is not merged yet may lie below it' it may go on. No exception is stated, so one session waits for nothing while another goes on. Settled by saying whether a change may touch the files of the one it lies on. No script can show this, as it is a contradiction between rules.",
+      "proof": null,
+      "status": "unproven",
+      "answer": "Fixed: the files of the change below are open to the one on top of it.",
+      "answered_for": "40dab08da9ac954ee2fb28f1d40e17c17801dec879c7499f03a0243f80769ef2"
+    },
+    {
+      "id": "2A2",
+      "title": "A pull request that adds a file to its list later takes it from a session already working on it",
+      "file": "AGENTS.md",
+      "line": 39,
+      "why": "State: pull request 10 names a.rs; 11 names b.rs and work on it is under way; then 10 finds that it needs b.rs and adds it to its text. 'The lower number has it' gives b.rs to 10 and makes 11 throw its work away; 'what an open pull request names is taken' gives it to 11. The number stands for who claimed first only while the lists never change, and nothing says what to do when one grows or that a session has to look again then. That is the double work the section is meant to prevent. Settled by saying that a file added later goes to whoever named it first. No script can show this.",
+      "proof": null,
+      "status": "unproven",
+      "answer": "Fixed: a file that is added later goes to whoever named it first.",
+      "answered_for": "40dab08da9ac954ee2fb28f1d40e17c17801dec879c7499f03a0243f80769ef2"
+    },
+    {
+      "id": "2A3",
+      "title": "Bringing main in only at the merge, after the review, voids the record if main has changed a file of the change",
+      "file": "AGENTS.md",
+      "line": 49,
+      "why": "State: a change waits for a shared file such as README.md, as the rules tell it to, on a branch older than the change that held the file. That one is merged, this one is reviewed, and main is brought in 'when it is time to merge'. Tried with scripts/review.py: even where git merges the two edits of the file without a conflict, `verify` then says 'the change is not the one that was reviewed; review it again', and the whole round is lost. The text gives the condition (the files stay as they are) but orders the steps so that it fails in this case. Main should be brought in before the round starts if it has touched a file of the change. The script behaves as it was built to, so a proof would fire with any wording; comparing the order of the steps in the text settles it.",
+      "proof": null,
+      "status": "unproven",
+      "answer": "Fixed: if main has changed a file of the change, it is brought in before the round.",
+      "answered_for": "40dab08da9ac954ee2fb28f1d40e17c17801dec879c7499f03a0243f80769ef2"
+    },
+    {
+      "id": "2B1",
+      "title": "The rule that only the owner of a branch may push to it or start its review leaves outside contributions and dependabot without a way to be reviewed",
+      "file": "AGENTS.md",
+      "line": 36,
+      "why": "The rule has no exception: others do not push to a branch or start a round of review for it, and 'the owner starts the rounds'. CONTRIBUTING.md says the opposite for contributors: the Review check stays red until a maintainer has had the change reviewed, and 'nothing is asked of you for it'. The record has to be committed in the same pull request (docs/review.md, and verify fails without it), so the maintainer has to start the round and push the record to a branch someone else owns. The same goes for dependabot's pull requests, whose owner can start nothing. Followed as written, those changes can never turn green. The rule should except a maintainer reviewing a contributor's or a bot's branch. No proof, as two documents contradict each other; reading both, and the Review job, which has no exception for such pull requests, settles it.",
+      "proof": null,
+      "status": "unproven",
+      "answer": "Fixed: for the branch of a contributor or a bot, a maintainer does what the owner would.",
+      "answered_for": "40dab08da9ac954ee2fb28f1d40e17c17801dec879c7499f03a0243f80769ef2"
+    },
+    {
+      "id": "2B2",
+      "title": "Leaving the parity/oracle/main.go part to a later change lets a protocol merge with parity answers that nobody compares",
+      "file": "AGENTS.md",
+      "line": 48,
+      "why": "main.go lists the parity folders by name. A protocol that brings a new folder of cases and leaves the main.go part to a change that follows, as this line permits, gets a green Parity job although the reference was never asked. Tried with parity/newproto/cases/a.json and a made-up answer: the oracle does not mention the folder at all. That goes against 'What parity/ compares has to agree' and against the claim that CI asks again on every change. The wiring should come before the cases or with them, or the oracle should refuse a folder it does not know. No proof attached, since the oracle's own behaviour is older than this change; adding such a folder and running 'go run .' in parity/oracle shows it.",
+      "proof": null,
+      "status": "unproven",
+      "answer": "Fixed: cases that the oracle does not know of wait for the change that tells it.",
+      "answered_for": "40dab08da9ac954ee2fb28f1d40e17c17801dec879c7499f03a0243f80769ef2"
+    },
+    {
+      "id": "2B3",
+      "title": "For a stacked change only start is given the other base, though report needs it too",
+      "file": "AGENTS.md",
+      "line": 43,
+      "why": "On a branch on top of another unmerged one, 'scripts/review.py report' as docs/review.md and the pull request template give it compares with origin/main. In a scratch repository with a record on both branches it exits 1 with 'this change needs its own record and nothing else under reviews/'; with --base origin/BRANCH it works. An author following the text cannot produce the report the pull request asks for. The text should name the base for report (and verify) as well. It fails loudly, so this is small. No proof attached, since the default of the script is older than this change; the commands above settle it.",
+      "proof": null,
+      "status": "unproven",
+      "answer": "Fixed: the base is named at every step that takes it.",
+      "answered_for": "40dab08da9ac954ee2fb28f1d40e17c17801dec879c7499f03a0243f80769ef2"
     }
   ]
 }
