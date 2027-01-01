@@ -75,16 +75,34 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read # to check out
+    env:
+      CARGO_INCREMENTAL: 0 # Of no use to a later run, and large.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Install Rust
         run: rustup toolchain install
+      # Dependencies only, and only for these exact ones. A release is built without it.
+      - name: Keep the built dependencies
+        id: dependencies
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            target
+          key: apple-macos-26-${{ hashFiles('Cargo.lock', '**/Cargo.toml', 'rust-toolchain.toml', 'scripts/build-apple.sh') }}
       - name: Test on macOS
         run: cargo test --workspace --locked
       - name: Build and check Clash.xcframework
         run: scripts/build-apple.sh
+      - name: Leave our own crates out of what is kept
+        if: steps.dependencies.outputs.cache-hit != 'true'
+        run: |
+          cargo clean --workspace
+          (cd target && printf -- '--target=%s\n' *-apple-*) | xargs cargo clean --workspace --release
+          [ -z "$(find target -name '*clash*')" ]
 
   parity:
     name: Parity

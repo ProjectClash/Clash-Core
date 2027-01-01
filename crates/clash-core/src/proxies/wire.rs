@@ -115,6 +115,11 @@ impl Wire {
                 self.room = held;
                 return Poll::Pending;
             }
+            if more == 0 && self.start == self.end {
+                // Nobody reads any more, and the other direction may go on for long.
+                (self.start, self.end) = (0, 0);
+                self.room = Vec::new();
+            }
             ready!(read)?;
             match more {
                 0 if self.start == self.end => return Poll::Ready(Ok(false)),
@@ -198,6 +203,7 @@ mod tests {
                     break;
                 }
             }
+            assert_eq!(at, sent.len());
             writer.await.unwrap();
             assert!(!poll_fn(|cx| wire.poll_fill(cx, 1)).await.unwrap());
         }
@@ -219,6 +225,8 @@ mod tests {
         // No more than there is.
         wire.skip(9);
         assert!(!poll_fn(|cx| wire.poll_fill(cx, 1)).await.unwrap());
+        // The other direction may go on for long.
+        assert_eq!(wire.room.capacity(), 0);
     }
 
     #[tokio::test]

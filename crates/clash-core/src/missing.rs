@@ -67,6 +67,12 @@ fn parts(config: &Config) -> Vec<String> {
             _ => None,
         })
         .collect();
+    let is_hasty = |outbound: &Outbound| match outbound {
+        Outbound::Proxy(proxy) => {
+            (proxy.options.common()).is_some_and(|(_, common)| common.tfo || common.mptcp)
+        }
+        Outbound::Group(_) => false,
+    };
     let parts = [
         ("external-controller", has_api),
         (
@@ -100,6 +106,19 @@ fn parts(config: &Config) -> Vec<String> {
         ("tuic-server", profile.tuic_server.enable),
         ("sniffer", profile.sniffer.enable),
         ("ntp", profile.ntp.enable),
+        ("iptables", profile.iptables.enable),
+        ("geo-auto-update", profile.geo_auto_update),
+        (
+            "tfo and mptcp",
+            profile.inbound_tfo
+                || profile.inbound_mptcp
+                || config.outbounds.by_name.values().any(is_hasty),
+        ),
+        (
+            "dialer-ip4p-convert",
+            profile.experimental.dialer_ip4p_convert,
+        ),
+        ("listen-routing-mark", profile.dns.listen_routing_mark != 0),
         (
             "rules by process, on this system",
             has_process_rules && !process::IS_KNOWN,
@@ -147,6 +166,21 @@ mod tests {
         let text = "tls: {custom-certifactes: [x]}\nproxies: [{name: a, type: rematch}]";
         let wanted = ["tls: custom-certifactes", "proxies of type Rematch"];
         assert_eq!(parts(text), wanted);
+        let text = "iptables: {enable: true}
+geo-auto-update: true
+inbound-tfo: true
+inbound-mptcp: true
+experimental: {dialer-ip4p-convert: true}
+proxies: [{name: a, type: direct, tfo: true}]";
+        let wanted = [
+            "iptables",
+            "geo-auto-update",
+            "tfo and mptcp",
+            "dialer-ip4p-convert",
+        ];
+        assert_eq!(parts(text), wanted);
+        let text = "proxies: [{name: a, type: direct, mptcp: true}]";
+        assert_eq!(parts(text), ["tfo and mptcp"]);
         let text = "external-controller: 127.0.0.1:1
 dns: {enable: true, nameserver: [192.0.2.1, 'quic://192.0.2.1']}
 proxy-groups: [{name: g, type: select, proxies: [a, c]}]
