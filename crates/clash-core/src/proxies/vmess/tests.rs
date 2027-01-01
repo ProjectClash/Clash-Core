@@ -976,6 +976,11 @@ async fn protocols_that_cannot_be_offered_are_refused_and_nothing_is_sent() {
                 "invalid NextProtos value",
             ),
             (vec!["a".repeat(255); 256], "NextProtos values too large"),
+            // They fit by themselves, and not with the rest of a greeting.
+            (
+                [vec!["a".repeat(255); 255], vec!["a".repeat(254)]].concat(),
+                "NextProtos values too large",
+            ),
         ] {
             let (near, mut server) = Near::new().await;
             let options = Vmess {

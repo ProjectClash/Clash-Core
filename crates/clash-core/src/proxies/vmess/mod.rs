@@ -209,12 +209,15 @@ fn host_field(options: &Ws) -> Option<&str> {
         .filter(|host| !host.is_empty())
 }
 
+/// What the rest of a greeting may need of the 65,535 bytes that its parts have together.
+const ROOM: usize = 4096;
+
 /// Refuses protocols that there is no room for in a greeting, in the words of Go.
 fn offer(protocols: &[&str]) -> io::Result<()> {
     if !(protocols.iter()).all(|one| (1..=255).contains(&one.len())) {
         return Err(broken("tls: invalid NextProtos value"));
     }
-    if protocols.iter().map(|one| 1 + one.len()).sum::<usize>() > usize::from(u16::MAX) {
+    if protocols.iter().map(|one| 1 + one.len()).sum::<usize>() > usize::from(u16::MAX) - ROOM {
         return Err(broken("tls: NextProtos values too large"));
     }
     Ok(())
