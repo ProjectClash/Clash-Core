@@ -3,7 +3,7 @@
 //! Some servers that mihomo speaks to are refused here, as what this is built on does not know them. Nothing is sent
 //! to them but the greeting.
 //!
-//! - A certificate of version 1, even if it is pinned or nobody asks for a good one. It signs nothing that is believed.
+//! - One whose own certificate is of version 1, if not that is pinned but the one that signed it. That one may be.
 //! - One with a key of RSA of fewer than 2048 bits, or on the curve P-521, pinned or not.
 //! - One that says it may sign others, if the one that signed it is pinned.
 //! - A name that is none, like `-a.test` or one with letters that are not of ASCII, even with `skip-cert-verify`.
@@ -15,16 +15,18 @@ use std::sync::Arc;
 
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::client::{Resumption, verify_server_name};
-use rustls::crypto::{verify_tls12_signature, verify_tls13_signature};
+use rustls::crypto::verify_tls13_signature_with_raw_key;
 use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName, UnixTime};
 use rustls::server::ParsedCertificate;
-use rustls::{ClientConfig, DigitallySignedStruct, SignatureScheme};
+use rustls::{CertificateError, ClientConfig, DigitallySignedStruct, SignatureScheme};
 use sha2::{Digest, Sha256};
 use tokio_rustls::TlsConnector;
+use webpki::{ExtendedKeyUsageValidator, KeyPurposeId, KeyPurposeIdIter, RawPublicKeyEntity};
 
 use super::Way;
 use super::issuer;
+use super::records::{Greeted, Records};
 use super::wire::broken;
 use crate::Error;
 use crate::error::error;
@@ -115,8 +117,30 @@ fn server_name(text: &str) -> Result<ServerName<'static>, Error> {
         .map_err(|_| Error(format!("tls: {text} is not the name of a server")))
 }
 
+/// Takes a certificate that is for servers, or for anything, or does not say what it is for.
+struct ForServers;
+
+impl ExtendedKeyUsageValidator for ForServers {
+    fn validate(&self, purposes: KeyPurposeIdIter<'_, '_>) -> Result<(), webpki::Error> {
+        let mut is_said = false;
+        for purpose in purposes {
+            let purpose = purpose?;
+            if (issuer::SERVERS.iter()).any(|one| KeyPurposeId::new(one) == purpose) {
+                return Ok(());
+            }
+            is_said = true;
+        }
+        let why = webpki::Error::EndEntityUsedAsCa;
+        if is_said { Err(why) } else { Ok(()) }
+    }
+}
+
+/// Asks the system whether a certificate is good for a name.
+type Ask =
+    fn(&[&CertificateDer<'_>], &ServerName<'_>, &[u8], UnixTime) -> Result<(), rustls::Error>;
+
 #[derive(Debug)]
-struct Verifier(Trust);
+struct Verifier(Trust, Ask);
 
 impl ServerCertVerifier for Verifier {
     fn verify_server_cert(
@@ -130,7 +154,7 @@ impl ServerCertVerifier for Verifier {
         let chain: Vec<_> = std::iter::once(own).chain(between).collect();
         match &self.0 {
             Trust::Anyone => {}
-            Trust::System(other) => check(&chain, other.as_ref().unwrap_or(name), ocsp, now)?,
+            Trust::System(other) => self.1(&chain, other.as_ref().unwrap_or(name), ocsp, now)?,
             Trust::One(digest, other) => {
                 let found = chain
                     .iter()
@@ -145,10 +169,16 @@ impl ServerCertVerifier for Verifier {
                     let bad = |why| rustls::Error::General(format!("bad certificate: {why}"));
                     let root = webpki::anchor_from_trusted_cert(chain[at]).map_err(bad)?;
                     // Of what the server sends, only what leads to the root counts.
-                    let is_short = |path: &webpki::VerifiedPath<'_>| {
-                        let is_short = path.intermediate_certificates().count() <= most;
-                        let why = webpki::Error::PathLenConstraintViolated;
-                        if is_short { Ok(()) } else { Err(why) }
+                    let is_good = |path: &webpki::VerifiedPath<'_>| {
+                        if path.intermediate_certificates().count() > most {
+                            return Err(webpki::Error::PathLenConstraintViolated);
+                        }
+                        // What checked them does not look at whether their keys are there for signing.
+                        for one in path.intermediate_certificates() {
+                            let checked = issuer::check(&one.der(), now);
+                            checked.map_err(|_| webpki::Error::EndEntityUsedAsCa)?;
+                        }
+                        Ok(())
                     };
                     let parsed = webpki::EndEntityCert::try_from(own).map_err(bad)?;
                     parsed
@@ -157,9 +187,9 @@ impl ServerCertVerifier for Verifier {
                             &[root],
                             &between[..at - 1],
                             now,
-                            webpki::KeyUsage::server_auth(),
+                            ForServers,
                             None,
-                            Some(&is_short),
+                            Some(&is_good),
                         )
                         .map_err(bad)?;
                     let own = ParsedCertificate::try_from(own)?;
@@ -181,7 +211,19 @@ impl ServerCertVerifier for Verifier {
         signature: &DigitallySignedStruct,
     ) -> Result<HandshakeSignatureValid, rustls::Error> {
         let known = &CRYPTO.signature_verification_algorithms;
-        verify_tls12_signature(message, own, signature, known)
+        // `rustls` would read all of the certificate once more. That it is good was said above, or nobody asked for it.
+        let key = issuer::key(own).ok_or(CertificateError::BadEncoding)?;
+        let key = RawPublicKeyEntity::try_from(&key).map_err(|_| CertificateError::BadEncoding)?;
+        let mut of_scheme = known.mapping.iter().filter(|it| it.0 == signature.scheme);
+        let is_good = of_scheme.any(|(_, all)| {
+            all.iter()
+                .any(|one| (key.verify_signature(*one, message, signature.signature())).is_ok())
+        });
+        if is_good {
+            Ok(HandshakeSignatureValid::assertion())
+        } else {
+            Err(CertificateError::BadSignature.into())
+        }
     }
 
     fn verify_tls13_signature(
@@ -191,7 +233,8 @@ impl ServerCertVerifier for Verifier {
         signature: &DigitallySignedStruct,
     ) -> Result<HandshakeSignatureValid, rustls::Error> {
         let known = &CRYPTO.signature_verification_algorithms;
-        verify_tls13_signature(message, own, signature, known)
+        let key = issuer::key(own).ok_or(CertificateError::BadEncoding)?;
+        verify_tls13_signature_with_raw_key(message, &key, signature, known)
     }
 
     fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
@@ -240,6 +283,20 @@ impl Options<'_> {
         Ok(())
     }
 
+    fn trust(&self) -> Result<Trust, Error> {
+        let other = match self.name_cert_verify {
+            "" => None,
+            other => Some(server_name(other)?),
+        };
+        Ok(if !self.fingerprint.is_empty() {
+            Trust::One(pin(self.fingerprint)?, other)
+        } else if self.skip_cert_verify && other.is_none() {
+            Trust::Anyone
+        } else {
+            Trust::System(other)
+        })
+    }
+
     /// Greets a server. What goes over the stream that comes out is for it alone.
     ///
     /// # Errors
@@ -247,22 +304,12 @@ impl Options<'_> {
     pub async fn connect(&self, stream: BoxStream, find: Find<'_>) -> io::Result<BoxStream> {
         let wrong = |why: Error| io::Error::other(why.0);
         let name = server_name(self.name).map_err(wrong)?;
-        let other = match self.name_cert_verify {
-            "" => None,
-            other => Some(server_name(other).map_err(wrong)?),
-        };
-        let trust = if !self.fingerprint.is_empty() {
-            Trust::One(pin(self.fingerprint).map_err(wrong)?, other)
-        } else if self.skip_cert_verify && other.is_none() {
-            Trust::Anyone
-        } else {
-            Trust::System(other)
-        };
+        let trust = self.trust().map_err(wrong)?;
         let builder = ClientConfig::builder_with_provider(Arc::clone(&CRYPTO))
             .with_safe_default_protocol_versions()
             .map_err(io::Error::other)?
             .dangerous()
-            .with_custom_certificate_verifier(Arc::new(Verifier(trust)));
+            .with_custom_certificate_verifier(Arc::new(Verifier(trust, check)));
         let mut config = if self.certificate.is_empty() && self.private_key.is_empty() {
             builder.with_no_client_auth()
         } else {
@@ -276,7 +323,8 @@ impl Options<'_> {
             .map(|name| name.as_bytes().to_vec())
             .collect();
         let connector = TlsConnector::from(Arc::new(config));
-        Ok(Box::new(connector.connect(name, stream).await?))
+        let greeted = connector.connect(name, Records::new(stream)).await?;
+        Ok(Box::new(Greeted(greeted)))
     }
 }
 
@@ -300,19 +348,22 @@ mod tests {
     use std::sync::Arc;
 
     use rcgen::{
-        BasicConstraints, CertificateParams, CertifiedIssuer, ExtendedKeyUsagePurpose, IsCa,
-        KeyPair,
+        BasicConstraints, CertificateParams, CertifiedIssuer, CustomExtension,
+        ExtendedKeyUsagePurpose, IsCa, KeyPair, KeyUsagePurpose,
     };
     use rustls::pki_types::pem::PemObject;
     use rustls::pki_types::{CertificateDer, PrivateKeyDer};
     use rustls::server::{Acceptor, WebPkiClientVerifier};
     use rustls::sign::{CertifiedKey, SingleCertAndKey};
     use rustls::version::{TLS12, TLS13};
-    use rustls::{RootCertStore, ServerConfig};
+    use rustls::{RootCertStore, ServerConfig, SupportedProtocolVersion};
     use sha2::{Digest, Sha256};
     use tokio_rustls::{LazyConfigAcceptor, TlsAcceptor};
 
-    use super::{Options, open, own, pin};
+    use super::{
+        Options, ServerCertVerifier, Trust, UnixTime, Verifier, issuer as reader, open, own, pin,
+        server_name,
+    };
     use crate::Error;
     use crate::proxies::testing::Near;
     use crate::tls::CRYPTO;
@@ -335,9 +386,17 @@ mod tests {
 
     /// What a server for a.test and 192.0.2.1 shows: its own certificate, and those that signed it, the nearest first.
     fn shown(by: &[&Issuer]) -> (Vec<CertificateDer<'static>>, PrivateKeyDer<'static>) {
+        shown_with(by, |_| ())
+    }
+
+    fn shown_with(
+        by: &[&Issuer],
+        change: impl FnOnce(&mut CertificateParams),
+    ) -> (Vec<CertificateDer<'static>>, PrivateKeyDer<'static>) {
         let names = vec!["a.test".to_owned(), "192.0.2.1".to_owned()];
         let key = KeyPair::generate().unwrap();
-        let own = CertificateParams::new(names).unwrap();
+        let mut own = CertificateParams::new(names).unwrap();
+        change(&mut own);
         let own = own.signed_by(&key, by[0]).unwrap();
         let others = by.iter().map(|one| one.der().clone());
         let chain = std::iter::once(own.der().clone()).chain(others).collect();
@@ -430,6 +489,42 @@ mod tests {
         }
     }
 
+    /// The system knows none of the certificates here, so that something else has to answer for it.
+    #[test]
+    fn the_system_is_asked_for_the_name_to_verify() {
+        let (chain, _) = shown(&[&issuer(None, |_| ())]);
+        for (verify, asked) in [("", "a.test"), ("b.test", "b.test")] {
+            for skip_cert_verify in [false, true] {
+                let options = Options {
+                    name: "a.test",
+                    name_cert_verify: verify,
+                    skip_cert_verify,
+                    ..Options::default()
+                };
+                let trust = options.trust().unwrap();
+                if skip_cert_verify && verify.is_empty() {
+                    assert!(matches!(trust, Trust::Anyone));
+                    continue;
+                }
+                let told = |ask| {
+                    let trust = options.trust().unwrap();
+                    let name = server_name(options.name).unwrap();
+                    let now = UnixTime::now();
+                    Verifier(trust, ask)
+                        .verify_server_cert(&chain[0], &chain[1..], &name, &[], now)
+                        .map(|_| ())
+                        .map_err(|why| why.to_string())
+                };
+                let why = told(|chain, name, _, _| {
+                    let said = format!("{} for {}", chain.len(), name.to_str());
+                    Err(rustls::Error::General(said))
+                });
+                assert_eq!(why, Err(format!("unexpected error: 2 for {asked}")));
+                assert_eq!(told(|_, _, _, _| Ok(())), Ok(()));
+            }
+        }
+    }
+
     #[tokio::test]
     async fn a_pinned_issuer_has_to_be_good_itself() {
         let few = |count| IsCa::Ca(BasicConstraints::Constrained(count));
@@ -445,7 +540,15 @@ mod tests {
         let of_clients = issuer(None, |it| {
             it.extended_key_usages = vec![ExtendedKeyUsagePurpose::ClientAuth];
         });
+        let no_signer = issuer(Some(&good), |it| {
+            it.key_usages = vec![KeyUsagePurpose::DigitalSignature];
+        });
+        let of_anyone = issuer(Some(&good), |it| {
+            it.extended_key_usages = vec![ExtendedKeyUsagePurpose::Any];
+        });
         for (case, chain, is_trusted) in [
+            ("may not sign", vec![&no_signer, &good], false),
+            ("for anyone", vec![&of_anyone, &good], true),
             ("good", vec![&good], true),
             ("one between", vec![&between, &good], true),
             ("expired", vec![&old], false),
@@ -467,7 +570,142 @@ mod tests {
         }
     }
 
-    /// Servers send more than what is needed, and in any order.
+    #[tokio::test]
+    async fn a_server_shows_what_is_for_servers() {
+        use ExtendedKeyUsagePurpose::{Any, ClientAuth, ServerAuth};
+        let root = issuer(None, |_| ());
+        for (purposes, is_trusted) in [
+            (vec![], true),
+            (vec![ServerAuth], true),
+            (vec![ClientAuth, Any], true),
+            (vec![ClientAuth], false),
+        ] {
+            let case = format!("{purposes:?}");
+            let shown = shown_with(&[&root], |it| it.extended_key_usages = purposes);
+            let pinned = digest(root.der());
+            let options = Options {
+                name: "a.test",
+                fingerprint: &pinned,
+                ..Options::default()
+            };
+            let greeted = greet(&shown, None, options).await;
+            assert_eq!(greeted.is_ok(), is_trusted, "{case}: {greeted:?}");
+        }
+    }
+
+    fn tagged(tag: u8, held: &[u8]) -> Vec<u8> {
+        let length = held.len() as u16;
+        let [high, low] = length.to_be_bytes();
+        match length {
+            0..=0x7f => [&[tag, low], held].concat(),
+            0x80..=0xff => [&[tag, 0x81, low], held].concat(),
+            _ => [&[tag, 0x82, high, low], held].concat(),
+        }
+    }
+
+    /// Makes a certificate of version 1 of another: without the version, and without extensions. Its signature is wrong then.
+    fn first_version(of: &[u8]) -> CertificateDer<'static> {
+        let mut whole = reader::expect(&mut &*of, reader::SEQUENCE).unwrap();
+        let mut fields = reader::expect(&mut whole, reader::SEQUENCE).unwrap();
+        let mut kept = Vec::new();
+        while let Some((tag, held)) = reader::take(&mut fields) {
+            if ![reader::VERSION, reader::EXTENSIONS].contains(&tag) {
+                kept.extend(tagged(tag, held));
+            }
+        }
+        let fields = tagged(reader::SEQUENCE, &kept);
+        tagged(reader::SEQUENCE, &[&fields, whole].concat()).into()
+    }
+
+    /// Nobody looks at more than the key if everyone is trusted, or this very certificate.
+    #[tokio::test]
+    async fn a_certificate_that_is_not_read_may_be_odd() {
+        let root = issuer(None, |_| ());
+        let unknown = shown_with(&[&root], |it| {
+            let mut unknown = CustomExtension::from_oid_content(&[1, 2, 3, 4], vec![5, 0]);
+            unknown.set_criticality(true);
+            it.custom_extensions = vec![unknown];
+        });
+        let mut old = shown(&[&root]);
+        old.0[0] = first_version(&old.0[0]);
+        for shown in [unknown, old] {
+            let (own, root) = (digest(&shown.0[0]), digest(root.der()));
+            for (pinned, skip_cert_verify, is_trusted) in
+                [("", true, true), (&own, false, true), (&root, false, false)]
+            {
+                for version in [&TLS12, &TLS13] {
+                    let options = Options {
+                        name: "a.test",
+                        fingerprint: pinned,
+                        skip_cert_verify,
+                        ..Options::default()
+                    };
+                    let why = met(&shown.0, &shown.1, version, options).await;
+                    assert_eq!(why.is_none(), is_trusted, "{pinned} {version:?}: {why:?}");
+                }
+            }
+        }
+    }
+
+    /// It had no way to say whether it may sign, so that it may, as in Go.
+    #[tokio::test]
+    async fn an_issuer_of_version_1_can_be_pinned() {
+        let root = issuer(None, |_| ());
+        let mut shown = shown(&[&root]);
+        shown.0[1] = first_version(root.der());
+        for (name, is_trusted) in [("a.test", true), ("b.test", false)] {
+            let pinned = digest(&shown.0[1]);
+            let options = Options {
+                name,
+                fingerprint: &pinned,
+                ..Options::default()
+            };
+            let greeted = greet(&shown, None, options).await;
+            assert_eq!(greeted.is_ok(), is_trusted, "{name}: {greeted:?}");
+        }
+    }
+
+    /// Some servers just leave, as they do without TLS. That is no error unless they do it in the middle of something.
+    #[tokio::test]
+    async fn a_server_may_leave_without_a_word() {
+        let root = issuer(None, |_| ());
+        let shown = shown(&[&root]);
+        for (rest, is_end) in [
+            (&[][..], true),
+            (&[23, 3], false),
+            (&[23, 3, 3, 0, 50], false),
+            (&[23, 3, 3, 0, 50, 1, 2], false),
+        ] {
+            let setup = ServerConfig::builder_with_provider(Arc::clone(&CRYPTO))
+                .with_safe_default_protocol_versions()
+                .unwrap()
+                .with_no_client_auth()
+                .with_single_cert(shown.0.clone(), shown.1.clone_key());
+            let greeter = TlsAcceptor::from(Arc::new(setup.unwrap()));
+            let (near, server) = Near::new().await;
+            let options = Options {
+                name: "a.test",
+                skip_cert_verify: true,
+                ..Options::default()
+            };
+            let served = async {
+                let mut stream = greeter.accept(server.stream).await.unwrap();
+                stream.write_all(b"bye").await.unwrap();
+                stream.flush().await.unwrap();
+                let (mut stream, _) = stream.into_inner();
+                stream.write_all(rest).await.unwrap();
+            };
+            let (opened, ()) = tokio::join!(open(&near, Some(options)), served);
+            let mut heard = Vec::new();
+            let mut stream = opened.unwrap();
+            let end = stream.read_to_end(&mut heard).await;
+            assert_eq!(heard, b"bye");
+            assert_eq!(end.is_ok(), is_end, "{rest:?}: {end:?}");
+            assert_eq!(stream.read(&mut [0; 1]).await.is_ok(), is_end);
+        }
+    }
+
+    /// Servers send more than what is needed in front of the one that is pinned. What is behind it is not looked at.
     #[tokio::test]
     async fn only_what_leads_to_a_pinned_issuer_counts() {
         let few = |count| IsCa::Ca(BasicConstraints::Constrained(count));
@@ -518,6 +756,26 @@ mod tests {
         assert!(why.contains("parse certificate failed"), "{why}");
     }
 
+    /// Greets a server that shows this and has this key, whether it is the right one or not. Gives why it is not trusted.
+    async fn met(
+        chain: &[CertificateDer<'static>],
+        key: &PrivateKeyDer<'_>,
+        version: &'static SupportedProtocolVersion,
+        options: Options<'_>,
+    ) -> Option<String> {
+        let key = CRYPTO.key_provider.load_private_key(key.clone_key());
+        let shown = CertifiedKey::new(chain.to_vec(), key.unwrap());
+        let setup = ServerConfig::builder_with_provider(Arc::clone(&CRYPTO))
+            .with_protocol_versions(&[version])
+            .unwrap()
+            .with_no_client_auth()
+            .with_cert_resolver(Arc::new(SingleCertAndKey::from(shown)));
+        let (near, server) = Near::new().await;
+        let greeter = TlsAcceptor::from(Arc::new(setup));
+        let (opened, _) = tokio::join!(open(&near, Some(options)), greeter.accept(server.stream));
+        opened.err().map(|why| why.to_string())
+    }
+
     /// Anyone can show the certificate of a server. Only the server has its key.
     #[tokio::test]
     async fn a_server_has_to_have_the_key_of_what_it_shows() {
@@ -528,24 +786,13 @@ mod tests {
         for version in [&TLS12, &TLS13] {
             for (key, is_trusted) in [(&shown.1, true), (&other, false)] {
                 for (pinned, skip_cert_verify) in [(&*own, false), (&*root, false), ("", true)] {
-                    let key = CRYPTO.key_provider.load_private_key(key.clone_key());
-                    let shown = CertifiedKey::new(shown.0.clone(), key.unwrap());
-                    let setup = ServerConfig::builder_with_provider(Arc::clone(&CRYPTO))
-                        .with_protocol_versions(&[version])
-                        .unwrap()
-                        .with_no_client_auth()
-                        .with_cert_resolver(Arc::new(SingleCertAndKey::from(shown)));
-                    let (near, server) = Near::new().await;
                     let options = Options {
                         name: "a.test",
                         fingerprint: pinned,
                         skip_cert_verify,
                         ..Options::default()
                     };
-                    let greeter = TlsAcceptor::from(Arc::new(setup));
-                    let (opened, _) =
-                        tokio::join!(open(&near, Some(options)), greeter.accept(server.stream));
-                    let why = opened.err().map(|why| why.to_string());
+                    let why = met(&shown.0, key, version, options).await;
                     let case = format!("{version:?} {pinned} {why:?}");
                     assert_eq!(why.is_none(), is_trusted, "{case}");
                     let is_signature = why.is_none_or(|why| why.contains("BadSignature"));

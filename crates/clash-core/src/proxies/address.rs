@@ -256,6 +256,32 @@ mod tests {
         assert!(out.is_empty());
     }
 
+    /// A server may know names that are none for us, but how long one is has to fit into a byte.
+    #[test]
+    fn any_name_can_be_left_to_the_server() {
+        let mut out = b"before".to_vec();
+        Address::Name("not a name", 258)
+            .write_any(&mut out)
+            .unwrap();
+        assert_eq!(out, b"before\x03\x0anot a name\x01\x02");
+        let ip = Address::Ip("192.0.2.1:258".parse().unwrap());
+        let mut out = Vec::new();
+        ip.write_any(&mut out).unwrap();
+        assert_eq!(out, written(ip));
+        for (length, is_good) in [(255, true), (256, false), (300, false)] {
+            let name = "a".repeat(length);
+            let mut out = Vec::new();
+            let wrote = Address::Name(&name, 1).write_any(&mut out);
+            let expected = if is_good {
+                Ok(())
+            } else {
+                Err(Broken::Unsupported)
+            };
+            assert_eq!(wrote, expected);
+            assert_eq!(out.len(), if is_good { 2 + length + 2 } else { 0 });
+        }
+    }
+
     #[test]
     fn names_are_what_go_takes_for_one() {
         let label = "a".repeat(63);
