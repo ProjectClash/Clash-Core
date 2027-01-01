@@ -306,6 +306,22 @@ print(review.run(["bash", "-c", "exit 3"], review.Path.cwd()))
         time.sleep(3)
         self.assertFalse(mark.exists())
 
+    def test_a_planted_defect_that_hangs_costs_no_more_than_the_tests_are_worth(self):
+        # The tests pass at once on the real change, and hang on any other.
+        (self.root.parent / "real.py").write_text(AFTER)
+        self.git("config", "review.test", f"cmp -s ports.py '{self.root.parent}/real.py' || sleep 30")
+        code = "review.SHORTEST = 1; review.sys.argv = ['review.py', 'start', '--base', 'main']; review.main()"
+        began = time.monotonic()
+        self.python(code)
+        self.assertLess(time.monotonic() - began, 30)
+        for reviewer in self.state()["reviewers"]:
+            # A test that hangs is one that noticed.
+            self.assertEqual(reviewer["planted"]["tests_noticed"], reviewer["planted"]["tests_tried"])
+
+    def test_the_limit_for_planted_defects_goes_by_the_time_on_the_real_change(self):
+        code = "print([review.limit_after(took) for took in (0, 1, 60, 100, 240, 1199)])"
+        self.assertEqual(self.python(code), "[120, 120, 300, 500, 1200, 1200]\n")
+
     def test_uncommitted_work_and_failing_tests_are_refused(self):
         self.write("ports.py", AFTER + "\n")
         self.assertIn("commit everything", self.review("start", code=1))
