@@ -10,14 +10,17 @@
 //! - It takes up to 4 MiB that nobody has read yet, and this takes 1 MiB, as a phone has little memory.
 //! - It takes any status and any field of a message, compressed or not, and hands out what is in it. Here the server has to
 //!   answer 200 with messages as above, as all else is no answer to this.
-//! - It takes any number of frames with nothing in them. Here the connection ends with the hundred and first, however slowly
-//!   they come, as `h2` counts them and has no option for it.
+//! - It takes any number of frames with nothing in them. Here one at the start and one behind each that has something in it
+//!   are free, and the hundred and first of the others ends the connection, however slowly they come. `h2` counts them so and
+//!   has no option for it.
 //! - It can share connections. This cannot yet, and refuses the options for it.
 
+use std::future::poll_fn;
 use std::io;
 use std::net::Ipv6Addr;
-use std::pin::Pin;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::pin::{Pin, pin};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::task::{Context, Poll, Waker, ready};
 use std::time::Duration;
 
@@ -29,7 +32,7 @@ use http::uri::{Authority, PathAndQuery, Scheme, Uri};
 use http::{Method, Request, StatusCode, Version};
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::sync::oneshot;
-use tokio::time::{Instant, sleep, timeout};
+use tokio::time::{Instant, sleep, sleep_until, timeout, timeout_at};
 
 use crate::Error;
 use crate::config::proxy_options::Grpc;
@@ -40,8 +43,9 @@ use crate::stream::BoxStream;
 /// has to give.
 const WINDOW: u32 = 1 << 20;
 /// What short frames may cost in the books of `h2` before they are taken out: 256 bytes each, less what is in them. With
-/// more it ends the connection. They are taken out as they come, and the window is full before this is used up.
-const SHORT: usize = 256 * WINDOW as usize;
+/// more it ends the connection. They are taken out after every read, which brings a few thousand of them at most, so that
+/// this is never used up. A window full of them would take 80 MiB.
+const SHORT: usize = 4 << 20;
 /// How much is read before the server is told that it may send as much again.
 const SHARE: usize = 64 << 10;
 /// How much is taken to be sent before the server has it.
@@ -93,7 +97,13 @@ pub async fn open(stream: BoxStream, host: &str, options: &Grpc) -> io::Result<B
 
     let heard = Arc::new(Mutex::new(Instant::now()));
     let queue = Arc::<Mutex<Queue>>::default();
-    let stream = Heard(stream, Arc::clone(&heard), Arc::clone(&queue));
+    let turn = Arc::<Turn>::default();
+    let stream = Heard {
+        stream,
+        last: Arc::clone(&heard),
+        queue: Arc::clone(&queue),
+        turn: Arc::clone(&turn),
+    };
     let (mut sender, mut connection) = h2::client::Builder::new()
         .enable_push(false)
         .initial_window_size(WINDOW)
@@ -106,6 +116,12 @@ pub async fn open(stream: BoxStream, host: &str, options: &Grpc) -> io::Result<B
     let (answer, sending) = sender.send_request(request, false).map_err(failed)?;
     let pings = connection.ping_pong().filter(|_| every > 0);
     let pings = pings.map(|pings| (pings, Duration::from_secs(every), heard));
+    let out = Arc::new(Mutex::new(Out {
+        sending,
+        bytes: Bytes::new(),
+        queue,
+    }));
+    let rest = Arc::clone(&out);
     let inbox = Arc::<Mutex<Inbox>>::default();
     let (writes, writes_no_more) = oneshot::channel();
     let (reads, reads_no_more) = oneshot::channel();
@@ -117,12 +133,22 @@ pub async fn open(stream: BoxStream, host: &str, options: &Grpc) -> io::Result<B
                 _ = reads_no_more => {}
             }
         };
-        tokio::join!(drive(connection, pings, writes_no_more), received)
+        let mut both = pin!(async {
+            tokio::join!(drive(connection, pings, rest, writes_no_more), received);
+        });
+        poll_fn(|cx| {
+            loop {
+                let done = both.as_mut().poll(cx);
+                // It stopped only to let the other one take out what came.
+                if done.is_ready() || !turn.is_given.swap(false, Ordering::Relaxed) {
+                    return done;
+                }
+            }
+        })
+        .await;
     });
     Ok(Box::new(Gun {
-        sending,
-        out: Bytes::new(),
-        queue,
+        out,
         is_shut: false,
         inbox,
         part: Bytes::new(),
@@ -170,12 +196,25 @@ fn request(host: &str, options: &Grpc) -> io::Result<Request<()>> {
         .map_err(wrong)
 }
 
+/// Who reads from the connection, and who takes out what was read: after each read it is the turn of the other one.
+#[derive(Default)]
+struct Turn {
+    /// Whether something was read since the last time.
+    has_read: AtomicBool,
+    is_given: AtomicBool,
+}
+
 /// A stream that notes when something came last, and when everything went out.
-struct Heard(BoxStream, Arc<Mutex<Instant>>, Arc<Mutex<Queue>>);
+struct Heard {
+    stream: BoxStream,
+    last: Arc<Mutex<Instant>>,
+    queue: Arc<Mutex<Queue>>,
+    turn: Arc<Turn>,
+}
 
 impl Drop for Heard {
     fn drop(&mut self) {
-        change(&self.2, |queue| {
+        change(&self.queue, |queue| {
             queue.is_lost |= queue.is_held || queue.is_end_held;
             queue.is_over = true;
         });
@@ -188,8 +227,14 @@ impl AsyncRead for Heard {
         cx: &mut Context<'_>,
         room: &mut ReadBuf<'_>,
     ) -> Poll<io::Result<()>> {
-        ready!(Pin::new(&mut self.0).poll_read(cx, room))?;
-        *self.1.lock().unwrap_or_else(PoisonError::into_inner) = Instant::now();
+        // `h2` reads as long as there is something, and would hold all of it.
+        if self.turn.has_read.swap(false, Ordering::Relaxed) {
+            self.turn.is_given.store(true, Ordering::Relaxed);
+            return Poll::Pending;
+        }
+        ready!(Pin::new(&mut self.stream).poll_read(cx, room))?;
+        self.turn.has_read.store(true, Ordering::Relaxed);
+        *self.last.lock().unwrap_or_else(PoisonError::into_inner) = Instant::now();
         Poll::Ready(Ok(()))
     }
 }
@@ -200,20 +245,20 @@ impl AsyncWrite for Heard {
         cx: &mut Context<'_>,
         bytes: &[u8],
     ) -> Poll<io::Result<usize>> {
-        Pin::new(&mut self.0).poll_write(cx, bytes)
+        Pin::new(&mut self.stream).poll_write(cx, bytes)
     }
 
     fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
-        ready!(Pin::new(&mut self.0).poll_flush(cx))?;
+        ready!(Pin::new(&mut self.stream).poll_flush(cx))?;
         // `h2` asks for this when it has written all that it held.
-        change(&self.2, |queue| {
+        change(&self.queue, |queue| {
             (queue.is_held, queue.is_end_held) = (false, false);
         });
         Poll::Ready(Ok(()))
     }
 
     fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
-        Pin::new(&mut self.0).poll_shutdown(cx)
+        Pin::new(&mut self.stream).poll_shutdown(cx)
     }
 }
 
@@ -221,6 +266,7 @@ impl AsyncWrite for Heard {
 async fn drive(
     connection: Connection<Heard, Part>,
     pings: Option<(PingPong, Duration, Arc<Mutex<Instant>>)>,
+    out: Arc<Mutex<Out>>,
     dropped: oneshot::Receiver<()>,
 ) {
     let lost = async {
@@ -242,7 +288,11 @@ async fn drive(
     };
     let left = async {
         let _ = dropped.await;
-        sleep(LEAVING).await;
+        let end = Instant::now() + LEAVING;
+        // Whether it went or not, nobody is there to be told.
+        let _ = timeout_at(end, poll_fn(|cx| held(&out).poll_flush(cx))).await;
+        drop(out);
+        sleep_until(end).await;
     };
     // Whoever still reads or writes gets an error when the connection is dropped here.
     tokio::select! {
@@ -407,10 +457,8 @@ enum Place {
 }
 
 struct Gun {
-    sending: SendStream<Part>,
-    /// What has to be sent.
-    out: Bytes,
-    queue: Arc<Mutex<Queue>>,
+    /// The one that works on the connection has it as well, to send the rest when this is dropped.
+    out: Arc<Mutex<Out>>,
     is_shut: bool,
     inbox: Arc<Mutex<Inbox>>,
     /// What was taken from there and not read.
@@ -422,6 +470,13 @@ struct Gun {
     message: usize,
     /// Tells those that work on the connection when it is dropped.
     _held: [oneshot::Sender<()>; 2],
+}
+
+/// The way to the server, and what has to go there.
+struct Out {
+    sending: SendStream<Part>,
+    bytes: Bytes,
+    queue: Arc<Mutex<Queue>>,
 }
 
 /// The text of a field, where `%20` and the like stand for bytes.
@@ -452,20 +507,30 @@ fn refused(fields: &HeaderMap) -> io::Result<()> {
     }
 }
 
-impl Gun {
+fn held(out: &Mutex<Out>) -> MutexGuard<'_, Out> {
+    out.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl Out {
+    /// Sends everything, and waits until the connection has done so.
+    fn poll_flush(&mut self, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        ready!(self.poll_send(cx))?;
+        self.poll_gone(cx)
+    }
+
     /// Sends what is there to be sent, as far as the server has room for it.
     fn poll_send(&mut self, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
-        while !self.out.is_empty() {
+        while !self.bytes.is_empty() {
             let room = self.sending.capacity();
             if room == 0 {
-                self.sending.reserve_capacity(self.out.len());
+                self.sending.reserve_capacity(self.bytes.len());
                 match ready!(self.sending.poll_capacity(cx)) {
                     Some(room) => room.map_err(failed)?,
                     None => return Poll::Ready(Err(self.why_not(cx))),
                 };
                 continue;
             }
-            let now = self.out.split_to(room.min(self.out.len()));
+            let now = self.bytes.split_to(room.min(self.bytes.len()));
             let now = Part::new(now, &self.queue);
             if self.sending.send_data(now, false).is_err() {
                 return Poll::Ready(Err(self.why_not(cx)));
@@ -490,8 +555,8 @@ impl Gun {
 
     /// Why the server takes nothing any more. What was there for it is dropped.
     fn why_not(&mut self, cx: &mut Context<'_>) -> io::Error {
-        if !self.out.is_empty() {
-            self.out = Bytes::new();
+        if !self.bytes.is_empty() {
+            self.bytes = Bytes::new();
             change(&self.queue, |queue| queue.is_lost = true);
         }
         let why = match self.sending.poll_reset(cx) {
@@ -501,7 +566,9 @@ impl Gun {
         };
         io::Error::new(io::ErrorKind::BrokenPipe, Error(why))
     }
+}
 
+impl Gun {
     /// Tells the server that it may send as much as was read.
     fn make_room(&mut self, inbox: &Inbox) {
         if let Some(flow) = &inbox.flow {
@@ -635,14 +702,15 @@ impl AsyncRead for Gun {
 
 impl AsyncWrite for Gun {
     fn poll_write(
-        mut self: Pin<&mut Self>,
+        self: Pin<&mut Self>,
         cx: &mut Context<'_>,
         bytes: &[u8],
     ) -> Poll<io::Result<usize>> {
         if self.is_shut {
             return Poll::Ready(Err(io::ErrorKind::BrokenPipe.into()));
         }
-        ready!(self.poll_send(cx))?;
+        let mut held = held(&self.out);
+        ready!(held.poll_send(cx))?;
         let bytes = &bytes[..bytes.len().min(LARGEST)];
         if bytes.is_empty() {
             return Poll::Ready(Ok(0));
@@ -659,30 +727,31 @@ impl AsyncWrite for Gun {
         out.extend_from_slice(bytes);
         let whole = (out.len() - 5) as u32;
         out[1..5].copy_from_slice(&whole.to_be_bytes());
-        self.out = out.into();
+        held.bytes = out.into();
         // It is taken, whether all of it goes out now or not.
-        if let Poll::Ready(sent) = self.poll_send(cx) {
+        if let Poll::Ready(sent) = held.poll_send(cx) {
             sent?;
         }
         Poll::Ready(Ok(bytes.len()))
     }
 
-    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
-        ready!(self.poll_send(cx))?;
-        self.poll_gone(cx)
+    fn poll_flush(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        held(&self.out).poll_flush(cx)
     }
 
     fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
-        ready!(self.poll_send(cx))?;
+        let out = Arc::clone(&self.out);
+        let mut out = held(&out);
+        ready!(out.poll_send(cx))?;
         if !self.is_shut {
             self.is_shut = true;
-            let end = Part::new(Bytes::new(), &self.queue);
-            if self.sending.send_data(end, true).is_err() {
+            let end = Part::new(Bytes::new(), &out.queue);
+            if out.sending.send_data(end, true).is_err() {
                 // Where the server takes no more, there is nothing to end.
-                change(&self.queue, |queue| queue.is_end_held = false);
+                change(&out.queue, |queue| queue.is_end_held = false);
             }
         }
-        self.poll_gone(cx)
+        out.poll_gone(cx)
     }
 }
 
@@ -698,7 +767,7 @@ mod tests {
     use bytes::Bytes;
     use h2::server::{Connection, SendResponse};
     use h2::{Reason, RecvStream, SendStream};
-    use http::{HeaderMap, Request, Response};
+    use http::{HeaderMap, Request, Response, StatusCode};
     use tokio::io::{
         AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufWriter, DuplexStream, ReadBuf,
         duplex,
@@ -1278,6 +1347,53 @@ mod tests {
         assert!(read == vec![b'x'; count]);
     }
 
+    /// How many `h2` lets pass is not for us to say. The head of this file tells it.
+    #[tokio::test]
+    async fn frames_with_nothing_in_them_may_not_come_for_ever() {
+        for (count, is_read) in [(101, true), (102, false)] {
+            let (mut stream, _body, mut answer) = both().await;
+            for _ in 0..count {
+                answer.send_data(Bytes::new(), false).unwrap();
+            }
+            answer.send_data(messages().into(), true).unwrap();
+            let read = stream.read_to_end(&mut Vec::new()).await;
+            assert_eq!(read.is_ok(), is_read, "{count}: {read:?}");
+        }
+        // One behind each that has something in it does not count.
+        let (mut stream, _body, mut answer) = both().await;
+        let message = [0, 0, 0, 0, 3, 10, 1, b'x'];
+        for _ in 0..1000 {
+            answer.send_data(message.to_vec().into(), false).unwrap();
+            answer.send_data(Bytes::new(), false).unwrap();
+        }
+        answer.send_data(Bytes::new(), true).unwrap();
+        let mut read = Vec::new();
+        stream.read_to_end(&mut read).await.unwrap();
+        assert_eq!(read, [b'x'; 1000]);
+    }
+
+    /// A window full of them is there before anyone looks. They are taken out while the rest is read, as `h2` needs 80 times
+    /// as much for each as is in it. Its limit ends the connection if they are not.
+    #[tokio::test]
+    async fn a_window_full_of_the_shortest_frames_may_be_there_at_once() {
+        let (near, mut far) = duplex(1 << 24);
+        // Settings, that ours are known, and the status 200.
+        let mut all = bytes("00000004000000000000000004010000000000000101040000000188");
+        let message = [0, 0, 0, 0, 3, 10, 1, b'x'];
+        let count = WINDOW as usize / message.len();
+        for byte in message.repeat(count) {
+            all.extend([0, 0, 1, 0, 0, 0, 0, 0, 1, byte]);
+        }
+        let options = Grpc::default();
+        let mut stream = open(boxed(near), "example.com", &options).await.unwrap();
+        stream.write_all(b"abcde").await.unwrap();
+        stream.flush().await.unwrap();
+        far.write_all(&all).await.unwrap();
+        let mut read = vec![0; count];
+        stream.read_exact(&mut read).await.unwrap();
+        assert!(read == vec![b'x'; count]);
+    }
+
     #[tokio::test]
     async fn the_end_is_sent_before_the_stream_goes() {
         let (mut stream, mut body, _answer) = both().await;
@@ -1481,6 +1597,97 @@ mod tests {
         let mut heard = Vec::new();
         far.read_to_end(&mut heard).await.unwrap();
         assert!(heard.len() <= 64);
+    }
+
+    /// Nobody has to ask for that.
+    #[tokio::test(start_paused = true)]
+    async fn what_was_written_goes_out_though_the_stream_is_gone() {
+        for length in [5, 60_000, 200_000] {
+            let (mut stream, mut body, _answer) = both().await;
+            let count = stream.write(&vec![7; length]).await.unwrap();
+            drop(stream);
+            let mut heard = Vec::new();
+            while let Some(Ok(part)) = body.data().await {
+                heard.extend_from_slice(&part);
+                let _ = body.flow_control().release_capacity(part.len());
+                sleep(Duration::from_millis(10)).await;
+            }
+            assert!(heard.ends_with(&vec![7; count]), "{count} {}", heard.len());
+        }
+
+        // The server has not said anything yet.
+        let (near, mut far) = duplex(1 << 16);
+        let options = Grpc::default();
+        let mut stream = open(boxed(near), "example.com", &options).await.unwrap();
+        stream.flush().await.unwrap();
+        sleep(Duration::from_secs(1)).await;
+        stream.write_all(b"abcde").await.unwrap();
+        drop(stream);
+        let mut heard = Vec::new();
+        far.read_to_end(&mut heard).await.unwrap();
+        let message = bytes(SAID[0])[9..].to_vec();
+        assert!(heard.windows(message.len()).any(|part| part == message));
+    }
+
+    /// `h2` has a short message, and nobody below it.
+    #[tokio::test(start_paused = true)]
+    async fn a_short_message_that_is_lost_is_not_said_to_be_sent() {
+        let (near, mut far) = duplex(200);
+        let options = Grpc::default();
+        let mut stream = open(boxed(near), "example.com", &options).await.unwrap();
+        let second = Duration::from_secs(1);
+        stream.flush().await.unwrap();
+        sleep(second).await;
+        far.read_exact(&mut [0; 20]).await.unwrap();
+        for _ in 0..40 {
+            stream.write_all(b"abcde").await.unwrap();
+        }
+        assert!(timeout(second, stream.flush()).await.is_err());
+        drop(far);
+        for _ in 0..2 {
+            stream.flush().await.unwrap_err();
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn what_a_reset_throws_away_is_not_said_to_be_sent() {
+        for is_shut in [false, true] {
+            // The server reads no more than it has room for, and then ends this stream alone.
+            let (mut stream, _body, mut answer) = both().await;
+            stream.write_all(&[7; 60_000]).await.unwrap();
+            stream.write_all(&[7; 60_000]).await.unwrap();
+            let sent = async {
+                match is_shut {
+                    true => stream.shutdown().await,
+                    false => stream.flush().await,
+                }
+            };
+            let resets = async {
+                sleep(Duration::from_secs(1)).await;
+                answer.send_reset(Reason::CANCEL);
+            };
+            let both = async { tokio::join!(sent, resets) };
+            let (sent, ()) = timeout(Duration::from_secs(20), both).await.unwrap();
+            sent.unwrap_err();
+            stream.flush().await.unwrap_err();
+            stream.shutdown().await.unwrap_err();
+        }
+    }
+
+    #[tokio::test]
+    async fn only_200_is_an_answer() {
+        for status in [200, 201, 204, 206, 302, 500] {
+            let (near, far) = duplex(1 << 16);
+            let options = Grpc::default();
+            let mut stream = open(boxed(near), "example.com", &options).await.unwrap();
+            let (_request, mut answer) = asked(far).await;
+            let status = StatusCode::from_u16(status).unwrap();
+            let head = Response::builder().status(status).body(()).unwrap();
+            let mut answer = answer.send_response(head, false).unwrap();
+            answer.send_data(messages().into(), true).unwrap();
+            let read = stream.read_to_end(&mut Vec::new()).await;
+            assert_eq!(read.is_ok(), status == StatusCode::OK, "{status}");
+        }
     }
 
     #[tokio::test(start_paused = true)]
