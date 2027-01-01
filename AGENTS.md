@@ -30,17 +30,22 @@ This repository is public and is developed in the open. What is pushed cannot be
 
 ## Working at the same time
 
-Several sessions change this repository at once. What keeps them out of each other's way is that they change different files.
+Several sessions change this repository at once. What keeps them out of each other's way is that each has a working copy of its
+own, a worktree or a clone, and that they change different files.
 
-- A branch has one owner. Nobody else pushes to it, rebases it, reviews it or mends what its reviewers found.
-- Before starting, `git fetch` and read the open pull requests. Then push the branch and open a draft that names the files it
-  will change. That is the claim: what an open draft names is taken, and doing it a second time is waste.
-- A change does one thing and starts from `main`. At most one that is not merged yet may lie below it, and then that one is
-  its base, so that CI and reviewers see its own part only.
-- A protocol stays in its folder under `proxies/` and its own files under `parity/`. If it needs something outside of them,
-  that comes first, as a small change of its own.
-- `Cargo.toml`, `Cargo.lock`, `README.md`, `parity/README.md`, `outbound.rs` and `tunnel.rs` are for one open change at a time. The
-  others wait for it, or leave that part to a change that follows.
+- A branch has one owner. Others do not push to it, rebase it, mend what its reviewers found, or start a round of review for
+  it. The owner starts the rounds; the reviewers are still people or tools that did not write the change.
+- To claim work, `git fetch`, read the open pull requests, push a branch with an empty commit, and open a draft that names the
+  files it will change. Then look again: if two name the same file, the lower number has it, and the other one yields.
+- What an open pull request names is taken, draft or not, until it is merged or closed. If nothing was pushed for three hours and
+  its text does not say what it waits for, a maintainer may give it to someone else.
+- A change does one thing and starts from `main`. At most one that is not merged yet may lie below it. That one is then the base of
+  the pull request, and `scripts/review.py start --base origin/BRANCH` names it as well, or reviewers get both changes and CI
+  refuses the record.
+- A protocol stays in its own folder and its own files of cases. If it needs something outside of them, that comes first, as a
+  small change of its own.
+- `Cargo.toml`, `Cargo.lock`, `README.md`, `parity/README.md`, `parity/oracle/main.go` and the code that every protocol connects
+  through are for one open change at a time. Others wait for it, or leave that part to a change that follows.
 - Review comes last, when nothing else will change. A record holds while the files of the change stay as they are: bring
   `main` in when it is time to merge, and not each time it moves.
 - The oldest change that is ready goes first. While it waits for something its owner can do, its owner does nothing else.
