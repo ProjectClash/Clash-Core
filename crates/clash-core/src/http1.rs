@@ -79,6 +79,11 @@ impl Head {
             fields: Vec::new(),
         };
         for line in lines.take_while(|line| !line.is_empty()) {
+            // A lone return could pass for the end of a line elsewhere, and what follows for a field of its own.
+            let is_odd = |byte: &u8| byte.is_ascii_control() && *byte != b'\t';
+            if line.iter().any(is_odd) {
+                return Err(broken("malformed field"));
+            }
             if let ([b' ' | b'\t', ..], Some((_, value))) = (line, head.fields.last_mut()) {
                 // An old way to write one value on several lines.
                 value.push(b' ');
@@ -447,6 +452,24 @@ async fn read_line<R: AsyncRead + Unpin>(from: &mut Peekable<R>) -> io::Result<V
         }
         if from.more().await? == 0 {
             return Err(io::ErrorKind::UnexpectedEof.into());
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Body, copy_body};
+    use crate::stream::Peekable;
+
+    #[tokio::test]
+    async fn what_stands_behind_a_body_says_nothing_of_its_end() {
+        let sent = b"0\r\nX-Sum: 7\r\nContent-Length: 5\r\ntransfer-encoding: chunked\r\nTrailer: x\r\nno field\r\n: x\r\n\r\n";
+        for (has_trailer, wanted) in [(true, &b"0\r\nX-Sum: 7\r\n\r\n"[..]), (false, b"0\r\n\r\n")]
+        {
+            let (mut from, mut to) = (Peekable::new(&sent[..]), Vec::new());
+            let body = Body::Chunked { has_trailer };
+            copy_body(&mut from, &mut to, body).await.unwrap();
+            assert_eq!(to, wanted);
         }
     }
 }
