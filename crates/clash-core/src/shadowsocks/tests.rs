@@ -705,7 +705,9 @@ async fn it_speaks_to_the_servers_of_the_reference() {
         ] {
             let to = Address::Name("localhost", streams.port());
             let stream = connect(&server, wire, to).await.expect("a server");
-            timeout(LONG, talk(stream, long)).await.expect(line);
+            // The slowest ciphers take a while where nothing is optimized.
+            let patience = Duration::from_secs(120);
+            timeout(patience, talk(stream, long)).await.expect(line);
         }
 
         let socket = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0))
