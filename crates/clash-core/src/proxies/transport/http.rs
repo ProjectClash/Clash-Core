@@ -5,6 +5,7 @@
 //! that is none is refused, too, and so is a host with letters beyond ASCII: the reference writes it as punycode, which
 //! takes tables that are not here.
 
+use std::collections::BTreeMap;
 use std::io;
 use std::pin::Pin;
 use std::task::{Context, Poll, ready};
@@ -147,30 +148,31 @@ impl Request {
         let host = own.map_or(host, String::as_str);
         only_ascii(host)?;
 
-        let mut agent = "Go-http-client/1.1".to_owned();
-        let mut headers: Vec<(String, String)> = Vec::new();
+        // Names that are the same but for their case are one. Which value stays is left to chance there.
+        let mut headers: BTreeMap<String, Vec<&String>> = BTreeMap::new();
         for (name, values) in options.headers.iter() {
             let Some(value) = pick(values).filter(|_| is_word(name)) else {
                 continue;
             };
-            match canonical(name) {
-                name if name == "User-Agent" => agent.clone_from(value),
-                // Go writes these by itself, if at all.
-                name if ["Host", "Content-Length", "Transfer-Encoding", "Trailer"]
-                    .contains(&name.as_str()) => {}
-                name => {
-                    headers.retain(|(other, _)| *other != name);
-                    headers.push((name, value.clone()));
-                }
-            }
+            headers.entry(canonical(name)).or_default().push(value);
         }
-        headers.sort();
+        // Go writes these by itself, if at all.
+        for name in ["Host", "Content-Length", "Transfer-Encoding", "Trailer"] {
+            headers.remove(name);
+        }
+        let agent = headers.remove("User-Agent");
+        let agent = agent.and_then(|all| pick(&all).map(|one| (*one).clone()));
+        let one = |(name, all): (String, Vec<&String>)| Some((name, (*pick(&all)?).clone()));
+        let host = clean(host);
         Ok(Self {
             method: method.to_owned(),
-            path: escaped(path),
-            host: clean(host),
-            agent,
-            headers,
+            path: match path {
+                "" if method == "CONNECT" => host.clone(),
+                path => escaped(path),
+            },
+            host,
+            agent: agent.unwrap_or_else(|| "Go-http-client/1.1".to_owned()),
+            headers: headers.into_iter().filter_map(one).collect(),
         })
     }
 
@@ -322,9 +324,13 @@ impl AsyncWrite for Disguise {
             return Poll::Ready(Ok(0));
         }
         ready!(self.wire.poll_send(cx))?;
-        let part = &buf[..buf.len().min(MOST)];
+        let mut part = &buf[..buf.len().min(MOST)];
         match self.request.take() {
-            Some(request) => request.write(&mut self.wire.out, part),
+            Some(request) => {
+                // The request says how long its body is, and that is all of the first bytes.
+                part = buf;
+                request.write(&mut self.wire.out, part);
+            }
             None => self.wire.out.extend_from_slice(part),
         }
         match self.wire.poll_send(cx) {

@@ -259,7 +259,7 @@ async fn a_connection_ends_with_its_stream() {
 #[tokio::test]
 async fn a_server_that_says_no_is_heard() {
     soon(async {
-        for status in [302, 404, 503] {
+        for status in [300, 302, 404, 503] {
             let (client, server) = duplex(1 << 16);
             let options = options(&["a.test"], "/");
             let (stream, _asked) = tokio::join!(open(Box::new(client), &options), async {
@@ -295,6 +295,53 @@ async fn who_wants_to_hear_no_more_got_what_was_sent() {
         assert_eq!(stream.read(&mut [0; 4]).await.unwrap(), 0);
         stream.flush().await.unwrap();
         assert!(stream.write(b"more").await.is_err());
+        stream.shutdown().await.unwrap();
+
+        // So it is when all was said before, and nobody looked in between.
+        let (mut stream, _body, mut sender) = opened(1 << 16).await;
+        stream.write_all(b"hello").await.unwrap();
+        stream.flush().await.unwrap();
+        sender.send_data(Bytes::from_static(b"back"), true).unwrap();
+        sender.send_reset(Reason::NO_ERROR);
+        for _ in 0..10 {
+            tokio::task::yield_now().await;
+        }
+        stream.shutdown().await.unwrap();
+        stream.shutdown().await.unwrap();
+
+        let (mut stream, _body, mut sender) = opened(1 << 16).await;
+        sender.send_reset(Reason::CANCEL);
+        assert!(stream.read(&mut [0; 4]).await.is_err());
+        for _ in 0..2 {
+            assert!(stream.shutdown().await.is_err());
+        }
+    })
+    .await;
+}
+
+/// No more is taken than the server has room for.
+#[tokio::test]
+async fn a_write_keeps_to_the_window() {
+    soon(async {
+        let (client, server) = duplex(1 << 20);
+        let options = options(&["a.test"], "/");
+        let (stream, _server) = tokio::join!(open(Box::new(client), &options), async {
+            let mut connection = (server::Builder::new().initial_window_size(10))
+                .handshake::<_, Bytes>(server)
+                .await
+                .unwrap();
+            let (request, mut respond) = connection.accept().await.unwrap().unwrap();
+            let sender = respond.send_response(answer(200), false).unwrap();
+            tokio::spawn(async move { while connection.accept().await.is_some() {} });
+            (request, sender)
+        });
+        let mut stream = stream.unwrap();
+        for _ in 0..10 {
+            tokio::task::yield_now().await;
+        }
+        assert_eq!(stream.write(&[7; 1000]).await.unwrap(), 10);
+        let more = timeout(Duration::from_millis(20), stream.write(&[7; 1000])).await;
+        assert!(more.is_err(), "{more:?}");
     })
     .await;
 }

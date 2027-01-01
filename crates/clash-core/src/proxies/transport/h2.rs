@@ -1,7 +1,12 @@
 //! HTTP/2: one request, whose body is what goes to the server, and the body of the answer is what comes back.
 //!
 //! What differs from the reference, on purpose: it takes an answer with any status for a yes. Here only one below 300 is.
-//! A host with letters beyond ASCII is refused, which the reference writes as punycode.
+//! A host with letters beyond ASCII is refused, which the reference writes as punycode, and so is one that no URL can have,
+//! such as an address of IPv6 without brackets: the library for HTTP/2 takes no other.
+//!
+//! A server that breaks off without an error (`NO_ERROR`) has said everything, as RFC 9113 has it in 8.1. The library does
+//! not tell whether the end came before, so that an answer that was cut in this way passes for a whole one. The reference
+//! sees it.
 
 use std::io;
 use std::pin::Pin;
@@ -263,7 +268,13 @@ impl AsyncWrite for Tube {
         if !self.is_closed {
             self.is_closed = true;
             let end = Part::of(&[], &self.unsent);
-            self.to.send_data(end, true).map_err(failed)?;
+            if let Err(why) = self.to.send_data(end, true) {
+                // The server may have heard enough, which is no error.
+                return match self.poll_sent(cx) {
+                    Poll::Ready(Ok(())) => Poll::Ready(Ok(())),
+                    _ => Poll::Ready(Err(failed(why))),
+                };
+            }
         }
         self.poll_sent(cx)
     }

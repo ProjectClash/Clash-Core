@@ -53,6 +53,7 @@ async fn requests_are_those_of_mihomo() {
         ("", "/"),
         ("/", "/"),
         ("foo", "foo"),
+        ("foo/", "foo/"),
         ("/a b?x=1", "/a%20b%3Fx=1"),
         ("/a%2Fb/é", "/a%252Fb/%C3%A9"),
         ("*", "*"),
@@ -68,6 +69,11 @@ async fn requests_are_those_of_mihomo() {
         let heard = asked("a.test", &options(method, &["/p"], &[])).await;
         assert_eq!(heard, plain(method, "/p", "a.test"));
     }
+    // Go has the host where nothing is asked for.
+    let heard = asked("a.test:1", &options("CONNECT", &[""], &[])).await;
+    assert_eq!(heard, plain("CONNECT", "a.test:1", "a.test:1"));
+    let heard = asked("a.test", &options("CONNECT", &[], &[])).await;
+    assert_eq!(heard, plain("CONNECT", "/", "a.test"));
     for (name, said, wanted) in [
         ("host", "b.test", "a.test"),
         ("Host", "b.test", "b.test"),
@@ -174,6 +180,10 @@ async fn the_answer_is_taken_off() {
         // A header may go on in the next line, and have a space where none belongs.
         let long = b"HTTP/1.1 200 OK\r\nA: b\r\n c\r\n\t: d\r\nE f : \xff\t\r\n\r\nx";
         assert_eq!(read(long, 64).await, (b"x".to_vec(), None));
+        for good in ["101 x", "204 x", "299 x"] {
+            let good = format!("HTTP/1.1 {good}\r\n\r\nx");
+            assert_eq!(read(good.as_bytes(), 64).await, (b"x".to_vec(), None));
+        }
         let bare = read(b"HTTP/1.1 200\nA: b\n\nx", 64).await;
         assert_eq!(bare, (b"x".to_vec(), None));
         assert_eq!(read(head, 64).await, (vec![], None));
@@ -193,6 +203,7 @@ async fn a_server_that_says_no_is_heard() {
                 "HTTP/1.1 404 Not Found\r\n\r\nx",
                 "unexpected status: 404 Not Found",
             ),
+            ("HTTP/1.1 300 Many\r\n\r\n", "unexpected status: 300 Many"),
             (
                 "HTTP/1.1 302 Found\r\nLocation: /\r\n\r\n",
                 "unexpected status: 302 Found",
@@ -274,6 +285,73 @@ async fn a_stream_that_holds_bytes_back_is_told_to_send_them() {
         // Who is gone is noticed when something is written.
         drop(server);
         stream.write_all(&[7; 1 << 16]).await.unwrap_err();
+    })
+    .await;
+}
+
+/// As Go has it: the map that it goes through has no order, and the last one stays.
+#[tokio::test]
+async fn names_that_are_the_same_are_one() {
+    soon(async {
+        let headers: [(&str, &[&str]); 5] = [
+            ("accept", &["1", "2"]),
+            ("Accept", &["3"]),
+            ("ACCEPT", &[]),
+            ("user-agent", &["a"]),
+            ("User-Agent", &["b"]),
+        ];
+        let options = options("", &[], &headers);
+        let mut seen = BTreeSet::new();
+        for _ in 0..200 {
+            let heard = asked("a.test", &options).await;
+            let fields: Vec<_> = heard.split("\r\n").skip(2).take(3).collect();
+            let [
+                "User-Agent: a" | "User-Agent: b",
+                "Content-Length: 5",
+                accept,
+            ] = fields[..]
+            else {
+                panic!("{heard}")
+            };
+            assert_eq!(heard.matches("Accept").count(), 1);
+            seen.insert(accept.to_owned());
+            seen.insert(fields[0].to_owned());
+        }
+        assert_eq!(seen.len(), 3 + 2);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn the_first_bytes_are_announced_whole() {
+    soon(async {
+        let (client, mut server) = duplex(1 << 20);
+        let options = HttpTransport::default();
+        let mut stream = open(Box::new(client), "a.test", &options).await.unwrap();
+        stream.write_all(&[7; 100_000]).await.unwrap();
+        stream.shutdown().await.unwrap();
+        let mut heard = Vec::new();
+        server.read_to_end(&mut heard).await.unwrap();
+        let end = heard.windows(4).position(|part| part == b"\r\n\r\n");
+        let (head, body) = heard.split_at(end.expect("a head") + 4);
+        let head = String::from_utf8_lossy(head);
+        assert!(head.contains("\r\nContent-Length: 100000\r\n"), "{head}");
+        assert_eq!(body.len(), 100_000);
+    })
+    .await;
+}
+
+/// What nobody takes is not held for long: a writer waits for what it wrote before.
+#[tokio::test]
+async fn a_writer_waits_for_the_server() {
+    soon(async {
+        let (client, _server) = duplex(1000);
+        let options = HttpTransport::default();
+        let mut stream = open(Box::new(client), "a.test", &options).await.unwrap();
+        for is_taken in [true, false, false] {
+            let writing = timeout(Duration::from_millis(20), stream.write(&[7; 5000]));
+            assert_eq!(writing.await.is_ok(), is_taken);
+        }
     })
     .await;
 }
