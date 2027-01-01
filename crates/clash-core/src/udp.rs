@@ -162,6 +162,8 @@ async fn serve(
     if session.connection.host.is_empty() && session.connection.dst_ip.is_none() {
         return tunnel.log.warn(|| "[Metadata] not valid".to_owned());
     }
+    // The client has an address, and the name was only found for the rules.
+    let is_told = session.is_told();
     let route = match tunnel.route(&mut session).await {
         Ok(route) => route,
         Err(why) => {
@@ -179,7 +181,7 @@ async fn serve(
         return;
     };
     let Outbound::Proxy(proxy) = last else {
-        return;
+        return tunnel.tell_failure(&session, &route, &outbound::no_member(last));
     };
     let how = Lookup {
         is_direct: outbound::is_direct(proxy.kind),
@@ -192,7 +194,12 @@ async fn serve(
     };
     // Which address stands for which name.
     let mut known = HashMap::new();
-    let ip = match find(tunnel, &mut known, how, &session).await {
+    let found = if is_told {
+        Ok(session.connection.dst_ip)
+    } else {
+        find(tunnel, &mut known, how, &session).await
+    };
+    let ip = match found {
         Ok(Some(ip)) => ip,
         Ok(None) => return,
         Err(why) => return tunnel.tell_failure(&session, &route, &why.into()),
@@ -203,6 +210,7 @@ async fn serve(
         Err(why) => return tunnel.tell_failure(&session, &route, &why),
     };
     tunnel.tell(&session, &route, &chain);
+    let host = session.connection.host.clone();
     let guard = tunnel.add(session, &route, chain);
 
     let way = Open {
@@ -211,6 +219,10 @@ async fn serve(
         told: Mutex::default(),
         end: Mutex::new(Instant::now() + IDLE),
     };
+    // The rules looked at this address. The next time the servers may say another.
+    if !is_told && !host.is_empty() {
+        known.insert(host, ip);
+    }
     // A name may take long to find. What comes back does not wait for that.
     tokio::select! {
         () = way.send_all(tunnel, known, how, first, &mut waiting) => {}
@@ -263,6 +275,9 @@ impl Open {
         {
             let given = session.address();
             if tunnel.prepare(&mut session).is_ok() {
+                if session.is_told() {
+                    session.connection.host.clear();
+                }
                 match find(tunnel, &mut known, how, &session).await {
                     Ok(Some(ip)) => {
                         if let Some(given) = given {

@@ -140,8 +140,10 @@ pub async fn serve(client: &Client, mut stream: Peekable<TcpStream>) -> io::Resu
         }
         request.line = [method.clone(), url.path_and_query(), "HTTP/1.1".to_owned()];
 
+        // A field with an odd name could be read in two ways. `https:` is refused, as parity/README.md says.
+        let may_go = url.scheme == "http" && request.has_plain_names();
         let mut kept = server
-            .take()
+            .take_if(|_| may_go)
             .filter(|server| server.address == target && server.user == user);
         if let Some(server) = &mut kept
             && !server.is_open().await
@@ -158,8 +160,7 @@ pub async fn serve(client: &Client, mut stream: Peekable<TcpStream>) -> io::Resu
                 Err(Broken::Server) => is_new = is_repeatable,
             }
         }
-        // A field with an odd name could be read in two ways. `https:` is refused, as parity/README.md says.
-        if is_new && url.scheme == "http" && request.has_plain_names() {
+        if is_new && may_go {
             let session = client.session(Inbound::Http, &target.0, target.1, &user);
             if let Some((guard, opened)) = client.hub.now().open(session).await {
                 let mut opened = Server {
@@ -220,6 +221,8 @@ pub async fn serve(client: &Client, mut stream: Peekable<TcpStream>) -> io::Resu
         let (mut reader, mut writer) = stream.split();
         writer.write_all(&head.write()).await?;
         tokio::select! {
+            biased;
+            // Once all of it is there, whatever ends the connection to the server is nothing to the client.
             copied = copy_body(&mut opened.stream, &mut writer, body) => copied?,
             () = gone(&mut reader), if is_all => return Ok(()),
             () = opened.guard.open.closed() => return Ok(()),

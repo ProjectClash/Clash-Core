@@ -139,7 +139,10 @@ impl<'a> Address<'a> {
                 let length = take(bytes, 1, "fqdn")?[0];
                 let name = take(bytes, length.into(), "fqdn")?;
                 let name = std::str::from_utf8(name).map_err(|_| Broken::Unsupported)?;
-                match name.parse::<IpAddr>() {
+                let inside = name
+                    .strip_prefix('[')
+                    .and_then(|name| name.strip_suffix(']'));
+                match inside.unwrap_or(name).parse::<IpAddr>() {
                     Ok(ip) => ip.to_canonical(),
                     Err(_) if is_name(name) => return Ok(Self::Name(name, port(bytes)?)),
                     Err(_) => return Err(Broken::Unsupported),
@@ -206,6 +209,18 @@ mod tests {
         let mut bytes = b"\x03\x09192.0.2.1\x00\x01".as_slice();
         let plain = Address::Ip("192.0.2.1:1".parse().unwrap());
         assert_eq!(Address::read(&mut bytes), Ok(plain));
+        let mut bytes = b"\x03\x0d[2001:db8::1]\x00\x01".as_slice();
+        let plain = Address::Ip("[2001:db8::1]:1".parse().unwrap());
+        assert_eq!(Address::read(&mut bytes), Ok(plain));
+        for broken in [
+            b"\x03\x02[]\x00\x01".as_slice(),
+            b"\x03\x03[a]\x00\x01",
+            // Not UTF-8.
+            b"\x03\x01\xff\x00\x01",
+            b"\x03\x03a\xc3.\x00\x01",
+        ] {
+            assert_eq!(Address::read(&mut &*broken), Err(Broken::Unsupported));
+        }
     }
 
     #[test]
