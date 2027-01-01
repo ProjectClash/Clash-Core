@@ -1,16 +1,1053 @@
-//! gRPC, which the reference also calls gun. Not spoken yet.
+//! gRPC, which the reference also calls gun.
+//!
+//! A connection of HTTP/2 carries one request. What is written goes out as messages in its body, and what is read comes as
+//! messages in that of the answer. Each has one field of bytes in the words of Protobuf: `message Hunk { bytes data = 1; }`.
 
 use std::io;
+use std::net::Ipv6Addr;
+use std::pin::Pin;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::task::{Context, Poll, Waker, ready};
+use std::time::Duration;
 
+use bytes::{Buf, Bytes};
+use h2::client::{Connection, ResponseFuture};
+use h2::{Ping, PingPong, RecvStream, SendStream};
+use http::header::{CONTENT_TYPE, HeaderMap, HeaderValue, USER_AGENT};
+use http::uri::{Authority, PathAndQuery, Scheme, Uri};
+use http::{Method, Request, StatusCode, Version};
+use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
+use tokio::sync::oneshot;
+use tokio::time::{Instant, sleep, timeout};
+
+use crate::Error;
 use crate::config::proxy_options::Grpc;
-use crate::proxies::unspoken;
+use crate::proxies::wire::{broken, cut_short};
 use crate::stream::BoxStream;
 
-/// Wraps a stream. `host` is the server as the profile has it, or the name that TLS asked for.
+/// How much a server may send before someone reads it. The reference takes four times as much, which is more than a phone
+/// has to give.
+const WINDOW: u32 = 1 << 20;
+/// What short frames may cost in the books of `h2` before someone reads them: 256 bytes each, less what is in them. With
+/// more it ends the connection. With this, messages of 50 bytes and more can fill the whole window.
+const SHORT: usize = 4 * WINDOW as usize;
+/// How much is taken to be sent before the server has it.
+const BEHIND: usize = 64 << 10;
+/// How much goes into one message at most. What a server takes ends at 4 MiB, mostly.
+const LARGEST: usize = 64 << 10;
+/// The field of a message that holds bytes: it has the number 1, and is of the kind that says how long it is.
+const DATA: u8 = 1 << 3 | 2;
+/// What a message has in front of its bytes, at most.
+const HEAD: usize = 9;
+/// How long a server may take to answer a ping.
+const PATIENCE: Duration = Duration::from_secs(15);
+/// How long the rest may take to go out when nobody needs the stream any more.
+const LEAVING: Duration = Duration::from_secs(5);
+
+fn wrong(why: impl std::fmt::Display) -> io::Error {
+    broken(format!("gRPC: {why}"))
+}
+
+fn failed(why: h2::Error) -> io::Error {
+    if why.is_io() {
+        why.into_io().unwrap_or_else(|| io::ErrorKind::Other.into())
+    } else {
+        io::Error::other(Error(format!("gRPC: {why}")))
+    }
+}
+
+/// Wraps a stream. `host` is the server as the profile has it, with its port, or the name that TLS asked for. It is sent as
+/// it is.
+///
+/// This does not wait for the server, as some say nothing before they have something to send. What it says instead of yes
+/// comes when the stream is read.
 ///
 /// # Errors
-/// Returns what the server said instead of yes.
+/// Returns what of the options is not done, or cannot be sent.
 pub async fn open(stream: BoxStream, host: &str, options: &Grpc) -> io::Result<BoxStream> {
-    let _ = (stream, host, options);
-    Err(unspoken())
+    for (name, value) in [
+        ("max-connections", options.max_connections),
+        ("min-streams", options.min_streams),
+        ("max-streams", options.max_streams),
+    ] {
+        if value != 0 {
+            return Err(wrong(format_args!("{name} is not supported yet")));
+        }
+    }
+    let every = u64::try_from(options.ping_interval)
+        .map_err(|_| wrong("ping-interval must not be negative"))?;
+    let request = request(host, options)?;
+
+    let heard = Arc::new(Mutex::new(Instant::now()));
+    let stream = Heard(stream, Arc::clone(&heard));
+    let (mut sender, mut connection) = h2::client::Builder::new()
+        .enable_push(false)
+        .initial_window_size(WINDOW)
+        .initial_connection_window_size(WINDOW)
+        .data_frame_budget(SHORT)
+        .max_send_buffer_size(BEHIND)
+        .handshake(stream)
+        .await
+        .map_err(failed)?;
+    let (answer, sending) = sender.send_request(request, false).map_err(failed)?;
+    let pings = connection.ping_pong().filter(|_| every > 0);
+    let pings = pings.map(|pings| (pings, Duration::from_secs(every), heard));
+    let (held, dropped) = oneshot::channel();
+    tokio::spawn(drive(connection, pings, dropped));
+    Ok(Box::new(Gun {
+        sending,
+        out: Bytes::new(),
+        queue: Arc::default(),
+        is_shut: false,
+        answer: Some(answer),
+        body: None,
+        part: Bytes::new(),
+        owed: 0,
+        place: Place::Head(0),
+        message: 0,
+        _held: held,
+    }))
+}
+
+fn request(host: &str, options: &Grpc) -> io::Result<Request<()>> {
+    let host = match host.parse::<Ipv6Addr>() {
+        Ok(address) => format!("[{address}]"),
+        Err(_) => host.to_owned(),
+    };
+    let authority = Authority::try_from(host.as_str())
+        .map_err(|_| wrong(format_args!("{host} is not the name of a server")))?;
+    let path = match options.grpc_service_name.as_str() {
+        "" => "/GunService/Tun".to_owned(),
+        path if path.starts_with('/') => path.to_owned(),
+        service => format!("/{service}/Tun"),
+    };
+    // What follows a `#` would be left out.
+    let sent = PathAndQuery::try_from(path.as_str()).ok();
+    let sent = sent
+        .filter(|sent| sent.as_str() == path)
+        .ok_or_else(|| wrong("grpc-service-name cannot be sent"))?;
+    let program = match options.grpc_user_agent.as_str() {
+        "" => "grpc-go/1.36.0",
+        program => program,
+    };
+    let program = HeaderValue::from_bytes(program.as_bytes())
+        .map_err(|_| wrong("grpc-user-agent cannot be sent"))?;
+    let uri = Uri::builder()
+        .scheme(Scheme::HTTPS)
+        .authority(authority)
+        .path_and_query(sent);
+    Request::builder()
+        .method(Method::POST)
+        .uri(uri.build().map_err(wrong)?)
+        .version(Version::HTTP_2)
+        .header(CONTENT_TYPE, "application/grpc")
+        .header(USER_AGENT, program)
+        .body(())
+        .map_err(wrong)
+}
+
+/// A stream that notes when something came last.
+struct Heard(BoxStream, Arc<Mutex<Instant>>);
+
+impl AsyncRead for Heard {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        room: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        ready!(Pin::new(&mut self.0).poll_read(cx, room))?;
+        *self.1.lock().unwrap_or_else(PoisonError::into_inner) = Instant::now();
+        Poll::Ready(Ok(()))
+    }
+}
+
+impl AsyncWrite for Heard {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        bytes: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        Pin::new(&mut self.0).poll_write(cx, bytes)
+    }
+
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.0).poll_flush(cx)
+    }
+
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.0).poll_shutdown(cx)
+    }
+}
+
+/// Works on a connection until it is over, the server is gone, or nobody needs it any more.
+async fn drive(
+    connection: Connection<Heard, Bytes>,
+    pings: Option<(PingPong, Duration, Arc<Mutex<Instant>>)>,
+    dropped: oneshot::Receiver<()>,
+) {
+    let lost = async {
+        let Some((mut pings, every, heard)) = pings else {
+            return std::future::pending().await;
+        };
+        loop {
+            let last = *heard.lock().unwrap_or_else(PoisonError::into_inner);
+            let left = every.saturating_sub(last.elapsed());
+            if !left.is_zero() {
+                sleep(left).await;
+            } else if !matches!(
+                timeout(PATIENCE, pings.ping(Ping::opaque())).await,
+                Ok(Ok(_))
+            ) {
+                return;
+            }
+        }
+    };
+    let left = async {
+        let _ = dropped.await;
+        sleep(LEAVING).await;
+    };
+    // Whoever still reads or writes gets an error when the connection is dropped here.
+    tokio::select! {
+        _ = connection => {}
+        () = lost => {}
+        () = left => {}
+    }
+}
+
+/// How many messages wait for the connection, and who waits for it to have them. They would be lost if the stream was
+/// dropped.
+#[derive(Default)]
+struct Queue(usize, Option<Waker>);
+
+/// A message that waits.
+struct Queued(Vec<u8>, Arc<Mutex<Queue>>);
+
+impl AsRef<[u8]> for Queued {
+    fn as_ref(&self) -> &[u8] {
+        &self.0
+    }
+}
+
+impl Drop for Queued {
+    fn drop(&mut self) {
+        let mut queue = self.1.lock().unwrap_or_else(PoisonError::into_inner);
+        queue.0 -= 1;
+        let waiting = match queue.0 {
+            0 => queue.1.take(),
+            _ => None,
+        };
+        drop(queue);
+        if let Some(waiting) = waiting {
+            waiting.wake();
+        }
+    }
+}
+
+/// Where in the messages of a server the next byte is.
+#[derive(Clone, Copy)]
+enum Place {
+    /// In the five bytes in front of a message: whether it is compressed, and how long it is.
+    Head(u32),
+    /// At the number of a field.
+    Field,
+    /// In the length of a field, seven bits a byte, the lowest first. So many bits of it are known, and these.
+    Length(u32, u64),
+    /// In what we want. So much of it is left.
+    Data(usize),
+}
+
+struct Gun {
+    sending: SendStream<Bytes>,
+    /// What has to be sent.
+    out: Bytes,
+    queue: Arc<Mutex<Queue>>,
+    is_shut: bool,
+    /// It is there until the server has answered. Then there is a body.
+    answer: Option<ResponseFuture>,
+    body: Option<RecvStream>,
+    /// What came and was not read.
+    part: Bytes,
+    /// How much the server may send for it once it is read.
+    owed: usize,
+    place: Place,
+    /// How much of the message is left.
+    message: usize,
+    /// Tells [`drive`] when it is dropped.
+    _held: oneshot::Sender<()>,
+}
+
+/// Says what a server has against us, if that is in these fields.
+fn refused(fields: &HeaderMap) -> io::Result<()> {
+    let get = |name| {
+        let value = fields.get(name).map(HeaderValue::as_bytes);
+        String::from_utf8_lossy(value.unwrap_or_default())
+    };
+    match (&*get("grpc-status"), get("grpc-message")) {
+        ("" | "0", _) => Ok(()),
+        (status, why) => Err(wrong(format_args!(
+            "the server ended with status {status}: {why}"
+        ))),
+    }
+}
+
+impl Gun {
+    /// Sends what is there to be sent, as far as the server has room for it.
+    fn poll_send(&mut self, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        while !self.out.is_empty() {
+            let room = self.sending.capacity();
+            if room == 0 {
+                self.sending.reserve_capacity(self.out.len());
+                match ready!(self.sending.poll_capacity(cx)) {
+                    Some(room) => room.map_err(failed)?,
+                    None => return Poll::Ready(Err(self.why_not(cx))),
+                };
+                continue;
+            }
+            let now = self.out.split_to(room.min(self.out.len()));
+            if self.sending.send_data(now, false).is_err() {
+                return Poll::Ready(Err(self.why_not(cx)));
+            }
+        }
+        Poll::Ready(Ok(()))
+    }
+
+    /// Waits until the connection has all that was sent.
+    fn poll_gone(&self, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        let mut queue = self.queue.lock().unwrap_or_else(PoisonError::into_inner);
+        if queue.0 == 0 {
+            return Poll::Ready(Ok(()));
+        }
+        queue.1 = Some(cx.waker().clone());
+        Poll::Pending
+    }
+
+    /// Why the server takes nothing any more. What was there for it is dropped.
+    fn why_not(&mut self, cx: &mut Context<'_>) -> io::Error {
+        self.out = Bytes::new();
+        let why = match self.sending.poll_reset(cx) {
+            Poll::Ready(Ok(reason)) => format!("gRPC: the server takes no more: {reason}"),
+            Poll::Ready(Err(why)) => format!("gRPC: {why}"),
+            Poll::Pending => "gRPC: the stream is closed".to_owned(),
+        };
+        io::Error::new(io::ErrorKind::BrokenPipe, Error(why))
+    }
+
+    /// Waits for more of the body. Gives whether there is any.
+    fn poll_part(&mut self, cx: &mut Context<'_>) -> Poll<io::Result<bool>> {
+        if let Some(answer) = &mut self.answer {
+            let (head, body) = ready!(Pin::new(answer).poll(cx))
+                .map_err(failed)?
+                .into_parts();
+            self.answer = None;
+            if head.status != StatusCode::OK {
+                return Poll::Ready(Err(wrong(format_args!(
+                    "the server answered {}",
+                    head.status
+                ))));
+            }
+            refused(&head.headers)?;
+            self.body = Some(body);
+        }
+        let Some(body) = &mut self.body else {
+            return Poll::Ready(Ok(false));
+        };
+        if self.owed > 0 {
+            // It only fails for more than there was, or for a stream that is gone. That is told below.
+            let _ = body.flow_control().release_capacity(self.owed);
+            self.owed = 0;
+        }
+        if let Some(part) = ready!(body.poll_data(cx)) {
+            self.part = part.map_err(failed)?;
+            self.owed = self.part.len();
+            return Poll::Ready(Ok(true));
+        }
+        let trailers = ready!(body.poll_trailers(cx)).map_err(failed)?;
+        self.body = None;
+        if let Some(trailers) = trailers {
+            refused(&trailers)?;
+        }
+        match self.place {
+            Place::Head(0) => Poll::Ready(Ok(false)),
+            _ => Poll::Ready(Err(cut_short())),
+        }
+    }
+
+    /// Takes a byte that is not data.
+    fn step(&mut self, byte: u8) -> io::Result<()> {
+        let invalid = || Err(wrong("invalid length"));
+        if !matches!(self.place, Place::Head(_)) {
+            self.message -= 1;
+        }
+        self.place = match self.place {
+            Place::Head(0) if byte != 0 => return Err(wrong("a message is compressed")),
+            Place::Head(0) => {
+                self.message = 0;
+                Place::Head(1)
+            }
+            Place::Head(count) => {
+                self.message = self.message << 8 | usize::from(byte);
+                match count {
+                    4 => self.next_field(),
+                    _ => Place::Head(count + 1),
+                }
+            }
+            Place::Field if byte != DATA => return Err(wrong("a message has no data")),
+            Place::Field => Place::Length(0, 0),
+            Place::Length(bits, length) => {
+                let length = length | u64::from(byte & 0x7f) << bits;
+                if byte & 0x80 != 0 {
+                    // A message is not longer than 32 bits can say.
+                    if bits >= 28 {
+                        return invalid();
+                    }
+                    Place::Length(bits + 7, length)
+                } else {
+                    match usize::try_from(length) {
+                        Ok(0) => self.next_field(),
+                        Ok(length) if length <= self.message => Place::Data(length),
+                        _ => return invalid(),
+                    }
+                }
+            }
+            Place::Data(_) => unreachable!("data is read, not looked at"),
+        };
+        match self.place {
+            Place::Length(..) if self.message == 0 => invalid(),
+            _ => Ok(()),
+        }
+    }
+
+    /// Where it goes on behind a field or the head of a message.
+    fn next_field(&self) -> Place {
+        match self.message {
+            0 => Place::Head(0),
+            _ => Place::Field,
+        }
+    }
+}
+
+impl AsyncRead for Gun {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        room: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        let this = &mut *self;
+        let before = room.remaining();
+        while room.remaining() > 0 {
+            if this.part.is_empty() {
+                // What is there already is not held back for more.
+                if room.remaining() < before || !ready!(this.poll_part(cx))? {
+                    break;
+                }
+                continue;
+            }
+            let Place::Data(left) = this.place else {
+                let before_it = (this.place, this.message);
+                if let Err(why) = this.step(this.part[0]) {
+                    // It is told once what came before is read, and then every time.
+                    (this.place, this.message) = before_it;
+                    if room.remaining() < before {
+                        break;
+                    }
+                    return Poll::Ready(Err(why));
+                }
+                this.part.advance(1);
+                continue;
+            };
+            let count = left.min(this.part.len()).min(room.remaining());
+            room.put_slice(&this.part.split_to(count));
+            this.message -= count;
+            this.place = match left - count {
+                0 => this.next_field(),
+                left => Place::Data(left),
+            };
+        }
+        Poll::Ready(Ok(()))
+    }
+}
+
+impl AsyncWrite for Gun {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        bytes: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        if self.is_shut {
+            return Poll::Ready(Err(io::ErrorKind::BrokenPipe.into()));
+        }
+        ready!(self.poll_send(cx))?;
+        let bytes = &bytes[..bytes.len().min(LARGEST)];
+        if bytes.is_empty() {
+            return Poll::Ready(Ok(0));
+        }
+        let mut out = Vec::with_capacity(HEAD + bytes.len());
+        // How long it is gets known below.
+        out.extend([0, 0, 0, 0, 0, DATA]);
+        let mut length = bytes.len();
+        while length > 0x7f {
+            out.push(length as u8 | 0x80);
+            length >>= 7;
+        }
+        out.push(length as u8);
+        out.extend_from_slice(bytes);
+        let whole = (out.len() - 5) as u32;
+        out[1..5].copy_from_slice(&whole.to_be_bytes());
+        self.queue.lock().unwrap_or_else(PoisonError::into_inner).0 += 1;
+        self.out = Bytes::from_owner(Queued(out, Arc::clone(&self.queue)));
+        // It is taken, whether all of it goes out now or not.
+        if let Poll::Ready(sent) = self.poll_send(cx) {
+            sent?;
+        }
+        Poll::Ready(Ok(bytes.len()))
+    }
+
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        ready!(self.poll_send(cx))?;
+        self.poll_gone(cx)
+    }
+
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        ready!(self.poll_send(cx))?;
+        if !self.is_shut {
+            self.is_shut = true;
+            // Where the server takes no more, there is nothing to end.
+            let _ = self.sending.send_data(Bytes::new(), true);
+        }
+        self.poll_gone(cx)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::ErrorKind;
+    use std::time::Duration;
+
+    use bytes::Bytes;
+    use h2::server::{Connection, SendResponse};
+    use h2::{Reason, RecvStream, SendStream};
+    use http::{HeaderMap, Request, Response};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream, duplex};
+    use tokio::time::{Instant, sleep, timeout};
+
+    use super::{LEAVING, PATIENCE, WINDOW, open};
+    use crate::config::proxy_options::Grpc;
+    use crate::stream::BoxStream;
+
+    // What `gun.StreamGunWithConn` of mihomo v1.19.36 sends, and what `gun.NewServerHandler` answers, as they went over the
+    // wire. It wrote `abcde`, then the alphabet five times, then `bye`. The server sent the first two back and then left.
+
+    /// How a connection starts.
+    const START: &str = "505249202a20485454502f322e300d0a0d0a534d0d0a0d0a0000180400000000000002000000000004004000\
+        00000500004000000600a0000000000408000000000040000000";
+    /// For `example.com:443`, with no options.
+    const PLAIN: &str = "000036010400000001418b2f91d35d055c87a6e34d3383458c6315b56e2d9dcc42b1bedabf877a8a9acac8b4\
+        c7602bb2e2e05f8b1d75d0620d263d4c4d6564";
+    /// For `example.com`, with the service `made.up` and the program `made-up/1`.
+    const NAMED: &str = "00002d01040000000141882f91d35d055c87a78345896291c855edad8df6d5877a87a472156b6b603f5f8b1d\
+        75d0620d263d4c4d6564";
+    /// For `example.com`, with the service `/a/b%20c`.
+    const PATH: &str = "00002d01040000000141882f91d35d055c87a7834586606c46a8804f875f8b1d75d0620d263d4c4d65647a8a\
+        9acac8b4c7602bb2e2e0";
+    /// What was written.
+    const SAID: [&str; 3] = [
+        "00000c00000000000100000000070a056162636465",
+        "00008a00000000000100000000850a82016162636465666768696a6b6c6d6e6f707172737475767778797a6162636465666768696a6b6c\
+         6d6e6f707172737475767778797a6162636465666768696a6b6c6d6e6f707172737475767778797a6162636465666768696a6b6c6d6e\
+         6f707172737475767778797a6162636465666768696a6b6c6d6e6f707172737475767778797a",
+        "00000a00000000000100000000050a03627965",
+    ];
+    /// What the server answered: the settings, the two messages, and the end.
+    const ANSWER: &str = "00001e0400000000000005001000000003000000fa00060010014000010000100000040010000000000408\
+        0000000000000f0001000000040100000000000031010400000001885f8b1d75d0620d263d4c4d656440027465864d833505b11f6196c3\
+        61be940054ca3a941004ea8015c69ab80654c5a37f00000c00000000000100000000070a05616263646500008a00000000000100000000\
+        850a82016162636465666768696a6b6c6d6e6f707172737475767778797a6162636465666768696a6b6c6d6e6f70717273747576777879\
+        7a6162636465666768696a6b6c6d6e6f707172737475767778797a6162636465666768696a6b6c6d6e6f707172737475767778797a6162\
+        636465666768696a6b6c6d6e6f707172737475767778797a00000000010000000100000403000000000100000000";
+    /// What it answered where nobody spoke gRPC.
+    const ELSEWHERE: &str = "00001e0400000000000005001000000003000000fa0006001001400001000010000004001000000000040\
+        80000000000000f00010000000401000000000000490104000000018d5f92497ca58ae819aafb50938ec415305a99567b4090f2b10f524b\
+        52564faacab1eb498f523f85a8e8a8d2cb5c0231396196c361be940054ca3a941004ea8015c69ab80654c5a37f00001300010000000134\
+        30342070616765206e6f7420666f756e640a00000403000000000100000000";
+
+    fn bytes(digits: &str) -> Vec<u8> {
+        let digits: Vec<_> = digits
+            .chars()
+            .map(|digit| digit.to_digit(16).unwrap() as u8)
+            .collect();
+        digits
+            .chunks(2)
+            .map(|pair| pair[0] << 4 | pair[1])
+            .collect()
+    }
+
+    /// The messages of [`SAID`] without the frames around them.
+    fn messages() -> Vec<u8> {
+        let frames = SAID.iter().map(|frame| bytes(frame)[9..].to_vec());
+        frames.collect::<Vec<_>>().concat()
+    }
+
+    fn alphabet() -> Vec<u8> {
+        (b'a'..=b'z').collect::<Vec<_>>().repeat(5)
+    }
+
+    fn boxed(stream: DuplexStream) -> BoxStream {
+        Box::new(stream)
+    }
+
+    /// Waits for the request, with something that goes on working on the connection.
+    async fn asked(stream: DuplexStream) -> (Request<RecvStream>, SendResponse<Bytes>) {
+        let mut connection: Connection<_, Bytes> = h2::server::handshake(stream).await.unwrap();
+        let asked = connection.accept().await.unwrap().unwrap();
+        tokio::spawn(async move { while connection.accept().await.is_some() {} });
+        asked
+    }
+
+    /// Reads to the end, and says that there is room for more.
+    async fn whole(body: &mut RecvStream) -> Vec<u8> {
+        let mut read = Vec::new();
+        while let Some(part) = body.data().await {
+            let part = part.unwrap();
+            read.extend_from_slice(&part);
+            body.flow_control().release_capacity(part.len()).unwrap();
+        }
+        read
+    }
+
+    /// A stream, and the server that has said yes to it.
+    async fn both() -> (BoxStream, RecvStream, SendStream<Bytes>) {
+        let (near, far) = duplex(1 << 16);
+        let options = Grpc::default();
+        let stream = open(boxed(near), "example.com", &options).await.unwrap();
+        let (request, mut answer) = asked(far).await;
+        let answer = answer.send_response(Response::new(()), false).unwrap();
+        (stream, request.into_body(), answer)
+    }
+
+    #[tokio::test]
+    async fn the_request_is_that_of_the_reference() {
+        let named = Grpc {
+            grpc_service_name: "made.up".to_owned(),
+            grpc_user_agent: "made-up/1".to_owned(),
+            ..Grpc::default()
+        };
+        let path = Grpc {
+            grpc_service_name: "/a/b%20c".to_owned(),
+            ..Grpc::default()
+        };
+        for (host, options, head) in [
+            ("example.com:443", Grpc::default(), PLAIN),
+            ("example.com", named, NAMED),
+            ("example.com", path, PATH),
+        ] {
+            let (mut near, far) = duplex(1 << 16);
+            let recorded = [START, head, SAID[0], SAID[1], SAID[2]].concat();
+            near.write_all(&bytes(&recorded)).await.unwrap();
+            let (theirs, _answer) = asked(far).await;
+
+            let (near, far) = duplex(1 << 16);
+            // The server says nothing before it was asked, so that this must not wait for it.
+            let mut stream = open(boxed(near), host, &options).await.unwrap();
+            let talk = async {
+                stream.write_all(b"abcde").await.unwrap();
+                stream.write_all(&alphabet()).await.unwrap();
+                stream.write_all(b"bye").await.unwrap();
+                stream.shutdown().await.unwrap();
+            };
+            let ((ours, _answer), ()) = tokio::join!(asked(far), talk);
+
+            assert_eq!(ours.method(), theirs.method());
+            assert_eq!(ours.uri(), theirs.uri());
+            assert_eq!(ours.headers(), theirs.headers());
+            let (mut ours, mut theirs) = (ours.into_body(), theirs.into_body());
+            let ours = whole(&mut ours).await;
+            let mut expected = Vec::new();
+            while expected.len() < ours.len() {
+                expected.extend_from_slice(&theirs.data().await.unwrap().unwrap());
+            }
+            assert_eq!(ours, expected);
+            assert_eq!(ours, messages());
+        }
+    }
+
+    #[tokio::test]
+    async fn an_address_of_ipv6_is_put_in_brackets() {
+        for (host, sent) in [
+            ("2001:db8::1", "[2001:db8::1]"),
+            ("[2001:db8::1]:443", "[2001:db8::1]:443"),
+        ] {
+            let (near, far) = duplex(1 << 16);
+            let _stream = open(boxed(near), host, &Grpc::default()).await.unwrap();
+            let (request, _answer) = asked(far).await;
+            assert_eq!(request.uri().authority().unwrap(), sent);
+        }
+    }
+
+    /// Answers the first message with what was recorded.
+    async fn replay(recorded: &str) -> BoxStream {
+        let (near, mut far) = duplex(1 << 16);
+        let options = Grpc::default();
+        let mut stream = open(boxed(near), "example.com", &options).await.unwrap();
+        stream.write_all(b"abcde").await.unwrap();
+        stream.flush().await.unwrap();
+        let mut heard = Vec::new();
+        while !heard.ends_with(b"abcde") {
+            far.read_buf(&mut heard).await.unwrap();
+        }
+        far.write_all(&bytes(recorded)).await.unwrap();
+        tokio::spawn(
+            async move { while far.read(&mut [0; 64]).await.is_ok_and(|count| count > 0) {} },
+        );
+        stream
+    }
+
+    #[tokio::test]
+    async fn the_server_of_the_reference_is_understood() {
+        let mut read = Vec::new();
+        let mut stream = replay(ANSWER).await;
+        stream.read_to_end(&mut read).await.unwrap();
+        assert_eq!(read, [b"abcde".to_vec(), alphabet()].concat());
+
+        let why = replay(ELSEWHERE).await.read_u8().await.unwrap_err();
+        assert_eq!(
+            why.to_string(),
+            "Clash Core: gRPC: the server answered 404 Not Found"
+        );
+    }
+
+    #[tokio::test]
+    async fn messages_come_in_any_pieces() {
+        let (mut stream, _body, mut answer) = both().await;
+        // Protobuf leaves out a field that is empty.
+        let empty = [0; 5];
+        for byte in [&messages()[..], &empty, &messages()].concat() {
+            let byte = Bytes::copy_from_slice(&[byte]);
+            answer.send_data(byte, false).unwrap();
+        }
+        answer.send_data(Bytes::new(), true).unwrap();
+        let once = [&b"abcde"[..], &alphabet(), b"bye"].concat();
+        let mut read = Vec::new();
+        let mut room = [0; 3];
+        loop {
+            match stream.read(&mut room).await.unwrap() {
+                0 => break,
+                count => read.extend_from_slice(&room[..count]),
+            }
+        }
+        assert_eq!(read, once.repeat(2));
+        assert_eq!(stream.read(&mut room).await.unwrap(), 0);
+    }
+
+    #[tokio::test]
+    async fn what_is_no_message_is_refused() {
+        let whole = bytes(SAID[0])[9..].to_vec();
+        for (at, byte, why) in [
+            (0, 1, "a message is compressed"),
+            (5, 0x12, "a message has no data"),
+            (6, 6, "invalid length"),
+            (6, 0xff, "invalid length"),
+            (4, 1, "invalid length"),
+        ] {
+            let (mut stream, _body, mut answer) = both().await;
+            let mut message = whole.clone();
+            message[at] = byte;
+            answer.send_data(message.into(), true).unwrap();
+            let said = stream.read_u8().await.unwrap_err().to_string();
+            assert_eq!(said, format!("Clash Core: gRPC: {why}"), "{at}");
+        }
+        // What came before it is read all the same.
+        let (mut stream, _body, mut answer) = both().await;
+        let parts = [&whole[..], &[1]].concat();
+        answer.send_data(parts.into(), false).unwrap();
+        let mut read = Vec::new();
+        stream.read_to_end(&mut read).await.unwrap_err();
+        assert_eq!(read, b"abcde");
+        // One that is cut short, in its head and in what it holds.
+        for count in [3, whole.len() - 1] {
+            let (mut stream, _body, mut answer) = both().await;
+            let part = Bytes::copy_from_slice(&whole[..count]);
+            answer.send_data(part, true).unwrap();
+            let why = stream.read_to_end(&mut Vec::new()).await.unwrap_err();
+            assert_eq!(why.kind(), ErrorKind::UnexpectedEof, "{count}");
+        }
+    }
+
+    #[tokio::test]
+    async fn much_goes_both_ways_at_once() {
+        let (stream, mut body, mut answer) = both().await;
+        // Sends back what comes, as fast as it is let.
+        tokio::spawn(async move {
+            while let Some(part) = body.data().await {
+                let mut part = part.unwrap();
+                body.flow_control().release_capacity(part.len()).unwrap();
+                while !part.is_empty() {
+                    answer.reserve_capacity(part.len());
+                    let room = std::future::poll_fn(|cx| answer.poll_capacity(cx)).await;
+                    let now = part.split_to(room.unwrap().unwrap().min(part.len()));
+                    answer.send_data(now, false).unwrap();
+                }
+            }
+            answer.send_data(Bytes::new(), true).unwrap();
+        });
+        let sent: Vec<_> = (0..5_000_000_u32).map(|at| (at % 251) as u8).collect();
+        let mut read = Vec::new();
+        let (mut reader, mut writer) = tokio::io::split(stream);
+        let write = async {
+            for part in sent.chunks(100_001) {
+                writer.write_all(part).await.unwrap();
+            }
+            writer.shutdown().await.unwrap();
+        };
+        let (_, count) = tokio::join!(write, reader.read_to_end(&mut read));
+        assert_eq!(count.unwrap(), sent.len());
+        assert!(read == sent);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn neither_side_takes_more_than_there_is_room_for() {
+        let (mut stream, _body, mut answer) = both().await;
+        // The server does not read, and nobody reads what it sends.
+        let much = vec![0; 1 << 20];
+        let wrote = timeout(Duration::from_secs(1), stream.write_all(&much)).await;
+        assert!(wrote.is_err());
+        answer.reserve_capacity(8 * WINDOW as usize);
+        let mut sent = 0;
+        while let Ok(room) = timeout(
+            Duration::from_secs(1),
+            std::future::poll_fn(|cx| answer.poll_capacity(cx)),
+        )
+        .await
+        {
+            let room = room.unwrap().unwrap();
+            answer.send_data(vec![0; room].into(), false).unwrap();
+            sent += room;
+        }
+        assert_eq!(sent, WINDOW as usize);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn many_short_messages_may_wait() {
+        let (mut stream, _body, mut answer) = both().await;
+        let message = Bytes::from(bytes(SAID[1])).slice(9..);
+        let count = WINDOW as usize / message.len();
+        for _ in 0..count {
+            answer.reserve_capacity(message.len());
+            while answer.capacity() < message.len() {
+                let room = std::future::poll_fn(|cx| answer.poll_capacity(cx)).await;
+                room.unwrap().unwrap();
+            }
+            answer.send_data(message.clone(), false).unwrap();
+        }
+        answer.send_data(Bytes::new(), true).unwrap();
+        // All of it is here before the first is read.
+        sleep(Duration::from_secs(1)).await;
+        let mut read = Vec::new();
+        stream.read_to_end(&mut read).await.unwrap();
+        assert_eq!(read.len(), count * alphabet().len());
+    }
+
+    #[tokio::test]
+    async fn a_server_says_in_the_end_how_it_went() {
+        let trailers = |status: &'static str| {
+            let mut trailers = HeaderMap::new();
+            trailers.insert("grpc-status", status.parse().unwrap());
+            trailers.insert("grpc-message", "made up".parse().unwrap());
+            trailers
+        };
+        let (mut stream, _body, mut answer) = both().await;
+        answer.send_data(messages().into(), false).unwrap();
+        answer.send_trailers(trailers("0")).unwrap();
+        let mut read = Vec::new();
+        stream.read_to_end(&mut read).await.unwrap();
+        assert_eq!(read.len(), 138);
+
+        let (mut stream, _body, mut answer) = both().await;
+        answer.send_data(messages().into(), false).unwrap();
+        answer.send_trailers(trailers("14")).unwrap();
+        let mut read = Vec::new();
+        let why = stream.read_to_end(&mut read).await.unwrap_err();
+        assert_eq!(read.len(), 138);
+        let said = "Clash Core: gRPC: the server ended with status 14: made up";
+        assert_eq!(why.to_string(), said);
+
+        // Without anything in front of it, it comes in the head.
+        let (near, far) = duplex(1 << 16);
+        let options = Grpc::default();
+        let mut stream = open(boxed(near), "example.com", &options).await.unwrap();
+        let (_request, mut answer) = asked(far).await;
+        let mut head = Response::new(());
+        *head.headers_mut() = trailers("14");
+        answer.send_response(head, true).unwrap();
+        assert_eq!(stream.read_u8().await.unwrap_err().to_string(), said);
+    }
+
+    #[tokio::test]
+    async fn a_server_that_leaves_is_noticed() {
+        // In the middle of everything.
+        let (near, mut far) = duplex(1 << 16);
+        let options = Grpc::default();
+        let mut stream = open(boxed(near), "example.com", &options).await.unwrap();
+        far.read_u8().await.unwrap();
+        drop(far);
+        stream.read_u8().await.unwrap_err();
+        let wrote = async {
+            while stream.write_all(b"?").await.is_ok() {
+                tokio::task::yield_now().await;
+            }
+        };
+        timeout(Duration::from_secs(5), wrote).await.unwrap();
+        stream.flush().await.unwrap();
+
+        // Or from this stream alone.
+        let (mut stream, _body, mut answer) = both().await;
+        answer.send_data(messages().into(), false).unwrap();
+        answer.send_reset(Reason::REFUSED_STREAM);
+        let why = stream.read_to_end(&mut Vec::new()).await.unwrap_err();
+        assert!(why.to_string().contains("refused"), "{why}");
+        let why = stream.write_all(b"?").await.unwrap_err();
+        assert_eq!(why.kind(), ErrorKind::BrokenPipe);
+        assert!(why.to_string().contains("refused"), "{why}");
+        stream.shutdown().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn one_way_can_end_before_the_other() {
+        let (mut stream, mut body, mut answer) = both().await;
+        stream.write_all(b"abcde").await.unwrap();
+        stream.shutdown().await.unwrap();
+        stream.shutdown().await.unwrap();
+        let why = stream.write_all(b"?").await.unwrap_err();
+        assert_eq!(why.kind(), ErrorKind::BrokenPipe);
+        assert_eq!(whole(&mut body).await, bytes(SAID[0])[9..]);
+        answer.send_data(messages().into(), true).unwrap();
+        let mut read = Vec::new();
+        stream.read_to_end(&mut read).await.unwrap();
+        assert_eq!(read.len(), 138);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_connection_ends_with_the_stream() {
+        // What was written still goes out.
+        let (near, mut far) = duplex(1 << 16);
+        let options = Grpc::default();
+        let mut stream = open(boxed(near), "example.com", &options).await.unwrap();
+        stream.write_all(b"abcde").await.unwrap();
+        stream.flush().await.unwrap();
+        drop(stream);
+        let mut heard = Vec::new();
+        far.read_to_end(&mut heard).await.unwrap();
+        let message = bytes(SAID[0])[9..].to_vec();
+        assert!(heard.windows(message.len()).any(|part| part == message));
+
+        // A server that takes nothing any more holds it up for a while only.
+        let (near, mut far) = duplex(64);
+        let mut stream = open(boxed(near), "example.com", &options).await.unwrap();
+        stream.write_all(&[0; 1000]).await.unwrap();
+        drop(stream);
+        sleep(LEAVING * 2).await;
+        let mut heard = Vec::new();
+        far.read_to_end(&mut heard).await.unwrap();
+        assert!(heard.len() <= 64);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_quiet_server_is_asked_whether_it_is_there() {
+        let options = Grpc {
+            ping_interval: 30,
+            ..Grpc::default()
+        };
+        // This one answers.
+        let (near, far) = duplex(1 << 16);
+        let mut stream = open(boxed(near), "example.com", &options).await.unwrap();
+        let (_request, mut answer) = asked(far).await;
+        let mut answer = answer.send_response(Response::new(()), false).unwrap();
+        let quiet = timeout(Duration::from_secs(3600), stream.read_u8()).await;
+        assert!(quiet.is_err());
+        answer.send_data(messages().into(), false).unwrap();
+        assert_eq!(stream.read_u8().await.unwrap(), b'a');
+
+        // This one does not. It is asked 30 seconds after the last it said, not earlier.
+        let (near, mut far) = duplex(1 << 16);
+        let mut stream = open(boxed(near), "example.com", &options).await.unwrap();
+        sleep(Duration::from_secs(20)).await;
+        far.write_all(&bytes("000000040000000000")).await.unwrap();
+        let since = Instant::now();
+        stream.read_u8().await.unwrap_err();
+        let waited = since.elapsed();
+        let whole = Duration::from_secs(30) + PATIENCE;
+        assert!(
+            waited >= whole && waited < whole + Duration::from_secs(1),
+            "{waited:?}"
+        );
+
+        // Nobody is asked who should not be.
+        let (near, mut far) = duplex(1 << 16);
+        let options = Grpc::default();
+        let mut stream = open(boxed(near), "example.com", &options).await.unwrap();
+        let quiet = timeout(Duration::from_secs(3600), stream.read_u8()).await;
+        assert!(quiet.is_err());
+        let mut heard = vec![0; 1 << 16];
+        let count = far.read(&mut heard).await.unwrap();
+        // A ping has eight bytes, and is of kind 6.
+        let ping = [0, 0, 8, 6, 0];
+        assert!(!heard[..count].windows(5).any(|part| part == ping));
+    }
+
+    #[tokio::test]
+    async fn what_is_not_done_is_refused_and_sends_nothing() {
+        let plain = Grpc::default;
+        let service = |name: &str| Grpc {
+            grpc_service_name: name.to_owned(),
+            ..plain()
+        };
+        for (options, why) in [
+            (
+                Grpc {
+                    max_connections: 1,
+                    ..plain()
+                },
+                "max-connections is not supported yet",
+            ),
+            (
+                Grpc {
+                    min_streams: 1,
+                    ..plain()
+                },
+                "min-streams is not supported yet",
+            ),
+            (
+                Grpc {
+                    max_streams: -1,
+                    ..plain()
+                },
+                "max-streams is not supported yet",
+            ),
+            (
+                Grpc {
+                    ping_interval: -1,
+                    ..plain()
+                },
+                "ping-interval must not be negative",
+            ),
+            (
+                Grpc {
+                    grpc_user_agent: "a\nb".to_owned(),
+                    ..plain()
+                },
+                "grpc-user-agent cannot be sent",
+            ),
+            (service("a b"), "grpc-service-name cannot be sent"),
+            (service("/a#b"), "grpc-service-name cannot be sent"),
+        ] {
+            let (near, mut far) = duplex(1 << 16);
+            let refused = open(boxed(near), "example.com", &options).await;
+            let said = refused.err().expect("an error").to_string();
+            assert_eq!(said, format!("Clash Core: gRPC: {why}"));
+            assert_eq!(far.read(&mut [0; 1]).await.unwrap(), 0);
+        }
+        let (near, _far) = duplex(1 << 16);
+        let refused = open(boxed(near), "a b", &plain()).await;
+        let said = refused.err().expect("an error").to_string();
+        assert_eq!(said, "Clash Core: gRPC: a b is not the name of a server");
+    }
 }
