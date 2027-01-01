@@ -120,6 +120,66 @@
           "failed": 0
         }
       ]
+    },
+    {
+      "id": "c6ca00045131e253",
+      "change": "d0f64d1e73bfe0d136eb722e7bfad53377b4928e801d7dd5eb683b0e500ce82c",
+      "base": "4acbf6255885130a8064ff6843d83b6339601156",
+      "reviewers": [
+        {
+          "name": "A",
+          "awake": true,
+          "planted": {
+            "file": "AGENTS.md",
+            "line": 53,
+            "tests_tried": 1,
+            "tests_noticed": 0
+          },
+          "found": {
+            "title": "The rule on bringing main in says 'also to merge' where it has to say that merging is the only occasion, and so contradicts itself",
+            "file": "AGENTS.md",
+            "line": 53,
+            "why": "State: a change was reviewed and main moves on. 'After that bring it in also to merge, and not each time it moves' makes the merge one more occasion besides others, without naming any, while the second half forbids the others. An agent that reads it as written keeps bringing main in after the review, which starts CI anew each time and is the repeated work this section is to prevent. The ruleset needs the branch up to date only at the merge. It should say: after that bring it in only to merge."
+          },
+          "tried": [
+            "Ran a stack of two branches through scripts/review.py start, finish and verify in a scratch clone: with --base origin/BRANCH the record holds for the lower branch, and against main it is refused, as the text says.",
+            "Changed the lower branch in a file the upper one also changes: the upper record survives until the lower branch is brought in, then verify refuses it. Squashing the lower one into main and merging main into the upper one gave a conflict in the shared file.",
+            "Made a claim with an empty commit: the staged leak gate passes and review.py verify answers 'nothing to review', so the claim step works.",
+            "Used two worktrees of one clone: review-state.json is separate for each and info/leak-words is shared, so rounds on two branches do not collide.",
+            "Added a protocol folder that nothing refers to, with a mod.rs that is not Rust, and a parity folder with broken JSON: cargo test and cargo fmt --check pass, and the oracle does not mention the folder.",
+            "Compared the merge rule with .github/rulesets/main.json: the branch has to be up to date only when it is merged, so the sentence on bringing main in was read against that.",
+            "Followed the claim rules with two open changes that each come to need a file the other one named, and with an abandoned claim that says what it waits for: no rule ends either state.",
+            "Compared the one-at-a-time list with .github/dependabot.yml: cargo updates are not grouped."
+          ],
+          "failed": 0
+        },
+        {
+          "name": "B",
+          "awake": true,
+          "planted": {
+            "file": "scripts/tests/test_review.py",
+            "line": 503,
+            "tests_tried": 2,
+            "tests_noticed": 1
+          },
+          "found": {
+            "title": "The expectation for a case that is only added was turned from False to True, so the suite fails and states the opposite of the rule",
+            "file": "scripts/tests/test_review.py",
+            "line": 503,
+            "why": "Appending \"c\" to a list of cases only gives the line before it a comma. review.py deliberately does not count that as a lost line, and docs/review.md says that new tests alone need no decision. The test now demands a decision, so test_tests_that_lose_something_need_a_decision_and_new_ones_do_not fails with 'False != True', and scripts/check.sh and CI with it. Making review.py fit the test would stop every pull request that only adds cases. The expectation has to be False, as before. The request did not ask for any change to this test."
+          },
+          "tried": [
+            "Ran the script suite (70 tests) on the change: one fails, in the table of tests that need a decision.",
+            "Ran that test alone before and after the change: it passes before and fails after. scripts/review.py is the same in both, so the changed expectation is what is wrong.",
+            "Built a repository with main, a change, and a second change on top, and ran review.py start: with the default base it refuses or hands out both changes, with --base origin/BRANCH it hands out the upper change alone, as the text says.",
+            "Squash-merged the lower change and brought main into the upper one: the digest of the upper change stays the same, so its record survives as the text says.",
+            "Followed 'bring main in before the round' on the upper change of a stack: review.py start --base origin/BRANCH refuses, because records from main are now part of the change.",
+            "Added a case folder the oracle does not know and ran the oracle: it says nothing about it, as the text claims. The oracle also reported three answer files as differing here; the change touches neither them nor the oracle, so that is not listed.",
+            "Ran the leak gate over the commit, without a private word list: nothing found. No dependency, unsafe block, permission or workflow changed."
+          ],
+          "failed": 0
+        }
+      ]
     }
   ],
   "findings": [
@@ -308,6 +368,61 @@
       "status": "unproven",
       "answer": "Fixed: the base is named at every step that takes it.",
       "answered_for": "40dab08da9ac954ee2fb28f1d40e17c17801dec879c7499f03a0243f80769ef2"
+    },
+    {
+      "id": "3A1",
+      "title": "A claim whose text says what it waits for can never be taken over, and two changes that wait for each other's files block each other for good",
+      "file": "AGENTS.md",
+      "line": 42,
+      "why": "Named files are taken until the pull request is merged or closed, and the only way out needs both three hours without a push and a text that does not say what it waits for. (1) A session writes 'waits for #N' and ends: its files stay taken, even long after #N was merged. (2) Change 1 names X and later needs Y, change 2 names Y and later needs X. By 'a file that is added later goes to whoever named it first' each waits for the other, both say so, and neither is ever ready, so 'the oldest change that is ready goes first' does not settle it. Expected: the exception ends when what is waited for is done or after some time, and one side yields in a circle, such as the higher number. No proof, as these are rules for people and agents; following the two cases through the final text settles it.",
+      "proof": null,
+      "status": "unproven",
+      "answer": "True, and left open. It takes two changes that each grow into the files of the other. A maintainer then says who yields; the text does not say so.",
+      "answered_for": "d0f64d1e73bfe0d136eb722e7bfad53377b4928e801d7dd5eb683b0e500ce82c"
+    },
+    {
+      "id": "3A2",
+      "title": "A protocol may be merged with its connection left to a later change, and then nothing compiles or tests it while every check is green",
+      "file": "AGENTS.md",
+      "line": 50,
+      "why": "'Others wait for it, or leave that part to a change that follows' covers Cargo.toml and the code every protocol connects through. Rust ignores a file that no mod line or workspace member reaches. Tried: crates/clash-core/src/newproto/mod.rs holding 'this is not rust', without a mod line. cargo test --workspace --locked and cargo fmt --check both pass. So a protocol that leaves out its wiring is merged without being compiled, linted or tested, and its own tests never run. The text sees this danger for cases ('nobody would compare them') but not for code. Expected: at least the line that makes the code compile and its tests run belongs to the same change, or comes first. No proof, as the compiler does this whatever the text says; adding such a folder and running cargo test shows it.",
+      "proof": null,
+      "status": "unproven",
+      "answer": "True, and left open. The reports of reviewers and the tests of the change that connects a protocol are what shows it. No rule here can replace them.",
+      "answered_for": "d0f64d1e73bfe0d136eb722e7bfad53377b4928e801d7dd5eb683b0e500ce82c"
+    },
+    {
+      "id": "3A3",
+      "title": "Cargo.lock is for one open change at a time, but Dependabot is set up to open several that change it",
+      "file": "AGENTS.md",
+      "line": 49,
+      "why": ".github/dependabot.yml has no groups and no open-pull-requests-limit for cargo, so a weekly run can open a pull request for each outdated crate, each changing Cargo.lock and none naming files as a claim does. The rule is then broken without anybody doing wrong, and read strictly a protocol that needs a crate waits until all of them are closed. The text gives a maintainer the branches of bots but does not say who goes first. Expected: group the cargo updates, or say that a bot's pull request claims nothing. Not run, as it needs the hosted service; a week with two outdated crates would settle it.",
+      "proof": null,
+      "status": "unproven",
+      "answer": "True, and left open. Those pull requests are small, and made anew by the bot when main moves.",
+      "answered_for": "d0f64d1e73bfe0d136eb722e7bfad53377b4928e801d7dd5eb683b0e500ce82c"
+    },
+    {
+      "id": "3B1",
+      "title": "'If main has changed a file of the change, bring it in before the round' breaks the review of a change that lies on another open one",
+      "file": "AGENTS.md",
+      "line": 52,
+      "why": "The section allows a change on top of one that is not merged, reviewed with --base origin/BRANCH. If main then changes a file of the upper change and its owner merges main into it as told, while the lower branch does not have that main, everything new on main counts as part of the upper change. Every merged pull request brings a file under reviews/, so `review.py start --base origin/BRANCH` ends with 'only reviews/upper.json may change under reviews/, and this does too: reviews/other.json'. Seen in a made-up repository: main with a later commit that holds reviews/other.json, lower from the old main, upper from lower, main merged into upper, then start. The text should say that for a stack main goes into the lower branch first, by its owner, and the upper one takes it from there. No proof is attached, as the script behaves the same whatever the text says; repeating these steps and reading the rule settles it.",
+      "proof": null,
+      "status": "unproven",
+      "answer": "True, and left open. Main goes into the lower branch first, and the upper one takes it from there. If it is done the other way, the script refuses to start, so that no round is lost.",
+      "answered_for": "d0f64d1e73bfe0d136eb722e7bfad53377b4928e801d7dd5eb683b0e500ce82c"
+    },
+    {
+      "id": "3B2",
+      "title": "Two open changes that each come to need a file the other one named wait for each other for good",
+      "file": "AGENTS.md",
+      "line": 41,
+      "why": "Change 1 names a.rs, change 2 names b.rs. Later 1 needs b.rs and 2 needs a.rs. A file added later goes to whoever named it first, and what is named stays taken until the pull request is merged or closed, so neither can finish. The lower number only decides for files named from the start, the three-hour rule does not apply once both say what they wait for, and leaving a part to a later change is offered only for the listed shared files. The request was for agents that do not block each other. This comes from reading the rules, not from a run; a rule that says who gives way in this case would settle it.",
+      "proof": null,
+      "status": "unproven",
+      "answer": "The same as 3A1.",
+      "answered_for": "d0f64d1e73bfe0d136eb722e7bfad53377b4928e801d7dd5eb683b0e500ce82c"
     }
   ]
 }
