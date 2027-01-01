@@ -1,0 +1,318 @@
+{
+  "none": {
+    "listener": "type: shadowsocks, udp: true, cipher: none, password: made up",
+    "proxy": "type: ss, udp: true, cipher: none, password: \"made up\"",
+    "wrong": [],
+    "packets": 16200,
+    "is-checked": false
+  },
+  "aes-128-gcm": {
+    "listener": "type: shadowsocks, udp: true, cipher: aes-128-gcm, password: made up",
+    "proxy": "type: ss, udp: true, cipher: aes-128-gcm, password: \"made up\"",
+    "wrong": [
+      "type: ss, udp: true, cipher: aes-128-gcm, password: \"another\""
+    ],
+    "packets": 16200,
+    "is-checked": true
+  },
+  "aes-192-gcm": {
+    "listener": "type: shadowsocks, udp: true, cipher: aes-192-gcm, password: made up",
+    "proxy": "type: ss, udp: true, cipher: aes-192-gcm, password: \"made up\"",
+    "wrong": [
+      "type: ss, udp: true, cipher: aes-192-gcm, password: \"another\""
+    ],
+    "packets": 16200,
+    "is-checked": true
+  },
+  "aes-256-gcm": {
+    "listener": "type: shadowsocks, udp: true, cipher: aes-256-gcm, password: made up",
+    "proxy": "type: ss, udp: true, cipher: aes-256-gcm, password: \"made up\"",
+    "wrong": [
+      "type: ss, udp: true, cipher: aes-256-gcm, password: \"another\""
+    ],
+    "packets": 16200,
+    "is-checked": true
+  },
+  "chacha20-ietf-poly1305": {
+    "listener": "type: shadowsocks, udp: true, cipher: chacha20-ietf-poly1305, password: made up",
+    "proxy": "type: ss, udp: true, cipher: chacha20-ietf-poly1305, password: \"made up\"",
+    "wrong": [
+      "type: ss, udp: true, cipher: chacha20-ietf-poly1305, password: \"another\""
+    ],
+    "packets": 16200,
+    "is-checked": true
+  },
+  "xchacha20-ietf-poly1305": {
+    "listener": "type: shadowsocks, udp: true, cipher: xchacha20-ietf-poly1305, password: made up",
+    "proxy": "type: ss, udp: true, cipher: xchacha20-ietf-poly1305, password: \"made up\"",
+    "wrong": [
+      "type: ss, udp: true, cipher: xchacha20-ietf-poly1305, password: \"another\""
+    ],
+    "packets": 16200,
+    "is-checked": true
+  },
+  "chacha8-ietf-poly1305": {
+    "listener": "type: shadowsocks, udp: true, cipher: chacha8-ietf-poly1305, password: made up",
+    "proxy": "type: ss, udp: true, cipher: chacha8-ietf-poly1305, password: \"made up\"",
+    "wrong": [
+      "type: ss, udp: true, cipher: chacha8-ietf-poly1305, password: \"another\""
+    ],
+    "packets": 16200,
+    "is-checked": true
+  },
+  "xchacha8-ietf-poly1305": {
+    "listener": "type: shadowsocks, udp: true, cipher: xchacha8-ietf-poly1305, password: made up",
+    "proxy": "type: ss, udp: true, cipher: xchacha8-ietf-poly1305, password: \"made up\"",
+    "wrong": [
+      "type: ss, udp: true, cipher: xchacha8-ietf-poly1305, password: \"another\""
+    ],
+    "packets": 16200,
+    "is-checked": true
+  },
+  "aes-128-ccm": {
+    "listener": "type: shadowsocks, udp: true, cipher: aes-128-ccm, password: made up",
+    "proxy": "type: ss, udp: true, cipher: aes-128-ccm, password: \"made up\"",
+    "wrong": [
+      "type: ss, udp: true, cipher: aes-128-ccm, password: \"another\""
+    ],
+    "packets": 16200,
+    "is-checked": true
+  },
+  "aes-192-ccm": {
+    "listener": "type: shadowsocks, udp: true, cipher: aes-192-ccm, password: made up",
+    "proxy": "type: ss, udp: true, cipher: aes-192-ccm, password: \"made up\"",
+    "wrong": [
+      "type: ss, udp: true, cipher: aes-192-ccm, password: \"another\""
+    ],
+    "packets": 16200,
+    "is-checked": true
+  },
+  "aes-256-ccm": {
+    "listener": "type: shadowsocks, udp: true, cipher: aes-256-ccm, password: made up",
+    "proxy": "type: ss, udp: true, cipher: aes-256-ccm, password: \"made up\"",
+    "wrong": [
+      "type: ss, udp: true, cipher: aes-256-ccm, password: \"another\""
+    ],
+    "packets": 16200,
+    "is-checked": true
+  },
+  "aes-128-gcm-siv": {
+    "listener": "type: shadowsocks, udp: true, cipher: aes-128-gcm-siv, password: made up",
+    "proxy": "type: ss, udp: true, cipher: aes-128-gcm-siv, password: \"made up\"",
+    "wrong": [
+      "type: ss, udp: true, cipher: aes-128-gcm-siv, password: \"another\""
+    ],
+    "packets": 16200,
+    "is-checked": true
+  },
+  "aes-256-gcm-siv": {
+    "listener": "type: shadowsocks, udp: true, cipher: aes-256-gcm-siv, password: made up",
+    "proxy": "type: ss, udp: true, cipher: aes-256-gcm-siv, password: \"made up\"",
+    "wrong": [
+      "type: ss, udp: true, cipher: aes-256-gcm-siv, password: \"another\""
+    ],
+    "packets": 16200,
+    "is-checked": true
+  },
+  "aegis-128l": {
+    "listener": "type: shadowsocks, udp: true, cipher: aegis-128l, password: made up",
+    "proxy": "type: ss, udp: true, cipher: aegis-128l, password: \"made up\"",
+    "wrong": [
+      "type: ss, udp: true, cipher: aegis-128l, password: \"another\""
+    ],
+    "packets": 16200,
+    "is-checked": true
+  },
+  "aegis-256": {
+    "listener": "type: shadowsocks, udp: true, cipher: aegis-256, password: made up",
+    "proxy": "type: ss, udp: true, cipher: aegis-256, password: \"made up\"",
+    "wrong": [
+      "type: ss, udp: true, cipher: aegis-256, password: \"another\""
+    ],
+    "packets": 16200,
+    "is-checked": true
+  },
+  "deoxys-ii-256-128": {
+    "listener": "type: shadowsocks, udp: true, cipher: deoxys-ii-256-128, password: made up",
+    "proxy": "type: ss, udp: true, cipher: deoxys-ii-256-128, password: \"made up\"",
+    "wrong": [
+      "type: ss, udp: true, cipher: deoxys-ii-256-128, password: \"another\""
+    ],
+    "packets": 16200,
+    "is-checked": true
+  },
+  "aes-128-ctr": {
+    "listener": "type: shadowsocks, udp: true, cipher: aes-128-ctr, password: made up",
+    "proxy": "type: ss, udp: true, cipher: aes-128-ctr, password: \"made up\"",
+    "wrong": [
+      "type: ss, udp: true, cipher: aes-128-ctr, password: \"another\""
+    ],
+    "packets": 16200,
+    "is-checked": false
+  },
+  "aes-192-ctr": {
+    "listener": "type: shadowsocks, udp: true, cipher: aes-192-ctr, password: made up",
+    "proxy": "type: ss, udp: true, cipher: aes-192-ctr, password: \"made up\"",
+    "wrong": [
+      "type: ss, udp: true, cipher: aes-192-ctr, password: \"another\""
+    ],
+    "packets": 16200,
+    "is-checked": false
+  },
+  "aes-256-ctr": {
+    "listener": "type: shadowsocks, udp: true, cipher: aes-256-ctr, password: made up",
+    "proxy": "type: ss, udp: true, cipher: aes-256-ctr, password: \"made up\"",
+    "wrong": [
+      "type: ss, udp: true, cipher: aes-256-ctr, password: \"another\""
+    ],
+    "packets": 16200,
+    "is-checked": false
+  },
+  "aes-128-cfb": {
+    "listener": "type: shadowsocks, udp: true, cipher: aes-128-cfb, password: made up",
+    "proxy": "type: ss, udp: true, cipher: aes-128-cfb, password: \"made up\"",
+    "wrong": [
+      "type: ss, udp: true, cipher: aes-128-cfb, password: \"another\""
+    ],
+    "packets": 16200,
+    "is-checked": false
+  },
+  "aes-192-cfb": {
+    "listener": "type: shadowsocks, udp: true, cipher: aes-192-cfb, password: made up",
+    "proxy": "type: ss, udp: true, cipher: aes-192-cfb, password: \"made up\"",
+    "wrong": [
+      "type: ss, udp: true, cipher: aes-192-cfb, password: \"another\""
+    ],
+    "packets": 16200,
+    "is-checked": false
+  },
+  "aes-256-cfb": {
+    "listener": "type: shadowsocks, udp: true, cipher: aes-256-cfb, password: made up",
+    "proxy": "type: ss, udp: true, cipher: aes-256-cfb, password: \"made up\"",
+    "wrong": [
+      "type: ss, udp: true, cipher: aes-256-cfb, password: \"another\""
+    ],
+    "packets": 16200,
+    "is-checked": false
+  },
+  "rc4-md5": {
+    "listener": "type: shadowsocks, udp: true, cipher: rc4-md5, password: made up",
+    "proxy": "type: ss, udp: true, cipher: rc4-md5, password: \"made up\"",
+    "wrong": [
+      "type: ss, udp: true, cipher: rc4-md5, password: \"another\""
+    ],
+    "packets": 16200,
+    "is-checked": false
+  },
+  "chacha20-ietf": {
+    "listener": "type: shadowsocks, udp: true, cipher: chacha20-ietf, password: made up",
+    "proxy": "type: ss, udp: true, cipher: chacha20-ietf, password: \"made up\"",
+    "wrong": [
+      "type: ss, udp: true, cipher: chacha20-ietf, password: \"another\""
+    ],
+    "packets": 16200,
+    "is-checked": false
+  },
+  "xchacha20": {
+    "listener": "type: shadowsocks, udp: true, cipher: xchacha20, password: made up",
+    "proxy": "type: ss, udp: true, cipher: xchacha20, password: \"made up\"",
+    "wrong": [
+      "type: ss, udp: true, cipher: xchacha20, password: \"another\""
+    ],
+    "packets": 16200,
+    "is-checked": false
+  },
+  "chacha20": {
+    "listener": "type: shadowsocks, udp: true, cipher: chacha20, password: made up",
+    "proxy": "type: ss, udp: true, cipher: chacha20, password: \"made up\"",
+    "wrong": [
+      "type: ss, udp: true, cipher: chacha20, password: \"another\""
+    ],
+    "packets": 16200,
+    "is-checked": false
+  },
+  "2022-blake3-aes-128-gcm": {
+    "listener": "type: shadowsocks, udp: true, cipher: 2022-blake3-aes-128-gcm, password: \"AAECAwQFBgcICQoLDA0ODw==\"",
+    "proxy": "type: ss, udp: true, cipher: 2022-blake3-aes-128-gcm, password: \"AAECAwQFBgcICQoLDA0ODw==\"",
+    "wrong": [
+      "type: ss, udp: true, cipher: 2022-blake3-aes-128-gcm, password: \"UFFSU1RVVldYWVpbXF1eXw==\""
+    ],
+    "packets": 16200,
+    "is-checked": true
+  },
+  "2022-blake3-aes-256-gcm": {
+    "listener": "type: shadowsocks, udp: true, cipher: 2022-blake3-aes-256-gcm, password: \"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=\"",
+    "proxy": "type: ss, udp: true, cipher: 2022-blake3-aes-256-gcm, password: \"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=\"",
+    "wrong": [
+      "type: ss, udp: true, cipher: 2022-blake3-aes-256-gcm, password: \"UFFSU1RVVldYWVpbXF1eX2BhYmNkZWZnaGlqa2xtbm8=\""
+    ],
+    "packets": 16200,
+    "is-checked": true
+  },
+  "2022-blake3-chacha20-poly1305": {
+    "listener": "type: shadowsocks, udp: true, cipher: 2022-blake3-chacha20-poly1305, password: \"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=\"",
+    "proxy": "type: ss, udp: true, cipher: 2022-blake3-chacha20-poly1305, password: \"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=\"",
+    "wrong": [
+      "type: ss, udp: true, cipher: 2022-blake3-chacha20-poly1305, password: \"UFFSU1RVVldYWVpbXF1eX2BhYmNkZWZnaGlqa2xtbm8=\""
+    ],
+    "packets": 16200,
+    "is-checked": true
+  },
+  "2022-blake3-chacha8-poly1305": {
+    "listener": "type: shadowsocks, udp: true, cipher: 2022-blake3-chacha8-poly1305, password: \"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=\"",
+    "proxy": "type: ss, udp: true, cipher: 2022-blake3-chacha8-poly1305, password: \"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=\"",
+    "wrong": [
+      "type: ss, udp: true, cipher: 2022-blake3-chacha8-poly1305, password: \"UFFSU1RVVldYWVpbXF1eX2BhYmNkZWZnaGlqa2xtbm8=\""
+    ],
+    "packets": 16200,
+    "is-checked": true
+  },
+  "2022-blake3-aes-128-ccm": {
+    "listener": "type: shadowsocks, udp: true, cipher: 2022-blake3-aes-128-ccm, password: \"AAECAwQFBgcICQoLDA0ODw==\"",
+    "proxy": "type: ss, udp: true, cipher: 2022-blake3-aes-128-ccm, password: \"AAECAwQFBgcICQoLDA0ODw==\"",
+    "wrong": [
+      "type: ss, udp: true, cipher: 2022-blake3-aes-128-ccm, password: \"UFFSU1RVVldYWVpbXF1eXw==\""
+    ],
+    "packets": 16200,
+    "is-checked": true
+  },
+  "2022-blake3-aes-256-ccm": {
+    "listener": "type: shadowsocks, udp: true, cipher: 2022-blake3-aes-256-ccm, password: \"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=\"",
+    "proxy": "type: ss, udp: true, cipher: 2022-blake3-aes-256-ccm, password: \"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=\"",
+    "wrong": [
+      "type: ss, udp: true, cipher: 2022-blake3-aes-256-ccm, password: \"UFFSU1RVVldYWVpbXF1eX2BhYmNkZWZnaGlqa2xtbm8=\""
+    ],
+    "packets": 16200,
+    "is-checked": true
+  },
+  "2022-blake3-aes-128-gcm/user": {
+    "listener": "type: shadowsocks, udp: true, cipher: 2022-blake3-aes-128-gcm, password: \"AAECAwQFBgcICQoLDA0ODw==\", users: {user: \"EBESExQVFhcYGRobHB0eHw==\"}",
+    "proxy": "type: ss, udp: true, cipher: 2022-blake3-aes-128-gcm, password: \"AAECAwQFBgcICQoLDA0ODw==:EBESExQVFhcYGRobHB0eHw==\"",
+    "wrong": [
+      "type: ss, udp: true, cipher: 2022-blake3-aes-128-gcm, password: \"AAECAwQFBgcICQoLDA0ODw==:UFFSU1RVVldYWVpbXF1eXw==\"",
+      "type: ss, udp: true, cipher: 2022-blake3-aes-128-gcm, password: \"AAECAwQFBgcICQoLDA0ODw==\""
+    ],
+    "packets": 16200,
+    "is-checked": true
+  },
+  "2022-blake3-aes-256-gcm/user": {
+    "listener": "type: shadowsocks, udp: true, cipher: 2022-blake3-aes-256-gcm, password: \"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=\", users: {user: \"EBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8=\"}",
+    "proxy": "type: ss, udp: true, cipher: 2022-blake3-aes-256-gcm, password: \"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=:EBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8=\"",
+    "wrong": [
+      "type: ss, udp: true, cipher: 2022-blake3-aes-256-gcm, password: \"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=:UFFSU1RVVldYWVpbXF1eX2BhYmNkZWZnaGlqa2xtbm8=\"",
+      "type: ss, udp: true, cipher: 2022-blake3-aes-256-gcm, password: \"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=\""
+    ],
+    "packets": 16200,
+    "is-checked": true
+  },
+  "2022-blake3-aes-128-ccm/user": {
+    "listener": "type: shadowsocks, udp: true, cipher: 2022-blake3-aes-128-ccm, password: \"AAECAwQFBgcICQoLDA0ODw==\", users: {user: \"EBESExQVFhcYGRobHB0eHw==\"}",
+    "proxy": "type: ss, udp: true, cipher: 2022-blake3-aes-128-ccm, password: \"AAECAwQFBgcICQoLDA0ODw==:EBESExQVFhcYGRobHB0eHw==\"",
+    "wrong": [
+      "type: ss, udp: true, cipher: 2022-blake3-aes-128-ccm, password: \"AAECAwQFBgcICQoLDA0ODw==:UFFSU1RVVldYWVpbXF1eXw==\"",
+      "type: ss, udp: true, cipher: 2022-blake3-aes-128-ccm, password: \"AAECAwQFBgcICQoLDA0ODw==\""
+    ],
+    "packets": 16200,
+    "is-checked": true
+  }
+}

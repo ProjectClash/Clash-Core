@@ -20,6 +20,13 @@ be the same.
   The keys are made up and parted, as links are.
 - `downloads/` holds profiles whose geodata is missing or broken. The oracle runs a small web server and reads each in a
   process of its own. The answers tell what the server was asked for and which files are there in the end.
+- `traffic/` holds scripts: what a client sends, and in which order. Each is played against both cores at work, with the same
+  servers of echo, web pages, packets and DNS behind them. The answers tell what the client read, whether the connection
+  then ended or waited, and what the servers were asked, by which way and how often. Ports differ each time, so `$MIXED`, `$web` and others stand for
+  addresses; `$web:` for the six bytes of one.
+- `traffic/cases/api.json` is played in the same way, with requests to the API between those of clients. What changes from
+  one run to the next, such as times, ids and the memory in use, is put as `<some>` or left out on both sides.
+- `records/` holds DNS records of many kinds as bytes. The answers are how the API writes them.
 - `oracle/` asks the reference. Its `go.mod` says which version that is.
 
 CI asks again on every change and fails when an answer here is not the reference's. The run then shows the
@@ -32,9 +39,9 @@ one.
 
 An error of this core starts with its name, `Clash Core: `. What follows is compared word for word.
 
-`rule_parity.rs` and `config_parity.rs` in `crates/clash-core/tests/`, and `crates/clash-core/src/config/tests.rs`, hold
-the Rust code to the answers. Each lists what is known to come out differently, with the reason; anything else that differs
-fails. A profile that makes the reference crash has to be refused here, in words of our own.
+`rule_parity.rs`, `config_parity.rs` and `traffic.rs` in `crates/clash-core/tests/`, and `crates/clash-core/src/config/tests.rs`, hold
+the Rust code to the answers. What the tests of rules and profiles know to come out differently is listed there, with the
+reason; anything else that differs fails. A profile that makes the reference crash has to be refused here, in words of our own.
 
 Not taken over is that mihomo garbles a `%` in some of its errors: `parsing "5%"` becomes `parsing "5%!"(NOVERB)`.
 
@@ -42,15 +49,36 @@ A data file that is missing or broken is fetched, and once more if what came is 
 takes even a broken database, and exits when the first connection asks it; this core refuses the profile. It also leaves
 no half of a file behind, and finds a file again whose name was not written as usual.
 
+Where a client asks a server whether it wants the body of a request, with `Expect: 100-continue`, the reference keeps the
+answer to itself, and a client that waits for it waits for ever. Here the client gets it, and after a second without one
+it is told to go on. A plain request for an `https:` address, without `CONNECT`, is refused: the client would never see
+whose certificate the server has. `lan-allowed-ips` and `lan-disallowed-ips` count for packets here as well.
+
 Three things of `override-expr` are not taken over either. An assignment such as `.servers[] = .` gives every place the
 value from before it, not what has become of it halfway through. An operator without a value, as in
 `. | .name += select(false)`, is an error, never a value that is none. And one statement may only do so much work, as one
 pattern may only take so much memory.
 
+The API differs in this:
+
+- `/upgrade` answers with an error, as this core does not replace its own files, and `/debug` is not there. Both leave the
+  rest of the API as it is.
+- `/connections` always tells the memory in use, also in its first answer.
+- `null` as the body of `PATCH /configs` changes nothing. It makes the reference crash.
+- With TLS it speaks HTTP/1.1 alone, and needs a certificate of the profile; the reference makes one up if there is none.
+  With `ech-key`, or with `require-any` as `client-auth-type`, the port for TLS is not opened, as neither is supported
+  yet, and the log says so.
+- A folder of `external-ui` without `index.html` is not listed.
+- Rare kinds of DNS records are written as bytes, as RFC 3597 has it.
+
 ## Not compared yet
 
 - What a protocol itself refuses, such as a cipher that is none. That comes with each protocol.
-- What is fetched while the core runs: the files of providers, and newer data files.
+- DNS over IPv6 and made-up addresses of IPv6: the reference goes by whether the machine it runs on has such an address.
+- Timing: how long a dead server is tried, and how the bytes of one answer are cut into pieces.
+- The text of the log.
+- Which member `load-balance` gives to whom by its strategies, beyond that it stays the same: the unit tests hold what the
+  source of the reference says.
 
 [ProjectClash/Clash](https://github.com/ProjectClash/Clash) adds five rule types to mihomo: `SOURCE-APP-SIGNING-ID`,
 `SOURCE-APP-TEAM-ID`, `PROTOCOL`, `SUBNET` and `CELLULAR-RADIO`. mihomo v1.19.36 refuses them, and so does this core

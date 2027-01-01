@@ -4,9 +4,11 @@
 //! by one, but only those that stand before the best match the table gave. What comes out, and what is asked for on
 //! the way, is what trying every rule in order gives.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::net::IpAddr;
-use std::sync::Arc;
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::SystemTime;
 
 use super::matcher::{Matcher, Query, Side};
 use super::{Connection, Lists, Looked, Need, Rule, RuleType};
@@ -22,6 +24,34 @@ pub struct RuleList {
     asking: Box<[u32]>,
     /// The rules that are not in the table.
     others: Box<[u32]>,
+    /// What searches came to, by the number of the rule that they ended or began with. Most rules are in neither place, so
+    /// that a long list takes no room for counters.
+    seen: Mutex<BTreeMap<usize, Seen>>,
+}
+
+/// What happened at one rule.
+#[derive(Clone, Copy, Debug, Default)]
+struct Seen {
+    /// The searches that began here.
+    begun: u64,
+    /// Those that ended here, and when the last one did. Behind the last rule they found nothing.
+    ended: u64,
+    last: Option<SystemTime>,
+    /// What to leave out of the misses: those while the rule was off.
+    skipped: u64,
+    /// The misses when the rule was turned off, if it is off.
+    off: Option<(u64, Option<SystemTime>)>,
+}
+
+/// How often a rule was looked at.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Count {
+    /// Whether it is turned off.
+    pub is_off: bool,
+    /// How often it matched, and when it last did.
+    pub hits: (u64, Option<SystemTime>),
+    /// How often it did not, and when that last was.
+    pub misses: (u64, Option<SystemTime>),
 }
 
 impl RuleList {
@@ -66,7 +96,71 @@ impl RuleList {
             networks: networks.into_iter().collect(),
             asking: asking.into(),
             others: others.into(),
+            seen: Mutex::default(),
         }
+    }
+
+    fn seen(&self) -> MutexGuard<'_, BTreeMap<usize, Seen>> {
+        self.seen.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Counts a search from the rule numbered `from` on. All before the one that matched did not.
+    pub fn count(&self, from: usize, matched: Option<usize>) {
+        let mut seen = self.seen();
+        seen.entry(from).or_default().begun += 1;
+        let end = seen.entry(matched.unwrap_or(self.rules.len())).or_default();
+        end.ended += 1;
+        end.last = Some(SystemTime::now());
+    }
+
+    /// How often each rule was looked at, as far as searches were counted.
+    #[must_use]
+    pub fn counts(&self) -> Vec<Count> {
+        let seen = self.seen();
+        let mut counts = vec![Count::default(); self.rules.len()];
+        let mut passing = 0;
+        for (at, count) in counts.iter_mut().enumerate() {
+            let here = seen.get(&at).copied().unwrap_or_default();
+            passing = passing + here.begun - here.ended;
+            count.hits = (here.ended, here.last);
+            count.misses.0 = passing - here.skipped;
+            if let Some((misses, last)) = here.off {
+                count.is_off = true;
+                count.misses = (misses - here.skipped, last);
+            }
+        }
+        let mut last = seen.get(&counts.len()).and_then(|end| end.last);
+        for count in counts.iter_mut().rev() {
+            if !count.is_off {
+                count.misses.1 = last;
+            }
+            if count.misses.0 == 0 {
+                count.misses.1 = None;
+            }
+            last = last.max(count.hits.1);
+        }
+        counts
+    }
+
+    /// Turns a rule off or on again. One that is off matches nothing. A number that no rule has is left out.
+    pub fn turn(&self, at: usize, is_off: bool) {
+        let Some(rule) = self.rules.get(at) else {
+            return;
+        };
+        if rule.is_off() == is_off {
+            return;
+        }
+        let misses = self.counts()[at].misses;
+        let mut seen = self.seen();
+        let passed: u64 = seen.range(..=at).map(|(_, one)| one.begun).sum();
+        let ended: u64 = seen.range(..=at).map(|(_, one)| one.ended).sum();
+        let one = seen.entry(at).or_default();
+        let raw = passed - ended;
+        match one.off.take() {
+            Some((before, _)) => one.skipped += raw - before,
+            None => one.off = Some((raw, misses.1)),
+        }
+        rule.off.store(is_off, Ordering::Relaxed);
     }
 
     /// The rules in their order.
@@ -100,7 +194,8 @@ impl RuleList {
         let mut ask = self.rules.len();
         if !query.looked.address {
             let next = self.asking.partition_point(|&at| (at as usize) < from);
-            ask = self.asking.get(next).map_or(ask, |&at| at as usize);
+            let mut asking = self.asking[next..].iter().map(|&at| at as usize);
+            ask = asking.find(|&at| !self.rules[at].is_off()).unwrap_or(ask);
         }
         self.search_networks(from, query, &mut best);
 
@@ -110,6 +205,9 @@ impl RuleList {
             let at = at as usize;
             if at >= end {
                 break;
+            }
+            if self.rules[at].is_off() {
+                continue;
             }
             if let Some(target) = self.rules[at].target_of(query)? {
                 return Ok(Some((at, target)));
@@ -140,7 +238,7 @@ impl RuleList {
                     RuleType::Domain => at == 0,
                     _ => false,
                 };
-                kind && rule.payload.as_bytes() == &bytes[at..]
+                kind && rule.payload.as_bytes() == &bytes[at..] && !rule.is_off()
             });
         }
     }
@@ -160,7 +258,8 @@ impl RuleList {
                     let Matcher::Prefix(of, network, length) = self.rules[found].matcher else {
                         return false;
                     };
-                    of == side && length == bits && first_bits(network, bits) == ip
+                    let is_it = of == side && length == bits && first_bits(network, bits) == ip;
+                    is_it && !self.rules[found].is_off()
                 });
         }
     }
@@ -267,6 +366,64 @@ mod tests {
     use super::*;
     use crate::geo::Geo;
     use crate::rules::matcher::tests::tried;
+
+    #[test]
+    fn looks_are_counted_without_looking() {
+        let lines = [
+            "DOMAIN,a.example,A",
+            "DOMAIN-KEYWORD,b,B",
+            "IP-CIDR,192.0.2.0/24,C",
+            "MATCH,D",
+        ];
+        let rules = lines.map(|line| Rule::parse(line, &Geo::default()).expect(line));
+        let rules = RuleList::new(rules.into());
+        let lists = Lists::default();
+        let go = |host: &str| {
+            let connection = Connection {
+                host: host.to_owned(),
+                ..Connection::default()
+            };
+            let looked = Looked {
+                address: true,
+                process: true,
+            };
+            let found = rules
+                .find(0, &connection, looked, &lists)
+                .unwrap()
+                .map(|(at, _)| at);
+            rules.count(0, found);
+            found
+        };
+        let numbers = || -> Vec<_> {
+            let counts = rules.counts();
+            for count in &counts {
+                assert_eq!(count.hits.0 > 0, count.hits.1.is_some());
+                assert_eq!(count.misses.0 > 0, count.misses.1.is_some());
+            }
+            counts
+                .iter()
+                .map(|count| (count.hits.0, count.misses.0))
+                .collect()
+        };
+        assert_eq!(numbers(), [(0, 0); 4]);
+        assert_eq!(
+            (go("a.example"), go("b.example"), go("c.example")),
+            (Some(0), Some(1), Some(3))
+        );
+        assert_eq!(numbers(), [(1, 2), (1, 1), (0, 1), (1, 0)]);
+        rules.turn(0, true);
+        rules.turn(1, true);
+        rules.turn(9, true);
+        assert_eq!((go("a.example"), go("b.example")), (Some(3), Some(3)));
+        assert_eq!(numbers(), [(1, 2), (1, 1), (0, 3), (3, 0)]);
+        assert!(rules.counts()[0].is_off);
+        rules.turn(0, false);
+        assert_eq!((go("a.example"), go("b.example")), (Some(0), Some(3)));
+        assert_eq!(numbers(), [(2, 3), (1, 1), (0, 4), (4, 0)]);
+        // A search that goes on behind a rule looks at none before it.
+        rules.count(2, Some(3));
+        assert_eq!(numbers(), [(2, 3), (1, 1), (0, 5), (5, 0)]);
+    }
 
     /// The order of what a random list matches and asks for has to be that of its rules.
     #[test]

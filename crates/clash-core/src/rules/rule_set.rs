@@ -38,6 +38,16 @@ pub enum Format {
 }
 
 impl Behavior {
+    /// Its name, as the API shows it.
+    #[must_use]
+    pub fn shown(self) -> &'static str {
+        match self {
+            Self::Domain => "Domain",
+            Self::IpCidr => "IPCIDR",
+            Self::Classical => "Classical",
+        }
+    }
+
     /// Finds one by its name in a profile.
     ///
     /// # Errors

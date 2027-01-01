@@ -1,5 +1,6 @@
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::ops::RangeInclusive;
+use std::sync::atomic::AtomicBool;
 
 use fancy_regex::Regex;
 
@@ -292,6 +293,7 @@ fn make(fields: Fields<'_>, geo: &Geo, depth: usize) -> Result<Rule, Error> {
         payload: shown.unwrap_or(payload).into(),
         target: target.into(),
         matcher,
+        off: AtomicBool::default(),
     })
 }
 

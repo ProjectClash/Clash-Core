@@ -1,0 +1,56 @@
+{
+  "plain": {
+    "listener": "type: http, users: []",
+    "proxy": "type: http",
+    "wrong": [],
+    "packets": 0,
+    "is-checked": false
+  },
+  "login": {
+    "listener": "type: http, users: [{username: me, password: made up}]",
+    "proxy": "type: http, username: me, password: made up",
+    "wrong": [
+      "type: http, username: me, password: other",
+      "type: http"
+    ],
+    "packets": 0,
+    "is-checked": false
+  },
+  "mixed": {
+    "listener": "type: mixed, users: []",
+    "proxy": "type: http, headers: {X-One: two}",
+    "wrong": [],
+    "packets": 0,
+    "is-checked": false
+  },
+  "tls": {
+    "listener": "type: http, users: [{username: me, password: made up}], certificate: $certificate, private-key: $key",
+    "proxy": "type: http, username: me, password: made up, tls: true, sni: server.example, fingerprint: $fingerprint",
+    "wrong": [
+      "type: http, username: me, password: made up, tls: true, sni: server.example",
+      "type: http, username: me, password: made up, tls: true, sni: server.example, fingerprint: '0000000000000000000000000000000000000000000000000000000000000000'",
+      "type: http, username: me, password: made up",
+      "type: http, username: me, password: made up, tls: true, name-cert-verify: server.example, skip-cert-verify: true"
+    ],
+    "packets": 0,
+    "is-checked": true
+  },
+  "tls-anyone": {
+    "listener": "type: http, users: [], certificate: $certificate, private-key: $key",
+    "proxy": "type: http, tls: true, skip-cert-verify: true",
+    "wrong": [
+      "type: http, tls: true"
+    ],
+    "packets": 0,
+    "is-checked": true
+  },
+  "tls-both": {
+    "listener": "type: http, users: [], certificate: $certificate, private-key: $key, client-auth-type: require-and-verify, client-auth-cert: $certificate",
+    "proxy": "type: http, tls: true, fingerprint: $fingerprint, certificate: $certificate, private-key: $key",
+    "wrong": [
+      "type: http, tls: true, fingerprint: $fingerprint"
+    ],
+    "packets": 0,
+    "is-checked": true
+  }
+}

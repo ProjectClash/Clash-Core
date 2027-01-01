@@ -39,7 +39,7 @@ macro_rules! proxy_options {
 
             #[cfg(test)]
             pub(crate) fn json(&self) -> serde_json::Value {
-                use super::tests::Json as _;
+                use super::json::Json as _;
                 match self {
                     Self::None => serde_json::Value::Null,
                     $(Self::$kind(options) => options.json(),)+
