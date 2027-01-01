@@ -170,6 +170,11 @@ impl Talk {
         }
     }
 
+    /// Whether nobody else has the same shape. The ciphers differ in nothing but the keys.
+    fn is_one_of_a_kind(&self) -> bool {
+        self.cipher != "chacha20-poly1305" || !(self.global_padding || self.authenticated_length)
+    }
+
     /// Whether every byte of an answer is looked at. Nobody looks at padding.
     fn is_checked(&self) -> bool {
         self.cipher != "none" && !self.global_padding
@@ -301,7 +306,10 @@ async fn a_changed_byte_is_noticed() {
 #[tokio::test]
 async fn an_answer_that_is_cut_gives_nothing_wrong() {
     soon(async {
-        for (name, talk) in talks() {
+        for (name, talk) in talks()
+            .into_iter()
+            .filter(|(_, talk)| talk.is_one_of_a_kind())
+        {
             let response = from_hex(&talk.response);
             let expected: Vec<_> = talk.hears.iter().copied().flat_map(pattern).collect();
             for end in 0..response.len() {
