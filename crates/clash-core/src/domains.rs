@@ -170,12 +170,16 @@ impl Builder {
     }
 
     pub fn build(self) -> DomainSet {
-        let byte = |at: usize| self.pieces[at / PIECE][at % PIECE];
+        let byte = |at: usize| {
+            looked(1);
+            self.pieces[at / PIECE][at % PIECE]
+        };
         // Where each key goes on below the nodes of one level, and whether it is the first one of its node.
         let (mut keys, mut is_first) = (Vec::new(), vec![false; self.count]);
         keys.reserve_exact(self.count);
         let mut start = 0;
         for (at, byte) in self.pieces.iter().flatten().enumerate() {
+            looked(1);
             if *byte == END {
                 keys.push(start);
                 start = at + 1;
@@ -410,9 +414,22 @@ fn nth_one(mut word: u64, number: u32) -> usize {
     word.trailing_zeros() as usize
 }
 
+/// Counts bytes of keys that [`Builder::build`] looks at, in tests only.
+#[inline(always)]
+fn looked(_bytes: usize) {
+    #[cfg(test)]
+    tests::LOOKED.set(tests::LOOKED.get() + _bytes);
+}
+
 #[cfg(test)]
 mod tests {
+    use std::cell::Cell;
+
     use super::*;
+
+    thread_local! {
+        pub static LOOKED: Cell<usize> = const { Cell::new(0) };
+    }
 
     fn set(patterns: &[&str]) -> DomainSet {
         let mut builder = Builder::default();
@@ -506,6 +523,34 @@ mod tests {
         assert!(names.iter().all(|name| set.contains(name)));
         assert!(!set.contains("n20000.example"));
         assert!(!set.contains("example"));
+    }
+
+    /// Each byte has to be looked at once to find where the keys end. To tell that two keys share one, it is looked at in
+    /// both, and that is all that what they share may cost, however long it is.
+    #[test]
+    fn what_names_share_is_looked_at_once() {
+        let looks = |names: &[String]| {
+            let mut builder = Builder::default();
+            for name in names {
+                builder.insert(name).expect(name);
+            }
+            let bytes: usize = builder.pieces.iter().map(Vec::len).sum();
+            LOOKED.set(0);
+            let set = builder.build();
+            let looked = LOOKED.get();
+            assert!(names.iter().all(|name| set.contains(name)));
+            looked as f64 / bytes as f64
+        };
+        let one = "shared-by-all.".repeat(15) + "example";
+        let below_one: Vec<_> = (0..2000).map(|n| format!("n{n}.{one}")).collect();
+        // Ten endings, each of which goes on from the one before.
+        let within: Vec<_> = (0..2000)
+            .map(|n| format!("n{n}.{}example", "shared-by-some.".repeat(1 + 3 * (n % 10))))
+            .collect();
+        for (names, most) in [(below_one, 2.5), (within, 3.5)] {
+            let looked = looks(&names);
+            assert!(looked < most, "{looked} times at each byte, and not {most}");
+        }
     }
 
     #[test]
