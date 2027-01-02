@@ -1,0 +1,15 @@
+# Not part of the workspace, so that nothing that is released or tested waits for it.
+[workspace]
+
+[package]
+name = "bench"
+description = "Measures the Clash core beside mihomo"
+version = "0.0.1"
+edition = "2024"
+rust-version = "1.100"
+license = "GPL-3.0-or-later"
+publish = false
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"

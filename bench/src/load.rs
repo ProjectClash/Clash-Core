@@ -1,0 +1,298 @@
+//! What goes through a core: servers behind it, and clients in front of it, which speak SOCKS5 to it.
+
+use std::io::{self, Read, Write};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener, TcpStream, UdpSocket};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering::Relaxed};
+use std::sync::{Arc, Barrier, Mutex, PoisonError};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use crate::Result;
+
+/// How many clients make connections at the same time, and how many threads answer them.
+const CLIENTS: usize = 16;
+/// How much is read and written at once. It is more than either core takes, so that it does not hold them up.
+const PIECE: usize = 256 * 1024;
+/// Nothing here takes that long. A core that does not answer should be noticed.
+const PATIENCE: Duration = Duration::from_secs(30);
+
+/// The servers, which stay until the program ends.
+pub struct Servers {
+    /// Where they are.
+    pub address: Ipv4Addr,
+    /// Sends for as long as somebody reads.
+    pub down: SocketAddr,
+    /// Reads for as long as somebody sends.
+    pub up: SocketAddr,
+    /// Gives one byte back.
+    pub echo: SocketAddr,
+    /// Gives one byte back, and stays there.
+    pub quiet: SocketAddr,
+    held: Arc<Mutex<Vec<TcpStream>>>,
+}
+
+impl Servers {
+    pub fn start() -> Result<Self> {
+        let address = own_address()?;
+        let held = Arc::new(Mutex::new(Vec::new()));
+        let hold = Arc::clone(&held);
+        Ok(Self {
+            address,
+            down: serve(address, 1, |mut stream| {
+                thread::spawn(move || {
+                    let piece = vec![7; PIECE];
+                    while stream.write_all(&piece).is_ok() {}
+                });
+            })?,
+            up: serve(address, 1, |mut stream| {
+                thread::spawn(move || {
+                    let mut piece = vec![0; PIECE];
+                    while stream.read(&mut piece).is_ok_and(|count| count > 0) {}
+                });
+            })?,
+            echo: serve(address, CLIENTS, |mut stream| {
+                if echo(&mut stream).is_ok() {
+                    // The client closes first, as most do.
+                    let _ = stream.read(&mut [0]);
+                }
+            })?,
+            quiet: serve(address, 1, move |mut stream| {
+                if echo(&mut stream).is_ok() {
+                    hold.lock()
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .push(stream);
+                }
+            })?,
+            held,
+        })
+    }
+
+    /// Closes the connections that were quiet.
+    pub fn let_go(&self) {
+        self.held
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clear();
+    }
+}
+
+/// The address of this machine in its network, where the servers are, as the targets on a device are not on `127.0.0.1`
+/// either. Both cores refuse a client that comes from the address and port of a connection which they have open to a target,
+/// because it has to be their own. With clients and targets on the same address that hits one of some thousand by chance.
+fn own_address() -> Result<Ipv4Addr> {
+    // Nothing is sent. The system only looks up from where it would be.
+    let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0))?;
+    let found = (socket.connect(("192.0.2.1", 9))).and_then(|()| socket.local_addr());
+    match found.map(|address| address.ip()) {
+        Ok(IpAddr::V4(address)) if !address.is_loopback() => Ok(address),
+        _ => Err(
+            "this needs an address of IPv4 in some network, even if nobody else is there".into(),
+        ),
+    }
+}
+
+fn echo(stream: &mut TcpStream) -> io::Result<()> {
+    stream.set_read_timeout(Some(PATIENCE))?;
+    let mut byte = [0];
+    stream.read_exact(&mut byte)?;
+    stream.write_all(&byte)
+}
+
+/// Has `threads` of them wait for connections, each of which does one after the other.
+fn serve(
+    address: Ipv4Addr,
+    threads: usize,
+    answer: impl Fn(TcpStream) + Send + Sync + 'static,
+) -> Result<SocketAddr> {
+    let listener = Arc::new(TcpListener::bind((address, 0))?);
+    let target = listener.local_addr()?;
+    let answer = Arc::new(answer);
+    for _ in 0..threads {
+        let (listener, answer) = (Arc::clone(&listener), Arc::clone(&answer));
+        thread::spawn(move || {
+            for stream in listener.incoming().flatten() {
+                // The network can reach this, and is not meant.
+                if stream.peer_addr().is_ok_and(|peer| peer.ip() == address) {
+                    answer(stream);
+                }
+            }
+        });
+    }
+    Ok(target)
+}
+
+/// What a client asks a core for.
+#[derive(Clone, Copy)]
+pub struct Target {
+    at: SocketAddr,
+    named: bool,
+}
+
+impl Target {
+    pub fn address(at: SocketAddr) -> Self {
+        Self { at, named: false }
+    }
+
+    /// By a name, another one each time, which the profiles say is this machine.
+    pub fn name(at: SocketAddr) -> Self {
+        Self { at, named: true }
+    }
+
+    fn write(self, number: usize, to: &mut Vec<u8>) {
+        if self.named {
+            let name = format!("t{number}.example.com");
+            to.extend([3, name.len() as u8]);
+            to.extend(name.bytes());
+        } else if let IpAddr::V4(address) = self.at.ip() {
+            to.push(1);
+            to.extend(address.octets());
+        }
+        to.extend(self.at.port().to_be_bytes());
+    }
+}
+
+/// Connects through a core, and waits for its word that it is done.
+fn connect(core: u16, target: Target, number: usize) -> Result<TcpStream> {
+    let mut stream = TcpStream::connect((Ipv4Addr::LOCALHOST, core))?;
+    stream.set_nodelay(true)?;
+    stream.set_read_timeout(Some(PATIENCE))?;
+    stream.set_write_timeout(Some(PATIENCE))?;
+    stream.write_all(&[5, 1, 0])?;
+    let mut answer = [0; 10];
+    stream.read_exact(&mut answer[..2])?;
+    if answer[..2] != [5, 0] {
+        return Err("the core does not speak SOCKS5".into());
+    }
+    let mut request = vec![5, 1, 0];
+    target.write(number, &mut request);
+    stream.write_all(&request)?;
+    stream.read_exact(&mut answer)?;
+    if answer[..4] != [5, 0, 0, 1] {
+        return Err(format!("the core answers {answer:?} to a request").into());
+    }
+    Ok(stream)
+}
+
+/// One connection that carries a byte there and back.
+fn once(core: u16, target: Target, number: usize) -> Result<TcpStream> {
+    let mut stream = connect(core, target, number)
+        .map_err(|why| format!("connection {number} was not made: {why}"))?;
+    (stream.write_all(&[7]))
+        .and_then(|()| stream.read_exact(&mut [0]))
+        .map_err(|why| format!("connection {number} did not give its byte back: {why}"))?;
+    Ok(stream)
+}
+
+/// A connection that was of use once, and says nothing from now on.
+pub fn quiet(core: u16, at: SocketAddr, number: usize) -> Result<TcpStream> {
+    once(core, Target::address(at), number)
+}
+
+/// Makes connections one after the other, and says how long each took until its first byte was back.
+pub fn alone(core: u16, target: Target, count: usize) -> Result<Vec<Duration>> {
+    (0..count)
+        .map(|number| {
+            let start = Instant::now();
+            once(core, target, number)?;
+            Ok(start.elapsed())
+        })
+        .collect()
+}
+
+/// Has several clients make `count` connections, and says how long all of it took.
+pub fn crowd(core: u16, target: Target, count: usize) -> Result<Duration> {
+    let next = AtomicUsize::new(0);
+    let start = Instant::now();
+    together(CLIENTS, |_| {
+        loop {
+            let number = next.fetch_add(1, Relaxed);
+            if number >= count {
+                return Ok(());
+            }
+            once(core, target, number)?;
+        }
+    })?;
+    Ok(start.elapsed())
+}
+
+/// Reads from `count` connections for some time, and says how much there was and how long it took.
+pub fn down(core: u16, at: SocketAddr, count: usize, time: Duration) -> Result<(u64, Duration)> {
+    flow(core, at, count, time, |stream, piece| stream.read(piece))
+}
+
+/// Writes to `count` connections for some time, in the same way.
+pub fn up(core: u16, at: SocketAddr, count: usize, time: Duration) -> Result<(u64, Duration)> {
+    flow(core, at, count, time, |stream, piece| stream.write(piece))
+}
+
+fn flow(
+    core: u16,
+    at: SocketAddr,
+    count: usize,
+    time: Duration,
+    step: impl Fn(&mut TcpStream, &mut [u8]) -> io::Result<usize> + Sync,
+) -> Result<(u64, Duration)> {
+    let (bytes, done) = (AtomicU64::new(0), AtomicBool::new(false));
+    let streams: Vec<_> = (0..count)
+        .map(|_| connect(core, Target::address(at), 0).map(Mutex::new))
+        .collect::<Result<_>>()?;
+    let ready = Barrier::new(count);
+    let start = Instant::now();
+    together(count, |number| {
+        let mut stream = streams[number]
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let mut piece = vec![7; PIECE];
+        ready.wait();
+        while !done.load(Relaxed) {
+            match step(&mut stream, &mut piece)? {
+                0 => return Err("the core closed a connection that was in use".into()),
+                count => bytes.fetch_add(count as u64, Relaxed),
+            };
+            if start.elapsed() >= time {
+                done.store(true, Relaxed);
+            }
+        }
+        Ok(())
+    })?;
+    Ok((bytes.into_inner(), start.elapsed()))
+}
+
+/// Does something in several threads, and gives the first thing that went wrong.
+fn together(count: usize, work: impl Fn(usize) -> Result<()> + Sync) -> Result<()> {
+    let work = &work;
+    thread::scope(|scope| {
+        let all: Vec<_> = (0..count)
+            .map(|number| scope.spawn(move || work(number)))
+            .collect();
+        // Every one is waited for, so that none is left at work.
+        let ends: Vec<_> = (all.into_iter())
+            .map(|one| one.join().unwrap_or_else(|_| Err("a client broke".into())))
+            .collect();
+        ends.into_iter().collect()
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_target_is_written_as_socks5_says() {
+        let (mut address, mut name) = (Vec::new(), Vec::new());
+        Target::address("192.0.2.7:4660".parse().unwrap()).write(5, &mut address);
+        assert_eq!(address, [1, 192, 0, 2, 7, 0x12, 0x34]);
+        Target::name("192.0.2.7:80".parse().unwrap()).write(5, &mut name);
+        assert_eq!(name, b"\x03\x0et5.example.com\x00\x50");
+    }
+
+    #[test]
+    fn what_goes_wrong_in_one_thread_is_told() {
+        let end = together(4, |number| match number {
+            2 => Err("no".into()),
+            _ => Ok(()),
+        });
+        assert_eq!(end.unwrap_err().to_string(), "no");
+        assert!(together(4, |_| Ok(())).is_ok());
+    }
+}
