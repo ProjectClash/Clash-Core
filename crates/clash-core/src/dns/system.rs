@@ -1,20 +1,30 @@
-//! What the system knows about names: its file of hosts, and the servers it asks.
+//! What the system knows about names: its file of hosts, the servers it asks, and the names that only count nearby.
+//!
+//! On Apple systems the servers are those of the network in use. Their public functions tell them as long as no tunnel is up,
+//! and with a tunnel they only tell its own. So they are read before, and after a change of the network the app says them by
+//! [`hand_over`]: it is the one way that works on all of these systems and that an app of the store may take. What the system
+//! keeps for each interface (`SCDynamicStore`) can be read by programs for macOS only, and is not used.
 
 use std::collections::HashMap;
 use std::fs;
 use std::net::IpAddr;
+#[cfg(not(target_vendor = "apple"))]
 use std::path::Path;
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 use std::time::{Duration, Instant, SystemTime};
 
-#[cfg(test)]
-use super::message::Message;
-#[cfg(test)]
+#[cfg(any(test, target_vendor = "apple"))]
 use network::Network;
+#[cfg(target_vendor = "apple")]
+#[allow(unused_imports, reason = "the app reaches it once `Hub` passes it on")]
+pub use network::hand_over;
+
+use super::message::Message;
 
 /// How long the file of hosts is taken to be the same.
 const HOSTS_LAST: Duration = Duration::from_secs(5);
 /// The same for the servers.
+#[cfg(not(target_vendor = "apple"))]
 const SERVERS_LAST: Duration = Duration::from_secs(300);
 
 #[cfg(windows)]
@@ -72,69 +82,75 @@ fn read_hosts(text: &str) -> HashMap<String, Vec<IpAddr>> {
 
 /// Finds the servers that the system asks.
 #[derive(Debug)]
-pub struct Servers(
-    Mutex<Option<(Instant, Vec<String>)>>,
-    #[cfg(test)] Option<Pretended>,
-);
+pub struct Servers(Source);
+
+#[derive(Debug)]
+enum Source {
+    /// The file that names them, and when it was read.
+    #[cfg(not(target_vendor = "apple"))]
+    File(Mutex<Option<(Instant, Vec<String>)>>),
+    /// The network in use, which all share.
+    #[cfg(any(test, target_vendor = "apple"))]
+    Network(Arc<Mutex<Network>>),
+}
 
 impl Default for Servers {
     fn default() -> Self {
-        Self(
-            Mutex::default(),
-            #[cfg(test)]
-            PRETENDED.with_borrow(Clone::clone),
-        )
+        #[cfg(test)]
+        if let Some(network) = pretended(|pretended| Arc::clone(&pretended.network)) {
+            return Self(Source::Network(network));
+        }
+        #[cfg(target_vendor = "apple")]
+        return Self(Source::Network(network::shared()));
+        #[cfg(not(target_vendor = "apple"))]
+        Self(Source::File(Mutex::default()))
     }
 }
 
 impl Servers {
-    /// The servers. The last ones known are kept if there are none now.
+    /// The servers. Of a file, the last ones known are kept if there are none now. Of a network that nobody can say them of,
+    /// there are none.
     pub fn all(&self) -> Vec<String> {
-        #[cfg(test)]
-        if let Some(pretended) = &self.1 {
-            return pretended.network.lock().unwrap().servers().to_vec();
-        }
-        let mut known = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        if (known.as_ref()).is_none_or(|(looked, _)| looked.elapsed() > SERVERS_LAST) {
-            let text = fs::read(Path::new("/etc/resolv.conf")).unwrap_or_default();
-            let found = read_servers(&String::from_utf8_lossy(&text));
-            if !found.is_empty() {
-                *known = Some((Instant::now(), found));
+        match &self.0 {
+            #[cfg(not(target_vendor = "apple"))]
+            Source::File(known) => {
+                let mut known = known.lock().unwrap_or_else(PoisonError::into_inner);
+                if (known.as_ref()).is_none_or(|(looked, _)| looked.elapsed() > SERVERS_LAST) {
+                    let text = fs::read(Path::new("/etc/resolv.conf")).unwrap_or_default();
+                    let found = read_servers(&String::from_utf8_lossy(&text));
+                    if !found.is_empty() {
+                        *known = Some((Instant::now(), found));
+                    }
+                }
+                known.as_ref().map_or_else(Vec::new, |(_, all)| all.clone())
+            }
+            #[cfg(any(test, target_vendor = "apple"))]
+            Source::Network(network) => {
+                let mut network = network.lock().unwrap_or_else(PoisonError::into_inner);
+                network.servers().to_vec()
             }
         }
-        known.as_ref().map_or_else(Vec::new, |(_, all)| all.clone())
     }
 
     /// Looks again next time. The network may have changed.
     pub fn forget(&self) {
-        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = None;
+        match &self.0 {
+            #[cfg(not(target_vendor = "apple"))]
+            Source::File(known) => *known.lock().unwrap_or_else(PoisonError::into_inner) = None,
+            #[cfg(any(test, target_vendor = "apple"))]
+            Source::Network(network) => {
+                let mut network = network.lock().unwrap_or_else(PoisonError::into_inner);
+                network.look_again();
+            }
+        }
     }
-}
-
-/// Finds the addresses. One that only counts behind an interface names it.
-fn read_servers(text: &str) -> Vec<String> {
-    (text.lines())
-        .filter_map(|line| {
-            let mut words = line.split_ascii_whitespace();
-            (words.next() == Some("nameserver")).then(|| words.next())?
-        })
-        .filter_map(|word| {
-            let address = crate::net::address(word).ok()?;
-            let ip = address.ip.to_canonical();
-            Some(match address.zone {
-                Some(zone) => format!("{ip}%{zone}"),
-                None => ip.to_string(),
-            })
-        })
-        .collect()
 }
 
 /// What a test has in place of the system.
 #[cfg(test)]
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct Pretended {
     network: Arc<Mutex<Network>>,
-    #[allow(dead_code, reason = "nothing asks for it yet")]
     is_alone: bool,
 }
 
@@ -165,11 +181,112 @@ thread_local! {
     static PRETENDED: std::cell::RefCell<Option<Pretended>> = const { std::cell::RefCell::new(None) };
 }
 
-/// The servers of the network in use.
 #[cfg(test)]
+fn pretended<T>(what: impl FnOnce(&Pretended) -> T) -> Option<T> {
+    PRETENDED.with_borrow(|pretended| pretended.as_ref().map(what))
+}
+
+/// Whether the system tells which network is in use. Then it also finds the names that only count nearby.
+pub fn knows_network() -> bool {
+    #[cfg(test)]
+    if pretended(|_| ()).is_some() {
+        return true;
+    }
+    cfg!(target_vendor = "apple")
+}
+
+/// Whether no other program can listen on this machine for us, as on a phone. In a simulator those of the Mac do.
+pub fn is_alone() -> bool {
+    #[cfg(test)]
+    if let Some(is_alone) = pretended(|pretended| pretended.is_alone) {
+        return is_alone;
+    }
+    cfg!(all(
+        target_vendor = "apple",
+        not(target_os = "macos"),
+        not(target_abi = "macabi"),
+        not(target_abi = "sim")
+    ))
+}
+
+/// Whether a name only counts nearby, so that no server knows it: RFC 6762, sections 3 and 4.
+pub fn is_nearby(name: &str) -> bool {
+    const ZONES: [&str; 6] = [
+        "local",
+        "254.169.in-addr.arpa",
+        "8.e.f.ip6.arpa",
+        "9.e.f.ip6.arpa",
+        "a.e.f.ip6.arpa",
+        "b.e.f.ip6.arpa",
+    ];
+    let name = name.trim_end_matches('.').as_bytes();
+    ZONES.iter().any(|zone| {
+        let Some(at) = name.len().checked_sub(zone.len()) else {
+            return false;
+        };
+        let (front, end) = name.split_at(at);
+        if !end.eq_ignore_ascii_case(zone.as_bytes()) {
+            return false;
+        }
+        // A dot behind a backslash is a part of its label.
+        let is_dot = |front: &[u8]| {
+            let slashes = front.iter().rev().take_while(|byte| **byte == b'\\');
+            slashes.count() % 2 == 0
+        };
+        front.is_empty() || front.strip_suffix(b".").is_some_and(is_dot)
+    })
+}
+
+/// Has the system find a name that only counts nearby.
+#[cfg(target_vendor = "apple")]
+pub async fn ask_nearby(question: &Message) -> Result<Message, String> {
+    apple::ask(question).await
+}
+
+#[cfg(not(target_vendor = "apple"))]
+#[expect(clippy::unused_async, reason = "it waits on Apple systems")]
+pub async fn ask_nearby(_: &Message) -> Result<Message, String> {
+    Err("this system does not look nearby".to_owned())
+}
+
+/// A record as the system gives it: its kind, how long it is good for, and its data as on the wire.
+#[cfg(any(test, target_vendor = "apple"))]
+type Found = (u16, u32, Vec<u8>);
+
+/// Makes an answer of what the system found. The name that was asked for stands in front of every record.
+#[cfg(any(test, target_vendor = "apple"))]
+fn answer_with(question: &Message, code: u8, found: &[Found]) -> Result<Message, String> {
+    let name = question.questions.first().map(|asked| &asked.name);
+    let name = name.ok_or("should have one question at least")?;
+    let mut answer = Message::nothing_for(question);
+    answer.code = code;
+    for (kind, ttl, data) in found {
+        // A message with this one record, which has no name.
+        let mut bytes = vec![0, 0, 0x80, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0];
+        bytes.extend(kind.to_be_bytes());
+        bytes.extend(super::message::INTERNET.to_be_bytes());
+        bytes.extend(ttl.to_be_bytes());
+        let length = u16::try_from(data.len()).map_err(|_| "dns: bad rdata")?;
+        bytes.extend(length.to_be_bytes());
+        bytes.extend(data);
+        let read = Message::read(&bytes).map_err(|why| why.0.to_owned())?;
+        answer
+            .answers
+            .extend(read.answers.into_iter().map(|mut record| {
+                record.name.clone_from(name);
+                record
+            }));
+    }
+    Ok(answer)
+}
+
+/// The servers of the network in use.
+#[cfg(any(test, target_vendor = "apple"))]
 mod network {
     use std::fmt;
-    use std::net::IpAddr;
+    use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+    #[cfg(target_vendor = "apple")]
+    use std::sync::{Arc, Mutex, PoisonError, Weak};
 
     use crate::net::Address;
 
@@ -183,7 +300,6 @@ mod network {
     }
 
     /// What the system tells of the network at this moment.
-    #[allow(dead_code, reason = "nothing asks for all of it yet")]
     pub trait Eyes: fmt::Debug + Send {
         /// Whether anything may have changed since the last time this was asked. True the first time.
         fn has_changed(&mut self) -> bool;
@@ -195,45 +311,771 @@ mod network {
         fn own_address(&mut self, to: IpAddr) -> Option<IpAddr>;
     }
 
-    /// Knows the servers as they were at first.
+    /// Whether an interface is the end of a tunnel. Apple gives these names to what its `NEPacketTunnelProvider`, IPsec and PPP
+    /// open. No public function tells it otherwise: cellular is a link between two points, too.
+    fn is_tunnel(interface: &str) -> bool {
+        ["utun", "ipsec", "ppp", "tun", "tap"]
+            .iter()
+            .any(|kind| interface.starts_with(kind))
+    }
+
+    fn is_link_local(ip: IpAddr) -> bool {
+        match ip {
+            IpAddr::V4(ip) => ip.is_link_local(),
+            IpAddr::V6(ip) => ip.is_unicast_link_local(),
+        }
+    }
+
+    /// Whether others can be reached from an address, and not only those on the same link.
+    fn leads_out(ip: IpAddr) -> bool {
+        !ip.is_loopback() && !ip.is_unspecified() && !is_link_local(ip)
+    }
+
+    fn network_of(ip: IpAddr, bits: u8) -> IpAddr {
+        match ip {
+            IpAddr::V4(ip) => {
+                let mask = u32::MAX.checked_shl(32 - u32::from(bits.min(32)));
+                Ipv4Addr::from_bits(ip.to_bits() & mask.unwrap_or(0)).into()
+            }
+            IpAddr::V6(ip) => {
+                let mask = u128::MAX.checked_shl(128 - u32::from(bits.min(128)));
+                Ipv6Addr::from_bits(ip.to_bits() & mask.unwrap_or(0)).into()
+            }
+        }
+    }
+
+    impl Place {
+        /// Whether an address is on the same link by its bits.
+        fn holds(&self, ip: IpAddr) -> bool {
+            self.ip.is_ipv4() == ip.is_ipv4()
+                && network_of(self.ip, self.bits) == network_of(ip, self.bits)
+        }
+
+        /// What stays the same as long as the network does. Of an IPv6 address the last half changes each day.
+        fn mark(&self) -> IpAddr {
+            match self.ip {
+                IpAddr::V4(_) => self.ip,
+                IpAddr::V6(_) => network_of(self.ip, 64),
+            }
+        }
+    }
+
+    /// Servers, and the network that they belong to.
     #[derive(Debug)]
-    pub struct Network(Box<dyn Eyes>, Vec<String>);
+    struct Known {
+        servers: Vec<(IpAddr, String)>,
+        /// The interface that leads to them.
+        interface: String,
+        /// The marks of its addresses.
+        marks: Vec<IpAddr>,
+        /// The interfaces of Ethernet and Wi-Fi that led out as well.
+        beside: Vec<String>,
+    }
+
+    impl Known {
+        fn new(servers: Vec<(IpAddr, String)>, interface: String, places: &[Place]) -> Self {
+            Self {
+                servers,
+                marks: marks_of(&interface, places),
+                beside: wide_ones(places),
+                interface,
+            }
+        }
+
+        fn texts(&self) -> Vec<String> {
+            self.servers.iter().map(|(_, text)| text.clone()).collect()
+        }
+
+        /// Whether the network is still the one in use.
+        fn is_in_use(&mut self, places: &[Place]) -> bool {
+            let mut own = places.iter().filter(|at| at.interface == self.interface);
+            let Some(one) = own.next() else {
+                return false;
+            };
+            if one.ip.is_loopback() || own.any(|at| at.ip.is_loopback()) {
+                return true;
+            }
+            // The system prefers these to cellular, and one that was not there before may be preferred to this one.
+            let is_new = |one: &String| *one != self.interface && !self.beside.contains(one);
+            if wide_ones(places).iter().any(is_new) {
+                return false;
+            }
+            let now = marks_of(&self.interface, places);
+            if now.is_empty() {
+                // It may have been told of before it got its address.
+                return self.marks.is_empty();
+            }
+            for v4 in [true, false] {
+                let of_kind = |ip: &&IpAddr| ip.is_ipv4() == v4;
+                let mut before = self.marks.iter().filter(of_kind).peekable();
+                let mut after = now.iter().filter(of_kind).peekable();
+                if before.peek().is_some()
+                    && after.peek().is_some()
+                    && !before.any(|ip| now.contains(ip))
+                {
+                    return false;
+                }
+            }
+            if !self.marks.is_empty() && !self.marks.iter().any(|ip| now.contains(ip)) {
+                return false;
+            }
+            // Addresses of one kind may come later than those of the other.
+            for v4 in [true, false] {
+                if !self.marks.iter().any(|ip| ip.is_ipv4() == v4) {
+                    self.marks
+                        .extend(now.iter().filter(|ip| ip.is_ipv4() == v4));
+                }
+            }
+            true
+        }
+    }
+
+    fn marks_of(interface: &str, places: &[Place]) -> Vec<IpAddr> {
+        let of_it = places.iter().filter(|at| at.interface == interface);
+        of_it
+            .filter(|at| leads_out(at.ip))
+            .map(Place::mark)
+            .collect()
+    }
+
+    /// The interfaces of Ethernet and Wi-Fi that lead out.
+    fn wide_ones(places: &[Place]) -> Vec<String> {
+        let wide = places.iter().filter(|at| at.interface.starts_with("en"));
+        let mut all: Vec<_> = wide
+            .filter(|at| leads_out(at.ip))
+            .map(|at| at.interface.clone())
+            .collect();
+        all.dedup();
+        all
+    }
+
+    /// Whether an address is in the network of a tunnel, and no other interface is nearer to it.
+    fn is_of_tunnel(ip: IpAddr, places: &[Place]) -> bool {
+        // Every interface has the network of these. Which one counts is said with them.
+        if is_link_local(ip) {
+            return false;
+        }
+        let near = places.iter().filter(|at| at.holds(ip));
+        near.max_by_key(|at| at.bits)
+            .is_some_and(|at| is_tunnel(&at.interface))
+    }
+
+    fn shown(ip: IpAddr, zone: Option<&str>) -> (IpAddr, String) {
+        let text = zone.map_or_else(|| ip.to_string(), |zone| format!("{ip}%{zone}"));
+        (ip, text)
+    }
+
+    /// Knows the servers of the network in use.
+    #[derive(Debug)]
+    pub struct Network {
+        eyes: Box<dyn Eyes>,
+        /// Whether to look again, whatever the system says.
+        is_stale: bool,
+        /// The tunnels that were up when the system was believed last. With another one it tells the servers of that.
+        tunnels: Option<Vec<Place>>,
+        /// What the system told before there was a tunnel of ours.
+        read: Option<Known>,
+        /// What the app told.
+        handed: Option<Known>,
+        now: Vec<String>,
+    }
 
     impl Network {
+        /// Reads the servers at once, as a tunnel may be up later.
         pub fn new(eyes: Box<dyn Eyes>) -> Self {
-            Self(eyes, Vec::new())
+            let mut network = Self {
+                eyes,
+                is_stale: true,
+                tunnels: None,
+                read: None,
+                handed: None,
+                now: Vec::new(),
+            };
+            network.servers();
+            network
         }
 
+        /// The servers, or none if nobody can say them.
         pub fn servers(&mut self) -> &[String] {
-            if self.1.is_empty() {
-                let all = self.0.servers().into_iter();
-                self.1 = all.map(|one| one.ip.to_string()).collect();
+            // Both are to be asked, or the change would be noticed twice.
+            if self.eyes.has_changed() | self.is_stale {
+                self.is_stale = false;
+                self.look();
             }
-            &self.1
+            &self.now
         }
 
-        pub fn look_again(&mut self) {}
+        pub fn look_again(&mut self) {
+            self.is_stale = true;
+        }
 
-        pub fn hand_over(&mut self, _: &str, _: &[String]) {}
+        fn look(&mut self) {
+            let places = self.eyes.places();
+            let tunnels = places
+                .iter()
+                .filter(|at| is_tunnel(&at.interface) && leads_out(at.ip));
+            let tunnels: Vec<_> = tunnels.cloned().collect();
+            let is_known =
+                |tunnel| (self.tunnels.as_ref()).is_none_or(|known| known.contains(tunnel));
+            if tunnels.iter().all(is_known) {
+                self.tunnels = Some(tunnels);
+                self.read = self.read(&places);
+                if let Some(read) = &self.read {
+                    self.now = read.texts();
+                    self.handed = None;
+                    return;
+                }
+                self.settle(&places, false);
+                // The network may be about to come up, so that the next question looks again.
+                self.is_stale = self.now.is_empty();
+                return;
+            }
+            let mut is_elsewhere = false;
+            if let Some(read) = &self.read {
+                // Our own sockets may say which way they take, though the addresses do not tell.
+                let (servers, interface) = (read.servers.clone(), read.interface.clone());
+                is_elsewhere = servers.iter().any(|(ip, _)| {
+                    let other = self.interface_to(*ip, &places);
+                    other.is_some_and(|other| other != interface && !is_tunnel(&other))
+                });
+            }
+            self.settle(&places, is_elsewhere);
+        }
+
+        /// Takes the servers that belong to the network in use.
+        fn settle(&mut self, places: &[Place], is_elsewhere: bool) {
+            let read = self.read.as_mut().filter(|_| !is_elsewhere);
+            let mut known = self.handed.iter_mut().chain(read);
+            let known = known.find_map(|known| known.is_in_use(places).then(|| known.texts()));
+            self.now = known.unwrap_or_default();
+        }
+
+        fn interface_to(&mut self, to: IpAddr, places: &[Place]) -> Option<String> {
+            if is_link_local(to) {
+                return None;
+            }
+            let own = self.eyes.own_address(to)?;
+            let at = places.iter().find(|at| at.ip == own)?;
+            Some(at.interface.clone())
+        }
+
+        /// Asks the system. Leaves out what belongs to a tunnel or is reached through one.
+        fn read(&mut self, places: &[Place]) -> Option<Known> {
+            let mut servers: Vec<(IpAddr, String)> = Vec::new();
+            let mut interfaces = Vec::new();
+            for Address { ip, zone } in self.eyes.servers() {
+                let ip = ip.to_canonical();
+                // Where there is no server, the system names no address, or this machine, where a phone has none.
+                if ip.is_unspecified()
+                    || ip.is_multicast()
+                    || ip.is_loopback() && super::is_alone()
+                    || is_of_tunnel(ip, places)
+                {
+                    continue;
+                }
+                let interface = if let (IpAddr::V6(_), true) = (ip, is_link_local(ip)) {
+                    // It only counts behind an interface. If none is named, it is the one that leads out.
+                    let Some(interface) = zone.map(String::from).or_else(|| self.way_out(places))
+                    else {
+                        continue;
+                    };
+                    interface
+                } else {
+                    // Where there is no way, asking would fail.
+                    let Some(interface) = self.interface_to(ip, places) else {
+                        continue;
+                    };
+                    interface
+                };
+                if is_tunnel(&interface) {
+                    continue;
+                }
+                let zone = ip.is_ipv6() && is_link_local(ip);
+                let one = shown(ip, zone.then_some(&interface));
+                if !servers.contains(&one) {
+                    servers.push(one);
+                }
+                interfaces.push((ip.is_loopback(), interface));
+            }
+            // One on this machine says nothing about the network.
+            let (_, interface) = interfaces.into_iter().min_by_key(|(is_own, _)| *is_own)?;
+            Some(Known::new(servers, interface, places))
+        }
+
+        /// The interface that leads to the world. Nothing is sent to these addresses, which nobody has.
+        fn way_out(&mut self, places: &[Place]) -> Option<String> {
+            let far = [
+                Ipv4Addr::new(192, 0, 2, 1).into(),
+                Ipv6Addr::new(0x2001, 0xdb8, 0, 0, 0, 0, 0, 1).into(),
+            ];
+            far.into_iter()
+                .find_map(|far| self.interface_to(far, places))
+        }
+
+        /// Takes the servers of the interface in use from the app.
+        pub fn hand_over(&mut self, interface: &str, all: &[String]) {
+            let places = self.eyes.places();
+            let mut servers = Vec::new();
+            for address in all.iter().filter_map(|text| crate::net::address(text).ok()) {
+                let ip = address.ip.to_canonical();
+                if ip.is_unspecified()
+                    || ip.is_multicast()
+                    || ip.is_loopback() && super::is_alone()
+                    || is_tunnel(address.zone.as_deref().unwrap_or(interface))
+                    || is_of_tunnel(ip, &places)
+                {
+                    continue;
+                }
+                let zone = (ip.is_ipv6() && is_link_local(ip))
+                    .then(|| address.zone.as_deref().unwrap_or(interface));
+                let one = shown(ip, zone);
+                if !servers.contains(&one) {
+                    servers.push(one);
+                }
+            }
+            self.handed =
+                (!servers.is_empty()).then(|| Known::new(servers, interface.to_owned(), &places));
+            self.look();
+        }
+    }
+
+    /// The network, as long as anyone asks for it. A profile that takes over from another one finds what was read before the
+    /// tunnel was up.
+    #[cfg(target_vendor = "apple")]
+    static SHARED: Mutex<Weak<Mutex<Network>>> = Mutex::new(Weak::new());
+
+    #[cfg(target_vendor = "apple")]
+    pub fn shared() -> Arc<Mutex<Network>> {
+        let mut shared = SHARED.lock().unwrap_or_else(PoisonError::into_inner);
+        shared.upgrade().unwrap_or_else(|| {
+            let eyes = Box::new(super::apple::System::new());
+            let network = Arc::new(Mutex::new(Network::new(eyes)));
+            *shared = Arc::downgrade(&network);
+            network
+        })
+    }
+
+    /// Takes the servers of the interface in use from the app, which has to call this whenever the network changes while the
+    /// tunnel is up, and when the same interface gets others. They hold until the network changes again. With none the app
+    /// says that it does not know them either. `interface` is the name that `NWPath` has for it, such as `en0`.
+    #[cfg(target_vendor = "apple")]
+    #[allow(dead_code, reason = "the app reaches it once `Hub` passes it on")]
+    pub fn hand_over(interface: &str, servers: &[String]) {
+        // Without a profile at work there is no tunnel yet, and the system tells them itself.
+        let shared = SHARED
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .upgrade();
+        if let Some(network) = shared {
+            let mut network = network.lock().unwrap_or_else(PoisonError::into_inner);
+            network.hand_over(interface, servers);
+        }
     }
 }
 
-#[cfg(test)]
-fn is_nearby(_: &str) -> bool {
-    false
+/// What Apple systems tell by functions that Apple documents.
+#[cfg(target_vendor = "apple")]
+#[allow(unsafe_code, reason = "functions of the system")]
+mod apple {
+    use std::ffi::{CStr, CString, c_char, c_int, c_void};
+    use std::io;
+    use std::mem::MaybeUninit;
+    use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, UdpSocket};
+    use std::os::fd::{AsRawFd, BorrowedFd, RawFd};
+    use std::ptr;
+
+    use tokio::io::Interest;
+    use tokio::io::unix::AsyncFd;
+
+    use super::network::{Eyes, Place};
+    use super::{Found, Message, address_of, answer_with};
+    use crate::dns::message::{INTERNET, SUCCESS};
+    use crate::net::Address;
+
+    /// `kNotifySCNetworkChange` of `<notify_keys.h>`: "changes in the system configuration managed by the system configuration
+    /// server", which holds the addresses and the servers of all networks.
+    const NETWORK_CHANGE: &CStr = c"com.apple.system.config.network_change";
+
+    // `<notify.h>`, in every program.
+    unsafe extern "C" {
+        fn notify_register_check(name: *const c_char, token: *mut c_int) -> u32;
+        fn notify_check(token: c_int, is_posted: *mut c_int) -> u32;
+        fn notify_cancel(token: c_int) -> u32;
+    }
+
+    /// `struct __res_state` of `<resolv.h>` has 568 bytes at most, and grew by 8 once. Nobody here looks inside.
+    #[repr(C, align(16))]
+    struct Resolver([u8; 4096]);
+
+    /// `union res_sockaddr_union`, the size of which is fixed by its member `__space`.
+    #[repr(C, align(8))]
+    #[derive(Clone, Copy)]
+    struct Server([u8; 128]);
+
+    /// `MAXNS`.
+    const MOST_SERVERS: usize = 3;
+
+    // `<resolv.h>`, which gives its functions these names.
+    #[link(name = "resolv")]
+    unsafe extern "C" {
+        #[link_name = "res_9_ninit"]
+        fn res_ninit(state: *mut Resolver) -> c_int;
+        #[link_name = "res_9_getservers"]
+        fn res_getservers(state: *mut Resolver, servers: *mut Server, room: c_int) -> c_int;
+        #[link_name = "res_9_ndestroy"]
+        fn res_ndestroy(state: *mut Resolver);
+    }
+
+    fn servers() -> Vec<(IpAddr, u32)> {
+        let mut state = Box::new(Resolver([0; 4096]));
+        let mut all = [Server([0; 128]); MOST_SERVERS];
+        // SAFETY: the state is larger than what the function fills, is zero as it has to be, and stays where it is.
+        if unsafe { res_ninit(&raw mut *state) } != 0 {
+            return Vec::new();
+        }
+        // SAFETY: the state was made above, and there is room for as many servers as are said.
+        let count =
+            unsafe { res_getservers(&raw mut *state, all.as_mut_ptr(), MOST_SERVERS as c_int) };
+        // SAFETY: the state was made above and is not used any more. This gives back what it holds.
+        unsafe { res_ndestroy(&raw mut *state) };
+        let count = usize::try_from(count).unwrap_or(0);
+        all.iter()
+            .take(count)
+            .filter_map(|server| address_of(&server.0))
+            .collect()
+    }
+
+    /// Looks at the system that this runs on.
+    #[derive(Debug)]
+    pub struct System {
+        /// Told of changes. Without one there is a change each time.
+        token: Option<c_int>,
+    }
+
+    impl System {
+        pub fn new() -> Self {
+            let mut token = 0;
+            // SAFETY: the name ends with a zero, and the token is written before this comes back.
+            let status = unsafe { notify_register_check(NETWORK_CHANGE.as_ptr(), &raw mut token) };
+            Self {
+                token: (status == 0).then_some(token),
+            }
+        }
+    }
+
+    impl Drop for System {
+        fn drop(&mut self) {
+            if let Some(token) = self.token {
+                // SAFETY: the token is ours, and nobody uses it after this.
+                unsafe { notify_cancel(token) };
+            }
+        }
+    }
+
+    impl Eyes for System {
+        /// "Check is set to true the first time `notify_check` is called for a token. Subsequent calls set check to true when
+        /// notifications have been posted." It only looks at memory that is shared, so every question can ask.
+        fn has_changed(&mut self) -> bool {
+            let (Some(token), mut is_posted) = (self.token, 1) else {
+                return true;
+            };
+            // SAFETY: the token is registered, and the answer is written before this comes back.
+            let status = unsafe { notify_check(token, &raw mut is_posted) };
+            status != 0 || is_posted != 0
+        }
+
+        fn places(&mut self) -> Vec<Place> {
+            let all = if_addrs::get_if_addrs().unwrap_or_default();
+            let place = |one: if_addrs::Interface| Place {
+                ip: one.ip(),
+                bits: match one.addr {
+                    if_addrs::IfAddr::V4(at) => at.prefixlen,
+                    if_addrs::IfAddr::V6(at) => at.prefixlen,
+                },
+                interface: one.name,
+            };
+            all.into_iter().map(place).collect()
+        }
+
+        fn servers(&mut self) -> Vec<Address> {
+            let all = if_addrs::get_if_addrs().unwrap_or_default();
+            let name_of = |scope: u32| {
+                let mut all = all.iter().filter(|_| scope != 0);
+                let one = all.find(|one| one.index == Some(scope));
+                one.map(|one| one.name.as_str().into())
+            };
+            let address = |(ip, scope)| Address {
+                ip,
+                zone: name_of(scope),
+            };
+            servers().into_iter().map(address).collect()
+        }
+
+        fn own_address(&mut self, to: IpAddr) -> Option<IpAddr> {
+            let any: IpAddr = match to {
+                IpAddr::V4(_) => Ipv4Addr::UNSPECIFIED.into(),
+                IpAddr::V6(_) => Ipv6Addr::UNSPECIFIED.into(),
+            };
+            let socket = UdpSocket::bind((any, 0)).ok()?;
+            // For packets this sends nothing, and only finds the way.
+            socket.connect((to, 53)).ok()?;
+            Some(socket.local_addr().ok()?.ip())
+        }
+    }
+
+    type Service = *mut c_void;
+    type Reply = extern "C" fn(
+        Service,
+        u32,
+        u32,
+        i32,
+        *const c_char,
+        u16,
+        u16,
+        u16,
+        *const c_void,
+        u32,
+        *mut c_void,
+    );
+
+    // `<dns_sd.h>`, in every program.
+    unsafe extern "C" {
+        fn DNSServiceQueryRecord(
+            service: *mut Service,
+            flags: u32,
+            interface: u32,
+            name: *const c_char,
+            kind: u16,
+            class: u16,
+            reply: Reply,
+            context: *mut c_void,
+        ) -> i32;
+        fn DNSServiceRefSockFD(service: Service) -> c_int;
+        fn DNSServiceProcessResult(service: Service) -> i32;
+        fn DNSServiceRefDeallocate(service: Service);
+    }
+
+    /// `kDNSServiceFlagsMoreComing`, `kDNSServiceFlagsAdd` and `kDNSServiceFlagsReturnIntermediates`. The last one is for
+    /// being told that there is nothing, too.
+    const MORE_COMING: u32 = 1;
+    const ADD: u32 = 2;
+    const SAY_NOTHING_TOO: u32 = 0x1000;
+    /// `kDNSServiceErr_NoSuchName` and `kDNSServiceErr_NoSuchRecord`.
+    const NO_SUCH_NAME: i32 = -65538;
+    const NO_SUCH_RECORD: i32 = -65554;
+    /// The code of an answer for a name that is not there.
+    const NAME_ERROR: u8 = 3;
+    /// The kind of question that any record answers.
+    const ANY: u16 = 255;
+
+    /// What was told so far.
+    struct Heard {
+        kind: u16,
+        found: Vec<Found>,
+        why: i32,
+        /// Whether the rest is on its way.
+        has_more: bool,
+    }
+
+    extern "C" fn hear(
+        _: Service,
+        flags: u32,
+        _: u32,
+        why: i32,
+        _: *const c_char,
+        kind: u16,
+        _: u16,
+        length: u16,
+        data: *const c_void,
+        ttl: u32,
+        heard: *mut c_void,
+    ) {
+        // SAFETY: this is what `Query::new` gave. It lives as long as the query, and only `Query::hear`, which holds the query
+        // alone, has this called.
+        let heard = unsafe { &mut *heard.cast::<Heard>() };
+        heard.has_more = flags & MORE_COMING != 0;
+        if why != 0 {
+            heard.why = why;
+            return;
+        }
+        // An alias is told on the way to what it leads to.
+        if data.is_null() || heard.kind != ANY && heard.kind != kind {
+            return;
+        }
+        // SAFETY: without an error the system gives so many bytes, for as long as this runs.
+        let data = unsafe { std::slice::from_raw_parts(data.cast::<u8>(), length.into()) }.to_vec();
+        heard
+            .found
+            .retain(|(other, _, old)| *other != kind || *old != data);
+        if flags & ADD != 0 {
+            heard.found.push((kind, ttl, data));
+        }
+    }
+
+    /// A question that the system looks into until this is dropped.
+    struct Query {
+        service: Service,
+        heard: *mut Heard,
+    }
+
+    // SAFETY: the header binds a service to a thread only if it was given to a dispatch queue, which is not done here. Whoever
+    // has the query is the only one with both pointers.
+    unsafe impl Send for Query {}
+
+    impl Query {
+        fn new(name: &CStr, kind: u16) -> Result<Self, i32> {
+            let mut service = ptr::null_mut();
+            let heard = Box::into_raw(Box::new(Heard {
+                kind,
+                found: Vec::new(),
+                why: 0,
+                has_more: false,
+            }));
+            // SAFETY: the name ends with a zero, and what was heard lives until after the service is gone.
+            let why = unsafe {
+                DNSServiceQueryRecord(
+                    &raw mut service,
+                    SAY_NOTHING_TOO,
+                    0,
+                    name.as_ptr(),
+                    kind,
+                    INTERNET,
+                    hear,
+                    heard.cast(),
+                )
+            };
+            if why != 0 {
+                // SAFETY: "the callback is never invoked and the DNSServiceRef is not initialized", so that nobody else has it.
+                drop(unsafe { Box::from_raw(heard) });
+                return Err(why);
+            }
+            Ok(Self { service, heard })
+        }
+
+        fn socket(&self) -> RawFd {
+            // SAFETY: the service is there until this is dropped.
+            unsafe { DNSServiceRefSockFD(self.service) }
+        }
+
+        /// Takes in what the system said. Waits for it if it said nothing.
+        fn hear(&mut self) -> Result<&Heard, i32> {
+            // SAFETY: the service is there until this is dropped, and nobody else uses it.
+            match unsafe { DNSServiceProcessResult(self.service) } {
+                // SAFETY: the callback, which also writes there, has come back, and is not called again while this is borrowed.
+                0 => Ok(unsafe { &*self.heard }),
+                why => Err(why),
+            }
+        }
+    }
+
+    impl Drop for Query {
+        fn drop(&mut self) {
+            // SAFETY: nobody uses the service after this. It calls nobody back any more, and only then is what was heard let go,
+            // which came from a box.
+            unsafe {
+                DNSServiceRefDeallocate(self.service);
+                drop(Box::from_raw(self.heard));
+            }
+        }
+    }
+
+    /// The socket of a query, which the query closes.
+    struct Socket(RawFd);
+
+    impl AsRawFd for Socket {
+        fn as_raw_fd(&self) -> RawFd {
+            self.0
+        }
+    }
+
+    impl Socket {
+        /// Whether there is something to read. Leaves it there.
+        fn look(&self) -> io::Result<()> {
+            /// `MSG_PEEK | MSG_DONTWAIT` of `<sys/socket.h>`.
+            const LOOK: c_int = 0x2 | 0x80;
+            // SAFETY: the query, which has the socket, is dropped after this.
+            let socket = unsafe { BorrowedFd::borrow_raw(self.0) };
+            let socket = socket2::SockRef::from(&socket);
+            match socket.recv_with_flags(&mut [MaybeUninit::uninit()], LOOK)? {
+                0 => Err(io::ErrorKind::UnexpectedEof.into()),
+                _ => Ok(()),
+            }
+        }
+    }
+
+    /// Asks the system's own service, which knows what is nearby by multicast, and keeps to what the user allows the app.
+    pub async fn ask(question: &Message) -> Result<Message, String> {
+        let asked = question.questions.first();
+        let asked = asked.ok_or("should have one question at least")?;
+        if asked.class != INTERNET {
+            return Ok(Message::nothing_for(question));
+        }
+        let name = CString::new(asked.name.as_str()).map_err(|why| why.to_string())?;
+        let (kind, shown) = (asked.kind, |why: i32| {
+            format!("the system does not find names: {why}")
+        });
+        // It waits for another program.
+        let query = tokio::task::spawn_blocking(move || Query::new(&name, kind)).await;
+        let mut query = query.map_err(|why| why.to_string())?.map_err(shown)?;
+        let socket = query.socket();
+        if socket < 0 {
+            return Err("the system does not find names".to_owned());
+        }
+        // SAFETY: the query keeps the socket open and the same. It was there before this, so that it is dropped after it.
+        let socket = unsafe { AsyncFd::register_with_interest(Socket(socket), Interest::READABLE) };
+        let socket = socket.map_err(|why| why.to_string())?;
+        loop {
+            let mut ready = socket.readable().await.map_err(|why| why.to_string())?;
+            match ready.try_io(|socket| socket.get_ref().look()) {
+                Err(_) => continue,
+                Ok(looked) => looked.map_err(|why| why.to_string())?,
+            }
+            let heard = query.hear().map_err(shown)?;
+            match heard.why {
+                0 if heard.has_more || heard.found.is_empty() => {}
+                0 => return answer_with(question, SUCCESS, &heard.found),
+                NO_SUCH_RECORD => return answer_with(question, SUCCESS, &[]),
+                NO_SUCH_NAME => return answer_with(question, NAME_ERROR, &[]),
+                why => return Err(shown(why)),
+            }
+        }
+    }
 }
 
-#[cfg(test)]
-type Found = (u16, u32, Vec<u8>);
-
-#[cfg(test)]
-fn answer_with(question: &Message, _: u8, _: &[Found]) -> Result<Message, String> {
-    Ok(Message::nothing_for(question))
+/// Reads a `sockaddr` of an Apple system, and gives the number of the interface that it names, or 0.
+#[cfg(any(test, target_vendor = "apple"))]
+fn address_of(bytes: &[u8; 128]) -> Option<(IpAddr, u32)> {
+    const INET: u8 = 2;
+    const INET6: u8 = 30;
+    let part = |at: usize, count: usize| &bytes[at..at + count];
+    match bytes[1] {
+        INET => Some((<[u8; 4]>::try_from(part(4, 4)).ok()?.into(), 0)),
+        INET6 => {
+            let ip = <[u8; 16]>::try_from(part(8, 16)).ok()?;
+            let scope = <[u8; 4]>::try_from(part(24, 4)).ok()?;
+            Some((ip.into(), u32::from_ne_bytes(scope)))
+        }
+        _ => None,
+    }
 }
 
-#[cfg(test)]
-fn address_of(_: &[u8; 128]) -> Option<(IpAddr, u32)> {
-    None
+/// Finds the addresses. One that only counts behind an interface names it.
+#[cfg(any(test, not(target_vendor = "apple")))]
+fn read_servers(text: &str) -> Vec<String> {
+    (text.lines())
+        .filter_map(|line| {
+            let mut words = line.split_ascii_whitespace();
+            (words.next() == Some("nameserver")).then(|| words.next())?
+        })
+        .filter_map(|word| {
+            let address = crate::net::address(word).ok()?;
+            let ip = address.ip.to_canonical();
+            Some(match address.zone {
+                Some(zone) => format!("{ip}%{zone}"),
+                None => ip.to_string(),
+            })
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -636,6 +1478,41 @@ mod tests {
         bytes[24..28].copy_from_slice(&7_u32.to_ne_bytes());
         assert_eq!(address_of(&bytes), Some(("fe80::1".parse().unwrap(), 7)));
         assert_eq!(address_of(&[0; 128]), None);
+    }
+
+    /// Asks the system that this runs on.
+    #[cfg(target_vendor = "apple")]
+    #[test]
+    fn the_system_tells_of_its_network() {
+        let mut system = super::apple::System::new();
+        assert!(system.has_changed());
+        assert!(!system.has_changed(), "nobody is told of a change");
+        let places = system.places();
+        let own = places
+            .iter()
+            .find(|at| at.ip == IpAddr::from([127, 0, 0, 1]));
+        assert_eq!(own.map(|at| (&*at.interface, at.bits)), Some(("lo0", 8)));
+        assert_eq!(
+            system.own_address([127, 0, 0, 1].into()),
+            Some([127, 0, 0, 1].into())
+        );
+        // A file says the same there, for programs that know no other way.
+        let Ok(text) = std::fs::read_to_string("/etc/resolv.conf") else {
+            return;
+        };
+        let mut all: Vec<_> = system
+            .servers()
+            .iter()
+            .map(|one| one.ip.to_string())
+            .collect();
+        let mut wanted = read_servers(&text);
+        wanted
+            .iter_mut()
+            .for_each(|one| one.truncate(one.find('%').unwrap_or(one.len())));
+        wanted.truncate(3);
+        all.sort();
+        wanted.sort();
+        assert_eq!(all, wanted);
     }
 
     #[test]
