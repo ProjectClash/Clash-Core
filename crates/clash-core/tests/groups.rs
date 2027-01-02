@@ -427,13 +427,14 @@ async fn members_are_tested_once_a_connection_is_refused() {
 async fn members_are_tested_after_so_many_failures() {
     let pages = Pages::open().await;
     let group = "type: fallback, proxies: [first, second], interval: 3600, max-failed-times: 3, timeout: 60000";
-    let (_core, address) = start(&pages.profile(group)).await;
+    let (core, address) = start(&pages.profile(group)).await;
     pages.settle().await;
     let asked = pages.all.asked();
-    for _ in 0..2 {
-        // Nothing is tried again if a name has no address.
-        assert!(is_refused(address, "a.test", 1).await);
-    }
+    // Nothing is tried again if a name has no address.
+    assert!(is_refused(address, "a.test", 1).await);
+    // That another connection comes about directly tells nothing of a proxy.
+    assert_eq!(pages.way(&core, address).await, "a first all");
+    assert!(is_refused(address, "a.test", 1).await);
     sleep(Duration::from_millis(500)).await;
     assert_eq!(pages.all.asked(), asked);
     assert!(is_refused(address, "a.test", 1).await);

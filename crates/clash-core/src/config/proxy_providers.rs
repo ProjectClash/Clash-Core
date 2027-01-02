@@ -284,3 +284,69 @@ pub fn types(names: &str) -> Vec<String> {
         names => names.split('|').map(str::to_owned).collect(),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::config::raw::Profile;
+    use crate::config::{Config, Surroundings};
+
+    /// How often a provider is tested, and with which pages of its groups: of each the names that it is for, and whether it wants 204.
+    fn tests(check: &str, groups: &str) -> (isize, Vec<(String, String, bool)>) {
+        let text = format!(
+            "proxy-providers: {{own: {{type: inline, payload: [{{name: a, type: direct}}, {{name: b, type: direct}}]{check}}}}}
+proxy-groups: [{groups}]"
+        );
+        let profile = Profile::read(text.as_bytes()).unwrap();
+        let config = Config::new(profile, &Surroundings::default()).unwrap();
+        let own = &config.outbounds.providers["own"];
+        let pages = own.pages.iter().map(|page| {
+            let names = ["a", "b"].into_iter().filter(|name| page.is_for(name));
+            let wants_204 = page.expected.holds(&204) && !page.expected.holds(&200);
+            (page.url.clone(), names.collect(), wants_204)
+        });
+        (own.test_interval, pages.collect())
+    }
+
+    #[test]
+    fn groups_add_their_pages() {
+        let check = |more: &str| format!(", health-check: {{enable: true, {more}}}");
+        let group = |name: &str, more: &str| {
+            format!("{{name: {name}, type: fallback, use: [own], {more}}}")
+        };
+        let page =
+            |url: &str, names: &str, wants_204| (url.to_owned(), names.to_owned(), wants_204);
+        // Without a page of its own, a provider is not tested. A group that names none adds none.
+        assert_eq!(
+            tests(&check("interval: 7"), &group("g", "interval: 5")),
+            (0, vec![])
+        );
+        assert_eq!(
+            tests(&check("url: p"), &group("g", "interval: 5")),
+            (300, vec![])
+        );
+        // The group says how often only if nobody did before.
+        let groups = [
+            group(
+                "g",
+                "url: ' q ', interval: 5, filter: a, expected-status: 204",
+            ),
+            group("h", "url: q, interval: 6, filter: ' `c'"),
+            group("i", "url: r, interval: 6, filter: '`'"),
+        ]
+        .join(", ");
+        let all = vec![page("q", "a", true), page("r", "ab", false)];
+        assert_eq!(tests("", &groups), (5, all.clone()));
+        let (interval, pages) = tests(&check("url: p, interval: 9"), &groups);
+        assert_eq!((interval, pages), (9, all));
+        let twice = [
+            group("g", "url: q, interval: 5, filter: a"),
+            group("h", "url: q, filter: b"),
+        ]
+        .join(", ");
+        assert_eq!(tests("", &twice), (5, vec![page("q", "ab", false)]));
+        // Its own page stays its own.
+        let same = group("g", "url: p, interval: 5, filter: a");
+        let off = ", health-check: {enable: false, url: p}";
+        assert_eq!(tests(off, &same), (0, vec![]));
+    }
+}
