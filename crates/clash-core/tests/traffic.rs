@@ -397,7 +397,7 @@ async fn end_of(mut stream: impl AsyncRead + Unpin) {
     let _ = tokio::io::copy(&mut stream, &mut tokio::io::sink()).await;
 }
 
-/// The turn among all runs on this machine. Its name is not one of a port, so that the system cannot give it to anybody, and
+/// The turn among all that go on in this run and in others on this machine. Its name is not one of a port, so that the system cannot give it to anybody, and
 /// it ends with the process at the latest.
 #[cfg(target_os = "linux")]
 mod turn {
@@ -447,15 +447,12 @@ mod turn {
 struct Turn {
     /// What it got so far. To wait for one of these would be to wait for itself.
     taken: HashSet<u16>,
-    _among_runs: turn::Turn,
-    _in_this_run: tokio::sync::MutexGuard<'static, ()>,
+    _turn: turn::Turn,
 }
 
 impl Turn {
     async fn come() -> io::Result<Self> {
-        static TURNS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
-        let in_this_run = TURNS.lock().await;
-        let among_runs = loop {
+        let turn = loop {
             match turn::take() {
                 Err(error) if error.kind() == io::ErrorKind::AddrInUse => {}
                 taken => break taken?,
@@ -467,8 +464,7 @@ impl Turn {
         };
         Ok(Self {
             taken: HashSet::new(),
-            _among_runs: among_runs,
-            _in_this_run: in_this_run,
+            _turn: turn,
         })
     }
 
@@ -1065,13 +1061,18 @@ async fn no_port_is_used_that_the_system_gives_out() {
     }
 }
 
-/// A connection of somebody else can be at the place of a claim. Nobody can wait for its end there, but for others beside it.
+/// On Linux a connection of somebody else can be at the place of a claim. Nobody can wait for its end there, but for one that
+/// comes after many of them.
 #[tokio::test]
 async fn nobody_waits_where_nobody_has_claimed() {
+    let count = if cfg!(target_os = "linux") { 40 } else { 0 };
     let server = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await;
     let server = server.expect("a server");
     let (mut ports, mut strangers) = (Vec::new(), Vec::new());
     for port in PORTS {
+        if ports.len() == count {
+            break;
+        }
         let stranger = TcpSocket::new_v4().expect("a socket");
         let address = SocketAddr::from((Ipv4Addr::LOCALHOST, port + CLAIMS));
         if stranger.bind(address).is_ok() {
@@ -1079,20 +1080,61 @@ async fn nobody_waits_where_nobody_has_claimed() {
             strangers.push(stranger.await.expect("a connection"));
             ports.push(port);
         }
-        if ports.len() == 40 {
-            break;
-        }
     }
     let all = ports.iter().copied();
     assert!(!one_ends(all).await.expect("an answer"));
-    // The last one is that of a world, which ends once it is waited for.
+
     let place = build(&Answer::default()).await.expect("servers");
-    ports.extend(place._claims.ports().take(1));
-    let (is_ended, ()) = tokio::join!(one_ends(ports.into_iter()), async {
-        somebody_waits(&place._claims.0).await;
-        drop(place);
-    });
-    assert!(is_ended.expect("an answer"));
+    let port = place.fill("$MIXED").parse().expect("a port");
+    ports.push(port);
+    {
+        let ended = one_ends(ports.into_iter());
+        tokio::pin!(ended);
+        let waits = tokio::select! {
+            ended = &mut ended => panic!("nobody has ended: {ended:?}"),
+            waits = somebody_waits(&place._claims.0) => waits,
+        };
+        let soon = timeout(Duration::from_millis(50), &mut ended).await;
+        assert!(soon.is_err(), "nobody has ended");
+        drop((place, waits));
+        assert!(ended.await.expect("an answer"));
+    }
+    // It ended already.
+    assert!(one_ends([port].into_iter()).await.expect("an answer"));
+}
+
+/// Two that have some ports and wait for more could wait for each other.
+#[tokio::test]
+async fn one_at_a_time_has_the_turn() {
+    let turn = Turn::come().await.expect("a turn");
+    let next = Turn::come();
+    tokio::pin!(next);
+    let soon = timeout(Duration::from_millis(50), &mut next).await;
+    assert!(soon.is_err(), "two have it");
+    drop(turn);
+    next.await.expect("a turn");
+}
+
+/// A world is at the core's service as a whole, and nobody listens where nobody should while it is there.
+#[tokio::test]
+async fn a_core_opens_the_ports_of_its_world() {
+    let mut place = build(&Answer::default()).await.expect("servers");
+    let profile = "mixed-port: $MIXED\nport: $HTTP\nsocks-port: $SOCKS\n\
+        dns: {enable: true, listen: \"127.0.0.1:$DNS\", nameserver: [192.0.2.1]}\n";
+    let profile = Profile::read(place.fill(profile).as_bytes()).expect("a profile");
+    let config = Config::new(profile, &Surroundings::default()).expect("a config");
+    let core = Core::new(config).expect("a core");
+    place.open(&core).await.expect("the ports");
+    assert_eq!(core.hub.ports().len(), 4);
+    let nobody: u16 = place.fill("%nobody").parse().expect("a port");
+    let address = SocketAddr::from((Ipv4Addr::LOCALHOST, nobody));
+    let error = TcpStream::connect(address).await.expect_err("nobody");
+    assert_eq!(error.kind(), io::ErrorKind::ConnectionRefused);
+    if cfg!(target_os = "linux") {
+        let streams = TcpSocket::new_v4().expect("a socket");
+        let error = streams.bind(address).expect_err("held");
+        assert_eq!(error.kind(), io::ErrorKind::AddrInUse);
+    }
 }
 
 #[test]
@@ -1205,6 +1247,9 @@ async fn nobody_else_gets_the_ports_of_a_world() {
 /// The system looks at the ports that it gives out by itself as it does at one that is asked for without `SO_REUSEADDR`.
 #[tokio::test]
 async fn the_system_gives_nobody_a_port_that_the_core_will_open() {
+    let client = packet_client().await.expect("a client");
+    let all = client.local_addr().expect("an address").ip();
+    assert!(all.is_unspecified(), "{all}");
     let place = build(&Answer::default()).await.expect("servers");
     for name in ["%nobody", "$MIXED", "$HTTP", "$SOCKS", "$OTHER", "$DNS"] {
         for host in [Ipv4Addr::LOCALHOST, Ipv4Addr::UNSPECIFIED] {
@@ -1277,19 +1322,19 @@ async fn servers_have_the_few_ports_that_an_answer_leaves() {
     assert_eq!(ports.len(), 18, "{ports:?}");
 }
 
-/// Comes back as soon as somebody waits for one of the ports. For none nobody ever does.
-async fn somebody_waits(claims: &[std::net::TcpListener]) {
+/// Comes back as soon as somebody waits for one of the ports, with the connection that does. For none nobody ever does.
+async fn somebody_waits(claims: &[std::net::TcpListener]) -> TcpStream {
     let mut waits = JoinSet::new();
     for claim in claims {
         let claim = claim.try_clone().expect("a claim");
         claim.set_nonblocking(true).expect("a claim");
         let claim = TcpListener::from_std(claim).expect("a claim");
-        waits.spawn(async move { claim.accept().await.map(|_| ()) });
+        waits.spawn(async move { claim.accept().await });
     }
     let Some(first) = waits.join_next().await else {
         return std::future::pending().await;
     };
-    first.expect("no panic").expect("somebody");
+    first.expect("no panic").expect("somebody").0
 }
 
 /// Other runs have all ports that fit, and let them go once somebody waits for one.
@@ -1303,8 +1348,8 @@ async fn whoever_needs_a_port_gets_it_when_others_let_it_go() {
     tokio::pin!(world);
     let world = tokio::select! {
         world = &mut world => world,
-        () = somebody_waits(&others) => {
-            drop(others);
+        waits = somebody_waits(&others) => {
+            drop((others, waits));
             world.await
         }
     };
