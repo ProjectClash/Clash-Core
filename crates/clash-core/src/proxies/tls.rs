@@ -12,7 +12,6 @@
 //! - One that knows nothing newer than AES with CBC.
 //! - One that shows seven others or more between its own certificate and the one that is pinned, or one among them that
 //!   limits the names of directories, or mailboxes or links if the server has such.
-//! - One with a mailbox in quotes or with a backslash in it, if the one that is pinned has limits for names.
 //! - One with a name like `*.test`, with a single part behind the star, if the one that signed it is pinned.
 //! - A name that is none, like `-a.test` or one with letters that are not of ASCII, even with `skip-cert-verify`.
 //!
@@ -198,8 +197,8 @@ impl ServerCertVerifier for Verifier {
                     let limits = (root.name_constraints.as_deref())
                         .map(|it| Limits::read(it).ok_or(CertificateError::BadEncoding))
                         .transpose()?;
-                    let others = limits.as_ref().map(|it| it.others.as_slice());
-                    root.name_constraints = others.filter(|it| !it.is_empty()).map(Into::into);
+                    // It would not know all of them. They are looked at below.
+                    root.name_constraints = None;
                     let is_allowed =
                         |one: &[u8]| limits.as_ref().is_none_or(|limits| limits.allow(one));
                     // Of what the server sends, only what leads to the root counts.
@@ -293,16 +292,36 @@ fn own(
         certificate: &str,
         key: &str,
     ) -> Result<(Vec<CertificateDer<'static>>, PrivateKeyDer<'static>), &'static str> {
-        let chain: Vec<CertificateDer<'_>> = (blocks(certificate).into_iter())
-            .filter(|(label, _)| *label == "CERTIFICATE")
-            .map(|(_, der)| der.into())
-            .collect();
-        if chain.is_empty() {
-            return Err("tls: failed to find any PEM data in certificate input");
+        let (mut chain, mut others) = (Vec::new(), Vec::new());
+        for (label, der) in blocks(certificate) {
+            match label {
+                "CERTIFICATE" => chain.push(CertificateDer::from(der)),
+                _ => others.push(label),
+            }
         }
-        let (_, key) = (blocks(key).into_iter())
-            .find(|(label, _)| format!(" {label}").ends_with(" PRIVATE KEY"))
-            .ok_or("tls: failed to find any PEM data in key input")?;
+        if chain.is_empty() {
+            return Err(match others[..] {
+                [] => "tls: failed to find any PEM data in certificate input",
+                [one] if one.ends_with("PRIVATE KEY") => {
+                    "tls: failed to find certificate PEM data in certificate input, but did find a private key; PEM inputs may have been switched"
+                }
+                _ => "tls: failed to find \"CERTIFICATE\" PEM block in certificate input",
+            });
+        }
+        let mut found = blocks(key);
+        let is_key = |(label, _): &(&str, _)| format!(" {label}").ends_with(" PRIVATE KEY");
+        let Some(at) = found.iter().position(is_key) else {
+            return Err(match found[..] {
+                [] => "tls: failed to find any PEM data in key input",
+                [("CERTIFICATE", _)] => {
+                    "tls: found a certificate rather than a key in the PEM for the private key"
+                }
+                _ => {
+                    "tls: failed to find PEM block with type ending in \"PRIVATE KEY\" in key input"
+                }
+            });
+        };
+        let (_, key) = found.swap_remove(at);
         // There are three ways to write one. The label does not say which, and one that is none of them says nothing.
         let key = PrivateKeyDer::try_from(key);
         Ok((chain, key.map_err(|_| "tls: failed to parse private key")?))
@@ -725,6 +744,8 @@ mod tests {
             // What it says about hosts counts as before.
             (Some(hosts("a.test")), vec![mailbox.clone()], true),
             (Some(hosts("b.test")), vec![], false),
+            // Nobody can read it.
+            (Some(mailboxes(".")), vec![], false),
         ] {
             let case = format!("{limits:?} {names:?}");
             let root = issuer(None, |it| match limits {
@@ -766,6 +787,7 @@ mod tests {
                     .1,
             )
             .env("SSL_CERT_FILE", folder.join("roots.pem"))
+            .env("CLASH_TEST_ROOTS", folder.join("roots.pem"))
             .env_remove("SSL_CERT_DIR")
             .output();
         std::fs::remove_dir_all(&folder).unwrap();
@@ -782,7 +804,8 @@ mod tests {
     #[ignore = "another test starts it, with a file for the roots"]
     async fn with_a_root_of_our_own() {
         let (root, other) = (issuer(None, |_| ()), issuer(None, |_| ()));
-        let file = std::env::var_os("SSL_CERT_FILE").expect("a file for the roots");
+        // Someone may have a file of this system there.
+        let file = std::env::var_os("CLASH_TEST_ROOTS").expect("another test starts this");
         std::fs::write(file, root.pem()).unwrap();
         for (by, name, verify, is_trusted) in [
             (&root, "a.test", "", true),
@@ -1074,6 +1097,61 @@ mod tests {
             };
             let greeted = greet(&shown, Some(&root), options).await;
             assert_eq!(greeted, Ok(()), "{label} {}", der.len());
+        }
+    }
+
+    /// In the words of Go, but without the labels of other blocks, as nobody knows what was taken for one.
+    #[test]
+    fn what_is_wrong_with_our_certificate_is_said() {
+        let key = KeyPair::generate().unwrap();
+        let own = CertificateParams::new(Vec::new()).unwrap();
+        let (own, key) = (own.self_signed(&key).unwrap().pem(), key.serialize_pem());
+        let other = own.replace("CERTIFICATE", "OTHER");
+        let (twice, two) = (format!("{other}{other}"), format!("{own}{other}"));
+        let empty = key.lines().enumerate().filter(|(at, _)| *at != 1);
+        let empty: Vec<_> = empty.map(|(_, line)| line).collect();
+        for (certificate, private_key, why) in [
+            (
+                "",
+                &*key,
+                "failed to find any PEM data in certificate input",
+            ),
+            (
+                &key,
+                &own,
+                "but did find a private key; PEM inputs may have been switched",
+            ),
+            (
+                &other,
+                &key,
+                "failed to find \"CERTIFICATE\" PEM block in certificate input",
+            ),
+            (
+                &twice,
+                &key,
+                "failed to find \"CERTIFICATE\" PEM block in certificate input",
+            ),
+            (&own, "", "failed to find any PEM data in key input"),
+            (
+                &own,
+                &own,
+                "found a certificate rather than a key in the PEM for the private key",
+            ),
+            (
+                &own,
+                &two,
+                "failed to find PEM block with type ending in \"PRIVATE KEY\" in key input",
+            ),
+            (&own, &empty.join("\n"), "failed to parse private key"),
+        ] {
+            let options = Options {
+                certificate,
+                private_key,
+                ..Options::default()
+            };
+            let said = super::own(&options, &|_| Err(Error(String::new()))).unwrap_err();
+            let said = said.split_once(", or path error: ").unwrap().0;
+            assert!(said.ends_with(why), "{said}");
         }
     }
 

@@ -80,6 +80,10 @@ mod tests {
                 "bc9c06bdcf295c259ccf2f3a1e7967c5",
             ),
             (
+                "00112233x4455-6677-8899-aabbccddeeff",
+                "fb4de193d0ec5fddbad9905cb7427ab4",
+            ),
+            (
                 "00112233-4455x6677-8899-aabbccddeeff",
                 "b3a8f93a0600546eb643ae773ad6cfc0",
             ),

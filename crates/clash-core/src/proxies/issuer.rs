@@ -67,11 +67,20 @@ pub fn expect<'a>(bytes: &mut &'a [u8], tag: u8) -> Option<&'a [u8]> {
 }
 
 /// Takes a value if it has this tag.
-fn maybe<'a>(bytes: &mut &'a [u8], tag: u8) -> Option<&'a [u8]> {
+pub fn maybe<'a>(bytes: &mut &'a [u8], tag: u8) -> Option<&'a [u8]> {
     let mut rest = *bytes;
     let held = expect(&mut rest, tag)?;
     *bytes = rest;
     Some(held)
+}
+
+/// Takes yes or no if it is there. There is one way to write each.
+fn flag(bytes: &mut &[u8]) -> Option<bool> {
+    match maybe(bytes, BOOLEAN) {
+        None | Some([0]) => Some(false),
+        Some([0xff]) => Some(true),
+        Some(_) => None,
+    }
 }
 
 /// Takes a moment as `20060102150405`.
@@ -119,7 +128,7 @@ fn read(certificate: &[u8]) -> Option<Issuer> {
         while !all.is_empty() {
             let mut one = expect(&mut all, SEQUENCE)?;
             let name = expect(&mut one, NAME)?;
-            let is_critical = maybe(&mut one, BOOLEAN).is_some_and(|is| is != [0]);
+            let is_critical = flag(&mut one)?;
             let is_known = matches!(name, [0x55, 0x1d, last] if KNOWN.contains(last));
             is_odd |= is_critical && !is_known;
             let mut value = expect(&mut one, OCTETS)?;
@@ -142,7 +151,7 @@ fn read(certificate: &[u8]) -> Option<Issuer> {
                 }
             } else if name == BASIC_CONSTRAINTS {
                 let mut value = expect(&mut value, SEQUENCE)?;
-                is_authority = Some(maybe(&mut value, BOOLEAN).is_some_and(|is| is != [0]));
+                is_authority = Some(flag(&mut value)?);
                 between = maybe(&mut value, INTEGER).map(|count| {
                     (count.iter()).fold(0_usize, |all, byte| {
                         all.saturating_mul(256).saturating_add(usize::from(*byte))
@@ -202,7 +211,7 @@ pub fn names(certificate: &[u8]) -> Option<Vec<(u8, &[u8])>> {
         while !extensions.is_empty() {
             let mut one = expect(&mut extensions, SEQUENCE)?;
             if expect(&mut one, NAME)? == NAMES {
-                maybe(&mut one, BOOLEAN);
+                flag(&mut one)?;
                 let mut names = expect(&mut expect(&mut one, OCTETS)?, SEQUENCE)?;
                 while !names.is_empty() {
                     all.push(take(&mut names)?);
@@ -337,7 +346,7 @@ mod tests {
         assert!(check(&made(|params| params.is_ca = IsCa::NoCa), now).is_err());
         assert!(check(&made(|params| params.is_ca = IsCa::ExplicitNoCa), now).is_err());
         // Some write out that it is none.
-        for (is, is_good) in [(0, false), (1, true), (0xff, true)] {
+        for (is, is_good) in [(0, false), (1, false), (0xff, true)] {
             let made = made(|it| {
                 it.is_ca = IsCa::NoCa;
                 let limits = vec![0x30, 3, 1, 1, is];
