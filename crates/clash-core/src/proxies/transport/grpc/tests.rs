@@ -1794,11 +1794,20 @@ enum Pause {
 
 /// Opens one to a server that says yes and takes nothing but the request, over a way with so much room.
 async fn unheard(room: usize) -> (BoxStream, DuplexStream, Arc<AtomicBool>) {
+    unheard_over(room, false).await
+}
+
+/// The same, where what is below may keep all that is written until it is told to send it.
+async fn unheard_over(room: usize, is_kept: bool) -> (BoxStream, DuplexStream, Arc<AtomicBool>) {
     let (near, mut far) = duplex(room);
     let near = Leaving::new(near, Refusal::Write, 1 << 16, false);
     let has_left = Arc::clone(&near.has_left);
+    let near: BoxStream = match is_kept {
+        true => Box::new(BufWriter::with_capacity(1 << 17, near)),
+        false => Box::new(near),
+    };
     let options = Grpc::default();
-    let stream = open(Box::new(near), "example.com", &options).await.unwrap();
+    let stream = open(near, "example.com", &options).await.unwrap();
     sleep(Duration::from_secs(1)).await;
     let said = [GREETING, "00000101040000000188"].concat();
     far.write_all(&bytes(&said)).await.unwrap();
@@ -1975,9 +1984,11 @@ async fn nobody_waits_for_a_server_that_closed_and_takes_nothing() {
     ];
     for (number, word) in words.into_iter().enumerate() {
         for (count, length) in [(1, 500), (20, 100), (1, 5_000), (4, 15_000)] {
-            for is_shutdown in [false, true] {
-                let case = format!("{number} {count} {length} {is_shutdown}");
-                let (mut stream, mut server, _) = unheard(400).await;
+            for (is_kept, is_shutdown) in
+                [(false, false), (false, true), (true, false), (true, true)]
+            {
+                let case = format!("{number} {count} {length} {is_kept} {is_shutdown}");
+                let (mut stream, mut server, _) = unheard_over(400, is_kept).await;
                 for _ in 0..count {
                     stream.write_all(&vec![7; length]).await.unwrap();
                 }

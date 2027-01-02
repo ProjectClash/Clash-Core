@@ -8,6 +8,7 @@
 //! not tell whether the end came before, so that an answer that was cut in this way passes for a whole one. The reference
 //! sees it.
 
+use std::collections::VecDeque;
 use std::io;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -57,6 +58,7 @@ pub async fn open(stream: BoxStream, options: &H2) -> io::Result<BoxStream> {
         .handshake::<_, Part>(Below {
             stream,
             unsent: Arc::clone(&unsent),
+            has_ended: false,
             broken: None,
         })
         .await
@@ -77,6 +79,7 @@ pub async fn open(stream: BoxStream, options: &H2) -> io::Result<BoxStream> {
         to: body,
         from: None,
         part: Bytes::new(),
+        rest: VecDeque::new(),
         unsent,
         is_closed: false,
         _held: held,
@@ -182,6 +185,28 @@ impl Broken {
     }
 }
 
+/// Reads from a stream, and notes when the other side has closed its own.
+pub(super) fn poll_heard(
+    stream: &mut BoxStream,
+    cx: &mut Context<'_>,
+    room: &mut ReadBuf<'_>,
+    has_ended: &mut bool,
+) -> Poll<io::Result<()>> {
+    let before = room.remaining();
+    let read = ready!(Pin::new(stream).poll_read(cx, room));
+    *has_ended |= read.is_ok() && before > 0 && room.remaining() == before;
+    Poll::Ready(read)
+}
+
+/// What became of something written below. Once the other side has closed its own, `h2` only sends what it still holds. If there
+/// is no room for that either, the other side is gone, and nobody would ever hear of it, as nothing more is read.
+pub(super) fn unless_gone<T>(written: Poll<io::Result<T>>, has_ended: bool) -> Poll<io::Result<T>> {
+    match written {
+        Poll::Pending if has_ended => Poll::Ready(Err(io::ErrorKind::BrokenPipe.into())),
+        written => written,
+    }
+}
+
 /// What was not sent yet, and what never will be.
 #[derive(Default)]
 struct Waiting {
@@ -211,6 +236,8 @@ impl Unsent {
 struct Below {
     stream: BoxStream,
     unsent: Arc<Unsent>,
+    /// Whether the server closed its side.
+    has_ended: bool,
     /// There once something could not be written.
     broken: Option<Broken>,
 }
@@ -235,7 +262,7 @@ impl AsyncRead for Below {
     ) -> Poll<io::Result<()>> {
         let below = &mut *self;
         match &mut below.broken {
-            None => Pin::new(&mut below.stream).poll_read(cx, room),
+            None => poll_heard(&mut below.stream, cx, room, &mut below.has_ended),
             Some(broken) => broken.poll_read(&mut below.stream, cx, room),
         }
     }
@@ -248,7 +275,8 @@ impl AsyncWrite for Below {
         buf: &[u8],
     ) -> Poll<io::Result<usize>> {
         if self.broken.is_none() {
-            match ready!(Pin::new(&mut self.stream).poll_write(cx, buf)) {
+            let written = Pin::new(&mut self.stream).poll_write(cx, buf);
+            match ready!(unless_gone(written, self.has_ended)) {
                 Ok(0) if !buf.is_empty() => {
                     self.broken = Some(Broken::new(io::ErrorKind::WriteZero.into(), cx));
                 }
@@ -261,10 +289,11 @@ impl AsyncWrite for Below {
 
     /// The connection asks for this once it holds no copies any more.
     fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
-        if self.broken.is_none()
-            && let Err(why) = ready!(Pin::new(&mut self.stream).poll_flush(cx))
-        {
-            self.broken = Some(Broken::new(why, cx));
+        if self.broken.is_none() {
+            let flushed = Pin::new(&mut self.stream).poll_flush(cx);
+            if let Err(why) = ready!(unless_gone(flushed, self.has_ended)) {
+                self.broken = Some(Broken::new(why, cx));
+            }
         }
         if self.broken.is_some() {
             return Poll::Ready(Ok(()));
@@ -353,8 +382,9 @@ struct Tube {
     to: SendStream<Part>,
     /// There once the server answered.
     from: Option<RecvStream>,
-    /// What was received and not read.
+    /// What was received and not read, and what comes behind it if it had to be taken out early.
     part: Bytes,
+    rest: VecDeque<Bytes>,
     /// What waits in the connection, which drops it if nobody holds the stream any more.
     unsent: Arc<Unsent>,
     /// Whether the server was told that nothing follows.
@@ -364,6 +394,20 @@ struct Tube {
 }
 
 impl Tube {
+    /// Whether the server has ended the stream, once nothing more can come. What lies in front of the end is taken out for that,
+    /// which is never more than the window.
+    fn has_server_ended(&mut self, cx: &mut Context<'_>) -> bool {
+        let Some(from) = &mut self.from else {
+            return false;
+        };
+        loop {
+            match from.poll_data(cx) {
+                Poll::Ready(Some(Ok(part))) => self.rest.push_back(part),
+                end => return matches!(end, Poll::Ready(None)),
+            }
+        }
+    }
+
     /// Waits until everything was sent, or it is known that it never will be. Bytes that did not go out are lost, whatever the
     /// server wanted. Our end is no loss if the server had ended the stream before, as it did not wait for it.
     fn poll_sent(&mut self, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
@@ -379,14 +423,14 @@ impl Tube {
         };
         // A connection that breaks keeps what waits in it, or drops it. Neither is sent.
         match self.to.poll_reset(cx) {
-            Poll::Ready(Err(why)) => Poll::Ready(Err(failed(why))),
+            Poll::Ready(Err(why)) if !self.has_server_ended(cx) => Poll::Ready(Err(failed(why))),
             Poll::Ready(Ok(why)) if why != Reason::NO_ERROR => {
                 Poll::Ready(Err(io::ErrorKind::BrokenPipe.into()))
             }
             _ if is_lost => Poll::Ready(Err(io::ErrorKind::BrokenPipe.into())),
             // It wants to hear no more, not even our end, and had no trouble with what it heard. What is on its way goes on.
-            Poll::Ready(Ok(_)) if are_bytes_sent => Poll::Ready(Ok(())),
-            Poll::Ready(Ok(_)) => Poll::Pending,
+            Poll::Ready(_) if are_bytes_sent => Poll::Ready(Ok(())),
+            Poll::Ready(_) => Poll::Pending,
             // A stream that is still open breaks with its connection, which is told above.
             Poll::Pending if is_sent => Poll::Ready(Ok(())),
             Poll::Pending => Poll::Pending,
@@ -408,6 +452,10 @@ impl AsyncRead for Tube {
             return Poll::Ready(Ok(()));
         }
         while tube.part.is_empty() {
+            if let Some(part) = tube.rest.pop_front() {
+                tube.part = part;
+                continue;
+            }
             match ready!(from.poll_data(cx)) {
                 Some(Ok(part)) => tube.part = part,
                 // It has said everything and wants to hear no more.

@@ -884,11 +884,20 @@ enum Pause {
 
 /// Opens one to a server that says yes and takes nothing but the request, over a way with so much room.
 async fn unheard(room: usize) -> (BoxStream, DuplexStream, Arc<AtomicBool>) {
+    unheard_over(room, false).await
+}
+
+/// The same, where what is below may keep all that is written until it is told to send it.
+async fn unheard_over(room: usize, is_kept: bool) -> (BoxStream, DuplexStream, Arc<AtomicBool>) {
     let (client, mut server) = duplex(room);
     let client = Leaving::new(client, Refusal::Write, 1 << 16, false);
     let has_left = Arc::clone(&client.has_left);
+    let client: BoxStream = match is_kept {
+        true => Box::new(BufWriter::with_capacity(1 << 17, client)),
+        false => Box::new(client),
+    };
     let options = options(&["a.test"], "/");
-    let (stream, ()) = tokio::join!(open(Box::new(client), &options), async {
+    let (stream, ()) = tokio::join!(open(client, &options), async {
         sleep(Duration::from_secs(1)).await;
         server.write_all(&SAID[..28]).await.unwrap();
     });
@@ -1115,9 +1124,11 @@ async fn nobody_waits_for_a_server_that_closed_and_takes_nothing() {
     ];
     for (number, word) in words.into_iter().enumerate() {
         for (count, length) in [(1, 500), (20, 100), (1, 5_000), (4, 15_000)] {
-            for is_shutdown in [false, true] {
-                let case = format!("{number} {count} {length} {is_shutdown}");
-                let (mut stream, mut server, _) = unheard(400).await;
+            for (is_kept, is_shutdown) in
+                [(false, false), (false, true), (true, false), (true, true)]
+            {
+                let case = format!("{number} {count} {length} {is_kept} {is_shutdown}");
+                let (mut stream, mut server, _) = unheard_over(400, is_kept).await;
                 for _ in 0..count {
                     stream.write_all(&vec![7; length]).await.unwrap();
                 }
@@ -1172,8 +1183,9 @@ async fn nothing_is_lost_if_the_server_had_ended_before_it_left() {
             let (mut stream, mut server, _) = unheard(1 << 16).await;
             stream.write_all(b"hello").await.unwrap();
             stream.flush().await.unwrap();
-            for _ in 0..3 {
-                server.write_all(&BEGUN[28..]).await.unwrap();
+            for word in [b"one", b"two", b"six"] {
+                let said = [b"\0\0\x03\0\0\0\0\0\x01", &word[..]].concat();
+                server.write_all(&said).await.unwrap();
             }
             server.write_all(end).await.unwrap();
             let mut read = Vec::new();
@@ -1189,7 +1201,7 @@ async fn nothing_is_lost_if_the_server_had_ended_before_it_left() {
                 sent.expect(&case).expect(&case);
             }
             stream.read_to_end(&mut read).await.expect(&case);
-            assert_eq!(read, b"backbackback", "{case}");
+            assert_eq!(read, b"onetwosix", "{case}");
         }
     }
 }

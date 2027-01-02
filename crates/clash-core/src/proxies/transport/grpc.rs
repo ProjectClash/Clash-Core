@@ -44,7 +44,7 @@ use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::sync::oneshot;
 use tokio::time::{Instant, sleep, sleep_until, timeout, timeout_at};
 
-use super::h2::Broken;
+use super::h2::{Broken, poll_heard, unless_gone};
 use crate::Error;
 use crate::config::proxy_options::Grpc;
 use crate::proxies::wire::{broken, cut_short};
@@ -115,6 +115,7 @@ pub async fn open(stream: BoxStream, host: &str, options: &Grpc) -> io::Result<B
         queue: Arc::clone(&queue),
         turn: Arc::clone(&turn),
         frames: Frames::default(),
+        has_ended: false,
         broken: None,
     };
     let (ends, unheard) = (Arc::clone(&queue), Arc::clone(&queue));
@@ -231,6 +232,8 @@ struct Heard {
     queue: Arc<Mutex<Queue>>,
     turn: Arc<Turn>,
     frames: Frames,
+    /// Whether the server closed its side.
+    has_ended: bool,
     /// There once something could not be written.
     broken: Option<Broken>,
 }
@@ -303,7 +306,7 @@ impl AsyncRead for Heard {
         }
         let heard = &mut *self;
         ready!(match &mut heard.broken {
-            None => Pin::new(&mut heard.stream).poll_read(cx, room),
+            None => poll_heard(&mut heard.stream, cx, room, &mut heard.has_ended),
             Some(broken) => broken.poll_read(&mut heard.stream, cx, room),
         })?;
         self.turn.has_read.store(true, Ordering::Relaxed);
@@ -319,7 +322,8 @@ impl AsyncWrite for Heard {
         bytes: &[u8],
     ) -> Poll<io::Result<usize>> {
         if self.broken.is_none() {
-            let why = match ready!(Pin::new(&mut self.stream).poll_write(cx, bytes)) {
+            let written = Pin::new(&mut self.stream).poll_write(cx, bytes);
+            let why = match ready!(unless_gone(written, self.has_ended)) {
                 Ok(0) if !bytes.is_empty() => io::ErrorKind::WriteZero.into(),
                 Ok(count) => {
                     self.frames.follow(&bytes[..count]);
@@ -336,10 +340,11 @@ impl AsyncWrite for Heard {
     }
 
     fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
-        if self.broken.is_none()
-            && let Err(why) = ready!(Pin::new(&mut self.stream).poll_flush(cx))
-        {
-            self.broken = Some(Broken::new(why, cx));
+        if self.broken.is_none() {
+            let flushed = Pin::new(&mut self.stream).poll_flush(cx);
+            if let Err(why) = ready!(unless_gone(flushed, self.has_ended)) {
+                self.broken = Some(Broken::new(why, cx));
+            }
         }
         // `h2` asks for this when it has written all that it held.
         let is_sent = self.broken.is_none();
