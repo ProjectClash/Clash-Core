@@ -66,7 +66,6 @@ impl<'a> Fields<'a> {
         };
         let (mut payload, mut target, mut params) = (String::new(), "", Vec::new());
         match &*kind {
-            _ if !line.contains(',') => {}
             "MATCH" => target = items.next().unwrap_or_default(),
             // Their payload may hold commas, so the target is the last item and there are no parameters.
             "NOT" | "OR" | "AND" | "SUB-RULE" | "DOMAIN-REGEX" | "PROCESS-NAME-REGEX"
@@ -425,4 +424,22 @@ fn range<T: TryFrom<u64> + PartialOrd + Copy + Default>(
 
 fn regex(pattern: &str) -> Result<Box<Regex>, Error> {
     pattern::compile(pattern, true).map(Box::new).map_err(Error)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::rules::RuleType;
+
+    /// A type may be written in any case, and a letter outside ASCII has one, too.
+    #[test]
+    fn the_type_is_read_in_upper_case() {
+        let read = |line: &str| Rule::parse(line, &Geo::default());
+        for kind in ["DST-PORT", "Dst-Port", "dſt-port"] {
+            let rule = read(&format!("{kind},443,A")).expect(kind);
+            assert_eq!(rule.kind(), RuleType::DstPort, "{kind}");
+        }
+        let why = read("DöMAIN,a.example,A").expect_err("no type");
+        assert_eq!(why.0, "unsupported rule type: DÖMAIN");
+    }
 }
