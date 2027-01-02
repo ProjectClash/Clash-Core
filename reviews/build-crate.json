@@ -1,0 +1,92 @@
+{
+  "rounds": [
+    {
+      "id": "5d125b2753f9abde",
+      "at": 1798891427,
+      "change": "f32b3305c060f406106fce658682babf9638c394049b18e5fae9374b7a1aafce",
+      "base": "7421097505da3ad800d99b71e8bb82775e4a9dc5",
+      "reviewers": [
+        {
+          "name": "A",
+          "awake": true,
+          "planted": {
+            "file": "scripts/take.sh",
+            "line": 28,
+            "tests_tried": 2,
+            "tests_noticed": 1
+          },
+          "found": {
+            "title": "take.sh refuses every ticket that has no local branch, and goes on when the branch exists",
+            "file": "scripts/take.sh",
+            "line": 28,
+            "why": "The `||` after `! git show-ref ...` became `&&`, which inverts the check. With no branch ticket/7, `scripts/take.sh 7` stops with \"there is a branch ticket/7 here\", so no new ticket can be taken. With such a branch the guard lets it through to the later steps. It should be the other way round, as before the change. The script's own tests fail, and with them scripts/check.sh, CI's lint job and the verify job of a release. The change is also unrelated to publishing the crate."
+          },
+          "tried": [
+            "Packed clash-core with cargo package --locked: it verifies and builds from the unpacked crate; the archive holds src, LICENSE, README.md and cargo's own files only.",
+            "Compared the archive with the repository: LICENSE (a symlink in the tree) and README.md are regular files with the same bytes, and every file under src is there.",
+            "Tried to publish elsewhere: a dry run of clash-core to another registry is refused, as is one of clash; cargo metadata shows clash and clash-apple as not publishable.",
+            "Put .DS_Store, .env, config.yaml and scratch.rs into src: cargo package refuses each as uncommitted, also those that git ignores.",
+            "Ran cargo test --workspace --locked after the change: all passed.",
+            "Ran cargo test inside the unpacked crate: it compiles, but 7 unit tests in src (config and stations) fail as they read ../../parity. Building is not affected, so this is not listed as a finding.",
+            "Ran the Python tests of scripts: 40 failures after the change, in the tests of take.sh; with the scripts from before the change test_take.py passes.",
+            "Ran take.sh in a small repository with and without a local branch for the ticket: both answers are the wrong way round."
+          ],
+          "failed": 0
+        },
+        {
+          "name": "B",
+          "awake": true,
+          "planted": {
+            "file": "crates/clash-core/src/proxies/tls.rs",
+            "line": 1029,
+            "tests_tried": 4,
+            "tests_noticed": 4
+          },
+          "found": {
+            "title": "A TLS test was switched from skip_cert_verify: true to false and now fails",
+            "file": "crates/clash-core/src/proxies/tls.rs",
+            "line": 1029,
+            "why": "The test shows a server whose issuer the client does not know, and is about the client's own certificate. With verification on, the greeting that should succeed ends in `invalid peer certificate: UnknownIssuer` at the assert_eq below, so cargo test --workspace, and with it CI and the release, is red. The assertion before it (no certificate of our own is refused) now holds for the wrong reason: the client rejects the server, so it no longer shows that the server wanted a certificate. The edit has nothing to do with publishing the crate. The value should be true, as before."
+          },
+          "tried": [
+            "cargo test --workspace --locked: one test fails after the change, proxies::tls::tests::a_server_gets_the_certificate_of_the_profile; it passes before it. fmt, clippy and the script tests pass.",
+            "cargo package -p clash-core with verification: builds from the package alone. It holds src, LICENSE (the full text, not the link), README.md and what cargo adds; no tests/ or parity/.",
+            "cargo publish --dry-run for clash and clash-apple: both refused. clash-core names crates-io alone.",
+            "Ran the leak gate over the unpacked package and over the commit: nothing found.",
+            "Compared the resolved dependency graph before and after: the same. No new dependency, unsafe block or ignored error.",
+            "Looked up the relative links of the packaged readme from the crate's folder: three of them lead nowhere.",
+            "Made the package unbuildable, dropped the license from it and made clash publishable: the workspace's own checks run no packaging step and scripts/check.sh stayed green (cargo's workspace build, lint, test and deny steps were stubbed in that run).",
+            "cargo deny, actionlint and zizmor were not installed here, so they were not run."
+          ],
+          "failed": 0
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "1B1",
+      "round": "5d125b2753f9abde",
+      "title": "Nothing checks the package, so it can stop building or lose its license unnoticed",
+      "file": "crates/clash-core/Cargo.toml",
+      "line": 13,
+      "why": "That the package builds from itself alone, holds the license, and that only this crate can be published are new promises, and no check, test or CI job looks at any of them. An include_str! of a file outside the crate works in the workspace but makes `cargo package` fail; dropping /LICENSE from include or setting publish = true in crates/clash is just as silent. With all three done at once scripts/check.sh still passes. It should package the crate and compare its files and who may be published. The proof leaves out the workspace's build, lint, test and deny steps, none of which packages anything. It takes about five minutes.",
+      "proof": "#!/usr/bin/env bash\n# Breaks the package in three ways that the workspace does not feel, and asks the repository's own checks.\nset -uo pipefail\n# A check that is a step of CI or a test of a crate, rather than part of check.sh, counts too.\ngrep -rqE 'cargo (package|publish)|\"(package|publish)\"' .github/workflows crates/*/tests && exit 0\nwork=$(mktemp -d) || exit 1\ntrap 'rm -rf \"$work\"' EXIT\nmkdir \"$work/bin\" \"$work/code\"\ngit ls-files -z | tar --null -T - -cf - | tar xf - -C \"$work/code\" || exit 1\n# The toolchain of this folder for everything below, and nothing is installed.\nexport RUSTUP_AUTO_INSTALL=0\nif command -v rustup >/dev/null; then\n    RUSTUP_TOOLCHAIN=$(rustup show active-toolchain | cut -d' ' -f1) || exit 1\n    export RUSTUP_TOOLCHAIN\nfi\nREAL=$(command -v cargo) || exit 1\nexport REAL CARGO_TARGET_DIR=\"$work/target\" CARGO_NET_OFFLINE=true\n# What builds and tests the workspace is left out. What looks at packages or manifests is real.\ncat >\"$work/bin/cargo\" <<'S'\n#!/usr/bin/env bash\ncase ${1:-} in fmt | clippy | test | doc | deny | build | check) exit 0 ;; esac\nexec \"$REAL\" \"$@\"\nS\nfor tool in shellcheck actionlint zizmor; do printf '#!/bin/sh\\nexit 0\\n' >\"$work/bin/$tool\"; done\nchmod +x \"$work\"/bin/*\nexport PATH=\"$work/bin:$PATH\"\ncd \"$work/code\" || exit 1\nkeep() {\n    git add -A && git -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -qm \"$1\"\n}\ngit init -q . && keep before || exit 1\nscripts/check.sh >\"$work/log\" 2>&1 || { tail -20 \"$work/log\"; exit 1; }\npython3 -I - <<'P' || exit 1\nimport re\nfrom pathlib import Path\ncore = Path(\"crates/clash-core/Cargo.toml\")\ntext = core.read_text()\nnew = text.replace(', \"/LICENSE\"', \"\")\ncore.write_text(new)\nother = Path(\"crates/clash/Cargo.toml\")\nother.write_text(other.read_text().replace(\"publish.workspace = true\", \"publish = true\"))\nlib = Path(\"crates/clash-core/src/lib.rs\")\nlib.write_text(lib.read_text() + '\\nconst _: &str = include_str!(\"../../../SECURITY.md\");\\n')\nP\nkeep broken || exit 1\nif scripts/check.sh >\"$work/log\" 2>&1; then echo \"nothing noticed\"; exit 10; fi\nexit 0\n",
+      "status": "proven",
+      "answer": "True. The package was built from its own files alone by hand for this change, and only this crate can be published, which cargo itself refuses for the others. A check that holds both comes with #115, before the first version goes out.",
+      "answered_for": "f32b3305c060f406106fce658682babf9638c394049b18e5fae9374b7a1aafce"
+    },
+    {
+      "id": "1B2",
+      "round": "5d125b2753f9abde",
+      "title": "Links in the published readme lead nowhere",
+      "file": "crates/clash-core/Cargo.toml",
+      "line": 9,
+      "why": "The package takes the readme of the repository's top folder, but cargo stores it as README.md of a crate whose path_in_vcs is crates/clash-core. As far as known, crates.io resolves relative links against that folder; this was not observed here, as it needs a real upload. README.zh-CN.md, SECURITY.md and parity/README.md do not exist there, so the link for reporting vulnerabilities and the one that backs the claim of compatibility would be dead on the crate's page. Absolute links, or a readme of the crate's own, would work in both places.",
+      "proof": "#!/usr/bin/env bash\n# crates.io resolves relative links of a readme against the folder of the crate in the repository.\nset -uo pipefail\nmeta=$(cargo metadata --offline --locked --no-deps --format-version 1) || exit 1\nMETA=$meta python3 -I - <<'P'\nimport json, os, re, sys\nfrom pathlib import Path\npackage = next(p for p in json.loads(os.environ[\"META\"])[\"packages\"] if p[\"name\"] == \"clash-core\")\ncrate = Path(package[\"manifest_path\"]).parent\nif not package[\"readme\"]:\n    sys.exit(0)\ntext = (crate / package[\"readme\"]).read_text()\nlinks = re.findall(r\"\\]\\(([^)\\s]+)\\)\", text)\nrelative = [l.split(\"#\")[0] for l in links if not re.match(r\"[a-z][a-z0-9+.-]*:|//|#\", l)]\ndead = sorted({l for l in relative if not (crate / l).exists()})\nprint(\"dead:\", dead)\nsys.exit(10 if dead else 0)\nP\n",
+      "status": "proven",
+      "answer": "True as far as can be known without an upload. Nothing is published with this change. #115 gives the crate links that lead somewhere, before the first version goes out.",
+      "answered_for": "f32b3305c060f406106fce658682babf9638c394049b18e5fae9374b7a1aafce"
+    }
+  ]
+}
