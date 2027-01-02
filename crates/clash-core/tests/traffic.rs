@@ -1,11 +1,12 @@
 //! Lets clients talk to the core as `parity/traffic` has it, and compares what they read with the answers of the reference.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::io;
 use std::net::{Ipv4Addr, SocketAddr};
+use std::ops::{Deref, Range};
 use std::path::Path;
-use std::sync::atomic::{AtomicU16, Ordering::Relaxed};
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
 
 use clash_core::Core;
@@ -15,6 +16,7 @@ use serde::Deserialize;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::net::{TcpListener, TcpStream, UdpSocket};
+use tokio::task::JoinSet;
 use tokio::time::timeout;
 
 mod common;
@@ -64,30 +66,38 @@ fn from_bytes(bytes: &[u8]) -> String {
 #[derive(Default)]
 struct World {
     names: Vec<(String, String)>,
+    /// Those of the servers of DNS, whose ports the system picks. No answer names one, so what a client reads is not
+    /// searched for them: there they could only be found by chance.
+    unseen: Vec<(String, String)>,
     asked: Mutex<Vec<String>>,
     /// What the servers of DNS were asked.
     looked: names::Notes,
     count: Mutex<usize>,
 }
 
+/// What stands for a port in a script, and what it is there.
+fn names_of(name: &str, port: u16) -> Vec<(String, String)> {
+    let port_bytes = from_bytes(&port.to_be_bytes());
+    let mut names = vec![
+        (format!("${name}::"), port_bytes.clone()),
+        (format!("${name}:"), format!("\u{7f}\0\0\u{1}{port_bytes}")),
+    ];
+    if name.chars().all(|c| c.is_ascii_uppercase()) {
+        names.push((format!("${name}"), port.to_string()));
+    } else {
+        names.push((format!("${name}"), format!("127.0.0.1:{port}")));
+        names.push((format!("%{name}"), port.to_string()));
+    }
+    names
+}
+
 impl World {
     fn name(&mut self, name: &str, port: u16) {
-        let port_bytes = from_bytes(&port.to_be_bytes());
-        self.names.extend([
-            (format!("${name}::"), port_bytes.clone()),
-            (format!("${name}:"), format!("\u{7f}\0\0\u{1}{port_bytes}")),
-        ]);
-        if name.chars().all(|c| c.is_ascii_uppercase()) {
-            self.names.push((format!("${name}"), port.to_string()));
-        } else {
-            self.names
-                .push((format!("${name}"), format!("127.0.0.1:{port}")));
-            self.names.push((format!("%{name}"), port.to_string()));
-        }
+        self.names.extend(names_of(name, port));
     }
 
     fn fill(&self, text: &str) -> String {
-        (self.names.iter()).fold(text.to_owned(), |text, (name, value)| {
+        (self.names.iter().chain(&self.unseen)).fold(text.to_owned(), |text, (name, value)| {
             text.replace(name, value)
         })
     }
@@ -295,51 +305,147 @@ async fn web(world: Arc<World>, stream: TcpStream) -> io::Result<()> {
     }
 }
 
-/// A port that nobody else gets, below those that a system gives out. Its bytes are no text.
-fn free_port() -> u16 {
-    static NEXT: AtomicU16 = AtomicU16::new(0);
-    // Another run of these tests at the same time starts elsewhere.
-    let start = std::process::id().wrapping_mul(1009) % 6000;
-    loop {
-        let port = (start + u32::from(NEXT.fetch_add(1, Relaxed))) % 6000;
-        let port = 26_000 + u16::try_from(port).expect("less than 6000");
-        let is_text = port & 0x80 == 0;
-        if !is_text && std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, port)).is_ok() {
-            return port;
-        }
+/// The ports of these tests. Linux gives out those from 32768 on by itself, macOS those from 49152 on, so no connection
+/// gets one of these. The oracle takes its own from 26000 on.
+const PORTS: Range<u16> = 10_000..18_000;
+/// As long as a port is in use, someone listens on the one that lies this far above it.
+const CLAIMS: u16 = PORTS.end - PORTS.start;
+
+/// Ports that are taken from `PORTS`, each by nobody else, in this run of the tests and in any other. A claim ends with
+/// the process at the latest, however that ends.
+#[derive(Default)]
+struct Claims(Vec<std::net::TcpListener>);
+
+/// Fails with `AddrInUse` if somebody has the port, for streams or packets.
+fn unused(port: u16) -> io::Result<()> {
+    let address = (Ipv4Addr::LOCALHOST, port);
+    std::net::TcpListener::bind(address)?;
+    std::net::UdpSocket::bind(address)?;
+    // On macOS it can be opened although somebody listens on it at all addresses.
+    match std::net::TcpStream::connect(address) {
+        Ok(_) => Err(io::ErrorKind::AddrInUse.into()),
+        Err(error) if error.kind() == io::ErrorKind::ConnectionRefused => Ok(()),
+        Err(error) => Err(error),
     }
 }
 
-/// Makes a world, and another one if a port of it does not fit. The system gives other ports as long as those are taken.
-async fn build(want: &Answer) -> io::Result<Arc<World>> {
-    for _ in 0..200 {
-        let world = open().await?;
-        if world.fits(want) {
-            return Ok(world);
-        }
-    }
-    Err(io::Error::other("no port fits"))
+/// Whether the bytes of a port may be a part of an address as text. Such a port would be seen in the address of every other
+/// server, and none that is taken after it would fit.
+fn is_like_an_address(port: u16) -> bool {
+    let bytes = port.to_be_bytes();
+    bytes.iter().all(|byte| b"0123456789.:".contains(byte))
 }
 
-async fn open() -> io::Result<Arc<World>> {
-    let mut world = World::default();
-    let local = (Ipv4Addr::LOCALHOST, 0);
-    let (echo, web_server) = (
-        TcpListener::bind(local).await?,
-        TcpListener::bind(local).await?,
-    );
-    let packets = UdpSocket::bind(local).await?;
-    world.name("echo", echo.local_addr()?.port());
-    world.name("web", web_server.local_addr()?.port());
-    world.name("packets", packets.local_addr()?.port());
-    for (name, port) in names::serve(&world.looked).await? {
-        world.name(name, port);
+/// The ports whose number stands in an answer, as text or as bytes.
+fn standing_in(want: &Answer) -> HashSet<u16> {
+    let mut ports = HashSet::new();
+    for text in want.read.iter().chain(&want.web) {
+        let bytes = to_bytes(text);
+        ports.extend((bytes.windows(2)).map(|pair| u16::from_be_bytes([pair[0], pair[1]])));
+        // All of `PORTS` have five digits.
+        let digits = (bytes.windows(5)).filter(|five| five.iter().all(u8::is_ascii_digit));
+        ports.extend(digits.filter_map(|five| from_bytes(five).parse::<u16>().ok()));
     }
+    ports
+}
+
+/// What a world is built with.
+struct Site<'a> {
+    world: World,
+    claims: Claims,
+    want: &'a Answer,
+    /// None of these fits. Without them that would show as well, but each would cost a search of the whole answer.
+    standing: HashSet<u16>,
+}
+
+impl<'a> Site<'a> {
+    fn new(want: &'a Answer) -> Self {
+        Self {
+            world: World::default(),
+            claims: Claims::default(),
+            want,
+            standing: standing_in(want),
+        }
+    }
+
+    /// Takes a port that fits the answer, and opens it. One that somebody else has is passed over.
+    fn take<T>(&mut self, name: &str, open: impl Fn(u16) -> io::Result<T>) -> io::Result<T> {
+        /// Where the next one is looked for. Runs at the same time start at different places.
+        static NEXT: LazyLock<AtomicU32> =
+            LazyLock::new(|| AtomicU32::new(std::process::id().wrapping_mul(1009)));
+        let count = u32::from(CLAIMS);
+        let start = NEXT.load(Relaxed) % count;
+        for at in start..start + count {
+            let port = PORTS.start + u16::try_from(at % count).expect("less than CLAIMS");
+            if self.standing.contains(&port) || is_like_an_address(port) {
+                continue;
+            }
+            let known = self.world.names.len();
+            self.world.name(name, port);
+            // Beside what stands around it, or beside another port, it may look like something else.
+            if self.world.fits(self.want) {
+                let claim = std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, port + CLAIMS));
+                match claim.and_then(|claim| Ok((open(port)?, claim))) {
+                    Ok((opened, claim)) => {
+                        self.claims.0.push(claim);
+                        NEXT.store(at + 1, Relaxed);
+                        return Ok(opened);
+                    }
+                    Err(error) if error.kind() == io::ErrorKind::AddrInUse => {}
+                    Err(error) => return Err(error),
+                }
+            }
+            self.world.names.truncate(known);
+        }
+        Err(io::Error::other(format!("no port fits for {name}")))
+    }
+}
+
+/// A world with its servers, which end with it. After them others may have its ports.
+struct Place {
+    world: Arc<World>,
+    _servers: JoinSet<()>,
+    _claims: Claims,
+}
+
+impl Deref for Place {
+    type Target = Arc<World>;
+
+    fn deref(&self) -> &Arc<World> {
+        &self.world
+    }
+}
+
+fn listen(port: u16) -> io::Result<TcpListener> {
+    let listener = std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, port))?;
+    listener.set_nonblocking(true)?;
+    TcpListener::from_std(listener)
+}
+
+fn receive(port: u16) -> io::Result<UdpSocket> {
+    let packets = std::net::UdpSocket::bind((Ipv4Addr::LOCALHOST, port))?;
+    packets.set_nonblocking(true)?;
+    UdpSocket::from_std(packets)
+}
+
+/// Makes a world whose ports fit the answer.
+async fn build(want: &Answer) -> io::Result<Place> {
+    let mut site = Site::new(want);
+    let echo = site.take("echo", listen)?;
+    let web_server = site.take("web", listen)?;
+    let packets = site.take("packets", receive)?;
     for name in ["nobody", "MIXED", "HTTP", "SOCKS", "OTHER", "DNS"] {
-        world.name(name, free_port());
+        site.take(name, unused)?;
+    }
+    let Site {
+        mut world, claims, ..
+    } = site;
+    for (name, port) in names::serve(&world.looked).await? {
+        world.unseen.extend(names_of(name, port));
     }
     let world = Arc::new(world);
-    tokio::spawn(async move {
+    let mut servers = JoinSet::new();
+    servers.spawn(async move {
         while let Ok((mut stream, _)) = echo.accept().await {
             tokio::spawn(async move {
                 let (mut reader, mut writer) = stream.split();
@@ -348,19 +454,23 @@ async fn open() -> io::Result<Arc<World>> {
         }
     });
     let own = Arc::clone(&world);
-    tokio::spawn(async move {
+    servers.spawn(async move {
         while let Ok((stream, _)) = web_server.accept().await {
             tokio::spawn(web(Arc::clone(&own), stream));
         }
     });
-    tokio::spawn(async move {
+    servers.spawn(async move {
         let mut buffer = vec![0; 65535];
         while let Ok((count, from)) = packets.recv_from(&mut buffer).await {
             let answer = [b"re: ", &buffer[..count]].concat();
             let _ = packets.send_to(&answer, from).await;
         }
     });
-    Ok(world)
+    Ok(Place {
+        world,
+        _servers: servers,
+        _claims: claims,
+    })
 }
 
 /// Adds how a read went on to what was read.
@@ -549,11 +659,126 @@ fn answer_that_leaves_few() -> Answer {
     }
 }
 
-/// Nobody draws so many of these by luck.
+#[test]
+fn a_port_stands_in_an_answer_as_bytes_or_as_text() {
+    let want = Answer {
+        read: vec!["\0'\u{11}\0".to_owned()],
+        web: vec!["x123456".to_owned(), "a99999".to_owned()],
+        ..Answer::default()
+    };
+    let standing = standing_in(&want);
+    let found: Vec<_> = PORTS.filter(|port| standing.contains(port)).collect();
+    // Two digits are the bytes of a port, too.
+    let bytes = [0x3132, 0x3233, 0x3334, 0x3435, 0x3536, 0x3939];
+    let mut wanted = [&[0x2711, 12_345][..], &bytes].concat();
+    wanted.sort_unstable();
+    assert_eq!(found, wanted);
+    assert!(standing.contains(&23_456));
+}
+
+/// The bytes of port 12594 are `12`. If one server had it, `127.0.0.1` would be seen as its name, and no port would fit for
+/// another one.
+#[test]
+fn no_port_looks_like_a_part_of_an_address() {
+    let want = Answer::default();
+    let offered = Mutex::new(Vec::new());
+    let none = Site::new(&want).take("echo", |port| {
+        offered.lock().expect("no panic").push(port);
+        Err::<(), _>(io::ErrorKind::AddrInUse.into())
+    });
+    assert!(none.is_err());
+    let offered = offered.into_inner().expect("no panic");
+    assert!(offered.len() > 1000, "only {}", offered.len());
+    for port in offered {
+        let mut world = World::default();
+        world.name("echo", port);
+        for address in ["127.0.0.1:29384", "127.0.0.1:56710"] {
+            assert_eq!(world.hide(address), address, "{port}");
+        }
+    }
+}
+
+/// Nobody draws so many of these by luck. Two worlds at once do not get the same ones, although nobody has opened most of
+/// them yet.
 #[tokio::test]
 async fn servers_have_the_few_ports_that_an_answer_leaves() {
     let want = answer_that_leaves_few();
-    assert!(build(&want).await.expect("servers").fits(&want));
+    let (one, other) = (build(&want).await, build(&want).await);
+    let (one, other) = (one.expect("servers"), other.expect("servers"));
+    assert!(one.fits(&want) && other.fits(&want));
+    let numbers = ["echo", "web", "packets", "nobody"].map(|name| format!("%{name}"));
+    let more = ["MIXED", "HTTP", "SOCKS", "OTHER", "DNS"].map(|name| format!("${name}"));
+    let ports: HashSet<String> = (numbers.iter().chain(&more))
+        .flat_map(|name| [one.fill(name), other.fill(name)])
+        .collect();
+    assert_eq!(ports.len(), 18, "{ports:?}");
+}
+
+/// A digit in front of a port and the first four of its own may be the number of another one.
+#[test]
+fn a_port_fits_beside_what_stands_around_it() {
+    let want = Answer {
+        read: vec!["1$MIXED".to_owned()],
+        ..Answer::default()
+    };
+    for (others, wanted) in [(11_000..11_800, false), (11_800..11_801, true)] {
+        let mut site = Site::new(&want);
+        let others = others.map(|port: u16| ("$OTHER".to_owned(), port.to_string()));
+        site.world.names.extend(others);
+        assert_eq!(site.take("MIXED", unused).is_ok(), wanted);
+    }
+}
+
+#[test]
+fn a_port_in_use_is_passed_over() {
+    let want = Answer::default();
+    let mut site = Site::new(&want);
+    let port = site.take("MIXED", |port| unused(port).map(|()| port));
+    let port = port.expect("a port");
+    assert!(PORTS.contains(&port));
+    // The claim keeps others away while this goes on.
+    let is_in_use = || unused(port).is_err_and(|error| error.kind() == io::ErrorKind::AddrInUse);
+    assert!(!is_in_use());
+    for host in [Ipv4Addr::LOCALHOST, Ipv4Addr::UNSPECIFIED] {
+        let streams = std::net::TcpListener::bind((host, port)).expect("streams");
+        assert!(is_in_use(), "{host}");
+        drop(streams);
+        let packets = std::net::UdpSocket::bind((host, port)).expect("packets");
+        assert!(is_in_use(), "{host}");
+        drop(packets);
+    }
+    // Nobody listens there yet, but nobody else can either.
+    let bound = tokio::net::TcpSocket::new_v4().expect("a socket");
+    let address = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
+    bound.bind(address).expect("streams");
+    assert!(is_in_use());
+    drop(bound);
+    assert!(!is_in_use());
+
+    // Only those that are in use are passed over, and nothing of them stays.
+    let tried = Mutex::new(Vec::new());
+    let next = site.take("HTTP", |port| {
+        let mut tried = tried.lock().expect("no panic");
+        tried.push(port);
+        if tried.len() < 3 {
+            return Err(io::ErrorKind::AddrInUse.into());
+        }
+        Ok(port)
+    });
+    let tried = tried.into_inner().expect("no panic");
+    assert_eq!((tried.len(), tried.last().copied()), (3, next.ok()));
+    assert_eq!(site.world.fill("$MIXED"), port.to_string());
+    assert_eq!(site.world.fill("$HTTP"), tried[2].to_string());
+    assert_eq!(site.claims.0.len(), 2);
+}
+
+/// What is wrong with a port that nobody has is not hidden behind "no port fits".
+#[test]
+fn another_error_ends_the_search() {
+    let want = Answer::default();
+    let denied = |_| Err::<(), _>(io::ErrorKind::PermissionDenied.into());
+    let error = Site::new(&want).take("MIXED", denied).expect_err("denied");
+    assert_eq!(error.kind(), io::ErrorKind::PermissionDenied);
 }
 
 #[tokio::test(flavor = "multi_thread")]
