@@ -265,6 +265,8 @@ mod tests {
     use super::{Setup, scope};
     use crate::config::raw::Profile;
 
+    mod outside;
+
     #[tokio::test]
     async fn an_interface_that_is_not_there_is_not_ignored() {
         let setup = Setup {

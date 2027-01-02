@@ -4,6 +4,9 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use crate::rules::text::quote;
 
+#[cfg(test)]
+mod tests;
+
 /// An address, which for IPv6 may name the interface it belongs to.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Address {
