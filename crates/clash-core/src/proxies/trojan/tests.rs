@@ -76,12 +76,13 @@ fn options() -> Trojan {
 /// What a server needs for TLS.
 fn setup() -> Arc<ServerConfig> {
     let key = PrivateKeyDer::Pkcs8(MADE.signing_key.serialize_der().into());
-    let config = ServerConfig::builder_with_provider(Arc::clone(&CRYPTO))
+    let mut config = ServerConfig::builder_with_provider(Arc::clone(&CRYPTO))
         .with_safe_default_protocol_versions()
         .expect("versions")
         .with_no_client_auth()
         .with_single_cert(vec![MADE.cert.der().clone()], key)
         .expect("a certificate");
+    config.alpn_protocols = ["h2", "http/1.1"].map(Into::into).into();
     Arc::new(config)
 }
 
@@ -281,7 +282,7 @@ async fn packets_have_their_target_in_front() {
     soon(async {
         let (near, server) = Near::new().await;
         let options = options();
-        let (packets, greeted) = tokio::join!(options.packets(&near), accept(server.stream));
+        let (packets, greeted) = tokio::join!(options.packets(&near, None), accept(server.stream));
         let (packets, mut server) = (packets.expect("a server"), greeted);
         let (first, second) = (at("192.0.2.1:53"), at("[2001:db8::1]:53"));
         packets.send(b"ping", first).await.unwrap();
@@ -803,7 +804,7 @@ async fn a_server_that_refuses_is_named_once() {
         for said in ["refused", "Clash Core: near:1 connect error: refused"] {
             let (way, options) = (Refused(said), options());
             let connected = options.connect(&way, Address::Name("a.test", 1)).await;
-            let packets = options.packets(&way).await;
+            let packets = options.packets(&way, None).await;
             for why in [connected.err(), packets.err()] {
                 let why = why.expect("an error");
                 assert_eq!(why.kind(), io::ErrorKind::ConnectionRefused);
@@ -962,10 +963,14 @@ fn unsupported() -> Vec<(Trojan, &'static str)> {
 async fn what_is_not_done_yet_is_refused_and_nothing_is_sent() {
     soon(async {
         for (options, name) in unsupported() {
-            assert_eq!(options.check(), Ok(()), "the rest of the profile works");
+            assert_eq!(
+                options.check(&|_| unreachable!("no file")),
+                Ok(()),
+                "the rest of the profile works"
+            );
             let (near, mut server) = Near::new().await;
             let connected = options.connect(&near, Address::Name("a.test", 1)).await;
-            let packets = options.packets(&near).await;
+            let packets = options.packets(&near, None).await;
             for why in [connected.err(), packets.err()] {
                 let why = why.expect("an error");
                 assert_eq!(why.kind(), io::ErrorKind::Unsupported);
@@ -992,7 +997,7 @@ async fn what_is_there_but_not_in_use_is_no_reason_to_refuse() {
             client_fingerprint: "none".to_owned(),
             ..options()
         };
-        assert_eq!(options.check(), Ok(()));
+        assert_eq!(options.check(&|_| unreachable!("no file")), Ok(()));
         let (near, server) = Near::new().await;
         let to = Address::Name("a.test", 1);
         let (stream, _greeted) = tokio::join!(options.connect(&near, to), accept(server.stream));
@@ -1012,14 +1017,19 @@ fn wrong_options_are_refused_in_the_words_of_mihomo() {
         })),
         ..options()
     };
-    let why = |options: &Trojan| options.check().expect_err("an error").0;
+    let why = |options: &Trojan| {
+        options
+            .check(&|_| unreachable!("no file"))
+            .expect_err("an error")
+            .0
+    };
     assert_eq!(why(&ss("", "")), "empty password");
     assert_eq!(why(&ss("no-cipher", "a")), "cipher not supported");
-    assert_eq!(ss("", "a").check(), Ok(()));
+    assert_eq!(ss("", "a").check(&|_| unreachable!("no file")), Ok(()));
     // Nobody looks at what is switched off.
     let mut off = ss("no-cipher", "");
     off.ss_opts.as_mut().expect("some").enabled = false;
-    assert_eq!(off.check(), Ok(()));
+    assert_eq!(off.check(&|_| unreachable!("no file")), Ok(()));
 
     // Any two of them are too many.
     let all = ["ShadowTLS", "Restls", "JLS", "REALITY"];

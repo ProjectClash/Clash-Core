@@ -24,7 +24,7 @@ use crate::config::proxy_options::{Ech, Jls, Reality, Restls, ShadowTls, Vless};
 use crate::packets::{BoxPackets, Packets};
 use crate::proxies::address::Address;
 use crate::proxies::testing::{Near, Server};
-use crate::proxies::{Opening, Protocol, Way};
+use crate::proxies::{Opening, Protocol, Way, user};
 use crate::stream::BoxStream;
 
 use super::packets::{Encoding, Framed};
@@ -519,7 +519,7 @@ async fn packets_are_sent_as_by_mihomo() {
     for (options, wanted) in [(plain(), XUDP), (packet_addr(), PACKET_ADDR)] {
         for most in [usize::MAX, 3] {
             let (way, pieces) = Kept::way(most);
-            let packets = options.packets(&way).await.unwrap();
+            let packets = options.packets(&way, None).await.unwrap();
             for (at, to) in TARGETS.iter().enumerate() {
                 let packet = format!("p{at}");
                 packets.send(packet.as_bytes(), ip(to)).await.unwrap();
@@ -533,11 +533,32 @@ async fn packets_are_sent_as_by_mihomo() {
     }
 }
 
+/// The first frame has the number of the client, as from the reference, and no other one has.
+#[tokio::test]
+async fn a_server_may_know_a_client_again() {
+    let client = Some(ip("192.0.2.9:5000"));
+    let number = hex(&user::client(client).unwrap());
+    let (way, pieces) = Kept::way(usize::MAX);
+    let packets = plain().packets(&way, client).await.unwrap();
+    for (at, to) in TARGETS.iter().enumerate() {
+        let packet = format!("p{at}");
+        packets.send(packet.as_bytes(), ip(to)).await.unwrap();
+    }
+    let first = "0000112233445566778899aabbccddeeff000300140000010102003501c0000201";
+    let first = format!("{first}{number}00027030");
+    assert_eq!(shown(&pieces), [&*first, XUDP[1], XUDP[2]]);
+
+    let (way, pieces) = Kept::way(usize::MAX);
+    let packets = packet_addr().packets(&way, client).await.unwrap();
+    packets.send(b"p0", ip(TARGETS[0])).await.unwrap();
+    assert_eq!(shown(&pieces), PACKET_ADDR[..1]);
+}
+
 #[tokio::test]
 async fn ipv4_inside_ipv6_is_sent_as_ipv4() {
     for (options, wanted) in [(plain(), XUDP), (packet_addr(), PACKET_ADDR)] {
         let (way, pieces) = Kept::way(usize::MAX);
-        let packets = options.packets(&way).await.unwrap();
+        let packets = options.packets(&way, None).await.unwrap();
         packets
             .send(b"p0", ip("[::ffff:192.0.2.1]:53"))
             .await
@@ -564,7 +585,7 @@ async fn the_encoding_of_packets_is_chosen_as_by_mihomo() {
             (options.packet_addr, options.xudp) = (packet_addr, xudp);
         });
         let (way, pieces) = Kept::way(usize::MAX);
-        let packets = options.packets(&way).await.unwrap();
+        let packets = options.packets(&way, None).await.unwrap();
         packets.send(b"p0", ip(TARGETS[0])).await.unwrap();
         let sent = pieces.lock().unwrap().concat();
         assert_eq!(sent[18], command, "{encoding} {packet_addr} {xudp}");
@@ -575,7 +596,7 @@ async fn the_encoding_of_packets_is_chosen_as_by_mihomo() {
 async fn the_longest_packets_go_through_and_longer_ones_do_not() {
     for (options, longest) in [(plain(), 65535), (packet_addr(), 65535 - 7)] {
         let (way, pieces) = Kept::way(7001);
-        let packets = options.packets(&way).await.unwrap();
+        let packets = options.packets(&way, None).await.unwrap();
         let long = vec![7; longest + 1];
         let to = ip(TARGETS[0]);
         assert!(packets.send(&long, to).await.is_err());
@@ -591,7 +612,7 @@ async fn the_longest_packets_go_through_and_longer_ones_do_not() {
 #[tokio::test]
 async fn a_packet_that_was_given_up_is_followed_by_the_next() {
     let (way, pieces) = Kept::way(3);
-    let packets = plain().packets(&way).await.unwrap();
+    let packets = plain().packets(&way, None).await.unwrap();
     packets.send(b"p0", ip(TARGETS[0])).await.unwrap();
     {
         let mut second = pin!(packets.send(b"no", ip(TARGETS[1])));
@@ -609,7 +630,7 @@ async fn packets_that_are_much_the_same_are_all_sent() {
     let mut said = Vec::new();
     for most in [usize::MAX, 3] {
         let (way, pieces) = Kept::way(most);
-        let packets = plain().packets(&way).await.unwrap();
+        let packets = plain().packets(&way, None).await.unwrap();
         for (packet, to) in [(b"p0", to), (b"p0", to), (b"p0", other), (b"p1", other)] {
             packets.send(packet, to).await.unwrap();
         }
@@ -627,7 +648,7 @@ async fn several_may_send_at_once() {
         for room in [20, 64, 1000] {
             let (near, mut server) = duplex(room);
             let packets: Arc<dyn Packets> =
-                Arc::from(plain().packets(&Given::new(near)).await.unwrap());
+                Arc::from(plain().packets(&Given::new(near), None).await.unwrap());
             let sends = |from: u8| {
                 let packets = Arc::clone(&packets);
                 async move {
@@ -682,7 +703,8 @@ async fn several_may_send_at_once() {
 #[tokio::test(start_paused = true)]
 async fn a_sender_goes_on_when_nobody_waits_for_answers_any_more() {
     let (near, mut server) = duplex(100);
-    let packets: Arc<dyn Packets> = Arc::from(plain().packets(&Given::new(near)).await.unwrap());
+    let packets: Arc<dyn Packets> =
+        Arc::from(plain().packets(&Given::new(near), None).await.unwrap());
     let to = ip(TARGETS[0]);
     packets.send(&[1; 3000], to).await.unwrap();
     let sender = tokio::spawn({
@@ -749,7 +771,10 @@ impl Wake for Woken {
 #[tokio::test]
 async fn a_sender_goes_on_when_someone_else_got_the_bytes_out() {
     let told = Told(Arc::new(Mutex::new((Poll::Pending, 0))));
-    let packets = plain().packets(&Given::new(told.clone())).await.unwrap();
+    let packets = plain()
+        .packets(&Given::new(told.clone()), None)
+        .await
+        .unwrap();
     let to = ip(TARGETS[0]);
     packets.send(b"p0", to).await.unwrap();
     let woken = Arc::<Woken>::default();
@@ -769,7 +794,7 @@ async fn nothing_piles_up_behind_an_error() {
         Poll::Ready(Err(ErrorKind::BrokenPipe)),
         0,
     ))));
-    let packets: BoxPackets = Box::new(Framed::new(Box::new(told.clone()), Encoding::Xudp));
+    let packets: BoxPackets = Box::new(Framed::new(Box::new(told.clone()), Encoding::Xudp, None));
     for _ in 0..3 {
         let why = packets.send(&[1; 100], ip(TARGETS[0])).await.unwrap_err();
         assert_eq!(why.kind(), ErrorKind::BrokenPipe);
@@ -781,7 +806,7 @@ async fn nothing_piles_up_behind_an_error() {
 #[tokio::test(start_paused = true)]
 async fn who_waits_sleeps() {
     let (near, mut server) = duplex(100);
-    let packets = plain().packets(&Given::new(near)).await.unwrap();
+    let packets = plain().packets(&Given::new(near), None).await.unwrap();
     let to = ip(TARGETS[0]);
     packets.send(&[1; 3000], to).await.unwrap();
     let mut polls = 0;
@@ -805,7 +830,7 @@ async fn who_waits_sleeps() {
 /// Opens a way for packets, sends one to the first target, and has the server answer and hang up.
 async fn receive(options: &Vless, said: &[u8]) -> (Vec<(Vec<u8>, SocketAddr)>, io::Error) {
     let (near, server) = Near::new().await;
-    let packets = options.packets(&near).await.unwrap();
+    let packets = options.packets(&near, None).await.unwrap();
     packets.send(b"p0", ip(TARGETS[0])).await.unwrap();
     let Server { mut stream, .. } = server;
     stream.write_all(said).await.unwrap();
@@ -1005,7 +1030,7 @@ async fn frames_are_read_as_by_mihomo() {
 #[tokio::test]
 async fn a_packet_that_does_not_fit_is_cut_and_the_next_is_whole() {
     let (near, mut server) = Near::new().await;
-    let packets = plain().packets(&near).await.unwrap();
+    let packets = plain().packets(&near, None).await.unwrap();
     packets.send(b"p0", ip(TARGETS[0])).await.unwrap();
     server.stream.write_all(&bytes(XUDP_ANSWER)).await.unwrap();
     let mut room = [0; 4];
@@ -1020,7 +1045,7 @@ async fn a_packet_that_does_not_fit_is_cut_and_the_next_is_whole() {
 #[tokio::test(start_paused = true)]
 async fn nothing_is_sent_before_the_first_packet() {
     let (near, mut server) = Near::new().await;
-    let packets: Arc<dyn Packets> = Arc::from(plain().packets(&near).await.unwrap());
+    let packets: Arc<dyn Packets> = Arc::from(plain().packets(&near, None).await.unwrap());
     let listener = Arc::clone(&packets);
     let listen = tokio::spawn(async move {
         let mut room = [0; 9];
@@ -1055,7 +1080,7 @@ async fn packets_are_over_when_reading_fails() {
 
     for options in [plain(), packet_addr()] {
         let way = Given::new(tokio::io::join(Reset, tokio::io::sink()));
-        let packets = options.packets(&way).await.unwrap();
+        let packets = options.packets(&way, None).await.unwrap();
         packets.send(b"p0", ip(TARGETS[0])).await.unwrap();
         for _ in 0..2 {
             let why = packets.receive(&mut [0; 8]).await.unwrap_err();
@@ -1106,7 +1131,7 @@ async fn what_came_is_read_though_nothing_can_be_sent() {
         let told = Told(Arc::new(Mutex::new((Poll::Ready(Ok(())), 0))));
         let answer = Cursor::new(bytes(answer));
         let way = Given::new(join(answer, told.clone()));
-        let packets = options.packets(&way).await.unwrap();
+        let packets = options.packets(&way, None).await.unwrap();
         packets.send(b"p0", ip(TARGETS[0])).await.unwrap();
         // The second one is on its way when the connection breaks.
         told.0.lock().unwrap().0 = Poll::Pending;
@@ -1128,7 +1153,7 @@ async fn what_came_is_read_though_nothing_can_be_sent() {
 async fn packets_begin_with_the_first_that_fits() {
     for (options, wanted) in [(plain(), XUDP), (packet_addr(), PACKET_ADDR)] {
         let (way, pieces) = Kept::way(usize::MAX);
-        let packets = options.packets(&way).await.unwrap();
+        let packets = options.packets(&way, None).await.unwrap();
         for _ in 0..2 {
             let refused = packets.send(&[7; 1 << 16], ip(TARGETS[1])).await;
             let why = refused.unwrap_err().to_string();
@@ -1157,7 +1182,7 @@ async fn packets_of_every_length_come_back() {
             }
             said.extend(&packet);
             let way = Given::new(join(Cursor::new(said), sink()));
-            let packets = options.packets(&way).await.unwrap();
+            let packets = options.packets(&way, None).await.unwrap();
             packets.send(b"p0", ip(TARGETS[0])).await.unwrap();
             let mut room = vec![0; 1 << 16];
             let (count, from) = packets.receive(&mut room).await.unwrap();
@@ -1182,7 +1207,7 @@ async fn no_network_is_passed_over() {
                     stream.write_all(b"ping").await?;
                     stream.flush().await
                 } else {
-                    let packets = options.packets(&near).await?;
+                    let packets = options.packets(&near, None).await?;
                     packets.send(b"p0", ip(TARGETS[0])).await
                 }
             };
@@ -1316,11 +1341,13 @@ fn restls(password: &str, hint: &str) -> Option<Box<Restls>> {
 
 #[test]
 fn what_mihomo_refuses_in_a_profile_is_refused() {
-    let check = |change: Change| match with(change).check() {
+    let check = |change: Change| match with(change).check(&|_| unreachable!("no file")) {
         Ok(()) => String::new(),
         Err(why) => why.0,
     };
-    let flow = |flow: &str| match with(|options| options.flow = flow.to_owned()).check() {
+    let flow = |flow: &str| match with(|options| options.flow = flow.to_owned())
+        .check(&|_| unreachable!("no file"))
+    {
         Ok(()) => String::new(),
         Err(why) => why.0,
     };
@@ -1343,7 +1370,8 @@ fn what_mihomo_refuses_in_a_profile_is_refused() {
     );
 
     let encryption = |text: &str| {
-        let refused = with(|options| options.encryption = text.to_owned()).check();
+        let refused = with(|options| options.encryption = text.to_owned())
+            .check(&|_| unreachable!("no file"));
         refused.map_err(|why| why.0)
     };
     assert_eq!(encryption("none"), Ok(()));
@@ -1482,7 +1510,8 @@ fn what_mihomo_refuses_in_a_profile_is_refused() {
 
 #[test]
 fn options_have_the_limits_of_mihomo() {
-    let said = |change: &dyn Fn(&mut Vless)| match with(change).check() {
+    let said = |change: &dyn Fn(&mut Vless)| match with(change).check(&|_| unreachable!("no file"))
+    {
         Ok(()) => String::new(),
         Err(why) => why.0,
     };
@@ -1614,7 +1643,7 @@ async fn what_is_not_done_is_refused_and_nothing_is_sent() {
         let refused = options.connect(&near, to).await.err().expect(what);
         assert_eq!(refused.to_string(), wanted);
         assert_eq!(refused.kind(), ErrorKind::Unsupported);
-        let refused = options.packets(&near).await.err().expect(what);
+        let refused = options.packets(&near, None).await.err().expect(what);
         assert_eq!(refused.to_string(), wanted);
         drop(near);
         assert_eq!(server.stream.read(&mut [0; 1]).await.unwrap(), 0);

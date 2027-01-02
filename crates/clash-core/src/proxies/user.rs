@@ -1,4 +1,9 @@
-//! Who a user is to a server, as `uuid` says.
+//! Who a user is to a server, as `uuid` says, and who a client is.
+
+use std::collections::hash_map::RandomState;
+use std::hash::BuildHasher;
+use std::net::SocketAddr;
+use std::sync::LazyLock;
 
 /// The bytes of a UUID.
 pub type Id = [u8; 16];
@@ -45,9 +50,37 @@ pub fn id(text: &str) -> Id {
     })
 }
 
+/// A number for a client, by which a server finds what it had for it on another connection.
+pub type Client = [u8; 8];
+
+/// Makes the number of a client, if it is known where that is. It is another one each time the core starts, and nobody can
+/// tell from it where the client is.
+pub fn client(at: Option<SocketAddr>) -> Option<Client> {
+    static SEED: LazyLock<RandomState> = LazyLock::new(RandomState::new);
+    let at = at.filter(|at| at.port() != 0)?;
+    Some(
+        SEED.hash_one((at.ip().to_canonical(), at.port()))
+            .to_be_bytes(),
+    )
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{id, read};
+    use super::{client, id, read};
+
+    #[test]
+    fn a_client_keeps_its_number() {
+        let number = |at: &str| client(Some(at.parse().unwrap()));
+        let first = number("192.0.2.1:5000");
+        assert!(first.is_some());
+        assert_eq!(number("192.0.2.1:5000"), first);
+        assert_eq!(number("[::ffff:192.0.2.1]:5000"), first);
+        for other in ["192.0.2.1:5001", "192.0.2.2:5000", "[2001:db8::1]:5000"] {
+            assert_ne!(number(other), first, "{other}");
+        }
+        // Nobody knows who that is.
+        assert_eq!((number("192.0.2.1:0"), client(None)), (None, None));
+    }
 
     /// What `UUIDMap` of mihomo v1.19.36 makes of them.
     #[test]
