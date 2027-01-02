@@ -474,8 +474,8 @@ impl Turn {
 
     /// Comes back when one of these ports may be free. Gives the reason back if nobody is there to wait for.
     async fn wait(&self, missed: Missed) -> io::Result<()> {
-        let others = |port: &&u16| !self.taken.contains(port);
-        if one_ends(missed.claimed.iter().filter(others)).await? {
+        let others = (missed.claimed.iter().copied()).filter(|port| !self.taken.contains(port));
+        if one_ends(others).await? {
             return Ok(());
         }
         Err(io::Error::other(missed))
@@ -501,12 +501,16 @@ async fn take<T>(
     }
 }
 
-/// Whether an error means that whoever listened there has just ended.
+/// Whether an error means that nobody listens there, or not any longer. macOS only says so after a while if a port is bound.
 fn is_gone(error: &io::Error) -> bool {
-    use io::ErrorKind::{ConnectionAborted, ConnectionRefused, ConnectionReset, NotConnected};
+    use io::ErrorKind as Kind;
     matches!(
         error.kind(),
-        ConnectionAborted | ConnectionRefused | ConnectionReset | NotConnected
+        Kind::ConnectionAborted
+            | Kind::ConnectionRefused
+            | Kind::ConnectionReset
+            | Kind::NotConnected
+            | Kind::TimedOut
     )
 }
 
@@ -517,25 +521,30 @@ async fn reach(port: u16) -> io::Result<Option<TcpStream>> {
     Ok((!is_own).then_some(stream))
 }
 
-/// Waits until one of these claims ends. Gives `false` if there is none, but only a connection of somebody else at its place.
-async fn one_ends(claimed: impl Iterator<Item = &u16>) -> io::Result<bool> {
-    /// Each costs an open file, and any one will do.
-    const ENOUGH: usize = 32;
-    let mut ends = JoinSet::new();
-    for &port in claimed {
-        match reach(port).await {
-            Ok(Some(stream)) => {
-                ends.spawn(end_of(stream));
-            }
-            Err(error) if !is_gone(&error) => return Err(error),
-            _ if claim(port).is_ok() => return Ok(true),
-            _ => {}
+/// Waits until a claim ends. Gives `false` if there is none, but only a connection of somebody else at its place.
+async fn ends(port: u16) -> io::Result<bool> {
+    match reach(port).await {
+        Ok(Some(stream)) => {
+            end_of(stream).await;
+            Ok(true)
         }
-        if ends.len() == ENOUGH {
-            break;
-        }
+        Err(error) if !is_gone(&error) => Err(error),
+        _ => Ok(claim(port).is_ok()),
     }
-    Ok(ends.join_next().await.is_some())
+}
+
+/// Waits until one of these claims ends. Gives `false` if nobody is there to wait for.
+async fn one_ends(mut claimed: impl Iterator<Item = u16>) -> io::Result<bool> {
+    /// Each costs an open file, and any one will do.
+    const AT_ONCE: usize = 32;
+    let mut all: JoinSet<_> = claimed.by_ref().take(AT_ONCE).map(ends).collect();
+    while let Some(ended) = all.join_next().await {
+        if ended.expect("no panic")? {
+            return Ok(true);
+        }
+        all.extend(claimed.next().map(ends));
+    }
+    Ok(false)
 }
 
 /// Why there is no port for a server.
@@ -1019,25 +1028,29 @@ async fn an_error_tells_who_wanted_a_port_and_why_there_is_none() {
     assert!(error.starts_with("no port for echo: 0 of "), "{error}");
 }
 
+/// Every port that is looked at for the first server of a world, in order, if none of them can be opened.
+fn looked_at(site: &mut Site<'_>) -> Vec<u16> {
+    let none = site.take("echo", |_| Err::<(), _>(io::ErrorKind::AddrInUse.into()));
+    let error = none.expect_err("none");
+    let missed: Missed = error.downcast().expect("why");
+    // Others may have some of them.
+    let mut ports = [missed.claimed, missed.in_use].concat();
+    ports.sort_unstable();
+    ports
+}
+
 /// Linux keeps them from others if they are held, so there it gives out none in this sense.
 #[tokio::test]
 async fn no_port_is_used_that_the_system_gives_out() {
     let want = Answer::default();
-    for given_out in [1024..=14_000, 19_000..=u16::MAX] {
+    for (given_out, left) in [
+        (1024..=14_000, 14_001..PORTS.end),
+        (19_000..=u16::MAX, PORTS.start..14_000),
+    ] {
         let mut site = Site::new(&want);
-        site.given_out = given_out.clone();
-        let offered = Mutex::new(Vec::new());
-        let none = site.take("echo", |port| {
-            offered.lock().expect("no panic").push(port);
-            Err::<(), _>(io::ErrorKind::AddrInUse.into())
-        });
-        let error = none.expect_err("none").to_string();
-        assert!(!offered.lock().expect("no panic").is_empty());
-        for port in offered.into_inner().expect("no panic") {
-            assert!(!given_out.contains(&port), "{port}");
-            assert!(!given_out.contains(&(port + CLAIMS)), "{port}");
-        }
-        assert!(!error.contains("and 0 more are"), "{error}");
+        site.given_out = given_out;
+        let left: Vec<_> = left.filter(|port| !is_like_an_address(*port)).collect();
+        assert_eq!(looked_at(&mut site), left);
     }
     if cfg!(not(target_os = "linux")) {
         let streams = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await;
@@ -1052,20 +1065,47 @@ async fn no_port_is_used_that_the_system_gives_out() {
     }
 }
 
-/// A connection of somebody else can be at the place of a claim. Nobody can wait for its end there.
+/// A connection of somebody else can be at the place of a claim. Nobody can wait for its end there, but for others beside it.
 #[tokio::test]
 async fn nobody_waits_where_nobody_has_claimed() {
-    let (port, somebody) = PORTS
-        .filter_map(|port| {
-            let somebody = TcpSocket::new_v4().expect("a socket");
-            let address = SocketAddr::from((Ipv4Addr::LOCALHOST, port + CLAIMS));
-            somebody.bind(address).ok().map(|()| (port, somebody))
-        })
-        .next()
-        .expect("a port");
-    assert!(!one_ends([port].iter()).await.expect("an answer"));
-    drop(somebody);
-    assert!(one_ends([port].iter()).await.expect("an answer"));
+    let server = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await;
+    let server = server.expect("a server");
+    let (mut ports, mut strangers) = (Vec::new(), Vec::new());
+    for port in PORTS {
+        let stranger = TcpSocket::new_v4().expect("a socket");
+        let address = SocketAddr::from((Ipv4Addr::LOCALHOST, port + CLAIMS));
+        if stranger.bind(address).is_ok() {
+            let stranger = stranger.connect(server.local_addr().expect("an address"));
+            strangers.push(stranger.await.expect("a connection"));
+            ports.push(port);
+        }
+        if ports.len() == 40 {
+            break;
+        }
+    }
+    let all = ports.iter().copied();
+    assert!(!one_ends(all).await.expect("an answer"));
+    // The last one is that of a world, which ends once it is waited for.
+    let place = build(&Answer::default()).await.expect("servers");
+    ports.extend(place._claims.ports().take(1));
+    let (is_ended, ()) = tokio::join!(one_ends(ports.into_iter()), async {
+        somebody_waits(&place._claims.0).await;
+        drop(place);
+    });
+    assert!(is_ended.expect("an answer"));
+}
+
+#[test]
+fn an_error_tells_who_has_the_ports_that_fit() {
+    let missed = Missed {
+        name: "web".to_owned(),
+        claimed: vec![10_001],
+        in_use: vec![10_003, 10_005],
+        given_out: 7,
+    };
+    let wanted = "no port for web: 3 of 10000..14999 fit the answer, 1 are claimed [10001], \
+        2 are in use by others [10003, 10005], and 7 more are for the system to give out";
+    assert_eq!(missed.to_string(), wanted);
 }
 
 /// The port is the core's from then on, so somebody can have taken it only on purpose.
@@ -1134,19 +1174,9 @@ fn a_port_stands_in_an_answer_as_bytes_or_as_text() {
 #[test]
 fn no_port_looks_like_a_part_of_an_address() {
     let want = Answer::default();
-    let offered = Mutex::new(Vec::new());
-    let none = Site::new(&want).take("echo", |port| {
-        offered.lock().expect("no panic").push(port);
-        Err::<(), _>(io::ErrorKind::AddrInUse.into())
-    });
-    let error = none.expect_err("none").to_string();
-    let offered = offered.into_inner().expect("no panic");
-    assert!(
-        error.contains(&format!("{} are in use by others", offered.len())),
-        "{error}"
-    );
-    assert!(offered.len() > 1000, "only {}", offered.len());
-    for port in offered {
+    let ports = looked_at(&mut Site::new(&want));
+    assert!(ports.len() > 1000, "only {}", ports.len());
+    for port in ports {
         let mut world = World::default();
         world.name("echo", port);
         for address in ["127.0.0.1:29384", "127.0.0.1:56710"] {
