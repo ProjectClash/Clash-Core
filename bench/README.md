@@ -19,12 +19,14 @@ did. `--help` lists the rest.
   says *the same*. That is asked of the order of the runs alone, so that more runs see a smaller difference. With fewer than
   five nobody can say. `--strict` asks it of all lines together, and may be wrong in 5 of 100 cases. It needs six runs.
 - What goes up is counted where it arrives.
-- *Bare copy* and *bare splice* are relays with nothing in them but the calls of the system that a relay needs. That is what
-  this machine can do, and what a core can come to. *Copy* goes through the program, as it has to on every system but Linux,
-  and wherever something is encrypted. *Splice* leaves the bytes in the system, through a pipe.
+- *Bare copy* and *bare splice* are relays with nothing in them but the calls of the system that a relay needs. That is
+  what this machine can do, and what a core can come to: what they need is there before a connection comes. *Copy* goes
+  through the program, as it has to on every system but Linux, and wherever something is encrypted. *Splice* leaves the
+  bytes in the system, through a pipe.
 - *No relay* is the same load without anything in between: how fast the load itself is.
 - The load runs on the same CPUs. Throughput says what is left for a core beside it. *CPU* is what the core alone used, and
   is what counts for a battery.
+- What the rules cost is the difference of two other lines. A few µs are noise there, and may be below zero.
 - *Memory* is what belongs to the core alone and cannot be read from a file again. *With shared* adds the pages of its file.
 
 Close everything else first: another program at work shows in the spread.

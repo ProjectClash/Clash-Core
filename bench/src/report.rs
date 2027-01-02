@@ -15,8 +15,10 @@ struct Row {
     values: [Vec<f64>; SIDES],
 }
 
-/// How sure a verdict is: this is how often two cores that are the same would be told apart for the worse.
+/// How sure a verdict is: this is how often two cores that are the same would be told apart, half of it for the better and
+/// half for the worse.
 const CHANCE: f64 = 0.01;
+const EACH: f64 = CHANCE / 2.0;
 /// The same for all lines together, as one of them is enough for `--strict`.
 const STRICT_CHANCE: f64 = 0.05;
 /// How many runs that takes with the lines that there are: with five even the clearest line is too little.
@@ -45,6 +47,11 @@ impl Report {
         let lines = self.0.iter().filter(|row| !row.values[1].is_empty());
         let most = STRICT_CHANCE / lines.clone().count() as f64;
         lines.map(Row::chances).any(|(_, worse)| worse < most)
+    }
+
+    /// Whether there is anything to show.
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
     }
 
     /// The middle of the runs, with the least and the most, and who is better.
@@ -91,15 +98,16 @@ impl Row {
         };
         let (better, worse) = self.chances();
         let counts = [0, 1].map(|side| self.values[side].len());
-        let word = if better < CHANCE {
+        let word = if better < EACH {
             "better"
-        } else if worse < CHANCE {
+        } else if worse < EACH {
             "**worse**"
-        } else if 1.0 / ways(counts[0], counts[1]).iter().sum::<f64>() >= CHANCE {
+        } else if 1.0 / ways(counts[0], counts[1]).iter().sum::<f64>() >= EACH {
             return "unknown, too few runs".to_owned();
         } else {
             return "the same".to_owned();
         };
+        // What is a difference may be below zero, where nothing is so many times as much.
         let [less, more] = [ours.min(theirs), ours.max(theirs)];
         if less > 0.0 {
             format!("{word}, {:.2} times", more / less)
@@ -225,6 +233,7 @@ mod tests {
     fn a_verdict_is_no_chance() {
         const LESS: &str = "s/GB";
         const MORE: &str = "GB/s";
+        const OFTEN: &str = "per s";
         let low = [1.0, 2.0, 2.0, 2.0, 3.0];
         let high = [4.0, 5.0, 5.0, 5.0, 6.0];
         for (unit, ours, theirs, expected) in [
@@ -232,9 +241,12 @@ mod tests {
             (MORE, &low, &high, "**worse**, 2.50 times"),
             (LESS, &high, &low, "**worse**, 2.50 times"),
             (MORE, &high, &low, "better, 2.50 times"),
+            (OFTEN, &low, &high, "**worse**, 2.50 times"),
+            (OFTEN, &high, &low, "better, 2.50 times"),
             (LESS, &low, &low, "the same"),
             (MORE, &low, &[2.0, 2.0, 2.0, 5.0, 6.0], "the same"),
             (LESS, &[0.0; 5], &low, "better"),
+            (LESS, &[-1.0; 5], &low, "better"),
             (LESS, &low[1..], &high[1..], "unknown, too few runs"),
             (LESS, &[], &high, "not measured"),
         ] {
@@ -258,6 +270,25 @@ mod tests {
         assert_eq!(chance(&[1.0, 3.0], &[2.0, 4.0]), 2.0 / 6.0);
         // Two that are equal are half of one each.
         assert_eq!(chance(&[1.0, 2.0], &[2.0, 3.0]), 2.0 / 6.0);
+    }
+
+    /// Every order that two cores which are the same can come in is as likely as any other.
+    #[test]
+    fn few_orders_get_a_verdict() {
+        for (count, orders) in [(5_u32, 252_u32), (6, 924), (7, 3_432)] {
+            let all = (0..1_u32 << (2 * count)).filter(|order| order.count_ones() == count);
+            let told_apart = all.filter(|order| {
+                let of = |side: bool| -> Vec<_> {
+                    (0..2 * count)
+                        .filter(|at| (order >> at & 1 == 1) == side)
+                        .map(f64::from)
+                        .collect()
+                };
+                verdict("ms", &of(true), &of(false)) != "the same"
+            });
+            let told_apart = told_apart.count() as f64 / f64::from(orders);
+            assert!(told_apart > 0.0 && told_apart < CHANCE, "{told_apart}");
+        }
     }
 
     #[test]

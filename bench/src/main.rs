@@ -111,8 +111,23 @@ fn options(mut words: impl Iterator<Item = String>) -> Result<Option<Options>> {
 fn run(options: &Options) -> Result<bool> {
     files::raise()?;
     let binaries = Binaries::find(options.ours.clone(), options.theirs.clone())?;
-    let servers = Servers::start()?;
     let mut report = Report::default();
+    let ended = measure(options, &binaries, &mut report);
+    // What was measured until something went wrong took minutes, and may say why.
+    if !report.is_empty() {
+        print!("{}", report::machine());
+        let Options { runs, time, .. } = options;
+        println!("{runs} runs, data for {} s each time", time.as_secs());
+        if ended.is_err() {
+            println!("\n**Not all of them went to their end.**");
+        }
+        println!("\n{}", report.table(&binaries.names));
+    }
+    ended.map(|()| report.is_worse())
+}
+
+fn measure(options: &Options, binaries: &Binaries, report: &mut Report) -> Result<()> {
+    let servers = Servers::start()?;
     for run in 0..options.runs {
         // What the machine does meanwhile should not always hit the same one.
         let order = if run % 2 == 0 { [0, 1] } else { [1, 0] };
@@ -124,13 +139,15 @@ fn run(options: &Options) -> Result<bool> {
                 binaries.name(side)
             );
             let mut add = |what: &str, unit, value| report.add(side, what, unit, value);
-            let in_step = |step| move |why| format!("{step}: {why}");
-            reading(&binaries, side, &servers, &mut add).map_err(in_step("reading"))?;
+            // A core that ended says why in its log.
+            let in_step =
+                |step| move |why: Error| binaries.failed(side, &format!("failed at {step}: {why}"));
+            reading(binaries, side, &servers, &mut add)?;
             let core = binaries.start(side, &profile::small(servers.address), &servers.echo)?;
             traffic(Some(&core), &servers, options.time, &mut add).map_err(in_step("traffic"))?;
             drop(core);
-            quiet(&binaries, side, &servers, &mut add).map_err(in_step("quiet"))?;
-            matching(&binaries, side, &servers, &mut add).map_err(in_step("matching"))?;
+            quiet(binaries, side, &servers, &mut add).map_err(in_step("quiet"))?;
+            matching(binaries, side, &servers, &mut add).map_err(in_step("matching"))?;
         }
         for (at, way) in Way::ALL.into_iter().enumerate() {
             eprintln!(
@@ -146,11 +163,7 @@ fn run(options: &Options) -> Result<bool> {
         let mut add = |what: &str, unit, value| report.add(NO_CORE, what, unit, value);
         traffic(None, &servers, options.time, &mut add)?;
     }
-    print!("{}", report::machine());
-    let Options { runs, time, .. } = options;
-    println!("{runs} runs, data for {} s each time", time.as_secs());
-    println!("\n{}", report.table(&binaries.names));
-    Ok(report.is_worse())
+    Ok(())
 }
 
 /// Takes what was measured, its unit, and how much it was.
@@ -272,7 +285,8 @@ fn matching(binaries: &Binaries, side: usize, servers: &Servers, add: Add) -> Re
     add(
         "of it for the rules of the large profile",
         "µs",
-        (cost[1] - cost[0]).max(0.0),
+        // Below zero is noise, and has to look like it.
+        cost[1] - cost[0],
     );
     Ok(())
 }

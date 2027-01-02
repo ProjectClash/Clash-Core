@@ -1,11 +1,11 @@
 //! The two programs: how they are built and started, and what the system says about them.
 
 use std::ffi::OsStr;
-use std::io::{BufRead, BufReader};
+use std::io::{self, BufRead, BufReader, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 use std::{env, fs};
 
@@ -28,7 +28,35 @@ pub struct Binaries {
     files: [PathBuf; 2],
     pub names: [String; 2],
     /// Only this run has it, so that another one changes nothing here.
-    folder: PathBuf,
+    folder: Folder,
+}
+
+/// A folder that goes with this, whatever happens until then.
+struct Folder(PathBuf);
+
+impl Folder {
+    const START: &str = "run-";
+
+    /// Makes one for this run, and removes those of runs that were ended and could not do it themselves.
+    fn new(target: &Path) -> Result<Self> {
+        for one in fs::read_dir(target)? {
+            let one = one?.file_name();
+            let of = one.to_str().and_then(|name| name.strip_prefix(Self::START));
+            let of = of.and_then(|number| number.parse::<u32>().ok());
+            if of.is_some_and(|number| !Path::new("/proc").join(number.to_string()).exists()) {
+                fs::remove_dir_all(target.join(one))?;
+            }
+        }
+        let folder = Self(target.join(format!("{}{}", Self::START, std::process::id())));
+        fs::create_dir_all(&folder.0)?;
+        Ok(folder)
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
 }
 
 impl Binaries {
@@ -54,23 +82,22 @@ impl Binaries {
                 Ok::<_, crate::Error>,
             )?,
         ];
-        Self::keep(&target.join(format!("run-{}", std::process::id())), &both)
+        Self::keep(Folder::new(&target)?, &both)
     }
 
     /// Writes both programs into a folder. How many pages of its file a program has depends on how the system came to keep that
     /// file, so that both come there in the same way: one program in two files differed by 1 MB, always.
-    fn keep(folder: &Path, both: &[Vec<u8>; 2]) -> Result<Self> {
-        let files = SIDES.map(|side| folder.join(side).join("core"));
+    fn keep(folder: Folder, both: &[Vec<u8>; 2]) -> Result<Self> {
+        let files = SIDES.map(|side| folder.0.join(side).join("core"));
         for (file, bytes) in files.iter().zip(both) {
             fs::create_dir_all(file.parent().ok_or("no folder")?)?;
-            fs::write(file, bytes)?;
-            fs::set_permissions(file, fs::Permissions::from_mode(0o755))?;
+            write(file, bytes)?;
         }
         let names = [version(&files[0])?, version(&files[1])?];
         Ok(Self {
             files,
             names,
-            folder: folder.to_owned(),
+            folder,
         })
     }
 
@@ -80,15 +107,15 @@ impl Binaries {
 
     /// The folder of a core, with this profile in it.
     fn home(&self, side: usize, profile: &str) -> Result<PathBuf> {
-        let home = self.folder.join(SIDES[side]);
+        let home = self.folder.0.join(SIDES[side]);
         fs::create_dir_all(&home)?;
         fs::write(home.join("config.yaml"), profile)?;
         Ok(home)
     }
 
     /// Says what went wrong with a core, and what it said last.
-    fn failed(&self, side: usize, what: &str) -> crate::Error {
-        let log = self.folder.join(SIDES[side]).join("log");
+    pub fn failed(&self, side: usize, what: &str) -> crate::Error {
+        let log = self.folder.0.join(SIDES[side]).join("log");
         let log = fs::read(log).unwrap_or_default();
         let log = String::from_utf8_lossy(&log);
         let lines: Vec<_> = log.lines().collect();
@@ -120,7 +147,7 @@ impl Binaries {
         let mut command = alone("sh");
         command.args(["-c", WATCHED]).arg(env::current_exe()?);
         command.args(["--relay", way.name()]);
-        command.env("LOG", self.folder.join("relay.log"));
+        command.env("LOG", self.folder.0.join("relay.log"));
         Self::ready(&mut command, echo, || "the relay ended".into())
     }
 
@@ -153,10 +180,21 @@ impl Binaries {
     }
 }
 
-impl Drop for Binaries {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.folder);
+/// Writes a program that is about to be started. Another program does it: Linux starts no file that is open for writing, and
+/// whatever this one starts meanwhile, in another thread, would have it open for a moment as well.
+fn write(file: &Path, bytes: &[u8]) -> Result<()> {
+    let mut writer = alone("sh")
+        .args(["-c", r#"cat >"$0""#])
+        .arg(file)
+        .stdin(Stdio::piped())
+        .spawn()?;
+    let written = writer.stdin.take().map(|mut input| input.write_all(bytes));
+    if !writer.wait()?.success() {
+        return Err("a program could not be written".into());
     }
+    written.transpose()?;
+    fs::set_permissions(file, fs::Permissions::from_mode(0o755))?;
+    Ok(())
 }
 
 /// A command that knows nothing of whoever runs this. Both cores take a profile of the user out of variables, and would run it.
@@ -241,21 +279,25 @@ fn version(file: &Path) -> Result<String> {
 
 /// Runs a command, whose words go where those of this program go.
 fn ran(command: &mut Command) -> Result<()> {
-    let status =
-        (command.stdout(Stdio::null()).status()).map_err(|why| format!("{command:?}: {why}"))?;
-    if !status.success() {
-        return Err(format!("{command:?}: {status}").into());
-    }
-    Ok(())
+    let status = command.stdout(Stdio::null()).status();
+    is_good(command, status.map(|status| (status, ())))
 }
 
 fn said(command: &mut Command) -> Result<String> {
-    let output =
-        (command.stderr(Stdio::inherit()).output()).map_err(|why| format!("{command:?}: {why}"))?;
-    if !output.status.success() {
-        return Err(format!("{command:?}: {}", output.status).into());
+    let output = command.stderr(Stdio::inherit()).output();
+    let said = is_good(command, output.map(|output| (output.status, output.stdout)))?;
+    Ok(String::from_utf8(said)?.trim().to_owned())
+}
+
+/// Names a command that failed by its program alone. The rest of it has folders of the user.
+fn is_good<T>(command: &Command, ended: io::Result<(ExitStatus, T)>) -> Result<T> {
+    let program = Path::new(command.get_program()).file_name();
+    let program = program.unwrap_or_default().display();
+    match ended {
+        Ok((status, held)) if status.success() => Ok(held),
+        Ok((status, _)) => Err(format!("{program}: {status}").into()),
+        Err(why) => Err(format!("{program}: {why}").into()),
     }
-    Ok(String::from_utf8(output.stdout)?.trim().to_owned())
 }
 
 /// A core at work, which ends with this.
@@ -395,13 +437,32 @@ mod tests {
 
     #[test]
     fn a_run_has_programs_of_its_own() {
-        let folder = env::temp_dir().join(format!("bench-run-{}", std::process::id()));
+        let target = env::temp_dir().join(format!("bench-run-{}", std::process::id()));
+        // No process has the second number, as Linux counts to four millions at most.
+        for left in ["run-1", "run-4194305", "other"] {
+            fs::create_dir_all(target.join(left)).unwrap();
+        }
         let program = |name: &str| format!("#!/bin/sh\necho {name}\necho more\n").into_bytes();
-        let both = Binaries::keep(&folder, &[program("one"), program("two")]).unwrap();
+        let folder = Folder::new(&target).unwrap();
+        let at = folder.0.clone();
+        let both = Binaries::keep(folder, &[program("one"), program("two")]).unwrap();
         assert_eq!(both.names, ["one", "two"]);
-        assert!(folder.exists());
+        assert!(at.exists());
+        assert!(target.join("run-1").exists() && target.join("other").exists());
+        assert!(!target.join("run-4194305").exists());
+        fs::write(at.join("theirs/log"), "a\nb\n").unwrap();
+        assert_eq!(both.failed(1, "ended").to_string(), "two ended:\na\nb");
         drop(both);
-        assert!(!folder.exists());
+        assert!(!at.exists());
+        // One that is none leaves nothing behind, and nothing of the user is said.
+        let bad = b"#!/bin/sh\nexit 3\n".to_vec();
+        let folder = Folder::new(&target).unwrap();
+        let why = Binaries::keep(folder, &[program("one"), bad])
+            .err()
+            .unwrap();
+        assert_eq!(why.to_string(), "core: exit status: 3");
+        assert!(!at.exists());
+        fs::remove_dir_all(&target).unwrap();
         let why = Binaries::find(Some("/no/such/file".into()), None)
             .err()
             .unwrap();

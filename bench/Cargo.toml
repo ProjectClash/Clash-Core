@@ -12,7 +12,7 @@ publish = false
 
 [dependencies]
 # For the relay that has Linux move the bytes. The standard library does not say how many it moved.
-rustix = { version = "1", default-features = false, features = ["pipe", "std"] }
+rustix = { version = "1", default-features = false, features = ["event", "pipe", "std"] }
 
 [lints.rust]
 unsafe_code = "forbid"

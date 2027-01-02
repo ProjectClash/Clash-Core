@@ -13,7 +13,7 @@ use crate::Result;
 const BYTE: u8 = 7;
 const APART: usize = 997;
 /// How many clients make connections at the same time, and how many threads answer them.
-const CLIENTS: usize = 16;
+pub const CLIENTS: usize = 16;
 /// How many addresses the core has for its clients, and the servers for the core. A system has some 28,000 ports to come from,
 /// and keeps each for a minute after use. Once half of them went to one address it looks through all for every new
 /// connection, which takes 400 µs in place of 16: that would be measured, and not a core. Real targets are many as well.
@@ -31,8 +31,9 @@ pub struct Servers {
     pub down: SocketAddr,
     /// Gives one byte, and reads for as long as somebody sends.
     pub up: SocketAddr,
-    /// How many bytes came to that one so far.
-    came: Arc<AtomicU64>,
+    /// Where that one counts what comes on new connections. Each load has a place of its own, as bytes of the one before may
+    /// still be on their way.
+    came: Arc<Mutex<Arc<AtomicU64>>>,
     /// Each gives one byte back.
     pub echo: Vec<SocketAddr>,
     /// Gives one byte back, and stays there.
@@ -46,7 +47,7 @@ impl Servers {
     }
 
     fn start_at(address: Ipv4Addr) -> Result<Self> {
-        let came = Arc::<AtomicU64>::default();
+        let came = Arc::<Mutex<Arc<AtomicU64>>>::default();
         let count_it = Arc::clone(&came);
         let held = Arc::new(Mutex::new(Vec::new()));
         let hold = Arc::clone(&held);
@@ -60,7 +61,8 @@ impl Servers {
             })?,
             came,
             up: serve(address, 1, move |mut stream| {
-                let came = Arc::clone(&count_it);
+                let came = count_it.lock().unwrap_or_else(PoisonError::into_inner);
+                let came = Arc::clone(&came);
                 thread::spawn(move || {
                     let mut piece = vec![0; PIECE];
                     // Somebody reads from now on.
@@ -318,7 +320,9 @@ pub fn up(
     time: Duration,
 ) -> Result<(u64, Duration)> {
     let write = |stream: &mut TcpStream, piece: &mut [u8]| stream.write(piece);
-    flow(core, servers.up, count, time, &servers.came, write)
+    let bytes = Arc::<AtomicU64>::default();
+    *servers.came.lock().unwrap_or_else(PoisonError::into_inner) = Arc::clone(&bytes);
+    flow(core, servers.up, count, time, &bytes, write)
 }
 
 fn flow(
@@ -387,7 +391,7 @@ fn together(count: usize, work: impl Fn(usize) -> Result<()> + Sync) -> Result<(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::relay::{Way, answer};
+    use crate::relay::{Way, listen};
     use crate::wait_for;
 
     /// What a core may do to what goes through it.
@@ -417,11 +421,7 @@ mod tests {
     fn relay(way: Way) -> u16 {
         let listener = TcpListener::bind((Ipv4Addr::UNSPECIFIED, 0)).unwrap();
         let port = listener.local_addr().unwrap().port();
-        thread::spawn(move || {
-            for client in listener.incoming().flatten() {
-                thread::spawn(move || answer(client, way));
-            }
-        });
+        listen(listener, way, 8).unwrap();
         port
     }
 
@@ -480,6 +480,18 @@ mod tests {
         assert_eq!(why.to_string(), "nothing arrived");
         let changed = Some(stand_in(Does::Change, Does::PassOn));
         assert!(up(changed, &servers, 1, time).is_err());
+        // What comes late counts for nobody else.
+        let mut late = connect(None, Target::address(&[servers.up]), 0).unwrap();
+        late.read_exact(&mut [0]).unwrap();
+        let why = thread::scope(|scope| {
+            let lost = scope.spawn(|| up(lost, &servers, 1, time).unwrap_err().to_string());
+            while !lost.is_finished() {
+                late.write_all(&[BYTE]).unwrap();
+                thread::sleep(Duration::from_millis(1));
+            }
+            lost.join().unwrap()
+        });
+        assert_eq!(why, "nothing arrived");
         let changed = Some(stand_in(Does::PassOn, Does::Change));
         let why = down(changed, &servers, 1, time).unwrap_err();
         assert_eq!(why.to_string(), "the core changed what went through it");
@@ -491,6 +503,13 @@ mod tests {
         let address = Ipv4Addr::new(192, 0, 2, 1);
         assert!(is_near("192.0.2.1:5000".parse().unwrap(), address));
         assert!(!is_near("192.0.2.2:5000".parse().unwrap(), address));
+        // Whoever asks for the second address of the loop comes from the first one.
+        for (last, expected) in [(1, 1), (2, 0)] {
+            let at = Ipv4Addr::new(127, 0, 0, last);
+            let at = serve(at, 1, |mut stream| drop(stream.write_all(&[BYTE]))).unwrap();
+            let mut stream = TcpStream::connect(at).unwrap();
+            assert_eq!(stream.read(&mut [0]).unwrap_or(0), expected, "{last}");
+        }
     }
 
     #[test]
