@@ -10,7 +10,7 @@ mod system;
 use std::collections::HashMap;
 use std::future::Future;
 use std::net::IpAddr;
-use std::pin::Pin;
+use std::pin::{Pin, pin};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
@@ -28,8 +28,8 @@ use crate::config::{
     AddressFilter, Config, HostValue, IpVersion, NameFilter, NameServer, Policy, PolicyNames,
 };
 use crate::domains::Tree;
+use crate::failure::{Doubt, Failure};
 use crate::lru::Lru;
-use crate::outbound::Failure;
 use crate::tunnel::Tunnel;
 
 /// How long a name may take.
@@ -43,42 +43,41 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-fn is_final(why: &str) -> Failure {
-    Failure {
-        why: why.to_owned(),
-        is_final: true,
-        lacks: None,
-    }
-}
-
 fn no_address() -> Failure {
-    is_final("couldn't find ip")
+    Failure::lasting("couldn't find ip")
 }
 
 fn is_failure(answer: &Message) -> bool {
     matches!(answer.code, SERVER_FAILURE | REFUSED)
 }
 
-/// Waits for the first answer that is not about a failure of the server. The others are not waited for.
-async fn first_of<F>(asked: impl IntoIterator<Item = F>) -> Result<Message, String>
+/// Waits for the first answer that is not about a failure of the server. The others are not waited for. If there is none, nobody
+/// knows whether one that cannot be asked yet has an answer.
+async fn first_of<F>(asked: impl IntoIterator<Item = F>) -> Result<Message, Failure>
 where
-    F: Future<Output = Result<Message, String>> + Send + 'static,
+    F: Future<Output = Result<Message, Failure>> + Send + 'static,
 {
     let mut all: JoinSet<_> = asked.into_iter().collect();
-    let mut first = None;
+    let mut failed: Option<Failure> = None;
     while let Some(answer) = all.join_next().await {
-        match answer {
+        let why = match answer {
             Ok(Ok(answer)) if is_failure(&answer) => {
-                let why = format!("server failure: {}", shown::code(answer.code));
-                first.get_or_insert(why);
+                format!("server failure: {}", shown::code(answer.code)).into()
             }
             Ok(Ok(answer)) => return Ok(answer),
-            Ok(Err(why)) => drop(first.get_or_insert(why)),
-            Err(_) => {}
-        }
+            Ok(Err(why)) => why,
+            Err(_) => continue,
+        };
+        failed = Some(match failed {
+            Some(first) => first.or(why),
+            None => why,
+        });
     }
-    let why = first.map_or(String::new(), |why| format!(", first error: {why}"));
-    Err(format!("all DNS requests failed{why}"))
+    const WHY: &str = "all DNS requests failed";
+    Err(match failed {
+        Some(why) => why.of(&format!("{WHY}, first error")),
+        None => WHY.into(),
+    })
 }
 
 /// Servers for some names.
@@ -99,12 +98,14 @@ struct Fallback {
 }
 
 /// What became of a question: the answer, or why there is none.
-type Outcome = Result<Arc<Message>, String>;
+type Outcome = Result<Arc<Message>, Failure>;
 
 /// A question that is on its way. All who ask the same meanwhile wait for one answer.
 #[derive(Clone, Debug)]
 struct Asked {
     outcome: watch::Receiver<Option<Outcome>>,
+    /// What is known of it before.
+    doubt: Doubt,
     is_shared: Arc<AtomicBool>,
 }
 
@@ -189,8 +190,19 @@ impl Resolver {
         tunnel: &Arc<Tunnel>,
         question: &Message,
     ) -> Result<Message, String> {
+        let answer = self.look_up(tunnel, question, &Doubt::default()).await;
+        answer.map_err(|why| why.why)
+    }
+
+    /// The same, for someone who may not wait for all of it.
+    async fn look_up(
+        self: &Arc<Self>,
+        tunnel: &Arc<Tunnel>,
+        question: &Message,
+        doubt: &Doubt,
+    ) -> Result<Message, Failure> {
         let Some(asked) = question.questions.first() else {
-            return Err("should have one question at least".to_owned());
+            return Err("should have one question at least".into());
         };
         let known = lock(&self.known).get(asked).cloned();
         if let Some((answer, end)) = known {
@@ -212,11 +224,12 @@ impl Resolver {
             }
             return Ok(answer);
         }
-        let Asked { mut outcome, .. } = self.fetch(tunnel, question.clone(), true);
-        let outcome = outcome.wait_for(Option::is_some).await;
+        let mut asked = self.fetch(tunnel, question.clone(), true);
+        doubt.follow(&asked.doubt);
+        let outcome = asked.outcome.wait_for(Option::is_some).await;
         let outcome = outcome.ok().and_then(|outcome| outcome.clone());
         outcome
-            .unwrap_or_else(|| Err("the core has stopped".to_owned()))
+            .unwrap_or_else(|| Err("the core has stopped".into()))
             .map(|answer| Message::clone(&answer))
     }
 
@@ -231,18 +244,16 @@ impl Resolver {
         let (sender, outcome) = watch::channel(None);
         let own = Asked {
             outcome,
+            doubt: Doubt::default(),
             is_shared: Arc::default(),
         };
         asked.insert(key.clone(), own.clone());
         drop(asked);
-        let (resolver, tunnel, is_shared) = (
-            Arc::clone(self),
-            Arc::clone(tunnel),
-            Arc::clone(&own.is_shared),
-        );
+        let (resolver, tunnel) = (Arc::clone(self), Arc::clone(tunnel));
+        let (doubt, is_shared) = (own.doubt.clone(), Arc::clone(&own.is_shared));
         tokio::spawn(async move {
             // Each server has its own time. If all ran out together, nobody would look at what the fallback said.
-            let answer = resolver.ask_servers(&tunnel, &question).await;
+            let answer = resolver.ask_servers(&tunnel, &question, &doubt).await;
             let outcome = answer.map(|(answer, stays)| {
                 let answer = Arc::new(answer);
                 if stays {
@@ -254,6 +265,7 @@ impl Resolver {
             lock(&resolver.asked).remove(&key);
             // It fails only if nobody waits.
             let _ = sender.send(Some(outcome));
+            drop(doubt);
             // One more try, for which nobody waits, may have an answer for the next who asks.
             if failed && may_retry && !is_shared.load(Ordering::Relaxed) {
                 resolver.fetch(&tunnel, question, false);
@@ -284,7 +296,8 @@ impl Resolver {
         &self,
         tunnel: &Arc<Tunnel>,
         question: &Message,
-    ) -> Result<(Message, bool), String> {
+        doubt: &Doubt,
+    ) -> Result<(Message, bool), Failure> {
         let name = question.host();
         let config = tunnel.config();
         for part in self.policy.iter() {
@@ -293,46 +306,49 @@ impl Resolver {
                 Part::List(names, servers) => names.has(name, &config.lists).then_some(servers),
             };
             if let Some(servers) = servers.filter(|servers| !servers.is_empty()) {
-                return ask_all(tunnel, servers, question).await;
+                return ask_all(tunnel, servers, question, doubt).await;
             }
         }
         let Some(fallback) = &self.fallback else {
-            return ask_all(tunnel, &self.servers, question).await;
+            return ask_all(tunnel, &self.servers, question, doubt).await;
         };
         if !question.questions[0].is_for_address() {
-            return ask_all(tunnel, &self.servers, question).await;
+            return ask_all(tunnel, &self.servers, question, doubt).await;
         }
         let dns = &config.dns;
         if (dns.fallback_names.iter()).any(|names| names.has(name, &config.lists)) {
-            return ask_all(tunnel, &fallback.servers, question).await;
+            return ask_all(tunnel, &fallback.servers, question, doubt).await;
         }
         let ask_fallback = || {
-            let (tunnel, servers, question) = (
-                Arc::clone(tunnel),
-                fallback.servers.clone(),
-                question.clone(),
-            );
-            async move { ask_all(&tunnel, &servers, &question).await }
+            let (tunnel, doubt) = (Arc::clone(tunnel), doubt.clone());
+            let (servers, question) = (fallback.servers.clone(), question.clone());
+            async move { ask_all(&tunnel, &servers, &question, &doubt).await }
         };
         let mut ahead = JoinSet::new();
         if !fallback.is_lazy {
             ahead.spawn(ask_fallback());
         }
         let is_wrong = |filter: &AddressFilter, ip: IpAddr| filter.has(ip, &config.lists);
-        if let Ok((answer, stays)) = ask_all(tunnel, &self.servers, question).await {
+        let usual = ask_all(tunnel, &self.servers, question, doubt).await;
+        if let Ok((answer, stays)) = &usual {
             let mut addresses = answer.addresses().peekable();
             let has_any = addresses.peek().is_some();
             let mut wrong = addresses
                 .filter(|ip| (dns.fallback_addresses.iter()).any(|filter| is_wrong(filter, *ip)));
             if has_any && wrong.next().is_none() {
                 drop(wrong);
-                return Ok((answer, stays));
+                return Ok((answer.clone(), *stays));
             }
         }
-        match ahead.join_next().await {
-            Some(answer) => answer.unwrap_or_else(|_| Err("the core has stopped".to_owned())),
+        let answer = match ahead.join_next().await {
+            Some(answer) => answer.unwrap_or_else(|_| Err("the core has stopped".into())),
             None => ask_fallback().await,
-        }
+        };
+        // Had the others been asked, they could have known it.
+        answer.map_err(|why| match usual {
+            Err(first) => why.or(first),
+            Ok(_) => why,
+        })
     }
 
     /// Finds addresses of one kind.
@@ -341,19 +357,21 @@ impl Resolver {
         tunnel: &Arc<Tunnel>,
         host: &str,
         kind: u16,
+        doubt: &Doubt,
     ) -> Result<Vec<IpAddr>, Failure> {
         if let Ok(address) = crate::net::address(host) {
             let ip = address.ip.to_canonical();
             return if ip.is_ipv4() == (kind == A) {
                 Ok(vec![ip])
             } else {
-                Err(is_final("ip version error"))
+                Err(Failure::lasting("ip version error"))
             };
         }
         let question = Message::question(host, kind);
-        let answer = timeout(PATIENCE, self.ask(tunnel, &question)).await;
-        let answer = answer.unwrap_or_else(|_| Err("context deadline exceeded".to_owned()));
-        let all: Vec<_> = answer.map_err(Failure::from)?.addresses().collect();
+        let own = doubt.part();
+        let asked = pin!(self.look_up(tunnel, &question, &own));
+        let answer = own.within(PATIENCE, asked).await;
+        let all: Vec<_> = answer?.addresses().collect();
         if all.is_empty() {
             Err(no_address())
         } else {
@@ -366,18 +384,40 @@ impl Resolver {
         self: &Arc<Self>,
         tunnel: &Arc<Tunnel>,
         host: &str,
+        doubt: &Doubt,
     ) -> Result<Vec<IpAddr>, Failure> {
+        // Once one kind is there, nobody has to know what was lacking for the other one.
+        let (own, of_v6) = (doubt.part(), Doubt::default());
         let v6 = {
             let (resolver, tunnel, host) = (Arc::clone(self), Arc::clone(tunnel), host.to_owned());
-            tokio::spawn(async move { resolver.addresses(&tunnel, &host, AAAA).await })
+            let doubt = of_v6.clone();
+            tokio::spawn(async move {
+                let found = resolver.addresses(&tunnel, &host, AAAA, &doubt).await;
+                found.inspect_err(|why| doubt.note(why))
+            })
         };
-        let v4 = self.addresses(tunnel, host, A).await;
-        let v6 = timeout(self.v6_wait, v6).await;
+        let v4 = self.addresses(tunnel, host, A, &own).await;
+        if let Err(why) = &v4 {
+            // All depends on the others now.
+            own.note(why);
+            own.follow(&of_v6);
+        }
+        let v6 = match timeout(self.v6_wait, v6).await {
+            Ok(found) => Some(found.unwrap_or_else(|_| Err(no_address()))),
+            Err(_) => None,
+        };
         match (v4, v6) {
-            (Err(_), Ok(Ok(Err(_)) | Err(_))) => Err(no_address()),
-            (v4, v6) => {
-                let v6 = v6.ok().and_then(Result::ok).and_then(Result::ok);
-                Ok([v4.unwrap_or_default(), v6.unwrap_or_default()].concat())
+            (Ok(v4), v6) => Ok([v4, v6.and_then(Result::ok).unwrap_or_default()].concat()),
+            (Err(_), Some(Ok(v6))) => Ok(v6),
+            (Err(v4), v6) => {
+                let is_late = v6.is_none();
+                let why = v4.or(v6.and_then(Result::err).unwrap_or_else(|| of_v6.late()));
+                match why.is_undone() {
+                    true => Err(why),
+                    // As in the reference, there is none then, and the next try may find one.
+                    false if is_late => Ok(Vec::new()),
+                    false => Err(no_address()),
+                }
             }
         }
     }
@@ -417,13 +457,14 @@ fn count_down(records: &mut [message::Record], left: u32) {
 }
 
 /// An answer that is on its way.
-type Asking<'a, T> = Pin<Box<dyn Future<Output = Result<T, String>> + Send + 'a>>;
+type Asking<'a, T> = Pin<Box<dyn Future<Output = Result<T, Failure>> + Send + 'a>>;
 
 /// Asks several servers at once. Tells whether the answer may be remembered.
 fn ask_all<'a>(
     tunnel: &'a Arc<Tunnel>,
     servers: &'a [Arc<Server>],
     question: &'a Message,
+    doubt: &'a Doubt,
 ) -> Asking<'a, (Message, bool)> {
     Box::pin(async move {
         for server in servers {
@@ -434,6 +475,7 @@ fn ask_all<'a>(
         let asked = servers.iter().map(|server| {
             let (tunnel, server, question) =
                 (Arc::clone(tunnel), Arc::clone(server), question.clone());
+            let doubt = doubt.clone();
             async move {
                 let what = &question.questions[0];
                 let (name, kind) = (question.host(), shown::kind(what.kind));
@@ -443,7 +485,8 @@ fn ask_all<'a>(
                         server.connector.shown()
                     )
                 });
-                let answer = server.ask(&tunnel, &question).await?;
+                let answer = server.ask(&tunnel, &question, &doubt).await;
+                let answer = answer.inspect_err(|why| doubt.note(why))?;
                 if is_failure(&answer) {
                     return Ok(answer);
                 }
@@ -465,7 +508,6 @@ pub enum Whose {
     /// One that rules ask for, or a client.
     Any,
     /// The server of a proxy.
-    #[allow(dead_code, reason = "no proxy is spoken to yet")]
     Proxy,
     /// A target that is connected to directly.
     Direct,
@@ -643,8 +685,9 @@ impl Names {
         whose: Whose,
         host: &str,
         version: IpVersion,
+        doubt: &Doubt,
     ) -> Result<Vec<IpAddr>, Failure> {
-        self.find_with(tunnel, self.resolver(whose), host, version)
+        self.find_with(tunnel, self.resolver(whose), host, version, doubt)
             .await
     }
 
@@ -654,12 +697,13 @@ impl Names {
         resolver: &Arc<Resolver>,
         host: &str,
         version: IpVersion,
+        doubt: &Doubt,
     ) -> Result<Vec<IpAddr>, Failure> {
         let config = tunnel.config();
         let has_v6 = config.profile.ipv6;
         let only = match version {
             IpVersion::V4Only => Some(A),
-            IpVersion::V6Only if !has_v6 => return Err(is_final("ipv6 disabled")),
+            IpVersion::V6Only if !has_v6 => return Err(Failure::lasting("ipv6 disabled")),
             IpVersion::V6Only => Some(AAAA),
             _ => None,
         };
@@ -675,12 +719,12 @@ impl Names {
             return if ip.is_ipv4() || has_v6 {
                 Ok(vec![ip])
             } else {
-                Err(is_final("ip version error"))
+                Err(Failure::lasting("ip version error"))
             };
         }
         match only.or((!has_v6).then_some(A)) {
-            Some(kind) => resolver.addresses(tunnel, host, kind).await,
-            None => resolver.all_addresses(tunnel, host).await,
+            Some(kind) => resolver.addresses(tunnel, host, kind, doubt).await,
+            None => resolver.all_addresses(tunnel, host, doubt).await,
         }
     }
 
@@ -694,10 +738,11 @@ impl Names {
         whose: Whose,
         host: &str,
         version: IpVersion,
+        doubt: &Doubt,
     ) -> Result<IpAddr, Failure> {
-        let all = self.find(tunnel, whose, host, version).await?;
+        let all = self.find(tunnel, whose, host, version, doubt).await?;
         pick(&all, version == IpVersion::V6First)
-            .ok_or_else(|| is_final(&format!("couldn't find ip: {host}")))
+            .ok_or_else(|| Failure::lasting(format!("couldn't find ip: {host}")))
     }
 
     /// Finds one address of a DNS server, without asking any of those that need this to be found.
@@ -706,9 +751,10 @@ impl Names {
         tunnel: &Arc<Tunnel>,
         finder: Option<&Arc<Resolver>>,
         host: &str,
+        doubt: &Doubt,
     ) -> Result<Vec<IpAddr>, Failure> {
         let resolver = finder.unwrap_or(&self.system);
-        self.find_with(tunnel, resolver, host, IpVersion::Dual)
+        self.find_with(tunnel, resolver, host, IpVersion::Dual, doubt)
             .await
     }
 
@@ -767,7 +813,29 @@ pub fn pick(all: &[IpAddr], prefers_v6: bool) -> Option<IpAddr> {
 #[cfg(test)]
 mod tests {
     use super::message::{Message, Record, SERVER_FAILURE};
-    use super::{count_down, first_of, v6_wait};
+    use super::{A, Names, Whose, count_down, first_of, v6_wait};
+    use crate::config::raw::Profile;
+    use crate::config::{Config, IpVersion, Surroundings};
+    use crate::failure::Doubt;
+    use crate::tunnel::Hub;
+    use std::net::IpAddr;
+    use std::pin::pin;
+    use std::time::Duration;
+    use tokio::net::UdpSocket;
+
+    #[test]
+    fn localhost_is_this_machine_whatever_the_profile_has() {
+        for hosts in ["{}", "hosts: {other.example: 192.0.2.1}"] {
+            let profile = Profile::read(hosts.as_bytes()).unwrap();
+            let config = Config::new(profile, &Surroundings::default()).unwrap();
+            let names = Names::new(&config).unwrap();
+            let found = |name: &str| names.in_hosts(&config, name);
+            assert_eq!(found("localhost"), Some(vec![[127, 0, 0, 1].into()]));
+            assert_eq!(found("LocalHost"), found("localhost"));
+            let other = (hosts != "{}").then(|| vec![[192, 0, 2, 1].into()]);
+            assert_eq!(found("other.example"), other);
+        }
+    }
 
     /// Of two servers of the system, the broken one may well be the quicker one.
     #[tokio::test]
@@ -779,7 +847,83 @@ mod tests {
                 ..Message::default()
             })
         });
-        assert_eq!(first_of(asked).await.map(|answer| answer.code), Ok(0));
+        assert_eq!(
+            first_of(asked).await.ok().map(|answer| answer.code),
+            Some(0)
+        );
+    }
+
+    /// What one server of DNS says of a name: to the question for IPv4, and to that for IPv6.
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    enum Says {
+        Address,
+        Failure,
+        Nothing,
+    }
+
+    /// The addresses of both kinds are asked for at once, and one is enough. Where one only takes too long the other one counts,
+    /// as in the reference. Nothing of what was not known on the way is left once it is over.
+    #[tokio::test]
+    async fn one_kind_of_address_is_enough() {
+        use Says::{Address, Failure, Nothing};
+        const QUIC: &str = ", 'quic://192.0.2.1'";
+        const OF_V6: &str = ", 'quic://192.0.2.1#disable-ipv4=true'";
+        // How long those of IPv6 are waited for. Nobody here waits for more than a second.
+        for (v4, v6, quic, wait, count, is_undone) in [
+            (Address, Nothing, "", 100, Some(1), false),
+            (Failure, Address, "", 100, Some(1), false),
+            (Failure, Failure, "", 100, None, false),
+            // It may still come. Whoever asks tries again.
+            (Failure, Nothing, "", 100, Some(0), false),
+            (Failure, Address, QUIC, 100, Some(1), false),
+            (Failure, Failure, QUIC, 100, None, true),
+            (Failure, Nothing, QUIC, 100, None, true),
+            (Nothing, Address, QUIC, 100, None, true),
+            // There is none of IPv4 then, as the one that is not asked for it says so.
+            (Nothing, Failure, OF_V6, 100, None, true),
+            (Nothing, Nothing, OF_V6, 100, None, true),
+            (Nothing, Nothing, OF_V6, 9000, None, true),
+            (Nothing, Address, OF_V6, 100, Some(1), false),
+        ] {
+            let socket = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+            let at = socket.local_addr().unwrap();
+            tokio::spawn(async move {
+                let mut room = [0; 512];
+                while let Ok((count, from)) = socket.recv_from(&mut room).await {
+                    let mut answer = Message::read(&room[..count]).unwrap();
+                    answer.is_response = true;
+                    let is_v4 = answer.questions[0].kind == A;
+                    match if is_v4 { v4 } else { v6 } {
+                        Nothing => continue,
+                        Failure => answer.code = SERVER_FAILURE,
+                        Address => {
+                            let ip: IpAddr = if is_v4 {
+                                [192, 0, 2, 1].into()
+                            } else {
+                                "2001:db8::1".parse().unwrap()
+                            };
+                            (answer.answers).push(Record::address("a.example.", ip, 60));
+                        }
+                    }
+                    let _ = socket.send_to(&answer.write().unwrap(), from).await;
+                }
+            });
+            let text = format!(
+                "ipv6: true\ndns: {{enable: true, ipv6: true, nameserver: ['{at}'{quic}], ipv6-timeout: {wait}, default-nameserver: [192.0.2.1]}}"
+            );
+            let profile = Profile::read(text.as_bytes()).unwrap();
+            let config = Config::new(profile, &Surroundings::default()).unwrap();
+            let tunnel = Hub::new(config).unwrap().now();
+            let doubt = Doubt::default();
+            let found =
+                (tunnel.names).find(&tunnel, Whose::Proxy, "a.example", IpVersion::Dual, &doubt);
+            // One who waits for less than a server may take knows the same.
+            let found = doubt.within(Duration::from_secs(1), pin!(found)).await;
+            let case = format!("{v4:?} {v6:?} {quic} {wait}: {found:?}");
+            assert_eq!(found.as_ref().ok().map(Vec::len), count, "{case}");
+            assert_eq!(found.is_err_and(|why| why.is_undone()), is_undone, "{case}");
+            assert!(!doubt.late().is_undone(), "{case}: it is over");
+        }
     }
 
     #[test]

@@ -10,6 +10,7 @@ use rustls::{ClientConfig, DigitallySignedStruct, SignatureScheme};
 use tokio_rustls::TlsConnector;
 use tokio_rustls::client::TlsStream;
 
+use crate::proxies::tls::beyond;
 use crate::stream::Stream;
 
 /// How the certificate of a server is looked at.
@@ -32,7 +33,6 @@ pub(crate) static CRYPTO: LazyLock<Arc<CryptoProvider>> =
 ///
 /// # Panics
 /// Panics if the system has none, as nothing that is secret could be made then.
-#[allow(dead_code, reason = "the protocols of proxies will need it")]
 pub fn random(out: &mut [u8]) {
     CRYPTO
         .secure_random
@@ -146,7 +146,9 @@ impl ServerCertVerifier for Verifier {
             return Ok(ServerCertVerified::assertion());
         }
         let chain: Vec<_> = std::iter::once(own).chain(between).collect();
-        check(&chain, &self.0.name_for(name)?, ocsp, now)?;
+        let name = self.0.name_for(name)?;
+        let checked = check(&chain, &name, ocsp, now);
+        checked.map_err(|why| beyond::of_server(why, &chain, &name, now))?;
         Ok(ServerCertVerified::assertion())
     }
 
@@ -156,12 +158,13 @@ impl ServerCertVerifier for Verifier {
         own: &CertificateDer<'_>,
         signature: &DigitallySignedStruct,
     ) -> Result<HandshakeSignatureValid, rustls::Error> {
-        verify_tls12_signature(
+        let verified = verify_tls12_signature(
             message,
             own,
             signature,
             &CRYPTO.signature_verification_algorithms,
-        )
+        );
+        verified.map_err(|why| beyond::of_signature(why, own))
     }
 
     fn verify_tls13_signature(
@@ -170,12 +173,13 @@ impl ServerCertVerifier for Verifier {
         own: &CertificateDer<'_>,
         signature: &DigitallySignedStruct,
     ) -> Result<HandshakeSignatureValid, rustls::Error> {
-        verify_tls13_signature(
+        let verified = verify_tls13_signature(
             message,
             own,
             signature,
             &CRYPTO.signature_verification_algorithms,
-        )
+        );
+        verified.map_err(|why| beyond::of_signature(why, own))
     }
 
     fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
@@ -200,14 +204,24 @@ impl Client {
         Ok(Self(TlsConnector::from(Arc::new(config))))
     }
 
-    /// Greets a server.
+    /// Greets a server. An error is of the kind `Unsupported` if only what this is built on does not take what the server shows.
     pub async fn connect<S: Stream>(&self, name: &str, stream: S) -> io::Result<TlsStream<S>> {
         let name = name
             .trim_start_matches('[')
             .trim_end_matches(']')
             .to_owned();
-        let name = ServerName::try_from(name).map_err(io::Error::other)?;
-        self.0.connect(name, stream).await
+        // Go takes any text but none at all.
+        let kind = if name.is_empty() {
+            io::ErrorKind::Other
+        } else {
+            io::ErrorKind::Unsupported
+        };
+        let name = ServerName::try_from(&*name).map_err(|_| {
+            let why = format!("tls: {name} is not the name of a server");
+            io::Error::new(kind, why)
+        });
+        let name = name?.to_owned();
+        self.0.connect(name, stream).await.map_err(beyond::told)
     }
 }
 

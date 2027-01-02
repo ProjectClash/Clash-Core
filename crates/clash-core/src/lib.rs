@@ -12,6 +12,7 @@ mod core;
 mod dns;
 mod domains;
 mod error;
+mod failure;
 pub mod geo;
 mod http1;
 mod inbound;
@@ -26,7 +27,7 @@ mod process;
 mod providers;
 #[allow(
     dead_code,
-    reason = "`outbound` leads here with the first protocol that is spoken"
+    reason = "#92 and #52 need the rest: the address of a server, ways for packets to it, and a look at our certificate"
 )]
 mod proxies;
 pub mod rules;

@@ -3,19 +3,19 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use crate::config::{Config, GroupKind, NameServer, Outbound, Source, Transport};
+use crate::config::{Config, GroupKind, NameServer, Outbound, Proxy, Source, Transport};
 use crate::outbound;
 use crate::process;
 use crate::rules::{Rule, RuleList};
 use crate::tunnel::Hub;
 
-/// The parts of a profile that have no effect yet.
-fn parts(config: &Config) -> Vec<String> {
-    parts_on(config, process::IS_KNOWN)
-}
-
-/// The same for a system that tells which program a connection comes from, or for one that does not.
-fn parts_on(config: &Config, knows_process: bool) -> Vec<String> {
+/// The parts of a profile that have no effect yet. `knows_process` says whether this system tells which program a connection
+/// comes from, and `unspoken` why a proxy cannot be spoken to.
+fn parts_on(
+    config: &Config,
+    knows_process: bool,
+    unspoken: impl Fn(&Proxy) -> Option<String>,
+) -> Vec<String> {
     let profile = &config.profile;
     let lists = std::iter::once(&config.rules).chain(config.lists.sub_rules.values());
     let has_process_rules = (lists.map(RuleList::rules))
@@ -68,10 +68,8 @@ fn parts_on(config: &Config, knows_process: bool) -> Vec<String> {
     };
     let proxies: BTreeSet<_> = (config.outbounds.by_name.values())
         .filter_map(|outbound| match &**outbound {
-            Outbound::Proxy(proxy) if !outbound::is_spoken(proxy) => {
-                Some(format!("proxies of type {}", proxy.kind.name()))
-            }
-            _ => None,
+            Outbound::Proxy(proxy) => unspoken(proxy).map(|why| outbound::lacked(proxy, &why)),
+            Outbound::Group(_) => None,
         })
         .collect();
     let is_hasty = |outbound: &Arc<Outbound>| match &**outbound {
@@ -151,7 +149,12 @@ impl Hub {
     /// Says what has no effect yet.
     pub(crate) fn tell_missing(&self) {
         let tunnel = self.now();
-        for what in parts(tunnel.config()) {
+        // That was found out already, and takes a while.
+        let unspoken = |proxy: &Proxy| {
+            let station = tunnel.stations.get(&proxy.name)?;
+            station.unspoken().map(str::to_owned)
+        };
+        for what in parts_on(tunnel.config(), process::IS_KNOWN, unspoken) {
             tunnel
                 .log
                 .warn(|| format!("{what}: not supported yet, and has no effect"));
@@ -161,14 +164,54 @@ impl Hub {
 
 #[cfg(test)]
 mod tests {
-    use super::{parts, parts_on};
+    use super::parts_on;
     use crate::config::raw::Profile;
     use crate::config::{Config, Surroundings};
-    use crate::process;
+    use crate::tunnel::Hub;
+    use crate::{outbound, process};
+
+    fn parts_if(config: &Config, knows_process: bool) -> Vec<String> {
+        let unspoken = |proxy: &_| outbound::unspoken(proxy, &config.outbounds);
+        parts_on(config, knows_process, unspoken)
+    }
+
+    fn parts(config: &Config) -> Vec<String> {
+        parts_if(config, process::IS_KNOWN)
+    }
 
     fn config(text: &str) -> Config {
         let profile = Profile::read(text.as_bytes()).unwrap();
         Config::new(profile, &Surroundings::default()).unwrap()
+    }
+
+    /// The core finds out in another way what it cannot speak to, as it did that already.
+    #[test]
+    fn the_log_names_what_has_no_effect() {
+        let config = config(
+            "tun: {enable: true}
+proxies:
+- {name: a, type: ssh, server: a, port: 1, username: a}
+- {name: b, type: vless, server: a, port: 1, uuid: a, flow: xtls-rprx-vision}
+- {name: c, type: trojan, server: a, port: 1, password: a, smux: {enabled: true}}
+- {name: d, type: trojan, server: a, port: 1, password: a, network: grpc, grpc-opts: {max-streams: 4}}
+- {name: e, type: trojan, server: a, port: 1, password: a}",
+        );
+        let expected = parts(&config);
+        let wanted = [
+            "tun",
+            "flow of proxies of type Vless",
+            "gRPC: max-streams of proxies of type Trojan",
+            "proxies of type Ssh",
+            "smux of proxies of type Trojan",
+        ];
+        assert_eq!(expected, wanted);
+        let hub = Hub::new(config).unwrap();
+        let mut lines = hub.now().log.listen();
+        hub.tell_missing();
+        let told = std::iter::from_fn(|| lines.try_recv().ok());
+        let told: Vec<_> = told.map(|line| line.text).collect();
+        let wanted = wanted.map(|what| format!("{what}: not supported yet, and has no effect"));
+        assert_eq!(told, wanted);
     }
 
     #[test]
@@ -307,9 +350,15 @@ proxy-providers: {d: {type: inline, payload: [{name: d, type: direct}]}}";
                 "proxies: [{name: a, type: rematch}]",
                 "proxies of type Rematch",
             ),
+            (
+                "proxies: [{name: a, type: vless, server: a, port: 1, uuid: a, flow: xtls-rprx-vision}]",
+                "flow of proxies of type Vless",
+            ),
         ] {
             assert_eq!(parts(&config(text)), [wanted], "{text}");
         }
+        let spoken = "proxies: [{name: a, type: vless, server: a, port: 1, uuid: a}]";
+        assert!(parts(&config(spoken)).is_empty());
         let groups = "proxy-groups: [{name: g, type: url-test, proxies: [DIRECT, REJECT]}]";
         assert!(parts(&config(groups)).is_empty());
         // There is nothing to switch.
@@ -349,13 +398,13 @@ proxy-providers: {d: {type: inline, payload: [{name: d, type: direct}]}}";
             );
             for text in [rules, sub_rules, condition, rule_set] {
                 let config = config(&text);
-                assert_eq!(parts_on(&config, false), wanted, "{text}");
-                assert!(parts_on(&config, true).is_empty(), "{text}");
+                assert_eq!(parts_if(&config, false), wanted, "{text}");
+                assert!(parts_if(&config, true).is_empty(), "{text}");
                 assert_eq!(parts(&config).is_empty(), process::IS_KNOWN, "{text}");
             }
         }
         let other =
             "rules: ['AND,((NETWORK,tcp),(NOT,((DOMAIN,a.example)))),REJECT', 'MATCH,DIRECT']";
-        assert!(parts_on(&config(other), false).is_empty());
+        assert!(parts_if(&config(other), false).is_empty());
     }
 }
