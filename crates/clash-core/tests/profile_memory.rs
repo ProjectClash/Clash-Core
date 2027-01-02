@@ -230,9 +230,10 @@ fn the_fields_go_when_the_core_has_its_own_form_of_them() {
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 
-    // The room for all rules is there from the start, and each line goes as soon as its rule is made. Then the rule has its
-    // name, which was most of the line, and that of its target: 24 bytes with the two counts, until all rules share one.
-    const COUNT: usize = 10_000;
+    // A rule has its name. Until all rules are there, each has the name of its target for itself, which is 24 bytes with the two
+    // counts, and the list of them has room for the next power of two. That it is copied as it grows counts for less, as only
+    // half of them are there when it last does.
+    const COUNT: usize = 8_000;
     let name = |at: usize| format!("{at:0200}.example");
     let line = |at| format!("- DOMAIN,{},DIRECT\n", name(at));
     let text = format!("rules:\n{}", (0..COUNT).map(line).collect::<String>());
@@ -247,7 +248,8 @@ fn the_fields_go_when_the_core_has_its_own_form_of_them() {
     let limit = COUNT * (size_of::<Rule>() + name(0).len()) + table + SMALL;
     println!("the rules: {held} bytes of {limit}");
     assert!(held <= limit, "{held} bytes are held, {limit} at most");
-    let limit = COUNT * (size_of::<Rule>() + 24) + SMALL;
+    let room = COUNT.next_power_of_two() * size_of::<Rule>();
+    let limit = room + COUNT * (name(0).len() + 24) + SMALL;
     println!("the most on the way to them: {most} bytes of {limit}");
     assert!(
         most <= limit,

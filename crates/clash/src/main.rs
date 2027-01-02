@@ -34,7 +34,7 @@ fn main() -> ExitCode {
         println!("Clash Core {} {system} {machine}", clash_core::VERSION);
         return ExitCode::SUCCESS;
     }
-    match run(&flags) {
+    match run(flags) {
         Ok(()) => ExitCode::SUCCESS,
         Err((level, why)) => {
             say(level, &why);
@@ -53,7 +53,7 @@ fn say(level: LogLevel, text: &str) {
     );
 }
 
-fn run(flags: &Flags) -> Result<(), (LogLevel, String)> {
+fn run(flags: Flags) -> Result<(), (LogLevel, String)> {
     let fatal = |what: &'static str| {
         move |why: &dyn ToString| (LogLevel::Error, format!("{what}: {}", why.to_string()))
     };
@@ -90,8 +90,11 @@ fn run(flags: &Flags) -> Result<(), (LogLevel, String)> {
             (text, home.join("config.yaml"))
         }
     };
+    let only_tests = flags.has("t");
+    // The whole profile may be one of them.
+    drop(flags);
     // `file` is where the text is from, if it is from one.
-    let read = |text: &[u8], file: Option<&Path>| match file {
+    let read = |text: Vec<u8>, file: Option<&Path>| match file {
         // Someone may be writing it just now.
         Some(file) if text.is_empty() => {
             Err(format!("configuration file {} is empty", file.display()))
@@ -101,10 +104,10 @@ fn run(flags: &Flags) -> Result<(), (LogLevel, String)> {
     };
     let read_again = |file: &Path| {
         let text = fs::read(file).map_err(|why| why.to_string())?;
-        read(&text, Some(file))
+        read(text, Some(file))
     };
-    let config = read(&text, place.as_deref());
-    if flags.has("t") {
+    let config = read(text, place.as_deref());
+    if only_tests {
         let shown = shown.display();
         return match config {
             Ok(_) => {
@@ -234,8 +237,10 @@ impl Signals {
     }
 }
 
-fn read(text: &[u8], home: PathBuf, keys: Keys) -> Result<Config, Error> {
-    let profile = Profile::read_encrypted(text, &keys)?;
+/// Makes of a profile what the core works with. Its text goes as soon as its fields are read.
+fn read(text: Vec<u8>, home: PathBuf, keys: Keys) -> Result<Config, Error> {
+    let profile = Profile::read_encrypted(&text, &keys)?;
+    drop(text);
     let mut safe_paths: Vec<_> = env::var_os("SAFE_PATHS")
         .map(|all| env::split_paths(&all).collect())
         .unwrap_or_default();
@@ -324,7 +329,7 @@ mod tests {
     /// Starts the program within this process. It ends with the test.
     fn start(words: Vec<String>) {
         let flags = Flags::read(words, |_| None).unwrap();
-        thread::spawn(move || run(&flags));
+        thread::spawn(move || run(flags));
     }
 
     fn free_port() -> u16 {
