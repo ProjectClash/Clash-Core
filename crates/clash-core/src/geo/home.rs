@@ -1,10 +1,15 @@
 //! Finds data files in the folder of the core, and gets from the web those that are missing or broken.
+//!
+//! A file that is there is replaced only by one that came whole, is what it should be, and is on the disk already.
 
+use std::ffi::OsString;
 use std::fmt;
-use std::fs;
+use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use super::Data;
 use crate::Error;
@@ -65,75 +70,172 @@ pub(super) struct Home {
     pub host: Arc<dyn Host>,
 }
 
-/// A data file as mihomo knows it.
-pub(super) struct Kind {
+/// A data file as mihomo knows it, and what is made of it.
+pub(super) struct Kind<T> {
     /// The names it may have, in letters of any size. The last is the one it gets.
     pub names: &'static [&'static str],
     /// What errors call it: at first, and once it had to be replaced.
     pub called: (&'static str, &'static str),
+    /// Opens it.
+    pub make: fn(Data) -> Result<T, Error>,
+    /// Whether the reference takes it, which looks at little of it.
+    pub is_taken: fn(&T) -> bool,
+    /// Whether all of it is what it should be.
+    pub is_whole: fn(&T) -> bool,
 }
 
+impl<T> Kind<T> {
+    pub fn name(&self) -> &'static str {
+        self.names.last().copied().unwrap_or_default()
+    }
+
+    fn open(&self, host: &dyn Host, path: &Path) -> Result<T, Error> {
+        (self.make)(host.open(path).map_err(|why| Error(why.to_string()))?)
+    }
+}
+
+/// Where a file is on the web, and who asks for it.
+pub(super) type From<'a> = (&'a str, &'a str);
+
 impl Home {
-    /// Opens a file and makes something of it. If it is missing it is fetched first, and once more if nothing good can be
-    /// made of it. What comes then is taken as it is.
-    pub fn open<T>(
-        &self,
-        kind: &Kind,
-        (url, user_agent): (&str, &str),
-        make: impl Fn(Data) -> Result<T, Error>,
-        is_good: impl Fn(&T) -> bool,
-    ) -> Result<T, Error> {
-        let (first, later) = kind.called;
-        let missing = |called: &str| {
-            let called = called.to_owned();
-            move |why| Error(format!("can't download {called}: {why}"))
+    /// Opens a file as the reference does. If it is missing it is fetched first, and once more if nothing good can be made of
+    /// it. What comes then is taken as it is, but it stays on the disk only if it is whole.
+    pub fn open<T>(&self, kind: &Kind<T>, from: From<'_>) -> Result<T, Error> {
+        let (path, (first, later)) = (self.find(kind), kind.called);
+        let is_there = path.exists();
+        let made = if is_there {
+            kind.open(&*self.host, &path)
+        } else {
+            fetch(kind, &*self.host, from, &path).map_err(missing(first))?
         };
-        let path = self.find(kind.names);
-        if !path.exists() {
-            self.fetch(url, user_agent, &path).map_err(missing(first))?;
+        match made.ok().filter(kind.is_taken) {
+            Some(made) => Ok(made),
+            None => fetch(kind, &*self.host, from, &path).map_err(missing(later))?,
         }
-        if let Some(made) = self.read(&path, &make).ok().filter(is_good) {
+    }
+
+    /// Opens a file if it is there and whole, without asking the web.
+    pub fn look<T>(&self, kind: &Kind<T>) -> Option<T> {
+        let made = kind.open(&*self.host, &self.find(kind));
+        made.ok().filter(kind.is_whole)
+    }
+
+    /// Gets a file by way of `host`, and only a whole one.
+    pub fn renew<T>(&self, kind: &Kind<T>, host: &dyn Host, from: From<'_>) -> Result<T, Error> {
+        let made = fetch(kind, host, from, &self.find(kind)).map_err(missing(kind.called.0))??;
+        if (kind.is_whole)(&made) {
             return Ok(made);
         }
-        fs::remove_file(&path)
-            .map_err(|why| Error(format!("can't remove invalid {later}: {why}")))?;
-        let path = self.find(kind.names);
-        self.fetch(url, user_agent, &path).map_err(missing(later))?;
-        self.read(&path, &make)
+        let name = kind.name();
+        Err(Error(format!(
+            "what came for {name} is something else, or broken"
+        )))
     }
 
-    fn read<T>(&self, path: &Path, make: impl Fn(Data) -> Result<T, Error>) -> Result<T, Error> {
-        make(self.host.open(path).map_err(|why| Error(why.to_string()))?)
-    }
-
-    fn find(&self, names: &[&str]) -> PathBuf {
+    /// Where a file is, or is to be.
+    fn find<T>(&self, kind: &Kind<T>) -> PathBuf {
         let files = fs::read_dir(&self.folder).into_iter().flatten().flatten();
         let mut found: Vec<_> = files
             .filter(|file| file.file_type().is_ok_and(|kind| !kind.is_dir()))
             .filter_map(|file| file.file_name().into_string().ok())
-            .filter(|file| names.iter().any(|name| equal_fold(name, file)))
+            .filter(|file| kind.names.iter().any(|name| equal_fold(name, file)))
             .collect();
         found.sort_unstable();
-        let usual = names.last().copied().unwrap_or_default();
         self.folder
-            .join(found.first().map_or(usual, String::as_str))
+            .join(found.first().map_or(kind.name(), String::as_str))
+    }
+}
+
+fn missing(called: &'static str) -> impl Fn(String) -> Error {
+    move |why| Error(format!("can't download {called}: {why}"))
+}
+
+/// Gets a file and opens it. If it is whole, it takes the place of the one at `path`.
+fn fetch<T>(
+    kind: &Kind<T>,
+    host: &dyn Host,
+    (url, user_agent): From<'_>,
+    path: &Path,
+) -> Result<Result<T, Error>, String> {
+    let told = |why: io::Error| why.to_string();
+    let (request, asked) = request(url, user_agent)?;
+    let (part, mut file) = Part::create(path).map_err(told)?;
+    (host.fetch(&request, &mut file)).map_err(|why| asked.told(&why))?;
+    let made = kind.open(host, &part.0);
+    if made.as_ref().is_ok_and(kind.is_whole) {
+        part.replace(&file, path).map_err(told)?;
+    }
+    Ok(made)
+}
+
+/// The path of a file that is being written, which no other has. The file goes with this, unless it took another place.
+struct Part(PathBuf);
+
+impl Part {
+    const ENDING: &str = ".part";
+    /// Nobody writes for that long, so what is older was left behind by a process that was killed.
+    const LONG_AGO: Duration = Duration::from_hours(1);
+
+    /// A path next to the file, and nothing at it yet.
+    fn beside(path: &Path) -> Self {
+        static COUNT: AtomicUsize = AtomicUsize::new(0);
+        let (process, count) = (std::process::id(), COUNT.fetch_add(1, Ordering::Relaxed));
+        // Two containers may share a folder, and the process may have the same number in both.
+        let now = (SystemTime::now().duration_since(UNIX_EPOCH)).map_or(0, |now| now.as_nanos());
+        let mut name = path.as_os_str().to_owned();
+        name.push(format!(".{process}-{count}-{now}{}", Self::ENDING));
+        Self(name.into())
     }
 
-    /// Gets a file. It takes its place only once it is whole.
-    fn fetch(&self, url: &str, user_agent: &str, path: &Path) -> Result<(), String> {
-        let (request, url) = request(url, user_agent)?;
-        let mut part = path.as_os_str().to_owned();
-        part.push(".part");
-        let part = PathBuf::from(part);
-        let fetched = fs::File::create(&part)
-            .map_err(|why| why.to_string())
-            .and_then(|mut file| {
-                let fetched = self.host.fetch(&request, &mut file);
-                fetched.map_err(|why| url.told(&why))
+    /// Makes a file that only its owner may read.
+    fn create(path: &Path) -> io::Result<(Self, File)> {
+        Self::clean(path);
+        let part = Self::beside(path);
+        let mut options = File::options();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        let file = options.open(&part.0)?;
+        Ok((part, file))
+    }
+
+    /// Takes away what was left behind.
+    fn clean(path: &Path) {
+        let (Some(folder), Some(name)) = (path.parent(), path.file_name()) else {
+            return;
+        };
+        let is_part = |file: OsString| {
+            let middle = (file.to_str())
+                .and_then(|file| file.strip_prefix(name.to_str()?)?.strip_prefix('.'))
+                .and_then(|file| file.strip_suffix(Self::ENDING));
+            middle.is_some_and(|middle| {
+                !middle.is_empty() && middle.bytes().all(|b| b.is_ascii_digit() || b == b'-')
             })
-            .and_then(|()| fs::rename(&part, path).map_err(|why| why.to_string()));
-        // There may be none, and it does no harm.
-        fetched.inspect_err(|_| drop(fs::remove_file(&part)))
+        };
+        for file in fs::read_dir(folder).into_iter().flatten().flatten() {
+            let age = || file.metadata().ok()?.modified().ok()?.elapsed().ok();
+            if is_part(file.file_name()) && age().is_some_and(|age| age > Self::LONG_AGO) {
+                let _ = fs::remove_file(file.path());
+            }
+        }
+    }
+
+    /// Puts the file at `path` once it is on the disk, so that a loss of power leaves the old one or the new one.
+    fn replace(self, file: &File, path: &Path) -> io::Result<()> {
+        file.sync_all()?;
+        fs::rename(&self.0, path)?;
+        // Not every system can do that with a folder. The file is whole in any case.
+        if let Some(folder) = path.parent().and_then(|folder| File::open(folder).ok()) {
+            let _ = folder.sync_all();
+        }
+        Ok(())
+    }
+}
+
+impl Drop for Part {
+    fn drop(&mut self) {
+        // After it took another place there is none.
+        let _ = fs::remove_file(&self.0);
     }
 }
 

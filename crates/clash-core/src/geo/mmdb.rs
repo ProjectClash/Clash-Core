@@ -1,9 +1,11 @@
 //! Databases in the format of MaxMind: a tree over the bits of an address whose ends point to records.
 
 use std::net::IpAddr;
+use std::sync::{Arc, OnceLock};
 
 use super::Data;
 use crate::Error;
+use crate::addresses::AddressSet;
 
 const MARKER: &[u8] = b"\xab\xcd\xefMaxMind.com";
 /// Zeros between the tree and the records.
@@ -24,7 +26,7 @@ enum Records {
     IpInfoAsn,
 }
 
-pub struct Database {
+pub struct Reader {
     file: Data,
     records: Records,
     /// Where the data starts and ends in the file.
@@ -37,16 +39,65 @@ pub struct Database {
     v4_start: usize,
 }
 
-impl std::fmt::Debug for Database {
+/// What a rule on countries or networks asks. It may have to wait for its file, and as long it holds no address.
+#[derive(Debug)]
+pub struct Database(OnceLock<Source>);
+
+#[derive(Debug)]
+enum Source {
+    File(Arc<Reader>),
+    /// One list of `GeoIP.dat`. The second part turns the answer round.
+    List(Arc<AddressSet>, bool),
+}
+
+impl From<Arc<Reader>> for Database {
+    fn from(file: Arc<Reader>) -> Self {
+        Self(Source::File(file).into())
+    }
+}
+
+impl Database {
+    /// One whose file is not there yet.
+    pub fn waiting() -> Self {
+        Self(OnceLock::new())
+    }
+
+    /// Takes the file it waited for.
+    pub fn put(&self, file: Arc<Reader>) {
+        // If another one came first, that is as good.
+        let _ = self.0.set(Source::File(file));
+    }
+
+    /// Takes the list it waited for.
+    pub fn put_list(&self, list: Arc<AddressSet>, not: bool) {
+        let _ = self.0.set(Source::List(list, not));
+    }
+
+    /// Tells whether an address belongs to a country, given in lower case.
+    pub fn is_in(&self, ip: IpAddr, country: &str) -> bool {
+        match self.0.get() {
+            Some(Source::File(file)) => file.is_in(ip, country),
+            Some(Source::List(list, not)) => list.contains(ip) != *not,
+            None => false,
+        }
+    }
+
+    /// Tells whether an address belongs to a network with this number. Those that belong to none count as 0.
+    pub fn is_from(&self, ip: IpAddr, asn: &str) -> bool {
+        matches!(self.0.get(), Some(Source::File(file)) if file.is_from(ip, asn))
+    }
+}
+
+impl std::fmt::Debug for Reader {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Database")
+        f.debug_struct("Reader")
             .field("records", &self.records)
             .field("nodes", &self.nodes)
             .finish_non_exhaustive()
     }
 }
 
-impl Database {
+impl Reader {
     pub fn open(file: Data) -> Result<Self, Error> {
         let error = |why: &str| Error(format!("error opening database: {why}"));
         let bytes = (*file).as_ref();
@@ -100,6 +151,52 @@ impl Database {
         Ok(database)
     }
 
+    /// Whether it is whole and may be of countries.
+    pub fn is_of_countries(&self) -> bool {
+        (self.names("country") || !self.names("asn")) && self.is_whole()
+    }
+
+    /// Whether it is whole and may be of networks.
+    pub fn is_of_networks(&self) -> bool {
+        let is_other = ["country", "city", "geoip"]
+            .iter()
+            .any(|word| self.names(word));
+        (self.names("asn") || !is_other) && self.is_whole()
+    }
+
+    /// Whether its type has a word in it. There are many types, and of one that has no such word nobody knows.
+    fn names(&self, word: &str) -> bool {
+        let about = self.about();
+        let kind = about
+            .field(0, "database_type")
+            .and_then(|at| about.text(at));
+        kind.is_some_and(|kind| crate::rules::text::lower(kind).contains(word))
+    }
+
+    /// What the file says of itself.
+    fn about(&self) -> Section<'_> {
+        Section(&(*self.file).as_ref()[self.data.1 + MARKER.len()..])
+    }
+
+    /// Goes through all nodes and all records, and sees whether each leads to a place within the file. What the file says of
+    /// itself stands at its end, so that one that was cut ends within that, if it has any of it.
+    fn is_whole(&self) -> bool {
+        let (start, end) = self.data;
+        let bytes = (*self.file).as_ref();
+        let is_in_place =
+            |to: usize| to <= self.nodes || (GAP..GAP + end - start).contains(&(to - self.nodes));
+        let node =
+            |node| is_in_place(self.child(node, false)) && is_in_place(self.child(node, true));
+        (bytes[start - GAP..start].iter()).all(|&byte| byte == 0)
+            && (0..self.nodes).all(node)
+            && self.section().is_whole()
+            && self.about().is_whole()
+    }
+
+    fn section(&self) -> Section<'_> {
+        Section(&(*self.file).as_ref()[self.data.0..self.data.1])
+    }
+
     fn child(&self, node: usize, right: bool) -> usize {
         let size = self.record_size / 4;
         let node = &(*self.file).as_ref()[node * size..][..size];
@@ -130,9 +227,8 @@ impl Database {
             node = self.child(node, bits >> 127 == 1);
             bits <<= 1;
         }
-        let section = Section(&(*self.file).as_ref()[self.data.0..self.data.1]);
         let at = node.checked_sub(self.nodes)?.checked_sub(GAP)?;
-        Some((section, at))
+        Some((self.section(), at))
     }
 
     /// Tells whether an address belongs to a country, given in lower case.
@@ -278,6 +374,30 @@ impl<'a> Section<'a> {
         std::iter::successors(first, move |&at| self.after(at)).take(count)
     }
 
+    /// Whether it is made of values, one behind the other, up to its end.
+    fn is_whole(self) -> bool {
+        self.left_at_end() == Some(0)
+    }
+
+    /// How many values its maps and lists lack where it ends, or nothing if it ends within one or has something else.
+    fn left_at_end(self) -> Option<usize> {
+        let (mut at, mut left) = (0, 0_usize);
+        while at < self.0.len() {
+            let (kind, size, content) = self.head(at)?;
+            let (within, length) = match kind {
+                POINTER if size >= self.0.len() => return None,
+                POINTER | BOOL => (0, 0),
+                MAP => (size.checked_mul(2)?, 0),
+                LIST => (size, 0),
+                ..=15 => (0, size),
+                _ => return None,
+            };
+            left = left.saturating_sub(1).checked_add(within)?;
+            at = content.checked_add(length)?;
+        }
+        (at == self.0.len()).then_some(left)
+    }
+
     /// Where the next value starts.
     fn after(self, mut at: usize) -> Option<usize> {
         let mut left = 1_usize;
@@ -306,7 +426,7 @@ mod tests {
     #[test]
     fn a_node_keeps_all_bits_of_its_halves() {
         let halves = |record_size, node: &[u8]| {
-            let database = Database {
+            let database = Reader {
                 file: Arc::new(node.to_vec()),
                 records: Records::Sing,
                 data: (0, 0),

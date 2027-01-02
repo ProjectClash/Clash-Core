@@ -192,11 +192,29 @@ fn load(case: &Case, files: &Arc<Files>, home: &Path) -> Answer {
 
 /// The reference takes a database that is still broken, and exits when the first connection asks it. This core refuses it.
 const TAKEN_BROKEN: &[&str] = &["broken-web", "broken-both", "other-file"];
-/// A file whose name is not written as usual gets the usual name once it was replaced. The reference looks for
-/// `GeoSite.dat` by the old name then and fails, and keeps that of `ASN.mmdb`.
+/// A file whose name is not written as usual is replaced where it is. The reference takes it away first, looks for
+/// `GeoSite.dat` by the old name and fails.
 const OLD_NAME: &str = "broken-other-case";
-/// The reference leaves behind the part that it got.
-const CUT: &str = "cut";
+/// The first of two files is the one that is asked, and so the one that is replaced. The reference takes it away and
+/// replaces the other one.
+const TWO: &[&str] = &["two", "two-broken"];
+/// What came is broken, something else or not all of it, or nothing came. Then the folder stays as it was. The reference has
+/// taken away by then what was there, and leaves what it got.
+const NOTHING_GOOD: &[&str] = &[
+    "broken-web",
+    "broken-both",
+    "other-file",
+    "no-answer-broken",
+    "cut",
+    "cut-broken",
+];
+/// Most files of `short/` end early. Nobody can see that of those which end where a list does, as the last two do.
+const LOOK_WHOLE: &[&str] = &[
+    "short/list-16",
+    "short/site-22",
+    "short/list-32",
+    "short/site-53",
+];
 
 #[test]
 fn missing_and_broken_files_are_fetched() {
@@ -237,9 +255,18 @@ fn missing_and_broken_files_are_fetched() {
                 got.home = got.home.into_iter().map(usual).collect();
                 want.home = want.home.into_iter().map(usual).collect();
             }
-            if what.starts_with(CUT) {
-                assert!(got.home.is_empty(), "{name}: {:?}", got.home);
-                want.home.clear();
+            if TWO.contains(&what) {
+                let new = want.home.remove("geoip.db").expect(name);
+                want.home.clone_from(&case.home);
+                want.home.insert("Country.mmdb".to_owned(), new);
+            }
+            let is_short = kind == "short" && !LOOK_WHOLE.contains(&name.as_str());
+            if NOTHING_GOOD.contains(&what) || is_short {
+                assert!(
+                    want.home != case.home || what == "broken-both",
+                    "{name} leaves the folder as it was now"
+                );
+                want.home.clone_from(&case.home);
             }
             if got != want {
                 wrong.push(format!("{name}\n  got  {got:?}\n  want {want:?}"));

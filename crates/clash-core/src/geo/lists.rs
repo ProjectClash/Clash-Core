@@ -1,6 +1,7 @@
 //! `GeoSite.dat` and `GeoIP.dat`: lists by name, in the wire format of Protocol Buffers.
 
 use std::net::IpAddr;
+use std::sync::{Arc, OnceLock};
 
 use regex_automata::meta::Regex;
 
@@ -9,15 +10,49 @@ use crate::addresses::AddressSet;
 use crate::domains::{self, DomainSet};
 use crate::rules::text;
 
-/// The domains of one list.
+/// What a rule on a list of domains asks. It may have to wait for its file, and as long no domain fits.
 #[derive(Debug)]
 pub struct SiteMatcher {
+    list: OnceLock<Arc<SiteList>>,
+    /// Whether the answer is turned round, once there is one.
+    not: bool,
+}
+
+impl From<Arc<SiteList>> for SiteMatcher {
+    fn from(list: Arc<SiteList>) -> Self {
+        let (list, not) = (list.into(), false);
+        Self { list, not }
+    }
+}
+
+impl SiteMatcher {
+    /// One whose file is not there yet.
+    pub fn waiting(not: bool) -> Self {
+        let list = OnceLock::new();
+        Self { list, not }
+    }
+
+    /// Takes the list it waited for.
+    pub fn put(&self, list: Arc<SiteList>) {
+        // If another one came first, that is as good.
+        let _ = self.list.set(list);
+    }
+
+    /// Tells whether a domain fits, given in lower case.
+    pub fn contains(&self, domain: &str) -> bool {
+        (self.list.get()).is_some_and(|list| list.contains(domain) != self.not)
+    }
+}
+
+/// The domains of one list.
+#[derive(Debug)]
+pub struct SiteList {
     domains: DomainSet,
     keywords: Vec<String>,
     patterns: Vec<Regex>,
 }
 
-impl SiteMatcher {
+impl SiteList {
     /// Tells whether the list holds a domain, given in lower case.
     pub fn contains(&self, domain: &str) -> bool {
         self.domains.contains(domain)
@@ -27,24 +62,81 @@ impl SiteMatcher {
 }
 
 /// Reads the domains of a list that have all of the attributes.
-pub fn sites(file: &[u8], name: &str, attributes: &[&str]) -> Result<SiteMatcher, String> {
+pub fn sites(file: &[u8], name: &str, attributes: &[&str]) -> Result<SiteList, String> {
+    let mut set = domains::Builder::default();
+    let (mut keywords, mut patterns) = (Vec::new(), Vec::new());
+    let mut suffix = String::new();
+    each_site(file, name, attributes, |kind, value| {
+        match kind {
+            0 => keywords.push(value.to_owned()),
+            1 => patterns.push(regexp::compile(value)?),
+            2 => {
+                suffix.clear();
+                suffix.push_str("+.");
+                suffix.push_str(value);
+                set.insert(&suffix)?;
+            }
+            3 => set.insert(value)?,
+            _ => {}
+        }
+        Ok(())
+    })?;
+    Ok(SiteList {
+        domains: set.build(),
+        keywords,
+        patterns,
+    })
+}
+
+/// Whether `sites` can read all of a list. It goes through the list and keeps nothing of it.
+pub fn has_sites(file: &[u8], name: &str) -> bool {
+    let is_good = |kind, value: &str| match kind {
+        1 => regexp::compile(value).map(drop),
+        2 | 3 if is_plain(value) => Ok(()),
+        2 => domains::split(&format!("+.{value}")).map(drop),
+        3 => domains::split(value).map(drop),
+        _ => Ok(()),
+    };
+    each_site(file, name, &[], is_good).is_ok()
+}
+
+/// Whether a domain is one of those that are no pattern and cannot be wrong, as nearly all are.
+fn is_plain(domain: &str) -> bool {
+    let mut last = b'.';
+    for byte in domain.bytes() {
+        let is_fine = byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'.' && last != b'.';
+        if !is_fine {
+            return false;
+        }
+        last = byte;
+    }
+    last != b'.'
+}
+
+/// Goes through the domains of a list that have all of the attributes, each with its kind.
+fn each_site(
+    file: &[u8],
+    name: &str,
+    attributes: &[&str],
+    mut each: impl FnMut(u64, &str) -> Result<(), String>,
+) -> Result<(), String> {
     const FILE: &str = "GeoSite.dat";
     let failed = |why: &str| format!("failed to decode geodata file: {FILE}, base error: {why}");
     let broken = || failed(BROKEN);
     let list = find(file, name).map_err(|()| broken())?;
     let list = list.ok_or_else(|| failed(&format!("list {name} not found in {FILE}")))?;
-    let mut set = domains::Builder::default();
-    let (mut keywords, mut patterns) = (Vec::new(), Vec::new());
+    let mut keys = Vec::new();
     for field in Fields(list) {
         let (2, Field::Bytes(domain)) = field.ok_or_else(broken)? else {
             continue;
         };
-        let (mut kind, mut value, mut keys) = (0, "", Vec::new());
+        let (mut kind, mut value) = (0, "");
+        keys.clear();
         for field in Fields(domain) {
             match field.ok_or_else(broken)? {
                 (1, Field::Number(number)) => kind = number,
                 (2, Field::Bytes(bytes)) => {
-                    value = std::str::from_utf8(bytes).map_err(|_| broken())?
+                    value = std::str::from_utf8(bytes).map_err(|_| broken())?;
                 }
                 (3, Field::Bytes(attribute)) => {
                     for field in Fields(attribute) {
@@ -57,32 +149,31 @@ pub fn sites(file: &[u8], name: &str, attributes: &[&str]) -> Result<SiteMatcher
             }
         }
         let has = |attribute: &&str| keys.iter().any(|key| text::equal_fold(key, attribute));
-        if !attributes.iter().all(has) {
-            continue;
-        }
-        match kind {
-            0 => keywords.push(value.to_owned()),
-            1 => patterns.push(regexp::compile(value)?),
-            2 => set.insert(&format!("+.{value}"))?,
-            3 => set.insert(value)?,
-            _ => {}
+        if attributes.iter().all(has) {
+            each(kind, value)?;
         }
     }
-    Ok(SiteMatcher {
-        domains: set.build(),
-        keywords,
-        patterns,
-    })
+    Ok(())
 }
 
 /// Reads the networks of a list.
 pub fn addresses(file: &[u8], name: &str) -> Result<AddressSet, String> {
+    let mut set = AddressSet::default();
+    each_network(file, name, |ip, bits| set.insert(ip, bits))?;
+    Ok(set.finish())
+}
+
+/// Whether `addresses` can read all of a list. It goes through the list and keeps nothing of it.
+pub fn has_addresses(file: &[u8], name: &str) -> bool {
+    each_network(file, name, |_, _| {}).is_ok()
+}
+
+fn each_network(file: &[u8], name: &str, mut each: impl FnMut(IpAddr, u8)) -> Result<(), String> {
     const FILE: &str = "GeoIP.dat";
     let failed = |why: &str| format!("failed to decode geodata file: {FILE}, base error: {why}");
     let broken = || failed(BROKEN);
     let list = find(file, name).map_err(|()| broken())?;
     let list = list.ok_or_else(|| failed(&format!("country code {name} not found in {FILE}")))?;
-    let mut set = AddressSet::default();
     for field in Fields(list) {
         let (2, Field::Bytes(network)) = field.ok_or_else(broken)? else {
             continue;
@@ -103,11 +194,78 @@ pub fn addresses(file: &[u8], name: &str) -> Result<AddressSet, String> {
         let ip = ip.ok_or("error when loading GeoIP: invalid IP")?;
         let width = if ip.is_ipv4() { 32 } else { 128 };
         match u8::try_from(bits) {
-            Ok(bits) if bits <= width => set.insert(ip, bits),
+            Ok(bits) if bits <= width => each(ip, bits),
             _ => return Err("error when loading GeoIP: not valid ipcidr range".to_owned()),
         }
     }
-    Ok(set.finish())
+    Ok(())
+}
+
+/// Whether a file is whole and holds lists of domains. It goes through the bytes and keeps none.
+pub fn are_sites(file: &[u8]) -> bool {
+    are_lists(file, |domain| {
+        let mut has_value = false;
+        for field in Fields(domain) {
+            match field? {
+                (1, Field::Number(_)) => {}
+                (2, Field::Bytes(value)) => {
+                    has_value = !std::str::from_utf8(value).ok()?.is_empty();
+                }
+                (3, Field::Bytes(attribute)) => {
+                    for field in Fields(attribute) {
+                        if let (1, Field::Bytes(key)) = field? {
+                            std::str::from_utf8(key).ok()?;
+                        }
+                    }
+                }
+                (1..=3, _) => return None,
+                _ => {}
+            }
+        }
+        has_value.then_some(())
+    })
+}
+
+/// Whether a file is whole and holds lists of networks.
+pub fn are_addresses(file: &[u8]) -> bool {
+    are_lists(file, |network| {
+        let (mut width, mut bits) = (None, 0);
+        for field in Fields(network) {
+            match field? {
+                (1, Field::Bytes(ip)) => width = Some(ip.len() as u64 * 8),
+                (2, Field::Number(number)) => bits = number,
+                (1 | 2, _) => return None,
+                _ => {}
+            }
+        }
+        let width = width.filter(|width| matches!(width, 32 | 128))?;
+        (bits <= width).then_some(())
+    })
+}
+
+/// Goes through all lists of a file. Each needs a name, and `entry` looks at each of its entries.
+fn are_lists(file: &[u8], entry: impl Fn(&[u8]) -> Option<()>) -> bool {
+    let list = |list| {
+        let mut is_named = false;
+        for field in Fields(list) {
+            match field? {
+                (1, Field::Bytes(name)) => is_named = !std::str::from_utf8(name).ok()?.is_empty(),
+                (2, Field::Bytes(content)) => entry(content)?,
+                (1 | 2, _) => return None,
+                _ => {}
+            }
+        }
+        is_named.then_some(())
+    };
+    let mut is_empty = true;
+    for field in Fields(file) {
+        match field {
+            Some((1, Field::Bytes(content))) if list(content).is_some() => is_empty = false,
+            Some((2.., _)) => {}
+            _ => return false,
+        }
+    }
+    !is_empty
 }
 
 /// What the reference says of a message that breaks off or makes no sense.
@@ -226,6 +384,53 @@ impl<'a> Fields<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The check that builds no list agrees with what builds it, whatever a list holds.
+    #[test]
+    fn a_list_is_good_if_it_can_be_read() {
+        let field = |key: u8, content: &[u8]| {
+            let length = u8::try_from(content.len()).expect("short");
+            [&[key << 3 | 2, length][..], content].concat()
+        };
+        let (mut good, mut bad) = (0, 0);
+        for value in [
+            "a.example",
+            "A-1.example",
+            "a",
+            "",
+            ".",
+            ".a",
+            "a.",
+            "a..b",
+            " a",
+            "a ",
+            "a_b.example",
+            "+.a",
+            "+",
+            "a.+.b",
+            "*.a",
+            "a*.b",
+            "b\u{fc}cher.example",
+            "(",
+            "a{2,1}",
+            "^a$",
+            "1.2",
+        ] {
+            for kind in 0..=5 {
+                let domain = [&[8, kind][..], &field(2, value.as_bytes())].concat();
+                let list = [field(1, b"CN"), field(2, &domain)].concat();
+                let file = field(1, &list);
+                let can_be_read = sites(&file, "cn", &[]).is_ok();
+                assert_eq!(has_sites(&file, "cn"), can_be_read, "{kind} {value}");
+                *(if can_be_read { &mut good } else { &mut bad }) += 1;
+            }
+        }
+        assert!(good > 20 && bad > 20, "{good} and {bad}");
+        for end in 0..=ADDRESSES.len() {
+            let file = &ADDRESSES[..end];
+            assert_eq!(has_addresses(file, "cn"), addresses(file, "cn").is_ok());
+        }
+    }
 
     /// One list `cn` with a full domain and a network written by hand.
     const SITES: &[u8] = b"\x0a\x0f\x0a\x02CN\x12\x09\x08\x03\x12\x05a.com";
