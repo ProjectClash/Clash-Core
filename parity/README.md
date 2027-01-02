@@ -82,9 +82,17 @@ a file, and whether or not such a proxy works.** If that cannot be told, it refu
 
 The same holds for an option of a proxy that is not there yet, such as `flow`, and for what its `dialer-proxy` leads to. Each
 protocol, each transport and TLS are asked about their options when the profile is read, so that none of them refuses anything
-later that the profile already said. Where only a connection shows it, as with a server whose name a server of DNS over QUIC would
-have to tell, a group stops there as well, from the first test that comes to it. What the reference cannot do either, such as
-a fingerprint that is none, makes a proxy that does not work, and groups go on without it.
+later that the profile already said. Where only a connection shows it, a group stops there as well, from the first test that
+comes to it:
+
+- The name of a server could be known to a server of DNS that cannot be asked yet, and none of the others that are asked for it
+  has an answer, whether they fail or keep quiet. One that answers is believed.
+- A server shows a certificate that TLS here does not take and that of the reference does. `proxies/tls.rs` lists them.
+- A server refuses the greeting of this core and takes that of the reference, as one does that knows nothing newer than AES with
+  CBC. It does not say so, so that the other greeting is sent over a second connection to see it.
+
+What the reference cannot do either, such as a fingerprint that is none, makes a proxy that does not work, and groups go on
+without it. So they do if a server is down, or the servers of DNS that the profile has for its name are.
 
 Nothing ever goes around a proxy. Whatever goes wrong on the way to its server ends the connection, and so it does in the
 reference. In this it differs:

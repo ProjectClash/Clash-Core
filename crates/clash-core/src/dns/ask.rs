@@ -10,7 +10,7 @@ use std::time::Duration;
 use bytes::Bytes;
 use h2::client::SendRequest;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::time::{Instant, timeout};
+use tokio::time::Instant;
 use tokio_rustls::client::TlsStream;
 
 use super::message::{A, AAAA, Message, OPT, Piece, Record};
@@ -18,6 +18,7 @@ use super::system::Servers;
 use super::{Asking, Resolver, first_of};
 use crate::base64;
 use crate::config::{NameServer, Transport};
+use crate::failure::{Doubt, Failure};
 use crate::stream::BoxStream;
 use crate::tls::{Client, Trust};
 use crate::tunnel::Tunnel;
@@ -102,6 +103,8 @@ pub struct Connector {
     way: Way,
     /// Finds the address of the server itself.
     finder: Option<Arc<Resolver>>,
+    /// What is known of the ways to it that are being opened. Several who ask may wait for one of them.
+    doubt: Doubt,
 }
 
 impl fmt::Debug for Connector {
@@ -169,6 +172,7 @@ impl Connector {
             server,
             way,
             finder,
+            doubt: Doubt::default(),
         })
     }
 
@@ -187,6 +191,7 @@ impl Connector {
                 has_usual: true,
             },
             finder: None,
+            doubt: Doubt::default(),
         }
     }
 
@@ -248,7 +253,9 @@ impl Connector {
         &'a self,
         tunnel: &'a Arc<Tunnel>,
         question: &'a Message,
+        doubt: &'a Doubt,
     ) -> Asking<'a, Message> {
+        doubt.follow(&self.doubt);
         let asked = async move {
             match &self.way {
                 Way::Udp => self.over_udp(tunnel, question).await,
@@ -265,35 +272,34 @@ impl Connector {
                     }
                     let asked = all.into_iter().map(|one| {
                         let (tunnel, question) = (Arc::clone(tunnel), question.clone());
-                        async move { one.ask(&tunnel, &question).await }
+                        async move { one.ask(&tunnel, &question, &Doubt::default()).await }
                     });
                     first_of(asked).await
                 }
                 Way::Code(_) => Ok(question.clone()),
-                Way::Missing(what) => Err(format!("{what} is not supported yet")),
+                Way::Missing(what) => Err(Failure::undone(format!("{what} is not supported yet"))),
             }
         };
         // To find a server may take another one, so that this comes back here.
-        Box::pin(async move {
-            let answer = timeout(PATIENCE, asked).await;
-            answer.unwrap_or_else(|_| Err("context deadline exceeded".to_owned()))
-        })
+        Box::pin(async move { self.doubt.within(PATIENCE, asked).await })
     }
 
-    async fn stream(&self, tunnel: &Arc<Tunnel>, address: &str) -> Result<BoxStream, String> {
+    async fn stream(&self, tunnel: &Arc<Tunnel>, address: &str) -> Result<BoxStream, Failure> {
         let (host, port) = host_and_port(address);
         let finder = self.finder.as_ref();
-        let opened = tunnel.open_for_dns(host, port, &self.server.proxy, finder);
-        opened.await.map_err(|why| why.why)
+        let doubt = self.doubt.part();
+        let opened = tunnel.open_for_dns(host, port, &self.server.proxy, finder, &doubt);
+        opened.await
     }
 
-    async fn over_udp(&self, tunnel: &Arc<Tunnel>, question: &Message) -> Result<Message, String> {
+    async fn over_udp(&self, tunnel: &Arc<Tunnel>, question: &Message) -> Result<Message, Failure> {
         let (host, port) = host_and_port(&self.server.address);
         let finder = self.finder.as_ref();
-        let opened = tunnel.packets_for_dns(host, port, &self.server.proxy, finder);
-        let (packets, to) = opened.await.map_err(|why| why.why)?;
+        let doubt = self.doubt.part();
+        let opened = tunnel.packets_for_dns(host, port, &self.server.proxy, finder, &doubt);
+        let (packets, to) = opened.await?;
         let asked = question.write().map_err(|why| why.0.to_owned())?;
-        let shown = |why: std::io::Error| crate::socket::say(&why);
+        let shown = |why: std::io::Error| Failure::of_kind(why.kind(), crate::socket::say(&why));
         packets.send(&asked, to).await.map_err(shown)?;
         // The client may have said that it takes more than is usual.
         let mut room = vec![0; question.room().max(4096)];
@@ -315,12 +321,12 @@ impl Connector {
             });
             return self.over_tcp(tunnel, question).await;
         }
-        answer
+        Ok(answer?)
     }
 
-    async fn over_tcp(&self, tunnel: &Arc<Tunnel>, question: &Message) -> Result<Message, String> {
+    async fn over_tcp(&self, tunnel: &Arc<Tunnel>, question: &Message) -> Result<Message, Failure> {
         let mut stream = self.stream(tunnel, &self.server.address).await?;
-        exchange(&mut stream, question).await
+        Ok(exchange(&mut stream, question).await?)
     }
 
     async fn over_tls(
@@ -329,7 +335,7 @@ impl Connector {
         client: &Client,
         spare: Option<&Spare<TlsStream<BoxStream>>>,
         question: &Message,
-    ) -> Result<Message, String> {
+    ) -> Result<Message, Failure> {
         loop {
             let old = spare.and_then(take);
             let is_old = old.is_some();
@@ -339,7 +345,7 @@ impl Connector {
                     let stream = self.stream(tunnel, &self.server.address).await?;
                     let (host, _) = host_and_port(&self.server.address);
                     let greeted = client.connect(host, stream).await;
-                    greeted.map_err(|why| why.to_string())?
+                    greeted.map_err(|why| Failure::of_kind(why.kind(), why.to_string()))?
                 }
             };
             match exchange(&mut stream, question).await {
@@ -351,7 +357,7 @@ impl Connector {
                 }
                 // The server may have closed it long ago.
                 Err(_) if is_old => {}
-                Err(why) => return Err(why),
+                Err(why) => return Err(why.into()),
             }
         }
     }
@@ -362,7 +368,7 @@ impl Connector {
         url: &Url,
         links: &Links,
         question: &Message,
-    ) -> Result<Message, String> {
+    ) -> Result<Message, Failure> {
         // The same question is then the same request, which others may keep the answer to.
         let asked = Message {
             id: 0,
@@ -384,13 +390,13 @@ impl Connector {
                 Ok(answer) => break answer,
                 // The server may have closed it long ago.
                 Err(_) if is_old && tries.next().is_some() => {}
-                Err(why) => return Err(why),
+                Err(why) => return Err(why.into()),
             }
         };
         let shown = &self.server.address;
         if answer.status != 200 {
             let status = answer.status;
-            return Err(format!("expected status 200, got {status} from {shown}"));
+            return Err(format!("expected status 200, got {status} from {shown}").into());
         }
         let answer = Message::read(&answer.body)
             .map_err(|why| format!("unpacking response from {shown}: {}", why.0))?;
@@ -406,11 +412,16 @@ impl Connector {
         tunnel: &Arc<Tunnel>,
         url: &Url,
         links: &Links,
-    ) -> Result<(Link, bool), String> {
+    ) -> Result<(Link, bool), Failure> {
         if let Some(link) = take(&links.spare) {
             return Ok((link, true));
         }
-        let shown = |why: std::io::Error| format!("requesting {}: {why}", self.server.address);
+        let shown = |why: std::io::Error| {
+            Failure::of_kind(
+                why.kind(),
+                format!("requesting {}: {why}", self.server.address),
+            )
+        };
         let Some(client) = &links.client else {
             let stream = self.stream(tunnel, &url.host).await?;
             return Ok((Link::new(stream, false).await.map_err(shown)?, false));
@@ -484,6 +495,7 @@ fn plain_at(address: &str) -> Connector {
         },
         way: Way::Udp,
         finder: None,
+        doubt: Doubt::default(),
     }
 }
 
@@ -545,7 +557,12 @@ impl Server {
     }
 
     /// Asks.
-    pub async fn ask(&self, tunnel: &Arc<Tunnel>, question: &Message) -> Result<Message, String> {
+    pub async fn ask(
+        &self,
+        tunnel: &Arc<Tunnel>,
+        question: &Message,
+        doubt: &Doubt,
+    ) -> Result<Message, Failure> {
         let is_left_out = |kind: u16| self.left_out.contains(&kind);
         if question
             .questions
@@ -560,7 +577,7 @@ impl Server {
             question
         });
         let question = with_subnet.as_ref().unwrap_or(question);
-        let mut answer = self.connector.ask(tunnel, question).await?;
+        let mut answer = self.connector.ask(tunnel, question, doubt).await?;
         if !self.left_out.is_empty() {
             for records in answer.sections() {
                 records.retain(|record| !is_left_out(record.kind));

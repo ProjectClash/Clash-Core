@@ -12,6 +12,7 @@ mod core;
 mod dns;
 mod domains;
 mod error;
+mod failure;
 pub mod geo;
 mod http1;
 mod inbound;

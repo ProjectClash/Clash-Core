@@ -16,6 +16,8 @@ use crate::Error;
 use crate::config::proxy_options::SingMux;
 use crate::config::{IpVersion, Outbound, Outbounds, Proxy, ProxyKind};
 use crate::dns::{Whose, serve};
+use crate::failure::Doubt;
+pub use crate::failure::Failure;
 use crate::packets::{BoxPackets, Direct, Packets};
 use crate::proxies::address::{self, Address};
 use crate::proxies::{self, Opening, Protocol, Way};
@@ -27,40 +29,6 @@ use crate::tunnel::{Latest, Session, Tunnel};
 
 /// How long `REJECT-DROP` keeps a client waiting.
 const DROP_TIME: Duration = Duration::from_secs(60);
-
-/// Why there is no way to a target.
-#[derive(Clone, Debug)]
-pub struct Failure {
-    pub why: String,
-    /// Whether trying again is of no use.
-    pub is_final: bool,
-    /// What this core cannot use yet, if that is why: a proxy, or a group with the file of a provider. Then this says nothing
-    /// about whether the way works.
-    pub lacks: Option<Arc<Station>>,
-    /// Whether that is so, but nobody said yet what lacks it: the one whose way this was.
-    pub is_undone: bool,
-}
-
-impl<T: Into<String>> From<T> for Failure {
-    fn from(why: T) -> Self {
-        Self {
-            why: why.into(),
-            is_final: false,
-            lacks: None,
-            is_undone: false,
-        }
-    }
-}
-
-impl Failure {
-    /// Says what failed in front of why.
-    pub fn of(self, what: &str) -> Self {
-        Self {
-            why: format!("{what}: {}", self.why),
-            ..self
-        }
-    }
-}
 
 /// Whether packets can go out through a proxy.
 pub fn takes_udp(proxy: &Proxy) -> bool {
@@ -91,7 +59,7 @@ enum Exit<'a> {
 
 /// Finds the way out of a proxy, or says why there is none. This is the one place that knows which proxies can be spoken:
 /// whatever has no way here is refused, and no group goes around it.
-fn exit(proxy: &Proxy) -> Result<Exit<'_>, String> {
+fn exit(proxy: &Proxy) -> Result<Exit<'_>, Failure> {
     use ProxyKind as K;
     match proxy.kind {
         K::Direct | K::Compatible => Ok(Exit::Direct),
@@ -99,10 +67,12 @@ fn exit(proxy: &Proxy) -> Result<Exit<'_>, String> {
         K::RejectDrop => Ok(Exit::Drop),
         K::Dns => Ok(Exit::Dns),
         // A connection for each would get there as well, but the server may only take them together.
-        _ if proxy.smux.as_ref().is_some_and(|smux| smux.enabled) => Err(format!("smux{NOT_YET}")),
+        _ if proxy.smux.as_ref().is_some_and(|smux| smux.enabled) => {
+            Err(Failure::undone(format!("smux{NOT_YET}")))
+        }
         kind => match proxies::of(&proxy.options) {
             Some(protocol) => Ok(Exit::Server(protocol)),
-            None => Err(format!("{}{NOT_YET}", kind.name())),
+            None => Err(Failure::undone(format!("{}{NOT_YET}", kind.name()))),
         },
     }
 }
@@ -121,7 +91,7 @@ pub fn unspoken(proxy: &Proxy, outbounds: &Outbounds) -> Option<String> {
             why.or_else(|| undone(protocol, !proxy.options.is_greeting_plain(), outbounds))
         }
         Ok(_) => None,
-        Err(why) => Some(why),
+        Err(why) => Some(why.why),
     }
 }
 
@@ -272,12 +242,10 @@ impl Own {
             })
         };
         if is_own {
-            return Err(Failure {
-                why: format!("reject loopback connection to: {}", session.target()),
-                is_final: true,
-                lacks: None,
-                is_undone: false,
-            });
+            let to = session.target();
+            return Err(Failure::lasting(format!(
+                "reject loopback connection to: {to}"
+            )));
         }
         Ok(())
     }
@@ -318,19 +286,29 @@ impl Drop for Above {
     }
 }
 
-/// By when something has to be open, and the way that it is a part of, if it leads to the server of a proxy.
+/// By when something has to be open, what is known of it before, and the way that it is a part of, if it leads to the server of a
+/// proxy.
 pub struct Until {
     pub end: Instant,
+    pub doubt: Doubt,
     above: Option<Arc<Above>>,
 }
 
 impl From<Instant> for Until {
     fn from(end: Instant) -> Self {
-        Self { end, above: None }
+        Self::new(end, Doubt::default())
     }
 }
 
 impl Until {
+    pub fn new(end: Instant, doubt: Doubt) -> Self {
+        Self {
+            end,
+            doubt,
+            above: None,
+        }
+    }
+
     /// Whether what is opened now has to have a stack of its own.
     pub fn is_deep(&self) -> bool {
         (self.above.as_ref()).is_some_and(|above| above.count.is_multiple_of(LAYERS))
@@ -353,6 +331,7 @@ pub struct ToServer<'a> {
     tunnel: &'a Arc<Tunnel>,
     proxy: &'a Proxy,
     end: Instant,
+    doubt: Doubt,
     own: Arc<Above>,
     /// What went wrong on it. A protocol only hands on what that says.
     failed: Mutex<Option<Failure>>,
@@ -365,12 +344,8 @@ impl<'a> ToServer<'a> {
         let mut above = until.above.as_deref();
         while let Some(way) = above {
             if way.proxy == number {
-                return Err(Failure {
-                    why: format!("dialer-proxy of {} leads back to it", proxy.name),
-                    is_final: true,
-                    lacks: None,
-                    is_undone: false,
-                });
+                let why = format!("dialer-proxy of {} leads back to it", proxy.name);
+                return Err(Failure::lasting(why));
             }
             above = way.above.as_deref();
         }
@@ -378,6 +353,7 @@ impl<'a> ToServer<'a> {
             tunnel,
             proxy,
             end: until.end,
+            doubt: until.doubt,
             own: Arc::new(Above {
                 proxy: number,
                 count: 1 + until.above.as_ref().map_or(0, |above| above.count),
@@ -391,6 +367,7 @@ impl<'a> ToServer<'a> {
     fn until(&self) -> Until {
         Until {
             end: self.end,
+            doubt: self.doubt.clone(),
             above: Some(Arc::clone(&self.own)),
         }
     }
@@ -411,12 +388,13 @@ impl<'a> ToServer<'a> {
             return (tunnel.connect_by(dialer, host, number, self.until())).await;
         }
         let (setup, host) = (self.setup(), host_of(host, number)?);
-        let all = (tunnel.names).find(tunnel, Whose::Proxy, host, setup.version);
+        let all = (tunnel.names).find(tunnel, Whose::Proxy, host, setup.version, &self.doubt);
         let all = all.await.map_err(|why| why.of("dns resolve failed"))?;
         let Ok(port) = u16::try_from(number) else {
             return Err(format!("dial tcp: address {number}: invalid port").into());
         };
-        Ok(Box::new(setup.dial(&all, port).await?))
+        let dialed = setup.dial(&all, port).await;
+        Ok(Box::new(dialed.map_err(Failure::of_dialing)?))
     }
 
     async fn find(&self, version: Option<IpVersion>) -> Result<SocketAddr, Failure> {
@@ -424,7 +402,7 @@ impl<'a> ToServer<'a> {
         let (host, number) = self.proxy.server();
         let host = host_of(host, number)?;
         let version = version.unwrap_or(setup.version);
-        let ip = (tunnel.names).find_one(tunnel, Whose::Proxy, host, version);
+        let ip = (tunnel.names).find_one(tunnel, Whose::Proxy, host, version, &self.doubt);
         let ip = ip.await?;
         match u16::try_from(number) {
             Ok(port) => Ok(setup.place(ip, port)),
@@ -451,23 +429,15 @@ impl<'a> ToServer<'a> {
 
     /// Why a protocol found no way to its target. What it cannot do yet is known when the profile is read, as far as that alone
     /// says it. What only comes out now says nothing about whether the proxy works, so that no group goes around it, either.
-    fn failure(self, why: &io::Error, station: &Arc<Station>) -> Failure {
-        let failed = self.failed.into_inner();
-        let is_unsupported = why.kind() == io::ErrorKind::Unsupported;
-        let below = failed.unwrap_or_else(PoisonError::into_inner);
-        let (is_final, mut lacks, is_undone) = match below {
-            Some(below) => (below.is_final, below.lacks, below.is_undone),
-            None => (is_unsupported, None, is_unsupported),
-        };
-        if is_undone && lacks.is_none() {
-            (self.tunnel.stations).note_undone(station, &said(why));
-            lacks = Some(Arc::clone(station));
-        }
-        Failure {
-            why: said(why),
-            is_final,
-            lacks,
-            is_undone: false,
+    fn failure(self, why: &io::Error) -> Failure {
+        let own = Failure::of_kind(why.kind(), said(why));
+        let below = self.failed.into_inner();
+        match below.unwrap_or_else(PoisonError::into_inner) {
+            Some(below) if !own.is_undone() => Failure {
+                why: own.why,
+                ..below
+            },
+            _ => own,
         }
     }
 }
@@ -524,11 +494,11 @@ pub async fn connect(
         Exit::Server(protocol) => {
             let way = ToServer::new(tunnel, proxy, until)?;
             let opened = protocol.connect(&way, target(session)).await;
-            opened.map_err(|why| way.failure(&why, station))
+            opened.map_err(|why| way.failure(&why))
         }
         Exit::Direct => {
             Own::check(session)?;
-            direct(tunnel, session, &setup(tunnel, proxy)).await
+            direct(tunnel, session, &setup(tunnel, proxy), &until.doubt).await
         }
         Exit::Nothing => Ok(Box::new(Nothing)),
         Exit::Drop => {
@@ -547,6 +517,7 @@ async fn direct(
     tunnel: &Arc<Tunnel>,
     session: &Session,
     setup: &Setup,
+    doubt: &Doubt,
 ) -> Result<BoxStream, Failure> {
     let connection = &session.connection;
     let host = match (&*connection.host, connection.dst_ip) {
@@ -556,10 +527,11 @@ async fn direct(
     let host = host_of(&host, i32::from(connection.dst_port) as isize)?;
     let all = tunnel
         .names
-        .find(tunnel, Whose::Direct, host, setup.version)
+        .find(tunnel, Whose::Direct, host, setup.version, doubt)
         .await;
     let all = all.map_err(|why| why.of("dns resolve failed"))?;
-    let stream = setup.dial(&all, connection.dst_port).await?;
+    let dialed = setup.dial(&all, connection.dst_port).await;
+    let stream = dialed.map_err(Failure::of_dialing)?;
     let local = stream.local_addr().map_err(|why| why.to_string())?;
     let other = stream.peer_addr().map_err(|why| why.to_string())?;
     Ok(Box::new(Holding(stream, Own::new(local, Some(other)))))
@@ -582,7 +554,7 @@ pub async fn packets(
                 .src_ip
                 .map(|ip| SocketAddr::new(ip, connection.src_port));
             let opened = protocol.packets(&way, client).await;
-            opened.map_err(|why| way.failure(&why, station))
+            opened.map_err(|why| way.failure(&why))
         }
         Exit::Direct => {
             Own::check(session)?;
@@ -1226,7 +1198,7 @@ mod tests {
     use tokio::time::Instant;
 
     use super::{
-        Above, Failure, LAYERS, ToServer, Until, apart, connect, host_of, lacked, takes_udp,
+        Above, Doubt, Failure, LAYERS, ToServer, Until, apart, connect, host_of, lacked, takes_udp,
         unspoken,
     };
     use crate::config::raw::Profile;
@@ -1486,7 +1458,7 @@ proxies:
             let Err(why) = opened else {
                 panic!("{name} works")
             };
-            assert_eq!(why.lacks.as_ref().map(|one| one.name()), lacks);
+            assert_eq!(why.lacks().map(|one| one.name()), lacks);
             assert_eq!((&*why.why, why.is_final), (said, is_final));
         }
     }
@@ -1606,6 +1578,7 @@ proxies:
         for count in [1, LAYERS, LAYERS + 1, 2 * LAYERS] {
             let until = Until {
                 end: soon().end,
+                doubt: Doubt::default(),
                 above: Some(Arc::new(Above {
                     proxy: 0,
                     above: None,
@@ -1639,6 +1612,7 @@ proxies:
         // A failure comes back as it is.
         let until = Until {
             end: soon().end,
+            doubt: Doubt::default(),
             above: Some(Arc::new(Above {
                 proxy: 0,
                 above: None,

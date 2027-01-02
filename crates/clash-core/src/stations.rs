@@ -18,13 +18,12 @@ use std::net::IpAddr;
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
-use tokio::time::timeout;
-
 use crate::config::{
     Config, Group, GroupKind, IpVersion, Member, Outbound, Outbounds, ProxyKind, Strategy,
 };
+use crate::failure::{Cause, Doubt, Failure};
 use crate::lru::Lru;
-use crate::outbound::{self, Failure};
+use crate::outbound::{self, Until};
 use crate::providers::Provider;
 use crate::rules::{Connection, Inbound, Network, Ranges};
 use crate::sites::site;
@@ -240,18 +239,21 @@ impl Station {
         expected: &Ranges<u16>,
         patience: Duration,
     ) -> Result<u16, String> {
+        let doubt = Doubt::default();
         let measured = async {
             // Without this, one that may take no time at all would still go out.
             tokio::time::sleep(Duration::ZERO).await;
-            self.measure(tunnel, url, patience).await
+            self.measure(tunnel, url, patience, doubt.clone()).await
         };
-        let measured = timeout(patience, measured).await;
-        let measured = measured.unwrap_or_else(|_| Err("context deadline exceeded".into()));
+        let measured = doubt.within(patience, measured).await;
+        if let Err(why) = &measured {
+            tunnel.stations.note_undone(why, false);
+        }
         let delay = measured.as_ref().map_or(0, |(delay, _)| *delay);
         let is_expected = measured
             .as_ref()
             .is_ok_and(|(_, status)| expected.holds(status));
-        let lacks = measured.as_ref().err().and_then(|why| why.lacks.as_ref());
+        let lacks = measured.as_ref().err().and_then(Failure::lacks);
         let state = |is_alive| State {
             is_alive,
             delay: if is_alive { delay } else { 0 },
@@ -270,6 +272,7 @@ impl Station {
         tunnel: &Arc<Tunnel>,
         url: &str,
         patience: Duration,
+        doubt: Doubt,
     ) -> Result<(u16, u16), Failure> {
         let shown = |why: std::io::Error| why.to_string();
         let page = Url::parse(url).map_err(|_| url::NO_URL)?;
@@ -287,7 +290,8 @@ impl Station {
         let mut start = Instant::now();
         // Only the group says how long it may take to get there.
         let end = tokio::time::Instant::now() + patience;
-        let (stream, _) = tunnel.connect_until(self, &session, end).await?;
+        let until = Until::new(end, doubt);
+        let (stream, _) = tunnel.connect_until(self, &session, until).await?;
         let mut link = if is_plain {
             Link::new(stream, false).await.map_err(shown)?
         } else {
@@ -478,10 +482,20 @@ impl Stations {
         }
     }
 
-    /// Notes that this core cannot do what a proxy needs, if that came out only with a connection. What its groups see of that are
-    /// the tests that come to it.
-    pub(crate) fn note_undone(&self, station: &Arc<Station>, why: &str) {
-        why.clone_into(&mut lock(&station.health).undone);
+    /// Notes that this core cannot do what a proxy needs, if that is what failed and came out only with a connection. What its
+    /// groups see of that are the tests that come to it. What `is_own` is said in its own words, without those of whom it was for.
+    pub(crate) fn note_undone(&self, failed: &Failure, is_own: bool) {
+        let Some(station) = failed.lacks() else {
+            return;
+        };
+        if station.unspoken().is_some() || station.group().is_some() {
+            return;
+        }
+        let mut health = lock(&station.health);
+        if is_own || health.undone.is_empty() {
+            failed.why.clone_into(&mut health.undone);
+        }
+        drop(health);
         if Self::is_whole(station) {
             self.mark_above(vec![station]);
         }
@@ -675,10 +689,8 @@ impl Stations {
             ),
         };
         Failure {
-            why,
-            is_final: true,
-            lacks: Some(lacked),
-            is_undone: false,
+            cause: Cause::Lacks(lacked),
+            ..Failure::lasting(why)
         }
     }
 
@@ -731,7 +743,7 @@ impl Stations {
             if member.kind().is_some_and(is_plain) {
                 continue;
             }
-            let is_enough = if why.why.contains("connection refused") {
+            let is_enough = if matches!(why.cause, Cause::Refused) {
                 true
             } else {
                 let mut memory = lock(&station.memory);
@@ -1009,6 +1021,7 @@ mod tests {
     use super::{Memory, NEVER, State, Station, Stations, fast, jump, lock, spread, subject};
     use crate::config::raw::Profile;
     use crate::config::{Config, Group, Outbound, Strategy, Surroundings};
+    use crate::failure::Failure;
     use crate::rules::{Connection, Network, Ranges};
     use crate::tunnel::{Hub, Session, Tunnel};
 
@@ -1215,7 +1228,7 @@ mod tests {
     fn way(tunnel: &Tunnel, name: &str) -> String {
         let chain = (tunnel.stations).chain(&find(tunnel, name), None, true);
         match chain.refusal {
-            Some(why) => format!("lacks {:?}", why.lacks.unwrap()),
+            Some(why) => format!("lacks {:?}", why.lacks().unwrap()),
             None => {
                 let names: Vec<_> = chain.stations.iter().map(|one| one.name()).collect();
                 names.join(" ")
@@ -1472,14 +1485,14 @@ proxy-groups:
             ("fast", "far"),
         ] {
             let station = find(&tunnel, name);
-            let stream = tunnel.connect(&station, &session).await.err();
+            let stream = tunnel.connect_until(&station, &session, soon()).await.err();
             let chain = tunnel.stations.chain(&station, None, true);
             let (to, end) = ([192, 0, 2, 1].into(), tokio::time::Instant::now() + ENOUGH);
             let packets = tunnel.open_packets(chain, &session, to, end).await.err();
             for why in [stream, packets] {
                 let why = why.expect(name);
                 assert!(why.is_final, "{name}");
-                assert_eq!(why.lacks.unwrap().name(), what, "{name}");
+                assert_eq!(why.lacks().unwrap().name(), what, "{name}");
             }
         }
     }
@@ -1571,6 +1584,10 @@ proxy-groups:
 
     const ENOUGH: Duration = Duration::from_secs(60);
 
+    fn soon() -> tokio::time::Instant {
+        tokio::time::Instant::now() + ENOUGH
+    }
+
     /// A test that came to what is lacked tells nothing, also once the way leads elsewhere.
     #[tokio::test]
     async fn a_member_is_not_left_for_a_test_that_this_core_failed() {
@@ -1600,11 +1617,11 @@ proxy-groups:
             // Who is refused for that sees to another test.
             let session = Session::inner("x.example", 1);
             let why = tunnel
-                .connect(&find(&tunnel, "g"), &session)
+                .connect_until(&find(&tunnel, "g"), &session, soon())
                 .await
                 .err()
                 .unwrap();
-            assert!(why.lacks.is_some());
+            assert!(why.lacks().is_some());
             let goes_on = async {
                 while way(&tunnel, "g").starts_with("lacks") {
                     tokio::time::sleep(Duration::from_millis(5)).await;
@@ -1738,31 +1755,34 @@ proxy-groups:
 - {name: hasty, type: fallback, url: ' ', proxies: [of, a], max-failed-times: -1, timeout: 60000}";
         let tunnel = work(text);
         // Whether the group looks for a member anew after so many failures.
-        let fail = async |member: &str, group: &str, network, why: &str, times: usize, is_old| {
-            let (member, group) = (find(&tunnel, member), find(&tunnel, group));
-            {
-                let mut memory = lock(&group.memory);
-                (memory.failed, memory.fast_since) = (0, Some(Instant::now()));
-            }
-            for time in 0..times {
-                let chain = [Arc::clone(&member), Arc::clone(&group)];
-                Stations::note_failure(&tunnel, &chain, network, &why.into());
-                if time == 0 && is_old {
-                    let then = Instant::now().checked_sub(Duration::from_secs(61));
-                    lock(&group.memory).failed_since = Some(then.expect("a minute ago"));
+        let fail =
+            async |member: &str, group: &str, network, why: &Failure, times: usize, is_old| {
+                let (member, group) = (find(&tunnel, member), find(&tunnel, group));
+                {
+                    let mut memory = lock(&group.memory);
+                    (memory.failed, memory.fast_since) = (0, Some(Instant::now()));
                 }
-            }
-            // The test ends at once, as there is no page.
-            while lock(&group.memory).is_testing {
-                tokio::task::yield_now().await;
-            }
-            lock(&group.memory).fast_since.is_none()
-        };
+                for time in 0..times {
+                    let chain = [Arc::clone(&member), Arc::clone(&group)];
+                    Stations::note_failure(&tunnel, &chain, network, why);
+                    if time == 0 && is_old {
+                        let then = Instant::now().checked_sub(Duration::from_secs(61));
+                        lock(&group.memory).failed_since = Some(then.expect("a minute ago"));
+                    }
+                }
+                // The test ends at once, as there is no page.
+                while lock(&group.memory).is_testing {
+                    tokio::task::yield_now().await;
+                }
+                lock(&group.memory).fast_since.is_none()
+            };
         let looks_again = async |member, group, network, why, times| {
             fail(member, group, network, why, times, false).await
         };
         let (tcp, udp) = (Network::Tcp, Network::Udp);
-        let (any, refused) = ("timeout", "connection refused");
+        // What it says does not matter, but what it is.
+        let any = &Failure::from("connection refused");
+        let refused = &Failure::of_kind(std::io::ErrorKind::ConnectionRefused, String::new());
         for group in ["fast", "first"] {
             assert!(!looks_again("of", group, tcp, any, 2).await);
             assert!(looks_again("of", group, tcp, any, 3).await);
@@ -1870,9 +1890,8 @@ proxy-groups:
         ));
         let member = find(&tunnel, "way");
         assert_eq!(way(&tunnel, "g"), "way g");
-        tunnel
-            .stations
-            .note_undone(&member, "a made-up cipher is not supported yet");
+        let failed = Failure::undone("a made-up cipher is not supported yet");
+        (tunnel.stations).note_undone(&failed.of_station(&member), true);
         // It may still work. Only a test that came to that counts.
         assert_eq!(way(&tunnel, "g"), "way g");
         let state = State {

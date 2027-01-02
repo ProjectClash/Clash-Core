@@ -8,11 +8,12 @@ use std::time::Duration;
 
 use tokio::sync::mpsc;
 use tokio::task::JoinSet;
-use tokio::time::{Instant, sleep_until, timeout};
+use tokio::time::{Instant, sleep_until};
 
 use crate::config::{IpVersion, ProxyKind};
 use crate::dns::Whose;
-use crate::outbound::{self, Failure};
+use crate::failure::{Doubt, Failure};
+use crate::outbound;
 use crate::packets::BoxPackets;
 use crate::stations::Station;
 use crate::tunnel::{DIAL_TIMEOUT, Guard, Hub, Latest, Session, Tunnel};
@@ -170,15 +171,10 @@ async fn find(
         return Ok(Some(*ip));
     }
     let whose = if is_direct { Whose::Direct } else { Whose::Any };
-    let found = tunnel
-        .names
-        .find_one(tunnel, whose, &connection.host, how.version);
-    let found = timeout(DIAL_TIMEOUT, found).await;
-    let found = found.map_err(|_| Failure::from("context deadline exceeded"))?;
-    let ip = found.map_err(|why| Failure {
-        why: format!("can't resolve ip: {}", why.why),
-        ..why
-    })?;
+    let (doubt, host) = (Doubt::default(), &connection.host);
+    let found = (tunnel.names).find_one(tunnel, whose, host, how.version, &doubt);
+    let found = doubt.within(DIAL_TIMEOUT, found).await;
+    let ip = found.map_err(|why| why.of("can't resolve ip"))?;
     known.insert(connection.host.clone(), ip);
     Ok(Some(ip))
 }
@@ -202,6 +198,9 @@ async fn serve(
                 .warn(|| format!("[UDP] Parse metadata failed: {why}"));
         }
     };
+    // What was found stays for the next try, as the packet is still the same. Only if direct ways have servers of DNS of their own,
+    // the others know nothing for them.
+    let found = tokio::sync::Mutex::new((None, HashMap::new()));
     let open = || async {
         let end = Instant::now() + DIAL_TIMEOUT;
         let chain = (tunnel.stations).chain(&route.station, Some(&session.connection), true);
@@ -211,7 +210,13 @@ async fn serve(
         let ip = if is_told {
             session.connection.dst_ip
         } else {
-            find(&tunnel, &mut HashMap::new(), how, &session).await?
+            let mut found = found.lock().await;
+            let (whose, known) = &mut *found;
+            let own = how.is_direct && tunnel.names.has_own_for_direct();
+            if whose.replace(own).is_some_and(|last| last != own) {
+                known.clear();
+            }
+            find(&tunnel, known, how, &session).await?
         };
         let ip = ip.ok_or_else(|| Failure::from("no ip address"))?;
         let opened = tunnel.open_packets(chain, &session, ip, end).await;

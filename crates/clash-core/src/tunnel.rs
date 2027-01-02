@@ -12,14 +12,14 @@ use std::time::{Duration, SystemTime};
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::sync::Notify;
 use tokio::task::JoinSet;
-use tokio::time::error::Elapsed;
 use tokio::time::{Instant, sleep, timeout_at};
 
 use crate::config::raw::{FindProcessMode, Mode};
 use crate::config::{Config, HostValue, IpVersion, Outbound, ProxyKind};
 use crate::dns::{self, Names, Resolver, Whose};
+use crate::failure::{Doubt, Failure};
 use crate::log::Log;
-use crate::outbound::{self, Failure, Until};
+use crate::outbound::{self, Until};
 use crate::packets::{BoxPackets, Connected, Packets};
 use crate::ports::Port;
 use crate::process;
@@ -353,7 +353,7 @@ impl Tunnel {
         let host = &connection.host;
         match self
             .names
-            .find_one(self, Whose::Any, host, IpVersion::Dual)
+            .find_one(self, Whose::Any, host, IpVersion::Dual, &Doubt::default())
             .await
         {
             Ok(ip) => {
@@ -464,31 +464,25 @@ impl Tunnel {
     }
 
     /// Opens a connection through a station. Gives the stations it goes through, too.
-    pub(crate) async fn connect(
-        self: &Arc<Self>,
-        station: &Arc<Station>,
-        session: &Session,
-    ) -> Result<(BoxStream, Way), Failure> {
-        self.connect_until(station, session, Instant::now() + DIAL_TIMEOUT)
-            .await
-    }
-
-    /// The same, with a time of its own for it.
     pub(crate) async fn connect_until(
         self: &Arc<Self>,
         station: &Arc<Station>,
         session: &Session,
         until: impl Into<Until>,
     ) -> Result<(BoxStream, Way), Failure> {
-        let until = until.into();
-        let end = until.end;
+        let mut until = until.into();
         let chain = self
             .stations
             .chain(station, Some(&session.connection), true);
         let proxy = self.last_of(&chain)?;
+        let (end, above) = (until.end, until.doubt);
+        let doubt = above.part_of(proxy);
+        until.doubt = doubt.clone();
         let opened = outbound::connect(self, proxy, session, until);
-        let opened = timeout_at(end, opened).await;
-        self.opened(chain.stations, None, opened)
+        let opened = doubt.until(end, opened).await;
+        let opened = self.opened(chain.stations, None, opened);
+        // Whoever asked may hear of it later than the time is over.
+        opened.inspect_err(|why| above.note(why))
     }
 
     /// Opens a way for packets through the last of some stations. The first packet goes to `to`.
@@ -499,12 +493,15 @@ impl Tunnel {
         to: IpAddr,
         until: impl Into<Until>,
     ) -> Result<(BoxPackets, Way), Failure> {
-        let until = until.into();
-        let end = until.end;
+        let mut until = until.into();
         let proxy = self.last_of(&chain)?;
+        let (end, above) = (until.end, until.doubt);
+        let doubt = above.part_of(proxy);
+        until.doubt = doubt.clone();
         let opened = outbound::packets(self, proxy, session, to, until);
-        let opened = timeout_at(end, opened).await;
-        self.opened(chain.stations, Some(to), opened)
+        let opened = doubt.until(end, opened).await;
+        let opened = self.opened(chain.stations, Some(to), opened);
+        opened.inspect_err(|why| above.note(why))
     }
 
     /// The proxy at the end of a way, unless nothing may go there.
@@ -527,11 +524,15 @@ impl Tunnel {
         self: &Arc<Self>,
         chain: Vec<Arc<Station>>,
         to: Option<IpAddr>,
-        opened: Result<Result<T, Failure>, Elapsed>,
+        opened: Result<T, Failure>,
     ) -> Result<(T, Way), Failure> {
-        match opened.unwrap_or_else(|_| Err("context deadline exceeded".into())) {
+        match opened {
             Ok(way) => Ok((way, Way { chain, to })),
             Err(why) => {
+                // Only this one knows that what was lacking was on its way.
+                let why = why.of_station(&chain[0]);
+                let is_own = why.lacks().is_some_and(|one| Arc::ptr_eq(one, &chain[0]));
+                self.stations.note_undone(&why, is_own);
                 let network = to.map_or(Network::Tcp, |_| Network::Udp);
                 Stations::note_failure(self, &chain, network, &why);
                 Err(why)
@@ -578,6 +579,7 @@ impl Tunnel {
         session: &mut Session,
         via: &str,
         finder: Option<&Arc<Resolver>>,
+        doubt: &Doubt,
     ) -> Result<Option<Route>, Failure> {
         const BY_RULES: &str = "RULES";
         let connection = &mut session.connection;
@@ -588,7 +590,7 @@ impl Tunnel {
         {
             let all = self
                 .names
-                .find_server(self, finder, &connection.host)
+                .find_server(self, finder, &connection.host, doubt)
                 .await?;
             connection.dst_ip = dns::pick(&all, false);
         }
@@ -618,29 +620,33 @@ impl Tunnel {
         setup
     }
 
-    /// Connects to a server of DNS.
+    /// Connects to a server of DNS. What is lacking on the way there is lacking for whoever asks for the name.
     pub(crate) async fn open_for_dns(
         self: &Arc<Self>,
         host: &str,
         port: u16,
         via: &str,
         finder: Option<&Arc<Resolver>>,
+        doubt: &Doubt,
     ) -> Result<BoxStream, Failure> {
         let mut session = Self::session_for_dns(host, port, Network::Tcp);
-        let Some(route) = self.way_for_dns(&mut session, via, finder).await? else {
+        let Some(route) = self.way_for_dns(&mut session, via, finder, doubt).await? else {
             let all = match session.connection.dst_ip {
                 Some(ip) => vec![ip],
-                None => self.names.find_server(self, finder, host).await?,
+                None => self.names.find_server(self, finder, host, doubt).await?,
             };
             let setup = self.setup_for_dns(host, via);
-            return Ok(Box::new(setup.dial(&all, port).await?));
+            let dialed = setup.dial(&all, port).await;
+            return Ok(Box::new(dialed.map_err(Failure::of_dialing)?));
         };
         let mut to = session.clone();
         if session.connection.dst_ip.is_some() {
             to.connection.host.clear();
         }
-        let opened = self.connect(&route.station, &to).await;
-        let (stream, way) = opened.inspect_err(|why| self.tell_failure(&session, &route, why))?;
+        let until = Until::new(Instant::now() + DIAL_TIMEOUT, doubt.clone());
+        let opened = self.connect_until(&route.station, &to, until).await;
+        let opened = opened.inspect_err(|why| self.tell_failure(&session, &route, why));
+        let (stream, way) = opened.map_err(Failure::of_nobody)?;
         self.tell(&session, &route, &way.chain);
         let guard = self.add_own(session, route.rule, &way);
         Ok(KeptStream::keep(stream, guard))
@@ -653,9 +659,10 @@ impl Tunnel {
         port: u16,
         via: &str,
         finder: Option<&Arc<Resolver>>,
+        doubt: &Doubt,
     ) -> Result<(BoxPackets, SocketAddr), Failure> {
         let mut session = Self::session_for_dns(host, port, Network::Udp);
-        let route = self.way_for_dns(&mut session, via, finder).await?;
+        let route = self.way_for_dns(&mut session, via, finder, doubt).await?;
         let Some(ip) = session.connection.dst_ip else {
             return Err(format!("couldn't find ip: {host}").into());
         };
@@ -672,9 +679,10 @@ impl Tunnel {
             return Err(format!("proxy adapter [{name}] UDP is not supported").into());
         }
         let chain = (self.stations).chain(&route.station, Some(&session.connection), true);
-        let end = Instant::now() + DIAL_TIMEOUT;
-        let opened = self.open_packets(chain, &session, ip, end).await;
-        let (packets, way) = opened.inspect_err(|why| self.tell_failure(&session, &route, why))?;
+        let until = Until::new(Instant::now() + DIAL_TIMEOUT, doubt.clone());
+        let opened = self.open_packets(chain, &session, ip, until).await;
+        let opened = opened.inspect_err(|why| self.tell_failure(&session, &route, why));
+        let (packets, way) = opened.map_err(Failure::of_nobody)?;
         self.tell(&session, &route, &way.chain);
         let guard = self.add_own(session, route.rule, &way);
         Ok((KeptPackets::keep(packets, guard), to))
@@ -1183,7 +1191,7 @@ mod tests {
     use tokio::net::{TcpListener, UdpSocket};
     use tokio::time::{Instant, timeout};
 
-    use super::{DIAL_TIMEOUT, Hub, Route, Session};
+    use super::{DIAL_TIMEOUT, Doubt, Hub, Route, Session};
     use crate::config::raw::Profile;
     use crate::config::{Config, Surroundings};
     use crate::outbound::Failure;
@@ -1224,7 +1232,9 @@ mod tests {
         let (host, number) = (to.ip().to_string(), isize::try_from(to.port()).unwrap());
         for is_for_dns in [false, true] {
             let stream = if is_for_dns {
-                tunnel.open_for_dns(&host, to.port(), "DIRECT", None).await
+                tunnel
+                    .open_for_dns(&host, to.port(), "DIRECT", None, &Doubt::default())
+                    .await
             } else {
                 (tunnel.connect_by("DIRECT", &host, number, by.into())).await
             };
@@ -1346,7 +1356,8 @@ mod tests {
         for is_for_dns in [false, true] {
             let packets = if is_for_dns {
                 let host = to.ip().to_string();
-                let opened = tunnel.packets_for_dns(&host, to.port(), "DIRECT", None);
+                let doubt = Doubt::default();
+                let opened = tunnel.packets_for_dns(&host, to.port(), "DIRECT", None, &doubt);
                 opened.await.map(|(packets, _)| packets)
             } else {
                 tunnel.packets_by("DIRECT", to, by.into()).await
