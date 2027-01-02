@@ -217,12 +217,28 @@ pub struct Tunnel {
     /// Finds addresses.
     pub(crate) names: Names,
     mode: Arc<AtomicU8>,
-    /// The one at work now, for what is open for longer than a profile lasts.
-    newest: Arc<Mutex<Weak<Self>>>,
+    /// Finds the one that took over from this one.
+    pub(crate) latest: Latest,
     /// What goes through the core.
     pub connections: Arc<Connections>,
     /// What the core tells.
     pub log: Arc<Log>,
+}
+
+/// Finds the profile at work. Whoever may stay for longer than a profile lasts holds this, as a profile takes much room.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Latest(Arc<Mutex<Weak<Tunnel>>>);
+
+impl Latest {
+    /// Gives none once the core has ended.
+    pub(crate) fn get(&self) -> Option<Arc<Tunnel>> {
+        let latest = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        latest.upgrade()
+    }
+
+    fn set(&self, tunnel: &Arc<Tunnel>) {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Arc::downgrade(tunnel);
+    }
 }
 
 impl Tunnel {
@@ -230,12 +246,6 @@ impl Tunnel {
     #[must_use]
     pub fn config(&self) -> &Config {
         &self.config
-    }
-
-    /// The one that took over from this one, or itself.
-    pub(crate) fn newest(self: &Arc<Self>) -> Arc<Self> {
-        let newest = self.newest.lock().unwrap_or_else(PoisonError::into_inner);
-        newest.upgrade().unwrap_or_else(|| Arc::clone(self))
     }
 
     /// Which connections the rules decide on.
@@ -447,11 +457,12 @@ impl Tunnel {
     }
 
     /// How our own sockets are set up, with the interface that a DNS server names.
-    fn setup_for_dns(&self, via: &str) -> Setup {
+    fn setup_for_dns(&self, host: &str, via: &str) -> Setup {
         let mut setup = Setup::new(&self.config.profile, None);
         if !via.is_empty() {
             via.clone_into(&mut setup.interface);
         }
+        setup.scope = crate::socket::scope(host);
         setup
     }
 
@@ -469,7 +480,8 @@ impl Tunnel {
                 Some(ip) => vec![ip],
                 None => self.names.find_server(self, finder, host).await?,
             };
-            return Ok(Box::new(self.setup_for_dns(via).dial(&all, port).await?));
+            let setup = self.setup_for_dns(host, via);
+            return Ok(Box::new(setup.dial(&all, port).await?));
         };
         let chain = chain(&self.config, &route.outbound);
         let mut to = session.clone();
@@ -499,7 +511,8 @@ impl Tunnel {
         let to = SocketAddr::new(ip, port);
         let Some(route) = route else {
             let shown = |why: std::io::Error| why.to_string();
-            let socket = self.setup_for_dns(via).packets(ip).map_err(shown)?;
+            let setup = self.setup_for_dns(host, via);
+            let (socket, to) = (setup.packets(ip).map_err(shown)?, setup.place(ip, port));
             let packets = Connected::new(socket, to).await.map_err(shown)?;
             return Ok((Box::new(packets), to));
         };
@@ -661,12 +674,14 @@ impl Hub {
             config,
             names,
             mode,
-            newest: Arc::default(),
+            latest: Latest::default(),
             connections: Arc::default(),
             log,
         };
+        let tunnel = Arc::new(tunnel);
+        tunnel.latest.set(&tunnel);
         Ok(Self {
-            now: RwLock::new(Arc::new(tunnel)),
+            now: RwLock::new(tunnel),
             ports: Mutex::default(),
         })
     }
@@ -689,12 +704,12 @@ impl Hub {
             config,
             names,
             mode: Arc::clone(&old.mode),
-            newest: Arc::clone(&old.newest),
+            latest: old.latest.clone(),
             connections: Arc::clone(&old.connections),
             log: Arc::clone(&old.log),
         };
         let tunnel = Arc::new(tunnel);
-        *old.newest.lock().unwrap_or_else(PoisonError::into_inner) = Arc::downgrade(&tunnel);
+        tunnel.latest.set(&tunnel);
         *self.now.write().unwrap_or_else(PoisonError::into_inner) = tunnel;
         Ok(())
     }
@@ -810,4 +825,33 @@ pub(crate) fn fastrand(end: usize) -> usize {
     use std::hash::{BuildHasher, RandomState};
     let random = RandomState::new().hash_one(0) as usize;
     random.checked_rem(end).unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{DIAL_TIMEOUT, Hub, Route, Session};
+    use crate::config::raw::Profile;
+    use crate::config::{Config, Surroundings};
+    use crate::outbound::Failure;
+
+    /// The system may wait for minutes for a target that says nothing.
+    #[tokio::test(start_paused = true)]
+    async fn nobody_waits_for_a_target_for_long() {
+        let config = Config::new(Profile::read(b"{}").unwrap(), &Surroundings::default());
+        let tunnel = Hub::new(config.unwrap()).unwrap().now();
+        let route = Route {
+            outbound: "DIRECT".to_owned(),
+            rule: None,
+        };
+        let start = tokio::time::Instant::now();
+        let (session, silent) = (
+            Session::default(),
+            std::future::pending::<Result<(), Failure>>,
+        );
+        let tried = tunnel.try_for_a_while(&route, &session, silent);
+        // Ten times as long is without end.
+        let tried = tokio::time::timeout(DIAL_TIMEOUT * 10, tried).await;
+        assert_eq!(tried, Ok(None));
+        assert_eq!(start.elapsed(), DIAL_TIMEOUT);
+    }
 }

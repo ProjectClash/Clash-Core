@@ -90,11 +90,20 @@ fn run(flags: &Flags) -> Result<(), (LogLevel, String)> {
             (text, home.join("config.yaml"))
         }
     };
+    // `file` is where the text is from, if it is from one.
+    let read = |text: &[u8], file: Option<&Path>| match file {
+        // Someone may be writing it just now.
+        Some(file) if text.is_empty() => {
+            Err(format!("configuration file {} is empty", file.display()))
+        }
+        None if text.is_empty() => Err("the configuration is empty".to_owned()),
+        _ => read(text, home.clone(), keys.clone()).map_err(|why| why.to_string()),
+    };
     let read_again = |file: &Path| {
         let text = fs::read(file).map_err(|why| why.to_string())?;
-        read(&text, home.clone(), keys.clone()).map_err(|why| why.to_string())
+        read(&text, Some(file))
     };
-    let config = read(&text, home.clone(), keys.clone());
+    let config = read(&text, place.as_deref());
     if flags.has("t") {
         let shown = shown.display();
         return match config {
@@ -103,7 +112,7 @@ fn run(flags: &Flags) -> Result<(), (LogLevel, String)> {
                 Ok(())
             }
             Err(why) => {
-                say(LogLevel::Error, &why.to_string());
+                say(LogLevel::Error, &why);
                 println!("configuration file {shown} test failed");
                 std::process::exit(1);
             }
@@ -117,22 +126,28 @@ fn run(flags: &Flags) -> Result<(), (LogLevel, String)> {
     runtime.block_on(serve(config, || place.as_deref().map(read_again)))
 }
 
+/// Says what is odd about a profile.
+fn warn(config: &Config) {
+    for why in &config.warnings {
+        say(LogLevel::Warning, why);
+    }
+}
+
 /// Runs a core until the system asks it to stop. `again` reads the profile once more, if it is in a file.
 async fn serve(
     config: Config,
     again: impl Fn() -> Option<Result<Config, String>>,
 ) -> Result<(), (LogLevel, String)> {
-    for why in &config.warnings {
-        say(LogLevel::Warning, why);
-    }
+    warn(&config);
     let core = Core::new(config).map_err(|why| (LogLevel::Error, why.to_string()))?;
-    let tunnel = core.hub.now();
-    let mut lines = tunnel.log.listen();
+    // Not the profile, which takes much room and may be replaced.
+    let log = Arc::clone(&core.hub.now().log);
+    let mut lines = log.listen();
     let writer = tokio::spawn(async move {
         use tokio::sync::broadcast::error::RecvError;
         loop {
             match lines.recv().await {
-                Ok(line) if tunnel.log.shows(line.level) => say(line.level, &line.text),
+                Ok(line) if log.shows(line.level) => say(line.level, &line.text),
                 Ok(_) => {}
                 Err(RecvError::Lagged(count)) => {
                     say(LogLevel::Warning, &format!("{count} lines were left out"));
@@ -147,7 +162,10 @@ async fn serve(
         // It may have to fetch a file, for which this thread cannot wait.
         let changed = match tokio::task::block_in_place(&again) {
             None => continue,
-            Some(Ok(config)) => core.change(config).await.map_err(|why| why.to_string()),
+            Some(Ok(config)) => {
+                warn(&config);
+                core.change(config).await.map_err(|why| why.to_string())
+            }
             Some(Err(why)) => Err(why),
         };
         match changed {

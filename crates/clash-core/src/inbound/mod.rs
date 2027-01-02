@@ -1,6 +1,7 @@
 //! The ports that clients come in on.
 
 mod http;
+mod join;
 mod socks;
 
 pub use socks::serve_packets;
@@ -10,7 +11,7 @@ use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 use std::time::Duration;
 
-use tokio::io::{AsyncWriteExt, copy_bidirectional_with_sizes};
+use tokio::io::AsyncWriteExt;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::task::JoinSet;
 
@@ -20,6 +21,7 @@ use crate::rules::{Connection, Inbound};
 use crate::socket::Setup;
 use crate::stream::{Peekable, Stream};
 use crate::tunnel::{Hub, Session};
+use join::join;
 
 /// How much of a connection is held on its way through, for each direction.
 const BUFFER: usize = 16 * 1024;
@@ -95,17 +97,20 @@ pub async fn serve(hub: Arc<Hub>, listener: TcpListener, speaks: Speaks) {
 
 async fn welcome(hub: Arc<Hub>, stream: TcpStream, from: SocketAddr, speaks: Speaks) {
     let Ok(to) = stream.local_addr() else { return };
-    let tunnel = hub.now();
-    let config = tunnel.config();
-    Setup::new(&config.profile, None).tend(&stream);
-    let profile = &config.profile;
-    if !is_welcome(profile, from.ip()) {
-        return;
-    }
-    let users = if is_in(&profile.skip_auth_prefixes, from.ip()) {
-        Users::default()
-    } else {
-        Users::new(&config.users)
+    // The client may stay for longer than the profile.
+    let users = {
+        let tunnel = hub.now();
+        let config = tunnel.config();
+        let profile = &config.profile;
+        Setup::new(profile, None).tend(&stream);
+        if !is_welcome(profile, from.ip()) {
+            return;
+        }
+        if is_in(&profile.skip_auth_prefixes, from.ip()) {
+            Users::default()
+        } else {
+            Users::new(&config.users)
+        }
     };
     let client = Client {
         hub,
@@ -155,11 +160,11 @@ fn holds(prefix: &Prefix, ip: IpAddr) -> bool {
 
 /// Joins a client with its target until both are done, or someone ends the connection.
 async fn relay(client: &Client, session: Session, mut stream: impl Stream) {
-    let Some((guard, mut target)) = client.hub.now().open(session).await else {
+    let Some((guard, target)) = client.hub.now().open(session).await else {
         return;
     };
     tokio::select! {
-        _ = copy_bidirectional_with_sizes(&mut stream, &mut target, BUFFER, BUFFER) => {}
+        () = join(&mut stream, target, BUFFER) => {}
         () = guard.open.closed() => {}
     }
     // Whoever is still there learns that it is over.

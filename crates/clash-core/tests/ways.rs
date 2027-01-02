@@ -6,7 +6,7 @@ use std::io;
 use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::time::Duration;
 
-use clash_core::config::raw::Profile;
+use clash_core::config::raw::{LogLevel, Profile};
 use clash_core::config::{Config, Surroundings};
 use clash_core::{Core, Speaks};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -699,10 +699,11 @@ async fn start_dns_with(dns: &str, more: &str) -> (Core, SocketAddr, String) {
             "hosts: {{which.example: 192.0.2.7}}\ndns: {{enable: true, listen: '{address}', ipv6: false, use-system-hosts: false, {dns}}}\n{more}"
         );
         let core = Core::new(config(&profile)).expect("a core");
+        let mut lines = core.hub.now().log.listen();
         core.open().await;
-        // Someone else may have one side of it.
-        let is_ours =
-            TcpStream::connect(address).await.is_ok() && UdpSocket::bind(address).await.is_err();
+        // Someone else may have one side of it, and would be taken for the core.
+        let is_ours = std::iter::from_fn(|| lines.try_recv().ok())
+            .all(|line| !line.text.contains("DNS server("));
         if is_ours && core.hub.ports() == [(Speaks::Dns, address)] {
             return (core, address, profile);
         }
@@ -1632,4 +1633,343 @@ async fn a_dropped_core_lets_its_clients_go() {
     echo.send_to(b"late", way_out).await.expect("a socket");
     let came = timeout(Duration::from_millis(300), client.recv(&mut buffer)).await;
     assert!(!matches!(came, Ok(Ok(_))), "it still hands on");
+}
+
+/// A profile with long lists takes much room, and a connection may stay open for days.
+#[tokio::test]
+async fn nobody_keeps_an_old_profile() {
+    let echo = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+        .await
+        .expect("a port");
+    let target = echo.local_addr().expect("an address");
+    let packets = UdpSocket::bind(target).await.expect("a socket");
+    let (core, address, profile) = start_making_up().await;
+    let old = std::sync::Arc::downgrade(&core.hub.now());
+    // One that says nothing yet, one that is connected, one that asks for names over a stream, and the same with packets.
+    let mut idle = TcpStream::connect(address).await.expect("the core");
+    idle.write_all(b"G").await.expect("the core");
+    let _connected = connect(address, &target.to_string()).await;
+    let _server = echo.accept().await.expect("the core");
+    let mut names = connect(address, "192.0.2.1:53").await;
+    let asked = plain_question(b"first");
+    let length = u16::try_from(asked.len()).expect("a short one");
+    let asked = [&length.to_be_bytes()[..], &asked].concat();
+    names.write_all(&asked).await.expect("the core");
+    names.read_u16().await.expect("an answer");
+    let (sends, asks) = (client_of(address).await, client_of(address).await);
+    let packet = packet_to(&[127, 0, 0, 1], target.port());
+    sends.send(&packet).await.expect("the core");
+    let came = timeout(LONG, packets.recv_from(&mut [0; 10])).await;
+    came.expect("soon").expect("a packet");
+    let answer = ask_by_packet(&asks, &question(b"first"), LONG).await;
+    answer.expect("an answer");
+
+    core.change(config(&profile)).await.expect("a change");
+    let end = Instant::now() + Duration::from_secs(3);
+    while old.strong_count() > 0 {
+        assert!(Instant::now() < end, "{} keep it", old.strong_count());
+        sleep(Duration::from_millis(20)).await;
+    }
+    // All of them are still served.
+    sends.send(&packet).await.expect("the core");
+    let came = timeout(LONG, packets.recv_from(&mut [0; 10])).await;
+    came.expect("soon").expect("a packet");
+    let answer = ask_by_packet(&asks, &question(b"other"), LONG).await;
+    answer.expect("an answer");
+    names.write_all(&asked).await.expect("the core");
+    timeout(LONG, names.read_u8())
+        .await
+        .expect("soon")
+        .expect("an answer");
+}
+
+/// The same with a client of the port for DNS.
+#[tokio::test]
+async fn nobody_who_asks_for_names_keeps_an_old_profile() {
+    let (core, address, profile) = start_dns_with("nameserver: ['192.0.2.2']", "").await;
+    let old = std::sync::Arc::downgrade(&core.hub.now());
+    let _stays = TcpStream::connect(address).await.expect("the core");
+    let client = client_of(address).await;
+    let answer = ask_by_packet(&client, &plain_question(b"which"), LONG).await;
+    answer.expect("an answer");
+    core.change(config(&profile)).await.expect("a change");
+    let end = Instant::now() + Duration::from_secs(3);
+    while old.strong_count() > 0 {
+        assert!(Instant::now() < end, "someone keeps it");
+        sleep(Duration::from_millis(20)).await;
+    }
+}
+
+/// Nobody could tell why an upgrade for `wss:` leads nowhere if there was no answer.
+#[tokio::test]
+async fn an_upgrade_that_is_refused_is_answered() {
+    let web = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+        .await
+        .expect("a port");
+    let target = web.local_addr().expect("an address");
+    let (_core, address) = start("").await;
+    for scheme in ["wss", "https"] {
+        let mut client = TcpStream::connect(address).await.expect("the core");
+        let request = format!(
+            "GET {scheme}://{target}/ HTTP/1.1\r\nHost: {target}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n"
+        );
+        client
+            .write_all(request.as_bytes())
+            .await
+            .expect("the core");
+        let (answer, _) = read_for(&mut client, Duration::from_secs(2)).await;
+        assert!(answer.starts_with(b"HTTP/1.1 502"), "{scheme}");
+    }
+    let came = timeout(Duration::from_millis(100), web.accept()).await;
+    assert!(came.is_err(), "it was sent as it is");
+}
+
+/// Someone may end a connection that neither side would end.
+#[tokio::test]
+async fn a_connection_can_be_ended_from_outside() {
+    let echo = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+        .await
+        .expect("a port");
+    let target = echo.local_addr().expect("an address");
+    let packets = UdpSocket::bind(target).await.expect("a socket");
+    let (core, address) = start("").await;
+    let mut client = connect(address, &target.to_string()).await;
+    let (mut server, _) = echo.accept().await.expect("the core");
+    let sends = client_of(address).await;
+    let packet = packet_to(&[127, 0, 0, 1], target.port());
+    sends.send(&packet).await.expect("the core");
+    let mut buffer = [0; 10];
+    let came = timeout(LONG, packets.recv_from(&mut buffer)).await;
+    let (_, way_out) = came.expect("soon").expect("a packet");
+    let tunnel = core.hub.now();
+    let open = tunnel.connections.all();
+    assert_eq!(open.len(), 2);
+    open.iter().for_each(|one| one.close());
+    let (_, client_is_over) = read_for(&mut client, LONG).await;
+    let (_, server_is_over) = read_for(&mut server, LONG).await;
+    assert!(client_is_over && server_is_over);
+    let end = Instant::now() + LONG;
+    while !tunnel.connections.all().is_empty() || UdpSocket::bind(way_out).await.is_err() {
+        assert!(Instant::now() < end, "it is still there");
+        sleep(Duration::from_millis(20)).await;
+    }
+}
+
+/// Packets have no end, so that only silence tells that they are over.
+#[tokio::test(start_paused = true)]
+async fn a_client_that_sends_no_more_packets_is_forgotten() {
+    let target = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0))
+        .await
+        .expect("a socket");
+    let port = target.local_addr().expect("an address").port();
+    let (core, address) = start("").await;
+    let client = client_of(address).await;
+    let packet = packet_to(&[127, 0, 0, 1], port);
+    client.send(&packet).await.expect("the core");
+    let connections = &core.hub.now().connections;
+    let mut waited = Duration::ZERO;
+    let pause = Duration::from_secs(5);
+    while waited < Duration::from_secs(600) {
+        sleep(pause).await;
+        waited += pause;
+        // The network does not go by the clock that jumps.
+        std::thread::sleep(Duration::from_millis(5));
+        if waited < Duration::from_secs(50) {
+            continue;
+        }
+        if connections.all().is_empty() {
+            break;
+        }
+    }
+    target.try_recv(&mut [0; 10]).expect("the packet came");
+    assert!(waited < Duration::from_secs(100), "it stays for {waited:?}");
+}
+
+/// What a profile asks for in vain is in the log of a core that opens, and of one that goes on with another profile.
+#[tokio::test]
+async fn what_has_no_effect_is_told_of() {
+    let core = Core::new(config("ntp: {enable: true}\ngeo-auto-update: true")).expect("a core");
+    let mut lines = core.hub.now().log.listen();
+    let mut warnings = || {
+        let all = std::iter::from_fn(|| lines.try_recv().ok());
+        let all = all.filter(|line| line.level == LogLevel::Warning);
+        all.map(|line| line.text).collect::<Vec<_>>()
+    };
+    let told = |what: &str| format!("{what}: not supported yet, and has no effect");
+    core.open().await;
+    assert_eq!(warnings(), [told("ntp"), told("geo-auto-update")]);
+    let change = core.change(config("iptables: {enable: true}")).await;
+    change.expect("a change");
+    assert_eq!(warnings(), [told("iptables")]);
+    core.change(config("")).await.expect("a change");
+    assert!(warnings().is_empty());
+}
+
+/// What a server says that hangs up before it has heard all.
+const EARLY: &[u8] = b"that is enough";
+/// How many answers are awaited, one after the other.
+const ANSWERS: usize = 40;
+
+/// Has a server answer and hang up while clients still send, and counts the answers that arrive. `ready` opens a
+/// connection through the core, up to where bytes just go through.
+async fn count_early_answers(ready: impl AsyncFn(SocketAddr, SocketAddr) -> TcpStream) -> usize {
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+        .await
+        .expect("a port");
+    let target = listener.local_addr().expect("an address");
+    tokio::spawn(async move {
+        while let Ok((mut stream, _)) = listener.accept().await {
+            tokio::spawn(async move {
+                let mut start = [0; 1];
+                stream.read_exact(&mut start).await?;
+                if start == *b"G" {
+                    // The request for an upgrade.
+                    read_to(&mut stream, b"\r\n\r\n").await;
+                    stream.write_all(SWITCHED).await?;
+                }
+                // Something is left unread, so that the system resets the connection.
+                stream.read_exact(&mut [0; 1000]).await?;
+                stream.write_all(EARLY).await
+            });
+        }
+    });
+    let (_core, address) = start("").await;
+    let mut count = 0;
+    for _ in 0..ANSWERS {
+        let client = ready(address, target).await;
+        let (mut reader, mut writer) = client.into_split();
+        let sends = tokio::spawn(async move {
+            let part = [b'x'; 10_000];
+            for _ in 0..200 {
+                if writer.write_all(&part).await.is_err() {
+                    break;
+                }
+                tokio::task::yield_now().await;
+            }
+            writer
+        });
+        let mut read = Vec::new();
+        let ended = timeout(LONG, reader.read_to_end(&mut read)).await;
+        assert!(ended.is_ok(), "the client waits for ever");
+        count += usize::from(read == EARLY);
+        sends.await.expect("no panic");
+    }
+    count
+}
+
+const SWITCHED: &[u8] =
+    b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: echo\r\nConnection: Upgrade\r\n\r\n";
+
+async fn connect_by_socks(core: SocketAddr, target: SocketAddr) -> TcpStream {
+    let mut stream = TcpStream::connect(core).await.expect("the core");
+    let port = target.port().to_be_bytes();
+    let asked = [&[5, 1, 0, 5, 1, 0, 1, 127, 0, 0, 1][..], &port].concat();
+    stream.write_all(&asked).await.expect("the core");
+    let mut answer = [0; 12];
+    stream.read_exact(&mut answer).await.expect("an answer");
+    assert_eq!(answer[..4], [5, 0, 5, 0]);
+    stream
+}
+
+async fn connect_by_upgrade(core: SocketAddr, target: SocketAddr) -> TcpStream {
+    let mut stream = TcpStream::connect(core).await.expect("the core");
+    let request = format!(
+        "GET http://{target}/ HTTP/1.1\r\nHost: {target}\r\nConnection: Upgrade\r\nUpgrade: echo\r\n\r\n"
+    );
+    stream
+        .write_all(request.as_bytes())
+        .await
+        .expect("the core");
+    read_to(&mut stream, b"\r\n\r\n").await;
+    stream
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_early_answer_arrives_over_socks() {
+    assert_eq!(count_early_answers(connect_by_socks).await, ANSWERS);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_early_answer_arrives_over_connect() {
+    let ready = async |core, target: SocketAddr| connect(core, &target.to_string()).await;
+    assert_eq!(count_early_answers(ready).await, ANSWERS);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_early_answer_arrives_after_an_upgrade() {
+    assert_eq!(count_early_answers(connect_by_upgrade).await, ANSWERS);
+}
+
+/// Waits until the core has no connection any more, and tells how long that took.
+async fn until_none(core: &Core) -> Duration {
+    let (start, tunnel) = (Instant::now(), core.hub.now());
+    while !tunnel.connections.all().is_empty() {
+        assert!(start.elapsed() < LONG * 2, "it is still there");
+        sleep(Duration::from_millis(20)).await;
+    }
+    start.elapsed()
+}
+
+/// Resets a connection, as the system does when a program is gone.
+fn reset(stream: TcpStream) {
+    stream.set_zero_linger().expect("a socket");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn nobody_stays_with_an_end_that_is_gone() {
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+        .await
+        .expect("a port");
+    let target = listener.local_addr().expect("an address");
+    let (core, address) = start("").await;
+    for is_upgrade in [false, true] {
+        let both = async || {
+            let accepts = async {
+                let (mut server, _) = listener.accept().await.expect("a client");
+                if is_upgrade {
+                    read_to(&mut server, b"\r\n\r\n").await;
+                    server.write_all(SWITCHED).await.expect("the core");
+                }
+                server
+            };
+            let (mut client, mut server) = if is_upgrade {
+                tokio::join!(connect_by_upgrade(address, target), accepts)
+            } else {
+                tokio::join!(connect_by_socks(address, target), accepts)
+            };
+            // Before this the core may still connect, and would do so again.
+            client.write_all(b"x").await.expect("the core");
+            read_to(&mut server, b"x").await;
+            (client, server)
+        };
+        // The one who stays says nothing and does not close.
+        let (client, mut server) = both().await;
+        reset(client);
+        assert!(read_for(&mut server, LONG).await.1, "the server waits");
+        assert!(until_none(&core).await < LONG / 5);
+
+        let (mut client, server) = both().await;
+        reset(server);
+        assert!(read_for(&mut client, LONG).await.1, "the client waits");
+        assert!(until_none(&core).await < LONG / 5);
+
+        let (mut client, mut server) = both().await;
+        server.write_all(EARLY).await.expect("the core");
+        let mut read = [0; EARLY.len()];
+        client.read_exact(&mut read).await.expect("the answer");
+        reset(server);
+        assert!(read_for(&mut client, LONG).await.1, "the client waits");
+        until_none(&core).await;
+
+        // Someone may end it while it is only waited for the client to stop.
+        let (mut client, mut server) = both().await;
+        server.write_all(EARLY).await.expect("the core");
+        client.read_exact(&mut read).await.expect("the answer");
+        reset(server);
+        assert!(read_for(&mut client, LONG).await.1, "the client waits");
+        for open in core.hub.now().connections.all() {
+            open.close();
+        }
+        assert!(until_none(&core).await < LONG / 5);
+    }
 }

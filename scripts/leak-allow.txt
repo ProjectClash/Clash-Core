@@ -1,3 +1,7 @@
 # Reviewed exceptions of leak_gate.py, one a line:
 # <rule> <path> <digest the gate printed> <why it is safe to publish>
 public-address reviews/proxies-ground.json 6694f83c9f476da3 The object identifier of a made-up extension of a certificate, which a test uses. It is no address.
+public-address reviews/proxies-ground.json 16ecf1afaf28346e The object identifier of the names in a certificate, from the standard for them. It is no address.
+public-address reviews/proxies-ground.json 927ef1e7a3205fc5 The object identifier of the limits of names in a certificate, from the standard for them. It is no address.
+url-credentials reviews/feat-traffic.json 57fb61a50d40c39a a reviewer's example of a login in an address, made of the words name and password
+url-credentials reviews/feat-traffic.json 093866188144b021 a reviewer's example of a login in an address, made of the words user and password
