@@ -234,7 +234,7 @@ impl<'a> Collector<'a> {
 
 fn rule(line: &str, geo: &Geo) -> Result<Rule, String> {
     let fields = Fields::split(line, false);
-    if matches!(fields.kind.as_str(), "MATCH" | "RULE-SET" | "SUB-RULE") {
+    if matches!(&*fields.kind, "MATCH" | "RULE-SET" | "SUB-RULE") {
         let kind = fields.kind;
         return Err(format!(
             "unsupported rule type on classical rule-set: {kind}"

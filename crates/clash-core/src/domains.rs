@@ -13,8 +13,20 @@ const REST: u8 = b'+';
 /// Stands for one label.
 const LABEL: u8 = b'*';
 
+/// Stands behind a key. No letter holds this byte, and none the next.
+const END: u8 = 0xff;
+/// Stands in a key where another one ends already: `+.example.com` is `example.com`, too.
+const ALSO: u8 = 0xfe;
+/// How many bytes of keys stand in one piece of memory.
+const PIECE: usize = 1 << 14;
+
 /// Checks a pattern and splits it into labels, or says in mihomo's words what is wrong with it.
 pub fn split(pattern: &str) -> Result<Vec<String>, String> {
+    Ok(lower(pattern)?.split('.').map(str::to_owned).collect())
+}
+
+/// Checks a pattern and gives it in lower case, or says what is wrong with it.
+fn lower(pattern: &str) -> Result<String, String> {
     let wrong = |why: &str| Err(format!("invalid domain {}: {why}", text::quote(pattern)));
     if pattern.is_empty() {
         return wrong("domain is empty");
@@ -28,11 +40,12 @@ pub fn split(pattern: &str) -> Result<Vec<String>, String> {
     if pattern.ends_with(char::is_whitespace) {
         return wrong("trailing whitespace is not allowed");
     }
-    let labels: Vec<_> = text::lower(pattern).split('.').map(str::to_owned).collect();
-    if let Some(at) = labels.iter().skip(1).position(String::is_empty) {
+    let lower = text::lower(pattern);
+    let labels = || lower.split('.');
+    if let Some(at) = labels().skip(1).position(str::is_empty) {
         return wrong(&format!("label {} is empty", at + 2));
     }
-    for (at, label) in labels.iter().enumerate() {
+    for (at, label) in labels().enumerate() {
         let whole = |c| format!("\"{c}\" wildcard must occupy the entire label {}", at + 1);
         if label.contains('+') {
             if label != "+" {
@@ -41,7 +54,7 @@ pub fn split(pattern: &str) -> Result<Vec<String>, String> {
             if at != 0 {
                 return wrong("\"+\" wildcard is only allowed in the first label");
             }
-            if labels.len() == 1 {
+            if lower == "+" {
                 return wrong("\"+\" wildcard must be followed by another label");
             }
         }
@@ -49,7 +62,7 @@ pub fn split(pattern: &str) -> Result<Vec<String>, String> {
             return wrong(&whole('*'));
         }
     }
-    Ok(labels)
+    Ok(lower)
 }
 
 /// Patterns of domains, each with something that belongs to it.
@@ -120,63 +133,97 @@ impl<T: Clone> Tree<T> {
 /// Collects patterns for a [`DomainSet`]: `example.com`, `*.example.com`, `.example.com` and `+.example.com`.
 #[derive(Default)]
 pub struct Builder {
-    keys: Vec<Vec<u8>>,
+    /// The patterns back to front, one behind the other. All pieces but the last are full, so that what is there need not
+    /// move, and take twice its room, when more comes.
+    pieces: Vec<Vec<u8>>,
+    count: usize,
 }
 
 impl Builder {
     pub fn is_empty(&self) -> bool {
-        self.keys.is_empty()
+        self.count == 0
     }
 
     pub fn insert(&mut self, pattern: &str) -> Result<(), String> {
-        let mut labels = split(pattern)?;
-        if labels[0] == "+" {
-            self.keys.push(backwards(&labels[1..].join(".")));
-        } else if labels[0].is_empty() {
-            "+".clone_into(&mut labels[0]);
-        }
-        self.keys.push(backwards(&labels.join(".")));
+        let pattern = lower(pattern)?;
+        let (name, end) = match pattern.split_once('.') {
+            Some(("+", name)) => (name, &[ALSO, b'.', REST, END][..]),
+            Some(("", name)) => (name, &[b'.', REST, END][..]),
+            _ => (&*pattern, &[END][..]),
+        };
+        self.write(&backwards(name));
+        self.write(end);
+        self.count += 1;
         Ok(())
     }
 
+    fn write(&mut self, mut bytes: &[u8]) {
+        while !bytes.is_empty() {
+            let piece = match self.pieces.last_mut() {
+                Some(piece) if piece.len() < PIECE => piece,
+                _ => self.pieces.push_mut(Vec::with_capacity(PIECE)),
+            };
+            let (now, later) = bytes.split_at(bytes.len().min(PIECE - piece.len()));
+            piece.extend_from_slice(now);
+            bytes = later;
+        }
+    }
+
     pub fn build(self) -> DomainSet {
-        let mut keys = self.keys;
-        keys.sort_unstable();
-        keys.dedup();
-        let (mut leaves, mut shape, mut edges) = (Bits::default(), Bits::default(), Vec::new());
-        // The keys below each node of one level: they share their first `depth` bytes.
-        let mut level = Vec::new();
-        if !keys.is_empty() {
-            level.push(0..keys.len());
-        }
-        let mut depth = 0;
-        while !level.is_empty() {
-            let mut next = Vec::new();
-            for mut below in level {
-                let ends = keys[below.start].len() == depth;
-                leaves.push(ends);
-                below.start += usize::from(ends);
-                while below.start < below.end {
-                    let start = below.start;
-                    let edge = keys[start][depth];
-                    let more = keys[below.clone()]
-                        .iter()
-                        .take_while(|key| key[depth] == edge);
-                    below.start += more.count();
-                    next.push(start..below.start);
-                    edges.push(edge);
-                    shape.push(false);
-                }
-                shape.push(true);
+        let byte = |at: usize| self.pieces[at / PIECE][at % PIECE];
+        // Where each key goes on below the nodes of one level, and whether it is the first one of its node.
+        let (mut keys, mut is_first) = (Vec::new(), vec![false; self.count]);
+        keys.reserve_exact(self.count);
+        let mut start = 0;
+        for (at, byte) in self.pieces.iter().flatten().enumerate() {
+            if *byte == END {
+                keys.push(start);
+                start = at + 1;
             }
-            level = next;
-            depth += 1;
         }
-        DomainSet {
-            leaves: leaves.words,
-            shape: Shape::new(shape.words),
-            edges,
+        if let Some(first) = is_first.first_mut() {
+            *first = true;
         }
+        let (mut leaves, mut shape, mut edges) = (Bits::default(), Bits::default(), Vec::new());
+        while !keys.is_empty() {
+            let (mut start, mut kept) = (0, 0);
+            while start < keys.len() {
+                let others = is_first[start + 1..].iter();
+                let end = start + 1 + others.take_while(|is_first| !**is_first).count();
+                let mut is_leaf = false;
+                for key in &mut keys[start..end] {
+                    if byte(*key) == ALSO {
+                        is_leaf = true;
+                        *key += 1;
+                    }
+                }
+                keys[start..end].sort_unstable_by_key(|key| byte(*key));
+                let mut last = END;
+                for at in start..end {
+                    let edge = byte(keys[at]);
+                    if edge == END {
+                        // So do all that are left.
+                        is_leaf = true;
+                        break;
+                    }
+                    if edge != last {
+                        edges.push(edge);
+                        shape.push(false);
+                    }
+                    // What is written over was looked at.
+                    (keys[kept], is_first[kept]) = (keys[at] + 1, edge != last);
+                    kept += 1;
+                    last = edge;
+                }
+                leaves.push(is_leaf);
+                shape.push(true);
+                start = end;
+            }
+            keys.truncate(kept);
+            is_first.truncate(kept);
+        }
+        drop((self, keys, is_first));
+        DomainSet::new(leaves.words, shape.words, edges)
     }
 }
 
@@ -212,6 +259,18 @@ pub struct DomainSet {
 }
 
 impl DomainSet {
+    /// Keeps the parts, and no room for more.
+    fn new(mut leaves: Vec<u64>, mut shape: Vec<u64>, mut edges: Vec<u8>) -> Self {
+        leaves.shrink_to_fit();
+        shape.shrink_to_fit();
+        edges.shrink_to_fit();
+        Self {
+            leaves,
+            shape: Shape::new(shape),
+            edges,
+        }
+    }
+
     /// Takes the parts as a file holds them, unless they do not make a tree.
     pub fn from_parts(leaves: Vec<u64>, shape: Vec<u64>, edges: Vec<u8>) -> Option<Self> {
         let nodes = edges.len() + 1;
@@ -232,11 +291,7 @@ impl DomainSet {
                 }
             }
         }
-        (ones == nodes && zeros == edges.len()).then(|| Self {
-            leaves,
-            shape: Shape::new(shape),
-            edges,
-        })
+        (ones == nodes && zeros == edges.len()).then(|| Self::new(leaves, shape, edges))
     }
 
     /// Tells whether a pattern matches `domain`, which has to be in lower case.
@@ -318,7 +373,9 @@ struct Shape {
 
 impl Shape {
     fn new(words: Vec<u64>) -> Self {
-        let (mut before, mut samples) = (Vec::with_capacity(words.len()), Vec::new());
+        let ones: usize = words.iter().map(|word| word.count_ones() as usize).sum();
+        let mut before = Vec::with_capacity(words.len());
+        let mut samples = Vec::with_capacity(ones.div_ceil(64));
         let mut ones = 0;
         for (at, word) in words.iter().enumerate() {
             before.push(ones);
@@ -409,6 +466,36 @@ mod tests {
                     assert!(set.contains(&domain), "{domain} in {patterns:?}");
                 }
             }
+        }
+    }
+
+    /// What a file holds does not depend on how the patterns were collected, and nothing stands in it twice.
+    #[test]
+    fn patterns_that_meet_make_one_tree() {
+        let parts = |patterns: &[&str]| {
+            let set = set(patterns);
+            (set.leaves, set.shape.words, set.edges)
+        };
+        let want = parts(&["+.b.a", "c.b.a", "bb.a", "*.é"]);
+        assert_eq!(want.2, b"a\xc3.\xa9b..b*+c");
+        for patterns in [
+            &["*.É", "bb.a", "c.b.a", ".b.a", "b.a"][..],
+            &[
+                "b.a", "C.b.a", "+.b.a", "*.é", "bb.a", "+.B.a", ".b.a", "bb.a",
+            ],
+        ] {
+            assert_eq!(parts(patterns), want, "{patterns:?}");
+        }
+    }
+
+    #[test]
+    fn a_name_may_be_longer_than_a_piece() {
+        for length in [PIECE - 2, PIECE - 1, PIECE, PIECE + 1, 3 * PIECE] {
+            let long = "a".repeat(length);
+            let set = set(&["b.example", &format!("+.{long}"), "c.example"]);
+            assert!(set.contains(&long) && set.contains(&format!("x.{long}")));
+            assert!(!set.contains(&long[1..]) && !set.contains(&format!("a{long}")));
+            assert!(set.contains("b.example") && set.contains("c.example"));
         }
     }
 

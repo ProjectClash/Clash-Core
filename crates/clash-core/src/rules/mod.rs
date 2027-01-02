@@ -215,7 +215,6 @@ pub struct Lists {
 /// One line of `rules`.
 #[derive(Debug)]
 pub struct Rule {
-    kind: RuleType,
     payload: Box<str>,
     /// Most rules share it with others.
     target: Arc<str>,
@@ -226,7 +225,7 @@ impl Rule {
     /// The type of the rule.
     #[must_use]
     pub fn kind(&self) -> RuleType {
-        self.kind
+        self.matcher.kind()
     }
 
     /// What the rule compares with, as the API shows it.
@@ -257,7 +256,7 @@ impl Rule {
 
     /// Finds a rule set that it asks, or a part of it, and that is not known.
     pub(crate) fn unknown_rule_set(&self, known: impl Fn(&str) -> bool + Copy) -> Option<&str> {
-        if self.kind == RuleType::RuleSet {
+        if matches!(self.matcher, Matcher::RuleSet(_)) {
             return Some(&*self.payload).filter(|name| !known(name));
         }
         (self.matcher.parts().iter()).find_map(|rule| rule.unknown_rule_set(known))
@@ -281,10 +280,10 @@ impl Rule {
         if !self.holds(query)? {
             return Ok(None);
         }
-        if self.kind != RuleType::SubRules {
-            return Ok(Some(&self.target));
+        if !matches!(self.matcher, Matcher::When(_)) {
+            return Ok(Some(self.target()));
         }
-        let Some(rules) = query.lists.sub_rules.get(&*self.target) else {
+        let Some(rules) = query.lists.sub_rules.get(self.target()) else {
             return Ok(None);
         };
         let mut from = 0;
