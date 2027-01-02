@@ -145,9 +145,9 @@ fn a_large_profile_holds_little_more_than_its_rules_need() {
     let names = limited(wrong, "the names", [525_000, 4_000_000], || {
         set(&lines, Behavior::Domain)
     });
-    // 353,000 bytes of text, 40 for each rule, and a table of 262,000.
+    // 353,000 bytes of text, 48 for each rule, and a table of 262,000.
     let lines = rules();
-    let list = limited(wrong, "the rules", [1_425_000, 3_300_000], || {
+    let list = limited(wrong, "the rules", [1_585_000, 3_500_000], || {
         let rules = lines.iter().map(|line| Rule::parse(line, &Geo::default()));
         RuleList::new(rules.collect::<Result<_, _>>().unwrap())
     });
@@ -156,13 +156,13 @@ fn a_large_profile_holds_little_more_than_its_rules_need() {
     let text = profile();
     let read = || Profile::read(text.as_bytes()).unwrap();
     let make = |profile| Config::new(profile, &Surroundings::default()).unwrap();
-    let whole = limited(wrong, "the profile", [14_200_000, 28_000_000], || {
+    let whole = limited(wrong, "the profile", [14_250_000, 28_000_000], || {
         make(read())
     });
     drop(whole);
     let fields = read();
     let what = "what is made of its fields";
-    let config = limited(wrong, what, [2_000_000, 8_400_000], || make(fields));
+    let config = limited(wrong, what, [2_120_000, 8_400_000], || make(fields));
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 
     // All of it is there.

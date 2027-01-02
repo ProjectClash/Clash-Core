@@ -260,7 +260,7 @@ fn make(fields: Fields<'_>, geo: &Geo, depth: usize) -> Result<Rule, Error> {
     };
     Ok(Rule {
         payload: shown.unwrap_or(payload).into(),
-        target: Arc::new(target.into()),
+        target: target.into(),
         matcher,
     })
 }

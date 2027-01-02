@@ -216,8 +216,8 @@ pub struct Lists {
 #[derive(Debug)]
 pub struct Rule {
     payload: Box<str>,
-    /// Most rules share it with others. A rule has one word for it, and not a second one for its length.
-    target: Arc<Box<str>>,
+    /// Most rules share it with others.
+    target: Arc<str>,
     matcher: Matcher,
 }
 

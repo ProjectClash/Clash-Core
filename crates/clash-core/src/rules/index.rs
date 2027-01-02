@@ -29,7 +29,7 @@ impl RuleList {
     #[must_use]
     pub fn new(rules: Vec<Rule>) -> Self {
         let mut rules = rules.into_boxed_slice();
-        let mut targets: HashSet<Arc<Box<str>>> = HashSet::new();
+        let mut targets: HashSet<Arc<str>> = HashSet::new();
         let (mut asking, mut others) = (Vec::new(), Vec::new());
         let mut networks = HashSet::new();
         for (at, rule) in rules.iter_mut().enumerate() {
