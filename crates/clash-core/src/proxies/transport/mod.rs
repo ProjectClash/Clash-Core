@@ -13,6 +13,7 @@ use std::io;
 use std::pin::pin;
 use std::task::{Context, Poll, Waker};
 
+use rustls::pki_types::ServerName;
 use tokio::io::duplex;
 
 use super::address::shown;
@@ -150,6 +151,34 @@ impl ProxyOptions {
     /// answers that itself: whatever it refuses by itself when it is opened is found here, for each host that it may pick.
     pub(crate) fn undone_by_transport(&self) -> Option<io::Error> {
         Wrapped::of(self)?.undone()
+    }
+
+    /// Whether nothing is said about TLS that it could refuse: there is no key of our own, and every name that could be meant is
+    /// one. Of a protocol that is not listed here nobody knows that.
+    pub(crate) fn is_greeting_plain(&self) -> bool {
+        macro_rules! is_plain {
+            ($options:ident, $name:ident) => {{
+                let ws = $options.ws_opts.iter();
+                let mut names = (ws.flat_map(|ws| ws.headers.iter()))
+                    .filter(|(name, _)| name.eq_ignore_ascii_case("host"))
+                    .map(|(_, host)| host)
+                    .chain([&$options.server, &$options.$name]);
+                let own = [
+                    &$options.certificate,
+                    &$options.private_key,
+                    &$options.name_cert_verify,
+                ];
+                let is_name = |name: &String| ServerName::try_from(name.as_str()).is_ok();
+                own.iter().all(|one| one.is_empty())
+                    && names.all(|name| name.is_empty() || is_name(name))
+            }};
+        }
+        match self {
+            Self::Trojan(options) => is_plain!(options, sni),
+            Self::Vless(options) => is_plain!(options, servername),
+            Self::Vmess(options) => is_plain!(options, servername),
+            _ => false,
+        }
     }
 }
 
@@ -307,5 +336,44 @@ mod tests {
         let other = "network: http, http-opts: {method: \"a b\"}";
         assert_eq!(undone(&format!("type: trojan, password: a, {other}")), None);
         assert_eq!(undone("type: http"), None);
+    }
+
+    #[test]
+    fn a_greeting_is_plain_if_nothing_in_it_could_be_refused() {
+        for protocol in [
+            "vless, uuid: a, tls: true",
+            "vmess, uuid: a, alterId: 0, cipher: auto, tls: true",
+            "trojan, password: a",
+        ] {
+            let is_trojan = protocol.starts_with("trojan");
+            let name = if is_trojan { "sni" } else { "servername" };
+            let is_plain = |server: &str, more: &str| {
+                let text = format!(
+                    "proxies: [{{name: a, server: {server}, port: 1, type: {protocol}{more}}}]"
+                );
+                let profile = Profile::read(text.as_bytes()).expect(&text);
+                let proxy = Proxy::read(&profile.proxies[0]).unwrap();
+                proxy.options.is_greeting_plain()
+            };
+            assert!(is_plain("a.test", ""));
+            assert!(is_plain("192.0.2.1", &format!(", {name}: b.test")));
+            assert!(is_plain(
+                "a.test",
+                ", ws-opts: {headers: {Host: b.test, x: -}}"
+            ));
+            assert!(!is_plain("-a.test", ""));
+            for more in [
+                &format!("{name}: -b.test"),
+                "ws-opts: {headers: {hOST: -b.test}}",
+                "certificate: a",
+                "private-key: a",
+                "name-cert-verify: a",
+            ] {
+                assert!(
+                    !is_plain("a.test", &format!(", {more}")),
+                    "{protocol}: {more}"
+                );
+            }
+        }
     }
 }

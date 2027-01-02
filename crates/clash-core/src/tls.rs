@@ -25,16 +25,8 @@ pub struct Trust {
     deprecated,
     reason = "it is the one that builds for every Apple system"
 )]
-pub(crate) static CRYPTO: LazyLock<Arc<CryptoProvider>> = LazyLock::new(|| {
-    use rustls::crypto::ring::{default_provider, kx_group as groups};
-
-    Arc::new(CryptoProvider {
-        // In the order of the reference. A key is made for the first one with each greeting, and one of P-384, which is the first
-        // one of `ring`, takes ten times as long.
-        kx_groups: vec![groups::X25519, groups::SECP256R1, groups::SECP384R1],
-        ..default_provider()
-    })
-});
+pub(crate) static CRYPTO: LazyLock<Arc<CryptoProvider>> =
+    LazyLock::new(|| Arc::new(rustls::crypto::ring::default_provider()));
 
 /// Fills a place with bytes that nobody can guess.
 ///

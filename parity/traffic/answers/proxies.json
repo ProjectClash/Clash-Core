@@ -123,6 +123,87 @@
         "total up 5 down 5"
       ]
     },
+    "dialer/twelve": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello"
+      ],
+      "names": [
+        "vless/tcp 127.0.0.1",
+        "vless/tcp 127.0.0.1",
+        "vless/tcp 127.0.0.1",
+        "vless/tcp 127.0.0.1",
+        "vless/tcp 127.0.0.1",
+        "vless/tcp 127.0.0.1",
+        "vless/tcp 127.0.0.1",
+        "vless/tcp 127.0.0.1",
+        "vless/tcp 127.0.0.1",
+        "vless/tcp 127.0.0.1",
+        "vless/tcp 127.0.0.1",
+        "vless/tcp 127.0.0.1"
+      ],
+      "connections": [
+        "HTTPS tcp /$echo by p0 rule Match() up 5 down 5",
+        "INNER tcp /$vless by p1 rule () up 31 down 7",
+        "INNER tcp /$vless by p10 rule () up 265 down 25",
+        "INNER tcp /$vless by p11 rule () up 291 down 27",
+        "INNER tcp /$vless by p2 rule () up 57 down 9",
+        "INNER tcp /$vless by p3 rule () up 83 down 11",
+        "INNER tcp /$vless by p4 rule () up 109 down 13",
+        "INNER tcp /$vless by p5 rule () up 135 down 15",
+        "INNER tcp /$vless by p6 rule () up 161 down 17",
+        "INNER tcp /$vless by p7 rule () up 187 down 19",
+        "INNER tcp /$vless by p8 rule () up 213 down 21",
+        "INNER tcp /$vless by p9 rule () up 239 down 23",
+        "total up 5 down 5"
+      ]
+    },
+    "dialer/twelve-packets": {
+      "read": [
+        "\u0000\u0000\u0000\u0001$packets:re: hello"
+      ],
+      "names": [
+        "vless/tcp 127.0.0.1",
+        "vless/tcp 127.0.0.1",
+        "vless/tcp 127.0.0.1",
+        "vless/tcp 127.0.0.1",
+        "vless/tcp 127.0.0.1",
+        "vless/tcp 127.0.0.1",
+        "vless/tcp 127.0.0.1",
+        "vless/tcp 127.0.0.1",
+        "vless/tcp 127.0.0.1",
+        "vless/tcp 127.0.0.1",
+        "vless/tcp 127.0.0.1",
+        "vless/udp 127.0.0.1 numbered"
+      ],
+      "connections": [
+        "INNER tcp /$vless by p1 rule () up 48 down 27",
+        "INNER tcp /$vless by p10 rule () up 282 down 45",
+        "INNER tcp /$vless by p11 rule () up 308 down 47",
+        "INNER tcp /$vless by p2 rule () up 74 down 29",
+        "INNER tcp /$vless by p3 rule () up 100 down 31",
+        "INNER tcp /$vless by p4 rule () up 126 down 33",
+        "INNER tcp /$vless by p5 rule () up 152 down 35",
+        "INNER tcp /$vless by p6 rule () up 178 down 37",
+        "INNER tcp /$vless by p7 rule () up 204 down 39",
+        "INNER tcp /$vless by p8 rule () up 230 down 41",
+        "INNER tcp /$vless by p9 rule () up 256 down 43",
+        "SOCKS5 udp /$packets by p0 rule Match() up 5 down 9",
+        "total up 5 down 9"
+      ]
+    },
+    "direct/brackets": {
+      "read": [
+        "\u0005\u0000",
+        "\u0005\u0000\u0000\u0001$MIXED:<ends>"
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "DIRECT (match Match/) $client --> [[2001:db8::1]]:80 error: address [[2001:db8::1]]:80: missing port in address"
+      ]
+    },
     "dns/by-rules": {
       "read": [
         "code 0 qr aa rd ra ? local.example. 1 = local.example. 1 1 60 7f000001"
@@ -200,6 +281,18 @@
       ],
       "errors": [
         "s (match Match/) $client --> $echo error: 127.0.0.1:70000 connect error: dial tcp 127.0.0.1:0: connect: connection refused"
+      ]
+    },
+    "fails/dialer/twelve": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "<ends>"
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "p0 (match Match/) $client --> $echo error: s0.example:%vless connect error: s1.example:%vless connect error: s2.example:%vless connect error: s3.example:%vless connect error: s4.example:%vless connect error: s5.example:%vless connect error: s6.example:%vless connect error: s7.example:%vless connect error: s8.example:%vless connect error: s9.example:%vless connect error: s10.example:%vless connect error: $nobody connect error: dial tcp $nobody: connect: connection refused"
       ]
     },
     "fails/less-than-no-port": {
@@ -399,6 +492,110 @@
       ],
       "errors": [
         "s (match Match/) $client --> $packets error: $nobody connect error: dial tcp $nobody: connect: connection refused"
+      ]
+    },
+    "group/broken/fallback-agent": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello"
+      ],
+      "web": [
+        "#1 HEAD /last HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ],
+      "connections": [
+        "HTTPS tcp /$echo by DIRECT < g rule Match() up 5 down 5",
+        "total up 5 down 5"
+      ]
+    },
+    "group/broken/fallback-fingerprint": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello"
+      ],
+      "web": [
+        "#1 HEAD /last HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ],
+      "connections": [
+        "HTTPS tcp /$echo by DIRECT < g rule Match() up 5 down 5",
+        "total up 5 down 5"
+      ]
+    },
+    "group/broken/fallback-host": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello"
+      ],
+      "web": [
+        "#1 HEAD /last HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ],
+      "connections": [
+        "HTTPS tcp /$echo by DIRECT < g rule Match() up 5 down 5",
+        "total up 5 down 5"
+      ]
+    },
+    "group/broken/fallback-path": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello"
+      ],
+      "web": [
+        "#1 HEAD /last HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ],
+      "connections": [
+        "HTTPS tcp /$echo by DIRECT < g rule Match() up 5 down 5",
+        "total up 5 down 5"
+      ]
+    },
+    "group/broken/url-test-agent": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello"
+      ],
+      "web": [
+        "#1 HEAD /last HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ],
+      "connections": [
+        "HTTPS tcp /$echo by DIRECT < g rule Match() up 5 down 5",
+        "total up 5 down 5"
+      ]
+    },
+    "group/broken/url-test-fingerprint": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello"
+      ],
+      "web": [
+        "#1 HEAD /last HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ],
+      "connections": [
+        "HTTPS tcp /$echo by DIRECT < g rule Match() up 5 down 5",
+        "total up 5 down 5"
+      ]
+    },
+    "group/broken/url-test-host": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello"
+      ],
+      "web": [
+        "#1 HEAD /last HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ],
+      "connections": [
+        "HTTPS tcp /$echo by DIRECT < g rule Match() up 5 down 5",
+        "total up 5 down 5"
+      ]
+    },
+    "group/broken/url-test-path": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello"
+      ],
+      "web": [
+        "#1 HEAD /last HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ],
+      "connections": [
+        "HTTPS tcp /$echo by DIRECT < g rule Match() up 5 down 5",
+        "total up 5 down 5"
       ]
     },
     "group/fallback": {
@@ -667,6 +864,372 @@
       "connections": [
         "HTTPS tcp /$echo by s rule Match() up 5 down 5",
         "total up 5 down 5"
+      ]
+    },
+    "server/odd/bad-v6": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "<ends>"
+      ],
+      "names": [
+        "others/udp: A 2001:db8::g.",
+        "others/udp: AAAA 2001:db8::g."
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "s (match Match/) $client --> $echo error: [2001:db8::g]:%vless connect error: dns resolve failed: couldn't find ip"
+      ]
+    },
+    "server/odd/brackets": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "<ends>"
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "s (match Match/) $client --> $echo error: [[2001:db8::1]]:%vless connect error: address [[2001:db8::1]]:%vless: missing port in address"
+      ]
+    },
+    "server/odd/brackets-by-dialer": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "<ends>"
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "s (match Match/) $client --> $echo error: [[2001:db8::1]]:%vless connect error: address [[2001:db8::1]]:%vless: missing port in address"
+      ]
+    },
+    "server/odd/brackets-name": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello"
+      ],
+      "names": [
+        "others/udp: A local.example.",
+        "others/udp: AAAA local.example.",
+        "vless/tcp 127.0.0.1"
+      ],
+      "connections": [
+        "HTTPS tcp /$echo by s rule Match() up 5 down 5",
+        "total up 5 down 5"
+      ]
+    },
+    "server/odd/brackets-name-by-dialer": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello"
+      ],
+      "names": [
+        "names/udp: A local.example.",
+        "names/udp: AAAA local.example.",
+        "vless/tcp 127.0.0.1"
+      ],
+      "connections": [
+        "HTTPS tcp /$echo by s rule Match() up 5 down 5",
+        "INNER tcp local.example/:%vless by DIRECT rule () up 31 down 7",
+        "total up 5 down 5"
+      ]
+    },
+    "server/odd/brackets-name-packets": {
+      "read": [
+        "\u0000\u0000\u0000\u0001$packets:re: hello"
+      ],
+      "names": [
+        "others/udp: A local.example.",
+        "others/udp: AAAA local.example.",
+        "vless/udp 127.0.0.1 numbered"
+      ],
+      "connections": [
+        "SOCKS5 udp /$packets by s rule Match() up 5 down 9",
+        "total up 5 down 9"
+      ]
+    },
+    "server/odd/brackets-packets": {
+      "read": [
+        "<waits>"
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "s (match Match/) $client --> $packets error: [[2001:db8::1]]:%vless connect error: address [[2001:db8::1]]:%vless: missing port in address"
+      ]
+    },
+    "server/odd/brackets-v4": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello"
+      ],
+      "names": [
+        "vless/tcp 127.0.0.1"
+      ],
+      "connections": [
+        "HTTPS tcp /$echo by s rule Match() up 5 down 5",
+        "total up 5 down 5"
+      ]
+    },
+    "server/odd/close-bracket": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "<ends>"
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "s (match Match/) $client --> $echo error: local.example]:%vless connect error: address local.example]:%vless: unexpected ']' in address"
+      ]
+    },
+    "server/odd/colon": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello"
+      ],
+      "names": [
+        "others/udp: A local.example:80.",
+        "others/udp: AAAA local.example:80.",
+        "vless/tcp 127.0.0.1"
+      ],
+      "connections": [
+        "HTTPS tcp /$echo by s rule Match() up 5 down 5",
+        "total up 5 down 5"
+      ]
+    },
+    "server/odd/dot": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "<ends>"
+      ],
+      "names": [
+        "others/udp: A .",
+        "others/udp: AAAA ."
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "s (match Match/) $client --> $echo error: .:%vless connect error: dns resolve failed: couldn't find ip"
+      ]
+    },
+    "server/odd/end-dot": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello"
+      ],
+      "names": [
+        "others/udp: A local.example.",
+        "others/udp: AAAA local.example.",
+        "vless/tcp 127.0.0.1"
+      ],
+      "connections": [
+        "HTTPS tcp /$echo by s rule Match() up 5 down 5",
+        "total up 5 down 5"
+      ]
+    },
+    "server/odd/leading-zero": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "<ends>"
+      ],
+      "names": [
+        "others/udp: A 127.0.0.01.",
+        "others/udp: AAAA 127.0.0.01."
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "s (match Match/) $client --> $echo error: 127.0.0.01:%vless connect error: dns resolve failed: couldn't find ip"
+      ]
+    },
+    "server/odd/letters": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "<ends>"
+      ],
+      "names": [
+        "others/udp: A b\\195\\188cher.example.",
+        "others/udp: AAAA b\\195\\188cher.example."
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "s (match Match/) $client --> $echo error: bücher.example:%vless connect error: dns resolve failed: couldn't find ip"
+      ]
+    },
+    "server/odd/long-label": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "<ends>"
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "s (match Match/) $client --> $echo error: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example:%vless connect error: dns resolve failed: couldn't find ip"
+      ]
+    },
+    "server/odd/middle-bracket": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "<ends>"
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "s (match Match/) $client --> $echo error: local[.example:%vless connect error: address local[.example:%vless: unexpected '[' in address"
+      ]
+    },
+    "server/odd/no-zone": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "<ends>"
+      ],
+      "names": [
+        "others/udp: A ::1%.",
+        "others/udp: AAAA ::1%."
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "s (match Match/) $client --> $echo error: [::1%]:%vless connect error: dns resolve failed: couldn't find ip"
+      ]
+    },
+    "server/odd/nothing-in-brackets": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "<ends>"
+      ],
+      "names": [
+        "others/udp: A .",
+        "others/udp: AAAA ."
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "s (match Match/) $client --> $echo error: []:%vless connect error: dns resolve failed: couldn't find ip"
+      ]
+    },
+    "server/odd/open-bracket": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "<ends>"
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "s (match Match/) $client --> $echo error: [local.example:%vless connect error: address [local.example:%vless: missing ']' in address"
+      ]
+    },
+    "server/odd/open-bracket-by-dialer": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "<ends>"
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "s (match Match/) $client --> $echo error: [local.example:%vless connect error: address [local.example:%vless: missing ']' in address"
+      ]
+    },
+    "server/odd/open-bracket-packets": {
+      "read": [
+        "<waits>"
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "s (match Match/) $client --> $packets error: [local.example:%vless connect error: address [local.example:%vless: missing ']' in address"
+      ]
+    },
+    "server/odd/short-v4": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "<ends>"
+      ],
+      "names": [
+        "others/udp: A 127.0.1.",
+        "others/udp: AAAA 127.0.1."
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "s (match Match/) $client --> $echo error: 127.0.1:%vless connect error: dns resolve failed: couldn't find ip"
+      ]
+    },
+    "server/odd/space": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "<ends>"
+      ],
+      "names": [
+        "others/udp: A local\\ example.",
+        "others/udp: AAAA local\\ example."
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "s (match Match/) $client --> $echo error: local example:%vless connect error: dns resolve failed: couldn't find ip"
+      ]
+    },
+    "server/odd/star": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "<ends>"
+      ],
+      "names": [
+        "others/udp: A *.example.",
+        "others/udp: AAAA *.example."
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "s (match Match/) $client --> $echo error: *.example:%vless connect error: dns resolve failed: couldn't find ip"
+      ]
+    },
+    "server/odd/too-large": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "<ends>"
+      ],
+      "names": [
+        "others/udp: A 127.0.0.256.",
+        "others/udp: AAAA 127.0.0.256."
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "s (match Match/) $client --> $echo error: 127.0.0.256:%vless connect error: dns resolve failed: couldn't find ip"
+      ]
+    },
+    "server/odd/two-dots": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "<ends>"
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "s (match Match/) $client --> $echo error: local..example:%vless connect error: dns resolve failed: couldn't find ip"
       ]
     },
     "server/packets": {

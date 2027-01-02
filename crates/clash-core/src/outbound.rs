@@ -115,7 +115,7 @@ pub fn unspoken(proxy: &Proxy, outbounds: &Outbounds) -> Option<String> {
         Ok(Exit::Server(protocol)) => {
             let transport = proxy.options.undone_by_transport();
             let why = transport.map(|why| said(&why));
-            why.or_else(|| undone(protocol, outbounds))
+            why.or_else(|| undone(protocol, !proxy.options.is_greeting_plain(), outbounds))
         }
         Ok(_) => None,
         Err(why) => Some(why),
@@ -136,6 +136,8 @@ pub fn lacked(proxy: &Proxy, why: &str) -> String {
 /// Leads to a server that never says anything.
 struct NoWay<'a> {
     outbounds: &'a Outbounds,
+    /// Whether a connection comes about. A greeting is then made, which takes a while.
+    is_open: bool,
     /// The other ends. Without them the streams would be over.
     servers: Mutex<Vec<DuplexStream>>,
 }
@@ -147,6 +149,9 @@ impl Way for NoWay<'_> {
 
     fn stream(&self) -> Opening<'_, BoxStream> {
         Box::pin(async {
+            if !self.is_open {
+                return std::future::pending().await;
+            }
             let (near, far) = tokio::io::duplex(1);
             let mut servers = self.servers.lock().unwrap_or_else(PoisonError::into_inner);
             servers.push(far);
@@ -168,8 +173,8 @@ impl Way for NoWay<'_> {
 }
 
 /// What the options of a proxy ask for that its protocol, or the TLS around it, cannot do yet. Each refuses that before it waits
-/// for its server.
-fn undone(protocol: &dyn Protocol, outbounds: &Outbounds) -> Option<String> {
+/// for its server. TLS is only asked if the way there is open.
+fn undone(protocol: &dyn Protocol, is_open: bool, outbounds: &Outbounds) -> Option<String> {
     fn refused<T>(mut opening: Opening<'_, T>) -> Option<String> {
         let mut context = Context::from_waker(Waker::noop());
         match opening.as_mut().poll(&mut context) {
@@ -179,6 +184,7 @@ fn undone(protocol: &dyn Protocol, outbounds: &Outbounds) -> Option<String> {
     }
     let way = NoWay {
         outbounds,
+        is_open,
         servers: Mutex::default(),
     };
     let to = Address::Ip((Ipv4Addr::UNSPECIFIED, 0).into());
@@ -1753,15 +1759,5 @@ proxies:
         assert!(opening.await.is_err());
         let gone = tokio::time::timeout(Duration::from_secs(5), gone).await;
         assert!(gone.expect("it goes on").is_err());
-    }
-
-    /// A key is made for the first one with each greeting over TLS.
-    #[test]
-    fn a_greeting_has_the_key_that_takes_the_least() {
-        use rustls::NamedGroup as Group;
-
-        let all = crate::tls::CRYPTO.kx_groups.iter();
-        let names: Vec<_> = all.map(|one| one.name()).collect();
-        assert_eq!(names, [Group::X25519, Group::secp256r1, Group::secp384r1]);
     }
 }

@@ -1164,6 +1164,7 @@ async fn play(world: &World, script: &[Vec<String>]) -> io::Result<Vec<TcpStream
             // The core may have ended the connection.
             "send" => drop(stream?.write_all(&bytes(&words[1])).await),
             "shut" => stream?.shutdown().await?,
+            "pause" => sleep(Duration::from_millis(100)).await,
             "read" => {
                 let count = words[1].parse::<usize>().expect("a number");
                 let _ = timeout(soon, stream?.read_exact(&mut buffer[..count])).await;
