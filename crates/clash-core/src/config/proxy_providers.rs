@@ -1,7 +1,9 @@
 //! `proxy-providers`: files that list more proxies.
 
 use std::collections::HashSet;
-use std::sync::Arc;
+use std::io::{BufRead, Read, Seek, SeekFrom};
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use fancy_regex::Regex;
 
@@ -216,49 +218,358 @@ impl ProxyProvider {
         }
     }
 
+    /// Reads the file of the provider as it goes: of a whole profile only the proxies are kept, and of these one part after the
+    /// other is made to what the core works with. So it takes little more memory than what comes out of it.
+    ///
+    /// # Errors
+    /// Returns why the file as a whole cannot be used, in the same words as [`read_file`](Self::read_file).
+    pub fn read_from(
+        &self,
+        mut file: impl BufRead + Seek + Send,
+    ) -> Result<Vec<Arc<Outbound>>, Error> {
+        let broken = |why: std::io::Error| Error(why.to_string());
+        let start = file.stream_position().map_err(broken)?;
+        if let Some(proxies) = self.read_parts(&mut file, PART) {
+            return Ok(proxies);
+        }
+        // It is something else, or something is wrong with it. Only a look at all of it can tell what.
+        let end = file.seek(SeekFrom::End(0)).map_err(broken)?;
+        if end - start > LARGEST_WHOLE {
+            return error("the file is too large to be read as a whole");
+        }
+        file.seek(SeekFrom::Start(start)).map_err(broken)?;
+        let mut text = Vec::with_capacity(usize::try_from(end - start).unwrap_or(0));
+        file.read_to_end(&mut text).map_err(broken)?;
+        self.read_file(&text)
+    }
+
+    /// Reads a file that is a plain list or a plain profile, part by part. Gives nothing if it is not, or if anything is wrong.
+    /// A list is cut where a part is so long. The parts do not need each other, so all cores read them if there are many.
+    fn read_parts(
+        &self,
+        file: &mut (impl BufRead + Send),
+        most: usize,
+    ) -> Option<Vec<Arc<Outbound>>> {
+        let (cutter, done) = (Mutex::new(Cutter::new(file, most)), Mutex::new(Vec::new()));
+        let is_plain = AtomicBool::new(true);
+        let next = || lock(&cutter).next();
+        let work = |first: Option<(usize, Vec<u8>)>| {
+            let mut part = first;
+            while let Some((at, text)) = part.take() {
+                match self.read_part(&text).filter(|_| is_plain.load(Relaxed)) {
+                    Some(proxies) => lock(&done).push((at, proxies)),
+                    None => return is_plain.store(false, Relaxed),
+                }
+                part = next();
+            }
+        };
+        let first = next();
+        std::thread::scope(|scope| {
+            let cores = std::thread::available_parallelism().map_or(1, usize::from);
+            for _ in 1..cores {
+                // Most files are done before another thread has begun.
+                let Some(part) = next() else { break };
+                let part = Arc::new(Mutex::new(Some(part)));
+                let other = Arc::clone(&part);
+                let begun = std::thread::Builder::new()
+                    .spawn_scoped(scope, move || work(lock(&other).take()));
+                if begun.is_err() {
+                    let part = lock(&part).take();
+                    work(part);
+                }
+            }
+            work(first);
+        });
+        if !is_plain.load(Relaxed) || lock(&cutter).is_odd {
+            return None;
+        }
+        let mut done = done.into_inner().unwrap_or_else(PoisonError::into_inner);
+        done.sort_unstable_by_key(|(at, _)| *at);
+        let mut taking = Taking::new(self);
+        let mut has_any = false;
+        for (_, proxies) in done {
+            has_any |= proxies.is_some();
+            proxies
+                .into_iter()
+                .flatten()
+                .for_each(|one| taking.add(one));
+        }
+        taking.finish().ok().filter(|_| has_any)
+    }
+
+    /// Reads one part. Gives nothing if it is broken, and no proxies if it is not about any.
+    fn read_part(&self, text: &[u8]) -> Option<Option<Vec<One>>> {
+        let mut held = ProviderFile::default();
+        read_into(text, &mut held).ok()?;
+        match (held.proxies, text.starts_with(b"proxies:")) {
+            (Some(list), true) => {
+                let one = |fields| self.pick(0, fields);
+                Some(Some(list.into_iter().filter_map(one).collect()))
+            }
+            (None, false) => Some(None),
+            _ => None,
+        }
+    }
+
     /// Picks from a list of proxies those that the provider lets through.
     ///
     /// # Errors
     /// Returns what is wrong with one of them, or that none is left.
     pub fn take(&self, list: &[Map<Value>]) -> Result<Vec<Arc<Outbound>>, Error> {
-        let mut seen = HashSet::new();
-        let mut proxies = Vec::new();
-        for turn in 0..self.filters.len().max(1) {
-            for (at, fields) in list.iter().enumerate() {
-                let is_kind = |kind| match fields.get("type") {
-                    Some(Value::Text(own)) => text::equal_fold(own, kind),
-                    _ => true,
-                };
-                let Some(Value::Text(name)) = fields.get("name") else {
-                    continue;
-                };
-                let excluded = |filter: &Regex| matches(filter, name);
-                if self.exclude_types.iter().any(|kind| is_kind(kind))
-                    || self.exclude_filters.iter().any(excluded)
-                    || (self.filters.get(turn)).is_some_and(|filter| !matches(filter, name))
-                    || !seen.insert(name)
-                {
-                    continue;
-                }
-                let mut fields = fields.clone();
-                if !self.dialer_proxy.is_empty() {
-                    let through = Value::Text(self.dialer_proxy.as_str().into());
-                    fields.insert("dialer-proxy", through);
-                }
-                (self.overrides.apply(&self.renames, &mut fields))
-                    .map_err(|why| Error(format!("proxy {at} override error: {why}")))?;
-                let proxy = Proxy::read(&fields)
-                    .map_err(|why| Error(format!("proxy {at} error: {}", why.0)))?;
-                proxies.push(Arc::new(Outbound::Proxy(proxy)));
+        let mut taking = Taking::new(self);
+        for (at, fields) in list.iter().enumerate() {
+            if let Some(one) = self.pick(at, fields.clone()) {
+                taking.add(one);
             }
         }
+        taking.finish()
+    }
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// How long a file may be that has to be held as a whole, with all that it says.
+const LARGEST_WHOLE: u64 = 32 << 20;
+/// How long a part is that is read at once.
+const PART: usize = 32 << 10;
+
+/// Cuts a YAML file into parts that mean the same each by itself: a key at the top with what is below it, or with some of the
+/// items below it.
+///
+/// That holds for plain files only. Whatever a part could need from another one is an error within it: an alias without its
+/// anchor, or a quote without its end. Then the file is read as a whole.
+#[derive(Default)]
+struct Parts {
+    /// The part so far.
+    held: Vec<u8>,
+    /// How long the line with the key is, if only items can stand below it.
+    head: Option<usize>,
+    /// How far the items are from the edge.
+    edge: Option<usize>,
+    keys: HashSet<Vec<u8>>,
+    /// Whether there was a mark that a document begins.
+    is_begun: bool,
+}
+
+impl Parts {
+    /// Takes the next line. Gives the part before it if that ends here, and else an empty one. Gives nothing at all if the file is
+    /// not plain.
+    fn add(&mut self, line: &[u8], most: usize) -> Option<Vec<u8>> {
+        // A return by itself ends a line, too.
+        let returns = line.iter().filter(|byte| **byte == b'\r').count();
+        if returns > usize::from(line.ends_with(b"\r\n")) {
+            return None;
+        }
+        let edge = line.iter().take_while(|byte| **byte == b' ').count();
+        let text = line[edge..].trim_ascii_end();
+        let mut done = Vec::new();
+        if text.is_empty() || text[0] == b'#' {
+            if !self.held.is_empty() {
+                self.held.extend_from_slice(line);
+                return Some(done);
+            }
+            // Nobody else reads it. It may hold what is no text, or the end of a line that is none here.
+            let is_odd = |c: char| c.is_control() || ('\u{2028}'..='\u{2029}').contains(&c);
+            let is_odd =
+                |c| is_odd(c) && c != '\t' || matches!(c, '\u{feff}' | '\u{fffe}'..='\u{ffff}');
+            let text = std::str::from_utf8(text).ok()?;
+            return (!text.contains(is_odd)).then_some(done);
+        }
+        let is_item = text[0] == b'-' && matches!(text.get(1), None | Some(b' '));
+        if edge == 0 && !is_item {
+            if text == b"---" && self.keys.is_empty() && !self.is_begun {
+                self.is_begun = true;
+                return Some(done);
+            }
+            let end = text.iter().position(|byte| *byte == b':')?;
+            let (key, rest) = (&text[..end], &text[end + 1..]);
+            let is_plain = |byte: &u8| byte.is_ascii_alphanumeric() || b"-_".contains(byte);
+            let may_begin = key.first()?.is_ascii_alphabetic();
+            if !may_begin || !key.iter().all(is_plain) || rest.first().is_some_and(|b| *b != b' ') {
+                return None;
+            }
+            if !self.keys.insert(key.to_vec()) {
+                return None;
+            }
+            done = std::mem::take(&mut self.held);
+            let rest = rest.trim_ascii();
+            self.head = (rest.is_empty() || rest[0] == b'#').then_some(line.len());
+            self.edge = None;
+        } else {
+            if self.held.is_empty() || text[0] == b'\t' {
+                return None;
+            }
+            if let Some(head) = self.head {
+                match self.edge {
+                    None if is_item => self.edge = Some(edge),
+                    None => self.head = None,
+                    Some(own) if edge < own => return None,
+                    Some(own) if edge == own && is_item && self.held.len() >= most => {
+                        let next = self.held[..head].to_vec();
+                        done = std::mem::replace(&mut self.held, next);
+                    }
+                    Some(_) => {}
+                }
+            }
+        }
+        self.held.extend_from_slice(line);
+        if self.held.len() as u64 > LARGEST_WHOLE {
+            return None;
+        }
+        Some(done)
+    }
+}
+
+/// Cuts a file into parts as they are asked for.
+struct Cutter<'a, F> {
+    file: &'a mut F,
+    most: usize,
+    parts: Parts,
+    line: Vec<u8>,
+    count: usize,
+    is_done: bool,
+    /// Whether the file is not plain. Then there are no more parts.
+    is_odd: bool,
+}
+
+impl<'a, F: BufRead> Cutter<'a, F> {
+    fn new(file: &'a mut F, most: usize) -> Self {
+        Self {
+            file,
+            most,
+            parts: Parts::default(),
+            line: Vec::new(),
+            count: 0,
+            is_done: false,
+            is_odd: false,
+        }
+    }
+
+    /// The next part, with its number.
+    fn next(&mut self) -> Option<(usize, Vec<u8>)> {
+        while !self.is_done && !self.is_odd {
+            self.line.clear();
+            let mut rest = self.file.by_ref().take(LARGEST_WHOLE);
+            let part = match rest.read_until(b'\n', &mut self.line) {
+                Ok(0) => {
+                    self.is_done = true;
+                    Some(std::mem::take(&mut self.parts.held))
+                }
+                Ok(_) => self.parts.add(&self.line, self.most),
+                Err(_) => None,
+            };
+            match part {
+                Some(part) if part.is_empty() => {}
+                Some(part) => {
+                    self.count += 1;
+                    return Some((self.count, part));
+                }
+                None => self.is_odd = true,
+            }
+        }
+        None
+    }
+}
+
+/// A proxy that the provider lets through, unless there is another one with its name before it.
+struct One {
+    name: Box<str>,
+    /// The number of the filter that lets it through.
+    turn: usize,
+    made: Result<Arc<Outbound>, Error>,
+}
+
+/// Picks proxies one after the other.
+struct Taking<'a> {
+    provider: &'a ProxyProvider,
+    seen: HashSet<Box<str>>,
+    /// Those that each filter lets through, as they stand in the order of the filters.
+    turns: Vec<Vec<Arc<Outbound>>>,
+    /// The first thing that is wrong in this order, and with which filter.
+    wrong: Option<(usize, Error)>,
+}
+
+impl<'a> Taking<'a> {
+    fn new(provider: &'a ProxyProvider) -> Self {
+        Self {
+            provider,
+            seen: HashSet::new(),
+            turns: vec![Vec::new(); provider.filters.len().max(1)],
+            wrong: None,
+        }
+    }
+
+    fn add(&mut self, one: One) {
+        if !self.seen.insert(one.name) {
+            return;
+        }
+        match one.made {
+            Ok(proxy) => self.turns[one.turn].push(proxy),
+            Err(why) => {
+                let is_first = |(first, _): &(usize, Error)| one.turn < *first;
+                if self.wrong.as_ref().is_none_or(is_first) {
+                    self.wrong = Some((one.turn, why));
+                }
+            }
+        }
+    }
+
+    fn finish(self) -> Result<Vec<Arc<Outbound>>, Error> {
+        if let Some((_, why)) = self.wrong {
+            return Err(why);
+        }
+        let mut turns = self.turns.into_iter();
+        let mut proxies = turns.next().unwrap_or_default();
+        proxies.extend(turns.flatten());
+        proxies.shrink_to_fit();
         match proxies.is_empty() {
-            true if !self.filters.is_empty() => {
+            true if !self.provider.filters.is_empty() => {
                 error("doesn't match any proxy, please check your filter")
             }
             true => error("file doesn't have any proxy"),
             false => Ok(proxies),
         }
+    }
+}
+
+impl ProxyProvider {
+    /// Makes a proxy of its fields if the provider lets it through.
+    fn pick(&self, at: usize, mut fields: Map<Value>) -> Option<One> {
+        let is_kind = |kind| match fields.get("type") {
+            Some(Value::Text(own)) => text::equal_fold(own, kind),
+            _ => true,
+        };
+        let Some(Value::Text(name)) = fields.get("name") else {
+            return None;
+        };
+        let excluded = |filter: &Regex| matches(filter, name);
+        if self.exclude_types.iter().any(|kind| is_kind(kind))
+            || self.exclude_filters.iter().any(excluded)
+        {
+            return None;
+        }
+        let turn = match &*self.filters {
+            [] => 0,
+            filters => filters.iter().position(|filter| matches(filter, name))?,
+        };
+        let name = name.clone();
+        let made = self.make(at, &mut fields);
+        Some(One { name, turn, made })
+    }
+
+    /// Makes one proxy of its fields and of what the provider changes in them.
+    fn make(&self, at: usize, fields: &mut Map<Value>) -> Result<Arc<Outbound>, Error> {
+        if !self.dialer_proxy.is_empty() {
+            let through = Value::Text(self.dialer_proxy.as_str().into());
+            fields.insert("dialer-proxy", through);
+        }
+        (self.overrides.apply(&self.renames, fields))
+            .map_err(|why| Error(format!("proxy {at} override error: {why}")))?;
+        let proxy =
+            Proxy::read(fields).map_err(|why| Error(format!("proxy {at} error: {}", why.0)))?;
+        Ok(Arc::new(Outbound::Proxy(proxy)))
     }
 }
 
@@ -287,8 +598,177 @@ pub fn types(names: &str) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
+    use std::io::Cursor;
+    use std::path::Path;
+
+    use super::{Outbound, ProxyProvider, read_into};
     use crate::config::raw::Profile;
-    use crate::config::{Config, Surroundings};
+    use crate::config::{Config, Map, Surroundings, Value};
+
+    fn provider(fields: &str) -> ProxyProvider {
+        try_provider(fields).unwrap()
+    }
+
+    fn try_provider(fields: &str) -> Result<ProxyProvider, crate::Error> {
+        let mut map = Map::<Value>::default();
+        read_into(fields.as_bytes(), &mut map).unwrap();
+        for (name, value) in [("type", "file"), ("path", "a")] {
+            map.set(name, value);
+        }
+        ProxyProvider::read("test", &map, &Surroundings::default())
+    }
+
+    /// Reads a file in the smallest parts there are and as a whole, which have to agree. Gives whether parts were enough.
+    fn compare(provider: &ProxyProvider, text: &[u8]) -> bool {
+        let shown = |all: Vec<std::sync::Arc<Outbound>>| format!("{all:?}");
+        let whole = provider.read_file(text).map(shown);
+        let parts = provider.read_parts(&mut Cursor::new(text), 1).map(shown);
+        let shown_text = String::from_utf8_lossy(text);
+        if let Some(parts) = &parts {
+            assert_eq!(whole.as_ref().ok(), Some(parts), "{shown_text}");
+        }
+        let read = provider.read_from(Cursor::new(text)).map(shown);
+        assert_eq!(read, whole, "{shown_text}");
+        parts.is_some()
+    }
+
+    #[test]
+    fn parts_say_what_the_whole_file_says() {
+        let root =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../parity/links/cases/files.json");
+        let cases = std::fs::read(root).unwrap();
+        let cases: serde_json::Value = serde_json::from_slice(&cases).unwrap();
+        let mut count = 0;
+        for case in cases["files"].as_object().unwrap().values() {
+            // Some are about what is wrong with the provider itself.
+            let provider = try_provider(case["provider"].as_str().unwrap());
+            if let (Some(text), Ok(provider)) = (case["text"].as_str(), provider) {
+                count += usize::from(compare(&provider, text.as_bytes()));
+            }
+        }
+        assert!(count > 20, "only {count} files were read in parts");
+    }
+
+    #[test]
+    fn what_a_part_needs_from_another_is_not_lost() {
+        let plain = provider("{filter: 'b`a'}");
+        let item = |name: &str| format!("  - {{name: {name}, type: direct}}\n");
+        let list = |more: &str| format!("proxies:\n{}{}{more}", item("a1"), item("b1"));
+        let rules = "rules:\n- MATCH,DIRECT\n- DOMAIN,a.example,DIRECT\n";
+        for (text, is_plain) in [
+            (list(""), true),
+            (
+                format!("# all\n\n---\nmode: rule\n{}{rules}", list("")),
+                true,
+            ),
+            (
+                format!("{rules}dns:\n  enable: true\n{}", list("# end")),
+                true,
+            ),
+            (list("").replace("  -", "-"), true),
+            (list("").replace('\n', "\r\n"), true),
+            (
+                list("  - name: a2\n    type: socks5\n    server: |-\n      - x\n    port: 1\n"),
+                true,
+            ),
+            (list("").trim_end().to_owned(), true),
+            // The first of a name counts, and the others need not even be right.
+            (
+                list("  - {name: a1, type: nothing}\n  - {type: nothing}\n  - \n"),
+                true,
+            ),
+            (list("  - {name: a2, type: nothing}\n"), false),
+            (list("  - {name: a2\n"), false),
+            (list(" - {name: a2, type: direct}\n"), false),
+            (list("- {name: a2, type: direct}\n"), false),
+            (list("  name: a\n"), false),
+            (list("rules: [\n"), false),
+            (format!("{}proxies: []\n", list("")), false),
+            (format!("{}{}", list(""), list("")), false),
+            (format!("{}---\n{}", list(""), rules), false),
+            (format!("---\n---\n{}", list("")), false),
+            (format!("#\u{85}{}", list("")), false),
+            (format!("# \u{1}\n{}", list("")), false),
+            (format!("a: b\rproxies: []\n{}", list("")), false),
+            (format!("a: b\u{85}proxies: []\n{rules}"), false),
+            (
+                format!("a: &a {{name: a2, type: direct}}\n{}", list("  - *a\n")),
+                false,
+            ),
+            (format!("a: 'b\nproxies:\n  - c'\n{}", list("")), false),
+            (format!("a: |\n  - b\n  - c\n{}", list("")), true),
+            (format!("? a\n: b\n{}", list("")), false),
+            (format!("'mode': rule\n{}", list("")), false),
+            ("proxies:\n".to_owned(), false),
+            ("proxies: null\n".to_owned(), false),
+            ("proxies: {a: b}\n".to_owned(), false),
+            ("mode: rule\n".to_owned(), false),
+            (String::new(), false),
+            ("proxies: [{name: a, type: direct}]\n".to_owned(), true),
+        ] {
+            assert_eq!(compare(&plain, text.as_bytes()), is_plain, "{text}");
+        }
+        assert!(!compare(
+            &plain,
+            b"# \xff\nproxies:\n- {name: a, type: direct}\n"
+        ));
+        assert!(!compare(
+            &plain,
+            b"proxies:\n- {name: \xff, type: direct}\n"
+        ));
+    }
+
+    #[test]
+    fn no_order_of_lines_is_read_differently_in_parts() {
+        let lines = [
+            "proxies:\n",
+            "proxies:\n",
+            "- {name: a, type: direct}\n",
+            "  - {name: b, type: direct}\n",
+            "  - {name: c, type: direct}\n",
+            "  - {name: &x d, type: direct}\n",
+            "  - name: e\n",
+            "    type: direct\n",
+            "    server: 'f\n",
+            "      - g'\n",
+            "  - {name: *x , type: direct}\n",
+            "  - |\n",
+            "    - h\n",
+            "  i: j\n",
+            "rules:\n",
+            "- k\n",
+            "l: m\n",
+            "n: \"\n",
+            "\"\n",
+            "# 'o\n",
+            "\n",
+            "---\n",
+            "...\n",
+            "p: [\n",
+            "]\n",
+            "q: >\n",
+            "\tr\n",
+            "  - \n",
+            "s:\n",
+        ];
+        let plain = provider("{}");
+        let (mut state, mut count) = (1_u64, 0);
+        for _ in 0..12_000 {
+            let mut text = String::from("proxies:\n");
+            let mut next = |below: usize| {
+                state = state
+                    .wrapping_mul(6_364_136_223_846_793_005)
+                    .wrapping_add(1);
+                usize::try_from(state >> 33).unwrap() % below
+            };
+            text += lines[next(2) + 2];
+            for _ in 0..next(6) {
+                text += lines[next(lines.len())];
+            }
+            count += u32::from(compare(&plain, text.as_bytes()));
+        }
+        assert!(count > 1000, "only {count} files were read in parts");
+    }
 
     /// How often a provider is tested, and with which pages of its groups: of each the names that it is for, and whether it wants 204.
     fn tests(check: &str, groups: &str) -> (isize, Vec<(String, String, bool)>) {
