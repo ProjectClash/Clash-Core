@@ -1325,6 +1325,10 @@ mod tests {
         // It was there before us.
         let mut network = Network::new(Box::new(seen.clone()));
         assert_eq!(network.servers(), ["192.0.2.1"]);
+        // One that has a wider network does not have what is next to us.
+        seen.change(|world| world.places.push(place("utun5", "192.0.2.200", 16)));
+        let mut network = Network::new(Box::new(seen.clone()));
+        assert_eq!(network.servers(), ["192.0.2.1"]);
         seen.change(|world| world.servers = vec!["198.51.100.53"]);
         assert_eq!(network.servers(), NONE);
     }
@@ -1394,6 +1398,31 @@ mod tests {
         assert_eq!(network.servers(), ["192.0.2.3"]);
         seen.change(|world| world.places = with_tunnel(wifi()));
         assert_eq!(network.servers(), ["192.0.2.3"]);
+        // What the system tells later is newer.
+        seen.change(|world| {
+            world.places = wifi();
+            world.servers = vec!["192.0.2.1"];
+        });
+        assert_eq!(network.servers(), ["192.0.2.1"]);
+        seen.change(|world| world.places = with_tunnel(wifi()));
+        assert_eq!(network.servers(), ["192.0.2.1"]);
+    }
+
+    /// The system names the device itself where it has no server.
+    #[test]
+    fn a_phone_has_no_server_of_its_own() {
+        let (seen, mut network) = on_wifi();
+        for (is_alone, servers) in [
+            (false, vec!["127.0.0.1", "192.0.2.1"]),
+            (true, vec!["192.0.2.1"]),
+        ] {
+            let _pretended = super::Pretended::start(is_alone);
+            seen.change(|world| {
+                world.servers = vec!["127.0.0.1", "192.0.2.1"];
+                world.ways = vec![("127.0.0.1", "127.0.0.1"), ("*", "192.0.2.5")];
+            });
+            assert_eq!(network.servers(), servers);
+        }
     }
 
     #[test]
@@ -1404,8 +1433,11 @@ mod tests {
             world.ways = vec![("127.0.0.1", "127.0.0.1")];
         });
         assert_eq!(network.servers(), ["127.0.0.1"]);
-        seen.change(|world| world.places = with_tunnel(cellular()));
-        assert_eq!(network.servers(), ["127.0.0.1"]);
+        for mut places in [cellular(), wifi()] {
+            places.push(place("en5", "198.51.100.5", 24));
+            seen.change(|world| world.places = with_tunnel(places));
+            assert_eq!(network.servers(), ["127.0.0.1"]);
+        }
         // With another one beside it the network counts.
         seen.change(|world| {
             world.places = wifi();

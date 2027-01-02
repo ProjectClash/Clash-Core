@@ -875,6 +875,49 @@ mod tests {
         assert!(asked(&policy).is_empty());
     }
 
+    #[tokio::test]
+    async fn the_fallback_goes_before_those_that_find_servers() {
+        let _pretended = Pretended::start(false);
+        let (port, fallback) = server([192, 0, 2, 1]).await;
+        let (spare, last) = server([192, 0, 2, 2]).await;
+        let hub = hub(&format!(
+            "nameserver: [system], fallback: ['127.0.0.1:{port}'], fallback-filter: {{geoip: false}}, default-nameserver: ['127.0.0.1:{spare}'], nameserver-policy: {{'+.near.example': system}}"
+        ));
+        assert!(find(&hub, Whose::Any, "a.near.example").await.is_ok());
+        assert_eq!(asked(&fallback), ["a.near.example"]);
+        assert!(asked(&last).is_empty());
+    }
+
+    /// The way through a proxy begins with the name of the proxy.
+    #[tokio::test]
+    async fn names_of_proxies_are_not_asked_through_proxies() {
+        let _pretended = Pretended::start(false);
+        let (port, behind) = server([192, 0, 2, 1]).await;
+        let (spare, last) = server([192, 0, 2, 2]).await;
+        let hub = hub(&format!(
+            "nameserver: ['127.0.0.1:{port}#GLOBAL'], default-nameserver: ['127.0.0.1:{spare}'], proxy-server-nameserver: [system]"
+        ));
+        assert!(find(&hub, Whose::Proxy, "a.example").await.is_ok());
+        assert!(asked(&behind).is_empty());
+        assert_eq!(asked(&last), ["a.example"]);
+    }
+
+    #[tokio::test]
+    async fn to_give_way_leaves_out_who_cannot_be_there() {
+        let _pretended = Pretended::start(true);
+        let (port, own) = server([192, 0, 2, 1]).await;
+        let (other, absent) = server([192, 0, 2, 2]).await;
+        let hub = hub(&format!(
+            "listen: '127.0.0.1:{port}', nameserver: ['127.0.0.1:{other}'], default-nameserver: ['127.0.0.1:{port}'], nameserver-policy: {{'+.near.example': system, '+.web.example': 'https://127.0.0.1:{port}/dns-query'}}"
+        ));
+        assert!(find(&hub, Whose::Any, "a.near.example").await.is_ok());
+        assert_eq!(asked(&own), ["a.near.example"]);
+        assert!(asked(&absent).is_empty());
+        // The core does not speak this there.
+        let why = find(&hub, Whose::Any, "a.web.example").await.unwrap_err();
+        assert!(why.contains("nobody can listen there"), "{why}");
+    }
+
     /// The server of names is found by its name, which the system alone is asked for, which gives way to that server.
     #[tokio::test]
     async fn to_give_way_does_not_go_round() {
