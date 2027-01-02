@@ -591,7 +591,7 @@ macro_rules! fields {
         }
 
         #[cfg(test)]
-        impl $crate::config::tests::Json for $name {
+        impl $crate::config::json::Json for $name {
             fn json(&self) -> serde_json::Value {
                 let mut fields = serde_json::Map::new();
                 $(

@@ -19,7 +19,7 @@ import (
 
 	"github.com/metacubex/mihomo/config"
 	C "github.com/metacubex/mihomo/constant"
-	"github.com/metacubex/mihomo/hub/executor"
+	"github.com/metacubex/mihomo/hub"
 )
 
 // TrafficCases is one file of what clients say to the core.
@@ -86,11 +86,12 @@ func serveProfile(home string) error {
 	if err != nil {
 		return err
 	}
+	C.Version = "v1.19.36"
 	parsed, err := config.Parse([]byte(strings.TrimSuffix(text, "\x00")))
 	if err != nil {
 		return err
 	}
-	executor.ApplyConfig(parsed, true)
+	hub.ApplyConfig(parsed)
 	fmt.Println("ready")
 	_, err = io.Copy(io.Discard, input)
 	return err
@@ -146,11 +147,15 @@ func answerScript(held TrafficCase) (answer TrafficAnswer, err error) {
 	if strings.Contains(held.Profile, "$DNS") {
 		waitForNames(world.fill("$DNS"))
 	}
+	world.names = append(world.names, "$home", home)
 	answer.Read, err = world.play(held.Script)
 	time.Sleep(settling)
 	world.mutex.Lock()
 	defer world.mutex.Unlock()
 	answer.Web = slices.Clone(world.asked)
+	if strings.Contains(held.Profile, "$API") {
+		answer.Web = settled(answer.Web)
+	}
 	answer.Names = slices.Sorted(slices.Values(world.lookups))
 	return answer, err
 }
@@ -220,7 +225,7 @@ func newWorld() (*world, error) {
 	if err := world.serveNames(); err != nil {
 		return nil, err
 	}
-	for _, name := range []string{"nobody", "MIXED", "HTTP", "SOCKS", "OTHER", "DNS"} {
+	for _, name := range []string{"nobody", "MIXED", "HTTP", "SOCKS", "OTHER", "DNS", "API"} {
 		port := freePort()
 		if name == "nobody" {
 			world.name(name, port)
@@ -378,6 +383,10 @@ func (world *world) web(conn net.Conn) {
 		path, _, _ = strings.Cut(path, " ")
 		path, _, _ = strings.Cut(strings.TrimPrefix(path, "/"), "?")
 		ends := false
+		if head.get("if-none-match") == `"1"` {
+			_, _ = io.WriteString(conn, "HTTP/1.1 304 Not Modified\r\n\r\n")
+			continue
+		}
 		answer := map[string]string{
 			"":           "200 OK\r\nContent-Length: 5\r\nX-One: 1\r\nConnection: X-One\r\n\r\nhello",
 			"empty":      "200 OK\r\nContent-Length: 0\r\n\r\n",
@@ -396,6 +405,10 @@ func (world *world) web(conn net.Conn) {
 			"broken":     "2x0 what\r\n\r\n",
 			"nonsense":   "",
 			"bad-length": "200 OK\r\nContent-Length: x\r\n\r\n",
+			"proxies": "200 OK\r\nETag: \"1\"\r\nSubscription-Userinfo: upload=1; download=2; total=3; expire=4\r\n" +
+				"Content-Length: 102\r\n\r\nproxies:\n- {name: one, type: direct}\n" +
+				"- {name: two, type: http, server: 127.0.0.1, port: 1, tfo: true}\n",
+			"rules": "200 OK\r\nETag: \"1\"\r\nContent-Length: 33\r\n\r\npayload:\n- DOMAIN,listed.example\n",
 		}
 		text, found := answer[path]
 		switch path {
@@ -491,6 +504,11 @@ func (world *world) play(script [][]string) ([]string, error) {
 				err = io.EOF
 			}
 			say(fromBytes(bytes), err)
+		case "api":
+			read = append(read, world.api(step[1:]))
+		case "feed", "socket":
+			count, _ := strconv.Atoi(step[2])
+			read = append(read, world.feed(append([]string{step[1]}, step[3:]...), count, step[0] == "socket"))
 		case "ask", "ask-tcp":
 			network := "udp"
 			if step[0] == "ask-tcp" {

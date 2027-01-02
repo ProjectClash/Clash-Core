@@ -11,6 +11,7 @@ use std::sync::Arc;
 use clash_core::geo::Geo;
 use clash_core::rules::{
     Behavior, Connection, Format, Inbound, Lists, Looked, Need, Network, Rule, RuleList, RuleSet,
+    Shelf,
 };
 use common::{bytes, geo, read, said};
 use serde::Deserialize;
@@ -125,6 +126,7 @@ fn connection(input: &Input) -> Connection {
         process: input.process.clone(),
         process_path: input.process_path.clone(),
         dscp: input.dscp,
+        ..Connection::default()
     }
 }
 
@@ -267,7 +269,9 @@ fn rules_answer_as_the_reference_does() {
                 ));
             }
             if let Some(read) = read {
-                lists.rule_sets.insert(set.clone(), Arc::new(read));
+                lists
+                    .rule_sets
+                    .insert(set.clone(), Arc::new(Shelf::new(read)));
             }
         }
         let rules = cases

@@ -1,5 +1,7 @@
 //! What the tests that ask the answers of the reference core share.
 
+#[allow(dead_code, reason = "only one test asks the API")]
+pub mod api;
 #[allow(dead_code, reason = "only one test asks for names")]
 pub mod names;
 

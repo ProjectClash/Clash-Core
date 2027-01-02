@@ -3,14 +3,14 @@
 use std::collections::BTreeMap;
 use std::io;
 use std::net::{Ipv4Addr, SocketAddr};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU16, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use clash_core::Core;
 use clash_core::config::raw::Profile;
 use clash_core::config::{Config, Surroundings};
+use clash_core::{Core, Error, Profiles};
 use serde::Deserialize;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
@@ -19,7 +19,7 @@ use tokio::time::timeout;
 
 mod common;
 
-use common::{names, read};
+use common::{api, names, read};
 
 const PATIENCE: Duration = Duration::from_secs(7);
 /// How long the core may take for what it does once a client has its answer.
@@ -218,7 +218,24 @@ async fn web(world: Arc<World>, stream: TcpStream) -> io::Result<()> {
             .split('?')
             .next()
             .unwrap_or_default();
+        if head.get("if-none-match") == "\"1\"" {
+            writer
+                .write_all(b"HTTP/1.1 304 Not Modified\r\n\r\n")
+                .await?;
+            continue;
+        }
         let (answer, ends) = match path {
+            "proxies" => (
+                "HTTP/1.1 200 OK\r\nETag: \"1\"\r\n\
+                 Subscription-Userinfo: upload=1; download=2; total=3; expire=4\r\n\
+                 Content-Length: 102\r\n\r\nproxies:\n- {name: one, type: direct}\n\
+                 - {name: two, type: http, server: 127.0.0.1, port: 1, tfo: true}\n",
+                false,
+            ),
+            "rules" => (
+                "HTTP/1.1 200 OK\r\nETag: \"1\"\r\nContent-Length: 33\r\n\r\npayload:\n- DOMAIN,listed.example\n",
+                false,
+            ),
             "" => (
                 "HTTP/1.1 200 OK\r\nContent-Length: 5\r\nX-One: 1\r\nConnection: X-One\r\n\r\nhello",
                 false,
@@ -318,7 +335,7 @@ async fn build() -> io::Result<Arc<World>> {
     for (name, port) in names::serve(&world.looked).await? {
         world.name(name, port);
     }
-    for name in ["nobody", "MIXED", "HTTP", "SOCKS", "OTHER", "DNS"] {
+    for name in ["nobody", "MIXED", "HTTP", "SOCKS", "OTHER", "DNS", "API"] {
         world.name(name, free_port());
     }
     let world = Arc::new(world);
@@ -414,6 +431,17 @@ async fn play(world: &World, script: &[Vec<String>]) -> io::Result<Vec<String>> 
                 let result = result.map(|_| Err(io::ErrorKind::UnexpectedEof.into()));
                 read.push(world.hide(&ended(from_bytes(&bytes), result)));
             }
+            "api" => {
+                let step: Vec<_> = step[1..].iter().map(|part| world.fill(part)).collect();
+                read.push(world.hide(&api::ask(port(&world.fill("$API"))?, &step).await));
+            }
+            "feed" | "socket" => {
+                let (count, fields) = (step[2].parse().map_err(io::Error::other)?, &step[3..]);
+                let (door, is_socket) = (port(&world.fill("$API"))?, step[0] == "socket");
+                read.push(
+                    world.hide(&api::listen(door, &argument, count, fields, is_socket).await),
+                );
+            }
             "ask" => {
                 let socket = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).await?;
                 let to = SocketAddr::from((Ipv4Addr::LOCALHOST, port(&argument)?));
@@ -458,18 +486,115 @@ async fn play(world: &World, script: &[Vec<String>]) -> io::Result<Vec<String>> 
     Ok(read)
 }
 
+/// Makes profiles in a folder of their own.
+#[derive(Debug)]
+struct Files(PathBuf);
+
+impl Files {
+    fn surroundings(&self) -> Surroundings {
+        Surroundings {
+            home: self.0.clone(),
+            // The machine that answers for the reference has no address of IPv6 that others can reach.
+            addresses: Some(Vec::new()),
+            ..Surroundings::default()
+        }
+    }
+}
+
+impl Profiles for Files {
+    fn in_file(&self, path: Option<&Path>) -> Result<Config, Error> {
+        let path = path.map_or("config.yaml".into(), Path::to_string_lossy);
+        let surroundings = self.surroundings();
+        self.in_text(&std::fs::read(surroundings.path(&path)?).map_err(Error::from)?)
+    }
+
+    fn in_text(&self, text: &[u8]) -> Result<Config, Error> {
+        self.again(Profile::read(text)?)
+    }
+
+    fn again(&self, profile: Profile) -> Result<Config, Error> {
+        let surroundings = self.surroundings();
+        Config::new(profile, &surroundings)
+    }
+}
+
 async fn answer(case: Case) -> io::Result<Answer> {
+    static NEXT: AtomicU16 = AtomicU16::new(0);
     let world = build().await?;
-    let profile = Profile::read(world.fill(&case.profile).as_bytes()).map_err(io::Error::other)?;
-    let config = Config::new(profile, &Surroundings::default()).map_err(io::Error::other)?;
-    let core = Core::new(config).map_err(io::Error::other)?;
+    let home = format!(
+        "clash-core-traffic-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Relaxed)
+    );
+    let home = std::env::temp_dir().join(home);
+    std::fs::create_dir_all(&home)?;
+    let files = Arc::new(Files(home.clone()));
+    let config = files
+        .in_text(world.fill(&case.profile).as_bytes())
+        .map_err(io::Error::other)?;
+    let core = Core::with_profiles(config, files).map_err(io::Error::other)?;
     core.open().await;
-    let read = play(&world, &case.script).await?;
+    let shown = home.to_string_lossy().into_owned();
+    let mut read = play(&world, &case.script).await?;
+    for one in &mut read {
+        // Our errors begin with our name, but for what the API itself says.
+        *one = one.replace(&shown, "$home").replace("\"Clash Core: ", "\"");
+    }
     tokio::time::sleep(SETTLING).await;
-    let web = world.asked.lock().expect("no panic").clone();
+    core.close().await;
+    std::fs::remove_dir_all(home)?;
+    let mut web = world.asked.lock().expect("no panic").clone();
+    if case.profile.contains("$API") {
+        // Tests of proxies go on beside, so that no order is right.
+        web = web
+            .iter()
+            .map(|line| line.split_once(' ').map_or("", |(_, rest)| rest).to_owned())
+            .collect();
+        web.sort_unstable();
+    }
     let mut names = world.looked.lock().expect("no panic").clone();
     names.sort_unstable();
     Ok(Answer { read, web, names })
+}
+
+/// Shows where an answer differs, from a little before that place on.
+fn differing(got: &io::Result<Answer>, want: &Answer) -> String {
+    let got = match got {
+        Ok(got) => got,
+        Err(why) => return format!("\n  got  {why}"),
+    };
+    let mut shown = String::new();
+    let parts = [
+        (&got.read, &want.read),
+        (&got.web, &want.web),
+        (&got.names, &want.names),
+    ];
+    for (got, want) in parts {
+        for at in 0..got.len().max(want.len()) {
+            let nothing = "<nothing>".to_owned();
+            let [got, want] = [got, want].map(|all| all.get(at).unwrap_or(&nothing));
+            if got == want {
+                continue;
+            }
+            let same = got
+                .chars()
+                .zip(want.chars())
+                .take_while(|(one, other)| one == other)
+                .count();
+            let part = |text: &str| -> String {
+                text.chars()
+                    .skip(same.saturating_sub(60))
+                    .take(200)
+                    .collect()
+            };
+            shown += &format!(
+                "\n  got  {at}: {:?}\n  want {at}: {:?}",
+                part(got),
+                part(want)
+            );
+        }
+    }
+    shown
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -491,7 +616,7 @@ async fn clients_read_what_the_reference_answers() {
                 let want = answers.cases.remove(&name).expect("an answer");
                 let got = got.await.expect("no panic");
                 if !got.as_ref().is_ok_and(|got| *got == want) {
-                    wrong.push(format!("{name}\n  got  {got:?}\n  want {want:?}"));
+                    wrong.push(format!("{name}{}", differing(&got, &want)));
                 }
             }
         }

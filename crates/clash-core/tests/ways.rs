@@ -1788,7 +1788,7 @@ async fn a_client_that_sends_no_more_packets_is_forgotten() {
 /// What a profile asks for in vain is in the log of a core that opens, and of one that goes on with another profile.
 #[tokio::test]
 async fn what_has_no_effect_is_told_of() {
-    let core = Core::new(config("ntp: {enable: true}\ngeo-auto-update: true")).expect("a core");
+    let core = Core::new(config("ntp: {enable: true}\ninbound-tfo: true")).expect("a core");
     let mut lines = core.hub.now().log.listen();
     let mut warnings = || {
         let all = std::iter::from_fn(|| lines.try_recv().ok());
@@ -1797,7 +1797,7 @@ async fn what_has_no_effect_is_told_of() {
     };
     let told = |what: &str| format!("{what}: not supported yet, and has no effect");
     core.open().await;
-    assert_eq!(warnings(), [told("ntp"), told("geo-auto-update")]);
+    assert_eq!(warnings(), [told("ntp"), told("tfo and mptcp")]);
     let change = core.change(config("iptables: {enable: true}")).await;
     change.expect("a change");
     assert_eq!(warnings(), [told("iptables")]);

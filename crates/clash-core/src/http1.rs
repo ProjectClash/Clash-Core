@@ -125,6 +125,13 @@ impl Head {
             .unwrap_or_default()
     }
 
+    /// Whether there is a field of this name.
+    pub fn has(&self, name: &str) -> bool {
+        self.fields
+            .iter()
+            .any(|(known, _)| known.eq_ignore_ascii_case(name))
+    }
+
     /// Whether a list in a field has a word.
     pub fn lists(&self, name: &str, word: &str) -> bool {
         let values = self

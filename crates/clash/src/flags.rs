@@ -16,6 +16,31 @@ const VALUES: &[(&str, &str, &str)] = &[
         "CLASH_AGE_SECRET_KEY",
         "specify age secret key to decrypt configuration",
     ),
+    (
+        "ext-ui",
+        "CLASH_OVERRIDE_EXTERNAL_UI_DIR",
+        "override external ui directory",
+    ),
+    (
+        "ext-ctl",
+        "CLASH_OVERRIDE_EXTERNAL_CONTROLLER",
+        "override external controller address",
+    ),
+    (
+        "ext-ctl-tls",
+        "CLASH_OVERRIDE_EXTERNAL_CONTROLLER_TLS",
+        "override external controller tls address",
+    ),
+    (
+        "ext-ctl-unix",
+        "CLASH_OVERRIDE_EXTERNAL_CONTROLLER_UNIX",
+        "override external controller unix address",
+    ),
+    (
+        "secret",
+        "CLASH_OVERRIDE_SECRET",
+        "override secret for RESTful API",
+    ),
 ];
 
 /// A word that stands alone.

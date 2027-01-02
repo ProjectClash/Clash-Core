@@ -267,6 +267,54 @@ fn it_ends_when_it_is_asked_to() {
     assert!(core.child.wait().unwrap().success());
 }
 
+/// Asks the API of a core, and gives the head and the body of its answer.
+fn ask(port: u16, asked: &str) -> String {
+    let mut client = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    client
+        .set_read_timeout(Some(Duration::from_secs(30)))
+        .unwrap();
+    write!(
+        client,
+        "{asked} HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer pw\r\nConnection: close\r\n\r\n"
+    )
+    .unwrap();
+    let mut answer = String::new();
+    client.read_to_string(&mut answer).unwrap();
+    answer
+}
+
+#[test]
+fn words_go_before_the_profile() {
+    let home = Folder::new("words_go_before_the_profile");
+    let port = free_port();
+    let door = format!("127.0.0.1:{port}");
+    fs::write(
+        home.0.join("config.yaml"),
+        "external-controller: 192.0.2.1:1\nsecret: other",
+    )
+    .unwrap();
+    let mut command = program(&home, &["-ext-ctl", &door, "-secret", "pw"]);
+    let mut child = command.stdout(Stdio::piped()).spawn().unwrap();
+    let lines = BufReader::new(child.stdout.take().unwrap());
+    let mut core = Running { child, lines };
+    assert_eq!(core.wait_for("RESTful API listening at: "), door);
+    assert!(ask(port, "GET /version").starts_with("HTTP/1.1 200 OK"));
+}
+
+#[test]
+fn the_api_can_start_it_anew() {
+    let home = Folder::new("the_api_can_start_it_anew");
+    let port = free_port();
+    let mut core = Running::start(&home, &format!("external-controller: 127.0.0.1:{port}"));
+    core.wait_for("RESTful API listening at: ");
+    // The new one reads what is there now.
+    let profile = format!("external-controller: 127.0.0.1:{port}\nrules: ['MATCH,REJECT']");
+    fs::write(home.0.join("config.yaml"), profile).unwrap();
+    assert!(ask(port, "POST /restart").ends_with("{\"status\":\"ok\"}\n"));
+    core.wait_for("RESTful API listening at: ");
+    assert!(ask(port, "GET /rules").contains("REJECT"));
+}
+
 /// Goes to real pages. Only machines of CI are sure to have a way to them.
 #[test]
 fn the_web_is_there() {
@@ -289,9 +337,16 @@ fn the_web_is_there() {
         ),
     ] {
         let home = Folder::new(&format!("the_web_is_there_{name}"));
-        let port = free_port();
-        let mut core = Running::start(&home, &format!("mixed-port: {port}\n{dns}"));
+        let (port, door) = (free_port(), free_port());
+        let mut core = Running::start(
+            &home,
+            &format!("mixed-port: {port}\nexternal-controller: 127.0.0.1:{door}\n{dns}"),
+        );
         core.wait_for("Mixed(http+socks) proxy listening at: ");
+        // The way that groups find out which proxy is the fastest.
+        let page = "https://www.gstatic.com/generate_204&timeout=20000&expected=204";
+        let delay = ask(door, &format!("GET /proxies/DIRECT/delay?url={page}"));
+        assert!(delay.contains("{\"delay\":"), "{name}: {delay}");
         for (proxy, page) in [
             ("http", "http://example.com/"),
             ("http", "https://example.com/"),

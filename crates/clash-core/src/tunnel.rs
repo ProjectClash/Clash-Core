@@ -1,28 +1,38 @@
 //! Takes connections in, asks the rules where they go, and sends them there.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::io;
 use std::net::{IpAddr, SocketAddr};
-use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, RwLock, Weak};
 use std::task::{Context, Poll, ready};
 use std::time::{Duration, SystemTime};
 
 use tokio::io::ReadBuf;
 use tokio::sync::Notify;
+use tokio::task::JoinSet;
 use tokio::time::{Instant, sleep, timeout_at};
 
-use crate::config::raw::{FindProcessMode, Mode};
+use crate::api;
+use crate::config::raw::{FindProcessMode, Mode, Profile};
 use crate::config::{Config, HostValue, IpVersion, Outbound, ProxyKind};
+use crate::core::Profiles;
 use crate::dns::{self, Names, Resolver, Whose};
 use crate::log::Log;
 use crate::outbound::{self, Failure};
 use crate::packets::{BoxPackets, Connected, Packets};
 use crate::ports::Port;
 use crate::process;
+use crate::providers::{self, RuleSource};
+use crate::rules::text::quote;
 use crate::rules::{Connection, Inbound, Looked, Need, Network, Rule, RuleList, RuleType};
 use crate::socket::Setup;
+use crate::stations::{self, Station, Stations};
+use crate::store::Store;
 use crate::stream::{BoxStream, Counted, Holding, Traffic};
+use crate::url::{self, Url};
+use crate::uuid::Uuid;
+use crate::web;
 
 /// How long it may take to get to a target.
 pub const DIAL_TIMEOUT: Duration = Duration::from_secs(5);
@@ -38,6 +48,22 @@ pub struct Session {
     pub special_rules: String,
     /// The outbound to take without asking the rules.
     pub special_proxy: String,
+    /// Where its name or address comes from.
+    pub names_by: NamesBy,
+}
+
+/// Where the name or the address of a session comes from.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum NamesBy {
+    /// From the client.
+    #[default]
+    Client,
+    /// The client had a made-up address.
+    FakeIp,
+    /// The client had an address that we told it.
+    Mapping,
+    /// From `hosts`.
+    Hosts,
 }
 
 impl Session {
@@ -101,12 +127,16 @@ fn join(host: &str, port: u16) -> String {
 /// A connection that is open, as the API shows it.
 #[derive(Debug)]
 pub struct Open {
-    /// Counts up. No two have the same.
-    pub id: u64,
+    /// No two have the same.
+    pub id: Uuid,
     /// Where it comes from and goes to.
     pub session: Session,
+    /// The address that we are connected to, as far as it is known.
+    pub remote: Option<IpAddr>,
     /// What it goes out through, with the last station first.
     pub chain: Vec<String>,
+    /// The provider that each station comes from, or nothing.
+    pub providers: Vec<String>,
     /// The rule that matched, and what it compared.
     pub rule: Option<(RuleType, String)>,
     /// When it was opened.
@@ -131,8 +161,7 @@ impl Open {
 /// All connections that are open.
 #[derive(Debug, Default)]
 pub struct Connections {
-    open: Mutex<HashMap<u64, Arc<Open>>>,
-    next: AtomicU64,
+    open: Mutex<HashMap<Uuid, Arc<Open>>>,
     /// How much went through all there ever were.
     pub total: Arc<Traffic>,
 }
@@ -145,11 +174,21 @@ impl Connections {
         open.values().cloned().collect()
     }
 
-    fn add(self: &Arc<Self>, session: Session, route: &Route, chain: Vec<String>) -> Guard {
+    /// Finds one that is open.
+    #[must_use]
+    pub fn get(&self, id: Uuid) -> Option<Arc<Open>> {
+        let open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
+        open.get(&id).cloned()
+    }
+
+    fn add(self: &Arc<Self>, session: Session, route: &Route, way: Way) -> Guard {
+        let Way { chain, remote } = way;
         let open = Arc::new(Open {
-            id: self.next.fetch_add(1, Ordering::Relaxed),
+            id: Uuid::random(),
             session,
-            chain,
+            remote,
+            chain: chain.iter().map(|one| one.name().to_owned()).collect(),
+            providers: chain.iter().map(|one| one.provider.clone()).collect(),
             rule: route.rule.clone(),
             start: SystemTime::now(),
             traffic: Arc::default(),
@@ -204,21 +243,43 @@ impl Drop for Guard {
 
 /// Where the rules send a connection.
 pub struct Route {
-    /// The name of the outbound.
-    pub outbound: String,
+    /// The outbound.
+    pub(crate) station: Arc<Station>,
     /// The rule that said so, if one did.
     pub rule: Option<(RuleType, String)>,
+}
+
+/// What a connection goes through.
+#[derive(Debug)]
+pub struct Way {
+    /// The stations, with the last first.
+    pub(crate) chain: Vec<Arc<Station>>,
+    /// The address that we are connected to, as far as it is known.
+    pub(crate) remote: Option<IpAddr>,
 }
 
 /// A profile at work.
 #[derive(Debug)]
 pub struct Tunnel {
     config: Config,
+    /// The fields of the profile, with what was changed since it was read.
+    settings: RwLock<Arc<Profile>>,
     /// Finds addresses.
     pub(crate) names: Names,
+    /// The proxies and groups.
+    pub stations: Stations,
+    /// The files of `rule-providers`.
+    pub(crate) rule_sources: BTreeMap<String, Arc<RuleSource>>,
+    /// What is kept between two starts.
+    pub(crate) store: Arc<Store>,
     mode: Arc<AtomicU8>,
     /// Finds the one that took over from this one.
     pub(crate) latest: Latest,
+    /// Whether the files of providers are still being loaded. Until then nobody may go through, as a group without its
+    /// members would let everything out directly.
+    is_loading: AtomicBool,
+    /// What goes on beside connections. It ends with the profile.
+    tasks: Mutex<Option<JoinSet<()>>>,
     /// What goes through the core.
     pub connections: Arc<Connections>,
     /// What the core tells.
@@ -242,10 +303,58 @@ impl Latest {
 }
 
 impl Tunnel {
+    fn new(
+        config: Config,
+        store: Arc<Store>,
+        mode: Arc<AtomicU8>,
+        latest: Latest,
+        connections: Arc<Connections>,
+        log: Arc<Log>,
+    ) -> Result<Self, String> {
+        let sources = config.rule_providers.values();
+        Ok(Self {
+            names: Names::new(&config)?,
+            stations: Stations::new(&config),
+            rule_sources: sources
+                .map(|one| (one.name.clone(), Arc::new(RuleSource::new(one))))
+                .collect(),
+            settings: RwLock::new(Arc::clone(&config.profile)),
+            config,
+            store,
+            mode,
+            latest,
+            connections,
+            log,
+            is_loading: AtomicBool::new(true),
+            tasks: Mutex::new(Some(JoinSet::new())),
+        })
+    }
+
     /// The profile.
     #[must_use]
     pub fn config(&self) -> &Config {
         &self.config
+    }
+
+    /// The fields of the profile, with what was changed since it was read. `mode` and `log-level` are not among those that
+    /// change here.
+    #[must_use]
+    pub fn settings(&self) -> Arc<Profile> {
+        Arc::clone(&self.settings.read().unwrap_or_else(PoisonError::into_inner))
+    }
+
+    /// Changes fields of the profile. Whoever looks at them from now on sees the new ones.
+    pub(crate) fn set(&self, change: impl FnOnce(&mut Profile)) {
+        let mut settings = self
+            .settings
+            .write()
+            .unwrap_or_else(PoisonError::into_inner);
+        change(Arc::make_mut(&mut settings));
+    }
+
+    /// Changes which connections the rules decide on.
+    pub fn set_mode(&self, mode: Mode) {
+        self.mode.store(place_of(mode), Ordering::Relaxed);
     }
 
     /// Which connections the rules decide on.
@@ -297,29 +406,25 @@ impl Tunnel {
     /// Finds an outbound for a connection. Looks its address up if a rule asks for it.
     pub(crate) async fn route(self: &Arc<Self>, session: &mut Session) -> Result<Route, String> {
         let config = &self.config;
-        let profile = &config.profile;
+        let profile = self.settings();
         let is_inner = session.connection.inbound == Inbound::Inner;
         if profile.find_process_mode == FindProcessMode::Always && !is_inner {
             self.find_process(session).await;
         }
-        let to = |outbound: &str| Route {
-            outbound: outbound.to_owned(),
-            rule: None,
+        let to = |name: &str| {
+            let station = self.stations.get(name).cloned();
+            let station = station.ok_or_else(|| format!("proxy {name} not found"))?;
+            Ok(Route {
+                station,
+                rule: None,
+            })
         };
         if !session.special_proxy.is_empty() {
-            return if config
-                .outbounds
-                .by_name
-                .contains_key(&session.special_proxy)
-            {
-                Ok(to(&session.special_proxy))
-            } else {
-                Err(format!("proxy {} not found", session.special_proxy))
-            };
+            return to(&session.special_proxy);
         }
         match self.mode() {
-            Mode::Direct => return Ok(to("DIRECT")),
-            Mode::Global => return Ok(to("GLOBAL")),
+            Mode::Direct => return to("DIRECT"),
+            Mode::Global => return to("GLOBAL"),
             Mode::Rule => {}
         }
         let mut looked = Looked {
@@ -330,12 +435,9 @@ impl Tunnel {
             session.connection.dst_ip = Some(ip);
             looked.address = true;
         }
-        let rules = config
-            .lists
-            .sub_rules
-            .get(&session.special_rules)
-            .unwrap_or(&config.rules);
+        let mut rules = self.rules_for(session);
         let mut from = 0;
+        let mut rematched: Vec<String> = Vec::new();
         loop {
             match find(rules, from, &session.connection, looked, config) {
                 Err(Need::Process) => {
@@ -346,29 +448,220 @@ impl Tunnel {
                     looked.address = true;
                     self.look_up(session).await;
                 }
-                Ok(None) => return Ok(to("DIRECT")),
+                Ok(None) => {
+                    self.count(rules, from, None);
+                    return to("DIRECT");
+                }
                 Ok(Some((at, rule, target))) => {
+                    self.count(rules, from, Some(at));
                     from = at + 1;
-                    let Some(outbound) = config.outbounds.by_name.get(target) else {
+                    let Some(station) = self.stations.get(target) else {
                         continue;
                     };
-                    let last = resolve_group(config, outbound);
-                    if matches!(last, Outbound::Proxy(proxy) if proxy.kind == ProxyKind::Pass) {
-                        self.log
-                            .debug(|| format!("{} match Pass rule", last.name()));
-                        continue;
+                    let rule = Some((rule.kind(), rule.payload().to_owned()));
+                    let chain = self
+                        .stations
+                        .chain(station, Some(&session.connection), false);
+                    match &*chain[0].outbound {
+                        Outbound::Proxy(proxy) if proxy.kind == ProxyKind::Pass => {
+                            self.log.debug(|| format!("{} match Pass rule", proxy.name));
+                            continue;
+                        }
+                        Outbound::Proxy(proxy) if proxy.kind == ProxyKind::Rematch => {
+                            // It goes through the rules once more, under another name or by other rules.
+                            if rematched.contains(&proxy.name) {
+                                let name = &proxy.name;
+                                self.log
+                                    .warn(|| format!("[Rule] rematch cycle detected on {name}"));
+                                return Ok(Route {
+                                    station: Arc::clone(station),
+                                    rule,
+                                });
+                            }
+                            rematched.push(proxy.name.clone());
+                            outbound::rematch(proxy, session);
+                            (rules, from) = (self.rules_for(session), 0);
+                            continue;
+                        }
+                        _ => {}
                     }
                     let is_udp = session.connection.network == Network::Udp;
-                    if is_udp && !outbound::takes_udp(config, outbound) {
+                    if is_udp && !self.stations.takes_udp(station) {
                         self.log
-                            .debug(|| format!("{} UDP is not supported", outbound.name()));
+                            .debug(|| format!("{} UDP is not supported", station.name()));
                         continue;
                     }
                     return Ok(Route {
-                        outbound: target.to_owned(),
-                        rule: Some((rule.kind(), rule.payload().to_owned())),
+                        station: Arc::clone(station),
+                        rule,
                     });
                 }
+            }
+        }
+    }
+
+    /// Counts a search among the rules that the API shows.
+    fn count(&self, rules: &RuleList, from: usize, matched: Option<usize>) {
+        if std::ptr::eq(rules, &raw const self.config.rules) {
+            rules.count(from, matched);
+        }
+    }
+
+    /// The rules for a session.
+    fn rules_for(&self, session: &Session) -> &RuleList {
+        let own = self.config.lists.sub_rules.get(&session.special_rules);
+        own.unwrap_or(&self.config.rules)
+    }
+
+    /// Starts something that goes on beside connections.
+    pub(crate) fn spawn(&self, task: impl Future<Output = ()> + Send + 'static) {
+        let mut tasks = self.tasks.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(tasks) = &mut *tasks {
+            while tasks.try_join_next().is_some() {}
+            tasks.spawn(task);
+        }
+    }
+
+    /// Ends what goes on beside connections.
+    pub(crate) fn stop(&self) {
+        drop(
+            self.tasks
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .take(),
+        );
+    }
+
+    /// Whether the files of all providers are there, or were given up for now.
+    pub(crate) fn is_loaded(&self) -> bool {
+        !self.is_loading.load(Ordering::Acquire)
+    }
+
+    /// Whether a session may go through yet.
+    pub(crate) fn is_ready_for(&self, session: &Session) -> bool {
+        session.connection.inbound == Inbound::Inner || self.is_loaded()
+    }
+
+    /// Loads the files of all providers, and begins to test proxies.
+    pub(crate) async fn load(self: &Arc<Self>) {
+        let proxies = self.stations.providers.values().map(|provider| async move {
+            provider.keep_testing(self);
+            if let Err(why) = providers::start(provider, self).await {
+                let name = &provider.name;
+                self.log
+                    .error(|| format!("initial proxy provider {name} error: {why}"));
+            }
+        });
+        stations::join_all(proxies).await;
+        if self.config.profile.profile.store_selected {
+            for (group, name) in &self.store.get().selected {
+                if let Some(station) = self.stations.get(group) {
+                    station.set_selected(name);
+                }
+            }
+        }
+        let rules = self.rule_sources.values().map(|source| async move {
+            if let Err(why) = providers::start(source, self).await {
+                let name = &source.name;
+                self.log
+                    .error(|| format!("initial rule provider {name} error: {why}"));
+            }
+        });
+        stations::join_all(rules).await;
+        self.is_loading.store(false, Ordering::Release);
+    }
+
+    /// Asks for a page, through a proxy or the way that the rules give.
+    pub(crate) async fn get(
+        self: &Arc<Self>,
+        url: &str,
+        proxy: &str,
+        mut fields: Vec<(String, Vec<u8>)>,
+        room: usize,
+    ) -> Result<web::Answer, String> {
+        if !fields
+            .iter()
+            .any(|(name, _)| name.eq_ignore_ascii_case("User-Agent"))
+        {
+            let name = self.config.profile.global_ua.clone().into_bytes();
+            fields.push(("User-Agent".to_owned(), name));
+        }
+        let parsed = Url::parse(url).map_err(|_| url::NO_URL)?;
+        if parsed.user.is_some() {
+            fields.push(web::login(
+                parsed.user_name(),
+                parsed.password().unwrap_or(""),
+            ));
+        }
+        let way = Through {
+            tunnel: self,
+            proxy,
+        };
+        let got = web::get(&way, url, fields, room).await;
+        got.map_err(|why| format!("Get {}: {why}", quote(&parsed.without_secrets())))
+    }
+
+    /// Opens a connection through a station. Gives the stations it goes through, too.
+    pub(crate) async fn connect(
+        self: &Arc<Self>,
+        station: &Arc<Station>,
+        session: &Session,
+    ) -> Result<(BoxStream, Way), Failure> {
+        self.connect_until(station, session, Instant::now() + DIAL_TIMEOUT)
+            .await
+    }
+
+    async fn connect_until(
+        self: &Arc<Self>,
+        station: &Arc<Station>,
+        session: &Session,
+        end: Instant,
+    ) -> Result<(BoxStream, Way), Failure> {
+        let chain = self
+            .stations
+            .chain(station, Some(&session.connection), true);
+        let Outbound::Proxy(proxy) = &*chain[0].outbound else {
+            return Err(outbound::no_member(&chain[0].outbound));
+        };
+        // To get to the server of a proxy may take another one, so that this comes back here.
+        let opened = Box::pin(outbound::connect(self, proxy, session));
+        let opened = timeout_at(end, opened).await;
+        match opened.unwrap_or_else(|_| Err("context deadline exceeded".into())) {
+            Ok((stream, remote)) => {
+                Stations::note_success(&chain);
+                Ok((stream, Way { chain, remote }))
+            }
+            Err(why) => {
+                Stations::note_failure(self, &chain, &why);
+                Err(why)
+            }
+        }
+    }
+
+    /// Opens a way for packets through the last of some stations. The first packet goes to `to`.
+    pub(crate) async fn open_packets(
+        self: &Arc<Self>,
+        chain: Vec<Arc<Station>>,
+        session: &Session,
+        to: IpAddr,
+        end: Instant,
+    ) -> Result<(BoxPackets, Way), Failure> {
+        let Outbound::Proxy(proxy) = &*chain[0].outbound else {
+            return Err(outbound::no_member(&chain[0].outbound));
+        };
+        let opened = Box::pin(outbound::packets(self, proxy, session, to));
+        let opened = timeout_at(end, opened).await;
+        match opened.unwrap_or_else(|_| Err("context deadline exceeded".into())) {
+            Ok(packets) => Ok((
+                packets,
+                Way {
+                    chain,
+                    remote: None,
+                },
+            )),
+            Err(why) => {
+                Stations::note_failure(self, &chain, &why);
+                Err(why)
             }
         }
     }
@@ -377,6 +670,9 @@ impl Tunnel {
     ///
     /// The guard keeps the connection on the list; the stream counts what goes through it.
     pub(crate) async fn open(self: &Arc<Self>, mut session: Session) -> Option<(Guard, BoxStream)> {
+        if !self.is_ready_for(&session) {
+            return None;
+        }
         if let Err(why) = self.prepare(&mut session) {
             self.log
                 .debug(|| format!("[Metadata PreHandle] error: {why}"));
@@ -393,16 +689,19 @@ impl Tunnel {
                 return None;
             }
         };
-        let mut to = session.clone();
         let known = self.address_in_hosts(&session.connection.host);
-        if let Some(ip) = known.filter(|ip| !self.names.is_fake(*ip)) {
-            to.connection.dst_ip = Some(ip);
+        let known = known.filter(|ip| !self.names.is_fake(*ip));
+        if let Some(ip) = known {
+            session.connection.dst_ip = Some(ip);
+            session.names_by = NamesBy::Hosts;
+        }
+        let mut to = session.clone();
+        if known.is_some() {
             to.connection.host.clear();
         }
-        let chain = chain(&self.config, &route.outbound);
-        let stream = self.dial(&route, &chain, &to).await?;
-        self.tell(&session, &route, &chain);
-        let guard = self.connections.add(session, &route, chain);
+        let (stream, way) = self.dial(&route, &to).await?;
+        self.tell(&session, &route, &way.chain);
+        let guard = self.connections.add(session, &route, way);
         let stream = guard.count(stream);
         Some((guard, stream))
     }
@@ -416,7 +715,7 @@ impl Tunnel {
     ) -> Result<Option<Route>, Failure> {
         const BY_RULES: &str = "RULES";
         let connection = &mut session.connection;
-        let is_known = self.config.outbounds.by_name.contains_key(via);
+        let is_known = self.stations.get(via).is_some();
         // The rules, a way out or a packet would ask us for the address, and that would go round.
         if !connection.host.is_empty()
             && (via == BY_RULES || is_known || connection.network == Network::Udp)
@@ -438,27 +737,14 @@ impl Tunnel {
     }
 
     fn session_for_dns(host: &str, port: u16, network: Network) -> Session {
-        let mut session = Session::default();
+        let mut session = Session::inner(host, port);
         session.connection.network = network;
-        session.connection.dst_port = port;
-        session.connection.inbound = Inbound::Inner;
-        match crate::net::address(host) {
-            Ok(address) => session.connection.dst_ip = Some(address.ip.to_canonical()),
-            Err(_) => host.clone_into(&mut session.connection.host),
-        }
         session
-    }
-
-    fn last_of(&self, chain: &[String]) -> Result<&Outbound, Failure> {
-        let last = chain
-            .first()
-            .and_then(|name| self.config.outbounds.by_name.get(name));
-        last.ok_or_else(|| Failure::from("no such way out"))
     }
 
     /// How our own sockets are set up, with the interface that a DNS server names.
     fn setup_for_dns(&self, host: &str, via: &str) -> Setup {
-        let mut setup = Setup::new(&self.config.profile, None);
+        let mut setup = Setup::new(&self.settings(), None);
         if !via.is_empty() {
             via.clone_into(&mut setup.interface);
         }
@@ -483,15 +769,14 @@ impl Tunnel {
             let setup = self.setup_for_dns(host, via);
             return Ok(Box::new(setup.dial(&all, port).await?));
         };
-        let chain = chain(&self.config, &route.outbound);
         let mut to = session.clone();
         if session.connection.dst_ip.is_some() {
             to.connection.host.clear();
         }
-        let stream = outbound::connect(self, self.last_of(&chain)?, &to).await;
-        let stream = stream.inspect_err(|why| self.tell_failure(&session, &route, why))?;
-        self.tell(&session, &route, &chain);
-        let guard = self.connections.add(session, &route, chain);
+        let opened = self.connect(&route.station, &to).await;
+        let (stream, way) = opened.inspect_err(|why| self.tell_failure(&session, &route, why))?;
+        self.tell(&session, &route, &way.chain);
+        let guard = self.connections.add(session, &route, way);
         Ok(Box::new(Holding(guard.count(stream), guard)))
     }
 
@@ -516,29 +801,23 @@ impl Tunnel {
             let packets = Connected::new(socket, to).await.map_err(shown)?;
             return Ok((Box::new(packets), to));
         };
-        let chain = chain(&self.config, &route.outbound);
-        let last = self.last_of(&chain)?;
-        let is_open = (self.config.outbounds.by_name.get(&route.outbound))
-            .is_some_and(|outbound| outbound::takes_udp(&self.config, outbound));
-        if !is_open {
-            let name = &route.outbound;
+        if !self.stations.takes_udp(&route.station) {
+            let name = route.station.name();
             return Err(format!("proxy adapter [{name}] UDP is not supported").into());
         }
-        let packets = outbound::packets(self, last, &session, ip).await;
-        let packets = packets.inspect_err(|why| self.tell_failure(&session, &route, why))?;
-        self.tell(&session, &route, &chain);
-        let guard = self.connections.add(session, &route, chain);
+        let chain = (self.stations).chain(&route.station, Some(&session.connection), true);
+        let end = Instant::now() + DIAL_TIMEOUT;
+        let opened = self.open_packets(chain, &session, ip, end).await;
+        let (packets, way) = opened.inspect_err(|why| self.tell_failure(&session, &route, why))?;
+        self.tell(&session, &route, &way.chain);
+        let guard = self.connections.add(session, &route, way);
         Ok((Box::new(Tracked { packets, guard }), to))
     }
 
-    async fn dial(
-        self: &Arc<Self>,
-        route: &Route,
-        chain: &[String],
-        session: &Session,
-    ) -> Option<BoxStream> {
-        let last = self.config.outbounds.by_name.get(chain.first()?)?;
-        let connect = || outbound::connect(self, last, session);
+    async fn dial(self: &Arc<Self>, route: &Route, session: &Session) -> Option<(BoxStream, Way)> {
+        // A failure by time counts for the groups on the way too, so that the time is theirs.
+        let end = Instant::now() + DIAL_TIMEOUT;
+        let connect = || self.connect_until(&route.station, session, end);
         self.try_for_a_while(route, session, connect).await
     }
 
@@ -585,6 +864,11 @@ impl Tunnel {
                 None if is_fake => return Err(format!("fake DNS record {ip} missing")),
                 None => return Ok(()),
             }
+            session.names_by = if is_fake {
+                NamesBy::FakeIp
+            } else {
+                NamesBy::Mapping
+            };
             if is_fake {
                 // The client asked for just this name. What `hosts` has for it is looked at later.
                 connection.dst_ip = None;
@@ -615,8 +899,8 @@ impl Tunnel {
     }
 
     /// Puts a connection on the list.
-    pub(crate) fn add(&self, session: Session, route: &Route, chain: Vec<String>) -> Guard {
-        self.connections.add(session, route, chain)
+    pub(crate) fn add(&self, session: Session, route: &Route, way: Way) -> Guard {
+        self.connections.add(session, route, way)
     }
 
     /// Tells why a connection did not come about.
@@ -625,8 +909,11 @@ impl Tunnel {
             let rule =
                 (route.rule.as_ref()).map(|(kind, payload)| format!("(match {kind}/{payload}) "));
             let (from, to) = (session.source(), session.target());
-            let (network, name, rule) =
-                (session.network(), &route.outbound, rule.unwrap_or_default());
+            let (network, name, rule) = (
+                session.network(),
+                route.station.name(),
+                rule.unwrap_or_default(),
+            );
             format!(
                 "[{network}] dial {name} {rule}{from} --> {to} error: {}",
                 why.why
@@ -634,7 +921,7 @@ impl Tunnel {
         });
     }
 
-    pub(crate) fn tell(&self, session: &Session, route: &Route, chain: &[String]) {
+    pub(crate) fn tell(&self, session: &Session, route: &Route, chain: &[Arc<Station>]) {
         self.log.info(|| {
             let network = session.network();
             let way = match (&route.rule, self.mode()) {
@@ -658,31 +945,50 @@ impl Tunnel {
     }
 }
 
+/// What stays when the profile changes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Keeps {
+    /// Nothing: all is as the new one says.
+    Nothing,
+    /// The ports, and who may come in.
+    Doors,
+    /// All settings that were changed since. It is the same profile, read once more.
+    Everything,
+}
+
 /// The core as those see it who keep it while its profile changes.
 #[derive(Debug)]
 pub struct Hub {
     now: RwLock<Arc<Tunnel>>,
     pub(crate) ports: Mutex<Vec<Port>>,
+    /// Where profiles come from, if the API may ask for another one.
+    pub(crate) profiles: Option<Arc<dyn Profiles>>,
+    /// Held while the profile changes.
+    pub(crate) changing: tokio::sync::Mutex<()>,
+    /// The doors of the API.
+    pub(crate) api: Mutex<Option<api::Doors>>,
+    /// Rings when someone asks for a new start.
+    pub(crate) restart: Notify,
+    /// Held while newer files of geodata are fetched.
+    pub(crate) updating_geo: tokio::sync::Mutex<()>,
 }
 
 impl Hub {
-    pub(crate) fn new(config: Config) -> Result<Self, String> {
-        let names = Names::new(&config)?;
+    pub(crate) fn new(config: Config, profiles: Option<Arc<dyn Profiles>>) -> Result<Self, String> {
+        let store = Arc::new(Store::in_folder(config.home.clone()));
         let mode = Arc::new(AtomicU8::new(place_of(config.profile.mode)));
         let log = Arc::new(Log::new(config.profile.log_level));
-        let tunnel = Tunnel {
-            config,
-            names,
-            mode,
-            latest: Latest::default(),
-            connections: Arc::default(),
-            log,
-        };
+        let tunnel = Tunnel::new(config, store, mode, Latest::default(), Arc::default(), log)?;
         let tunnel = Arc::new(tunnel);
         tunnel.latest.set(&tunnel);
         Ok(Self {
             now: RwLock::new(tunnel),
             ports: Mutex::default(),
+            profiles,
+            changing: tokio::sync::Mutex::default(),
+            api: Mutex::default(),
+            restart: Notify::new(),
+            updating_geo: tokio::sync::Mutex::default(),
         })
     }
 
@@ -692,25 +998,57 @@ impl Hub {
         Arc::clone(&self.now.read().unwrap_or_else(PoisonError::into_inner))
     }
 
-    /// Puts another profile to work. What clients know of names stays true.
-    pub(crate) fn change(&self, config: Config) -> Result<(), String> {
+    /// Puts another profile to work, once its files are loaded. What clients know of names stays true.
+    pub(crate) async fn change(
+        self: &Arc<Self>,
+        config: Config,
+        keeps: Keeps,
+    ) -> Result<(), String> {
+        let _changing = self.changing.lock().await;
         let old = self.now();
-        let names = Names::new(&config)?;
-        names.go_on_from(&old.names);
-        old.mode
-            .store(place_of(config.profile.mode), Ordering::Relaxed);
-        old.log.set_level(config.profile.log_level);
-        let tunnel = Tunnel {
+        let (mode, level) = (place_of(config.profile.mode), config.profile.log_level);
+        let new = Arc::new(Tunnel::new(
             config,
-            names,
-            mode: Arc::clone(&old.mode),
-            latest: old.latest.clone(),
-            connections: Arc::clone(&old.connections),
-            log: Arc::clone(&old.log),
-        };
-        let tunnel = Arc::new(tunnel);
-        tunnel.latest.set(&tunnel);
-        *self.now.write().unwrap_or_else(PoisonError::into_inner) = tunnel;
+            Arc::clone(&old.store),
+            Arc::clone(&old.mode),
+            old.latest.clone(),
+            Arc::clone(&old.connections),
+            Arc::clone(&old.log),
+        )?);
+        let before = old.settings();
+        if keeps == Keeps::Everything {
+            new.set(|now| now.clone_from(&before));
+        } else if keeps == Keeps::Doors {
+            new.set(|now| {
+                now.port = before.port;
+                now.socks_port = before.socks_port;
+                now.redir_port = before.redir_port;
+                now.tproxy_port = before.tproxy_port;
+                now.mixed_port = before.mixed_port;
+                now.ss_config.clone_from(&before.ss_config);
+                now.vmess_config.clone_from(&before.vmess_config);
+                now.tuic_server.clone_from(&before.tuic_server);
+                now.allow_lan = before.allow_lan;
+                now.bind_address.clone_from(&before.bind_address);
+                now.skip_auth_prefixes
+                    .clone_from(&before.skip_auth_prefixes);
+                now.lan_allowed_ips.clone_from(&before.lan_allowed_ips);
+                now.lan_disallowed_ips
+                    .clone_from(&before.lan_disallowed_ips);
+            });
+        }
+        new.load().await;
+        new.names.go_on_from(&old.names);
+        if keeps != Keeps::Everything {
+            old.mode.store(mode, Ordering::Relaxed);
+            old.log.set_level(level);
+        }
+        new.latest.set(&new);
+        *self.now.write().unwrap_or_else(PoisonError::into_inner) = new;
+        old.stop();
+        self.keep_geo_new(&self.now());
+        self.tell_missing(Vec::new());
+        self.open_ports().await;
         Ok(())
     }
 
@@ -727,6 +1065,25 @@ impl Hub {
     /// Forgets which addresses were made up for which names.
     pub fn forget_made_up(&self) {
         self.now().names.clear_fake();
+    }
+}
+
+/// Goes out through the core itself, by a proxy or the way that the rules give.
+struct Through<'t> {
+    tunnel: &'t Arc<Tunnel>,
+    proxy: &'t str,
+}
+
+impl web::Way for Through<'_> {
+    fn open<'a>(&'a self, host: &'a str, port: u16) -> web::Opening<'a> {
+        Box::pin(async move {
+            let mut session = Session::inner(host, port);
+            self.proxy.clone_into(&mut session.special_proxy);
+            let opened = self.tunnel.open(session).await;
+            let (guard, stream) = opened.ok_or_else(|| io::Error::other("EOF"))?;
+            let stream: BoxStream = Box::new(Holding(stream, guard));
+            Ok(stream)
+        })
     }
 }
 
@@ -779,37 +1136,11 @@ fn find<'a>(
     Ok(found.map(|(at, target)| (at, &rules.rules()[at], target)))
 }
 
-/// The stations of a way out, with the last first.
-pub(crate) fn chain(config: &Config, name: &str) -> Vec<String> {
-    let mut chain = vec![name.to_owned()];
-    let mut at = config.outbounds.by_name.get(name);
-    while let Some(Outbound::Group(group)) = at {
-        let Some(next) = outbound::selected(config, group) else {
-            break;
-        };
-        chain.push(next.name().to_owned());
-        at = Some(next);
-    }
-    chain.reverse();
-    chain
-}
-
-/// What a group stands for now.
-fn resolve_group<'a>(config: &'a Config, mut outbound: &'a Outbound) -> &'a Outbound {
-    while let Outbound::Group(group) = outbound {
-        let Some(next) = outbound::selected(config, group) else {
-            break;
-        };
-        outbound = next;
-    }
-    outbound
-}
-
-fn show(chain: &[String]) -> String {
+fn show(chain: &[Arc<Station>]) -> String {
     match chain {
         [] => String::new(),
-        [one] => one.clone(),
-        [last, .., first] => format!("{first}[{last}]"),
+        [one] => one.name().to_owned(),
+        [last, .., first] => format!("{}[{}]", first.name(), last.name()),
     }
 }
 
@@ -829,6 +1160,8 @@ pub(crate) fn fastrand(end: usize) -> usize {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
     use super::{DIAL_TIMEOUT, Hub, Route, Session};
     use crate::config::raw::Profile;
     use crate::config::{Config, Surroundings};
@@ -838,9 +1171,9 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn nobody_waits_for_a_target_for_long() {
         let config = Config::new(Profile::read(b"{}").unwrap(), &Surroundings::default());
-        let tunnel = Hub::new(config.unwrap()).unwrap().now();
+        let tunnel = Hub::new(config.unwrap(), None).unwrap().now();
         let route = Route {
-            outbound: "DIRECT".to_owned(),
+            station: Arc::clone(tunnel.stations.get("DIRECT").unwrap()),
             rule: None,
         };
         let start = tokio::time::Instant::now();

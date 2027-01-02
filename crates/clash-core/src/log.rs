@@ -52,10 +52,31 @@ impl Log {
         self.lines.subscribe()
     }
 
+    /// How many listen.
+    #[must_use]
+    pub fn listeners(&self) -> usize {
+        self.lines.receiver_count()
+    }
+
     /// Whether the profile wants lines of a level to be shown.
     #[must_use]
     pub fn shows(&self, level: LogLevel) -> bool {
         level as u8 >= self.level.load(Ordering::Relaxed)
+    }
+
+    /// From which level on the profile wants lines to be shown.
+    #[must_use]
+    pub fn level(&self) -> LogLevel {
+        let level = self.level.load(Ordering::Relaxed);
+        [
+            LogLevel::Debug,
+            LogLevel::Info,
+            LogLevel::Warning,
+            LogLevel::Error,
+        ]
+        .get(usize::from(level))
+        .copied()
+        .unwrap_or(LogLevel::Silent)
     }
 
     pub(crate) fn set_level(&self, level: LogLevel) {

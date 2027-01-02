@@ -4,13 +4,15 @@ use std::net::IpAddr;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
+use md5::Digest;
+
 use super::fields::{self, Names};
 use super::{Map, Value};
 use crate::Error;
 use crate::age::Keys;
 use crate::error::error;
 use crate::geo::Geo;
-use crate::rules::{Behavior, Format, RuleSet};
+use crate::rules::{Behavior, Format, RuleSet, Shelf};
 
 /// What a profile is read with besides its own text.
 #[derive(Debug, Default)]
@@ -28,32 +30,43 @@ pub struct Surroundings {
     pub addresses: Option<Vec<IpAddr>>,
 }
 
+fn is_safe(home: &PathBuf, others: &[PathBuf], path: &Path) -> bool {
+    (std::iter::once(home).chain(others)).any(|safe| path.starts_with(clean(safe)))
+}
+
+fn refuse<T>(home: &PathBuf, others: &[PathBuf], path: &str) -> Result<T, Error> {
+    let safe = std::iter::once(home).chain(others);
+    let safe: Vec<_> = safe.map(|path| path.to_string_lossy()).collect();
+    let safe = safe.join(" ");
+    error(format!(
+        "path is not subpath of home directory or SAFE_PATHS: {path} \n allowed paths: [{safe}]"
+    ))
+}
+
+/// Finds a file from the folder of the core on, and refuses one that is neither there nor in one of the others.
+pub(super) fn safe_path(home: &PathBuf, others: &[PathBuf], path: &str) -> Result<PathBuf, Error> {
+    let path = clean(&home.join(path));
+    if is_safe(home, others, &path) {
+        return Ok(path);
+    }
+    refuse(home, others, &path.to_string_lossy())
+}
+
 impl Surroundings {
     /// The path of a file that a profile names.
-    fn path(&self, path: &str) -> Result<PathBuf, Error> {
-        let path = clean(&self.home.join(path));
-        if self.is_safe(&path) {
-            return Ok(path);
-        }
-        self.refuse(&path.to_string_lossy())
+    ///
+    /// # Errors
+    /// Returns that the file is in none of the folders where one may be.
+    pub fn path(&self, path: &str) -> Result<PathBuf, Error> {
+        safe_path(&self.home, &self.safe_paths, path)
     }
 
     fn is_safe(&self, path: &Path) -> bool {
-        (std::iter::once(&self.home).chain(&self.safe_paths)).any(|safe| {
-            let safe = clean(safe);
-            path.starts_with(&safe)
-        })
+        is_safe(&self.home, &self.safe_paths, path)
     }
 
     fn refuse<T>(&self, path: &str) -> Result<T, Error> {
-        let safe: Vec<_> = std::iter::once(&self.home)
-            .chain(&self.safe_paths)
-            .map(|path| path.to_string_lossy())
-            .collect();
-        let safe = safe.join(" ");
-        error(format!(
-            "path is not subpath of home directory or SAFE_PATHS: {path} \n allowed paths: [{safe}]"
-        ))
+        refuse(&self.home, &self.safe_paths, path)
     }
 
     /// Checks where the web page of the API is to be put.
@@ -109,8 +122,8 @@ pub enum Source {
     Http {
         /// Its address.
         url: String,
-        /// Where a copy is kept. The core finds a place itself if the profile names none.
-        path: Option<PathBuf>,
+        /// Where a copy is kept.
+        path: PathBuf,
         /// The proxy or group it is fetched through. Empty for the way that the rules give.
         proxy: String,
         /// Sent with the request.
@@ -137,17 +150,19 @@ impl Source {
     pub(super) fn read(
         kind: &str,
         path: &str,
+        folder: &str,
         web: Web,
         surroundings: &Surroundings,
     ) -> Result<Option<Self>, Error> {
         Ok(Some(match kind {
             "file" => Self::File(surroundings.path(path)?),
             "http" => Self::Http {
-                url: web.url,
                 path: match path {
-                    "" => None,
-                    path => Some(surroundings.path(path)?),
+                    // The name of the file is a digest of the address, as in mihomo, so that an old copy is found.
+                    "" => surroundings.home.join(folder).join(digest(&web.url)),
+                    path => surroundings.path(path)?,
                 },
+                url: web.url,
                 proxy: web.proxy,
                 header: web.header,
                 size_limit: web.size_limit,
@@ -156,6 +171,12 @@ impl Source {
             _ => return Ok(None),
         }))
     }
+}
+
+/// The digest of a text, in hexadecimal digits.
+fn digest(text: &str) -> String {
+    let bytes = md5::Md5::digest(text.as_bytes());
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 /// What a provider on the web is fetched with.
@@ -197,8 +218,10 @@ pub struct RuleProvider {
     pub interval: isize,
     /// Where the file is in the archive of rule sets that comes with an app. Empty for nowhere.
     pub path_in_bundle: String,
+    /// The entries that the profile has itself.
+    pub payload: Vec<String>,
     /// The rules of an `inline` provider, or those of `payload`, which stand in until the file is there.
-    pub rules: Arc<RuleSet>,
+    pub rules: Arc<Shelf>,
 }
 
 impl RuleProvider {
@@ -218,7 +241,8 @@ impl RuleProvider {
             header: fields.header,
             size_limit: fields.size_limit,
         };
-        let Some(source) = Source::read(&fields.kind, &fields.path, web, surroundings)? else {
+        let Some(source) = Source::read(&fields.kind, &fields.path, "rules", web, surroundings)?
+        else {
             return error(format!("unsupported vehicle type: {}", fields.kind));
         };
         let payload = fields.payload.iter().map(String::as_str);
@@ -230,7 +254,8 @@ impl RuleProvider {
             source,
             interval: fields.interval,
             path_in_bundle: fields.path_in_bundle,
-            rules: Arc::new(rules),
+            rules: Arc::new(Shelf::new(rules)),
+            payload: fields.payload,
         })
     }
 }

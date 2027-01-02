@@ -5,6 +5,7 @@ mod names;
 
 mod addresses;
 pub mod age;
+pub mod api;
 mod base64;
 #[macro_use]
 pub mod config;
@@ -13,6 +14,7 @@ mod dns;
 mod domains;
 mod error;
 pub mod geo;
+mod gzip;
 mod http1;
 mod inbound;
 pub mod log;
@@ -23,18 +25,28 @@ mod outbound;
 mod packets;
 mod ports;
 mod process;
+pub mod providers;
+#[allow(
+    dead_code,
+    reason = "`outbound` leads here with the first protocol that is spoken"
+)]
+mod proxies;
+mod renewal;
 pub mod rules;
 mod socket;
+pub mod stations;
+mod store;
 pub mod stream;
 pub mod time;
 mod tls;
 pub mod tunnel;
 mod udp;
 mod url;
+pub mod uuid;
 mod web;
 mod yaml;
 
-pub use core::Core;
+pub use core::{Core, Profiles};
 pub use error::Error;
 pub use ports::Speaks;
 pub use web::DirectWeb;

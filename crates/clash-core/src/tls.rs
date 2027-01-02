@@ -1,15 +1,19 @@
-//! TLS to servers.
+//! TLS, to servers and as one.
 
-use std::io;
+use std::path::PathBuf;
 use std::sync::{Arc, LazyLock};
+use std::{fs, io};
 
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::crypto::{CryptoProvider, verify_tls12_signature, verify_tls13_signature};
-use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
-use rustls::{ClientConfig, DigitallySignedStruct, SignatureScheme};
-use tokio_rustls::TlsConnector;
+use rustls::pki_types::pem::{self, PemObject};
+use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName, UnixTime};
+use rustls::server::WebPkiClientVerifier;
+use rustls::{ClientConfig, DigitallySignedStruct, RootCertStore, ServerConfig, SignatureScheme};
 use tokio_rustls::client::TlsStream;
+use tokio_rustls::{TlsAcceptor, TlsConnector};
 
+use crate::proxies::tls::damaged;
 use crate::stream::Stream;
 
 /// How the certificate of a server is looked at.
@@ -25,13 +29,24 @@ pub struct Trust {
     deprecated,
     reason = "it is the one that builds for every Apple system"
 )]
-static CRYPTO: LazyLock<Arc<CryptoProvider>> =
+pub(crate) static CRYPTO: LazyLock<Arc<CryptoProvider>> =
     LazyLock::new(|| Arc::new(rustls::crypto::ring::default_provider()));
+
+/// Fills a place with bytes that nobody can guess.
+///
+/// # Panics
+/// Panics if the system has none, as nothing that is secret could be made then.
+pub fn random(out: &mut [u8]) {
+    CRYPTO
+        .secure_random
+        .fill(out)
+        .expect("the system has random bytes");
+}
 
 /// Asks the system whether a certificate is good. It knows what its owner added or took away, and its roots take no
 /// memory here.
 #[cfg(target_vendor = "apple")]
-fn check(
+pub(crate) fn check(
     chain: &[&CertificateDer<'_>],
     name: &ServerName<'_>,
     _: &[u8],
@@ -75,7 +90,7 @@ fn check_with(
 
 /// Looks for one of the roots of the system behind a certificate.
 #[cfg(not(target_vendor = "apple"))]
-fn check(
+pub(crate) fn check(
     chain: &[&CertificateDer<'_>],
     name: &ServerName<'_>,
     ocsp: &[u8],
@@ -199,6 +214,114 @@ impl Client {
     }
 }
 
+/// The certificate and the key of a server: each a path, or the text itself. And which clients it takes.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Files {
+    pub certificate: String,
+    pub private_key: String,
+    /// Whether clients have to show a certificate.
+    pub clients: String,
+    /// Who has to have signed it.
+    pub clients_by: String,
+    pub ech_key: String,
+}
+
+/// What the connections of clients have in common.
+#[derive(Clone)]
+pub struct Server(TlsAcceptor);
+
+/// Reads what the profile has as text, or in a file. Errors are shown and logged, and what it has may be a key, so they say
+/// nothing of it, not even what was taken for a path.
+fn read<T>(
+    (name, text): (&str, &str),
+    safe: &impl Fn(&str) -> Result<PathBuf, crate::Error>,
+    parse: impl Fn(&[u8]) -> Result<T, pem::Error>,
+) -> Result<T, String> {
+    parse(text.as_bytes()).or_else(|as_text| {
+        let as_path = || {
+            let path = safe(text).map_err(|_| "no file that may be read")?;
+            let text = fs::read(path).map_err(|why| why.to_string())?;
+            parse(&text).map_err(damaged)
+        };
+        let as_text = damaged(as_text);
+        as_path().map_err(|as_path| {
+            format!(
+                "parse certificate failed: {name}: maybe format error: {as_text}, or path error: {as_path}"
+            )
+        })
+    })
+}
+
+/// Reads certificates. There is at least one.
+fn certificates(text: &[u8]) -> Result<Vec<CertificateDer<'static>>, pem::Error> {
+    let all = CertificateDer::pem_slice_iter(text).collect::<Result<Vec<_>, _>>()?;
+    if all.is_empty() {
+        return Err(pem::Error::NoItemsFound);
+    }
+    Ok(all)
+}
+
+impl Server {
+    /// Prepares connections. `safe` finds the files that the profile names.
+    pub fn new(
+        files: &Files,
+        safe: impl Fn(&str) -> Result<PathBuf, crate::Error>,
+    ) -> Result<Self, String> {
+        let wrong = |why: String| format!("parse certificate failed: {why}");
+        if files.certificate.is_empty() && files.private_key.is_empty() {
+            return Err("there is no certificate in the profile".to_owned());
+        }
+        if !files.ech_key.is_empty() {
+            return Err("ech-key is not supported yet".to_owned());
+        }
+        let own = read(("certificate", &files.certificate), &safe, certificates)?;
+        let key = read(
+            ("private-key", &files.private_key),
+            &safe,
+            PrivateKeyDer::from_pem_slice,
+        )?;
+        let builder = ServerConfig::builder_with_provider(Arc::clone(&CRYPTO))
+            .with_safe_default_protocol_versions()
+            .map_err(|why| why.to_string())?;
+        let is_optional = files.clients == "verify-if-given";
+        let is_asked = match &*files.clients {
+            "verify-if-given" | "require-and-verify" => true,
+            "require-any" => return Err("require-any is not supported yet".to_owned()),
+            // Asking for one that nobody looks at is as good as not asking.
+            "request" => false,
+            _ => !files.clients_by.is_empty(),
+        };
+        let builder = if is_asked {
+            let mut roots = RootCertStore::empty();
+            for root in read(("client-auth-cert", &files.clients_by), &safe, certificates)? {
+                roots.add(root).map_err(|why| wrong(why.to_string()))?;
+            }
+            let provider = Arc::clone(&CRYPTO);
+            let mut verifier =
+                WebPkiClientVerifier::builder_with_provider(Arc::new(roots), provider);
+            if is_optional {
+                verifier = verifier.allow_unauthenticated();
+            }
+            let verifier = verifier.build().map_err(|why| wrong(why.to_string()))?;
+            builder.with_client_cert_verifier(verifier)
+        } else {
+            builder.with_no_client_auth()
+        };
+        let config = builder.with_single_cert(own, key);
+        let mut config = config.map_err(|why| wrong(why.to_string()))?;
+        config.alpn_protocols = vec![b"http/1.1".to_vec()];
+        Ok(Self(TlsAcceptor::from(Arc::new(config))))
+    }
+
+    /// Greets a client.
+    pub async fn accept<S: Stream>(
+        &self,
+        stream: S,
+    ) -> io::Result<tokio_rustls::server::TlsStream<S>> {
+        self.0.accept(stream).await
+    }
+}
+
 #[cfg(all(test, target_vendor = "apple"))]
 mod tests {
     use rcgen::{
@@ -240,5 +363,34 @@ mod tests {
         assert!(is_good("server.example", &roots));
         assert!(!is_good("other.example", &roots));
         assert!(!is_good("server.example", &[]));
+    }
+}
+
+#[cfg(test)]
+mod server_tests {
+    use super::{Files, Server};
+    use crate::error::error;
+
+    /// An error may quote what it is about, and here that may be a key.
+    #[test]
+    fn what_is_taken_for_a_path_is_not_shown() {
+        let own = rcgen::generate_simple_self_signed(["a.example".to_owned()]).unwrap();
+        let (certificate, key) = (own.cert.pem(), own.signing_key.serialize_pem());
+        let refuse = |path: &str| error(format!("{path} is not here"));
+        let part = &key[key.len() / 2..];
+        for (certificate, private_key, clients_by) in [
+            (&*certificate, part, ""),
+            (part, &key, ""),
+            (&certificate, &key, part),
+        ] {
+            let files = Files {
+                certificate: certificate.to_owned(),
+                private_key: private_key.to_owned(),
+                clients_by: clients_by.to_owned(),
+                ..Files::default()
+            };
+            let why = Server::new(&files, refuse).err().unwrap();
+            assert!(!why.contains(&part[..8]), "{why}");
+        }
     }
 }

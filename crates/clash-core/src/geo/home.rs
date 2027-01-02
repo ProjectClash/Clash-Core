@@ -4,6 +4,7 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
 use super::Data;
 use crate::Error;
@@ -105,6 +106,25 @@ impl Home {
         let usual = names.last().copied().unwrap_or_default();
         self.folder
             .join(found.first().map_or(usual, String::as_str))
+    }
+
+    /// How long ago a file was written.
+    pub fn age(&self, kind: &Kind) -> Option<Duration> {
+        let about = fs::metadata(self.find(kind.names)).ok()?;
+        about.modified().ok()?.elapsed().ok()
+    }
+
+    /// Puts bytes in the place of a file, once they are all written. Gives whether they are others than before.
+    pub fn put(&self, kind: &Kind, bytes: &[u8]) -> io::Result<bool> {
+        let path = self.find(kind.names);
+        if fs::read(&path).is_ok_and(|old| old == bytes) {
+            return Ok(false);
+        }
+        let mut part = path.as_os_str().to_owned();
+        part.push(".part");
+        fs::write(&part, bytes)?;
+        fs::rename(&part, &path)?;
+        Ok(true)
     }
 
     /// Gets a file. It takes its place only once it is whole.

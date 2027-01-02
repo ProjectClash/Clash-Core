@@ -28,7 +28,7 @@ fn no_ipv6_is_handed_out_without_an_address_of_it() {
     let text = "dns: {fake-ip-range6: '2001:db8::/64'}";
     let is_kept = |surroundings: &Surroundings| {
         let config = with(text, surroundings).expect("a config");
-        let (range, tun) = (config.dns.fake_ip_range6, config.profile.tun.inet6_address);
+        let (range, tun) = (config.dns.fake_ip_range6, &config.profile.tun.inet6_address);
         assert_eq!(range.is_some(), !tun.is_empty());
         range.is_some()
     };
@@ -134,7 +134,7 @@ proxy-groups:
     .expect("a config");
     let provider = |name: &str| config.outbounds.providers[name].health_check.interval;
     assert_eq!(["off", "usual", "own"].map(provider), [0, 300, 60]);
-    let group = |name: &str| match &config.outbounds.by_name[name] {
+    let group = |name: &str| match &*config.outbounds.by_name[name] {
         Outbound::Group(group) => (group.interval, group.timeout, group.max_failed_times),
         Outbound::Proxy(_) => panic!("{name} is no group"),
     };

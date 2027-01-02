@@ -15,6 +15,12 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+impl From<std::io::Error> for Error {
+    fn from(why: std::io::Error) -> Self {
+        Self(why.to_string())
+    }
+}
+
 /// Refuses with a message, written without the name of the core.
 pub(crate) fn error<T>(message: impl Into<String>) -> Result<T, Error> {
     Err(Error(message.into()))

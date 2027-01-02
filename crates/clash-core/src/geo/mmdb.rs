@@ -135,44 +135,52 @@ impl Database {
         Some((section, at))
     }
 
-    /// Tells whether an address belongs to a country, given in lower case.
-    pub fn is_in(&self, ip: IpAddr, country: &str) -> bool {
+    /// The countries that an address belongs to, as rules write them.
+    pub fn countries(&self, ip: IpAddr) -> Vec<String> {
         let Some((data, at)) = self.find(ip) else {
-            return false;
+            return Vec::new();
         };
+        let text = |at| data.text(at).map(str::to_owned);
         match self.records {
-            Records::Sing => data.text(at) == Some(country),
-            Records::Meta => match data.text(at) {
-                Some(code) => code == country,
-                None => data.items(at).any(|at| data.text(at) == Some(country)),
+            Records::Sing => text(at).into_iter().collect(),
+            Records::Meta => match text(at) {
+                Some(code) => vec![code],
+                None => data.items(at).filter_map(text).collect(),
             },
-            _ => data
-                .field(at, "country")
+            _ => (data.field(at, "country"))
                 .and_then(|at| data.field(at, "iso_code"))
                 .and_then(|at| data.text(at))
-                .is_some_and(|code| crate::rules::text::lower(code) == country),
+                .filter(|code| !code.is_empty())
+                .map(crate::rules::text::lower)
+                .into_iter()
+                .collect(),
         }
     }
 
-    /// Tells whether an address belongs to a network with this number. Those that belong to none count as 0.
-    pub fn is_from(&self, ip: IpAddr, asn: &str) -> bool {
+    /// The number of the network that an address belongs to, or 0, and who runs it, with a space between them.
+    pub fn network(&self, ip: IpAddr) -> String {
         let record = self.find(ip);
         let field = |key| {
             let (data, at) = record.as_ref()?;
             Some((data, data.field(*at, key)?))
+        };
+        let text = |key| {
+            field(key)
+                .and_then(|(data, at)| data.text(at))
+                .unwrap_or_default()
         };
         match self.records {
             Records::Asn => {
                 let number = field("autonomous_system_number")
                     .and_then(|(data, at)| data.number(at))
                     .and_then(|number| u32::try_from(number).ok());
-                number.unwrap_or(0).to_string() == asn
+                let owner = text("autonomous_system_organization");
+                format!("{} {owner}", number.unwrap_or(0))
             }
             Records::IpInfoAsn => {
-                let number = field("asn").and_then(|(data, at)| data.text(at)?.get(2..));
-                number == Some(asn)
+                format!("{} {}", text("asn").get(2..).unwrap_or(""), text("name"))
             }
-            _ => false,
+            _ => " ".to_owned(),
         }
     }
 }

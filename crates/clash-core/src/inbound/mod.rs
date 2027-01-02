@@ -100,16 +100,15 @@ async fn welcome(hub: Arc<Hub>, stream: TcpStream, from: SocketAddr, speaks: Spe
     // The client may stay for longer than the profile.
     let users = {
         let tunnel = hub.now();
-        let config = tunnel.config();
-        let profile = &config.profile;
-        Setup::new(profile, None).tend(&stream);
-        if !is_welcome(profile, from.ip()) {
+        let profile = tunnel.settings();
+        Setup::new(&profile, None).tend(&stream);
+        if !is_welcome(&profile, from.ip()) {
             return;
         }
         if is_in(&profile.skip_auth_prefixes, from.ip()) {
             Users::default()
         } else {
-            Users::new(&config.users)
+            Users::new(&tunnel.config().users)
         }
     };
     let client = Client {

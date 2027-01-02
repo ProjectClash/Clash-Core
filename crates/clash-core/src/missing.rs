@@ -1,8 +1,9 @@
 //! What a profile asks for and this core cannot do yet. It is told of, as nobody would find out otherwise.
 
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
-use crate::config::{Config, NameServer, Outbound, ProxyKind, Source, Transport};
+use crate::config::{Config, NameServer, Outbound, Transport};
 use crate::outbound;
 use crate::process;
 use crate::rules::{Rule, RuleList};
@@ -17,28 +18,9 @@ fn parts(config: &Config) -> Vec<String> {
 fn parts_on(config: &Config, knows_process: bool) -> Vec<String> {
     let profile = &config.profile;
     let lists = std::iter::once(&config.rules).chain(config.lists.sub_rules.values());
-    let has_process_rules = (lists.map(RuleList::rules))
-        .chain(config.lists.rule_sets.values().map(|set| set.rules()))
-        .flatten()
-        .any(Rule::asks_for_process);
-    let has_rule_sets = |is_from: fn(&Source) -> bool| {
-        let mut providers = config.rule_providers.values();
-        providers.any(|one| is_from(&one.source))
-    };
-    let has_api = [
-        &profile.external_controller,
-        &profile.external_controller_tls,
-        &profile.external_controller_unix,
-        &profile.external_controller_pipe,
-    ]
-    .iter()
-    .any(|address| !address.is_empty());
-    let has_choice = |outbound: &Outbound| match outbound {
-        // That one is there without being asked for.
-        Outbound::Group(group) if group.name == "GLOBAL" => false,
-        Outbound::Group(group) => config.outbounds.members(group).len() > 1,
-        Outbound::Proxy(_) => false,
-    };
+    let has_process_rules = lists.flat_map(RuleList::rules).any(Rule::asks_for_process)
+        || (config.lists.rule_sets.values())
+            .any(|set| set.get().rules().iter().any(Rule::asks_for_process));
     let dns = &config.dns;
     let policies = dns.policy.iter().chain(&dns.proxy_policy);
     let mut servers = [
@@ -60,46 +42,34 @@ fn parts_on(config: &Config, knows_process: bool) -> Vec<String> {
         ) || server.transport == T::Https && is_h3
     };
     let proxies: BTreeSet<_> = (config.outbounds.by_name.values())
-        .filter_map(|outbound| match outbound {
+        .filter_map(|outbound| match &**outbound {
             Outbound::Proxy(proxy)
-                if outbound::is_way(proxy.kind) && !outbound::is_direct(proxy.kind)
-                    || proxy.kind == ProxyKind::Rematch =>
+                if outbound::is_way(proxy.kind) && !outbound::is_direct(proxy.kind) =>
             {
                 Some(format!("proxies of type {}", proxy.kind.name()))
             }
             _ => None,
         })
         .collect();
-    let is_hasty = |outbound: &Outbound| match outbound {
+    let is_hasty = |outbound: &Arc<Outbound>| match &**outbound {
         Outbound::Proxy(proxy) => {
             (proxy.options.common()).is_some_and(|(_, common)| common.tfo || common.mptcp)
         }
         Outbound::Group(_) => false,
     };
     let parts = [
-        ("external-controller", has_api),
-        (
-            "proxy-groups, but for the first member of each",
-            config.outbounds.by_name.values().any(has_choice),
-        ),
         (
             "name servers over HTTP/3, QUIC, DHCP, Tailscale or EasyTier",
             profile.dns.enable && servers.any(is_unknown),
         ),
-        ("proxy-providers", !config.outbounds.providers.is_empty()),
         (
-            "rule-providers of type http",
-            has_rule_sets(|source| matches!(source, Source::Http { .. })),
-        ),
-        (
-            "rule-providers of type file",
-            has_rule_sets(|source| matches!(source, Source::File(_))),
+            "external-controller-pipe",
+            !profile.external_controller_pipe.is_empty(),
         ),
         (
             "tls: custom-certifactes",
             !profile.tls.custom_certifactes.is_empty(),
         ),
-        ("store-fake-ip", profile.profile.store_fake_ip),
         ("listeners", !config.listeners.is_empty()),
         ("tunnels", !profile.tunnels.is_empty()),
         ("tun", profile.tun.enable),
@@ -111,7 +81,6 @@ fn parts_on(config: &Config, knows_process: bool) -> Vec<String> {
         ("sniffer", profile.sniffer.enable),
         ("ntp", profile.ntp.enable),
         ("iptables", profile.iptables.enable),
-        ("geo-auto-update", profile.geo_auto_update),
         (
             "tfo and mptcp",
             profile.inbound_tfo
@@ -137,14 +106,20 @@ fn parts_on(config: &Config, knows_process: bool) -> Vec<String> {
 }
 
 impl Hub {
-    /// Says what has no effect yet.
-    pub(crate) fn tell_missing(&self) {
+    /// Says what has no effect yet, but for what was `told` already. Files that are read later may hold more of it. Gives
+    /// all that is told by now.
+    pub(crate) fn tell_missing(&self, told: Vec<String>) -> Vec<String> {
         let tunnel = self.now();
+        let mut all = told;
         for what in parts(tunnel.config()) {
-            tunnel
-                .log
-                .warn(|| format!("{what}: not supported yet, and has no effect"));
+            if !all.contains(&what) {
+                tunnel
+                    .log
+                    .warn(|| format!("{what}: not supported yet, and has no effect"));
+                all.push(what);
+            }
         }
+        all
     }
 }
 
@@ -154,6 +129,8 @@ mod tests {
     use crate::config::raw::Profile;
     use crate::config::{Config, Surroundings};
     use crate::process;
+    use crate::rules::{Behavior, Format, RuleSet};
+    use crate::tunnel::Hub;
 
     fn config(text: &str) -> Config {
         let profile = Profile::read(text.as_bytes()).unwrap();
@@ -173,36 +150,26 @@ mod tests {
         let text = "dns: {enable: true, nameserver: [192.0.2.1], nameserver-policy: {a.example: 'quic://192.0.2.1'}}";
         let wanted = ["name servers over HTTP/3, QUIC, DHCP, Tailscale or EasyTier"];
         assert_eq!(parts(text), wanted);
-        let text = "tls: {custom-certifactes: [x]}\nproxies: [{name: a, type: rematch}]";
-        let wanted = ["tls: custom-certifactes", "proxies of type Rematch"];
+        let text =
+            "tls: {custom-certifactes: [x]}\nproxies: [{name: a, type: http, server: a, port: 1}]";
+        let wanted = ["tls: custom-certifactes", "proxies of type Http"];
         assert_eq!(parts(text), wanted);
         let text = "iptables: {enable: true}
-geo-auto-update: true
 inbound-tfo: true
 inbound-mptcp: true
 experimental: {dialer-ip4p-convert: true}
 proxies: [{name: a, type: direct, tfo: true}]";
-        let wanted = [
-            "iptables",
-            "geo-auto-update",
-            "tfo and mptcp",
-            "dialer-ip4p-convert",
-        ];
+        let wanted = ["iptables", "tfo and mptcp", "dialer-ip4p-convert"];
         assert_eq!(parts(text), wanted);
         let text = "proxies: [{name: a, type: direct, mptcp: true}]";
         assert_eq!(parts(text), ["tfo and mptcp"]);
         let text = "external-controller: 127.0.0.1:1
+external-controller-pipe: a
 dns: {enable: true, nameserver: [192.0.2.1, 'quic://192.0.2.1']}
-proxy-groups: [{name: g, type: select, proxies: [a, c]}]
-profile: {store-fake-ip: true}
-proxies: [{name: a, type: http, server: a, port: 1}, {name: b, type: http, server: a, port: 1}, {name: c, type: direct}]
-proxy-providers: {d: {type: inline, payload: [{name: d, type: direct}]}}";
+proxies: [{name: a, type: http, server: a, port: 1}, {name: b, type: http, server: a, port: 1}, {name: c, type: direct}]";
         let wanted = [
-            "external-controller",
-            "proxy-groups, but for the first member of each",
             "name servers over HTTP/3, QUIC, DHCP, Tailscale or EasyTier",
-            "proxy-providers",
-            "store-fake-ip",
+            "external-controller-pipe",
             "proxies of type Http",
         ];
         assert_eq!(parts(text), wanted);
@@ -213,14 +180,7 @@ proxy-providers: {d: {type: inline, payload: [{name: d, type: direct}]}}";
         let servers = "name servers over HTTP/3, QUIC, DHCP, Tailscale or EasyTier";
         let options = "tfo and mptcp";
         for (text, wanted) in [
-            ("external-controller: a", "external-controller"),
-            ("external-controller-tls: a", "external-controller"),
-            ("external-controller-unix: a", "external-controller"),
-            ("external-controller-pipe: a", "external-controller"),
-            (
-                "proxy-groups: [{name: g, type: select, proxies: [DIRECT, REJECT]}]",
-                "proxy-groups, but for the first member of each",
-            ),
+            ("external-controller-pipe: a", "external-controller-pipe"),
             (
                 "dns: {enable: true, nameserver: ['quic://192.0.2.1']}",
                 servers,
@@ -250,20 +210,7 @@ proxy-providers: {d: {type: inline, payload: [{name: d, type: direct}]}}";
                 "dns: {enable: true, nameserver: [192.0.2.1], proxy-server-nameserver: ['quic://192.0.2.1']}",
                 servers,
             ),
-            (
-                "proxy-providers: {a: {type: inline, payload: [{name: a, type: direct}]}}",
-                "proxy-providers",
-            ),
-            (
-                "rule-providers: {a: {type: http, behavior: domain, url: 'https://example.com/a'}}",
-                "rule-providers of type http",
-            ),
-            (
-                "rule-providers: {a: {type: file, behavior: domain, path: a}}",
-                "rule-providers of type file",
-            ),
             ("tls: {custom-certifactes: [a]}", "tls: custom-certifactes"),
-            ("profile: {store-fake-ip: true}", "store-fake-ip"),
             ("listeners: [{name: a, type: mixed, port: 1}]", "listeners"),
             ("tunnels: ['tcp,127.0.0.1:1,192.0.2.1:2']", "tunnels"),
             ("tun: {enable: true}", "tun"),
@@ -275,7 +222,6 @@ proxy-providers: {d: {type: inline, payload: [{name: d, type: direct}]}}";
             ("sniffer: {enable: true}", "sniffer"),
             ("ntp: {enable: true}", "ntp"),
             ("iptables: {enable: true}", "iptables"),
-            ("geo-auto-update: true", "geo-auto-update"),
             ("inbound-tfo: true", options),
             ("inbound-mptcp: true", options),
             ("proxies: [{name: a, type: direct, tfo: true}]", options),
@@ -289,15 +235,25 @@ proxy-providers: {d: {type: inline, payload: [{name: d, type: direct}]}}";
                 "proxies: [{name: a, type: http, server: a, port: 1}]",
                 "proxies of type Http",
             ),
-            (
-                "proxies: [{name: a, type: rematch}]",
-                "proxies of type Rematch",
-            ),
         ] {
             assert_eq!(parts(&config(text)), [wanted], "{text}");
         }
-        let inline = "rule-providers: {a: {type: inline, behavior: domain, payload: [a.example]}}";
-        assert!(parts(&config(inline)).is_empty());
+        // These had none once.
+        for text in [
+            "external-controller: a",
+            "external-controller-tls: a",
+            "external-controller-unix: a",
+            "proxy-groups: [{name: g, type: select, proxies: [DIRECT, REJECT]}]",
+            "proxy-providers: {a: {type: inline, payload: [{name: a, type: direct}]}}",
+            "rule-providers: {a: {type: http, behavior: domain, url: 'https://example.com/a'}}",
+            "rule-providers: {a: {type: file, behavior: domain, path: a}}",
+            "rule-providers: {a: {type: inline, behavior: domain, payload: [a.example]}}",
+            "profile: {store-fake-ip: true}",
+            "geo-auto-update: true",
+            "proxies: [{name: a, type: rematch}]",
+        ] {
+            assert!(parts(&config(text)).is_empty(), "{text}");
+        }
     }
 
     #[test]
@@ -336,5 +292,41 @@ proxy-providers: {d: {type: inline, payload: [{name: d, type: direct}]}}";
         let other =
             "rules: ['AND,((NETWORK,tcp),(NOT,((DOMAIN,a.example)))),REJECT', 'MATCH,DIRECT']";
         assert!(parts_on(&config(other), false).is_empty());
+    }
+
+    #[test]
+    fn rules_by_process_in_a_file_are_told_of_once_it_is_read() {
+        // A file is read only once the core is open.
+        let config = config("rule-providers: {a: {type: file, behavior: classical, path: a}}");
+        assert!(parts_on(&config, false).is_empty());
+        let (behavior, format) = (Behavior::Classical, Format::Text);
+        let set = RuleSet::read(
+            b"PROCESS-NAME,a",
+            behavior,
+            format,
+            &config.geo,
+            &mut |_| {},
+        );
+        config.lists.rule_sets["a"].put(set.unwrap());
+        assert_eq!(
+            parts_on(&config, false),
+            ["rules by process, on this system"]
+        );
+    }
+
+    #[test]
+    fn nothing_is_told_twice() {
+        let hub = Hub::new(
+            config("ntp: {enable: true}\niptables: {enable: true}"),
+            None,
+        )
+        .unwrap();
+        let mut lines = hub.now().log.listen();
+        let told = hub.tell_missing(vec!["ntp".to_owned()]);
+        assert_eq!(told, ["ntp", "iptables"]);
+        assert!(lines.try_recv().unwrap().text.starts_with("iptables: "));
+        assert!(lines.try_recv().is_err());
+        assert_eq!(hub.tell_missing(told).len(), 2);
+        assert!(lines.try_recv().is_err());
     }
 }

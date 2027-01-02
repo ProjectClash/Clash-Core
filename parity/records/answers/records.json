@@ -1,0 +1,275 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "records": [
+    {
+      "record": "x.example. 60 IN A 192.0.2.1",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAAAQABAAAAPAAEwAACAQ==",
+      "data": "192.0.2.1"
+    },
+    {
+      "record": "x.example. 60 IN AAAA 2001:db8::1",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAAHAABAAAAPAAQIAENuAAAAAAAAAAAAAAAAQ==",
+      "data": "2001:db8::1"
+    },
+    {
+      "record": "x.example. 60 IN AAAA ::ffff:192.0.2.1",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAAHAABAAAAPAAQAAAAAAAAAAAAAP//wAACAQ==",
+      "data": "::ffff:192.0.2.1"
+    },
+    {
+      "record": "x.example. 60 IN AAAA ::",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAAHAABAAAAPAAQAAAAAAAAAAAAAAAAAAAAAA==",
+      "data": "::"
+    },
+    {
+      "record": "x.example. 60 IN NS ns.example.",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAAAgABAAAAPAAMAm5zB2V4YW1wbGUA",
+      "data": "ns.example."
+    },
+    {
+      "record": "x.example. 60 IN CNAME .",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAABQABAAAAPAABAA==",
+      "data": "."
+    },
+    {
+      "record": "x.example. 60 IN PTR a\\.b.example.",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAADAABAAAAPAANA2EuYgdleGFtcGxlAA==",
+      "data": "a\\.b.example."
+    },
+    {
+      "record": "x.example. 60 IN PTR a\\032b\\200\\@.example.",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAADAABAAAAPAAPBWEgYshAB2V4YW1wbGUA",
+      "data": "a\\ b\\200\\@.example."
+    },
+    {
+      "record": "x.example. 60 IN DNAME other.example.",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAAJwABAAAAPAAPBW90aGVyB2V4YW1wbGUA",
+      "data": "other.example."
+    },
+    {
+      "record": "x.example. 60 IN MB m.example.",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAABwABAAAAPAALAW0HZXhhbXBsZQA=",
+      "data": "m.example."
+    },
+    {
+      "record": "x.example. 60 IN SOA ns.example. me.example. 4294967295 2 3 4 5",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAABgABAAAAPAAsAm5zB2V4YW1wbGUAAm1lB2V4YW1wbGUA/////wAAAAIAAAADAAAABAAAAAU=",
+      "data": "ns.example. me.example. 4294967295 2 3 4 5"
+    },
+    {
+      "record": "x.example. 60 IN MX 10 mail.example.",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAADwABAAAAPAAQAAoEbWFpbAdleGFtcGxlAA==",
+      "data": "10 mail.example."
+    },
+    {
+      "record": "x.example. 60 IN MX 0 .",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAADwABAAAAPAADAAAA",
+      "data": "0 ."
+    },
+    {
+      "record": "x.example. 60 IN KX 1 k.example.",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAAJAABAAAAPAANAAEBawdleGFtcGxlAA==",
+      "data": "1 k.example."
+    },
+    {
+      "record": "x.example. 60 IN RT 2 r.example.",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAAFQABAAAAPAANAAIBcgdleGFtcGxlAA==",
+      "data": "2 r.example."
+    },
+    {
+      "record": "x.example. 60 IN AFSDB 1 a.example.",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAAEgABAAAAPAANAAEBYQdleGFtcGxlAA==",
+      "data": "1 a.example."
+    },
+    {
+      "record": "x.example. 60 IN MINFO a.example. b.example.",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAADgABAAAAPAAWAWEHZXhhbXBsZQABYgdleGFtcGxlAA==",
+      "data": "a.example. b.example."
+    },
+    {
+      "record": "x.example. 60 IN RP a.example. b.example.",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAAEQABAAAAPAAWAWEHZXhhbXBsZQABYgdleGFtcGxlAA==",
+      "data": "a.example. b.example."
+    },
+    {
+      "record": "x.example. 60 IN TXT \"hello\"",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAAEAABAAAAPAAGBWhlbGxv",
+      "data": "\"hello\""
+    },
+    {
+      "record": "x.example. 60 IN TXT \"two\" \"parts\"",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAAEAABAAAAPAAKA3R3bwVwYXJ0cw==",
+      "data": "\"two\" \"parts\""
+    },
+    {
+      "record": "x.example. 60 IN TXT \"\"",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAAEAABAAAAPAABAA==",
+      "data": "\"\""
+    },
+    {
+      "record": "x.example. 60 IN TXT \"q\\\"q b\\\\b \\200 \\000 ; , '\"",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAAEAABAAAAPAASEXEicSBiXGIgyCAAIDsgLCAn",
+      "data": "\"q\\\"q b\\\\b \\200 \\000 ; , '\""
+    },
+    {
+      "record": "x.example. 60 IN SPF \"v=spf1 -all\"",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAAYwABAAAAPAAMC3Y9c3BmMSAtYWxs",
+      "data": "\"v=spf1 -all\""
+    },
+    {
+      "record": "x.example. 60 IN AVC \"x\"",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQABAgABAAAAPAACAXg=",
+      "data": "\"x\""
+    },
+    {
+      "record": "x.example. 60 IN HINFO \"cpu\" \"os x\"",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAADQABAAAAPAAJA2NwdQRvcyB4",
+      "data": "\"cpu\" \"os x\""
+    },
+    {
+      "record": "x.example. 60 IN NINFO \"z\"",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAAOAABAAAAPAACAXo=",
+      "data": "\"z\""
+    },
+    {
+      "record": "x.example. 60 IN SRV 1 2 65535 s.example.",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAAIQABAAAAPAARAAEAAv//AXMHZXhhbXBsZQA=",
+      "data": "1 2 65535 s.example."
+    },
+    {
+      "record": "x.example. 60 IN NAPTR 1 2 \"u\" \"E2U+sip\" \"!^.*$!sip:me@x.example!\" .",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAAIwABAAAAPAAnAAEAAgF1B0UyVStzaXAXIV4uKiQhc2lwOm1lQHguZXhhbXBsZSEA",
+      "data": "1 2 \"u\" \"E2U+sip\" \"!^.*$!sip:me@x.example!\" ."
+    },
+    {
+      "record": "x.example. 60 IN NAPTR 1 2 \"\" \"\" \"\" n.example.",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAAIwABAAAAPAASAAEAAgAAAAFuB2V4YW1wbGUA",
+      "data": "1 2 \"\" \"\" \"\" n.example."
+    },
+    {
+      "record": "x.example. 60 IN DS 1 8 2 DEADBEEF",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAAKwABAAAAPAAIAAEIAt6tvu8=",
+      "data": "1 8 2 DEADBEEF"
+    },
+    {
+      "record": "x.example. 60 IN CDS 1 8 2 DEADBEEF",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAAOwABAAAAPAAIAAEIAt6tvu8=",
+      "data": "1 8 2 DEADBEEF"
+    },
+    {
+      "record": "x.example. 60 IN DLV 1 8 2 DEADBEEF",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQCAAQABAAAAPAAIAAEIAt6tvu8=",
+      "data": "1 8 2 DEADBEEF"
+    },
+    {
+      "record": "x.example. 60 IN DNSKEY 257 3 8 3q2+7w==",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAAMAABAAAAPAAIAQEDCN6tvu8=",
+      "data": "257 3 8 3q2+7w=="
+    },
+    {
+      "record": "x.example. 60 IN CDNSKEY 257 3 8 3q2+7w==",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAAPAABAAAAPAAIAQEDCN6tvu8=",
+      "data": "257 3 8 3q2+7w=="
+    },
+    {
+      "record": "x.example. 60 IN KEY 257 3 8 3q2+7w==",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAAGQABAAAAPAAIAQEDCN6tvu8=",
+      "data": "257 3 8 3q2+7w=="
+    },
+    {
+      "record": "x.example. 60 IN RRSIG A 8 2 3600 20270102030405 20260102030405 7 example. 3q2+7w==",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAALgABAAAAPAAfAAEIAgAADhBrOGklaVc1pQAHB2V4YW1wbGUA3q2+7w==",
+      "data": "A 8 2 3600 20270102030405 20260102030405 7 example. 3q2+7w=="
+    },
+    {
+      "record": "x.example. 60 IN RRSIG TYPE1234 8 2 3600 20270102030405 20260102030405 7 . 3q2+7w==",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAALgABAAAAPAAXBNIIAgAADhBrOGklaVc1pQAHAN6tvu8=",
+      "data": "TYPE1234 8 2 3600 20270102030405 20260102030405 7 . 3q2+7w=="
+    },
+    {
+      "record": "x.example. 60 IN NSEC next.example. A NS CAA TYPE1234",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAALwABAAAAPAAxBG5leHQHZXhhbXBsZQAAAWABAUAEGwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIA==",
+      "data": "next.example. A NS CAA TYPE1234"
+    },
+    {
+      "record": "x.example. 60 IN NSEC .",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAALwABAAAAPAABAA==",
+      "data": "."
+    },
+    {
+      "record": "x.example. 60 IN NSEC3 1 0 10 AABB 2T7B4G4VSA5SMI47K61MV5BV1A22BOJR A RRSIG",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAAMgABAAAAPAAkAQAACgKquxQXTrJAn+KLy0iHoYNvlX8KhCXiewAGQAAAAAAC",
+      "data": "1 0 10 AABB 2T7B4G4VSA5SMI47K61MV5BV1A22BOJR A RRSIG"
+    },
+    {
+      "record": "x.example. 60 IN NSEC3 1 1 0 - 2T7B4G4VSA5SMI47K61MV5BV1A22BOJR",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAAMgABAAAAPAAaAQEAAAAUF06yQJ/ii8tIh6GDb5V/CoQl4ns=",
+      "data": "1 1 0 - 2T7B4G4VSA5SMI47K61MV5BV1A22BOJR"
+    },
+    {
+      "record": "x.example. 60 IN TLSA 3 1 1 DEADBEEF",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAANAABAAAAPAAHAwEB3q2+7w==",
+      "data": "3 1 1 deadbeef"
+    },
+    {
+      "record": "x.example. 60 IN SMIMEA 3 1 1 DEADBEEF",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAANQABAAAAPAAHAwEB3q2+7w==",
+      "data": "3 1 1 deadbeef"
+    },
+    {
+      "record": "x.example. 60 IN SSHFP 4 2 DEADBEEF",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAALAABAAAAPAAGBALerb7v",
+      "data": "4 2 DEADBEEF"
+    },
+    {
+      "record": "x.example. 60 IN OPENPGPKEY 3q2+7w==",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAAPQABAAAAPAAE3q2+7w==",
+      "data": "3q2+7w=="
+    },
+    {
+      "record": "x.example. 60 IN DHCID 3q2+7w==",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAAMQABAAAAPAAE3q2+7w==",
+      "data": "3q2+7w=="
+    },
+    {
+      "record": "x.example. 60 IN URI 1 2 \"http://x.example/a\\\"b\"",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQABAAABAAAAPAAYAAEAAmh0dHA6Ly94LmV4YW1wbGUvYSJi",
+      "data": "1 2 \"http://x.example/a\\\"b\""
+    },
+    {
+      "record": "x.example. 60 IN CAA 0 issue \"ca.example; a=b\"",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQABAQABAAAAPAAWAAVpc3N1ZWNhLmV4YW1wbGU7IGE9Yg==",
+      "data": "0 issue \"ca.example; a=b\""
+    },
+    {
+      "record": "x.example. 60 IN CAA 128 iodef \"\"",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQABAQABAAAAPAAHgAVpb2RlZg==",
+      "data": "128 iodef \"\""
+    },
+    {
+      "record": "x.example. 60 IN HTTPS 1 . alpn=\"h2,h3\" port=\"8443\" ipv4hint=\"192.0.2.1,192.0.2.2\" ipv6hint=\"2001:db8::1\"",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAAQQABAAAAPAAzAAEAAAEABgJoMgJoMwADAAIg+wAEAAjAAAIBwAACAgAGABAgAQ24AAAAAAAAAAAAAAAB",
+      "data": "1 . alpn=\"h2,h3\" port=\"8443\" ipv4hint=\"192.0.2.1,192.0.2.2\" ipv6hint=\"2001:db8::1\""
+    },
+    {
+      "record": "x.example. 60 IN HTTPS 0 other.example.",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAAQQABAAAAPAARAAAFb3RoZXIHZXhhbXBsZQA=",
+      "data": "0 other.example."
+    },
+    {
+      "record": "x.example. 60 IN HTTPS 1 . ech=\"3q2+7w==\" no-default-alpn=\"\" mandatory=\"alpn,port\" alpn=\"h2\" port=\"1\"",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAAQQABAAAAPAAkAAEAAAAABAABAAMAAQADAmgyAAIAAAADAAIAAQAFAATerb7v",
+      "data": "1 . mandatory=\"alpn,port\" alpn=\"h2\" no-default-alpn=\"\" port=\"1\" ech=\"3q2+7w==\""
+    },
+    {
+      "record": "x.example. 60 IN SVCB 16 s.example. alpn=\"a\\\\,b,c\\\\\\\\d\" key667=\"he\\\"l;l o\\200\"",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAAQAABAAAAPAAmABABcwdleGFtcGxlAAABAAgDYSxiA2NcZAKbAAloZSJsO2wgb8g=",
+      "data": "16 s.example. alpn=\"a\\\\\\044b,c\\\\\\092d\" key667=\"he\\\"l\\;l\\ o\\200\""
+    },
+    {
+      "record": "x.example. 60 IN SVCB 1 . dohpath=\"/dns-query{?dns}\" ohttp=\"\"",
+      "message": "AAAAAAAAAAEAAAAAAXgHZXhhbXBsZQAAQAABAAAAPAAbAAEAAAcAEC9kbnMtcXVlcnl7P2Ruc30ACAAA",
+      "data": "1 . dohpath=\"/dns-query{?dns}\" ohttp=\"\""
+    }
+  ]
+}

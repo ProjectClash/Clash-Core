@@ -1,6 +1,7 @@
 //! What a connection can go out through.
 
 use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
 
 use super::fields::{self, Names};
 use super::groups::{Group, members_first};
@@ -176,7 +177,9 @@ impl Outbound {
 #[derive(Debug, Default)]
 pub struct Outbounds {
     /// Proxies and groups by their names, with those that are always there.
-    pub by_name: HashMap<String, Outbound>,
+    pub by_name: HashMap<String, Arc<Outbound>>,
+    /// The names of proxies and groups, in the order of the profile.
+    pub order: Vec<String>,
     /// The providers of `proxy-providers`.
     pub providers: BTreeMap<String, ProxyProvider>,
 }
@@ -196,7 +199,7 @@ impl Outbounds {
             ("PASS-RULE", ProxyKind::PassRule),
         ] {
             let proxy = Outbound::Proxy(Proxy::built_in(name, kind));
-            all.by_name.insert(name.to_owned(), proxy);
+            all.by_name.insert(name.to_owned(), Arc::new(proxy));
         }
         let mut names = Vec::new();
         for (at, fields) in profile.proxies.iter().enumerate() {
@@ -207,7 +210,7 @@ impl Outbounds {
                 return error(format!("proxy {name} is the duplicate name"));
             }
             names.push(name.clone());
-            all.by_name.insert(name, Outbound::Proxy(proxy));
+            all.by_name.insert(name, Arc::new(Outbound::Proxy(proxy)));
         }
 
         let mut order = vec!["DIRECT".to_owned(), "REJECT".to_owned()];
@@ -237,7 +240,15 @@ impl Outbounds {
             if all.by_name.contains_key(&name) {
                 return error(format!("proxy group {name}: the duplicate name"));
             }
-            all.by_name.insert(name, Outbound::Group(group.into()));
+            if group.has_own_url {
+                for name in &group.providers {
+                    if let Some(provider) = all.providers.get_mut(name) {
+                        provider.add_test(&group);
+                    }
+                }
+            }
+            all.by_name
+                .insert(name, Arc::new(Outbound::Group(group.into())));
         }
 
         // One group holds everything, unless the profile has its own of that name.
@@ -248,19 +259,22 @@ impl Outbounds {
                         if matches!(proxy.kind, ProxyKind::Pass | ProxyKind::PassRule))
                 };
                 // A proxy of this name gives way to the group.
-                *name != "GLOBAL" && !all.by_name.get(*name).is_some_and(passes)
+                *name != "GLOBAL" && !all.by_name.get(*name).is_some_and(|one| passes(one))
             };
             let global = Group::of_all(order.iter().filter(is_target).cloned().collect());
-            all.by_name
-                .insert(global.name.clone(), Outbound::Group(global.into()));
+            all.by_name.insert(
+                global.name.clone(),
+                Arc::new(Outbound::Group(global.into())),
+            );
         }
         all.check_dialers(&order)?;
+        all.order = order;
         Ok(all)
     }
 
     /// Checks that `dialer-proxy` names something, and that no proxy gets to itself that way.
     fn check_dialers(&self, order: &[String]) -> Result<(), Error> {
-        let next = |name: &str| match self.by_name.get(name)? {
+        let next = |name: &str| match &**self.by_name.get(name)? {
             Outbound::Proxy(proxy) => proxy.dialer(),
             Outbound::Group(_) => None,
         };
