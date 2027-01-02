@@ -17,17 +17,25 @@ use clash_core::config::{Config, Surroundings};
 struct Counting;
 
 static HELD: AtomicUsize = AtomicUsize::new(0);
+/// How many pieces of memory there are of each size. The last one is for all that are larger.
+static PIECES: [AtomicUsize; 70_000] = [const { AtomicUsize::new(0) }; 70_000];
+
+fn pieces(size: usize) -> &'static AtomicUsize {
+    &PIECES[size.min(PIECES.len() - 1)]
+}
 
 // SAFETY: the allocator of the system does all of it, and is given what came in.
 unsafe impl GlobalAlloc for Counting {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         HELD.fetch_add(layout.size(), Relaxed);
+        pieces(layout.size()).fetch_add(1, Relaxed);
         // SAFETY: the caller keeps the promises of this function, which are the same.
         unsafe { System.alloc(layout) }
     }
 
     unsafe fn dealloc(&self, pointer: *mut u8, layout: Layout) {
         HELD.fetch_sub(layout.size(), Relaxed);
+        pieces(layout.size()).fetch_sub(1, Relaxed);
         // SAFETY: as above, and all memory is from there.
         unsafe { System.dealloc(pointer, layout) }
     }
@@ -36,7 +44,10 @@ unsafe impl GlobalAlloc for Counting {
 #[global_allocator]
 static COUNTING: Counting = Counting;
 
-const COUNT: usize = 300;
+const COUNT: usize = 150;
+/// How many there are before anything is counted. A hash table grows if more than half of it is in use when it is full of
+/// what was taken out, and else is tidied up. So twice as many, or it might grow later, as chance has it.
+const BEFORE: usize = 2 * COUNT;
 /// What one connection may hold while it is idle: 512 bytes for its task, twice 256 for what tokio knows of a socket, 520
 /// for the entry in the list of connections with its texts, and 200 for the boxes and lists around the stream to its target.
 const IDLE: usize = 1_800 + LOCKS;
@@ -220,16 +231,17 @@ fn an_idle_connection_holds_next_to_nothing() {
         .unwrap();
     runtime.block_on(core.open());
 
-    let mut open_ends = Vec::with_capacity(COUNT);
+    let mut open_ends = Vec::with_capacity(BEFORE);
     // What is made once, and the lists that grow, are there after this.
     for way in [Way::Socks, Way::Connect, Way::Upgrade, Way::Request] {
-        for _ in 0..COUNT {
+        for _ in 0..BEFORE {
             let ends = open(way, port, &server, b"", &open_ends);
             open_ends.push(ends);
         }
         open_ends.clear();
         held();
     }
+    let pieces_before: Vec<usize> = PIECES.iter().map(|count| count.load(Relaxed)).collect();
     let start = held();
     let for_each = |now: usize| now.saturating_sub(start) / COUNT;
     let mut wrong = Vec::new();
@@ -237,6 +249,12 @@ fn an_idle_connection_holds_next_to_nothing() {
         println!("{way:?}, {when}: {holds} bytes");
         if holds > most {
             wrong.push(format!("{way:?}, {when}: {holds} bytes, and not {most}"));
+            for (size, before) in pieces_before.iter().enumerate() {
+                let more = PIECES[size].load(Relaxed).saturating_sub(*before);
+                if size * more > COUNT {
+                    wrong.push(format!("    {more} times {size} bytes"));
+                }
+            }
         }
     };
 
