@@ -1,0 +1,94 @@
+{
+  "rounds": [
+    {
+      "id": "216528894d641884",
+      "at": 1798894317,
+      "change": "d928a8a07448f5656647bd2996fc560fdd983e4b746ee61eb877bd1190bfe59b",
+      "base": "bc455ec60f3e1696a14e807dc7cfac1f9c1faa11",
+      "reviewers": [
+        {
+          "name": "A",
+          "awake": true,
+          "planted": {
+            "file": "crates/clash/src/main.rs",
+            "line": 343,
+            "tests_tried": 4,
+            "tests_noticed": 4
+          },
+          "found": {
+            "title": "The new test of the program always fails: wait_until asserts that the time has already run out",
+            "file": "crates/clash/src/main.rs",
+            "line": 343,
+            "why": "`assert!(Instant::now() >= end, ...)` is the wrong way round. If what is waited for is not so at the first look, it panics at once with `the port does not open`, and after the 60 s it would go on waiting without end. The port is never open right after the thread starts, so `cargo test -p clash` fails in 0.03 s in every run, and scripts/check.sh and CI with it. Nothing that the test is there for (the text goes at start, on reading again, and when given with -config) gets checked. It should be `<`; with that the test passes."
+          },
+          "tried": [
+            "Compared the core before and after on 60000 generated profiles (sub-rules with circles, over 32 names, empty names, unknown targets, rule sets, hosts cycles, dns, sniffer, tunnels, listeners): same error text or same resulting config every time; 5929 were accepted.",
+            "Ran all tests of clash and clash-core, parity included: all pass but the new test in crates/clash/src/main.rs, which fails every time; with its comparison turned round it passes three times of three.",
+            "Counted bytes held and the peak for 13 kinds of profile before and after: what stays at the end is lower for each; the peak while reading the YAML is the same to the byte; the peak in Config::new is the same for proxies and lower or the same elsewhere.",
+            "Ran the program: a broken and an empty profile on SIGHUP leave the old one at work with the same words, a good one then moves the port; stdin, empty stdin, -config and -t answer as they should.",
+            "Searched all readers of config.profile for the emptied fields: none reads one after Config::new. clippy with -D warnings and fmt are clean."
+          ],
+          "failed": 0
+        },
+        {
+          "name": "B",
+          "awake": true,
+          "planted": {
+            "file": "crates/clash/src/main.rs",
+            "line": 357,
+            "tests_tried": 1,
+            "tests_noticed": 0
+          },
+          "found": {
+            "title": "The new test does not pass clippy, so scripts/check.sh and CI fail: its loop compares a usize with `<= 0` and reads only the first line of a request",
+            "file": "crates/clash/src/main.rs",
+            "line": 357,
+            "why": "`while !head.ends_with(\"\\r\\n\\r\\n\") && stream.read_line(&mut head).unwrap() <= 0 {}` is the wrong way round. clippy::absurd_extreme_comparisons is an error by default, so `cargo clippy --workspace --all-targets --locked -- -D warnings`, which scripts/check.sh runs, stops here; it passes before the change. What it does is wrong, too: after the first line that has any bytes the loop ends, so the answer goes out with the rest of the head unread, and if the client closes without a word, read_line gives 0 for ever and the thread spins. It should go on while read_line gives more than 0."
+          },
+          "tried": [
+            "Ran formatting, clippy and all tests of the workspace: formatting and tests pass, clippy refuses the new test in the program, and passes before the change.",
+            "Undid each step that frees something (text, flags, outbounds, listeners, rule lines, map values, hosts): each is noticed by profile_memory or by the test in the program. Moving RuleList::new back behind everything else is noticed by nothing.",
+            "Ran rules_memory before and after: 'the profile' holds 14197265 bytes before and 2108572 after against an unchanged limit of 14250000; 'what is made of its fields' holds 2108100 before and now shows 0.",
+            "Let RuleProvider::read keep every payload as written: all tests of clash-core still pass; before the change rules_memory fails on it.",
+            "Reset dns.cache-max-size and dns.ipv6-timeout, one at a time, where the other fields of dns are emptied: all tests of clash-core pass each time.",
+            "Measured the peak of reading and making seven shapes of profile of 20000 entries, before and after. While the core makes its form it is lower for rules, sub-rules and rule providers, but the same for proxies (29918750 bytes). The peak of the whole way of the large profile in rules_memory is the same to the byte (27641027), as it is reached while the YAML is read; no test compares that with before.",
+            "Read the order of the checks in Config::new, sub_rules and refuse_circles against the old one: found no error that changes its place or words. No new dependency; the unsafe blocks are in a test and have their comments."
+          ],
+          "failed": 0
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "1A1",
+      "round": "216528894d641884",
+      "title": "The most that is held is not lower for a profile of proxies: all their fields stay until every outbound is made",
+      "file": "crates/clash-core/src/config/mod.rs",
+      "line": 99,
+      "why": "What was asked for is a lower peak on the way. Rule providers and sub-rules are let go of one by one, but proxies, proxy-groups and proxy-providers only after Outbounds::read has made them all. With 20000 proxies Config::new starts with 16.7 MB of fields and rises by 13.1 MB, to 29878750 bytes, exactly as before the change. Letting go of each proxy's fields once it is read takes that rise away. Besides, the peak over the whole way is mostly in Profile::read (40537010 bytes here, 23951858 for a mix of proxies, rule providers and rules), which the change leaves the same to the byte. The proof measures the rise in Config::new only, and says the defect is there if it is more than half of the fields.",
+      "proof": "#!/usr/bin/env bash\n# 10: while proxies are made, all of their fields stay, so the most that is held grows by nearly all that is made of them.\nset -u\nout=$(mktemp -d); file=crates/clash-core/tests/zz_proof_peak.rs\ntrap 'rm -rf \"$out\" \"$file\"' EXIT\nexport CARGO_TARGET_DIR=\"$out/target\"\ncat >\"$file\" <<'R'\n#![allow(unsafe_code, missing_docs, clippy::all)]\nuse clash_core::config::raw::Profile;\nuse clash_core::config::{Config, Surroundings};\nuse std::alloc::{GlobalAlloc, Layout, System};\nuse std::sync::atomic::{AtomicUsize, Ordering::Relaxed};\nstruct Counting;\nstatic HELD: AtomicUsize = AtomicUsize::new(0);\nstatic PEAK: AtomicUsize = AtomicUsize::new(0);\nunsafe impl GlobalAlloc for Counting {\n    unsafe fn alloc(&self, l: Layout) -> *mut u8 {\n        let held = HELD.fetch_add(l.size(), Relaxed) + l.size();\n        PEAK.fetch_max(held, Relaxed);\n        unsafe { System.alloc(l) }\n    }\n    unsafe fn dealloc(&self, p: *mut u8, l: Layout) {\n        HELD.fetch_sub(l.size(), Relaxed);\n        unsafe { System.dealloc(p, l) }\n    }\n}\n#[global_allocator]\nstatic COUNTING: Counting = Counting;\n#[test]\nfn peak() {\n    let line = |i| format!(\"- {{name: p{i}, type: ss, server: 192.0.2.1, port: 1, cipher: aes-128-gcm, password: a}}\\n\");\n    let text = format!(\"proxies:\\n{}\", (0..20_000).map(line).collect::<String>());\n    let before = HELD.load(Relaxed);\n    let profile = Profile::read(text.as_bytes()).unwrap();\n    let start = HELD.load(Relaxed);\n    let reading = PEAK.load(Relaxed) - before;\n    PEAK.store(start, Relaxed);\n    let config = Config::new(profile, &Surroundings::default()).unwrap();\n    let rise = PEAK.load(Relaxed) - start;\n    let made = HELD.load(Relaxed) - before;\n    println!(\"RESULT reading={reading} fields={} rise={rise} made={made}\", start - before);\n    println!(\"VERDICT {}\", if rise > (start - before) / 2 { \"bad\" } else { \"good\" });\n    drop(config);\n}\nR\ncargo test --offline --locked -p clash-core --test zz_proof_peak -- --nocapture >\"$out/run\" 2>&1\ngrep -o 'RESULT.*' \"$out/run\"\ngrep -q 'VERDICT bad' \"$out/run\" && exit 10\ngrep -q 'VERDICT good' \"$out/run\" && exit 0\ntail -30 \"$out/run\"; exit 1\n",
+      "status": "proven"
+    },
+    {
+      "id": "1B1",
+      "round": "216528894d641884",
+      "title": "The limits of rules_memory guard nothing any more: what the core holds of a large profile may grow sixfold, and all entries of rule sets may stay as written, unnoticed",
+      "file": "crates/clash-core/tests/rules_memory.rs",
+      "line": 165,
+      "why": "Config::new now frees the fields that were counted before the step `what is made of its fields`, so what is held goes down and `saturating_sub` makes it 0: the limit of 2120000 bytes can hardly be reached. The step `the profile` (line 159) holds 2.1 MB now, yet its limit is still 14250000, made for the fields that stayed. The comment above still says that 12.1 MB of fields are kept. If RuleProvider::read keeps every payload as it is written, just what was to end, this test and profile_memory (which has no large payload) pass; before the change this test failed on it. The limits have to follow: about 2.1 MB for the whole profile, and a count that does not stop at 0.",
+      "proof": "#!/usr/bin/env bash\n# Lets the core keep the entries of every rule set as they were written, and asks the tests of memory whether they see it.\n# 10: none does. 0: one does.\nset -u\nwork=$(mktemp -d) || exit 3\ntrap 'rm -rf \"$work\"' EXIT\nmkdir \"$work/code\" && tar -c --exclude=./.git --exclude=./target . | tar -x -C \"$work/code\" || exit 3\ncd \"$work/code\" || exit 3\nexport CARGO_TARGET_DIR=\"$work/target\"\ntests=(--test rules_memory)\n[ -f crates/clash-core/tests/profile_memory.rs ] && tests+=(--test profile_memory)\nrun() { cargo test --offline --locked -p clash-core --no-fail-fast \"${tests[@]}\" >\"$work/log\" 2>&1; }\nrun || { tail -n 30 \"$work/log\"; exit 3; }\npython3 - <<'P' || exit 3\npath = \"crates/clash-core/src/config/sources.rs\"\ntext = open(path).read()\nold = \"        let rules = RuleSet::from_entries(payload, behavior, geo, warn);\\n\"\nassert text.count(old) == 1\nopen(path, \"w\").write(text.replace(old, old + \"        std::mem::forget(fields.payload);\\n\"))\nP\ncargo test --offline --locked -p clash-core --no-run \"${tests[@]}\" >\"$work/log\" 2>&1 || { tail -n 30 \"$work/log\"; exit 3; }\nrun && exit 10\nexit 0\n",
+      "status": "proven"
+    },
+    {
+      "id": "1B2",
+      "round": "216528894d641884",
+      "title": "KEPT claims to hold what has no form of its own, but leaves out fields of dns that the core still reads from there, so emptying them by mistake is not noticed",
+      "file": "crates/clash-core/tests/profile_memory.rs",
+      "line": 100,
+      "why": "The comment says `What has no form of its own, with other values than the usual ones`. dns.cache-max-size and dns.ipv6-timeout are missing, though Names::new reads both from config.profile.dns after Config::new has emptied the others (and so are fallback-lazy-query, use-system-hosts and fake-ip-disable-mapping). If empty_dns also resets cache-max-size and ipv6-timeout, a profile's size of the cache and its wait for IPv6 are silently ignored, and all tests pass. That what the core does stays as it was is thus not guarded for them; KEPT should name them with unusual values.",
+      "proof": "#!/usr/bin/env bash\n# Lets the core lose `dns.cache-max-size` and `dns.ipv6-timeout`, which it still reads from the fields, where it empties the\n# others. 10: no test sees it. 0: one does, or nothing is emptied there.\nset -u\nwork=$(mktemp -d) || exit 3\ntrap 'rm -rf \"$work\"' EXIT\nmkdir \"$work/code\" && tar -c --exclude=./.git --exclude=./target . | tar -x -C \"$work/code\" || exit 3\ncd \"$work/code\" || exit 3\nexport CARGO_TARGET_DIR=\"$work/target\"\n[ -f crates/clash-core/tests/profile_memory.rs ] || exit 0\ntests=(--lib --test profile_memory --test config --test ways)\ncargo test --offline --locked -p clash-core \"${tests[@]}\" >\"$work/log\" 2>&1 || { tail -n 30 \"$work/log\"; exit 3; }\npython3 - <<'P' || exit 3\npath = \"crates/clash-core/src/config/mod.rs\"\ntext = open(path).read()\nold = \"        empty_dns(&mut profile.dns);\\n\"\nassert text.count(old) == 1\nnew = old + \"        profile.dns.cache_max_size = 0;\\n        profile.dns.ipv6_timeout = 100;\\n\"\nopen(path, \"w\").write(text.replace(old, new))\nP\ncargo test --offline --locked -p clash-core --no-run \"${tests[@]}\" >\"$work/log\" 2>&1 || { tail -n 30 \"$work/log\"; exit 3; }\ncargo test --offline --locked -p clash-core --no-fail-fast \"${tests[@]}\" >\"$work/log\" 2>&1 && exit 10\nexit 0\n",
+      "status": "proven"
+    }
+  ]
+}
