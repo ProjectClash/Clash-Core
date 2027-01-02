@@ -1,6 +1,27 @@
 {
   "reference": "github.com/metacubex/mihomo v1.19.36",
   "cases": {
+    "fallback/before-groups": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "#2 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "#3 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "fallback/before-others": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "#2 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
     "fallback/disable-udp": {
       "read": [
         "<waits>"
@@ -304,6 +325,115 @@
         "names/tcp: A which.example."
       ]
     },
+    "providers/beside-proxies": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "providers/both-pages": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 HEAD /nothing HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "#2 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "providers/fallback": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "#2 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "providers/filter": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "#2 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "providers/load-balance": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "#2 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "providers/never-tested": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>"
+      ]
+    },
+    "providers/own-page": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "#2 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "providers/own-page-off": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>"
+      ]
+    },
+    "providers/own-status": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>"
+      ],
+      "web": [
+        "#1 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ]
+    },
+    "providers/select": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "#2 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "providers/status": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>"
+      ],
+      "web": [
+        "#1 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ]
+    },
+    "providers/url-test": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "#2 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
     "rules/packets": {
       "read": [
         "<waits>"
@@ -329,6 +459,15 @@
       "web": [
         "#1 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
         "#2 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "select/before-others": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
       ]
     },
     "select/first": {
@@ -424,6 +563,16 @@
       ],
       "web": [
         "#1 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "#2 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "url-test/login": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 HEAD /empty HTTP/1.1 | authorization: Basic bWU6 | host: $web | user-agent: Go-http-client/1.1 <>",
         "#2 GET / HTTP/1.1 | host: $web | user-agent: test <>"
       ]
     },
