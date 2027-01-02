@@ -82,8 +82,8 @@ pub struct Provider {
     arrivals: Arc<Arrivals>,
     /// Those that came later, once a group asked for them. Until then groups have the ones it began with, and these are tested.
     later: Mutex<Option<Later>>,
-    /// The names of those that stand in for the file.
-    stand_ins: Vec<String>,
+    /// Those that stand in for the file as long as it was not read.
+    stand_ins: Arc<[Arc<Station>]>,
     pages: Vec<Page>,
     interval: Duration,
     is_lazy: bool,
@@ -123,7 +123,7 @@ impl Provider {
             may_change: provider.source != Source::Inline,
             arrivals: Arc::clone(&provider.arrivals),
             later: Mutex::default(),
-            stand_ins: stand_ins.map(|one| one.name().to_owned()).collect(),
+            stand_ins: (stand_ins.map(|one| Station::new(Arc::clone(one)))).collect(),
             pages,
             interval: seconds(provider.test_interval),
             is_lazy: check.lazy,
@@ -143,7 +143,7 @@ impl Provider {
             may_change: false,
             arrivals: Arc::default(),
             later: Mutex::default(),
-            stand_ins: Vec::new(),
+            stand_ins: Arc::default(),
             pages: Vec::from_iter((!page.url.is_empty()).then_some(page)),
             interval: seconds(group.interval),
             is_lazy: group.lazy,
@@ -158,19 +158,21 @@ impl Provider {
         &self.name
     }
 
-    /// The proxies it has now, if they are known, and the version they are of. Whoever asked once is told of in tests, and has
-    /// to ask again when [`version`](Self::version) says another one.
-    ///
-    /// One that is the same as before stays as it is, with all that is known of it.
+    /// The proxies it has now, or what stands in for them as long as its file was not read. Whoever asked once is told of when there
+    /// are others. One that is the same as before stays as it is, with all that is known of it.
     #[allow(
         dead_code,
         reason = "`stations` asks for it once the members of a group may change"
     )]
-    pub(crate) fn members(&self) -> (u64, Option<Arc<[Arc<Station>]>>) {
+    pub(crate) fn members(&self) -> Arc<[Arc<Station>]> {
         let mut later = lock(&self.later);
         let known = later.get_or_insert_with(|| Later {
             version: 0,
-            stations: Arc::clone(&self.stations),
+            stations: Arc::clone(if self.is_read {
+                &self.stations
+            } else {
+                &self.stand_ins
+            }),
         });
         if known.version != self.arrivals.version() {
             let (version, proxies) = self.arrivals.last();
@@ -186,14 +188,7 @@ impl Provider {
             let stations = proxies.into_iter().map(station).collect();
             *known = Later { version, stations };
         }
-        let is_known = self.is_read || known.version > 0;
-        (known.version, is_known.then(|| Arc::clone(&known.stations)))
-    }
-
-    /// Changes when there are other proxies.
-    #[allow(dead_code, reason = "as above")]
-    pub(crate) fn version(&self) -> u64 {
-        self.arrivals.version()
+        Arc::clone(&known.stations)
     }
 
     /// The proxies that groups have.
@@ -334,7 +329,8 @@ impl Provider {
             // A name that the group has itself means that proxy.
             group.providers.contains(&self.name)
                 && !group.proxies.contains(member)
-                && (self.stand_ins.contains(member) || group.empty_fallback == *member)
+                && (self.stand_ins.iter().any(|one| one.name() == member)
+                    || group.empty_fallback == *member)
         })
     }
 }
@@ -815,22 +811,19 @@ mod tests {
         let config = &tunnel.config().outbounds.providers["far"];
         let provider = Provider::of_profile(config);
         assert!(provider.stations().is_none(), "what stands in is no member");
-        assert_eq!(provider.stand_ins, ["a"]);
-        assert!(provider.members().1.is_none());
+        let names = || Vec::from_iter(provider.members().iter().map(|one| one.name().to_owned()));
+        assert_eq!(names(), ["a"]);
         let put = |text: &str| config.arrivals.put(read(&tunnel, text));
         put("proxies: [{name: a, type: direct}, {name: b, type: direct}]");
-        assert_eq!(provider.version(), 1);
-        let (version, first) = provider.members();
-        let first = first.unwrap();
-        assert_eq!((version, first.len()), (1, 2));
-        assert!(Arc::ptr_eq(&first[0], &provider.members().1.unwrap()[0]));
+        let first = provider.members();
+        assert_eq!(names(), ["a", "b"]);
+        assert!(Arc::ptr_eq(&first, &provider.members()));
         // Those that are the same stay, with what is known of them.
         put(
             "proxies: [{name: b, type: direct}, {name: a, type: direct, interface-name: x}, {name: c, type: direct}]",
         );
-        let (version, second) = provider.members();
-        let second = second.unwrap();
-        assert_eq!((version, second.len()), (2, 3));
+        let second = provider.members();
+        assert_eq!(names(), ["b", "a", "c"]);
         assert!(Arc::ptr_eq(&first[1], &second[0]));
         assert!(!Arc::ptr_eq(&first[0], &second[1]));
         assert_eq!(provider.in_use().len(), 3);
