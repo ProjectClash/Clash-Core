@@ -44,6 +44,7 @@ use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::sync::oneshot;
 use tokio::time::{Instant, sleep, sleep_until, timeout, timeout_at};
 
+use super::h2::Broken;
 use crate::Error;
 use crate::config::proxy_options::Grpc;
 use crate::proxies::wire::{broken, cut_short};
@@ -114,6 +115,7 @@ pub async fn open(stream: BoxStream, host: &str, options: &Grpc) -> io::Result<B
         queue: Arc::clone(&queue),
         turn: Arc::clone(&turn),
         frames: Frames::default(),
+        broken: None,
     };
     let (ends, unheard) = (Arc::clone(&queue), Arc::clone(&queue));
     let (mut sender, mut connection) = h2::client::Builder::new()
@@ -229,6 +231,8 @@ struct Heard {
     queue: Arc<Mutex<Queue>>,
     turn: Arc<Turn>,
     frames: Frames,
+    /// There once something could not be written.
+    broken: Option<Broken>,
 }
 
 impl Drop for Heard {
@@ -261,6 +265,11 @@ impl Default for Frames {
 }
 
 impl Frames {
+    /// Whether not even what every connection starts with went out, before which nobody reads.
+    fn is_at_start(&self) -> bool {
+        self.left > 0 && self.head == [0; 9]
+    }
+
     fn follow(&mut self, mut bytes: &[u8]) {
         while !bytes.is_empty() {
             let passed = self.left.min(bytes.len());
@@ -292,7 +301,11 @@ impl AsyncRead for Heard {
             self.turn.is_given.store(true, Ordering::Relaxed);
             return Poll::Pending;
         }
-        ready!(Pin::new(&mut self.stream).poll_read(cx, room))?;
+        let heard = &mut *self;
+        ready!(match &mut heard.broken {
+            None => Pin::new(&mut heard.stream).poll_read(cx, room),
+            Some(broken) => broken.poll_read(&mut heard.stream, cx, room),
+        })?;
         self.turn.has_read.store(true, Ordering::Relaxed);
         *self.last.lock().unwrap_or_else(PoisonError::into_inner) = Instant::now();
         Poll::Ready(Ok(()))
@@ -305,20 +318,41 @@ impl AsyncWrite for Heard {
         cx: &mut Context<'_>,
         bytes: &[u8],
     ) -> Poll<io::Result<usize>> {
-        let count = ready!(Pin::new(&mut self.stream).poll_write(cx, bytes))?;
-        self.frames.follow(&bytes[..count]);
-        Poll::Ready(Ok(count))
+        if self.broken.is_none() {
+            let why = match ready!(Pin::new(&mut self.stream).poll_write(cx, bytes)) {
+                Ok(0) if !bytes.is_empty() => io::ErrorKind::WriteZero.into(),
+                Ok(count) => {
+                    self.frames.follow(&bytes[..count]);
+                    return Poll::Ready(Ok(count));
+                }
+                Err(why) => why,
+            };
+            if self.frames.is_at_start() {
+                return Poll::Ready(Err(why));
+            }
+            self.broken = Some(Broken::new(why, cx));
+        }
+        Poll::Ready(Ok(bytes.len()))
     }
 
     fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
-        ready!(Pin::new(&mut self.stream).poll_flush(cx))?;
+        if self.broken.is_none()
+            && let Err(why) = ready!(Pin::new(&mut self.stream).poll_flush(cx))
+        {
+            self.broken = Some(Broken::new(why, cx));
+        }
         // `h2` asks for this when it has written all that it held.
-        let has_end = self.frames.has_end;
-        change(&self.queue, |queue| queue.settle(true, has_end));
+        let is_sent = self.broken.is_none();
+        let has_end = is_sent && self.frames.has_end;
+        change(&self.queue, |queue| queue.settle(is_sent, has_end));
         Poll::Ready(Ok(()))
     }
 
+    /// Nothing is read after this.
     fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        if let Some(broken) = &mut self.broken {
+            return Poll::Ready(Err(broken.why()));
+        }
         Pin::new(&mut self.stream).poll_shutdown(cx)
     }
 }
