@@ -1245,16 +1245,97 @@ mod tests {
             assert!(stream.shutdown().await.is_err());
             all[0].close();
         }
-        // Who waits hears of it.
-        let opened = tunnel.connect_by("DIRECT", &host, number, by.into()).await;
-        let mut stream = opened.ok().unwrap();
-        let open = tunnel.connections.all().remove(0);
-        let mut room = [0; 8];
-        let (read, ()) = tokio::join!(timeout(DIAL_TIMEOUT, stream.read(&mut room)), async {
+    }
+
+    /// Waits for something in a task of its own, which nobody looks at again unless it is woken. Ends the connection meanwhile.
+    async fn hears_of_the_end<T: Send + 'static>(
+        what: &str,
+        open: &super::Open,
+        waits: impl Future<Output = std::io::Result<T>> + Send + 'static,
+    ) {
+        let waiting = tokio::spawn(waits);
+        // All that can go on goes on.
+        for _ in 0..10 {
             tokio::task::yield_now().await;
-            open.close();
-        });
-        assert!(read.expect("it waits").is_err());
+        }
+        assert!(!waiting.is_finished(), "{what}: it does not wait");
+        open.close();
+        let end = timeout(DIAL_TIMEOUT, waiting).await;
+        let end = end.unwrap_or_else(|_| panic!("{what}: nobody is told"));
+        let why = end.unwrap().err().expect(what);
+        assert_eq!(why.kind(), std::io::ErrorKind::ConnectionAborted, "{what}");
+    }
+
+    #[tokio::test]
+    async fn whoever_waits_for_a_stream_hears_that_it_was_closed() {
+        for what in ["read", "write", "flush", "shutdown"] {
+            let tunnel = at_work("{}");
+            let way = super::Way {
+                chain: Vec::new(),
+                to: None,
+            };
+            let guard = tunnel.add_own(Session::default(), None, &way);
+            let open = Arc::clone(&guard.open);
+            // There is no more room, and nobody takes what is in it.
+            let (near, _far) = tokio::io::duplex(8);
+            let mut stream = tokio::io::BufWriter::with_capacity(1 << 10, near);
+            if what != "read" {
+                stream.write_all(&[0; 100]).await.unwrap();
+            }
+            let mut stream = super::KeptStream::keep(Box::new(stream), guard);
+            let waits = async move {
+                match what {
+                    "read" => stream.read_u8().await.map(drop),
+                    "write" => stream.write_all(&[0; 1 << 12]).await,
+                    "flush" => stream.flush().await,
+                    _ => stream.shutdown().await,
+                }
+            };
+            hears_of_the_end(what, &open, waits).await;
+        }
+    }
+
+    /// A way for packets that has none, and no room for any.
+    struct Stuck;
+
+    impl super::Packets for Stuck {
+        fn poll_send(
+            &self,
+            _: &mut std::task::Context<'_>,
+            _: &[u8],
+            _: std::net::SocketAddr,
+        ) -> std::task::Poll<std::io::Result<()>> {
+            std::task::Poll::Pending
+        }
+
+        fn poll_receive(
+            &self,
+            _: &mut std::task::Context<'_>,
+            _: &mut tokio::io::ReadBuf<'_>,
+        ) -> std::task::Poll<std::io::Result<std::net::SocketAddr>> {
+            std::task::Poll::Pending
+        }
+    }
+
+    #[tokio::test]
+    async fn whoever_waits_for_packets_hears_that_it_was_closed() {
+        let (tunnel, at) = (at_work("{}"), ([192, 0, 2, 1], 1).into());
+        for what in ["send", "receive"] {
+            let way = super::Way {
+                chain: Vec::new(),
+                to: None,
+            };
+            let guard = tunnel.add_own(Session::default(), None, &way);
+            let open = Arc::clone(&guard.open);
+            let packets = super::KeptPackets::keep(Box::new(Stuck), guard);
+            let waits = async move {
+                match what {
+                    "send" => packets.send(b"ping", at).await,
+                    _ => packets.receive(&mut [0; 8]).await.map(drop),
+                }
+            };
+            hears_of_the_end(what, &open, waits).await;
+        }
     }
 
     #[tokio::test]

@@ -167,6 +167,7 @@ mod tests {
     use super::parts_on;
     use crate::config::raw::Profile;
     use crate::config::{Config, Surroundings};
+    use crate::tunnel::Hub;
     use crate::{outbound, process};
 
     fn parts_if(config: &Config, knows_process: bool) -> Vec<String> {
@@ -181,6 +182,36 @@ mod tests {
     fn config(text: &str) -> Config {
         let profile = Profile::read(text.as_bytes()).unwrap();
         Config::new(profile, &Surroundings::default()).unwrap()
+    }
+
+    /// The core finds out in another way what it cannot speak to, as it did that already.
+    #[test]
+    fn the_log_names_what_has_no_effect() {
+        let config = config(
+            "tun: {enable: true}
+proxies:
+- {name: a, type: ssh, server: a, port: 1, username: a}
+- {name: b, type: vless, server: a, port: 1, uuid: a, flow: xtls-rprx-vision}
+- {name: c, type: trojan, server: a, port: 1, password: a, smux: {enabled: true}}
+- {name: d, type: trojan, server: a, port: 1, password: a, network: grpc, grpc-opts: {max-streams: 4}}
+- {name: e, type: trojan, server: a, port: 1, password: a}",
+        );
+        let expected = parts(&config);
+        let wanted = [
+            "tun",
+            "flow of proxies of type Vless",
+            "gRPC: max-streams of proxies of type Trojan",
+            "proxies of type Ssh",
+            "smux of proxies of type Trojan",
+        ];
+        assert_eq!(expected, wanted);
+        let hub = Hub::new(config).unwrap();
+        let mut lines = hub.now().log.listen();
+        hub.tell_missing();
+        let told = std::iter::from_fn(|| lines.try_recv().ok());
+        let told: Vec<_> = told.map(|line| line.text).collect();
+        let wanted = wanted.map(|what| format!("{what}: not supported yet, and has no effect"));
+        assert_eq!(told, wanted);
     }
 
     #[test]

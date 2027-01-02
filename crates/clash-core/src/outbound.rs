@@ -1638,6 +1638,9 @@ proxies:
             }
             assert_eq!(tunnel.connections.all().len(), 1);
             drop(packets);
+            // What has a task of its own ends there, a moment later.
+            let is_apart = !tunnel.connections.all().is_empty();
+            assert_eq!(is_apart, count % LAYERS == 0, "{count}");
             let gone = async {
                 while !tunnel.connections.all().is_empty() {
                     tokio::task::yield_now().await;
@@ -1755,6 +1758,145 @@ proxies:
         assert!(near.write_all(b"a").await.is_err());
     }
 
+    /// A way for packets that does what the test says.
+    struct Led {
+        /// Whether there is room for packets, and who waits for that.
+        has_room: std::sync::Mutex<(bool, Option<std::task::Waker>)>,
+        sent: tokio::sync::mpsc::UnboundedSender<Vec<u8>>,
+        /// What comes, and at last the end.
+        comes: std::sync::Mutex<tokio::sync::mpsc::UnboundedReceiver<std::io::Result<Vec<u8>>>>,
+    }
+
+    impl Led {
+        fn make_room(&self) {
+            let mut has_room = self.has_room.lock().unwrap();
+            has_room.0 = true;
+            if let Some(waker) = has_room.1.take() {
+                waker.wake();
+            }
+        }
+    }
+
+    const FROM: SocketAddr = SocketAddr::new(
+        std::net::IpAddr::V4(std::net::Ipv4Addr::new(192, 0, 2, 1)),
+        1,
+    );
+
+    impl crate::packets::Packets for Arc<Led> {
+        fn poll_send(
+            &self,
+            cx: &mut std::task::Context<'_>,
+            packet: &[u8],
+            _: SocketAddr,
+        ) -> std::task::Poll<std::io::Result<()>> {
+            let mut has_room = self.has_room.lock().unwrap();
+            if !has_room.0 {
+                has_room.1 = Some(cx.waker().clone());
+                return std::task::Poll::Pending;
+            }
+            if packet == b"bad" {
+                let why = std::io::ErrorKind::PermissionDenied.into();
+                return std::task::Poll::Ready(Err(why));
+            }
+            self.sent.send(packet.to_vec()).unwrap();
+            std::task::Poll::Ready(Ok(()))
+        }
+
+        fn poll_receive(
+            &self,
+            cx: &mut std::task::Context<'_>,
+            room: &mut tokio::io::ReadBuf<'_>,
+        ) -> std::task::Poll<std::io::Result<SocketAddr>> {
+            let come = std::task::ready!(self.comes.lock().unwrap().poll_recv(cx));
+            let packet = come.unwrap_or(Err(std::io::ErrorKind::UnexpectedEof.into()))?;
+            room.put_slice(&packet);
+            std::task::Poll::Ready(Ok(FROM))
+        }
+    }
+
+    /// The same as if nothing lay between, also for someone who is only looked at when it is woken: packets, errors, the end, and
+    /// that what does not go out holds who sends.
+    #[tokio::test]
+    async fn packets_with_a_task_of_their_own_are_the_same_packets() {
+        use std::io::ErrorKind;
+        use tokio::sync::mpsc::unbounded_channel;
+
+        async fn ends<T>(what: &str, waits: tokio::task::JoinHandle<T>) -> T {
+            let end = tokio::time::timeout(Duration::from_secs(5), waits).await;
+            end.unwrap_or_else(|_| panic!("{what}: nobody is woken"))
+                .unwrap()
+        }
+        async fn all_go_on() {
+            for _ in 0..20 {
+                tokio::task::yield_now().await;
+            }
+        }
+        let (sent, mut arrives) = unbounded_channel();
+        let (come, comes) = unbounded_channel();
+        let led = Arc::new(Led {
+            has_room: std::sync::Mutex::new((true, None)),
+            sent,
+            comes: std::sync::Mutex::new(comes),
+        });
+        let way = Box::new(Arc::clone(&led)) as crate::packets::BoxPackets;
+        let near = apart::packets(async move { Ok(way) }).await.ok().unwrap();
+        let near: Arc<dyn crate::packets::Packets> = near.into();
+        let receive = |near: &Arc<dyn crate::packets::Packets>| {
+            let near = Arc::clone(near);
+            tokio::spawn(async move {
+                let mut room = [0; 8];
+                let (count, from) = near.receive(&mut room).await.map_err(|why| why.kind())?;
+                assert_eq!(from, FROM);
+                Ok(room[..count].to_vec())
+            })
+        };
+        // A packet comes, and an error that is no end.
+        for what in [
+            Ok(b"one".to_vec()),
+            Err(ErrorKind::ConnectionRefused),
+            Ok(Vec::new()),
+        ] {
+            let waits = receive(&near);
+            all_go_on().await;
+            assert!(!waits.is_finished());
+            come.send(what.clone().map_err(Into::into)).unwrap();
+            assert_eq!(ends("a packet", waits).await, what);
+        }
+        // What went wrong with a packet is told to who waits for one. The next one goes out.
+        let waits = receive(&near);
+        all_go_on().await;
+        near.send(b"bad", FROM).await.unwrap();
+        let told = ends("an error of sending", waits).await;
+        assert_eq!(told, Err(ErrorKind::PermissionDenied));
+        near.send(b"good", FROM).await.unwrap();
+        assert_eq!(arrives.recv().await.unwrap(), b"good");
+        // Who sends more than there is room for waits, and goes on when there is some.
+        led.has_room.lock().unwrap().0 = false;
+        let sender = Arc::clone(&near);
+        let sends = tokio::spawn(async move {
+            for number in 0..100_u8 {
+                sender.send(&[number], FROM).await.unwrap();
+            }
+        });
+        all_go_on().await;
+        assert!(!sends.is_finished(), "there is room for all");
+        assert!(arrives.try_recv().is_err());
+        led.make_room();
+        ends("who sends", sends).await;
+        for number in 0..100_u8 {
+            assert_eq!(arrives.recv().await.unwrap(), [number]);
+        }
+        // The end is told to who waits, and to who asks again.
+        let waits = receive(&near);
+        all_go_on().await;
+        drop(come);
+        assert_eq!(ends("the end", waits).await, Err(ErrorKind::UnexpectedEof));
+        assert_eq!(
+            ends("the end", receive(&near)).await,
+            Err(ErrorKind::UnexpectedEof)
+        );
+    }
+
     /// Nobody waits for it any more, so that nothing goes on.
     #[tokio::test]
     async fn what_is_opened_in_a_task_of_its_own_ends_with_who_asked() {
@@ -1783,14 +1925,30 @@ proxies:
             let text = crate::base64::encode(bytes);
             format!("-----BEGIN {label}-----\\n{text}\\n-----END {label}-----\\n")
         };
+        // All that is looked at of a certificate here is its key, and that nothing is missing.
+        let certificate = |key: &[u8]| {
+            let long = |tag: u8, held: &[u8]| {
+                let [high, low] = (held.len() as u16).to_be_bytes();
+                [&[tag, 0x82, high, low], held].concat()
+            };
+            let signed = [0x30, 10, 6, 8, 0x2a, 0x86, 0x48, 0xce, 0x3d, 4, 3, 2];
+            let fields = [&[2, 1, 1][..], &signed, &[0x30, 0, 0x30, 0, 0x30, 0], key].concat();
+            let whole = [&long(0x30, &fields)[..], &signed, &[3, 2, 0, 1]].concat();
+            pem("CERTIFICATE", &long(0x30, &whole))
+        };
+        let of_secret = [&[0x30, 24][..], &start[5..23], &[3, 4, 0, 4, 1, 1]].concat();
         let usual = rcgen::KeyPair::generate().unwrap();
-        let params = rcgen::CertificateParams::new(vec!["client.example".to_owned()]).unwrap();
-        let certificate = params.self_signed(&usual).unwrap();
-        let certificate = pem("CERTIFICATE", certificate.der());
-        for (key, is_lacked) in [
-            (pem(&kind, &secret), true),
-            (pem(&kind, &usual.serialize_der()), false),
-            (pem(&kind, b"none"), false),
+        let of_usual = rcgen::PublicKeyData::subject_public_key_info(&usual);
+        for (certificate, key, is_lacked) in [
+            (certificate(&of_secret), pem(&kind, &secret), true),
+            (
+                certificate(&of_usual),
+                pem(&kind, &usual.serialize_der()),
+                false,
+            ),
+            // The reference sees as well that these are no pair.
+            (certificate(&of_usual), pem(&kind, &secret), false),
+            (certificate(&of_usual), pem(&kind, b"none"), false),
         ] {
             let tunnel = at_work(&format!(
                 "proxies: [{{name: a, type: trojan, server: a, port: 1, password: a, certificate: \"{certificate}\", private-key: \"{key}\"}}]"
