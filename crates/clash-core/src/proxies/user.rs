@@ -80,6 +80,22 @@ mod tests {
                 "bc9c06bdcf295c259ccf2f3a1e7967c5",
             ),
             (
+                "00112233x4455-6677-8899-aabbccddeeff",
+                "fb4de193d0ec5fddbad9905cb7427ab4",
+            ),
+            (
+                "00112233-4455x6677-8899-aabbccddeeff",
+                "b3a8f93a0600546eb643ae773ad6cfc0",
+            ),
+            (
+                "00112233-4455-6677x8899-aabbccddeeff",
+                "f172d8c7a3045e86bf361611bd87cc10",
+            ),
+            (
+                "00112233-4455-6677-8899xaabbccddeeff",
+                "96a6d2ba207a509f86301027c9897a02",
+            ),
+            (
                 "[00112233-4455-6677-8899-aabbccddeeff}",
                 "7c07ae47d9eb58158e4289a7a91415eb",
             ),
