@@ -1,6 +1,7 @@
 //! `proxy-providers`: files that list more proxies.
 
 use std::collections::HashSet;
+use std::sync::Arc;
 
 use fancy_regex::Regex;
 
@@ -67,7 +68,7 @@ pub struct ProxyProvider {
     /// The answers that count as working.
     pub expected_status: Ranges<u16>,
     /// The proxies of an `inline` provider, or those of `payload`, which stand in until the file is there.
-    pub proxies: Vec<Outbound>,
+    pub proxies: Vec<Arc<Outbound>>,
     /// What to change in each proxy.
     pub overrides: Overrides,
     renames: Vec<Replacer>,
@@ -134,7 +135,7 @@ impl ProxyProvider {
     ///
     /// # Errors
     /// Returns why the file as a whole cannot be used.
-    pub fn read_file(&self, text: &[u8]) -> Result<Vec<Outbound>, Error> {
+    pub fn read_file(&self, text: &[u8]) -> Result<Vec<Arc<Outbound>>, Error> {
         let text = &*age::decrypt(text, &self.keys)?;
         let mut file = ProviderFile::default();
         let list = match read_into(text, &mut file) {
@@ -153,7 +154,7 @@ impl ProxyProvider {
     ///
     /// # Errors
     /// Returns what is wrong with one of them, or that none is left.
-    pub fn take(&self, list: &[Map<Value>]) -> Result<Vec<Outbound>, Error> {
+    pub fn take(&self, list: &[Map<Value>]) -> Result<Vec<Arc<Outbound>>, Error> {
         let mut seen = HashSet::new();
         let mut proxies = Vec::new();
         for turn in 0..self.filters.len().max(1) {
@@ -182,7 +183,7 @@ impl ProxyProvider {
                     .map_err(|why| Error(format!("proxy {at} override error: {why}")))?;
                 let proxy = Proxy::read(&fields)
                     .map_err(|why| Error(format!("proxy {at} error: {}", why.0)))?;
-                proxies.push(Outbound::Proxy(proxy));
+                proxies.push(Arc::new(Outbound::Proxy(proxy)));
             }
         }
         match proxies.is_empty() {

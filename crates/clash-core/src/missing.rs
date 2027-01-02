@@ -1,6 +1,7 @@
 //! What a profile asks for and this core cannot do yet. It is told of, as nobody would find out otherwise.
 
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use crate::config::{Config, NameServer, Outbound, ProxyKind, Source, Transport};
 use crate::outbound;
@@ -33,7 +34,7 @@ fn parts_on(config: &Config, knows_process: bool) -> Vec<String> {
     ]
     .iter()
     .any(|address| !address.is_empty());
-    let has_choice = |outbound: &Outbound| match outbound {
+    let has_choice = |outbound: &Arc<Outbound>| match &**outbound {
         // That one is there without being asked for.
         Outbound::Group(group) if group.name == "GLOBAL" => false,
         Outbound::Group(group) => config.outbounds.members(group).len() > 1,
@@ -60,7 +61,7 @@ fn parts_on(config: &Config, knows_process: bool) -> Vec<String> {
         ) || server.transport == T::Https && is_h3
     };
     let proxies: BTreeSet<_> = (config.outbounds.by_name.values())
-        .filter_map(|outbound| match outbound {
+        .filter_map(|outbound| match &**outbound {
             Outbound::Proxy(proxy)
                 if outbound::is_way(proxy.kind) && !outbound::is_direct(proxy.kind)
                     || proxy.kind == ProxyKind::Rematch =>
@@ -70,7 +71,7 @@ fn parts_on(config: &Config, knows_process: bool) -> Vec<String> {
             _ => None,
         })
         .collect();
-    let is_hasty = |outbound: &Outbound| match outbound {
+    let is_hasty = |outbound: &Arc<Outbound>| match &**outbound {
         Outbound::Proxy(proxy) => {
             (proxy.options.common()).is_some_and(|(_, common)| common.tfo || common.mptcp)
         }

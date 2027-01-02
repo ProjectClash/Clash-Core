@@ -48,7 +48,7 @@ impl Failure {
 
 /// The member of a group that is in use. There is none if it would come from a provider whose file is not read yet: what
 /// stands in for no member at all goes out directly.
-pub fn selected<'a>(config: &'a Config, group: &'a Group) -> Option<&'a Outbound> {
+pub fn selected(config: &Config, group: &Group) -> Option<Arc<Outbound>> {
     let first = config.outbounds.members(group).into_iter().next()?;
     let stands_in =
         first.name() == group.empty_fallback && !group.proxies.contains(&group.empty_fallback);
@@ -71,7 +71,7 @@ pub fn takes_udp(config: &Config, outbound: &Outbound) -> bool {
         }
         Outbound::Group(group) => {
             !group.disable_udp
-                && selected(config, group).is_none_or(|member| takes_udp(config, member))
+                && selected(config, group).is_none_or(|member| takes_udp(config, &member))
         }
     }
 }

@@ -1,6 +1,7 @@
 //! `proxy-groups`: outbounds that pick one of several others.
 
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::sync::Arc;
 
 use fancy_regex::Regex;
 
@@ -152,50 +153,82 @@ impl Group {
     }
 }
 
+/// Something that stands for an outbound.
+pub trait Member: Clone {
+    /// The outbound.
+    fn outbound(&self) -> &Outbound;
+}
+
+impl Member for Arc<Outbound> {
+    fn outbound(&self) -> &Outbound {
+        self
+    }
+}
+
 /// Puts what matches the first filter first, and so on. Each name comes once.
-fn in_order_of_filters<'a>(all: &[&'a Outbound], filters: &[Regex]) -> Vec<&'a Outbound> {
+fn in_order_of_filters<T: Member>(all: &[T], filters: &[Regex]) -> Vec<T> {
     let mut seen = HashSet::new();
     let mut sorted = Vec::new();
     for filter in filters {
         for one in all {
-            if matches(filter, one.name()) && seen.insert(one.name()) {
-                sorted.push(*one);
+            let name = one.outbound().name();
+            if matches(filter, name) && seen.insert(name) {
+                sorted.push(one.clone());
             }
         }
     }
     sorted
 }
 
-impl Outbounds {
-    /// The members of a group, with those of its providers as they are now.
-    #[must_use]
-    pub fn members(&self, group: &Group) -> Vec<&Outbound> {
-        let named = group.proxies.iter();
-        let mut members: Vec<_> = named.filter_map(|name| self.by_name.get(name)).collect();
-        let providers = group.providers.iter();
-        for provider in providers.filter_map(|name| self.providers.get(name)) {
-            let own: Vec<_> = provider.proxies.iter().collect();
-            members.extend(if group.filters.is_empty() {
+impl Group {
+    /// Picks the members from the proxies that the group names, and from what each of its providers has. There may be
+    /// none, and then `empty_fallback` stands in.
+    fn pick<T: Member>(&self, named: Vec<T>, provided: impl IntoIterator<Item = Vec<T>>) -> Vec<T> {
+        let mut members = named;
+        for own in provided {
+            members.extend(if self.filters.is_empty() {
                 own
             } else {
-                in_order_of_filters(&own, &group.filters)
+                in_order_of_filters(&own, &self.filters)
             });
         }
         // The members it names count as those of one more provider.
-        let sources = group.providers.len() + usize::from(!group.proxies.is_empty());
-        if sources > 1 && group.filters.len() > 1 {
-            let mut sorted = in_order_of_filters(&members, &group.filters);
-            let mut seen: HashSet<_> = sorted.iter().map(|one| one.name()).collect();
-            sorted.extend(members.into_iter().filter(|one| seen.insert(one.name())));
+        let sources = self.providers.len() + usize::from(!self.proxies.is_empty());
+        if sources > 1 && self.filters.len() > 1 {
+            let mut sorted = in_order_of_filters(&members, &self.filters);
+            let mut seen: HashSet<_> = sorted
+                .iter()
+                .map(|one| one.outbound().name().to_owned())
+                .collect();
+            sorted.extend(
+                members
+                    .into_iter()
+                    .filter(|one| seen.insert(one.outbound().name().to_owned())),
+            );
             members = sorted;
         }
         members.retain(|one| {
+            let one = one.outbound();
             let is_type = |name: &String| text::equal_fold(name, one.type_name());
             let excluded = |filter: &Regex| matches(filter, one.name());
-            !group.exclude_filters.iter().any(excluded) && !group.exclude_types.iter().any(is_type)
+            !self.exclude_filters.iter().any(excluded) && !self.exclude_types.iter().any(is_type)
         });
+        members
+    }
+}
+
+impl Outbounds {
+    /// The members of a group, with those of its providers as the profile has them.
+    #[must_use]
+    pub fn members(&self, group: &Group) -> Vec<Arc<Outbound>> {
+        let named = (group.proxies.iter()).filter_map(|name| self.by_name.get(name).cloned());
+        let providers = group
+            .providers
+            .iter()
+            .filter_map(|name| self.providers.get(name));
+        let mut members = group.pick(named.collect(), providers.map(|one| one.proxies.clone()));
         if members.is_empty() {
-            members.extend(self.by_name.get(&group.empty_fallback));
+            members.extend(self.by_name.get(&group.empty_fallback).cloned());
         }
         members
     }
@@ -215,7 +248,10 @@ impl Outbounds {
             "COMPATIBLE".clone_into(&mut fields.empty_fallback);
         }
         let fallback = &fields.empty_fallback;
-        if !matches!(self.by_name.get(fallback), Some(Outbound::Proxy(_))) {
+        if !matches!(
+            self.by_name.get(fallback).map(|one| &**one),
+            Some(Outbound::Proxy(_))
+        ) {
             return Err(wrong(format!(
                 "empty fallback proxy '{fallback}' not found"
             )));
@@ -340,7 +376,7 @@ impl Outbounds {
     }
 
     fn has_group_of_proxies(&self, name: &str) -> bool {
-        matches!(self.by_name.get(name),
+        matches!(self.by_name.get(name).map(|one| &**one),
             Some(Outbound::Group(group)) if !group.proxies.is_empty())
     }
 }

@@ -192,7 +192,7 @@ async fn serve(
     else {
         return;
     };
-    let Outbound::Proxy(proxy) = last else {
+    let Outbound::Proxy(proxy) = &**last else {
         return tunnel.tell_failure(&session, &route, &outbound::no_member(last));
     };
     let how = Lookup {

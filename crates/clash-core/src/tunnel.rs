@@ -353,7 +353,7 @@ impl Tunnel {
                         continue;
                     };
                     let last = resolve_group(config, outbound);
-                    if matches!(last, Outbound::Proxy(proxy) if proxy.kind == ProxyKind::Pass) {
+                    if matches!(&*last, Outbound::Proxy(proxy) if proxy.kind == ProxyKind::Pass) {
                         self.log
                             .debug(|| format!("{} match Pass rule", last.name()));
                         continue;
@@ -453,6 +453,7 @@ impl Tunnel {
         let last = chain
             .first()
             .and_then(|name| self.config.outbounds.by_name.get(name));
+        let last = last.map(|last| &**last);
         last.ok_or_else(|| Failure::from("no such way out"))
     }
 
@@ -782,8 +783,8 @@ fn find<'a>(
 /// The stations of a way out, with the last first.
 pub(crate) fn chain(config: &Config, name: &str) -> Vec<String> {
     let mut chain = vec![name.to_owned()];
-    let mut at = config.outbounds.by_name.get(name);
-    while let Some(Outbound::Group(group)) = at {
+    let mut at = config.outbounds.by_name.get(name).cloned();
+    while let Some(Outbound::Group(group)) = at.as_deref() {
         let Some(next) = outbound::selected(config, group) else {
             break;
         };
@@ -795,8 +796,9 @@ pub(crate) fn chain(config: &Config, name: &str) -> Vec<String> {
 }
 
 /// What a group stands for now.
-fn resolve_group<'a>(config: &'a Config, mut outbound: &'a Outbound) -> &'a Outbound {
-    while let Outbound::Group(group) = outbound {
+fn resolve_group(config: &Config, outbound: &Arc<Outbound>) -> Arc<Outbound> {
+    let mut outbound = Arc::clone(outbound);
+    while let Outbound::Group(group) = &*outbound {
         let Some(next) = outbound::selected(config, group) else {
             break;
         };
