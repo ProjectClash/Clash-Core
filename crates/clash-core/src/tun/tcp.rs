@@ -500,11 +500,16 @@ impl Connection {
     /// Someone who waits for room is told once there is a good deal more of it.
     fn tell_of_room(&mut self) {
         let left = self.edge.wrapping_sub(self.next);
-        let most = self.limits.received.min(self.announced);
+        let most = self.most();
         let least = (most / 2).min(2 * u32::from(self.largest)).max(1);
         if self.state == State::Open && left < most / 2 && self.room() - left >= least {
             self.owes_answer = true;
         }
+    }
+
+    /// How much may come in at most, if nothing is there that nobody has read.
+    fn most(&self) -> u32 {
+        self.limits.received.min(self.announced)
     }
 
     /// How much more may come in, as far as there is room and can be told.
@@ -525,10 +530,7 @@ impl Connection {
             return 0;
         }
         let left = self.edge.wrapping_sub(self.next);
-        let (room, least) = (
-            self.room(),
-            u32::from(self.largest).min(self.limits.received / 2),
-        );
+        let (room, least) = (self.room(), u32::from(self.largest).min(self.most() / 2));
         // Little room is not worth a word. The other end would fill it with tiny parts.
         let room = if room - left < least { left } else { room };
         let window = (room >> self.scale).min(0xffff);

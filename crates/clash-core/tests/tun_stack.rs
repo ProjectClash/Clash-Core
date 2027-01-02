@@ -76,6 +76,8 @@ struct Seen {
 
 struct Test {
     device: Lists,
+    /// The most bytes that programs take in one segment.
+    largest: u16,
     stack: Stack,
     now: Instant,
 }
@@ -112,6 +114,7 @@ impl Test {
         };
         Self {
             device,
+            largest: 1460,
             stack: Stack::new(options),
             now: Instant::now(),
         }
@@ -126,7 +129,7 @@ impl Test {
             flags,
             window: 65535,
             options: Said {
-                largest: flags.syn.then_some(1460),
+                largest: flags.syn.then_some(self.largest),
                 scale: None,
             },
             payload,
@@ -870,11 +873,99 @@ fn a_missing_part_gets_in_when_nothing_else_does() {
         test.events();
         test.sent();
     }
-    assert!(test.stack.size().1 >= all, "{:?}", test.stack.size());
+    let full = test.stack.size().1;
+    // All there is for all, and a little for each.
+    assert!((all..all + 40 * (1 << 15)).contains(&full), "{full}");
     for (program, id) in &open {
+        // What came too early makes room for what is missing. Nothing else gets in.
+        let before = test.stack.size().1;
+        let is_full = before >= all;
+        for at in 1..40 {
+            let sequence = program.sequence + at * 1460;
+            let next = Program {
+                sequence,
+                ..*program
+            };
+            test.say(next, SAYS, &[7; 1460]);
+            test.events();
+            assert!(!is_full || test.stack.size().1 == before, "{at}");
+        }
         test.say(*program, SAYS, &[7; 1460]);
         test.events();
-        assert!(test.read(*id).len() >= 1460, "{program:?}");
+        let came = test.read(*id).len();
+        assert!(
+            came == 1460 || !is_full && came > 1460,
+            "{program:?} {came}"
+        );
+    }
+}
+
+/// Profiles ask for packets of any size. Whatever it is, and however little memory there is, streams go on both ways.
+#[test]
+fn packets_may_have_any_size() {
+    for packet in [
+        576,
+        1280,
+        1500,
+        4064,
+        9000,
+        16_000,
+        32_768,
+        40_000,
+        u16::MAX,
+    ] {
+        for (all, announced) in [(1 << 22, 1 << 21), (1 << 15, 1 << 14)] {
+            let mut test = Test::new(Options {
+                packet,
+                all,
+                announced,
+                ..OPTIONS
+            });
+            test.largest = packet - 40;
+            let id = test.ask(1).1.unwrap();
+            assert!(test.stack.accept(id, test.now));
+            let answer = test.sent().pop().unwrap();
+            let mut program = Program {
+                from: answer.to,
+                to: answer.from,
+                sequence: answer.acknowledged,
+                acknowledged: answer.sequence.wrapping_add(1),
+            };
+            let largest = usize::from(packet) - 40;
+            let (mut edge, mut up, mut down) = (answer.window.into(), 0, 0);
+            let wanted = 300_000;
+            for turn in 0.. {
+                assert!(turn < 2000, "{packet} {all}: {up} up, {down} down");
+                if up >= wanted && down >= wanted {
+                    break;
+                }
+                // As much as it may say, in one piece or a few.
+                let mut said = 0;
+                while said < edge {
+                    let size = largest.min(edge - said);
+                    test.say(program, SAYS, &vec![7; size]);
+                    program.sequence = program.sequence.wrapping_add(size as u32);
+                    said += size;
+                }
+                if said == 0 {
+                    test.say(program, SAYS, b"");
+                }
+                test.events();
+                up += test.read(id).len();
+                test.stack.write(id, &[7; 20_000], test.now);
+                for sent in test.sent() {
+                    assert!(sent.payload.len() <= largest);
+                    assert_eq!(sent.sequence, program.acknowledged);
+                    let length = sent.payload.len();
+                    (down, program.acknowledged) = (
+                        down + length,
+                        program.acknowledged.wrapping_add(length as u32),
+                    );
+                    let heard = sent.acknowledged.wrapping_add(sent.window.into());
+                    edge = heard.wrapping_sub(program.sequence) as usize;
+                }
+            }
+        }
     }
 }
 
@@ -918,6 +1009,24 @@ fn a_program_that_sends_is_not_quiet() {
     assert!(test.ask(3).1.is_some());
     assert_eq!(test.stack.read(quiet, &mut [0; 1]), Read::Broken);
     assert_eq!(test.read(one), b"still here");
+}
+
+/// The time that a server takes to answer does not make a new connection an old one.
+#[test]
+fn a_connection_is_new_when_it_is_accepted() {
+    let mut test = Test::new(Options {
+        connections: 2,
+        ..OPTIONS
+    });
+    let (_, quiet) = test.open(1);
+    let (_, id) = test.ask(2);
+    let id = id.expect("a connection");
+    test.now += Duration::from_secs(20);
+    test.stack.write(quiet, b"busy", test.now);
+    assert!(test.stack.accept(id, test.now));
+    test.sent();
+    assert_eq!(test.ask(3).1, None);
+    assert_eq!(test.stack.read(id, &mut [0; 1]), Read::Waits);
 }
 
 /// Answers wait for a device that takes nothing, but not all there may ever be.
@@ -1000,9 +1109,22 @@ fn programs_share_what_there_is_room_for_from_the_start() {
         let sum: usize = open.iter().map(last).sum();
         // What was told before is not taken back, so there are a few turns until all have their share.
         assert!(turn < 20 || sum <= announced, "{turn}: {sum}");
+        // Time goes on, and nobody stops. So nobody is forgotten when a new count begins.
+        test.now += Duration::from_millis(if turn < 40 { 30 } else { 0 });
         if turn == 40 {
             test.now += Duration::from_secs(1);
         }
+    }
+    // One of them is the first to go on. The others are not forgotten yet.
+    test.now += Duration::from_millis(120);
+    let (program, id) = &mut open[0];
+    for _ in 0..30 {
+        test.say(*program, SAYS, &[7; 1460]);
+        program.sequence += 1460;
+        test.events();
+        test.stack.read(*id, &mut buffer);
+        let told = test.sent().iter().map(|sent| sent.window).max();
+        assert!(told.is_none_or(|window| window < 40_000), "{told:?}");
     }
 }
 
