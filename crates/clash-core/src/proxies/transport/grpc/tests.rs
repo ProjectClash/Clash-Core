@@ -1903,19 +1903,16 @@ async fn what_is_on_its_way_counts_once_it_went_though_the_server_wants_no_more(
     let second = Duration::from_secs(1);
     for (number, word) in NO_MORE.into_iter().enumerate() {
         for (count, length) in [(1, 500), (20, 100), (1, 5_000)] {
-            // Whether that is known before somebody waits, whether the server says nothing more at all, and how one waits.
-            for way in 0..8 {
-                let [is_known, is_over, is_shutdown] = [1, 2, 4].map(|bit| way & bit != 0);
-                let case = format!("{number} {count} {length} {is_known} {is_over} {is_shutdown}");
+            // Whether that is known before somebody waits, and how one waits.
+            for way in 0..4 {
+                let [is_known, is_shutdown] = [1, 2].map(|bit| way & bit != 0);
+                let case = format!("{number} {count} {length} {is_known} {is_shutdown}");
                 let (mut stream, mut server, _) = unheard(400).await;
                 for _ in 0..count {
                     stream.write_all(&vec![7; length]).await.unwrap();
                 }
                 sleep(second).await;
                 server.write_all(word).await.unwrap();
-                if is_over {
-                    server.shutdown().await.unwrap();
-                }
                 if is_known {
                     sleep(second).await;
                 }
@@ -1963,4 +1960,119 @@ async fn an_answer_that_is_read_slowly_is_heard_whole() {
     let end = timeout(Duration::from_secs(20), stream.read_to_end(&mut read)).await;
     end.expect("an end").unwrap();
     assert!(read == b"abcde".repeat(250), "{}", read.len());
+}
+
+/// A server that closed its side and takes nothing more is gone, whatever it said before and whether it still holds the way.
+#[tokio::test(start_paused = true)]
+async fn nobody_waits_for_a_server_that_closed_and_takes_nothing() {
+    let second = Duration::from_secs(1);
+    let words: [&[u8]; 5] = [
+        b"",
+        b"\0\0\0\0\x01\0\0\0\x01",
+        b"\0\0\x04\x03\0\0\0\0\x01\0\0\0\x08",
+        NO_MORE[0],
+        NO_MORE[1],
+    ];
+    for (number, word) in words.into_iter().enumerate() {
+        for (count, length) in [(1, 500), (20, 100), (1, 5_000), (4, 15_000)] {
+            for is_shutdown in [false, true] {
+                let case = format!("{number} {count} {length} {is_shutdown}");
+                let (mut stream, mut server, _) = unheard(400).await;
+                for _ in 0..count {
+                    stream.write_all(&vec![7; length]).await.unwrap();
+                }
+                sleep(second).await;
+                server.write_all(word).await.unwrap();
+                server.shutdown().await.unwrap();
+                for is_shutdown in [is_shutdown, false, true] {
+                    let sent = timeout(second, finished(&mut stream, is_shutdown)).await;
+                    assert!(sent.expect(&case).is_err(), "{case}");
+                }
+            }
+        }
+    }
+}
+
+/// The end is sent once all of it went, and not while some of it stands behind what nobody has read.
+#[tokio::test(start_paused = true)]
+async fn an_end_that_is_stuck_is_not_said_to_be_sent() {
+    let second = Duration::from_secs(1);
+    let mut stuck = 0;
+    for length in 100..400 {
+        let (mut stream, mut server, _) = unheard(400).await;
+        stream.write_all(&vec![7; length]).await.unwrap();
+        if timeout(second, stream.flush()).await.is_err() {
+            break;
+        }
+        let sent = timeout(second, stream.shutdown()).await;
+        let mut heard = [0; 1000];
+        let count = server.read(&mut heard).await.unwrap();
+        let has_end = heard[..count].ends_with(b"\0\0\0\0\x01\0\0\0\x01");
+        assert_eq!(matches!(sent, Ok(Ok(()))), has_end, "{length}: {sent:?}");
+        stuck += usize::from(!has_end);
+        let sent = timeout(second, stream.shutdown()).await;
+        sent.expect("an end").unwrap();
+    }
+    assert_eq!(stuck, 9, "as many as the frame has bytes");
+}
+
+/// The server waits for our end, which is the first that cannot go.
+#[tokio::test(start_paused = true)]
+async fn an_end_that_never_went_is_not_said_to_be_sent() {
+    let second = Duration::from_secs(1);
+    for refusal in [Refusal::Write, Refusal::TakesNothing, Refusal::Flush] {
+        for stays in [false, true] {
+            let case = format!("{refusal:?} {stays}");
+            let (mut stream, far) = left(refusal, 1 << 16, false, &bytes(GREETING)).await;
+            let _far = stays.then_some(far);
+            for _ in 0..2 {
+                let sent = timeout(second, stream.shutdown()).await.expect(&case);
+                assert!(sent.is_err(), "{case}");
+            }
+        }
+    }
+}
+
+/// What fails is the rest of a frame, of which some went. The connection had begun all the same, and what came is there.
+#[tokio::test(start_paused = true)]
+async fn an_answer_is_heard_though_a_frame_was_cut() {
+    let (mut stream, mut far, has_left) = unheard(400).await;
+    stream.write_all(&[7; 5_000]).await.unwrap();
+    sleep(Duration::from_secs(1)).await;
+    has_left.store(true, Ordering::Relaxed);
+    // It wants an answer to its settings, which is the next that cannot go.
+    let said = ["000000040000000000", SAID[0], "000000000100000001"].concat();
+    far.write_all(&bytes(&said)).await.unwrap();
+    let mut read = Vec::new();
+    let end = timeout(Duration::from_secs(1), stream.read_to_end(&mut read)).await;
+    end.expect("an end").unwrap();
+    assert_eq!(read, b"abcde");
+}
+
+/// The server makes room for the rest and closes its side. All of it goes, though the connection ends right after it.
+#[tokio::test(start_paused = true)]
+async fn what_goes_out_last_is_sent() {
+    let second = Duration::from_secs(1);
+    for (number, word) in NO_MORE.into_iter().enumerate() {
+        for (count, length) in [(1, 1_500), (15, 100)] {
+            let case = format!("{number} {count} {length}");
+            let (mut stream, mut server, _) = unheard(1000).await;
+            for _ in 0..count {
+                stream.write_all(&vec![7; length]).await.unwrap();
+            }
+            sleep(second).await;
+            server.write_all(word).await.unwrap();
+            server.shutdown().await.unwrap();
+            let (mut heard, mut room) = (Vec::new(), [0; 2000]);
+            while let Ok(read @ 1..) = server.read(&mut room).await {
+                heard.extend_from_slice(&room[..read]);
+            }
+            let all = heard.iter().filter(|byte| **byte == 7).count();
+            assert!(all >= count * length, "{case}: {all}");
+            for is_shutdown in [false, true] {
+                let sent = timeout(second, finished(&mut stream, is_shutdown)).await;
+                sent.expect(&case).expect(&case);
+            }
+        }
+    }
 }
