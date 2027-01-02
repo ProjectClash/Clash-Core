@@ -4829,6 +4829,182 @@
      "rest"
     ]
    ]
+  },
+  "get/empty-port": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DST-PORT,80,REJECT-DROP\",\"MATCH,REJECT\"]\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://a.example/ HTTP/1.1\r\nHost: a.example:\r\nUser-Agent: test\r\n\r\n"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "get/empty-port-v6": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DST-PORT,80,REJECT-DROP\",\"MATCH,REJECT\"]\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://a.example/ HTTP/1.1\r\nHost: [2001:db8::1]:\r\nUser-Agent: test\r\n\r\n"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "get/empty-port-in-address": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DST-PORT,80,REJECT-DROP\",\"MATCH,REJECT\"]\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://a.example:/ HTTP/1.1\r\nUser-Agent: test\r\n\r\n"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "get/big-port": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DST-PORT,80,REJECT\",\"MATCH,REJECT-DROP\"]\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://a.example/ HTTP/1.1\r\nHost: a.example:65536\r\nUser-Agent: test\r\n\r\n"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "get/big-port-in-address": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DST-PORT,80,REJECT\",\"MATCH,REJECT-DROP\"]\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://a.example:65536/ HTTP/1.1\r\nUser-Agent: test\r\n\r\n"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "get/odd-port": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DST-PORT,80,REJECT\",\"MATCH,REJECT-DROP\"]\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://a.example/ HTTP/1.1\r\nHost: a.example:x\r\nUser-Agent: test\r\n\r\n"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "get/signed-port": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DST-PORT,80,REJECT\",\"MATCH,REJECT-DROP\"]\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://a.example/ HTTP/1.1\r\nHost: a.example:+81\r\nUser-Agent: test\r\n\r\n"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "upgrade/empty-port": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DST-PORT,80,REJECT\",\"MATCH,REJECT-DROP\"]\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET / HTTP/1.1\r\nHost: a.example:\r\nConnection: Upgrade\r\nUpgrade: echo\r\n\r\n"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "upgrade/big-port": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DST-PORT,80,REJECT\",\"MATCH,REJECT-DROP\"]\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET / HTTP/1.1\r\nHost: a.example:65536\r\nConnection: Upgrade\r\nUpgrade: echo\r\n\r\n"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "upgrade/odd-port": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DST-PORT,80,REJECT\",\"MATCH,REJECT-DROP\"]\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET / HTTP/1.1\r\nHost: a.example:x\r\nConnection: Upgrade\r\nUpgrade: echo\r\n\r\n"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "upgrade/signed-port": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DST-PORT,80,REJECT\",\"MATCH,REJECT-DROP\"]\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET / HTTP/1.1\r\nHost: a.example:+81\r\nConnection: Upgrade\r\nUpgrade: echo\r\n\r\n"
+    ],
+    [
+     "rest"
+    ]
+   ]
   }
  }
 }
