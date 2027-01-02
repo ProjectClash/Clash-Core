@@ -30,11 +30,14 @@ impl Core {
         })
     }
 
-    /// Opens the ports of the profile. Needs a runtime of tokio with its network and its clock.
+    /// Opens the ports of the profile, and begins to test the members of its groups. Needs a runtime of tokio with its network
+    /// and its clock.
     pub async fn open(&self) {
         let _changing = self.changing.lock().await;
         self.hub.tell_missing();
         self.hub.open_ports().await;
+        let tunnel = self.hub.now();
+        tunnel.stations.keep_testing(&tunnel);
     }
 
     /// Goes on with another profile. Connections that are open stay as they are, unless their port is closed.
@@ -59,5 +62,6 @@ impl Drop for Core {
     fn drop(&mut self) {
         // Whoever serves a port holds on to the hub, so that neither would go by itself.
         drop(self.hub.take_ports());
+        self.hub.now().stop();
     }
 }

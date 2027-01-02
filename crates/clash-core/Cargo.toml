@@ -20,6 +20,8 @@ hmac = { version = "0.13.0", default-features = false }
 md-5 = { version = "0.11", default-features = false }
 ml-kem = { version = "0.3.8", default-features = false }
 regex-automata = { version = "0.4", default-features = false, features = ["std", "syntax", "meta", "perf", "unicode", "nfa-backtrack", "dfa-onepass"] }
+# Holds the public suffix list of the day that the reference in parity/oracle has, so that both tell sites apart in the same way.
+psl = { version = "=2.1.188", default-features = false, features = ["helpers"] }
 ring = "0.17.14"
 ruzstd = { version = "0.9", default-features = false, features = ["std"] }
 serde_json = { version = "1.0.158", default-features = false, features = ["std"] }

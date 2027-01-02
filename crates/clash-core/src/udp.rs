@@ -10,11 +10,12 @@ use tokio::sync::mpsc;
 use tokio::task::JoinSet;
 use tokio::time::{Instant, sleep_until, timeout};
 
-use crate::config::{IpVersion, Outbound, ProxyKind};
+use crate::config::{IpVersion, ProxyKind};
 use crate::dns::Whose;
 use crate::outbound::{self, Failure};
 use crate::packets::BoxPackets;
-use crate::tunnel::{DIAL_TIMEOUT, Guard, Hub, Latest, Session, Tunnel, chain};
+use crate::stations::Station;
+use crate::tunnel::{DIAL_TIMEOUT, Guard, Hub, Latest, Session, Tunnel};
 
 /// How long nothing may happen before a way out is given up.
 const IDLE: Duration = Duration::from_secs(60);
@@ -132,6 +133,23 @@ struct Lookup {
     version: IpVersion,
 }
 
+impl Lookup {
+    fn of(last: &Station) -> Self {
+        let kind = last.kind();
+        Self {
+            is_direct: kind.is_some_and(outbound::is_direct),
+            stands_in: match kind {
+                // The answer comes from there.
+                Some(ProxyKind::Dns) => Some(Ipv4Addr::new(127, 0, 0, 2)),
+                kind => kind
+                    .is_none_or(|kind| !outbound::is_way(kind))
+                    .then_some(Ipv4Addr::UNSPECIFIED),
+            },
+            version: last.ip_version(),
+        }
+    }
+}
+
 /// Finds where a packet goes. What was found once is `known` for as long as the way out lasts.
 async fn find(
     tunnel: &Arc<Tunnel>,
@@ -184,41 +202,29 @@ async fn serve(
                 .warn(|| format!("[UDP] Parse metadata failed: {why}"));
         }
     };
-    let config = tunnel.config();
-    let chain = chain(config, &route.outbound);
-    let Some(last) = chain
-        .first()
-        .and_then(|name| config.outbounds.by_name.get(name))
-    else {
-        return;
-    };
-    let Outbound::Proxy(proxy) = last else {
-        return tunnel.tell_failure(&session, &route, &outbound::no_member(last));
-    };
-    let how = Lookup {
-        is_direct: outbound::is_direct(proxy.kind),
-        stands_in: match proxy.kind {
-            // The answer comes from there.
-            ProxyKind::Dns => Some(Ipv4Addr::new(127, 0, 0, 2)),
-            kind => (!outbound::is_way(kind)).then_some(Ipv4Addr::UNSPECIFIED),
-        },
-        version: (proxy.options.common()).map_or(IpVersion::Dual, |(_, common)| common.ip_version),
-    };
     let open = || async {
+        let end = Instant::now() + DIAL_TIMEOUT;
+        let chain = (tunnel.stations).chain(&route.station, Some(&session.connection), true);
+        // Nobody is asked for an address that nothing may go to.
+        tunnel.last_of(&chain)?;
+        let how = Lookup::of(&chain.stations[0]);
         let ip = if is_told {
             session.connection.dst_ip
         } else {
             find(&tunnel, &mut HashMap::new(), how, &session).await?
         };
         let ip = ip.ok_or_else(|| Failure::from("no ip address"))?;
-        let packets = outbound::packets(&tunnel, last, &session, ip).await?;
-        Ok((ip, packets))
+        let opened = tunnel.open_packets(chain, &session, ip, end).await;
+        let (packets, way) = opened?;
+        Ok((how, ip, packets, way))
     };
     let opened = tunnel.try_for_a_while(&route, &session, open).await;
-    let Some((ip, packets)) = opened else { return };
-    tunnel.tell(&session, &route, &chain);
+    let Some((how, ip, packets, way)) = opened else {
+        return;
+    };
+    tunnel.tell(&session, &route, &way.chain);
     let host = session.connection.host.clone();
-    let guard = tunnel.add(session, &route, chain);
+    let guard = tunnel.add(session, &route, &way);
 
     let way = Open {
         packets,

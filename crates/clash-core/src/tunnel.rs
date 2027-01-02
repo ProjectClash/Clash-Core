@@ -10,10 +10,12 @@ use std::time::{Duration, SystemTime};
 
 use tokio::io::ReadBuf;
 use tokio::sync::Notify;
+use tokio::task::JoinSet;
+use tokio::time::error::Elapsed;
 use tokio::time::{Instant, sleep, timeout_at};
 
 use crate::config::raw::{FindProcessMode, Mode};
-use crate::config::{Config, HostValue, IpVersion, Outbound, ProxyKind};
+use crate::config::{Config, HostValue, IpVersion, Outbound, Proxy, ProxyKind};
 use crate::dns::{self, Names, Resolver, Whose};
 use crate::log::Log;
 use crate::outbound::{self, Failure};
@@ -22,6 +24,7 @@ use crate::ports::Port;
 use crate::process;
 use crate::rules::{Connection, Inbound, Looked, Need, Network, Rule, RuleList, RuleType};
 use crate::socket::Setup;
+use crate::stations::{Chain, Station, Stations};
 use crate::stream::{BoxStream, Counted, Holding, Traffic};
 
 /// How long it may take to get to a target.
@@ -145,11 +148,13 @@ impl Connections {
         open.values().cloned().collect()
     }
 
-    fn add(self: &Arc<Self>, session: Session, route: &Route, chain: Vec<String>) -> Guard {
+    fn add(self: &Arc<Self>, session: Session, route: &Route, way: &Way) -> Guard {
         let open = Arc::new(Open {
             id: self.next.fetch_add(1, Ordering::Relaxed),
             session,
-            chain,
+            chain: (way.chain.iter())
+                .map(|one| one.name().to_owned())
+                .collect(),
             rule: route.rule.clone(),
             start: SystemTime::now(),
             traffic: Arc::default(),
@@ -204,10 +209,17 @@ impl Drop for Guard {
 
 /// Where the rules send a connection.
 pub struct Route {
-    /// The name of the outbound.
-    pub outbound: String,
+    /// The outbound.
+    pub(crate) station: Arc<Station>,
     /// The rule that said so, if one did.
     pub rule: Option<(RuleType, String)>,
+}
+
+/// What a connection goes through.
+#[derive(Debug)]
+pub struct Way {
+    /// The stations, with the last first.
+    pub(crate) chain: Vec<Arc<Station>>,
 }
 
 /// A profile at work.
@@ -216,9 +228,13 @@ pub struct Tunnel {
     config: Config,
     /// Finds addresses.
     pub(crate) names: Names,
+    /// The proxies and groups.
+    pub(crate) stations: Stations,
     mode: Arc<AtomicU8>,
     /// Finds the one that took over from this one.
     pub(crate) latest: Latest,
+    /// What goes on beside connections. It ends with the profile.
+    tasks: Mutex<Option<JoinSet<()>>>,
     /// What goes through the core.
     pub connections: Arc<Connections>,
     /// What the core tells.
@@ -242,6 +258,25 @@ impl Latest {
 }
 
 impl Tunnel {
+    fn new(
+        config: Config,
+        mode: Arc<AtomicU8>,
+        latest: Latest,
+        connections: Arc<Connections>,
+        log: Arc<Log>,
+    ) -> Result<Self, String> {
+        Ok(Self {
+            names: Names::new(&config)?,
+            stations: Stations::new(&config),
+            config,
+            mode,
+            latest,
+            tasks: Mutex::new(Some(JoinSet::new())),
+            connections,
+            log,
+        })
+    }
+
     /// The profile.
     #[must_use]
     pub fn config(&self) -> &Config {
@@ -302,24 +337,20 @@ impl Tunnel {
         if profile.find_process_mode == FindProcessMode::Always && !is_inner {
             self.find_process(session).await;
         }
-        let to = |outbound: &str| Route {
-            outbound: outbound.to_owned(),
-            rule: None,
+        let to = |name: &str| {
+            let station = self.stations.get(name).cloned();
+            let station = station.ok_or_else(|| format!("proxy {name} not found"))?;
+            Ok(Route {
+                station,
+                rule: None,
+            })
         };
         if !session.special_proxy.is_empty() {
-            return if config
-                .outbounds
-                .by_name
-                .contains_key(&session.special_proxy)
-            {
-                Ok(to(&session.special_proxy))
-            } else {
-                Err(format!("proxy {} not found", session.special_proxy))
-            };
+            return to(&session.special_proxy);
         }
         match self.mode() {
-            Mode::Direct => return Ok(to("DIRECT")),
-            Mode::Global => return Ok(to("GLOBAL")),
+            Mode::Direct => return to("DIRECT"),
+            Mode::Global => return to("GLOBAL"),
             Mode::Rule => {}
         }
         let mut looked = Looked {
@@ -346,29 +377,117 @@ impl Tunnel {
                     looked.address = true;
                     self.look_up(session).await;
                 }
-                Ok(None) => return Ok(to("DIRECT")),
+                Ok(None) => return to("DIRECT"),
                 Ok(Some((at, rule, target))) => {
                     from = at + 1;
-                    let Some(outbound) = config.outbounds.by_name.get(target) else {
+                    let Some(station) = self.stations.get(target) else {
                         continue;
                     };
-                    let last = resolve_group(config, outbound);
-                    if matches!(last, Outbound::Proxy(proxy) if proxy.kind == ProxyKind::Pass) {
+                    let chain = self
+                        .stations
+                        .chain(station, Some(&session.connection), false);
+                    let last = &chain.stations[0];
+                    if last.kind() == Some(ProxyKind::Pass) {
                         self.log
                             .debug(|| format!("{} match Pass rule", last.name()));
                         continue;
                     }
                     let is_udp = session.connection.network == Network::Udp;
-                    if is_udp && !outbound::takes_udp(config, outbound) {
+                    if is_udp && !self.stations.takes_udp(station) {
                         self.log
-                            .debug(|| format!("{} UDP is not supported", outbound.name()));
+                            .debug(|| format!("{} UDP is not supported", station.name()));
                         continue;
                     }
                     return Ok(Route {
-                        outbound: target.to_owned(),
+                        station: Arc::clone(station),
                         rule: Some((rule.kind(), rule.payload().to_owned())),
                     });
                 }
+            }
+        }
+    }
+
+    /// Starts something that goes on beside connections.
+    pub(crate) fn spawn(&self, task: impl Future<Output = ()> + Send + 'static) {
+        let mut tasks = self.tasks.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(tasks) = &mut *tasks {
+            while tasks.try_join_next().is_some() {}
+            tasks.spawn(task);
+        }
+    }
+
+    /// Ends what goes on beside connections.
+    pub(crate) fn stop(&self) {
+        drop(
+            self.tasks
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .take(),
+        );
+    }
+
+    /// Opens a connection through a station. Gives the stations it goes through, too.
+    pub(crate) async fn connect(
+        self: &Arc<Self>,
+        station: &Arc<Station>,
+        session: &Session,
+    ) -> Result<(BoxStream, Way), Failure> {
+        self.connect_until(station, session, Instant::now() + DIAL_TIMEOUT)
+            .await
+    }
+
+    /// The same, with a time of its own for it.
+    pub(crate) async fn connect_until(
+        self: &Arc<Self>,
+        station: &Arc<Station>,
+        session: &Session,
+        end: Instant,
+    ) -> Result<(BoxStream, Way), Failure> {
+        let chain = self
+            .stations
+            .chain(station, Some(&session.connection), true);
+        let proxy = self.last_of(&chain)?;
+        let opened = timeout_at(end, outbound::connect(self, proxy, session)).await;
+        self.opened(chain.stations, Network::Tcp, opened)
+    }
+
+    /// Opens a way for packets through the last of some stations. The first packet goes to `to`.
+    pub(crate) async fn open_packets(
+        self: &Arc<Self>,
+        chain: Chain,
+        session: &Session,
+        to: IpAddr,
+        end: Instant,
+    ) -> Result<(BoxPackets, Way), Failure> {
+        let proxy = self.last_of(&chain)?;
+        let opened = timeout_at(end, outbound::packets(self, proxy, session, to)).await;
+        self.opened(chain.stations, Network::Udp, opened)
+    }
+
+    /// The proxy at the end of a way, unless nothing may go there.
+    pub(crate) fn last_of<'a>(self: &Arc<Self>, chain: &'a Chain) -> Result<&'a Proxy, Failure> {
+        let last = &chain.stations[0];
+        match (&chain.refusal, &*last.outbound) {
+            (None, Outbound::Proxy(proxy)) => Ok(proxy),
+            (refusal, _) => {
+                Stations::note_refusal(self, last);
+                Err(refusal.clone().unwrap_or_else(|| "no way out".into()))
+            }
+        }
+    }
+
+    /// Notes whether a way came about.
+    fn opened<T>(
+        self: &Arc<Self>,
+        chain: Vec<Arc<Station>>,
+        network: Network,
+        opened: Result<Result<T, Failure>, Elapsed>,
+    ) -> Result<(T, Way), Failure> {
+        match opened.unwrap_or_else(|_| Err("context deadline exceeded".into())) {
+            Ok(way) => Ok((way, Way { chain })),
+            Err(why) => {
+                Stations::note_failure(self, &chain, network, &why);
+                Err(why)
             }
         }
     }
@@ -399,10 +518,9 @@ impl Tunnel {
             to.connection.dst_ip = Some(ip);
             to.connection.host.clear();
         }
-        let chain = chain(&self.config, &route.outbound);
-        let stream = self.dial(&route, &chain, &to).await?;
-        self.tell(&session, &route, &chain);
-        let guard = self.connections.add(session, &route, chain);
+        let (stream, way) = self.dial(&route, &to).await?;
+        self.tell(&session, &route, &way.chain);
+        let guard = self.connections.add(session, &route, &way);
         let stream = guard.count(stream);
         Some((guard, stream))
     }
@@ -416,7 +534,7 @@ impl Tunnel {
     ) -> Result<Option<Route>, Failure> {
         const BY_RULES: &str = "RULES";
         let connection = &mut session.connection;
-        let is_known = self.config.outbounds.by_name.contains_key(via);
+        let is_known = self.stations.get(via).is_some();
         // The rules, a way out or a packet would ask us for the address, and that would go round.
         if !connection.host.is_empty()
             && (via == BY_RULES || is_known || connection.network == Network::Udp)
@@ -438,22 +556,9 @@ impl Tunnel {
     }
 
     fn session_for_dns(host: &str, port: u16, network: Network) -> Session {
-        let mut session = Session::default();
+        let mut session = Session::inner(host, port);
         session.connection.network = network;
-        session.connection.dst_port = port;
-        session.connection.inbound = Inbound::Inner;
-        match crate::net::address(host) {
-            Ok(address) => session.connection.dst_ip = Some(address.ip.to_canonical()),
-            Err(_) => host.clone_into(&mut session.connection.host),
-        }
         session
-    }
-
-    fn last_of(&self, chain: &[String]) -> Result<&Outbound, Failure> {
-        let last = chain
-            .first()
-            .and_then(|name| self.config.outbounds.by_name.get(name));
-        last.ok_or_else(|| Failure::from("no such way out"))
     }
 
     /// How our own sockets are set up, with the interface that a DNS server names.
@@ -483,15 +588,14 @@ impl Tunnel {
             let setup = self.setup_for_dns(host, via);
             return Ok(Box::new(setup.dial(&all, port).await?));
         };
-        let chain = chain(&self.config, &route.outbound);
         let mut to = session.clone();
         if session.connection.dst_ip.is_some() {
             to.connection.host.clear();
         }
-        let stream = outbound::connect(self, self.last_of(&chain)?, &to).await;
-        let stream = stream.inspect_err(|why| self.tell_failure(&session, &route, why))?;
-        self.tell(&session, &route, &chain);
-        let guard = self.connections.add(session, &route, chain);
+        let opened = self.connect(&route.station, &to).await;
+        let (stream, way) = opened.inspect_err(|why| self.tell_failure(&session, &route, why))?;
+        self.tell(&session, &route, &way.chain);
+        let guard = self.connections.add(session, &route, &way);
         Ok(Box::new(Holding(guard.count(stream), guard)))
     }
 
@@ -516,29 +620,23 @@ impl Tunnel {
             let packets = Connected::new(socket, to).await.map_err(shown)?;
             return Ok((Box::new(packets), to));
         };
-        let chain = chain(&self.config, &route.outbound);
-        let last = self.last_of(&chain)?;
-        let is_open = (self.config.outbounds.by_name.get(&route.outbound))
-            .is_some_and(|outbound| outbound::takes_udp(&self.config, outbound));
-        if !is_open {
-            let name = &route.outbound;
+        if !self.stations.takes_udp(&route.station) {
+            let name = route.station.name();
             return Err(format!("proxy adapter [{name}] UDP is not supported").into());
         }
-        let packets = outbound::packets(self, last, &session, ip).await;
-        let packets = packets.inspect_err(|why| self.tell_failure(&session, &route, why))?;
-        self.tell(&session, &route, &chain);
-        let guard = self.connections.add(session, &route, chain);
+        let chain = (self.stations).chain(&route.station, Some(&session.connection), true);
+        let end = Instant::now() + DIAL_TIMEOUT;
+        let opened = self.open_packets(chain, &session, ip, end).await;
+        let (packets, way) = opened.inspect_err(|why| self.tell_failure(&session, &route, why))?;
+        self.tell(&session, &route, &way.chain);
+        let guard = self.connections.add(session, &route, &way);
         Ok((Box::new(Tracked { packets, guard }), to))
     }
 
-    async fn dial(
-        self: &Arc<Self>,
-        route: &Route,
-        chain: &[String],
-        session: &Session,
-    ) -> Option<BoxStream> {
-        let last = self.config.outbounds.by_name.get(chain.first()?)?;
-        let connect = || outbound::connect(self, last, session);
+    async fn dial(self: &Arc<Self>, route: &Route, session: &Session) -> Option<(BoxStream, Way)> {
+        // A failure by time counts for the groups on the way too, so that the time is theirs.
+        let end = Instant::now() + DIAL_TIMEOUT;
+        let connect = || self.connect_until(&route.station, session, end);
         self.try_for_a_while(route, session, connect).await
     }
 
@@ -615,8 +713,8 @@ impl Tunnel {
     }
 
     /// Puts a connection on the list.
-    pub(crate) fn add(&self, session: Session, route: &Route, chain: Vec<String>) -> Guard {
-        self.connections.add(session, route, chain)
+    pub(crate) fn add(&self, session: Session, route: &Route, way: &Way) -> Guard {
+        self.connections.add(session, route, way)
     }
 
     /// Tells why a connection did not come about.
@@ -625,8 +723,11 @@ impl Tunnel {
             let rule =
                 (route.rule.as_ref()).map(|(kind, payload)| format!("(match {kind}/{payload}) "));
             let (from, to) = (session.source(), session.target());
-            let (network, name, rule) =
-                (session.network(), &route.outbound, rule.unwrap_or_default());
+            let (network, name, rule) = (
+                session.network(),
+                route.station.name(),
+                rule.unwrap_or_default(),
+            );
             format!(
                 "[{network}] dial {name} {rule}{from} --> {to} error: {}",
                 why.why
@@ -634,7 +735,7 @@ impl Tunnel {
         });
     }
 
-    pub(crate) fn tell(&self, session: &Session, route: &Route, chain: &[String]) {
+    pub(crate) fn tell(&self, session: &Session, route: &Route, chain: &[Arc<Station>]) {
         self.log.info(|| {
             let network = session.network();
             let way = match (&route.rule, self.mode()) {
@@ -667,17 +768,9 @@ pub struct Hub {
 
 impl Hub {
     pub(crate) fn new(config: Config) -> Result<Self, String> {
-        let names = Names::new(&config)?;
         let mode = Arc::new(AtomicU8::new(place_of(config.profile.mode)));
         let log = Arc::new(Log::new(config.profile.log_level));
-        let tunnel = Tunnel {
-            config,
-            names,
-            mode,
-            latest: Latest::default(),
-            connections: Arc::default(),
-            log,
-        };
+        let tunnel = Tunnel::new(config, mode, Latest::default(), Arc::default(), log)?;
         let tunnel = Arc::new(tunnel);
         tunnel.latest.set(&tunnel);
         Ok(Self {
@@ -695,22 +788,21 @@ impl Hub {
     /// Puts another profile to work. What clients know of names stays true.
     pub(crate) fn change(&self, config: Config) -> Result<(), String> {
         let old = self.now();
-        let names = Names::new(&config)?;
-        names.go_on_from(&old.names);
-        old.mode
-            .store(place_of(config.profile.mode), Ordering::Relaxed);
-        old.log.set_level(config.profile.log_level);
-        let tunnel = Tunnel {
+        let (mode, level) = (place_of(config.profile.mode), config.profile.log_level);
+        let new = Arc::new(Tunnel::new(
             config,
-            names,
-            mode: Arc::clone(&old.mode),
-            latest: old.latest.clone(),
-            connections: Arc::clone(&old.connections),
-            log: Arc::clone(&old.log),
-        };
-        let tunnel = Arc::new(tunnel);
-        tunnel.latest.set(&tunnel);
-        *self.now.write().unwrap_or_else(PoisonError::into_inner) = tunnel;
+            Arc::clone(&old.mode),
+            old.latest.clone(),
+            Arc::clone(&old.connections),
+            Arc::clone(&old.log),
+        )?);
+        new.names.go_on_from(&old.names);
+        old.mode.store(mode, Ordering::Relaxed);
+        old.log.set_level(level);
+        new.latest.set(&new);
+        *self.now.write().unwrap_or_else(PoisonError::into_inner) = Arc::clone(&new);
+        old.stop();
+        new.stations.keep_testing(&new);
         Ok(())
     }
 
@@ -779,37 +871,11 @@ fn find<'a>(
     Ok(found.map(|(at, target)| (at, &rules.rules()[at], target)))
 }
 
-/// The stations of a way out, with the last first.
-pub(crate) fn chain(config: &Config, name: &str) -> Vec<String> {
-    let mut chain = vec![name.to_owned()];
-    let mut at = config.outbounds.by_name.get(name);
-    while let Some(Outbound::Group(group)) = at {
-        let Some(next) = outbound::selected(config, group) else {
-            break;
-        };
-        chain.push(next.name().to_owned());
-        at = Some(next);
-    }
-    chain.reverse();
-    chain
-}
-
-/// What a group stands for now.
-fn resolve_group<'a>(config: &'a Config, mut outbound: &'a Outbound) -> &'a Outbound {
-    while let Outbound::Group(group) = outbound {
-        let Some(next) = outbound::selected(config, group) else {
-            break;
-        };
-        outbound = next;
-    }
-    outbound
-}
-
-fn show(chain: &[String]) -> String {
+fn show(chain: &[Arc<Station>]) -> String {
     match chain {
         [] => String::new(),
-        [one] => one.clone(),
-        [last, .., first] => format!("{first}[{last}]"),
+        [one] => one.name().to_owned(),
+        [last, .., first] => format!("{}[{}]", first.name(), last.name()),
     }
 }
 
@@ -829,6 +895,8 @@ pub(crate) fn fastrand(end: usize) -> usize {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
     use super::{DIAL_TIMEOUT, Hub, Route, Session};
     use crate::config::raw::Profile;
     use crate::config::{Config, Surroundings};
@@ -840,7 +908,7 @@ mod tests {
         let config = Config::new(Profile::read(b"{}").unwrap(), &Surroundings::default());
         let tunnel = Hub::new(config.unwrap()).unwrap().now();
         let route = Route {
-            outbound: "DIRECT".to_owned(),
+            station: Arc::clone(tunnel.stations.get("DIRECT").unwrap()),
             rule: None,
         };
         let start = tokio::time::Instant::now();
