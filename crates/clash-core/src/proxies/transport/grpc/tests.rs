@@ -1121,6 +1121,220 @@ async fn an_end_is_not_missed_by_a_server_that_is_done() {
     assert_eq!(stream.read(&mut [0; 1]).await.unwrap(), 0);
 }
 
+/// The settings of a server, and that ours are known.
+const GREETING: &str = "000000040000000000000000040100000000";
+
+/// What a server says about our stream before we end it, or while the end waits.
+struct Word {
+    name: String,
+    frames: Vec<u8>,
+    /// Whether nothing more goes to the server then.
+    is_closing: bool,
+    /// Whether the server still waits for our end.
+    is_waiting: bool,
+}
+
+/// Every way in which a server can be through with a stream, and some in which it is not.
+fn words() -> Vec<Word> {
+    let yes = "00000101040000000188";
+    let word = |name: &str, frames: &str, is_closing, is_waiting| Word {
+        name: name.to_owned(),
+        frames: bytes(frames),
+        is_closing,
+        is_waiting,
+    };
+    let trailers = |status| {
+        // The field is `grpc-status`.
+        format!("{yes}00000f010500000001000b677270632d73746174757301{status}")
+    };
+    let mut words = vec![
+        word("nothing", "", false, true),
+        word("yes", yes, false, true),
+        word("end", &format!("{yes}000000000100000001"), false, false),
+        word("trailers", &trailers("30"), false, false),
+        word("a bad end", &trailers("39"), false, false),
+        word("404", "0000010104000000018d", false, false),
+        // It took no stream at all, or takes this one and no other.
+        word("refused", "0000080700000000000000000000000000", true, false),
+        word("leaving", "0000080700000000000000000100000000", false, true),
+        // The name of a field has a capital letter, and bytes belong to no stream. Then we end it, not the server.
+        word("no answer", "000006010400000001880001410141", true, true),
+        word("no stream", "000000000000000000", true, true),
+    ];
+    for reason in 0..14 {
+        for before in ["", yes] {
+            let frames = format!("{before}000004030000000001000000{reason:02x}");
+            words.push(word(&format!("reset {reason}"), &frames, true, false));
+        }
+    }
+    words
+}
+
+/// When the end is to be sent: it waits already as the server says its word, it comes before the word was heard, or after.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum When {
+    Before,
+    AtOnce,
+    After,
+}
+
+/// What the server does next: it stays and reads, it is gone, or nothing goes either way any more.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Then {
+    Stays,
+    Leaves,
+    Stalls,
+}
+
+/// Ends a stream in front of whose end so many bytes wait. Gives what is said of it, which is always the same.
+async fn ended(word: &Word, when: When, then: Then, count: usize) -> bool {
+    let second = Duration::from_secs(1);
+    let case = format!("{}, {when:?}, {then:?}, {count}", word.name);
+    let (near, mut far) = duplex(1 << 20);
+    let is_stalled = Arc::new(AtomicBool::new(false));
+    let near = Box::new(Stalled(near, Arc::clone(&is_stalled)));
+    let options = Grpc {
+        ping_interval: 30,
+        ..Grpc::default()
+    };
+    let mut stream = open(near, "example.com", &options).await.unwrap();
+    far.write_all(&bytes(GREETING)).await.unwrap();
+    stream.write_all(b"abcde").await.unwrap();
+    stream.flush().await.unwrap();
+    sleep(second).await;
+    if when == When::Before {
+        is_stalled.store(true, Ordering::Relaxed);
+        stream.write_all(&vec![7; count]).await.unwrap();
+        let waits = timeout(second, stream.shutdown()).await;
+        assert!(waits.is_err(), "{case}");
+    }
+    is_stalled.store(then == Then::Stalls, Ordering::Relaxed);
+    far.write_all(&word.frames).await.unwrap();
+    // One that stays asks whether we are there, so that a connection that waited looks again.
+    far.write_all(&bytes("0000080600000000000000000000000000"))
+        .await
+        .unwrap();
+    let _far = (then != Then::Leaves).then_some(far);
+    if when == When::After {
+        sleep(second).await;
+    }
+    if when != When::Before {
+        // It may be an error here already.
+        let _ = stream.write_all(&vec![7; count]).await;
+    }
+    let first = timeout(60 * second, stream.shutdown()).await;
+    let first = first.unwrap_or_else(|_| panic!("{case}"));
+    if let Err(why) = &first {
+        assert_eq!(why.kind(), ErrorKind::BrokenPipe, "{case}");
+    }
+    for _ in 0..2 {
+        sleep(second).await;
+        assert_eq!(stream.shutdown().await.is_ok(), first.is_ok(), "{case}");
+        assert_eq!(stream.flush().await.is_ok(), first.is_ok(), "{case}");
+    }
+    first.is_ok()
+}
+
+/// It is an error if bytes did not go out, whatever the server wanted, and if the end did not while the server waited for it.
+/// The order in which the stream and the connection go makes no difference.
+#[tokio::test(start_paused = true)]
+async fn an_end_is_lost_only_if_somebody_waited_for_it() {
+    let mut wrong = Vec::new();
+    for word in words() {
+        for when in [When::Before, When::AtOnce, When::After] {
+            for then in [Then::Stays, Then::Leaves, Then::Stalls] {
+                for count in [0, 60_000] {
+                    // What is on its way already still goes. Of many bytes that is only the first part.
+                    let is_on_its_way = when == When::Before && count == 0;
+                    let goes = then == Then::Stays && (is_on_its_way || !word.is_closing);
+                    let is_good = goes || count == 0 && !word.is_waiting;
+                    if ended(&word, when, then, count).await != is_good {
+                        wrong.push(format!("{} {when:?} {then:?} {count}", word.name));
+                    }
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{} {wrong:#?}", wrong.len());
+}
+
+/// Whoever ends the stream may do it while the connection is at work on what the server said, in any part of it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_end_at_any_time_gives_the_same() {
+    let words = words();
+    let chosen = |word: &&Word| ["end", "reset 7", "nothing"].contains(&&*word.name);
+    for turn in 0..200 {
+        for word in words.iter().filter(chosen) {
+            let (near, mut far) = duplex(1 << 16);
+            let options = Grpc::default();
+            let mut stream = open(boxed(near), "example.com", &options).await.unwrap();
+            far.write_all(&bytes(GREETING)).await.unwrap();
+            stream.write_all(b"abcde").await.unwrap();
+            stream.flush().await.unwrap();
+            far.write_all(&word.frames).await.unwrap();
+            drop(far);
+            for _ in 0..turn % 20 {
+                std::thread::yield_now();
+            }
+            let sent = timeout(Duration::from_secs(20), stream.shutdown()).await;
+            let case = format!("{turn} {}", word.name);
+            assert_eq!(sent.expect(&case).is_ok(), !word.is_waiting, "{case}");
+        }
+    }
+}
+
+/// Nobody is left to hear whether the end was wanted, so nothing waits for that.
+#[tokio::test(start_paused = true)]
+async fn a_connection_ends_at_once_if_nobody_hears_of_the_reset() {
+    let (near, mut far) = duplex(1 << 16);
+    let options = Grpc::default();
+    let mut stream = open(boxed(near), "example.com", &options).await.unwrap();
+    far.write_all(&bytes(GREETING)).await.unwrap();
+    stream.write_all(b"abcde").await.unwrap();
+    stream.flush().await.unwrap();
+    far.write_all(&bytes("00000403000000000100000008"))
+        .await
+        .unwrap();
+    let asked = timeout(Duration::ZERO, stream.shutdown()).await;
+    asked.unwrap_err();
+    drop(stream);
+    let began = Instant::now();
+    far.read_to_end(&mut Vec::new()).await.unwrap();
+    assert!(began.elapsed() < Duration::from_secs(1));
+}
+
+/// What the connection has already when the server says no more still goes out.
+#[tokio::test(start_paused = true)]
+async fn what_goes_out_after_the_server_said_all_is_not_lost() {
+    for (count, is_shut) in [(5, false), (5_000, false), (5_000, true), (0, true)] {
+        let (near, mut far) = duplex(1 << 16);
+        let is_stalled = Arc::new(AtomicBool::new(false));
+        let near = Box::new(Stalled(near, Arc::clone(&is_stalled)));
+        let options = Grpc::default();
+        let mut stream = open(near, "example.com", &options).await.unwrap();
+        stream.flush().await.unwrap();
+        sleep(Duration::from_secs(1)).await;
+        is_stalled.store(true, Ordering::Relaxed);
+        stream.write_all(&vec![7; count]).await.unwrap();
+        // The end goes right behind the bytes only if they are few. Else the connection has not taken it yet.
+        let mut sent = Box::pin(async {
+            match is_shut {
+                true => stream.shutdown().await,
+                false => stream.flush().await,
+            }
+        });
+        let second = Duration::from_secs(1);
+        assert!(timeout(second, &mut sent).await.is_err());
+        is_stalled.store(false, Ordering::Relaxed);
+        far.shutdown().await.unwrap();
+        let sent = timeout(second, sent).await.unwrap();
+        let mut heard = Vec::new();
+        far.read_to_end(&mut heard).await.unwrap();
+        assert!(heard.ends_with(&vec![7; count]) || is_shut && count == 0);
+        assert_eq!(sent.is_ok(), !is_shut || count == 0, "{count} {is_shut}");
+    }
+}
+
 /// What a server sends, as one piece, before it ends. Gives what is read of it.
 async fn read_of(message: &[u8]) -> Result<Vec<u8>, String> {
     let (mut stream, _body, mut answer) = both().await;
