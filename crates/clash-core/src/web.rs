@@ -188,6 +188,13 @@ impl Host for DirectWeb {
     }
 }
 
+/// The field of a request that tells a server who asks.
+pub fn login_field(name: &str, password: &str) -> (String, Vec<u8>) {
+    let login = crate::base64::encode(format!("{name}:{password}").as_bytes());
+    let value = format!("Basic {login}").into_bytes();
+    ("Authorization".to_owned(), value)
+}
+
 async fn fetch(request: &geo::Request) -> io::Result<Vec<u8>> {
     let mut url = Url::parse(&request.url).map_err(io::Error::other)?;
     let mut fields = Vec::new();
@@ -198,11 +205,7 @@ async fn fetch(request: &geo::Request) -> io::Result<Vec<u8>> {
         ));
     }
     if let Some((name, password)) = &request.login {
-        let login = crate::base64::encode(format!("{name}:{password}").as_bytes());
-        fields.push((
-            "Authorization".to_owned(),
-            format!("Basic {login}").into_bytes(),
-        ));
+        fields.push(login_field(name, password));
     }
     for _ in 0..=HOPS {
         let is_plain = url.scheme == "http";

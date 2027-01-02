@@ -24,7 +24,7 @@ const module = "github.com/metacubex/mihomo"
 func main() {
 	log.SetFlags(0)
 	log.SetPrefix("oracle: ")
-	root := flag.String("root", "..", "directory that holds rules/, profiles/, configs/, options/, links/, expressions/, age/, downloads/ and traffic/, each with cases/ and answers/")
+	root := flag.String("root", "..", "directory that holds rules/, profiles/, configs/, options/, links/, expressions/, age/, sites/, downloads/ and traffic/, each with cases/ and answers/")
 	write := flag.Bool("write", false, "write the answers instead of comparing them")
 	load := flag.String("load", "", "read a profile with this home folder, and do nothing else")
 	serve := flag.String("serve", "", "run the reference with this home folder, and do nothing else")
@@ -82,6 +82,14 @@ func main() {
 		}
 		return answerAge(cases, reference), len(cases.Files), nil
 	})
+	sites, sitesErr := run(filepath.Join(*root, "sites"), *write, func(path string) (any, int, error) {
+		cases := &SiteCases{}
+		if err := readCases(path, cases); err != nil {
+			return nil, 0, err
+		}
+		answers, err := answerSites(cases, reference)
+		return answers, len(cases.Targets), err
+	})
 	downloads, downloadsErr := run(filepath.Join(*root, "downloads"), *write, func(path string) (any, int, error) {
 		cases := &DownloadCases{}
 		if err := readCases(path, cases); err != nil {
@@ -99,12 +107,12 @@ func main() {
 		return answers, len(cases.Cases), err
 	})
 	if err := errors.Join(
-		rulesErr, profilesErr, configsErr, optionsErr, linksErr, expressionsErr, encryptedErr, downloadsErr, trafficErr,
+		rulesErr, profilesErr, configsErr, optionsErr, linksErr, expressionsErr, encryptedErr, sitesErr, downloadsErr, trafficErr,
 	); err != nil {
 		log.Fatal(err)
 	}
-	fmt.Printf("oracle: %d rules, %d profiles, %d proxies and listeners, %d subscriptions, %d expressions, %d encrypted files, %d downloads, %d scripts, answers of %s\n",
-		rules, profiles+configs, options, links, expressions, encrypted, downloads, traffic, reference)
+	fmt.Printf("oracle: %d rules, %d profiles, %d proxies and listeners, %d subscriptions, %d expressions, %d encrypted files, %d sites, %d downloads, %d scripts, answers of %s\n",
+		rules, profiles+configs, options, links, expressions, encrypted, sites, downloads, traffic, reference)
 }
 
 // reference names the version this program was really built with.

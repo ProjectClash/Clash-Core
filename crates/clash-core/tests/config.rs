@@ -134,7 +134,7 @@ proxy-groups:
     .expect("a config");
     let provider = |name: &str| config.outbounds.providers[name].health_check.interval;
     assert_eq!(["off", "usual", "own"].map(provider), [0, 300, 60]);
-    let group = |name: &str| match &config.outbounds.by_name[name] {
+    let group = |name: &str| match &*config.outbounds.by_name[name] {
         Outbound::Group(group) => (group.interval, group.timeout, group.max_failed_times),
         Outbound::Proxy(_) => panic!("{name} is no group"),
     };
