@@ -1452,6 +1452,28 @@ proxy-groups:
         assert_eq!(way(&tunnel, "g4999"), "lacks far");
     }
 
+    /// If letting go of one let go of the next from within, each would need more stack.
+    #[test]
+    fn groups_within_groups_go_one_by_one() {
+        let mut groups = "{name: g0, type: url-test, proxies: [a]}".to_owned();
+        for at in 1..5000 {
+            let below = at - 1;
+            groups += &format!(", {{name: g{at}, type: url-test, proxies: [g{below}]}}");
+        }
+        let tunnel = work(&format!(
+            "proxies: [{{name: a, type: direct}}]\nproxy-groups: [{groups}]"
+        ));
+        // Each remembers the fastest, which is held once more by that.
+        assert!(way(&tunnel, "g4999").starts_with("a g0 "));
+        let (outermost, innermost) = (find(&tunnel, "g4999"), Arc::downgrade(&find(&tunnel, "a")));
+        drop(tunnel);
+        assert!(innermost.upgrade().is_some());
+        let small = std::thread::Builder::new().stack_size(128 << 10);
+        let gone = small.spawn(move || drop(outermost)).unwrap();
+        gone.join().unwrap();
+        assert!(innermost.upgrade().is_none());
+    }
+
     /// A page that says `204` to everyone, and notes what it is asked.
     async fn page() -> (String, Arc<Mutex<Vec<String>>>) {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
