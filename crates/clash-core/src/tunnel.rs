@@ -1179,6 +1179,10 @@ pub(crate) fn fastrand(end: usize) -> usize {
 mod tests {
     use std::sync::Arc;
 
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::{TcpListener, UdpSocket};
+    use tokio::time::{Instant, timeout};
+
     use super::{DIAL_TIMEOUT, Hub, Route, Session};
     use crate::config::raw::Profile;
     use crate::config::{Config, Surroundings};
@@ -1203,5 +1207,81 @@ mod tests {
         let tried = tokio::time::timeout(DIAL_TIMEOUT * 10, tried).await;
         assert_eq!(tried, Ok(None));
         assert_eq!(start.elapsed(), DIAL_TIMEOUT);
+    }
+
+    fn at_work(text: &str) -> Arc<super::Tunnel> {
+        let profile = Profile::read(text.as_bytes()).unwrap();
+        let config = Config::new(profile, &Surroundings::default());
+        Hub::new(config.unwrap()).unwrap().now()
+    }
+
+    /// What is on the list and is for the core alone ends like all else, at once, and whether anybody uses it or not.
+    #[tokio::test]
+    async fn whoever_closes_what_the_core_opened_ends_it() {
+        let server = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let (to, by) = (server.local_addr().unwrap(), Instant::now() + DIAL_TIMEOUT);
+        let tunnel = at_work("{}");
+        let (host, number) = (to.ip().to_string(), isize::try_from(to.port()).unwrap());
+        for is_for_dns in [false, true] {
+            let stream = if is_for_dns {
+                tunnel.open_for_dns(&host, to.port(), "DIRECT", None).await
+            } else {
+                (tunnel.connect_by("DIRECT", &host, number, by.into())).await
+            };
+            let mut stream = stream.ok().unwrap();
+            let (mut far, _) = server.accept().await.unwrap();
+            stream.write_all(b"ping").await.unwrap();
+            let mut room = [0; 8];
+            assert_eq!(far.read(&mut room).await.unwrap(), 4);
+            let all = tunnel.connections.all();
+            assert_eq!(all.len(), 1);
+            // Nobody reads from it now.
+            all[0].close();
+            assert!(tunnel.connections.all().is_empty());
+            let end = timeout(DIAL_TIMEOUT, far.read(&mut room)).await;
+            assert_eq!(end.expect("it stays").unwrap(), 0);
+            assert!(stream.read(&mut room).await.is_err());
+            assert!(stream.write_all(b"ping").await.is_err());
+            assert!(stream.shutdown().await.is_err());
+            all[0].close();
+        }
+        // Who waits hears of it.
+        let opened = tunnel.connect_by("DIRECT", &host, number, by.into()).await;
+        let mut stream = opened.ok().unwrap();
+        let open = tunnel.connections.all().remove(0);
+        let mut room = [0; 8];
+        let (read, ()) = tokio::join!(timeout(DIAL_TIMEOUT, stream.read(&mut room)), async {
+            tokio::task::yield_now().await;
+            open.close();
+        });
+        assert!(read.expect("it waits").is_err());
+    }
+
+    #[tokio::test]
+    async fn whoever_closes_a_way_for_packets_ends_it() {
+        let server = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let (to, by) = (server.local_addr().unwrap(), Instant::now() + DIAL_TIMEOUT);
+        let tunnel = at_work("{}");
+        for is_for_dns in [false, true] {
+            let packets = if is_for_dns {
+                let host = to.ip().to_string();
+                let opened = tunnel.packets_for_dns(&host, to.port(), "DIRECT", None);
+                opened.await.map(|(packets, _)| packets)
+            } else {
+                tunnel.packets_by("DIRECT", to, by.into()).await
+            };
+            let packets = packets.ok().unwrap();
+            packets.send(b"ping", to).await.unwrap();
+            let open = tunnel.connections.all().remove(0);
+            let mut room = [0; 8];
+            let (received, ()) =
+                tokio::join!(timeout(DIAL_TIMEOUT, packets.receive(&mut room)), async {
+                    tokio::task::yield_now().await;
+                    open.close();
+                });
+            assert!(received.expect("it waits").is_err());
+            assert!(packets.send(b"ping", to).await.is_err());
+            assert!(tunnel.connections.all().is_empty());
+        }
     }
 }

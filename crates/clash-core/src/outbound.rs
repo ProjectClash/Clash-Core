@@ -122,16 +122,15 @@ pub fn unspoken(proxy: &Proxy, outbounds: &Outbounds) -> Option<String> {
     }
 }
 
-/// What this core lacks for a proxy, if it lacks something: its type, or one of its options.
-pub fn lacked(proxy: &Proxy, outbounds: &Outbounds) -> Option<String> {
+/// What this core lacks for a proxy that is [`unspoken`]: its type, or one of its options.
+pub fn lacked(proxy: &Proxy, why: &str) -> String {
     let proxies = format!("proxies of type {}", proxy.kind.name());
-    let why = unspoken(proxy, outbounds)?;
     if proxies::of(&proxy.options).is_none() {
-        return Some(proxies);
+        return proxies;
     }
     let ends = [NOT_YET, ": not supported yet"];
     let option = ends.iter().find_map(|end| why.strip_suffix(end));
-    Some(format!("{} of {proxies}", option.unwrap_or(&why)))
+    format!("{} of {proxies}", option.unwrap_or(why))
 }
 
 /// Leads to a server that never says anything.
@@ -300,8 +299,9 @@ fn setup(tunnel: &Tunnel, proxy: &Proxy) -> Setup {
 }
 
 /// How many proxies, one behind the other, are opened and used on one stack. What is behind them has a task of its own, so that a
-/// chain may be of any length. Each needs 20 KiB of the 2 MiB of a worker at most, or twice as much without optimizations.
-const LAYERS: usize = 8;
+/// chain may be of any length. Whatever they speak, this many need less than 512 KiB even without optimizations, and a worker
+/// has 2 MiB.
+const LAYERS: usize = 4;
 
 /// What a way leads to: the server of a proxy, and what that one is opened for in turn.
 struct Above {
@@ -1225,7 +1225,10 @@ mod tests {
     use tokio::net::UdpSocket;
     use tokio::time::Instant;
 
-    use super::{Failure, ToServer, Until, connect, lacked, takes_udp};
+    use super::{
+        Above, Failure, LAYERS, ToServer, Until, apart, connect, host_of, lacked, takes_udp,
+        unspoken,
+    };
     use crate::config::raw::Profile;
     use crate::config::{Config, IpVersion, Outbound, Proxy, Surroundings};
     use crate::proxies::Way;
@@ -1234,6 +1237,7 @@ mod tests {
     fn at_work(text: &str) -> Arc<Tunnel> {
         let surroundings = Surroundings {
             home: "/made/up".into(),
+            safe_paths: vec!["/also/made/up".into()],
             ..Surroundings::default()
         };
         let config = Config::new(Profile::read(text.as_bytes()).unwrap(), &surroundings);
@@ -1371,6 +1375,79 @@ proxies: [{{name: a, server: server.example, port: 1, {VLESS}}}]",
         let way = way.unwrap();
         assert_eq!(way.file("own.pem").unwrap(), Path::new("/made/up/own.pem"));
         assert!(way.file("../own.pem").is_err());
+        for allowed in ["/also/made/up/own.pem", "/also/made/up/further/own.pem"] {
+            assert_eq!(way.file(allowed).unwrap(), Path::new(allowed));
+        }
+        assert!(way.file("/also/made/own.pem").is_err());
+    }
+
+    /// The words are those of the reference, which puts the port behind it and parts both again.
+    #[test]
+    fn what_is_no_host_is_refused_before_anyone_is_asked() {
+        for (text, host) in [
+            ("server.example", Ok("server.example")),
+            ("192.0.2.1", Ok("192.0.2.1")),
+            ("2001:db8::1", Ok("2001:db8::1")),
+            ("fe80::1%en0", Ok("fe80::1%en0")),
+            ("[server.example]", Ok("server.example")),
+            ("[192.0.2.1]", Ok("192.0.2.1")),
+            ("[]", Ok("")),
+            (
+                "[2001:db8::1]",
+                Err("address [[2001:db8::1]]:80: missing port in address"),
+            ),
+            (
+                "[server.example",
+                Err("address [server.example:80: missing ']' in address"),
+            ),
+            (
+                "server.example]",
+                Err("address server.example]:80: unexpected ']' in address"),
+            ),
+            (
+                "server[.example",
+                Err("address server[.example:80: unexpected '[' in address"),
+            ),
+            (
+                "[server.example]:1",
+                Err("address [[server.example]:1]:80: too many colons in address"),
+            ),
+            (
+                "[192.0.2.1]a",
+                Err("address [192.0.2.1]a:80: missing port in address"),
+            ),
+        ] {
+            let found = host_of(text, 80).map_err(|why| why.why);
+            assert_eq!(found, host.map_err(str::to_owned), "{text}");
+        }
+    }
+
+    #[tokio::test]
+    async fn nobody_is_asked_for_the_address_of_what_is_no_host() {
+        let names = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let tunnel = at_work(&format!(
+            "dns: {{enable: true, nameserver: ['{}'], default-nameserver: ['192.0.2.1']}}
+proxies:
+- {{name: a, server: '[2001:db8::1]', port: 1, {VLESS}}}
+- {{name: b, server: '[2001:db8::1]', port: 1, {VLESS}, dialer-proxy: DIRECT}}",
+            names.local_addr().unwrap()
+        ));
+        let why = "address [[2001:db8::1]]:1: missing port in address";
+        for name in ["a", "b"] {
+            let way = ToServer::new(&tunnel, proxy(&tunnel, name), soon()).unwrap();
+            let refused = way.stream().await.err().unwrap();
+            assert_eq!(refused.to_string(), why, "{name}");
+            let refused = way.address(None).await.unwrap_err();
+            assert_eq!(refused.to_string(), why, "{name}");
+        }
+        // The same goes for a target.
+        let direct = tunnel.stations.get("DIRECT").unwrap();
+        let session = Session::inner("[2001:db8::1]", 1);
+        let refused = connect(&tunnel, direct, &session, soon()).await;
+        assert_eq!(refused.err().unwrap().why, why);
+        let mut room = [0; 512];
+        let asked = tokio::time::timeout(Duration::from_millis(50), names.recv_from(&mut room));
+        assert!(asked.await.is_err());
     }
 
     /// What a protocol hands on is words alone.
@@ -1441,7 +1518,7 @@ proxies: [{{name: a, server: server.example, port: 1, {VLESS}}}]",
             let text = format!("proxies: [{{name: a, server: a, port: 1, {options}}}]");
             let tunnel = at_work(&text);
             let one = proxy(&tunnel, "a");
-            let what = lacked(one, &tunnel.config().outbounds);
+            let what = unspoken(one, &tunnel.config().outbounds).map(|why| lacked(one, &why));
             (what, takes_udp(one))
         };
         let lacks = |what: &str| Some(what.to_owned());
@@ -1474,6 +1551,40 @@ proxies: [{{name: a, server: server.example, port: 1, {VLESS}}}]",
                 lacks("alterId other than 0 of proxies of type Vmess"),
                 false,
             ),
+            // These would only come out once the stream to the server is open.
+            (
+                format!("{VLESS}, network: grpc, grpc-opts: {{max-streams: 4}}"),
+                lacks("gRPC: max-streams of proxies of type Vless"),
+                false,
+            ),
+            (
+                format!(
+                    "{VLESS}, network: ws, ws-opts: {{headers: {{Host: b\u{fc}cher.example}}}}"
+                ),
+                lacks("a host with letters beyond ASCII of proxies of type Vless"),
+                false,
+            ),
+            (
+                "type: trojan, password: a, sni: b\u{fc}cher.example, network: ws".to_owned(),
+                lacks("a host with letters beyond ASCII of proxies of type Trojan"),
+                false,
+            ),
+            (
+                "type: trojan, password: a, sni: -a.example".to_owned(),
+                lacks("tls: -a.example is not the name of a server of proxies of type Trojan"),
+                false,
+            ),
+            // The reference cannot do this either, so that it is one that does not work.
+            (
+                "type: trojan, password: a, fingerprint: a".to_owned(),
+                None,
+                false,
+            ),
+            (
+                "type: trojan, password: a, certificate: a, private-key: b".to_owned(),
+                None,
+                false,
+            ),
             // Another rule could lead around it.
             (
                 "type: ssh, username: a".to_owned(),
@@ -1484,5 +1595,173 @@ proxies: [{{name: a, server: server.example, port: 1, {VLESS}}}]",
         ] {
             assert_eq!(own(&options), (what, packets), "{options}");
         }
+    }
+
+    /// A way for packets that is a part of a long chain has a task of its own, as streams do.
+    #[tokio::test]
+    async fn packets_go_over_any_number_of_layers() {
+        let server = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let at = server.local_addr().unwrap();
+        let tunnel = at_work("{}");
+        for count in [1, LAYERS, LAYERS + 1, 2 * LAYERS] {
+            let until = Until {
+                end: soon().end,
+                above: Some(Arc::new(Above {
+                    proxy: 0,
+                    above: None,
+                    count,
+                })),
+            };
+            assert_eq!(until.is_deep(), count % LAYERS == 0);
+            let packets = tunnel.packets_by("DIRECT", at, until).await.unwrap();
+            let mut room = [0; 8];
+            for _ in 0..100 {
+                packets.send(b"ping", at).await.unwrap();
+                let (heard, from) = server.recv_from(&mut room).await.unwrap();
+                assert_eq!(&room[..heard], b"ping");
+                server.send_to(b"pong!", from).await.unwrap();
+                assert_eq!(packets.receive(&mut room).await.unwrap(), (5, at));
+            }
+            assert_eq!(tunnel.connections.all().len(), 1);
+            drop(packets);
+            let gone = async {
+                while !tunnel.connections.all().is_empty() {
+                    tokio::task::yield_now().await;
+                }
+            };
+            tokio::time::timeout(Duration::from_secs(5), gone)
+                .await
+                .expect("it stays");
+        }
+        // A failure comes back as it is.
+        let until = Until {
+            end: soon().end,
+            above: Some(Arc::new(Above {
+                proxy: 0,
+                above: None,
+                count: LAYERS,
+            })),
+        };
+        let opened = tunnel.connect_by("DIRECT", "[a", 1, until).await;
+        assert!(opened.is_err());
+    }
+
+    /// The same as if nothing lay between: bytes, the end of each way, errors, and that what does not go out holds who writes.
+    #[tokio::test]
+    async fn a_stream_with_a_task_of_its_own_is_the_same_stream() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt, duplex};
+
+        async fn open() -> (crate::stream::BoxStream, tokio::io::DuplexStream) {
+            let (near, far) = duplex(1000);
+            let way = async move { Ok(Box::new(near) as crate::stream::BoxStream) };
+            (apart::stream(way).await.ok().unwrap(), far)
+        }
+        let long: Vec<_> = (0..1_000_000_u32).map(|at| (at % 251) as u8).collect();
+
+        let (mut near, mut far) = open().await;
+        let mut heard = vec![0; long.len()];
+        let (said, read) = tokio::join!(near.write_all(&long), far.read_exact(&mut heard));
+        assert!(said.is_ok() && read.is_ok() && heard == long);
+        let (said, read) = tokio::join!(far.write_all(&long), near.read_exact(&mut heard));
+        assert!(said.is_ok() && read.is_ok() && heard == long);
+        // One way ends, and the other goes on.
+        near.write_all(b"last").await.unwrap();
+        near.shutdown().await.unwrap();
+        let mut rest = Vec::new();
+        far.read_to_end(&mut rest).await.unwrap();
+        assert_eq!(rest, b"last");
+        far.write_all(b"more").await.unwrap();
+        drop(far);
+        rest.clear();
+        near.read_to_end(&mut rest).await.unwrap();
+        assert_eq!(rest, b"more");
+
+        // Who waits for all to go out does not wait for less.
+        let (mut near, mut far) = open().await;
+        near.write_all(&long[..5000]).await.unwrap();
+        let soon = Duration::from_millis(50);
+        assert!(tokio::time::timeout(soon, near.flush()).await.is_err());
+        far.read_exact(&mut heard[..5000]).await.unwrap();
+        near.flush().await.unwrap();
+        // Nobody holds more than it has to.
+        let all = tokio::time::timeout(soon, near.write_all(&long)).await;
+        assert!(all.is_err());
+
+        // What was written goes out, also if nobody waits for that.
+        let (mut near, mut far) = open().await;
+        near.write_all(&long[..5000]).await.unwrap();
+        drop(near);
+        rest.clear();
+        far.read_to_end(&mut rest).await.unwrap();
+        assert_eq!(rest, &long[..5000]);
+
+        // An error is no end.
+        struct Broken;
+        impl tokio::io::AsyncRead for Broken {
+            fn poll_read(
+                self: std::pin::Pin<&mut Self>,
+                _: &mut std::task::Context<'_>,
+                _: &mut tokio::io::ReadBuf<'_>,
+            ) -> std::task::Poll<std::io::Result<()>> {
+                std::task::Poll::Ready(Err(std::io::ErrorKind::ConnectionReset.into()))
+            }
+        }
+        impl tokio::io::AsyncWrite for Broken {
+            fn poll_write(
+                self: std::pin::Pin<&mut Self>,
+                _: &mut std::task::Context<'_>,
+                _: &[u8],
+            ) -> std::task::Poll<std::io::Result<usize>> {
+                std::task::Poll::Ready(Err(std::io::Error::other("nowhere")))
+            }
+            fn poll_flush(
+                self: std::pin::Pin<&mut Self>,
+                _: &mut std::task::Context<'_>,
+            ) -> std::task::Poll<std::io::Result<()>> {
+                std::task::Poll::Ready(Ok(()))
+            }
+            fn poll_shutdown(
+                self: std::pin::Pin<&mut Self>,
+                _: &mut std::task::Context<'_>,
+            ) -> std::task::Poll<std::io::Result<()>> {
+                std::task::Poll::Ready(Ok(()))
+            }
+        }
+        let way = async { Ok(Box::new(Broken) as crate::stream::BoxStream) };
+        let mut near = apart::stream(way).await.ok().unwrap();
+        for _ in 0..2 {
+            let why = near.read_u8().await.unwrap_err();
+            assert_eq!(why.kind(), std::io::ErrorKind::ConnectionReset);
+        }
+        let _ = near.write_all(b"a").await;
+        for _ in 0..2 {
+            assert_eq!(near.flush().await.unwrap_err().to_string(), "nowhere");
+        }
+        assert!(near.shutdown().await.is_err());
+        assert!(near.write_all(b"a").await.is_err());
+    }
+
+    /// Nobody waits for it any more, so that nothing goes on.
+    #[tokio::test]
+    async fn what_is_opened_in_a_task_of_its_own_ends_with_who_asked() {
+        let (held, gone) = tokio::sync::oneshot::channel::<()>();
+        let way = async move {
+            let _held = held;
+            std::future::pending().await
+        };
+        let opening = tokio::time::timeout(Duration::from_millis(10), apart::stream(way));
+        assert!(opening.await.is_err());
+        let gone = tokio::time::timeout(Duration::from_secs(5), gone).await;
+        assert!(gone.expect("it goes on").is_err());
+    }
+
+    /// A key is made for the first one with each greeting over TLS.
+    #[test]
+    fn a_greeting_has_the_key_that_takes_the_least() {
+        use rustls::NamedGroup as Group;
+
+        let all = crate::tls::CRYPTO.kx_groups.iter();
+        let names: Vec<_> = all.map(|one| one.name()).collect();
+        assert_eq!(names, [Group::X25519, Group::secp256r1, Group::secp384r1]);
     }
 }

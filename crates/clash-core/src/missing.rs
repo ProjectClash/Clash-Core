@@ -3,19 +3,19 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use crate::config::{Config, GroupKind, NameServer, Outbound, Source, Transport};
+use crate::config::{Config, GroupKind, NameServer, Outbound, Proxy, Source, Transport};
 use crate::outbound;
 use crate::process;
 use crate::rules::{Rule, RuleList};
 use crate::tunnel::Hub;
 
-/// The parts of a profile that have no effect yet.
-fn parts(config: &Config) -> Vec<String> {
-    parts_on(config, process::IS_KNOWN)
-}
-
-/// The same for a system that tells which program a connection comes from, or for one that does not.
-fn parts_on(config: &Config, knows_process: bool) -> Vec<String> {
+/// The parts of a profile that have no effect yet. `knows_process` says whether this system tells which program a connection
+/// comes from, and `unspoken` why a proxy cannot be spoken to.
+fn parts_on(
+    config: &Config,
+    knows_process: bool,
+    unspoken: impl Fn(&Proxy) -> Option<String>,
+) -> Vec<String> {
     let profile = &config.profile;
     let lists = std::iter::once(&config.rules).chain(config.lists.sub_rules.values());
     let has_process_rules = (lists.map(RuleList::rules))
@@ -68,7 +68,7 @@ fn parts_on(config: &Config, knows_process: bool) -> Vec<String> {
     };
     let proxies: BTreeSet<_> = (config.outbounds.by_name.values())
         .filter_map(|outbound| match &**outbound {
-            Outbound::Proxy(proxy) => outbound::lacked(proxy, &config.outbounds),
+            Outbound::Proxy(proxy) => unspoken(proxy).map(|why| outbound::lacked(proxy, &why)),
             Outbound::Group(_) => None,
         })
         .collect();
@@ -149,7 +149,12 @@ impl Hub {
     /// Says what has no effect yet.
     pub(crate) fn tell_missing(&self) {
         let tunnel = self.now();
-        for what in parts(tunnel.config()) {
+        // That was found out already, and takes a while.
+        let unspoken = |proxy: &Proxy| {
+            let station = tunnel.stations.get(&proxy.name)?;
+            station.unspoken().map(str::to_owned)
+        };
+        for what in parts_on(tunnel.config(), process::IS_KNOWN, unspoken) {
             tunnel
                 .log
                 .warn(|| format!("{what}: not supported yet, and has no effect"));
@@ -159,10 +164,19 @@ impl Hub {
 
 #[cfg(test)]
 mod tests {
-    use super::{parts, parts_on};
+    use super::parts_on;
     use crate::config::raw::Profile;
     use crate::config::{Config, Surroundings};
-    use crate::process;
+    use crate::{outbound, process};
+
+    fn parts_if(config: &Config, knows_process: bool) -> Vec<String> {
+        let unspoken = |proxy: &_| outbound::unspoken(proxy, &config.outbounds);
+        parts_on(config, knows_process, unspoken)
+    }
+
+    fn parts(config: &Config) -> Vec<String> {
+        parts_if(config, process::IS_KNOWN)
+    }
 
     fn config(text: &str) -> Config {
         let profile = Profile::read(text.as_bytes()).unwrap();
@@ -353,13 +367,13 @@ proxy-providers: {d: {type: inline, payload: [{name: d, type: direct}]}}";
             );
             for text in [rules, sub_rules, condition, rule_set] {
                 let config = config(&text);
-                assert_eq!(parts_on(&config, false), wanted, "{text}");
-                assert!(parts_on(&config, true).is_empty(), "{text}");
+                assert_eq!(parts_if(&config, false), wanted, "{text}");
+                assert!(parts_if(&config, true).is_empty(), "{text}");
                 assert_eq!(parts(&config).is_empty(), process::IS_KNOWN, "{text}");
             }
         }
         let other =
             "rules: ['AND,((NETWORK,tcp),(NOT,((DOMAIN,a.example)))),REJECT', 'MATCH,DIRECT']";
-        assert!(parts_on(&config(other), false).is_empty());
+        assert!(parts_if(&config(other), false).is_empty());
     }
 }

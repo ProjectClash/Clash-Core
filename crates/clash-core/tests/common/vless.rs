@@ -29,13 +29,22 @@ async fn read_target(stream: &mut OwnedReadHalf) -> io::Result<(String, u16)> {
 
 async fn serve_one(notes: Notes, stream: TcpStream) -> io::Result<()> {
     let note = |line: String| notes.lock().expect("no panic").push(line);
+    let own = stream.local_addr()?.port();
     let (mut reader, mut writer) = stream.into_split();
-    // The version, the user, and how many additions there are.
-    let mut head = [0; 18];
-    reader.read_exact(&mut head).await?;
-    if reader.read_u8().await? == 1 {
+    loop {
+        // The version, the user, and how many additions there are.
+        let mut head = [0; 18];
+        reader.read_exact(&mut head).await?;
+        if reader.read_u8().await? != 1 {
+            break;
+        }
         let (name, port) = read_target(&mut reader).await?;
         note(format!("vless/tcp {name}"));
+        if port == own {
+            // It is its own target. A chain of any length takes one connection that way.
+            writer.write_all(&[0, 0]).await?;
+            continue;
+        }
         let (mut from_target, mut to_target) =
             TcpStream::connect((LOCAL, port)).await?.into_split();
         writer.write_all(&[0, 0]).await?;

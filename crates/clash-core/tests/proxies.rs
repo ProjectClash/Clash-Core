@@ -468,6 +468,41 @@ async fn it_speaks_to_servers_of_the_reference() {
     assert_eq!(failed, 0, "cases failed");
 }
 
+/// All of them one behind the other, over and over. Half of the stack that a worker has is enough for that.
+#[test]
+#[ignore = "it needs the servers that `go test .` in parity/oracle opens"]
+fn a_chain_goes_through_all_servers_of_the_reference() {
+    on_stacks_of(1 << 20, async {
+        let path = std::env::var("PROXY_CASES").expect("cases");
+        let text = std::fs::read(path).expect("cases");
+        let cases: BTreeMap<String, Case> = serde_json::from_slice(&text).expect("cases");
+        let cases: Vec<_> = cases.into_values().collect();
+        let target = Target::open().await.expect("a target");
+        let mut tasks = tokio::task::JoinSet::new();
+        for start in (0..cases.len()).step_by(4) {
+            let (cases, aim) = (cases.clone(), (target.streams, target.packets));
+            tasks.spawn(async move {
+                let of = |at: usize| &cases[(start + at) % cases.len()];
+                let (_core, address) = start_with(&chain_of(24, |at| {
+                    let case = of(at);
+                    format!("server: 127.0.0.1, port: {}, {}", case.port, case.proxy)
+                }))
+                .await;
+                let stream = connect(address, aim.0, true).await.expect("one");
+                let talked = timeout(LONG, talk(stream, &[5, 100_000])).await;
+                talked.expect("the connection hangs").expect("all of it");
+                if of(0).packets >= 1200 {
+                    let sent = send(address, aim.1, &[5, 1200], LONG).await;
+                    sent.expect("packets");
+                }
+            });
+        }
+        while let Some(done) = tasks.join_next().await {
+            done.expect("a chain");
+        }
+    });
+}
+
 /// A port that nobody listens on and nobody else gets, below those that the system gives out.
 fn free_port() -> u16 {
     /// A thousand ports that no other run of these tests has for as long as this one lasts, and the file that says so.
@@ -799,7 +834,8 @@ async fn no_group_goes_around_an_option_that_is_not_spoken() {
     let aim = Target::open().await.expect("a target");
     let mut tasks = tokio::task::JoinSet::new();
     const OTHER: &str = ", {name: b, type: ssh, server: 127.0.0.1, port: 1, username: a}";
-    // The last ones only lack something on the way to their servers.
+    const LATE: &str = ", {name: b, type: vless, server: 127.0.0.1, port: 1, uuid: a, network: grpc, grpc-opts: {max-streams: 4}}";
+    // Some only lack something on the way to their servers.
     for (proxy, more, why) in [
         ("type: vless, uuid: a, flow: xtls-rprx-vision", "", "flow"),
         (
@@ -824,8 +860,49 @@ async fn no_group_goes_around_an_option_that_is_not_spoken() {
         ),
         ("type: trojan, password: a, dialer-proxy: b", OTHER, "Ssh"),
         ("type: vless, uuid: a, dialer-proxy: h", OTHER, "Ssh"),
+        (
+            "type: vless, uuid: a, network: grpc, grpc-opts: {max-connections: 4}",
+            "",
+            "max-connections",
+        ),
+        (
+            "type: vmess, uuid: a, alterId: 0, cipher: auto, network: grpc, grpc-opts: {min-streams: 4}",
+            "",
+            "min-streams",
+        ),
+        (
+            "type: trojan, password: a, network: grpc, grpc-opts: {max-streams: 4}",
+            "",
+            "max-streams",
+        ),
+        (
+            "type: vless, uuid: a, network: http, http-opts: {headers: {Host: [a.example, \"\u{fc}.example\"]}}",
+            "",
+            "a host with letters beyond ASCII",
+        ),
+        (
+            "type: vmess, uuid: a, alterId: 0, cipher: auto, network: h2, h2-opts: {host: [a.example, \"\u{fc}.example\"]}",
+            "",
+            "a host with letters beyond ASCII",
+        ),
+        (
+            "type: trojan, password: a, network: ws, ws-opts: {headers: {Host: \"\u{fc}.example\"}}",
+            "",
+            "a host with letters beyond ASCII",
+        ),
+        (
+            "type: trojan, password: a, sni: -a.example",
+            "",
+            "-a.example is not the name of a server",
+        ),
+        (
+            "type: trojan, password: a, dialer-proxy: b",
+            LATE,
+            "max-streams",
+        ),
+        ("type: vless, uuid: a, dialer-proxy: h", LATE, "max-streams"),
     ] {
-        let all = ["fallback", "url-test", "load-balance"];
+        let all = ["fallback", "url-test", "load-balance", "select"];
         for (kind, is_provided) in all.iter().flat_map(|kind| [(*kind, false), (*kind, true)]) {
             let (streams, packets) = (aim.streams, aim.packets);
             tasks.spawn(async move {
@@ -859,7 +936,7 @@ rules: ['MATCH,g']"
                 }
                 let all = std::iter::from_fn(|| lines.try_recv().ok());
                 let all: Vec<_> = all.map(|line| line.text).collect();
-                let is_told = |line: &String| line.contains(why) && line.contains("not supported yet");
+                let is_told = |line: &String| line.contains(why) && line.contains("] dial ");
                 assert!(all.iter().any(is_told), "{proxy} in {kind}: {all:?}");
             });
         }
@@ -868,6 +945,78 @@ rules: ['MATCH,g']"
         done.expect("a case");
     }
     assert_eq!(aim.count(), 0);
+}
+
+/// A profile whose proxies lead to each other, each to the next one: `server` gives what is said of the one with a number.
+fn chain_of(count: usize, server: impl Fn(usize) -> String) -> String {
+    let line = |at: usize| {
+        let dialer = match at + 1 {
+            last if last == count => String::new(),
+            next => format!(", dialer-proxy: p{next}"),
+        };
+        format!("- {{name: p{at}, {}{dialer}}}\n", server(at))
+    };
+    let all: String = (0..count).map(line).collect();
+    format!("proxies:\n{all}rules: ['MATCH,p0']\n")
+}
+
+/// Runs something on workers with a stack of this size, whatever the system or the environment has for them.
+fn on_stacks_of<F: Future<Output = ()>>(bytes: usize, what: F) {
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(4)
+        .thread_stack_size(bytes)
+        .enable_all()
+        .build();
+    runtime.expect("workers").block_on(what);
+}
+
+/// How long a chain is does not show in how deep the stack is, neither when it is opened, nor when it is used, closed or dropped.
+#[test]
+fn a_chain_may_be_of_any_length() {
+    const COUNT: usize = 400;
+    on_stacks_of(2 << 20, async {
+        let notes = names::Notes::default();
+        let server = common::vless::serve(&notes).await.expect("a server");
+        let target = Target::open().await.expect("a target");
+        let options = "type: vless, uuid: a, udp: true, server: 127.0.0.1";
+        let profile = chain_of(COUNT, |_| format!("{options}, port: {server}"));
+        let (core, address) = start_with(&profile).await;
+        let connections = || core.hub.now().connections.all().len();
+        // It is used, and closed by both ends.
+        let stream = connect(address, target.streams, true).await.expect("one");
+        let talked = timeout(LONG, talk(stream, &[5, 100_000])).await;
+        talked.expect("the connection hangs").expect("all of it");
+        send(address, target.packets, &[5, 1200], LONG)
+            .await
+            .expect("packets");
+        // Every layer is on the list: that for packets is open, and the other is gone.
+        assert_eq!(connections(), COUNT);
+        // It is dropped while it is used, and while it is opened.
+        let mut stream = connect(address, target.streams, false).await.expect("one");
+        stream.write_all(&pattern(1000)).await.expect("the core");
+        let mut heard = [0; 1000];
+        timeout(LONG, stream.read_exact(&mut heard))
+            .await
+            .expect("an answer")
+            .expect("all of it");
+        assert_eq!(connections(), 2 * COUNT);
+        // Whoever closes the last one ends all that lies on it.
+        let all = core.hub.now().connections.all();
+        let of_client = |one: &&Arc<Open>| one.session.connection.dst_port == target.streams.port();
+        all.iter().find(of_client).expect("its own").close();
+        let ended = timeout(LONG, stream.read(&mut heard)).await;
+        assert!(matches!(ended.expect("an end"), Ok(0) | Err(_)));
+        for _ in 0..8 {
+            let opening = connect(address, target.streams, true);
+            drop(timeout(Duration::from_millis(1), opening).await);
+        }
+        let gone = async {
+            while connections() > COUNT {
+                sleep(Duration::from_millis(5)).await;
+            }
+        };
+        timeout(LONG, gone).await.expect("something stays");
+    });
 }
 
 #[derive(Deserialize)]

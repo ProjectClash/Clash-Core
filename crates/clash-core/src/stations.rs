@@ -172,6 +172,11 @@ impl Station {
         self.outbound.name()
     }
 
+    /// Why this core cannot speak to it, if it cannot.
+    pub(crate) fn unspoken(&self) -> Option<&str> {
+        self.unspoken.get().map(String::as_str)
+    }
+
     /// The kind of proxy it is, if it is no group.
     pub fn kind(&self) -> Option<ProxyKind> {
         match &*self.outbound {
@@ -586,7 +591,7 @@ impl Stations {
     /// The same, for one that is looked at after all below it.
     fn end_of(&self, station: &Arc<Station>, lacked: &Lacked) -> Option<Arc<Station>> {
         match &*station.outbound {
-            Outbound::Proxy(_) if station.unspoken.get().is_some() => Some(Arc::clone(station)),
+            Outbound::Proxy(_) if station.unspoken().is_some() => Some(Arc::clone(station)),
             Outbound::Proxy(_) => {
                 (self.next(station).first()).and_then(|dialer| Self::end_lacks(dialer, lacked))
             }
@@ -620,8 +625,8 @@ impl Stations {
     /// Says why a station refuses what goes through it.
     fn refusal(&self, station: &Arc<Station>, lacked: Arc<Station>) -> Failure {
         let why = match &*lacked.outbound {
-            Outbound::Proxy(_) => match lacked.unspoken.get() {
-                Some(why) => why.clone(),
+            Outbound::Proxy(_) => match lacked.unspoken() {
+                Some(why) => why.to_owned(),
                 None => lock(&lacked.health).undone.clone(),
             },
             Outbound::Group(group) => {
@@ -1775,5 +1780,72 @@ proxy-groups: [{{name: g, type: url-test, proxies: [slow]}}]"
         let why = opened.err().unwrap().why;
         assert_eq!(why, "a.example:1 connect error: context deadline exceeded");
         assert_eq!(lock(&tunnel.stations.get("g").unwrap().memory).failed, 1);
+    }
+
+    /// Whoever asks before any member was tested is refused, too: a group that leads to what is not spoken has no other way.
+    #[test]
+    fn a_member_whose_dialer_is_not_spoken_is_lacked_before_any_test() {
+        for by in ["b", "h"] {
+            let text = format!(
+                "proxies:
+- {{name: way, type: vless, server: a, port: 1, uuid: a, udp: true, dialer-proxy: {by}}}
+- {{name: b, type: ssh, server: a, port: 1, username: a}}
+- {{name: out, type: direct}}
+proxy-groups:
+- {{name: h, type: select, proxies: [b, out]}}
+- {{name: falls, type: fallback, proxies: [way, out]}}
+- {{name: fast, type: url-test, proxies: [way, out]}}
+- {{name: picks, type: select, proxies: [way, out]}}
+- {{name: turns, type: load-balance, strategy: round-robin, proxies: [way, out]}}
+- {{name: hashes, type: load-balance, strategy: consistent-hashing, proxies: [out, way]}}
+- {{name: sticks, type: load-balance, strategy: sticky-sessions, proxies: [out, way]}}
+- {{name: deep, type: fallback, proxies: [turns, out]}}"
+            );
+            let tunnel = work(&text);
+            for name in [
+                "way", "falls", "fast", "picks", "turns", "hashes", "sticks", "deep",
+            ] {
+                for _ in 0..4 {
+                    assert_eq!(way(&tunnel, name), "lacks b", "{name} by {by}");
+                }
+            }
+        }
+    }
+
+    /// What a server asks for can only come out with a connection. Until a test says something else no group goes around that.
+    #[test]
+    fn what_comes_out_late_is_lacked_as_well() {
+        let tunnel = work(&format!(
+            "proxies:
+- {{name: way, type: vless, server: a, port: 1, uuid: a}}
+- {{name: on, type: vless, server: a, port: 1, uuid: a, dialer-proxy: way}}
+- {{name: out, type: direct}}
+proxy-groups:
+- {{name: g, type: fallback, proxies: [way, out], url: '{PAGE}'}}
+- {{name: h, type: url-test, proxies: [out, g], url: '{PAGE}'}}"
+        ));
+        let member = find(&tunnel, "way");
+        assert_eq!(way(&tunnel, "g"), "way g");
+        tunnel
+            .stations
+            .note_undone(&member, "a made-up cipher is not supported yet");
+        // It may still work. Only a test that came to that counts.
+        assert_eq!(way(&tunnel, "g"), "way g");
+        let state = State {
+            is_alive: false,
+            delay: 0,
+            lacks: Some(Arc::downgrade(&member)),
+        };
+        lock(&member.health).pages.insert(PAGE.to_owned(), state);
+        for name in ["g", "h"] {
+            assert_eq!(way(&tunnel, name), "lacks way", "{name}");
+        }
+        let chain = tunnel.stations.chain(&find(&tunnel, "g"), None, true);
+        assert_eq!(
+            chain.refusal.unwrap().why,
+            "g cannot pick a member without way: a made-up cipher is not supported yet"
+        );
+        note(&member, 5);
+        assert_eq!(way(&tunnel, "g"), "way g");
     }
 }
