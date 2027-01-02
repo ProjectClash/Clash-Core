@@ -159,7 +159,8 @@ async fn play(case: &Case, home: PathBuf) -> Answer {
         fs::write(home.join(name), text).expect("a file");
     }
     let (address, asked) = serve(&case.pages);
-    let profile = case.profile.replace("$server", &address);
+    let fill = |text: &str| text.replace("$server", &address).replace("$login", "me:pw");
+    let profile = fill(&case.profile);
     let first = config(&profile, &home);
     let all = with_files(&first);
     let core = Core::new_in(first, &home).expect("a core");
@@ -241,7 +242,7 @@ async fn play(case: &Case, home: PathBuf) -> Answer {
         .filter(|word| word.contains("$server"))
         .map(|word| {
             use md5::{Digest, Md5};
-            let digest = Md5::digest(word.replace("$server", &address).as_bytes());
+            let digest = Md5::digest(fill(word).as_bytes());
             let digest = digest.iter().map(|byte| format!("{byte:02x}")).collect();
             (digest, format!("digest of {word}"))
         })

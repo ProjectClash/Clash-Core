@@ -1,0 +1,284 @@
+{
+ "profiles": {
+  "fetched": {
+   "profile": "log-level: silent\nmode: rule\nproxies:\n- {name: own, type: direct}\n- {name: rest, type: direct}\nproxy-providers:\n  far: {type: http, url: 'http://$server/p'}\nproxy-groups:\n- {name: s, type: select, use: [far]}\n- {name: m, type: url-test, proxies: [own], use: [far], filter: HK, url: ''}\n",
+   "pages": {
+    "/p": [
+     "200\n\nproxies:\n- {name: HK 1, type: direct}\n- {name: US 1, type: direct}\n- {name: HK 2, type: socks5, server: s.example, port: 1}\n"
+    ]
+   }
+  },
+  "fetched-to-a-path": {
+   "profile": "log-level: silent\nmode: rule\nproxies:\n- {name: own, type: direct}\n- {name: rest, type: direct}\nproxy-providers:\n  far: {type: http, url: 'http://$server/p?token=a%20b', path: sub/far.yaml}\nproxy-groups:\n- {name: s, type: select, use: [far]}\n",
+   "pages": {
+    "/p?token=a%20b": [
+     "200\n\nproxies:\n- {name: HK 1, type: direct}\n- {name: US 1, type: direct}\n- {name: HK 2, type: socks5, server: s.example, port: 1}\n"
+    ]
+   }
+  },
+  "gone": {
+   "profile": "log-level: silent\nmode: rule\nproxies:\n- {name: own, type: direct}\n- {name: rest, type: direct}\nproxy-providers:\n  far: {type: http, url: 'http://$server/p'}\nproxy-groups:\n- {name: s, type: select, use: [far]}\n- {name: e, type: select, use: [far], empty-fallback: rest}\n- {name: o, type: select, proxies: [own], use: [far]}\n"
+  },
+  "gone-with-payload": {
+   "profile": "log-level: silent\nmode: rule\nproxies:\n- {name: own, type: direct}\n- {name: rest, type: direct}\nproxy-providers:\n  far: {type: http, url: 'http://$server/p', payload: [{name: stand, type: direct}]}\nproxy-groups:\n- {name: s, type: select, use: [far]}\n- {name: o, type: fallback, proxies: [own], use: [far]}\n",
+   "pages": {
+    "/p": [
+     "500\n\nproxies: []"
+    ]
+   }
+  },
+  "fetched-with-payload": {
+   "profile": "log-level: silent\nmode: rule\nproxies:\n- {name: own, type: direct}\n- {name: rest, type: direct}\nproxy-providers:\n  far: {type: http, url: 'http://$server/p', payload: [{name: stand, type: direct}]}\nproxy-groups:\n- {name: s, type: select, use: [far]}\n",
+   "pages": {
+    "/p": [
+     "200\n\nproxies:\n- {name: HK 1, type: direct}\n- {name: US 1, type: direct}\n- {name: HK 2, type: socks5, server: s.example, port: 1}\n"
+    ]
+   }
+  },
+  "page": {
+   "profile": "log-level: silent\nmode: rule\nproxies:\n- {name: own, type: direct}\n- {name: rest, type: direct}\nproxy-providers:\n  far: {type: http, url: 'http://$server/p', payload: [{name: stand, type: direct}]}\nproxy-groups:\n- {name: s, type: select, use: [far]}\n",
+   "pages": {
+    "/p": [
+     "200\n\n<html><body>log in</body></html>\n"
+    ]
+   }
+  },
+  "on-the-disk": {
+   "profile": "log-level: silent\nmode: rule\nproxies:\n- {name: own, type: direct}\n- {name: rest, type: direct}\nproxy-providers:\n  far: {type: http, url: 'http://$server/p', path: far.yaml}\nproxy-groups:\n- {name: s, type: select, use: [far]}\n",
+   "home": {
+    "far.yaml": "proxies: [{name: old, type: direct}]\n"
+   },
+   "pages": {
+    "/p": [
+     "200\n\nproxies:\n- {name: HK 1, type: direct}\n- {name: US 1, type: direct}\n- {name: HK 2, type: socks5, server: s.example, port: 1}\n"
+    ]
+   }
+  },
+  "broken-on-the-disk": {
+   "profile": "log-level: silent\nmode: rule\nproxies:\n- {name: own, type: direct}\n- {name: rest, type: direct}\nproxy-providers:\n  far: {type: http, url: 'http://$server/p', path: far.yaml}\nproxy-groups:\n- {name: s, type: select, use: [far]}\n",
+   "home": {
+    "far.yaml": "proxies: [\n"
+   },
+   "pages": {
+    "/p": [
+     "200\n\nproxies:\n- {name: HK 1, type: direct}\n- {name: US 1, type: direct}\n- {name: HK 2, type: socks5, server: s.example, port: 1}\n"
+    ]
+   }
+  },
+  "broken-everywhere": {
+   "profile": "log-level: silent\nmode: rule\nproxies:\n- {name: own, type: direct}\n- {name: rest, type: direct}\nproxy-providers:\n  far: {type: http, url: 'http://$server/p', path: far.yaml}\nproxy-groups:\n- {name: s, type: select, use: [far]}\n",
+   "home": {
+    "far.yaml": "proxies: [\n"
+   },
+   "pages": {
+    "/p": [
+     "200\n\nproxies: []\n"
+    ]
+   }
+  },
+  "whole-profile": {
+   "profile": "log-level: silent\nmode: rule\nproxies:\n- {name: own, type: direct}\n- {name: rest, type: direct}\nproxy-providers:\n  far: {type: http, url: 'http://$server/p'}\nproxy-groups:\n- {name: s, type: select, use: [far]}\n",
+   "pages": {
+    "/p": [
+     "200\n\nmixed-port: 1\ndns:\n  enable: true\nproxies:\n- {name: HK 1, type: direct}\n- {name: US 1, type: direct}\n- {name: HK 2, type: socks5, server: s.example, port: 1}\nproxy-groups:\n- {name: g, type: select, proxies: [HK 1]}\nrules:\n- MATCH,g\n"
+    ]
+   }
+  },
+  "whole-profile-broken-elsewhere": {
+   "profile": "log-level: silent\nmode: rule\nproxies:\n- {name: own, type: direct}\n- {name: rest, type: direct}\nproxy-providers:\n  far: {type: http, url: 'http://$server/p'}\nproxy-groups:\n- {name: s, type: select, use: [far]}\n",
+   "pages": {
+    "/p": [
+     "200\n\nproxies:\n- {name: HK 1, type: direct}\n- {name: US 1, type: direct}\n- {name: HK 2, type: socks5, server: s.example, port: 1}\nrules:\n- 'MATCH\n"
+    ]
+   }
+  },
+  "whole-profile-with-anchors": {
+   "profile": "log-level: silent\nmode: rule\nproxies:\n- {name: own, type: direct}\n- {name: rest, type: direct}\nproxy-providers:\n  far: {type: http, url: 'http://$server/p'}\nproxy-groups:\n- {name: s, type: select, use: [far]}\n",
+   "pages": {
+    "/p": [
+     "200\n\ncommon: &c {type: direct}\nproxies:\n- {name: a, <<: *c}\n- {name: b, <<: *c}\n"
+    ]
+   }
+  },
+  "same-names": {
+   "profile": "log-level: silent\nmode: rule\nproxies:\n- {name: own, type: direct}\n- {name: rest, type: direct}\nproxy-providers:\n  far: {type: http, url: 'http://$server/p'}\nproxy-groups:\n- {name: s, type: select, use: [far]}\n",
+   "pages": {
+    "/p": [
+     "200\n\nproxies:\n- {name: a, type: direct}\n- {name: a, type: nothing}\n- {name: b, type: direct}\n"
+    ]
+   }
+  },
+  "one-is-broken": {
+   "profile": "log-level: silent\nmode: rule\nproxies:\n- {name: own, type: direct}\n- {name: rest, type: direct}\nproxy-providers:\n  far: {type: http, url: 'http://$server/p'}\nproxy-groups:\n- {name: s, type: select, use: [far]}\n",
+   "pages": {
+    "/p": [
+     "200\n\nproxies:\n- {name: a, type: direct}\n- {name: b, type: nothing}\n"
+    ]
+   }
+  },
+  "filters": {
+   "profile": "log-level: silent\nmode: rule\nproxies:\n- {name: own, type: direct}\n- {name: rest, type: direct}\nproxy-providers:\n  far: {type: http, url: 'http://$server/p', filter: 'US`HK', exclude-type: socks5, override: {additional-prefix: 'x '}}\nproxy-groups:\n- {name: s, type: select, use: [far]}\n",
+   "pages": {
+    "/p": [
+     "200\n\nproxies:\n- {name: HK 1, type: direct}\n- {name: US 1, type: direct}\n- {name: HK 2, type: socks5, server: s.example, port: 1}\n"
+    ]
+   }
+  },
+  "filter-matches-nothing": {
+   "profile": "log-level: silent\nmode: rule\nproxies:\n- {name: own, type: direct}\n- {name: rest, type: direct}\nproxy-providers:\n  far: {type: http, url: 'http://$server/p', filter: JP, path: far.yaml}\nproxy-groups:\n- {name: s, type: select, use: [far]}\n",
+   "pages": {
+    "/p": [
+     "200\n\nproxies:\n- {name: HK 1, type: direct}\n- {name: US 1, type: direct}\n- {name: HK 2, type: socks5, server: s.example, port: 1}\n"
+    ]
+   }
+  },
+  "links": {
+   "profile": "log-level: silent\nmode: rule\nproxies:\n- {name: own, type: direct}\n- {name: rest, type: direct}\nproxy-providers:\n  far: {type: http, url: 'http://$server/p'}\nproxy-groups:\n- {name: s, type: select, use: [far]}\n",
+   "pages": {
+    "/p": [
+     "200\n\ntrojan://pw@s.example:443#one\n"
+    ]
+   }
+  },
+  "redirect": {
+   "profile": "log-level: silent\nmode: rule\nproxies:\n- {name: own, type: direct}\n- {name: rest, type: direct}\nproxy-providers:\n  far: {type: http, url: 'http://$server/p'}\nproxy-groups:\n- {name: s, type: select, use: [far]}\n",
+   "pages": {
+    "/p": [
+     "302\nLocation: /q?a=b\n\n"
+    ],
+    "/q?a=b": [
+     "200\n\nproxies:\n- {name: HK 1, type: direct}\n- {name: US 1, type: direct}\n- {name: HK 2, type: socks5, server: s.example, port: 1}\n"
+    ]
+   }
+  },
+  "redirect-for-ever": {
+   "profile": "log-level: silent\nmode: rule\nproxies:\n- {name: own, type: direct}\n- {name: rest, type: direct}\nproxy-providers:\n  far: {type: http, url: 'http://$server/p'}\nproxy-groups:\n- {name: s, type: select, use: [far]}\n",
+   "pages": {
+    "/p": [
+     "302\nLocation: /p\n\n"
+    ]
+   }
+  },
+  "fields": {
+   "profile": "log-level: silent\nmode: rule\nproxies:\n- {name: own, type: direct}\n- {name: rest, type: direct}\nproxy-providers:\n  far: {type: http, url: 'http://$server/p', header: {x-KEY: [a, b], User-Agent: [me, you], Host: [other.example], accept: ['*/*']}}\n  in: {type: http, url: 'http://$login@$server/i', header: {Authorization: [x]}}\n  ua: {type: http, url: 'http://$server/u', header: {user-agent: ['']}}\n",
+   "pages": {
+    "/p": [
+     "200\n\nproxies:\n- {name: HK 1, type: direct}\n- {name: US 1, type: direct}\n- {name: HK 2, type: socks5, server: s.example, port: 1}\n"
+    ],
+    "/i": [
+     "200\n\nproxies:\n- {name: HK 1, type: direct}\n- {name: US 1, type: direct}\n- {name: HK 2, type: socks5, server: s.example, port: 1}\n"
+    ],
+    "/u": [
+     "200\n\nproxies:\n- {name: HK 1, type: direct}\n- {name: US 1, type: direct}\n- {name: HK 2, type: socks5, server: s.example, port: 1}\n"
+    ]
+   }
+  },
+  "agent-of-the-profile": {
+   "profile": "log-level: silent\nmode: rule\nproxies:\n- {name: own, type: direct}\n- {name: rest, type: direct}\nglobal-ua: mine\nproxy-providers:\n  far: {type: http, url: 'http://$server/p'}\n",
+   "pages": {
+    "/p": [
+     "200\n\nproxies:\n- {name: HK 1, type: direct}\n- {name: US 1, type: direct}\n- {name: HK 2, type: socks5, server: s.example, port: 1}\n"
+    ]
+   }
+  },
+  "tags": {
+   "profile": "log-level: silent\nmode: rule\nproxies:\n- {name: own, type: direct}\n- {name: rest, type: direct}\nproxy-providers:\n  far: {type: http, url: 'http://$server/p', path: far.yaml}\n  plain: {type: http, url: 'http://$server/q', path: q.yaml}\nproxy-groups:\n- {name: s, type: select, use: [far]}\n",
+   "pages": {
+    "/p": [
+     "200\nETag: \"v1\"\n\nproxies:\n- {name: HK 1, type: direct}\n- {name: US 1, type: direct}\n- {name: HK 2, type: socks5, server: s.example, port: 1}\n",
+     "304\nETag: \"v1\"\n",
+     "200\nETag: \"v2\"\n\nproxies: [{name: new, type: direct}]\n"
+    ],
+    "/q": [
+     "200\n\nproxies:\n- {name: HK 1, type: direct}\n- {name: US 1, type: direct}\n- {name: HK 2, type: socks5, server: s.example, port: 1}\n"
+    ]
+   },
+   "renews": 2
+  },
+  "no-tags": {
+   "profile": "log-level: silent\nmode: rule\nproxies:\n- {name: own, type: direct}\n- {name: rest, type: direct}\netag-support: false\nproxy-providers:\n  far: {type: http, url: 'http://$server/p', path: far.yaml}\n",
+   "pages": {
+    "/p": [
+     "200\nETag: \"v1\"\n\nproxies:\n- {name: HK 1, type: direct}\n- {name: US 1, type: direct}\n- {name: HK 2, type: socks5, server: s.example, port: 1}\n"
+    ]
+   },
+   "renews": 1
+  },
+  "renewed-by-something-broken": {
+   "profile": "log-level: silent\nmode: rule\nproxies:\n- {name: own, type: direct}\n- {name: rest, type: direct}\nproxy-providers:\n  far: {type: http, url: 'http://$server/p', path: far.yaml}\nproxy-groups:\n- {name: s, type: select, use: [far]}\n",
+   "pages": {
+    "/p": [
+     "200\n\nproxies:\n- {name: HK 1, type: direct}\n- {name: US 1, type: direct}\n- {name: HK 2, type: socks5, server: s.example, port: 1}\n",
+     "200\n\n<html>\n",
+     "503\n"
+    ]
+   },
+   "renews": 2
+  },
+  "through-a-proxy": {
+   "profile": "log-level: silent\nmode: rule\nproxies:\n- {name: own, type: direct}\n- {name: rest, type: direct}\nproxy-providers:\n  far: {type: http, url: 'http://$server/p', proxy: REJECT}\n  near: {type: http, url: 'http://$server/q', proxy: own}\nproxy-groups:\n- {name: s, type: select, use: [far]}\n- {name: n, type: select, use: [near]}\n",
+   "pages": {
+    "/p": [
+     "200\n\nproxies:\n- {name: HK 1, type: direct}\n- {name: US 1, type: direct}\n- {name: HK 2, type: socks5, server: s.example, port: 1}\n"
+    ],
+    "/q": [
+     "200\n\nproxies:\n- {name: HK 1, type: direct}\n- {name: US 1, type: direct}\n- {name: HK 2, type: socks5, server: s.example, port: 1}\n"
+    ]
+   }
+  },
+  "by-the-rules": {
+   "profile": "log-level: silent\nmode: rule\nproxies:\n- {name: own, type: direct}\n- {name: rest, type: direct}\nproxy-providers:\n  far: {type: http, url: 'http://$server/p'}\nproxy-groups:\n- {name: s, type: select, use: [far]}\nrules: ['MATCH,REJECT']\n",
+   "pages": {
+    "/p": [
+     "200\n\nproxies:\n- {name: HK 1, type: direct}\n- {name: US 1, type: direct}\n- {name: HK 2, type: socks5, server: s.example, port: 1}\n"
+    ]
+   }
+  },
+  "files": {
+   "profile": "log-level: silent\nmode: rule\nproxies:\n- {name: own, type: direct}\n- {name: rest, type: direct}\nproxy-providers:\n  far: {type: file, path: far.yaml}\n  none: {type: file, path: none.yaml}\nproxy-groups:\n- {name: s, type: select, use: [far]}\n- {name: n, type: select, use: [none]}\n",
+   "home": {
+    "far.yaml": "proxies:\n- {name: HK 1, type: direct}\n- {name: US 1, type: direct}\n- {name: HK 2, type: socks5, server: s.example, port: 1}\n"
+   }
+  },
+  "rules": {
+   "profile": "log-level: silent\nmode: rule\nproxies:\n- {name: own, type: direct}\n- {name: rest, type: direct}\nrule-providers:\n  t: {type: http, behavior: domain, format: text, url: 'http://$server/t'}\n  y: {type: http, behavior: domain, format: yaml, url: 'http://$server/y'}\n  i: {type: http, behavior: ipcidr, format: text, url: 'http://$server/i'}\n  c: {type: http, behavior: classical, format: text, url: 'http://$server/c'}\n  m: {type: http, behavior: domain, format: mrs, url: 'http://$server/m'}\n",
+   "pages": {
+    "/t": [
+     "200\n\na.example\n+.b.example\n# c\n"
+    ],
+    "/y": [
+     "200\n\npayload:\n- a.example\n- 'b.example'\n"
+    ],
+    "/i": [
+     "200\n\n192.0.2.0/24\nx\n"
+    ],
+    "/c": [
+     "200\n\nDOMAIN,a.example\nMATCH\n"
+    ],
+    "/m": [
+     "200\n\nnothing"
+    ]
+   }
+  },
+  "rules-with-payload": {
+   "profile": "log-level: silent\nmode: rule\nproxies:\n- {name: own, type: direct}\n- {name: rest, type: direct}\nrule-providers:\n  gone: {type: http, behavior: domain, format: text, url: 'http://$server/g', payload: [a.example]}\n  there: {type: http, behavior: domain, format: text, url: 'http://$server/t', payload: [a.example]}\n  off: {type: file, behavior: domain, format: text, path: off.txt, payload: [x.example, y.example]}\n  on: {type: file, behavior: domain, format: text, path: on.txt}\n",
+   "home": {
+    "on.txt": "a.example\n+.b.example\n# c\n"
+   },
+   "pages": {
+    "/t": [
+     "200\n\na.example\n+.b.example\n# c\n"
+    ]
+   }
+  },
+  "rules-fields": {
+   "profile": "log-level: silent\nmode: rule\nproxies:\n- {name: own, type: direct}\n- {name: rest, type: direct}\nrule-providers:\n  t: {type: http, behavior: domain, format: text, url: 'http://$server/t', header: {a: [b]}, path: lists/t.txt, size-limit: 1000}\n",
+   "pages": {
+    "/t": [
+     "200\n\na.example\n+.b.example\n# c\n"
+    ]
+   },
+   "renews": 1
+  }
+ }
+}

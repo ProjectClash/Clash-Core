@@ -1,0 +1,466 @@
+{
+  "profiles": {
+    "agent-of-the-profile": {
+      "groups": {},
+      "rules": {},
+      "files": {
+        "proxies/digest of http://$server/p": "proxies:\n- {name: HK 1, type: direct}\n- {name: US 1, type: direct}\n- {name: HK 2, type: socks5, server: s.example, port: 1}\n"
+      },
+      "asked": [
+        "GET /p\nAccept-Encoding: gzip\nUser-Agent: mine"
+      ]
+    },
+    "broken-everywhere": {
+      "groups": {
+        "s": [
+          "COMPATIBLE"
+        ]
+      },
+      "rules": {},
+      "files": {
+        "far.yaml": "proxies: [\n"
+      },
+      "asked": [
+        "GET /p\nAccept-Encoding: gzip\nUser-Agent: clash.meta/$version"
+      ]
+    },
+    "broken-on-the-disk": {
+      "groups": {
+        "s": [
+          "HK 1",
+          "US 1",
+          "HK 2"
+        ]
+      },
+      "rules": {},
+      "files": {
+        "far.yaml": "proxies:\n- {name: HK 1, type: direct}\n- {name: US 1, type: direct}\n- {name: HK 2, type: socks5, server: s.example, port: 1}\n"
+      },
+      "asked": [
+        "GET /p\nAccept-Encoding: gzip\nUser-Agent: clash.meta/$version"
+      ]
+    },
+    "by-the-rules": {
+      "groups": {
+        "s": [
+          "COMPATIBLE"
+        ]
+      },
+      "rules": {},
+      "files": {},
+      "asked": []
+    },
+    "fetched": {
+      "groups": {
+        "m": [
+          "own",
+          "HK 1",
+          "HK 2"
+        ],
+        "s": [
+          "HK 1",
+          "US 1",
+          "HK 2"
+        ]
+      },
+      "rules": {},
+      "files": {
+        "proxies/digest of http://$server/p": "proxies:\n- {name: HK 1, type: direct}\n- {name: US 1, type: direct}\n- {name: HK 2, type: socks5, server: s.example, port: 1}\n"
+      },
+      "asked": [
+        "GET /p\nAccept-Encoding: gzip\nUser-Agent: clash.meta/$version"
+      ]
+    },
+    "fetched-to-a-path": {
+      "groups": {
+        "s": [
+          "HK 1",
+          "US 1",
+          "HK 2"
+        ]
+      },
+      "rules": {},
+      "files": {
+        "sub/far.yaml": "proxies:\n- {name: HK 1, type: direct}\n- {name: US 1, type: direct}\n- {name: HK 2, type: socks5, server: s.example, port: 1}\n"
+      },
+      "asked": [
+        "GET /p?token=a%20b\nAccept-Encoding: gzip\nUser-Agent: clash.meta/$version"
+      ]
+    },
+    "fetched-with-payload": {
+      "groups": {
+        "s": [
+          "HK 1",
+          "US 1",
+          "HK 2"
+        ]
+      },
+      "rules": {},
+      "files": {
+        "proxies/digest of http://$server/p": "proxies:\n- {name: HK 1, type: direct}\n- {name: US 1, type: direct}\n- {name: HK 2, type: socks5, server: s.example, port: 1}\n"
+      },
+      "asked": [
+        "GET /p\nAccept-Encoding: gzip\nUser-Agent: clash.meta/$version"
+      ]
+    },
+    "fields": {
+      "groups": {},
+      "rules": {},
+      "files": {
+        "proxies/digest of http://$login@$server/i": "proxies:\n- {name: HK 1, type: direct}\n- {name: US 1, type: direct}\n- {name: HK 2, type: socks5, server: s.example, port: 1}\n",
+        "proxies/digest of http://$server/p": "proxies:\n- {name: HK 1, type: direct}\n- {name: US 1, type: direct}\n- {name: HK 2, type: socks5, server: s.example, port: 1}\n",
+        "proxies/digest of http://$server/u": "proxies:\n- {name: HK 1, type: direct}\n- {name: US 1, type: direct}\n- {name: HK 2, type: socks5, server: s.example, port: 1}\n"
+      },
+      "asked": [
+        "GET /i\nAccept-Encoding: gzip\nAuthorization: Basic bWU6cHc=\nUser-Agent: clash.meta/$version",
+        "GET /p\nAccept-Encoding: gzip\nAccept: */*\nUser-Agent: me\nX-Key: a\nX-Key: b",
+        "GET /u\nAccept-Encoding: gzip\nUser-Agent: clash.meta/$version"
+      ]
+    },
+    "files": {
+      "groups": {
+        "n": [
+          "COMPATIBLE"
+        ],
+        "s": [
+          "HK 1",
+          "US 1",
+          "HK 2"
+        ]
+      },
+      "rules": {},
+      "files": {
+        "far.yaml": "proxies:\n- {name: HK 1, type: direct}\n- {name: US 1, type: direct}\n- {name: HK 2, type: socks5, server: s.example, port: 1}\n"
+      },
+      "asked": []
+    },
+    "filter-matches-nothing": {
+      "groups": {
+        "s": [
+          "COMPATIBLE"
+        ]
+      },
+      "rules": {},
+      "files": {},
+      "asked": [
+        "GET /p\nAccept-Encoding: gzip\nUser-Agent: clash.meta/$version"
+      ]
+    },
+    "filters": {
+      "groups": {
+        "s": [
+          "x US 1",
+          "x HK 1"
+        ]
+      },
+      "rules": {},
+      "files": {
+        "proxies/digest of http://$server/p": "proxies:\n- {name: HK 1, type: direct}\n- {name: US 1, type: direct}\n- {name: HK 2, type: socks5, server: s.example, port: 1}\n"
+      },
+      "asked": [
+        "GET /p\nAccept-Encoding: gzip\nUser-Agent: clash.meta/$version"
+      ]
+    },
+    "gone": {
+      "groups": {
+        "e": [
+          "rest"
+        ],
+        "o": [
+          "own"
+        ],
+        "s": [
+          "COMPATIBLE"
+        ]
+      },
+      "rules": {},
+      "files": {},
+      "asked": [
+        "GET /p\nAccept-Encoding: gzip\nUser-Agent: clash.meta/$version"
+      ]
+    },
+    "gone-with-payload": {
+      "groups": {
+        "o": [
+          "own",
+          "stand"
+        ],
+        "s": [
+          "stand"
+        ]
+      },
+      "rules": {},
+      "files": {},
+      "asked": [
+        "GET /p\nAccept-Encoding: gzip\nUser-Agent: clash.meta/$version"
+      ]
+    },
+    "links": {
+      "groups": {
+        "s": [
+          "one"
+        ]
+      },
+      "rules": {},
+      "files": {
+        "proxies/digest of http://$server/p": "trojan://pw@s.example:443#one\n"
+      },
+      "asked": [
+        "GET /p\nAccept-Encoding: gzip\nUser-Agent: clash.meta/$version"
+      ]
+    },
+    "no-tags": {
+      "groups": {},
+      "rules": {},
+      "files": {
+        "far.yaml": "proxies:\n- {name: HK 1, type: direct}\n- {name: US 1, type: direct}\n- {name: HK 2, type: socks5, server: s.example, port: 1}\n"
+      },
+      "asked": [
+        "GET /p\nAccept-Encoding: gzip\nUser-Agent: clash.meta/$version",
+        "GET /p\nAccept-Encoding: gzip\nUser-Agent: clash.meta/$version"
+      ]
+    },
+    "on-the-disk": {
+      "groups": {
+        "s": [
+          "old"
+        ]
+      },
+      "rules": {},
+      "files": {
+        "far.yaml": "proxies: [{name: old, type: direct}]\n"
+      },
+      "asked": []
+    },
+    "one-is-broken": {
+      "groups": {
+        "s": [
+          "COMPATIBLE"
+        ]
+      },
+      "rules": {},
+      "files": {},
+      "asked": [
+        "GET /p\nAccept-Encoding: gzip\nUser-Agent: clash.meta/$version"
+      ]
+    },
+    "page": {
+      "groups": {
+        "s": [
+          "stand"
+        ]
+      },
+      "rules": {},
+      "files": {},
+      "asked": [
+        "GET /p\nAccept-Encoding: gzip\nUser-Agent: clash.meta/$version"
+      ]
+    },
+    "redirect": {
+      "groups": {
+        "s": [
+          "HK 1",
+          "US 1",
+          "HK 2"
+        ]
+      },
+      "rules": {},
+      "files": {
+        "proxies/digest of http://$server/p": "proxies:\n- {name: HK 1, type: direct}\n- {name: US 1, type: direct}\n- {name: HK 2, type: socks5, server: s.example, port: 1}\n"
+      },
+      "asked": [
+        "GET /p\nAccept-Encoding: gzip\nUser-Agent: clash.meta/$version",
+        "GET /q?a=b\nAccept-Encoding: gzip\nReferer: http://$server/p\nUser-Agent: clash.meta/$version"
+      ]
+    },
+    "redirect-for-ever": {
+      "groups": {
+        "s": [
+          "COMPATIBLE"
+        ]
+      },
+      "rules": {},
+      "files": {},
+      "asked": [
+        "GET /p\nAccept-Encoding: gzip\nReferer: http://$server/p\nUser-Agent: clash.meta/$version",
+        "GET /p\nAccept-Encoding: gzip\nReferer: http://$server/p\nUser-Agent: clash.meta/$version",
+        "GET /p\nAccept-Encoding: gzip\nReferer: http://$server/p\nUser-Agent: clash.meta/$version",
+        "GET /p\nAccept-Encoding: gzip\nReferer: http://$server/p\nUser-Agent: clash.meta/$version",
+        "GET /p\nAccept-Encoding: gzip\nReferer: http://$server/p\nUser-Agent: clash.meta/$version",
+        "GET /p\nAccept-Encoding: gzip\nReferer: http://$server/p\nUser-Agent: clash.meta/$version",
+        "GET /p\nAccept-Encoding: gzip\nReferer: http://$server/p\nUser-Agent: clash.meta/$version",
+        "GET /p\nAccept-Encoding: gzip\nReferer: http://$server/p\nUser-Agent: clash.meta/$version",
+        "GET /p\nAccept-Encoding: gzip\nReferer: http://$server/p\nUser-Agent: clash.meta/$version",
+        "GET /p\nAccept-Encoding: gzip\nUser-Agent: clash.meta/$version"
+      ]
+    },
+    "renewed-by-something-broken": {
+      "groups": {
+        "s": [
+          "HK 1",
+          "US 1",
+          "HK 2"
+        ]
+      },
+      "rules": {},
+      "files": {
+        "far.yaml": "proxies:\n- {name: HK 1, type: direct}\n- {name: US 1, type: direct}\n- {name: HK 2, type: socks5, server: s.example, port: 1}\n"
+      },
+      "asked": [
+        "GET /p\nAccept-Encoding: gzip\nUser-Agent: clash.meta/$version",
+        "GET /p\nAccept-Encoding: gzip\nUser-Agent: clash.meta/$version",
+        "GET /p\nAccept-Encoding: gzip\nUser-Agent: clash.meta/$version"
+      ]
+    },
+    "rules": {
+      "groups": {},
+      "rules": {
+        "c": 1,
+        "i": 1,
+        "m": 0,
+        "t": 2,
+        "y": 2
+      },
+      "files": {
+        "rules/digest of http://$server/c": "DOMAIN,a.example\nMATCH\n",
+        "rules/digest of http://$server/i": "192.0.2.0/24\nx\n",
+        "rules/digest of http://$server/t": "a.example\n+.b.example\n# c\n",
+        "rules/digest of http://$server/y": "payload:\n- a.example\n- 'b.example'\n"
+      },
+      "asked": [
+        "GET /c\nAccept-Encoding: gzip\nUser-Agent: clash.meta/$version",
+        "GET /i\nAccept-Encoding: gzip\nUser-Agent: clash.meta/$version",
+        "GET /m\nAccept-Encoding: gzip\nUser-Agent: clash.meta/$version",
+        "GET /t\nAccept-Encoding: gzip\nUser-Agent: clash.meta/$version",
+        "GET /y\nAccept-Encoding: gzip\nUser-Agent: clash.meta/$version"
+      ]
+    },
+    "rules-fields": {
+      "groups": {},
+      "rules": {
+        "t": 2
+      },
+      "files": {
+        "lists/t.txt": "a.example\n+.b.example\n# c\n"
+      },
+      "asked": [
+        "GET /t\nA: b\nAccept-Encoding: gzip\nUser-Agent: clash.meta/$version",
+        "GET /t\nA: b\nAccept-Encoding: gzip\nUser-Agent: clash.meta/$version"
+      ]
+    },
+    "rules-with-payload": {
+      "groups": {},
+      "rules": {
+        "gone": 1,
+        "off": 2,
+        "on": 2,
+        "there": 2
+      },
+      "files": {
+        "on.txt": "a.example\n+.b.example\n# c\n",
+        "rules/digest of http://$server/t": "a.example\n+.b.example\n# c\n"
+      },
+      "asked": [
+        "GET /g\nAccept-Encoding: gzip\nUser-Agent: clash.meta/$version",
+        "GET /t\nAccept-Encoding: gzip\nUser-Agent: clash.meta/$version"
+      ]
+    },
+    "same-names": {
+      "groups": {
+        "s": [
+          "a",
+          "b"
+        ]
+      },
+      "rules": {},
+      "files": {
+        "proxies/digest of http://$server/p": "proxies:\n- {name: a, type: direct}\n- {name: a, type: nothing}\n- {name: b, type: direct}\n"
+      },
+      "asked": [
+        "GET /p\nAccept-Encoding: gzip\nUser-Agent: clash.meta/$version"
+      ]
+    },
+    "tags": {
+      "groups": {
+        "s": [
+          "new"
+        ]
+      },
+      "rules": {},
+      "files": {
+        "far.yaml": "proxies: [{name: new, type: direct}]\n",
+        "q.yaml": "proxies:\n- {name: HK 1, type: direct}\n- {name: US 1, type: direct}\n- {name: HK 2, type: socks5, server: s.example, port: 1}\n"
+      },
+      "asked": [
+        "GET /p\nAccept-Encoding: gzip\nIf-None-Match: \"v1\"\nUser-Agent: clash.meta/$version",
+        "GET /p\nAccept-Encoding: gzip\nIf-None-Match: \"v1\"\nUser-Agent: clash.meta/$version",
+        "GET /p\nAccept-Encoding: gzip\nUser-Agent: clash.meta/$version",
+        "GET /q\nAccept-Encoding: gzip\nUser-Agent: clash.meta/$version",
+        "GET /q\nAccept-Encoding: gzip\nUser-Agent: clash.meta/$version",
+        "GET /q\nAccept-Encoding: gzip\nUser-Agent: clash.meta/$version"
+      ]
+    },
+    "through-a-proxy": {
+      "groups": {
+        "n": [
+          "HK 1",
+          "US 1",
+          "HK 2"
+        ],
+        "s": [
+          "COMPATIBLE"
+        ]
+      },
+      "rules": {},
+      "files": {
+        "proxies/digest of http://$server/q": "proxies:\n- {name: HK 1, type: direct}\n- {name: US 1, type: direct}\n- {name: HK 2, type: socks5, server: s.example, port: 1}\n"
+      },
+      "asked": [
+        "GET /q\nAccept-Encoding: gzip\nUser-Agent: clash.meta/$version"
+      ]
+    },
+    "whole-profile": {
+      "groups": {
+        "s": [
+          "HK 1",
+          "US 1",
+          "HK 2"
+        ]
+      },
+      "rules": {},
+      "files": {
+        "proxies/digest of http://$server/p": "mixed-port: 1\ndns:\n  enable: true\nproxies:\n- {name: HK 1, type: direct}\n- {name: US 1, type: direct}\n- {name: HK 2, type: socks5, server: s.example, port: 1}\nproxy-groups:\n- {name: g, type: select, proxies: [HK 1]}\nrules:\n- MATCH,g\n"
+      },
+      "asked": [
+        "GET /p\nAccept-Encoding: gzip\nUser-Agent: clash.meta/$version"
+      ]
+    },
+    "whole-profile-broken-elsewhere": {
+      "groups": {
+        "s": [
+          "COMPATIBLE"
+        ]
+      },
+      "rules": {},
+      "files": {},
+      "asked": [
+        "GET /p\nAccept-Encoding: gzip\nUser-Agent: clash.meta/$version"
+      ]
+    },
+    "whole-profile-with-anchors": {
+      "groups": {
+        "s": [
+          "a",
+          "b"
+        ]
+      },
+      "rules": {},
+      "files": {
+        "proxies/digest of http://$server/p": "common: &c {type: direct}\nproxies:\n- {name: a, <<: *c}\n- {name: b, <<: *c}\n"
+      },
+      "asked": [
+        "GET /p\nAccept-Encoding: gzip\nUser-Agent: clash.meta/$version"
+      ]
+    }
+  }
+}
