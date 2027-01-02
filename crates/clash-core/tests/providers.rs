@@ -367,6 +367,30 @@ async fn what_a_server_gets_wrong_costs_no_good_file() {
         "/gone" => answer(stream, "410 Gone", "", "three.example\n"),
         "/not-asked" => answer(stream, "304 Not Modified", "", ""),
         "/round" => answer(stream, "302 Found", "Location: /round\r\n", ""),
+        "/packed" => {
+            let body = b"\x1f\x8b\x08\x00three.example\nfour.example\n";
+            let head = b"HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: 31\r\n\r\n";
+            let _ = stream.write_all(&[&head[..], body].concat());
+        }
+        "/sentence" => answer(
+            stream,
+            "200 OK",
+            "",
+            "Too many requests, please try again later\n",
+        ),
+        "/long-line" => {
+            let head = format!(
+                "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n1;{}",
+                "x".repeat(50_000)
+            );
+            let _ = stream.write_all(head.as_bytes());
+            hold(stream);
+        }
+        "/long-trailer" => {
+            let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\ne\r\nthree.example\n\r\n0\r\n");
+            let _ = stream.write_all("a: b\r\n".repeat(1000).as_bytes());
+            hold(stream);
+        }
         "/no-http" => drop(stream.write_all(b"220 smtp.example\r\n\r\n")),
         _ => {}
     });
@@ -385,6 +409,10 @@ async fn what_a_server_gets_wrong_costs_no_good_file() {
         "not-asked",
         "round",
         "no-http",
+        "packed",
+        "sentence",
+        "long-line",
+        "long-trailer",
         "nothing",
     ];
     let mut profile = "rule-providers:\n".to_owned();
@@ -418,6 +446,78 @@ async fn what_a_server_gets_wrong_costs_no_good_file() {
         assert_eq!(home.read(&format!("p/{name}")).unwrap(), PROXIES, "{name}");
     }
     until("nothing is left behind", || home.all() == before).await;
+}
+
+#[tokio::test]
+async fn a_file_may_not_be_endless_without_a_limit_of_the_profile() {
+    let home = Folder::new("a_file_may_not_be_endless");
+    let server = Server::start(|_, _, stream| {
+        let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 134217729\r\n\r\n");
+        hold(stream);
+    });
+    let profile = format!(
+        "rule-providers:\n{}",
+        rules("long", server.port, "/", ", path: a")
+    );
+    let mut core = Running::start(&profile, &home).await;
+    core.hear("long pull error: the file is longer than 134217728 bytes")
+        .await;
+}
+
+#[tokio::test]
+async fn servers_that_are_slow_hold_up_nobody() {
+    let home = Folder::new("servers_that_are_slow");
+    let slow = Server::start(|path, _, stream| {
+        let _ = stream.write_all(b"HTTP/1.1 200 OK\r\n\r\n");
+        // One says hardly anything, and four are as quick as they have to be.
+        let (piece, pause) = match path {
+            "/0" => ("#", 200),
+            _ => (&*"# nothing\n".repeat(2000), 250),
+        };
+        while stream.write_all(piece.as_bytes()).is_ok() {
+            std::thread::sleep(Duration::from_millis(pause));
+        }
+    });
+    let good = Server::of(&[("/r", DOMAINS)]);
+    let mut profile = "rule-providers:\n".to_owned();
+    for name in ["0", "1", "2", "3", "4"] {
+        profile += &rules(
+            &format!("s{name}"),
+            slow.port,
+            &format!("/{name}"),
+            &format!(", path: '{name}'"),
+        );
+    }
+    profile += &rules("zz", good.port, "/r", ", path: zz");
+    let begun = Instant::now();
+    let mut core = Running::start(&profile, &home).await;
+    for _ in 0..2250 {
+        if core.rules("zz") == 2 && core.heard("s0 pull error: context deadline exceeded") > 0 {
+            break;
+        }
+        sleep(Duration::from_millis(20)).await;
+    }
+    assert_eq!(core.rules("zz"), 2, "after {:?}", begun.elapsed());
+    assert_eq!(core.heard("s0 pull error: context deadline exceeded"), 1);
+    assert_eq!(core.heard("s1 pull error"), 0);
+}
+
+#[tokio::test]
+async fn what_an_app_asks_for_waits_for_no_other_server() {
+    let home = Folder::new("what_an_app_asks_for");
+    let silent = Server::start(|_, _, stream| hold(stream));
+    let good = Server::of(&[("/r", DOMAINS)]);
+    let mut profile = "rule-providers:\n".to_owned();
+    for name in ["a", "b", "c", "d"] {
+        profile += &rules(name, silent.port, &format!("/{name}"), "");
+    }
+    profile += &rules("zz", good.port, "/r", "");
+    home.write("zz", DOMAINS);
+    let profile = profile.replace("/r'}", "/r', path: zz}");
+    let core = Running::start(&profile, &home).await;
+    until("all places are taken", || silent.count() == 4).await;
+    let asked = tokio::time::timeout(Duration::from_secs(10), core.core.renew_rules("zz"));
+    assert!(!asked.await.expect("it waits for the others").unwrap());
 }
 
 #[tokio::test]
@@ -727,6 +827,16 @@ async fn no_key_of_an_address_is_told() {
             "Location: http://[key-in-place\r\n",
             "",
         ),
+        path if path.contains("echo") => answer(
+            stream,
+            "200 OK",
+            "",
+            &format!("no such file: {path}\n{path} a/b\n"),
+        ),
+        path if path.contains("type") => {
+            let body = format!("proxies: [{{name: a, type: '{path}'}}]\n");
+            answer(stream, "200 OK", "", &body);
+        }
         _ => answer(stream, "200 OK", "", "key-in-body: [\n"),
     });
     let port = server.port;
@@ -740,7 +850,7 @@ async fn no_key_of_an_address_is_told() {
         names.push(name);
     };
     let login = ["key-in-name", "key-in-word"].join(":");
-    for path in ["status", "list", "round", "odd", "broken"] {
+    for path in ["status", "list", "round", "odd", "broken", "echo"] {
         add(
             "mrs",
             format!("http://{login}@127.0.0.1:{port}/key-in-path/{path}?a=key-in-query#key-in-end"),
@@ -760,6 +870,12 @@ async fn no_key_of_an_address_is_told() {
     );
     add("text", "http://127.0.0.1:key-in-port/".to_owned());
     add("text", "key-in-all".to_owned());
+    let address = format!("http://127.0.0.1:{port}/key-in-path/type?a=key-in-query");
+    profile += &format!(
+        "  nets: {{type: http, behavior: ipcidr, format: text, url: 'http://127.0.0.1:{port}/key-in-path/echo'}}\n"
+    );
+    profile += &format!("proxy-providers:\n  kind: {{type: http, url: '{address}'}}\n");
+    names.extend(["nets", "kind"].map(str::to_owned));
     let mut core = Running::start(&profile, &home).await;
     until("all are done", || {
         let done = |name: &String| core.heard(&format!("[Provider] {name}")) > 0;
@@ -1088,10 +1204,24 @@ async fn files_of_this_machine_are_read_again_once_they_change() {
     if longest < Duration::from_millis(900) {
         assert_eq!(core.heard("late's content update"), 2);
     }
+    // A link may be made to lead to a newer file.
+    home.write("new", "1.example\n2.example\n3.example\n");
+    std::os::unix::fs::symlink("new", home.0.join("link")).unwrap();
+    fs::rename(home.0.join("link"), home.0.join("a.txt")).unwrap();
+    until("it is read by its new name", || core.rules("a") == 3).await;
+    let given = home.0.join("given");
+    fs::write(&given, DOMAINS).unwrap();
+    assert!(core.core.hand_over_rules("a", &given).await.unwrap());
+    assert_eq!(home.read("new").unwrap(), DOMAINS, "the link stays one");
+    assert!(
+        fs::symlink_metadata(home.0.join("a.txt"))
+            .unwrap()
+            .is_symlink()
+    );
     fs::remove_file(home.0.join("a.txt")).unwrap();
     sleep(Duration::from_millis(2500)).await;
     assert_eq!(core.rules("a"), 2, "what was there stays in use");
-    assert_eq!(core.heard("a's content update"), 1);
+    assert_eq!(core.heard("a's content update"), 3);
 }
 
 #[tokio::test]
@@ -1123,6 +1253,10 @@ async fn each_provider_has_its_own_limit() {
         (0, 2, 2)
     );
     assert_eq!(home.all(), ["any.txt", "exact.txt"]);
+    drop(core);
+    // It is about what comes. A copy that is there is used, however long it is.
+    home.write("short.txt", DOMAINS);
+    assert_eq!(Running::start(&profile, &home).await.rules("short"), 2);
 }
 
 #[tokio::test]

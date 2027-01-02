@@ -156,7 +156,7 @@ impl RuleSet {
                 let line = String::from_utf8_lossy(line);
                 let line = line.trim();
                 if !line.is_empty() && !line.starts_with('#') && !line.starts_with("//") {
-                    entries.insert(line);
+                    entries.insert_from_file(line)?;
                 }
                 Ok(())
             })?,
@@ -253,6 +253,9 @@ impl RuleSet {
 
 struct Collector<'a> {
     count: i64,
+    behavior: Behavior,
+    /// What all entries weighed so far.
+    weight: u64,
     list: List,
     geo: &'a Geo,
     warn: &'a mut dyn FnMut(String),
@@ -273,10 +276,22 @@ impl<'a> Collector<'a> {
         };
         Self {
             count: 0,
+            behavior,
+            weight: 0,
             list,
             geo,
             warn,
         }
+    }
+
+    /// Takes an entry of a file, unless there are too many.
+    fn insert_from_file(&mut self, entry: &str) -> Result<(), Error> {
+        self.weight += weight(entry, self.behavior);
+        if self.weight > HEAVIEST {
+            return error("the file has too many entries");
+        }
+        self.insert(entry);
+        Ok(())
     }
 
     fn insert(&mut self, entry: &str) {
@@ -328,7 +343,21 @@ fn rule(line: &str, geo: &Geo) -> Result<Rule, String> {
 }
 
 /// How long a line may be. No entry is that long, and a file without an end of a line is not to be held as a whole.
-const LONGEST_LINE: u64 = 1 << 24;
+const LONGEST_LINE: u64 = 1 << 20;
+
+/// How much the entries of a file may weigh in all: two million names, or a million rules. What is made of them stays in memory,
+/// where a rule takes some hundred bytes even if its line has ten.
+const HEAVIEST: u64 = 4_000_000;
+
+/// What an entry weighs: more the longer it is, and a pattern far more, as it is compiled.
+fn weight(entry: &str, behavior: Behavior) -> u64 {
+    let length = entry.len() as u64 / 64;
+    match behavior {
+        Behavior::Domain | Behavior::IpCidr => 2 + length,
+        Behavior::Classical if entry.contains("REGEX") => 2000 + 16 * length,
+        Behavior::Classical => 4 + 16 * length,
+    }
+}
 
 /// Goes through the lines of a file, each with its line break.
 fn each_line(
@@ -373,12 +402,12 @@ fn from_yaml(file: impl BufRead, entries: &mut Collector<'_>) -> Result<(), Erro
         if matches!(document.as_slice(), b"payload:\n" | b"payload:\r\n")
             && let Some(entry) = simple_item(line)
         {
-            entries.insert(entry);
+            entries.insert_from_file(entry)?;
             return Ok(());
         }
         document.extend_from_slice(line);
         if read_into(&document, &mut found).is_ok() {
-            entries.insert(found.first());
+            entries.insert_from_file(found.first())?;
         }
         Ok(())
     })
@@ -524,6 +553,8 @@ impl<R: Read> Binary<R> {
 
 #[cfg(test)]
 mod tests {
+    use std::io::Cursor;
+
     use super::*;
 
     #[test]
@@ -583,6 +614,38 @@ mod tests {
         let read = |most| binary(&*file, Behavior::Domain, most).unwrap_err().0;
         assert_eq!(read(2 << 20), "version is invalid");
         assert_eq!(read(1 << 20), "unexpected EOF");
+    }
+
+    /// How much is made of a file has a bound, whatever it holds.
+    #[test]
+    fn a_file_has_no_more_entries_than_memory_has_room_for() {
+        let read = |line: &str, count: u64, behavior, format| {
+            let file = Cursor::new(line.repeat(usize::try_from(count).unwrap()));
+            let read = RuleSet::read_from(file, behavior, format, &Geo::default(), &mut |_| {});
+            read.map(|set| set.count()).map_err(|why| why.0)
+        };
+        let many = || Err("the file has too many entries".to_owned());
+        let (domain, classical) = (Behavior::Domain, Behavior::Classical);
+        let most = HEAVIEST / 2;
+        assert_eq!(read("a b.\n", most, domain, Format::Text), Ok(0));
+        assert_eq!(read("a b.\n", most + 1, domain, Format::Text), many());
+        assert_eq!(
+            read("DST-PORT,x\n", HEAVIEST / 4 + 1, classical, Format::Text),
+            many()
+        );
+        assert_eq!(
+            read("DOMAIN-REGEX,a\n", 2001, classical, Format::Text),
+            many()
+        );
+        let long = format!("AND,(({}(A,b))),x\n", "(A,b),".repeat(1000));
+        assert_eq!(read(&long, 5000, classical, Format::Text), many());
+        let list = format!(
+            "payload:\n{}",
+            "- a\n".repeat(usize::try_from(most + 1).unwrap())
+        );
+        assert_eq!(read(&list, 1, Behavior::IpCidr, Format::Yaml), many());
+        let line = "a".repeat(1 << 20);
+        assert!(read(&line, 1, domain, Format::Text).is_err_and(|why| why == "a line is too long"));
     }
 
     /// The short way has to give what the long one gives, or leave the line to it.

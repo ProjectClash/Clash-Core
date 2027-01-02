@@ -294,6 +294,23 @@
         "GET /p\nAccept-Encoding: gzip\nUser-Agent: clash.meta/$version"
       ]
     },
+    "redirect-with-a-login": {
+      "groups": {
+        "s": [
+          "HK 1",
+          "US 1",
+          "HK 2"
+        ]
+      },
+      "rules": {},
+      "files": {
+        "proxies/digest of http://$login@$server/p": "proxies:\n- {name: HK 1, type: direct}\n- {name: US 1, type: direct}\n- {name: HK 2, type: socks5, server: s.example, port: 1}\n"
+      },
+      "asked": [
+        "GET /p\nAccept-Encoding: gzip\nAuthorization: Basic bWU6cHc=\nUser-Agent: clash.meta/$version",
+        "GET /q?a=b\nAccept-Encoding: gzip\nAuthorization: Basic bWU6cHc=\nReferer: http://$server/p\nUser-Agent: clash.meta/$version"
+      ]
+    },
     "renewed-by-something-broken": {
       "groups": {
         "s": [

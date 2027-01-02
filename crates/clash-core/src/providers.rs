@@ -514,10 +514,6 @@ impl Drop for Mark {
 
 impl Place {
     pub fn new(path: PathBuf) -> Self {
-        // A link stays one, and the file it leads to is the one that changes.
-        let is_link = fs::symlink_metadata(&path).is_ok_and(|file| file.is_symlink());
-        let target = is_link.then(|| fs::canonicalize(&path).ok()).flatten();
-        let path = target.unwrap_or(path);
         let mut all = lock(&LOCKS);
         all.retain(|_, locks| locks.strong_count() > 0);
         let known = all.get(&path).and_then(Weak::upgrade);
@@ -640,7 +636,20 @@ impl Place {
 
     /// Puts what came in the place of what is there. Gives the stamp of it.
     pub fn replace(&self) -> io::Result<Option<Stamp>> {
-        fs::rename(self.of(Which::Part), &self.path)?;
+        let part = self.of(Which::Part);
+        if fs::symlink_metadata(&self.path).is_ok_and(|file| file.is_symlink()) {
+            // A link stays one, and the file it leads to is the one that changes. That one may lie on another disk.
+            let target = fs::canonicalize(&self.path)?;
+            let mut beside = target.clone().into_os_string();
+            beside.push(".part");
+            let copied = fs::copy(&part, &beside).and_then(|_| fs::rename(&beside, &target));
+            if copied.is_err() {
+                let _ = fs::remove_file(&beside);
+            }
+            copied?;
+        } else {
+            fs::rename(part, &self.path)?;
+        }
         let note = self.note();
         if note.fatal.is_some() {
             self.set_note(&Note {

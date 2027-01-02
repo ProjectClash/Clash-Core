@@ -279,6 +279,17 @@
     ]
    },
    "renews": 1
+  },
+  "redirect-with-a-login": {
+   "profile": "log-level: silent\nmode: rule\nproxies:\n- {name: own, type: direct}\n- {name: rest, type: direct}\nproxy-providers:\n  far: {type: http, url: 'http://$login@$server/p'}\nproxy-groups:\n- {name: s, type: select, use: [far]}\n",
+   "pages": {
+    "/p": [
+     "302\nLocation: /q?a=b\n\n"
+    ],
+    "/q?a=b": [
+     "200\n\nproxies:\n- {name: HK 1, type: direct}\n- {name: US 1, type: direct}\n- {name: HK 2, type: socks5, server: s.example, port: 1}\n"
+    ]
+   }
   }
  }
 }

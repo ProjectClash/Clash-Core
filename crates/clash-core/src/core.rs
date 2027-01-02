@@ -86,6 +86,9 @@ impl Core {
 
     /// Looks for a newer file of one of `proxy-providers` now. Gives whether there was one.
     ///
+    /// Its proxies are checked and kept on the disk. Groups have them from the next profile or start on, as their members do not
+    /// change while a profile is at work yet.
+    ///
     /// # Errors
     /// Returns why there is none. What was there before stays in use.
     pub async fn renew_proxies(&self, name: &str) -> Result<bool, Error> {

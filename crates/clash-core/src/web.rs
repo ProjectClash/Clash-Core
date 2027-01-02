@@ -291,6 +291,12 @@ where
 {
     let no_url = |_| io::Error::other(crate::url::NO_URL);
     let mut url = Url::parse(url).map_err(no_url)?;
+    if url.user.is_some() {
+        // It stays for other pages of the same server.
+        fields.retain(|(name, _)| !name.eq_ignore_ascii_case("Authorization"));
+        let password = url.password().unwrap_or_default();
+        fields.push(login_field(url.user_name(), password));
+    }
     for _ in 0..HOPS {
         let is_plain = url.scheme == "http";
         if !is_plain && url.scheme != "https" {

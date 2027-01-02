@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 use std::io::{BufRead, Read, Seek, SeekFrom};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use fancy_regex::Regex;
@@ -266,13 +266,19 @@ impl ProxyProvider {
         most: usize,
     ) -> Option<Vec<Arc<Outbound>>> {
         let (cutter, done) = (Mutex::new(Cutter::new(file, most)), Mutex::new(Vec::new()));
-        let is_plain = AtomicBool::new(true);
+        let (is_plain, count) = (AtomicBool::new(true), AtomicUsize::new(0));
         let next = || lock(&cutter).next();
         let work = |first: Option<(usize, Vec<u8>)>| {
             let mut part = first;
             while let Some((at, text)) = part.take() {
                 match self.read_part(&text).filter(|_| is_plain.load(Relaxed)) {
-                    Some(proxies) => lock(&done).push((at, proxies)),
+                    Some(proxies) => {
+                        let more = proxies.as_ref().map_or(0, Vec::len);
+                        if count.fetch_add(more, Relaxed) + more > MOST_PROXIES {
+                            return is_plain.store(false, Relaxed);
+                        }
+                        lock(&done).push((at, proxies));
+                    }
                     None => return is_plain.store(false, Relaxed),
                 }
                 part = next();
@@ -334,6 +340,9 @@ impl ProxyProvider {
     /// # Errors
     /// Returns what is wrong with one of them, or that none is left.
     pub fn take(&self, list: &[Map<Value>]) -> Result<Vec<Arc<Outbound>>, Error> {
+        if list.len() > MOST_PROXIES {
+            return error("the file has too many proxies");
+        }
         let mut taking = Taking::new(self);
         for (at, fields) in list.iter().enumerate() {
             if let Some(one) = self.pick(at, fields.clone()) {
@@ -358,6 +367,9 @@ fn has_too_many(text: &[u8]) -> bool {
     let ends = |byte: &&u8| matches!(byte, b',' | b'\n' | b'\r' | b':' | b'[' | b'{');
     text.len() > MOST_VALUES && text.iter().filter(ends).count() > MOST_VALUES
 }
+
+/// How many proxies a file may have. Each takes more than a kilobyte for as long as the profile is at work.
+const MOST_PROXIES: usize = 250_000;
 
 /// How long a part is that is read at once.
 const PART: usize = 32 << 10;
@@ -742,6 +754,21 @@ mod tests {
             &plain,
             b"proxies:\n- {name: \xff, type: direct}\n"
         ));
+    }
+
+    #[test]
+    fn a_file_has_no_more_proxies_than_memory_has_room_for() {
+        use std::fmt::Write;
+
+        let plain = provider("{}");
+        let mut text = "proxies:\n".to_owned();
+        for number in 0..=super::MOST_PROXIES {
+            let _ = writeln!(text, "- {{name: n{number}, type: direct}}");
+        }
+        assert_eq!(
+            plain.read_from(Cursor::new(&text)).unwrap_err().0,
+            "the file has too many proxies"
+        );
     }
 
     #[test]

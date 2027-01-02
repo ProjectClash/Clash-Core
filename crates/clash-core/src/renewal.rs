@@ -14,7 +14,7 @@ use std::time::{Duration, SystemTime};
 use bytes::Bytes;
 use md5::Md5;
 use sha2::{Digest, Sha256};
-use tokio::sync::{Notify, Semaphore, mpsc};
+use tokio::sync::{Notify, Semaphore, SemaphorePermit, mpsc};
 use tokio::time::{Instant, sleep, timeout_at};
 
 use crate::config::raw::{COMPATIBLE_WITH, LogLevel};
@@ -25,7 +25,7 @@ use crate::stream::{BoxStream, Holding};
 use crate::tunnel::{Session, Tunnel};
 use crate::web::{Coming, fetch_by};
 
-/// How many files are fetched at a time.
+/// How many files are fetched at a time, beside those that take longer than [`PATIENCE`].
 const AT_ONCE: usize = 4;
 /// How long it may take until a file begins to come, and how long nothing at all may come.
 const PATIENCE: Duration = Duration::from_secs(20);
@@ -108,6 +108,44 @@ enum Where {
         proxy: String,
         fields: Vec<(String, Vec<u8>)>,
     },
+}
+
+/// Stands for an error that says too much.
+const HIDDEN: &str = "what is wrong is not told, as that repeats a part of the address";
+/// How many letters in a row tell that a text repeats a key. Errors about YAML quote less than that of what a file says.
+const REPEATED: usize = 8;
+
+impl Where {
+    /// Whether a text repeats something that only the profile and the server should know.
+    fn is_in(&self, text: &str) -> bool {
+        let Self::Web { url, fields, .. } = self else {
+            return false;
+        };
+        // The server itself is no secret.
+        let rest = url.split_once("://").map_or(&**url, |(_, rest)| rest);
+        let (host, path) = rest.split_at(rest.find(['/', '?']).unwrap_or(rest.len()));
+        let login = host.rsplit_once('@').map_or("", |(login, _)| login);
+        let clear = crate::url::Url::parse(url).unwrap_or_default();
+        let (name, password) = clear.user.clone().unwrap_or_default();
+        let mut secrets = vec![
+            login,
+            path,
+            &clear.path,
+            &name,
+            password.as_deref().unwrap_or(""),
+        ];
+        let values = fields.iter().filter(|(name, _)| name != "User-Agent");
+        secrets.extend(values.filter_map(|(_, value)| std::str::from_utf8(value).ok()));
+        let text = text.to_ascii_lowercase();
+        secrets.iter().any(|secret| {
+            let secret = secret.to_ascii_lowercase();
+            let mut parts = secret.split(|letter| "/?&=:;, ".contains(letter));
+            parts.any(|part| {
+                let mut runs = part.as_bytes().windows(REPEATED);
+                runs.any(|run| text.as_bytes().windows(REPEATED).any(|one| one == run))
+            })
+        })
+    }
 }
 
 /// A file that comes from one place, for all that want it.
@@ -418,11 +456,12 @@ impl Files {
         let mut all = Vec::new();
         let built = place.build(Which::Kept, |file| {
             (kept.users.iter())
-                .map(|user| user.make(config, BufReader::with_capacity(64 << 10, &file)))
+                .map(|user| user.make(config, BufReader::with_capacity(64 << 10, &file), false))
                 .collect::<Vec<_>>()
         });
         let failed = |user: &User, why: &str| {
             let name = &user.name;
+            let why = if origin.from.is_in(why) { HIDDEN } else { why };
             let level = match origin.from {
                 Where::Disk => LogLevel::Error,
                 Where::Web { .. } => LogLevel::Warning,
@@ -479,16 +518,20 @@ impl std::fmt::Display for NotBuilt {
 }
 
 impl User {
-    /// Makes of a file what this provider gives. What is left out of the file is told beside it.
+    /// Makes of a file what this provider gives. What is left out of the file is told beside it. `comes` says that the file is not
+    /// one that was kept, so that the limit of the provider counts.
     fn make(
         &self,
         config: &Config,
         mut file: impl io::BufRead + io::Seek + Send,
+        comes: bool,
     ) -> (Result<Made, String>, Vec<String>) {
         let (mut said, mut count) = (Vec::new(), 0);
+        // What a server wrote is not told word for word, as it may repeat its address.
+        let told = if self.is_fetched { 0 } else { TOLD };
         let mut warn = |why: String| {
             count += 1;
-            if count <= TOLD {
+            if count <= told {
                 said.push(why);
             }
         };
@@ -498,7 +541,7 @@ impl User {
                 .seek(io::SeekFrom::End(0))
                 .map_err(|why| why.to_string())?;
             file.rewind().map_err(|why| why.to_string())?;
-            if self.limit > 0 && length > self.limit {
+            if comes && self.limit > 0 && length > self.limit {
                 return Err(too_large(self.limit));
             }
             let gone = || "there is no such provider".to_owned();
@@ -514,20 +557,25 @@ impl User {
                     if self.is_fetched && format == Format::Text && is_page(&mut file)? {
                         return Err("it is a page, and no list".to_owned());
                     }
-                    let read = RuleSet::read_from(file, behavior, format, &config.geo, &mut warn);
+                    let read =
+                        RuleSet::read_from(&mut file, behavior, format, &config.geo, &mut warn);
                     let read = read.map_err(|why| why.0)?;
                     if self.is_fetched && read.count() <= 0 {
                         return Err("it has no entry".to_owned());
+                    }
+                    if self.is_fetched && format == Format::Text && length <= LONGEST_WORDS {
+                        file.rewind().map_err(|why| why.to_string())?;
+                        if is_prose(&mut file) {
+                            return Err("it is a text, and no list".to_owned());
+                        }
                     }
                     Ok(Made::Rules(read))
                 }
             }
         })();
-        if count > TOLD {
-            let (name, more) = (&self.name, count - TOLD);
-            said.push(format!(
-                "[Provider] {name}: {more} more entries were left out"
-            ));
+        if count > told && made.is_ok() {
+            let (name, more) = (&self.name, count - told);
+            said.push(format!("[Provider] {name}: {more} entries were left out"));
         }
         (made, said)
     }
@@ -547,6 +595,24 @@ impl User {
             }
         }
     }
+}
+
+/// How long a file is at most that is looked at for words. What servers say in place of a file is short.
+const LONGEST_WORDS: u64 = 4096;
+
+/// Whether most lines of a file are several words, as in a sentence. No entry has a space in it, but each passes for a domain.
+fn is_prose(file: impl io::BufRead) -> bool {
+    let (mut words, mut entries) = (0, 0);
+    for line in file.split(b'\n').map_while(Result::ok) {
+        let line = line.trim_ascii();
+        match line.first() {
+            None | Some(b'#') => {}
+            _ if line.starts_with(b"//") => {}
+            _ if line.contains(&b' ') => words += 1,
+            _ => entries += 1,
+        }
+    }
+    words > entries
 }
 
 /// Whether a file begins like a page or an object of JSON, with which servers say that something is wrong. Most lines of one pass
@@ -600,7 +666,13 @@ impl Kept {
                 let _building = lock(&renewal.building);
                 let built = place.build(*which, |file| {
                     (self.users.iter())
-                        .map(|user| user.make(config, BufReader::with_capacity(64 << 10, &file)))
+                        .map(|user| {
+                            user.make(
+                                config,
+                                BufReader::with_capacity(64 << 10, &file),
+                                self.is_fetched,
+                            )
+                        })
                         .collect::<Vec<_>>()
                 });
                 let (built, _) = built.map_err(|why| why.to_string())?;
@@ -613,7 +685,7 @@ impl Kept {
                 }
                 let users = self.users.iter();
                 let built = users
-                    .map(|user| user.make(config, Cursor::new(bytes)))
+                    .map(|user| user.make(config, Cursor::new(bytes), true))
                     .collect::<Vec<_>>();
                 if built.iter().all(|(made, _)| made.is_ok()) {
                     *lock(&self.digest) = Some(digest);
@@ -953,7 +1025,7 @@ impl Renewal {
             let Some(tunnel) = tunnel.upgrade() else {
                 return;
             };
-            self.renew(origin, &tunnel).await;
+            self.renew(origin, &tunnel, false).await;
         }
     }
 
@@ -1015,14 +1087,21 @@ impl Renewal {
                     let Some(tunnel) = tunnel.upgrade() else {
                         return;
                     };
-                    self.renew(origin, &tunnel).await;
+                    self.renew(origin, &tunnel, false).await;
                 }
             }
         }
     }
 
     /// Fetches a file, or reads it again if it is on this machine, and tells what came of it.
-    async fn renew(self: &Arc<Self>, origin: &Arc<Origin>, tunnel: &Arc<Tunnel>) -> Results {
+    ///
+    /// If it `is_asked` for by someone who waits, it does not wait for the files of others.
+    async fn renew(
+        self: &Arc<Self>,
+        origin: &Arc<Origin>,
+        tunnel: &Arc<Tunnel>,
+        is_asked: bool,
+    ) -> Results {
         let _fetching = origin.fetching.lock().await;
         let renewed = match &origin.from {
             Where::Disk => {
@@ -1032,14 +1111,18 @@ impl Renewal {
             }
             Where::Web { .. } => {
                 // It is never closed.
-                let _room = self.room.acquire().await;
-                self.fetch(origin, tunnel).await
+                let room = match is_asked {
+                    true => None,
+                    false => self.room.acquire().await.ok(),
+                };
+                self.fetch(origin, tunnel, room).await
             }
         };
-        let results = renewed.unwrap_or_else(|why| {
+        let mut results = renewed.unwrap_or_else(|why| {
             let failed = |user: &User| (user.name.clone(), Err(why.clone()));
             origin.users().map(failed).collect()
         });
+        origin.hide_keys(&mut results);
         self.note(origin, &results);
         tell(&results, tunnel);
         results
@@ -1062,6 +1145,7 @@ impl Renewal {
         self: &Arc<Self>,
         origin: &Arc<Origin>,
         tunnel: &Arc<Tunnel>,
+        mut room: Option<SemaphorePermit<'_>>,
     ) -> Result<Results, String> {
         let Where::Web { url, proxy, fields } = &origin.from else {
             return Ok(Vec::new());
@@ -1089,6 +1173,10 @@ impl Renewal {
         if !coming.status.starts_with('2') {
             return Err(format!("the server answers with status {}", coming.status));
         }
+        let coding = coming.get("Content-Encoding").trim();
+        if !coding.is_empty() && !coding.eq_ignore_ascii_case("identity") {
+            return Err("the server has packed the file, though nobody asked for that".to_owned());
+        }
         let tag = coming.get("ETag").to_owned();
         let limit = origin.limit();
         if coming.length().is_some_and(|length| length > limit) {
@@ -1107,7 +1195,18 @@ impl Renewal {
             })
         };
         // If this is dropped, the thread hears of it, and drops what came.
-        pass_on(&mut coming, &sender, begin, limit).await?;
+        {
+            let passing = pass_on(&mut coming, &sender, begin, limit);
+            tokio::pin!(passing);
+            // One that takes long goes on beside the others, and not in their place.
+            match timeout_at(begin + PATIENCE, &mut passing).await {
+                Ok(passed) => passed?,
+                Err(_) => {
+                    drop(room.take());
+                    passing.await?;
+                }
+            }
+        }
         drop(sender);
         worker.await.unwrap_or_else(|why| Err(why.to_string()))
     }
@@ -1124,7 +1223,7 @@ impl Renewal {
     /// Looks for a newer file of one provider at once. Gives whether there was one.
     pub async fn renew_one(self: &Arc<Self>, kind: Kind, name: &str) -> Result1 {
         let (tunnel, origin) = self.find(kind, name)?;
-        let results = self.renew(&origin, &tunnel).await;
+        let results = self.renew(&origin, &tunnel, true).await;
         origin.was_asked.notify_one();
         result_of(&origin, results, kind, name)
     }
@@ -1133,15 +1232,17 @@ impl Renewal {
     pub async fn hand_over(self: &Arc<Self>, kind: Kind, name: &str, file: &Path) -> Result1 {
         let (tunnel, origin) = self.find(kind, name)?;
         let _fetching = origin.fetching.lock().await;
-        let results = {
+        let handed = {
             let (renewal, origin) = (Arc::clone(self), Arc::clone(&origin));
             let (tunnel, file, name) = (Arc::clone(&tunnel), file.to_owned(), name.to_owned());
             aside(move || {
                 let outcome = origin.take_over(kind, &name, &file, &renewal, &tunnel)?;
                 Ok(named(outcome))
             })
-            .await?
+            .await
         };
+        let mut results = handed.unwrap_or_else(|why| vec![(name.to_owned(), Err(why))]);
+        origin.hide_keys(&mut results);
         // One that is of no use says nothing about the server.
         if results.iter().all(|(_, result)| result.is_ok()) {
             self.note(&origin, &results);
@@ -1221,6 +1322,17 @@ async fn pass_on(
 impl Origin {
     fn users(&self) -> impl Iterator<Item = &User> {
         self.kept.iter().flat_map(|kept| &kept.users)
+    }
+
+    /// Takes the words out of errors that repeat a part of the address, or of what is sent with it: there may be a key in them.
+    fn hide_keys(&self, results: &mut Results) {
+        for (_, result) in results {
+            if let Err(why) = result
+                && self.from.is_in(why)
+            {
+                HIDDEN.clone_into(why);
+            }
+        }
     }
 
     /// Whether what was loaded should have been renewed already.
