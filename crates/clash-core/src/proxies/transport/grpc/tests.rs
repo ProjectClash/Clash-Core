@@ -1521,3 +1521,569 @@ async fn the_stream_below_hears_of_the_end() {
     let long = Duration::from_secs(60);
     timeout(long, has_ended.notified()).await.expect("an end");
 }
+
+/// In which way nothing goes out any more.
+#[derive(Clone, Copy, Debug)]
+enum Refusal {
+    Write,
+    /// As many streams do that are full for good.
+    TakesNothing,
+    /// What is written is kept, and cannot be sent on.
+    Flush,
+}
+
+/// What lies below when the other side leaves: from some point on nothing can be written, and what has arrived is known only
+/// piece by piece, each a while after somebody asked for it in vain, as a runtime learns of it.
+struct Leaving {
+    stream: DuplexStream,
+    /// Whether that point was reached.
+    has_left: Arc<AtomicBool>,
+    refusal: Refusal,
+    /// How long a piece is, and whether somebody has to ask for it first.
+    piece: usize,
+    is_late: bool,
+    is_known: Arc<AtomicBool>,
+    /// How long a piece takes, if it is not known at once.
+    pause: Duration,
+}
+
+impl Leaving {
+    fn new(stream: DuplexStream, refusal: Refusal, piece: usize, is_late: bool) -> Self {
+        Self {
+            stream,
+            has_left: Arc::default(),
+            refusal,
+            piece,
+            is_late,
+            is_known: Arc::default(),
+            pause: Duration::ZERO,
+        }
+    }
+}
+
+impl AsyncRead for Leaving {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        room: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        let is_paced = self.is_late && self.has_left.load(Ordering::Relaxed);
+        if is_paced && !self.is_known.swap(false, Ordering::Relaxed) {
+            let (is_known, waker) = (Arc::clone(&self.is_known), cx.waker().clone());
+            // One that takes its time is known at the next turn, so that no timer can come first.
+            let turns = if self.pause.is_zero() { 3 } else { 0 };
+            std::thread::sleep(self.pause);
+            tokio::spawn(async move {
+                for _ in 0..turns {
+                    tokio::task::yield_now().await;
+                }
+                is_known.store(true, Ordering::Relaxed);
+                waker.wake();
+            });
+            return Poll::Pending;
+        }
+        let mut piece = vec![0; self.piece.min(room.remaining())];
+        let mut piece = ReadBuf::new(&mut piece);
+        let read = Pin::new(&mut self.stream).poll_read(cx, &mut piece);
+        room.put_slice(piece.filled());
+        read
+    }
+}
+
+impl AsyncWrite for Leaving {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        bytes: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        match self.refusal {
+            _ if !self.has_left.load(Ordering::Relaxed) => {}
+            Refusal::Write => return Poll::Ready(Err(io::ErrorKind::ConnectionReset.into())),
+            Refusal::TakesNothing => return Poll::Ready(Ok(0)),
+            Refusal::Flush => return Poll::Ready(Ok(bytes.len())),
+        }
+        Pin::new(&mut self.stream).poll_write(cx, bytes)
+    }
+
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        if matches!(self.refusal, Refusal::Flush) && self.has_left.load(Ordering::Relaxed) {
+            return Poll::Ready(Err(io::ErrorKind::ConnectionReset.into()));
+        }
+        Pin::new(&mut self.stream).poll_flush(cx)
+    }
+
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.stream).poll_shutdown(cx)
+    }
+}
+
+/// A stream whose first bytes went out. Then the server says something, and nothing goes to it any more.
+async fn left(
+    refusal: Refusal,
+    piece: usize,
+    is_late: bool,
+    said: &[u8],
+) -> (BoxStream, DuplexStream) {
+    let (near, mut far) = duplex(1 << 21);
+    let near = Leaving::new(near, refusal, piece, is_late);
+    let has_left = Arc::clone(&near.has_left);
+    let options = Grpc::default();
+    let mut stream = open(Box::new(near), "example.com", &options).await.unwrap();
+    stream.write_all(b"abcde").await.unwrap();
+    stream.flush().await.unwrap();
+    sleep(Duration::from_secs(1)).await;
+    has_left.store(true, Ordering::Relaxed);
+    far.write_all(said).await.unwrap();
+    (stream, far)
+}
+
+/// The acknowledgement of the settings is the first that cannot go. What came behind them is there all the same.
+#[tokio::test(start_paused = true)]
+async fn what_a_server_said_before_it_left_is_heard() {
+    let second = Duration::from_secs(1);
+    let trailers = "00000f010500000001000b677270632d73746174757301";
+    let words = [
+        ("000000000100000001".to_owned(), None),
+        (format!("{trailers}30"), None),
+        (format!("{trailers}39"), Some("status 9")),
+        (
+            "00000403000000000100000008".to_owned(),
+            Some("no longer needed"),
+        ),
+        (String::new(), Some("")),
+    ];
+    for (word, why) in &words {
+        for refusal in [Refusal::Write, Refusal::TakesNothing, Refusal::Flush] {
+            for (piece, is_late) in [(1, true), (20, true), (1 << 16, true), (20, false)] {
+                for (stays, more) in [(false, 0), (true, 0), (false, 5), (true, 5_000)] {
+                    let case = format!("{word} {refusal:?} {piece} {is_late} {stays} {more}");
+                    let said = [GREETING, "00000101040000000188", SAID[0], word].concat();
+                    let (mut stream, far) = left(refusal, piece, is_late, &bytes(&said)).await;
+                    let _far = stays.then_some(far);
+                    stream.write_all(&vec![7; more]).await.unwrap();
+
+                    let mut read = Vec::new();
+                    let end = timeout(second, stream.read_to_end(&mut read)).await;
+                    let end = end.expect(&case);
+                    assert_eq!(read, b"abcde", "{case}");
+                    match why {
+                        None => assert_eq!(end.expect(&case), 5),
+                        // It had no last word, so that what is told is why nothing could be written.
+                        Some("") => {
+                            let kind = match refusal {
+                                Refusal::TakesNothing => ErrorKind::WriteZero,
+                                _ => ErrorKind::ConnectionReset,
+                            };
+                            assert_eq!(end.unwrap_err().kind(), kind, "{case}");
+                        }
+                        Some(why) => {
+                            let end = end.unwrap_err().to_string();
+                            assert!(end.contains(why), "{case}: {end}");
+                        }
+                    }
+                    for _ in 0..2 {
+                        let sent = timeout(second, stream.flush()).await.expect(&case);
+                        assert_eq!(sent.is_ok(), more == 0, "{case}");
+                    }
+                    // Our end never went, which is a loss only if the server waited for it.
+                    for _ in 0..2 {
+                        let sent = timeout(second, stream.shutdown()).await.expect(&case);
+                        let is_good = more == 0 && !word.is_empty();
+                        assert_eq!(sent.is_ok(), is_good, "{case}");
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A task may do only so much in one go, and is told then that there is nothing, which is not so.
+#[tokio::test(start_paused = true)]
+async fn however_much_a_server_said_is_heard() {
+    let message = [&[0, 1, 0x86, 0xa4, 10, 0xa0, 0x8d, 6][..], &[7; 100_000]].concat();
+    let message = [&[0][..], &message].concat();
+    let mut said = bytes(&[GREETING, "00000101040000000188"].concat());
+    for part in message.repeat(9).chunks(16_000) {
+        said.extend_from_slice(&(part.len() as u32).to_be_bytes()[1..]);
+        said.extend_from_slice(&[0, 0, 0, 0, 0, 1]);
+        said.extend_from_slice(part);
+    }
+    said.extend(bytes("000000000100000001"));
+    for stays in [false, true] {
+        let (mut stream, far) = left(Refusal::Write, 500, false, &said).await;
+        let _far = stays.then_some(far);
+        let mut read = Vec::new();
+        let end = timeout(Duration::from_secs(1), stream.read_to_end(&mut read)).await;
+        end.expect("an end").unwrap();
+        assert!(read == vec![7; 900_000], "{}", read.len());
+    }
+}
+
+/// The other side only stopped to listen, and says nothing either.
+#[tokio::test(start_paused = true)]
+async fn nobody_waits_for_a_last_word_that_does_not_come() {
+    let second = Duration::from_secs(1);
+    for is_late in [false, true] {
+        for refusal in [Refusal::Write, Refusal::TakesNothing, Refusal::Flush] {
+            let (mut stream, _far) = left(refusal, 20, is_late, b"").await;
+            stream.write_all(b"fghij").await.unwrap();
+            for _ in 0..2 {
+                let sent = timeout(second, stream.flush()).await.expect("an end");
+                assert_eq!(sent.unwrap_err().kind(), ErrorKind::BrokenPipe);
+                let sent = timeout(second, stream.shutdown()).await.expect("an end");
+                assert_eq!(sent.unwrap_err().kind(), ErrorKind::BrokenPipe);
+                let read = timeout(second, stream.read_u8()).await.expect("an end");
+                read.unwrap_err();
+            }
+
+            // Nor does the connection, if nobody holds the stream any more.
+            let (mut stream, mut far) = left(refusal, 20, is_late, &bytes(GREETING)).await;
+            stream.write_all(b"fghij").await.unwrap();
+            drop(stream);
+            let mut rest = Vec::new();
+            let gone = timeout(second, far.read_to_end(&mut rest));
+            gone.await.expect("an end").unwrap();
+        }
+    }
+}
+
+/// Before a connection has begun there is no last word to wait for.
+#[tokio::test(start_paused = true)]
+async fn a_connection_that_cannot_begin_is_not_opened() {
+    for (refusal, kind) in [
+        (Refusal::Write, ErrorKind::ConnectionReset),
+        (Refusal::TakesNothing, ErrorKind::WriteZero),
+    ] {
+        let (near, _far) = duplex(1 << 16);
+        let near = Leaving::new(near, refusal, 20, false);
+        near.has_left.store(true, Ordering::Relaxed);
+        let opened = open(Box::new(near), "example.com", &Grpc::default()).await;
+        assert_eq!(opened.err().expect("an error").kind(), kind);
+    }
+}
+
+/// A server that wants to hear no more and has no error: it resets the stream, or leaves having done nothing for it.
+const NO_MORE: [&[u8]; 2] = [
+    b"\0\0\x04\x03\0\0\0\0\x01\0\0\0\0",
+    b"\0\0\x08\x07\0\0\0\0\0\0\0\0\0\0\0\0\0",
+];
+
+/// What happens around bytes that never go out.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Event {
+    /// They are written.
+    Written,
+    /// From here on nothing can be written below.
+    Refused,
+    /// The server says that it wants no more.
+    Said,
+    /// The server is gone.
+    Gone,
+    /// Somebody begins to wait until they are sent.
+    Awaited,
+}
+
+/// How much time there is between two of them.
+#[derive(Clone, Copy, Debug)]
+enum Pause {
+    No,
+    /// Enough for the connection to work, and too little for a timer.
+    Turns,
+    Long,
+}
+
+/// Opens one to a server that says yes and takes nothing but the request, over a way with so much room.
+async fn unheard(room: usize) -> (BoxStream, DuplexStream, Arc<AtomicBool>) {
+    unheard_over(room, false).await
+}
+
+/// The same, where what is below may keep all that is written until it is told to send it.
+async fn unheard_over(room: usize, is_kept: bool) -> (BoxStream, DuplexStream, Arc<AtomicBool>) {
+    let (near, mut far) = duplex(room);
+    let near = Leaving::new(near, Refusal::Write, 1 << 16, false);
+    let has_left = Arc::clone(&near.has_left);
+    let near: BoxStream = match is_kept {
+        true => Box::new(BufWriter::with_capacity(1 << 17, near)),
+        false => Box::new(near),
+    };
+    let options = Grpc::default();
+    let stream = open(near, "example.com", &options).await.unwrap();
+    sleep(Duration::from_secs(1)).await;
+    let said = [GREETING, "00000101040000000188"].concat();
+    far.write_all(&bytes(&said)).await.unwrap();
+    sleep(Duration::from_secs(1)).await;
+    (stream, far, has_left)
+}
+
+/// Waits until all was sent, in one of both ways.
+async fn finished(stream: &mut BoxStream, is_shutdown: bool) -> io::Result<()> {
+    match is_shutdown {
+        true => stream.shutdown().await,
+        false => stream.flush().await,
+    }
+}
+
+/// Bytes that did not go out are not sent, whatever the server wanted, and whichever of it is known first.
+#[tokio::test(start_paused = true)]
+async fn bytes_that_never_went_are_lost_though_the_server_wants_no_more() {
+    use Event::{Awaited, Gone, Refused, Said, Written};
+    use Pause::{Long, No, Turns};
+    let second = Duration::from_secs(1);
+    // On a way with room only what is refused stays behind. The server has not been heard yet when they are written.
+    let free: [(&[Event], &[Pause]); 5] = [
+        (&[Refused, Written, Said, Awaited], &[No, Turns]),
+        (&[Refused, Written, Awaited, Said], &[No, Turns]),
+        (&[Written, Refused, Said, Awaited], &[No]),
+        (&[Said, Refused, Written, Awaited], &[No]),
+        (&[Refused, Said, Written, Awaited], &[No]),
+    ];
+    // On a full one all of it does.
+    let full: [(&[Event], &[Pause]); 6] = [
+        (&[Written, Said, Awaited, Refused, Gone], &[No, Turns, Long]),
+        (&[Written, Awaited, Said, Refused, Gone], &[No, Turns, Long]),
+        (&[Written, Refused, Said, Gone, Awaited], &[No, Turns, Long]),
+        (&[Written, Said, Refused, Gone, Awaited], &[No, Turns, Long]),
+        (&[Written, Said, Awaited, Gone], &[No, Turns, Long]),
+        (&[Written, Awaited, Said, Gone], &[No, Turns, Long]),
+    ];
+    let orders = (free.iter().map(|order| (1 << 16, order)))
+        .chain(full.iter().map(|order| (400, order)))
+        .flat_map(|(room, (events, pauses))| {
+            pauses.iter().map(move |pause| (room, *events, *pause))
+        });
+    for (room, events, pause) in orders {
+        for (number, word) in NO_MORE.into_iter().enumerate() {
+            // Short parts are copied by what speaks HTTP/2, long ones are not, and many wait in front of it.
+            for (count, length) in [(1, 500), (20, 100), (1, 5_000), (4, 15_000)] {
+                for is_shutdown in [false, true] {
+                    let case = format!(
+                        "{room} {events:?} {pause:?} {number} {count} {length} {is_shutdown}"
+                    );
+                    let (stream, server, has_left) = unheard(room).await;
+                    let (mut stream, mut server) = (Some(stream), Some(server));
+                    let mut waiting = None;
+                    for event in events {
+                        match event {
+                            Written => {
+                                for _ in 0..count {
+                                    let stream = stream.as_mut().expect(&case);
+                                    stream.write_all(&vec![7; length]).await.expect(&case);
+                                }
+                            }
+                            Refused => has_left.store(true, Ordering::Relaxed),
+                            Said => {
+                                (server.as_mut().expect(&case).write_all(word).await).expect(&case)
+                            }
+                            Gone => server = None,
+                            Awaited => {
+                                let mut stream = stream.take().expect(&case);
+                                waiting = Some(tokio::spawn(async move {
+                                    let sent = finished(&mut stream, is_shutdown).await;
+                                    (stream, sent)
+                                }));
+                            }
+                        }
+                        match pause {
+                            No => {}
+                            Turns => {
+                                for _ in 0..20 {
+                                    tokio::task::yield_now().await;
+                                }
+                            }
+                            Long => sleep(second).await,
+                        }
+                    }
+                    let waiting = timeout(second, waiting.expect(&case)).await;
+                    let (mut stream, sent) = waiting.expect(&case).expect(&case);
+                    assert!(sent.is_err(), "{case}");
+                    for is_shutdown in [false, true, false, true] {
+                        let sent = timeout(second, finished(&mut stream, is_shutdown)).await;
+                        assert!(sent.expect(&case).is_err(), "{case}");
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// What is on its way when the server wants no more may still get there. It counts once it did, and not before.
+#[tokio::test(start_paused = true)]
+async fn what_is_on_its_way_counts_once_it_went_though_the_server_wants_no_more() {
+    let second = Duration::from_secs(1);
+    for (number, word) in NO_MORE.into_iter().enumerate() {
+        for (count, length) in [(1, 500), (20, 100), (1, 5_000)] {
+            // Whether that is known before somebody waits, and how one waits.
+            for way in 0..4 {
+                let [is_known, is_shutdown] = [1, 2].map(|bit| way & bit != 0);
+                let case = format!("{number} {count} {length} {is_known} {is_shutdown}");
+                let (mut stream, mut server, _) = unheard(400).await;
+                for _ in 0..count {
+                    stream.write_all(&vec![7; length]).await.unwrap();
+                }
+                sleep(second).await;
+                server.write_all(word).await.unwrap();
+                if is_known {
+                    sleep(second).await;
+                }
+                let early = timeout(second, finished(&mut stream, is_shutdown)).await;
+                assert!(early.is_err(), "{case}: {early:?}");
+                let listening = tokio::spawn(async move {
+                    let (mut all, mut room) = (0, [0; 1000]);
+                    while let Ok(read @ 1..) = server.read(&mut room).await {
+                        all += room[..read].iter().filter(|byte| **byte == 7).count();
+                    }
+                    all
+                });
+                for is_shutdown in [is_shutdown, false, true] {
+                    let sent = timeout(second, finished(&mut stream, is_shutdown)).await;
+                    sent.expect(&case).expect(&case);
+                }
+                drop(stream);
+                assert!(listening.await.unwrap() >= count * length, "{case}");
+            }
+        }
+    }
+}
+
+/// Each piece takes longer than the shortest timer, and is known only after somebody asked for it in vain. What has arrived
+/// is no less there for that. The clock is a real one, as a paused one stands still between the pieces.
+#[tokio::test]
+async fn an_answer_that_is_read_slowly_is_heard_whole() {
+    let (near, mut far) = duplex(1 << 16);
+    let mut near = Leaving::new(near, Refusal::Write, 20, true);
+    near.pause = Duration::from_millis(2);
+    let has_left = Arc::clone(&near.has_left);
+    let options = Grpc::default();
+    let mut stream = open(Box::new(near), "example.com", &options).await.unwrap();
+    stream.write_all(b"abcde").await.unwrap();
+    stream.flush().await.unwrap();
+    has_left.store(true, Ordering::Relaxed);
+    let mut said = bytes(&[GREETING, "00000101040000000188"].concat());
+    for _ in 0..250 {
+        said.extend(bytes(SAID[0]));
+    }
+    said.extend(bytes("000000000100000001"));
+    far.write_all(&said).await.unwrap();
+    drop(far);
+    let mut read = Vec::new();
+    let end = timeout(Duration::from_secs(20), stream.read_to_end(&mut read)).await;
+    end.expect("an end").unwrap();
+    assert!(read == b"abcde".repeat(250), "{}", read.len());
+}
+
+/// A server that closed its side and takes nothing more is gone, whatever it said before and whether it still holds the way.
+#[tokio::test(start_paused = true)]
+async fn nobody_waits_for_a_server_that_closed_and_takes_nothing() {
+    let second = Duration::from_secs(1);
+    let words: [&[u8]; 5] = [
+        b"",
+        b"\0\0\0\0\x01\0\0\0\x01",
+        b"\0\0\x04\x03\0\0\0\0\x01\0\0\0\x08",
+        NO_MORE[0],
+        NO_MORE[1],
+    ];
+    for (number, word) in words.into_iter().enumerate() {
+        for (count, length) in [(1, 500), (20, 100), (1, 5_000), (4, 15_000)] {
+            for (is_kept, is_shutdown) in
+                [(false, false), (false, true), (true, false), (true, true)]
+            {
+                let case = format!("{number} {count} {length} {is_kept} {is_shutdown}");
+                let (mut stream, mut server, _) = unheard_over(400, is_kept).await;
+                for _ in 0..count {
+                    stream.write_all(&vec![7; length]).await.unwrap();
+                }
+                sleep(second).await;
+                server.write_all(word).await.unwrap();
+                server.shutdown().await.unwrap();
+                for is_shutdown in [is_shutdown, false, true] {
+                    let sent = timeout(second, finished(&mut stream, is_shutdown)).await;
+                    assert!(sent.expect(&case).is_err(), "{case}");
+                }
+            }
+        }
+    }
+}
+
+/// The end is sent once all of it went, and not while some of it stands behind what nobody has read.
+#[tokio::test(start_paused = true)]
+async fn an_end_that_is_stuck_is_not_said_to_be_sent() {
+    let second = Duration::from_secs(1);
+    let mut stuck = 0;
+    for length in 100..400 {
+        let (mut stream, mut server, _) = unheard(400).await;
+        stream.write_all(&vec![7; length]).await.unwrap();
+        if timeout(second, stream.flush()).await.is_err() {
+            break;
+        }
+        let sent = timeout(second, stream.shutdown()).await;
+        let mut heard = [0; 1000];
+        let count = server.read(&mut heard).await.unwrap();
+        let has_end = heard[..count].ends_with(b"\0\0\0\0\x01\0\0\0\x01");
+        assert_eq!(matches!(sent, Ok(Ok(()))), has_end, "{length}: {sent:?}");
+        stuck += usize::from(!has_end);
+        let sent = timeout(second, stream.shutdown()).await;
+        sent.expect("an end").unwrap();
+    }
+    assert_eq!(stuck, 9, "as many as the frame has bytes");
+}
+
+/// The server waits for our end, which is the first that cannot go.
+#[tokio::test(start_paused = true)]
+async fn an_end_that_never_went_is_not_said_to_be_sent() {
+    let second = Duration::from_secs(1);
+    for refusal in [Refusal::Write, Refusal::TakesNothing, Refusal::Flush] {
+        for stays in [false, true] {
+            let case = format!("{refusal:?} {stays}");
+            let (mut stream, far) = left(refusal, 1 << 16, false, &bytes(GREETING)).await;
+            let _far = stays.then_some(far);
+            for _ in 0..2 {
+                let sent = timeout(second, stream.shutdown()).await.expect(&case);
+                assert!(sent.is_err(), "{case}");
+            }
+        }
+    }
+}
+
+/// What fails is the rest of a frame, of which some went. The connection had begun all the same, and what came is there.
+#[tokio::test(start_paused = true)]
+async fn an_answer_is_heard_though_a_frame_was_cut() {
+    let (mut stream, mut far, has_left) = unheard(400).await;
+    stream.write_all(&[7; 5_000]).await.unwrap();
+    sleep(Duration::from_secs(1)).await;
+    has_left.store(true, Ordering::Relaxed);
+    // It wants an answer to its settings, which is the next that cannot go.
+    let said = ["000000040000000000", SAID[0], "000000000100000001"].concat();
+    far.write_all(&bytes(&said)).await.unwrap();
+    let mut read = Vec::new();
+    let end = timeout(Duration::from_secs(1), stream.read_to_end(&mut read)).await;
+    end.expect("an end").unwrap();
+    assert_eq!(read, b"abcde");
+}
+
+/// The server makes room for the rest and closes its side. All of it goes, though the connection ends right after it.
+#[tokio::test(start_paused = true)]
+async fn what_goes_out_last_is_sent() {
+    let second = Duration::from_secs(1);
+    for (number, word) in NO_MORE.into_iter().enumerate() {
+        for (count, length) in [(1, 1_500), (15, 100)] {
+            let case = format!("{number} {count} {length}");
+            let (mut stream, mut server, _) = unheard(1000).await;
+            for _ in 0..count {
+                stream.write_all(&vec![7; length]).await.unwrap();
+            }
+            sleep(second).await;
+            server.write_all(word).await.unwrap();
+            server.shutdown().await.unwrap();
+            let (mut heard, mut room) = (Vec::new(), [0; 2000]);
+            while let Ok(read @ 1..) = server.read(&mut room).await {
+                heard.extend_from_slice(&room[..read]);
+            }
+            let all = heard.iter().filter(|byte| **byte == 7).count();
+            assert!(all >= count * length, "{case}: {all}");
+            for is_shutdown in [false, true] {
+                let sent = timeout(second, finished(&mut stream, is_shutdown)).await;
+                sent.expect(&case).expect(&case);
+            }
+        }
+    }
+}
