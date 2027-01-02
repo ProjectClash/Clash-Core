@@ -356,6 +356,10 @@ async fn a_network_without_one_kind_of_address() {
     }
     assert_eq!(named.reach(v4).await.unwrap(), v4);
 
+    // Without either, there is nothing to make one of.
+    outside.change(way("one0", false, false));
+    assert_eq!(setup.reach(v4).await.unwrap(), v4);
+
     // While there is none, and before the app says something, the system decides.
     for none in [None, way("two0", true, true)] {
         outside.change(none);
