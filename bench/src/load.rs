@@ -151,12 +151,18 @@ impl Target {
     }
 }
 
-/// Connects through a core, and waits for its word that it is done.
-fn connect(core: u16, target: Target, number: usize) -> Result<TcpStream> {
-    let mut stream = TcpStream::connect((Ipv4Addr::LOCALHOST, core))?;
+/// Connects through a core, and waits for its word that it is done. Without one it goes to the target by itself.
+fn connect(core: Option<u16>, target: Target, number: usize) -> Result<TcpStream> {
+    let mut stream = match core {
+        Some(port) => TcpStream::connect((Ipv4Addr::LOCALHOST, port))?,
+        None => TcpStream::connect(target.at)?,
+    };
     stream.set_nodelay(true)?;
     stream.set_read_timeout(Some(PATIENCE))?;
     stream.set_write_timeout(Some(PATIENCE))?;
+    if core.is_none() {
+        return Ok(stream);
+    }
     stream.write_all(&[5, 1, 0])?;
     let mut answer = [0; 10];
     stream.read_exact(&mut answer[..2])?;
@@ -174,7 +180,7 @@ fn connect(core: u16, target: Target, number: usize) -> Result<TcpStream> {
 }
 
 /// One connection that carries a byte there and back.
-fn once(core: u16, target: Target, number: usize) -> Result<TcpStream> {
+fn once(core: Option<u16>, target: Target, number: usize) -> Result<TcpStream> {
     let mut stream = connect(core, target, number)
         .map_err(|why| format!("connection {number} was not made: {why}"))?;
     (stream.write_all(&[7]))
@@ -184,12 +190,12 @@ fn once(core: u16, target: Target, number: usize) -> Result<TcpStream> {
 }
 
 /// A connection that was of use once, and says nothing from now on.
-pub fn quiet(core: u16, at: SocketAddr, number: usize) -> Result<TcpStream> {
+pub fn quiet(core: Option<u16>, at: SocketAddr, number: usize) -> Result<TcpStream> {
     once(core, Target::address(at), number)
 }
 
 /// Makes connections one after the other, and says how long each took until its first byte was back.
-pub fn alone(core: u16, target: Target, count: usize) -> Result<Vec<Duration>> {
+pub fn alone(core: Option<u16>, target: Target, count: usize) -> Result<Vec<Duration>> {
     (0..count)
         .map(|number| {
             let start = Instant::now();
@@ -200,7 +206,7 @@ pub fn alone(core: u16, target: Target, count: usize) -> Result<Vec<Duration>> {
 }
 
 /// Has several clients make `count` connections, and says how long all of it took.
-pub fn crowd(core: u16, target: Target, count: usize) -> Result<Duration> {
+pub fn crowd(core: Option<u16>, target: Target, count: usize) -> Result<Duration> {
     let next = AtomicUsize::new(0);
     let start = Instant::now();
     together(CLIENTS, |_| {
@@ -216,17 +222,27 @@ pub fn crowd(core: u16, target: Target, count: usize) -> Result<Duration> {
 }
 
 /// Reads from `count` connections for some time, and says how much there was and how long it took.
-pub fn down(core: u16, at: SocketAddr, count: usize, time: Duration) -> Result<(u64, Duration)> {
+pub fn down(
+    core: Option<u16>,
+    at: SocketAddr,
+    count: usize,
+    time: Duration,
+) -> Result<(u64, Duration)> {
     flow(core, at, count, time, |stream, piece| stream.read(piece))
 }
 
 /// Writes to `count` connections for some time, in the same way.
-pub fn up(core: u16, at: SocketAddr, count: usize, time: Duration) -> Result<(u64, Duration)> {
+pub fn up(
+    core: Option<u16>,
+    at: SocketAddr,
+    count: usize,
+    time: Duration,
+) -> Result<(u64, Duration)> {
     flow(core, at, count, time, |stream, piece| stream.write(piece))
 }
 
 fn flow(
-    core: u16,
+    core: Option<u16>,
     at: SocketAddr,
     count: usize,
     time: Duration,

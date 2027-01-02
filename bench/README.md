@@ -1,0 +1,26 @@
+# Bench
+
+Runs this core and mihomo one after the other on this machine, with the same profile, and compares them. It needs Linux, Go
+and a network address of IPv4, even if nobody else is in that network.
+
+```sh
+cargo run --release --manifest-path bench/Cargo.toml
+```
+
+It builds both: this core as it is here, and mihomo in the version that `parity/oracle/go.mod` names, whose sums are in the
+`go.sum` beside it. With `--theirs FILE` an older build of this core can stand in place of mihomo, which says whether a change
+made it slower. `--help` lists the rest.
+
+## Reading it
+
+- Every core is measured several times, in turns. A value is the middle of the runs, with the least and the most behind it.
+- One of them is better or worse only if its runs are all beyond those of the other. Else it says *the same*, as it may be
+  chance.
+- *No core* is the same load without any core. That is as much as the machine and the load allow: no core can have less time
+  until the first byte, or more new connections. Data crosses the machine twice with a core and once without, so that half
+  of the throughput is near the limit if all CPUs are busy.
+- The load runs on the same CPUs. Throughput says what is left for a core beside it. *CPU* is what the core alone used, and
+  is what counts for a battery.
+- *Memory* is what belongs to the core alone and cannot be read from a file again. *With shared* adds the pages of its file.
+
+Close everything else first: another program at work shows in the spread.

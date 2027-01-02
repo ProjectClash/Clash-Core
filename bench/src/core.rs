@@ -92,7 +92,7 @@ impl Binaries {
         wait_for("a core to pass something on", || {
             match core.child.try_wait()? {
                 Some(status) => Err(format!("{} ended: {status}", self.names[side]).into()),
-                None => Ok(load::alone(PORT, Target::address(echo), 1).is_ok()),
+                None => Ok(load::alone(Some(PORT), Target::address(echo), 1).is_ok()),
             }
         })?;
         Ok(core)

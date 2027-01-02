@@ -14,8 +14,8 @@ struct Row {
     what: String,
     unit: &'static str,
     better: Better,
-    /// What each core had in each run.
-    values: [Vec<f64>; 2],
+    /// What each core had in each run, and what there was without one.
+    values: [Vec<f64>; 3],
 }
 
 /// Every value, in the order in which they first came.
@@ -30,7 +30,7 @@ impl Report {
                 what: what.to_owned(),
                 unit,
                 better,
-                values: [vec![], vec![]],
+                values: [vec![], vec![], vec![]],
             });
             self.0.len() - 1
         });
@@ -41,14 +41,14 @@ impl Report {
     pub fn table(&self, names: &[String; 2]) -> String {
         let [ours, theirs] = names;
         let mut text = format!(
-            "- **ours**: {ours}\n- **theirs**: {theirs}\n\n| | ours | theirs | ours is |\n| --- | --- | --- | --- |\n"
+            "- **ours**: {ours}\n- **theirs**: {theirs}\n\n| | ours | theirs | no core | ours is |\n| --- | --- | --- | --- | --- |\n"
         );
         for row in &self.0 {
             let Row { what, unit, .. } = row;
-            let [ours, theirs] = [0, 1].map(|side| shown(&row.values[side]));
+            let [ours, theirs, none] = [0, 1, 2].map(|side| shown(&row.values[side]));
             let _ = writeln!(
                 text,
-                "| {what}, {unit} | {ours} | {theirs} | {} |",
+                "| {what}, {unit} | {ours} | {theirs} | {none} | {} |",
                 row.verdict()
             );
         }
@@ -150,7 +150,7 @@ mod tests {
             what: String::new(),
             unit: "",
             better,
-            values: [ours.to_vec(), theirs.to_vec()],
+            values: [ours.to_vec(), theirs.to_vec(), vec![]],
         };
         row.verdict()
     }
@@ -192,7 +192,7 @@ mod tests {
         }
         let table = report.table(&["x".to_owned(), "y".to_owned()]);
         assert!(table.contains(
-            "| a, ms | 2.00 (2.00–2.00) | 8.00 (8.00–8.00) | better, 4.00 times |\n| b, MB |"
+            "| a, ms | 2.00 (2.00–2.00) | 8.00 (8.00–8.00) |  | better, 4.00 times |\n| b, MB |"
         ));
     }
 }
