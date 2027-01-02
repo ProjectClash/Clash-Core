@@ -11,6 +11,8 @@ mod anytls;
 mod http;
 mod hysteria2;
 mod issuer;
+mod limits;
+mod pem;
 mod records;
 mod shadowsocks;
 mod snell;
@@ -181,6 +183,8 @@ mod tests {
 
         // Nobody has to say that something is not done yet.
         assert!(!Unspoken.is_spoken());
+        assert!(!Unspoken.takes_udp());
+        assert_eq!(Unspoken.check(), Ok(()));
         let (near, mut server) = Near::new().await;
         let to = Address::Name("a.test", 80);
         let refused = Unspoken.connect(&near, to).await.err().unwrap();
@@ -216,6 +220,8 @@ mod tests {
             let is_stub = refused.is_some_and(|why| why.to_string() == "not supported yet");
             assert_eq!(protocol.is_spoken(), !is_stub);
             if is_stub {
+                assert!(!protocol.takes_udp());
+                assert_eq!(protocol.check(), Ok(()));
                 assert!(protocol.packets(&near).await.is_err());
             }
         }
