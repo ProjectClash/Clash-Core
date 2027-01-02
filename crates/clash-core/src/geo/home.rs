@@ -1,5 +1,6 @@
 //! Finds data files in the folder of the core, and gets from the web those that are missing or broken.
 
+use std::fmt;
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -8,10 +9,10 @@ use std::sync::Arc;
 use super::Data;
 use crate::Error;
 use crate::rules::text::{equal_fold, quote};
-use crate::url::Url;
+use crate::url::{NO_URL, Query, Url};
 
-/// What the core asks the web for.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// What the core asks the web for. All of it may hold a key, so what it shows of itself for debugging is the server alone.
+#[derive(Clone, PartialEq, Eq)]
 pub struct Request {
     /// The address, which starts with `http:` or `https:` and names a host.
     pub url: String,
@@ -21,7 +22,18 @@ pub struct Request {
     pub user_agent: String,
 }
 
-/// Why a request failed.
+impl fmt::Debug for Request {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let url = Url::parse(&self.url).map_or_else(|_| NO_URL.to_owned(), |url| server(&url));
+        f.debug_struct("Request")
+            .field("url", &url)
+            .field("user_agent", &self.user_agent)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Why a request failed. The core shows the words, and takes out of them whatever may be a part of an address, but for the
+/// scheme and the host.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FetchError {
     /// There was no answer.
@@ -109,34 +121,29 @@ impl Home {
 
     /// Gets a file. It takes its place only once it is whole.
     fn fetch(&self, url: &str, user_agent: &str, path: &Path) -> Result<(), String> {
-        let (request, shown) = request(url, user_agent)?;
+        let (request, url) = request(url, user_agent)?;
         let mut part = path.as_os_str().to_owned();
         part.push(".part");
         let part = PathBuf::from(part);
         let fetched = fs::File::create(&part)
-            .map_err(|why| FetchError::CutShort(why.to_string()))
-            .and_then(|mut file| self.host.fetch(&request, &mut file))
-            .and_then(|()| {
-                fs::rename(&part, path).map_err(|why| FetchError::CutShort(why.to_string()))
-            });
-        fetched.map_err(|why| {
-            // There may be none, and it does no harm.
-            let _ = fs::remove_file(&part);
-            match why {
-                FetchError::NoAnswer(why) => format!("Get {shown}: {why}"),
-                FetchError::CutShort(why) => why,
-            }
-        })
+            .map_err(|why| why.to_string())
+            .and_then(|mut file| {
+                let fetched = self.host.fetch(&request, &mut file);
+                fetched.map_err(|why| url.told(&why))
+            })
+            .and_then(|()| fs::rename(&part, path).map_err(|why| why.to_string()));
+        // There may be none, and it does no harm.
+        fetched.inspect_err(|_| drop(fs::remove_file(&part)))
     }
 }
 
-/// Checks an address as Go does before it asks. Gives it as errors show it, too: without the password.
-fn request(url: &str, user_agent: &str) -> Result<(Request, String), String> {
-    let mut url = Url::parse(url)?;
+/// Checks an address as Go does before it asks. Of one that is none nothing is said, as nobody knows what is what in it.
+fn request(url: &str, user_agent: &str) -> Result<(Request, Asked), String> {
+    let mut url = Url::parse(url).map_err(|_| NO_URL.to_owned())?;
     if let Some(host) = url.host.strip_suffix(':') {
         url.host = host.to_owned();
     }
-    let shown = quote(&url.without_password());
+    let shown = quote(&server(&url));
     let refuse = |why: String| Err(format!("Get {shown}: {why}"));
     if url.scheme != "http" && url.scheme != "https" {
         let scheme = quote(&url.scheme);
@@ -154,8 +161,244 @@ fn request(url: &str, user_agent: &str) -> Result<(Request, String), String> {
     url.fragment.clear();
     let request = Request {
         url: url.to_string(),
-        login: (url.user).map(|(name, password)| (name, password.unwrap_or_default())),
+        login: (url.user.clone()).map(|(name, password)| (name, password.unwrap_or_default())),
         user_agent: user_agent.to_owned(),
     };
-    Ok((request, shown))
+    Ok((request, Asked(url)))
+}
+
+/// What may be shown of an address. Its login, path and query may each hold a key.
+fn server(url: &Url) -> String {
+    let slashes = if url.host.is_empty() { "" } else { "//" };
+    let colon = if url.scheme.is_empty() { "" } else { ":" };
+    format!("{}{colon}{slashes}{}", url.scheme, url.host)
+}
+
+/// An address that was asked for, and may not be told.
+struct Asked(Url);
+
+impl Asked {
+    /// Says why a request failed.
+    fn told(&self, why: &FetchError) -> String {
+        match why {
+            FetchError::NoAnswer(why) => {
+                let shown = quote(&server(&self.0));
+                format!("Get {shown}: {}", self.without_keys(why))
+            }
+            FetchError::CutShort(why) => self.without_keys(why),
+        }
+    }
+
+    /// The words of somebody else, who may quote this address, a part of it, or one that a server pointed to. What stands
+    /// in quotes, looks like a part of an address or is one of this goes.
+    fn without_keys(&self, why: &str) -> String {
+        let keys = self.keys();
+        let (mut out, mut rest) = (String::with_capacity(why.len()), why);
+        while let Some(first) = rest.chars().next() {
+            let is_quoted = opens_quote(out.chars().next_back(), first);
+            let length = if is_quoted {
+                end_of_quoted(rest)
+            } else if first.is_whitespace() {
+                first.len_utf8()
+            } else {
+                end_of_word(rest)
+            };
+            let (word, behind) = rest.split_at(length);
+            let is_part = word.contains(['/', '\\', '?', '=', '&', '%', '@', '#']);
+            let is_hidden = is_quoted || is_part || keys.iter().any(|key| has(word, key));
+            out.push_str(if is_hidden { "***" } else { word });
+            rest = behind;
+        }
+        out
+    }
+
+    /// The parts of the address that may be a key, as they are written and as they are meant.
+    fn keys(&self) -> Vec<String> {
+        let url = &self.0;
+        let written = url.path_and_query();
+        let (path, query) = written.split_once('?').unwrap_or((&written, ""));
+        // A short word as in `releases/latest/download` is none, and the reason may need it.
+        let is_word = |part: &str| part.len() <= 8 && part.bytes().all(|b| b.is_ascii_lowercase());
+        let parts = (path.split('/').chain(url.path.split('/'))).filter(|part| !is_word(part));
+        let values = || query.split(['&', '=']);
+        let meant = values().map(|value| Query::parse(&format!("={value}")).0.get("").to_owned());
+        let login = url.login();
+        let login = login.split(':').chain([url.user_name()]);
+        let login = login.chain(url.password());
+        let keys = parts.chain(login).chain(values()).map(str::to_owned);
+        let keys = keys.chain(meant);
+        keys.filter(|key| !key.is_empty()).collect()
+    }
+}
+
+/// Whether a word has a key in it. A short one has to be all of the word, or hardly any would be left.
+fn has(word: &str, key: &str) -> bool {
+    if key.len() < 4 {
+        word.trim_matches(|c: char| c.is_ascii_punctuation()) == key
+    } else {
+        word.contains(key)
+    }
+}
+
+/// An apostrophe within a word opens nothing.
+fn opens_quote(last: Option<char>, c: char) -> bool {
+    matches!(c, '"' | '`') || c == '\'' && !last.is_some_and(char::is_alphanumeric)
+}
+
+/// Where a quoted text ends. One that is not closed goes on to the end.
+fn end_of_quoted(text: &str) -> usize {
+    let mut letters = text.char_indices();
+    let first = letters.next().map(|(_, c)| c);
+    while let Some((at, c)) = letters.next() {
+        if c == '\\' {
+            letters.next();
+        } else if Some(c) == first {
+            return at + c.len_utf8();
+        }
+    }
+    text.len()
+}
+
+/// Where a word ends, which is not empty.
+fn end_of_word(text: &str) -> usize {
+    let mut last = None;
+    for (at, c) in text.char_indices() {
+        if last.is_some() && (c.is_whitespace() || opens_quote(last, c)) {
+            return at;
+        }
+        last = Some(c);
+    }
+    text.len()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A login, a path, a query and a fragment that all hold a key. Parted, as no link with a login may stand here.
+    fn address() -> String {
+        let login = ["https://us%2Fer", ":", "pass word", "@"].concat();
+        let login = login.replace(' ', "%20");
+        format!("{login}files.example:8443/latest/path-key/GeoSite.dat?sign=query%20key&x=ab#part")
+    }
+
+    /// Everything of it that is nobody's business.
+    const KEYS: [&str; 10] = [
+        "us/er",
+        "us%2Fer",
+        "pass word",
+        "pass%20word",
+        "path-key",
+        "GeoSite.dat",
+        "query key",
+        "query%20key",
+        "sign",
+        "ab",
+    ];
+
+    fn told(why: &str) -> [String; 2] {
+        let (_, asked) = request(&address(), "test").unwrap();
+        let [no_answer, cut] = [FetchError::NoAnswer, FetchError::CutShort];
+        [no_answer, cut].map(|kind| asked.told(&kind(why.to_owned())))
+    }
+
+    #[test]
+    fn no_key_is_told() {
+        let whole = address();
+        let other = "https://cdn.example/other-key/a b?c=other-key";
+        let mut told_all = Vec::new();
+        for text in [&*whole, other].into_iter().chain(KEYS) {
+            for why in [
+                text.to_owned(),
+                format!("parse {}: invalid port", quote(text)),
+                format!("parse \"{text}"),
+                format!("asked '{text}' in vain"),
+                format!("asked `{text}`, and got 403"),
+                format!("host='{text}'"),
+                format!("({text}): EOF"),
+                format!("it can't be {}", quote(text)),
+            ] {
+                // A text with a space in it has to be quoted, or nobody knows where it ends.
+                if !text.contains(' ') || why.contains(['"', '\'', '`']) {
+                    told_all.extend(told(&why));
+                }
+            }
+        }
+        for told in told_all {
+            let rest = told.replace("files.example:8443", "");
+            let rest = rest.to_lowercase();
+            for key in KEYS.into_iter().chain(["other-key", "part", "a b"]) {
+                let words = rest.split(|c: char| !c.is_alphanumeric());
+                let is_told = if key.len() < 4 {
+                    words.into_iter().any(|word| word == key)
+                } else {
+                    rest.contains(&key.to_lowercase())
+                };
+                assert!(!is_told, "{key} in {told}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_reason_stays() {
+        for why in [
+            "EOF",
+            "dial tcp 192.0.2.1:443: connect: connection refused",
+            "Connection refused (os error 111)",
+            "the download broke; it isn't the server's fault",
+            "stopped after 10 redirects",
+            "h\u{e4}ngt  noch",
+        ] {
+            let shown = format!("Get \"https://files.example:8443\": {why}");
+            assert_eq!(told(why), [shown, why.to_owned()]);
+        }
+        assert_eq!(told("404 at /x: no")[1], "404 at *** no");
+    }
+
+    #[test]
+    fn an_address_that_is_refused_is_not_told() {
+        let split = |parts: &[&str]| parts.concat();
+        for (url, why) in [
+            // The login has a slash that should have been escaped.
+            (
+                split(&["https://me:se", "/cret", "@files.example/x"]),
+                NO_URL,
+            ),
+            (split(&["https://files.example/secret%zz"]), NO_URL),
+            (split(&["https://files.example/a#secret%zz"]), NO_URL),
+            (split(&["https://files.example/secret\n"]), NO_URL),
+            (split(&[":secret"]), NO_URL),
+            (
+                split(&["files.example/secret"]),
+                r#"Get "": unsupported protocol scheme """#,
+            ),
+            (
+                split(&["ftp://me", ":secret", "@files.example/secret?secret"]),
+                r#"Get "ftp://files.example": unsupported protocol scheme "ftp""#,
+            ),
+            (
+                split(&["//files.example/secret"]),
+                r#"Get "//files.example": unsupported protocol scheme """#,
+            ),
+            (
+                split(&["https:secret"]),
+                r#"Get "https:": http: no Host in request URL"#,
+            ),
+        ] {
+            assert_eq!(request(&url, "").map(|_| ()).unwrap_err(), why);
+        }
+        let why = request(&address(), "a\nb").map(|_| ()).unwrap_err();
+        let shown = r#"Get "https://files.example:8443": net/http: invalid header field value for "User-Agent""#;
+        assert_eq!(why, shown);
+    }
+
+    #[test]
+    fn a_request_does_not_show_its_keys() {
+        let (request, _) = request(&address(), "test").unwrap();
+        let shown = format!("{request:?}");
+        assert!(shown.contains("https://files.example:8443"), "{shown}");
+        for key in KEYS.into_iter().filter(|key| key.len() > 2) {
+            assert!(!shown.contains(key), "{key} in {shown}");
+        }
+    }
 }

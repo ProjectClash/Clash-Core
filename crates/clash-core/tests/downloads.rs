@@ -103,6 +103,31 @@ impl Host for Web {
     }
 }
 
+/// An address as this core shows it in an error: its scheme and host. What stands behind may be a key, and so may the name of
+/// a user, which the reference shows with the whole path and query.
+fn without_keys(error: &str) -> String {
+    if let Some((before, _)) = error.split_once("parse \"") {
+        return format!("{before}the address is no URL");
+    }
+    let Some((before, rest)) = error.split_once("Get \"") else {
+        return error.to_owned();
+    };
+    let rest = rest.replace("$HIDDEN", "$WEB");
+    let (url, behind) = rest.split_once('"').expect("a second quote");
+    let (scheme, rest) = url.split_once("//").unwrap_or((url, ""));
+    let end = rest.find(['/', '?']).unwrap_or(rest.len());
+    let shown = match &rest[..end] {
+        "" => match scheme.split_once([':', '/']) {
+            Some(("", _)) => String::new(),
+            Some((name, _)) if name.starts_with('$') => name.to_owned(),
+            Some((name, _)) => format!("{name}:"),
+            None => String::new(),
+        },
+        host => format!("{scheme}//{host}"),
+    };
+    format!("{before}Get \"{shown}\"{behind}")
+}
+
 /// Reads the profile of a case with a folder of its own.
 fn load(case: &Case, files: &Arc<Files>, home: &Path) -> Answer {
     fs::create_dir_all(home).expect("a folder");
@@ -129,7 +154,6 @@ fn load(case: &Case, files: &Arc<Files>, home: &Path) -> Answer {
         Profile::read(text.as_bytes()).and_then(|profile| Config::new(profile, &surroundings));
     let error = config.err().map(|why| {
         said(&why)
-            .replace(&["http://", "me:***", "@", SERVER].concat(), "$HIDDEN")
             .replace(&format!("http://{SERVER}"), "$WEB")
             .replace(SERVER, "$HOST")
             .replace(&*home.to_string_lossy(), "$HOME")
@@ -198,6 +222,7 @@ fn missing_and_broken_files_are_fetched() {
                     &format!("clash.meta/{COMPATIBLE_WITH}"),
                 );
             }
+            want.error = without_keys(&want.error);
             let mut got = load(case, &files, &homes.join(count.to_string()));
             let (kind, what) = name.split_once('/').expect("two parts");
             if ["asn", "country"].contains(&kind) && TAKEN_BROKEN.contains(&what) {
