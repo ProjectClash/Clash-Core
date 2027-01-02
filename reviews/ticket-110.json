@@ -1,0 +1,170 @@
+{
+  "rounds": [
+    {
+      "id": "05c734ed6fa8c01a",
+      "at": 1798908016,
+      "change": "6c7172f58a328a63b73b10b07f91bb411616aa1ca89047da2b445c782269413a",
+      "base": "d59fa82b2940e879740b51ee6d6e24932089327f",
+      "reviewers": [
+        {
+          "name": "A",
+          "awake": true,
+          "planted": {
+            "file": "crates/clash-core/src/socket.rs",
+            "line": 207,
+            "tests_tried": 4,
+            "tests_noticed": 4
+          },
+          "found": {
+            "title": "is_bound joins its conditions with && instead of ||: loopback is bound to the named interface, and sockets without a named interface count as bound",
+            "file": "crates/clash-core/src/socket.rs",
+            "line": 207,
+            "why": "With `interface-name` set, a socket to 127.0.0.1 or ::1 is now bound to that interface on systems other than Apple's. If the interface is missing, both TCP and packets fail with 'No such device'; before the change loopback was never bound. That breaks 'on systems other than those of Apple all stays as it was'. With no interface named, is_bound is true for every address that is not loopback, so bind() is called with an empty name. Linux ignores that. From reading the code, on Apple's systems index_of(\"\") fails with 'interface not found', and elsewhere bind() always fails, so a profile without interface-name could open no connection to a public address. It should be `is_empty() ||` loopback. Two tests of the repository fail because of it."
+          },
+          "tried": [
+            "Ran the library tests: 2 fail after the change, an_interface_that_is_not_there_is_not_ignored (passed before) and only_addresses_far_away_are_bound_to_an_interface (new). Both come from the condition in is_bound.",
+            "Dialled and opened packet sockets to 127.0.0.1 with a named interface that does not exist: both fail with 'No such device'; before the change both work.",
+            "Lost IPv6 on the same interface while a packet socket was open: packets() refuses the address, check() lets it pass even when the route starts at the own tunnel.",
+            "Changed the interface while the system was still translating an IPv4 address: dial stays until the translation returns.",
+            "Opened a connection while no interface was known and then brought the earlier interface back with another route: the connection is counted as one over the earlier interface and stays.",
+            "Read End::wait against End::end, Line::drop against change, and the cycle of Outside, End and Setup for lost wakeups, deadlocks and leaks: found none.",
+            "Ran the tests of the whole crate: the only other failure, params/interface in tests/traffic.rs, is the same before the change in this environment.",
+            "Looked for callers: outbound.rs and tunnel.rs still use Setup::new, so nothing outside the tests calls Setup::inside, reach, check or Outside::change yet. The dead_code reasons say that callers follow, so this is not listed as a defect.",
+            "Tried to check the code for Apple's systems: a C dependency does not build here, so that code was only read."
+          ],
+          "failed": 0
+        },
+        {
+          "name": "B",
+          "awake": true,
+          "planted": {
+            "file": "crates/clash-core/src/socket.rs",
+            "line": 664,
+            "tests_tried": 4,
+            "tests_noticed": 3
+          },
+          "found": {
+            "title": "The list from getaddrinfo is walked past its end: null is dereferenced",
+            "file": "crates/clash-core/src/socket.rs",
+            "line": 664,
+            "why": "`while found.is_none() || !next.is_null()` goes on while nothing was found even if `next` is null, so a list without a usable entry of IPv4 or IPv6 ends in `&*null`: undefined behaviour, an abort in a debug build. The code after the loop that returns AddrNotAvailable cannot be reached, and the SAFETY comment ('each entry up to the null') is untrue. With several entries the loop also runs on after the first find, so the last one wins, and an unreadable last one discards a good one. It should be `&&`. The only test of it, on Apple's systems, sees a list with one good entry and cannot notice."
+          },
+          "tried": [
+            "Ran the socket and net tests (23 pass) and clippy for Linux and, with a stand-in C compiler, for aarch64-apple-darwin: both clean. Nothing ran on one of Apple's systems.",
+            "Broke about 20 places one at a time and ran the socket and net tests: removing either guard, the check of the local address, the interface filled in later, the keep-alive setup, the flag for an interface in use and the limit to public addresses were all noticed.",
+            "Not noticed: the bound interface not noted, the waker of writers, vectored writes around the check, the route without the interface, Apple's keep-alive and binding on Linux, a failed translation swallowed, mapped addresses not made canonical in the own addresses and in the refusal of IPv6.",
+            "Compiled the module for Apple's systems on Linux with a made-up getaddrinfo: a good entry works, a list without a usable one aborts on a null pointer.",
+            "Asked `check` for a packet after the network lost IPv6 or IPv4: allowed, although the route starts at the own tunnel.",
+            "Switched the branch of Apple's systems on under Linux and dialled a nearby address with a named interface: works without a tunnel, fails with one.",
+            "Looked for races between `change`, `open`, `wait` and dropping a line by reading: flag and waker are ordered correctly and the lock is not taken twice. Nothing found.",
+            "Looked for removed tests, loosened checks, workflow changes, new dependencies and private data in the change: none. `Cargo.toml` and the workflows are untouched, and the addresses are made up.",
+            "Tried the proofs of the packet check, the null pointer and the nearby address on a copy with each mended, and that of the noted interface on one with a test added: each exits 0 there."
+          ],
+          "failed": 0
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "1A1",
+      "round": "05c734ed6fa8c01a",
+      "title": "check() passes packets of a kind of address that the network in use lacks, so they may go into the own tunnel",
+      "file": "crates/clash-core/src/socket.rs",
+      "line": 283,
+      "why": "A packet socket for IPv6 is open and the same interface then loses IPv6 (has_v6 becomes false). packets() refuses the address in that state, but check(), which is there because the network may change after opening, returns Ok as soon as any interface is in use. It neither applies refuse() nor looks at the route. If the tunnel holds the only IPv6 route, the packet goes back into the core instead of failing at once.",
+      "proof": "#!/usr/bin/env bash\n# Exits 10 when the defect is there, 0 when it is not. Adds a test to the copy, runs it, and puts the file back.\nset -u\ngrep -q 'pub struct Outside' crates/clash-core/src/net.rs || exit 0\nfile=crates/clash-core/src/socket.rs\nkept=$(mktemp) && cp \"$file\" \"$kept\" || exit 3\ntrap 'cp \"$kept\" \"$file\"' EXIT\ncat >> \"$file\" <<'RUST'\n\n#[cfg(test)]\nmod proof_of_defect {\n    use std::io;\n    use std::net::{IpAddr, Ipv4Addr, SocketAddr};\n    use std::sync::{Arc, Mutex};\n    use std::time::Duration;\n\n    use super::{Setup, System};\n    use crate::config::raw::Profile;\n    use crate::net::{Cost, Outside, Way};\n\n    fn way(interface: &str, has_v4: bool, has_v6: bool) -> Option<Way> {\n        Some(Way { interface: interface.to_owned(), has_v4, has_v6, cost: Cost::default() })\n    }\n\n    #[derive(Debug)]\n    struct MadeUp {\n        from: Mutex<IpAddr>,\n        wait: Duration,\n    }\n\n    impl System for MadeUp {\n        fn route(&self, _: &Setup, _: SocketAddr) -> io::Result<IpAddr> {\n            Ok(*self.from.lock().unwrap())\n        }\n        fn translate(&self, _: Ipv4Addr) -> io::Result<IpAddr> {\n            std::thread::sleep(self.wait);\n            Err(io::Error::other(\"no answer\"))\n        }\n    }\n\n    fn start(from: &str, wait: u64, own: &[IpAddr]) -> (Arc<MadeUp>, Arc<Outside>, Setup) {\n        let system = MadeUp { from: Mutex::new(from.parse().unwrap()), wait: Duration::from_millis(wait) };\n        let system = Arc::new(system);\n        let outside = Arc::new(Outside::with(false, own, Arc::clone(&system) as _));\n        let setup = Setup::inside(&Profile::read(b\"\").unwrap(), None, &outside);\n        (system, outside, setup)\n    }\n\n    #[test]\n    fn it_holds() {\n        let tunnel: IpAddr = \"2001:db8:18::1\".parse().unwrap();\n        let (_system, outside, setup) = start(\"2001:db8:18::1\", 0, &[tunnel]);\n        let far: SocketAddr = \"[2001:db8::1]:443\".parse().unwrap();\n        // The socket for packets is open since there was IPv6. Now the network has none.\n        outside.change(way(\"one0\", true, true));\n        outside.change(way(\"one0\", true, false));\n        assert!(setup.packets(far.ip()).is_err(), \"a new socket is refused\");\n        if setup.check(far).is_ok() {\n            panic!(\"DEFECT-SEEN a packet may go into the own tunnel\");\n        }\n    }\n}\nRUST\nout=$(cargo test --offline -p clash-core --lib -- --nocapture proof_of_defect::it_holds 2>&1)\ncode=$?\nif [ $code -eq 0 ] && grep -q 'test result: ok. 1 passed' <<<\"$out\"; then exit 0; fi\nif grep 'DEFECT-SEEN' <<<\"$out\" | grep -v 'assert'; then exit 10; fi\ntail -40 <<<\"$out\"\nexit 3\n",
+      "status": "proven"
+    },
+    {
+      "id": "1A2",
+      "round": "05c734ed6fa8c01a",
+      "title": "A connection that waits for the translated address does not end when its interface is gone",
+      "file": "crates/clash-core/src/socket.rs",
+      "line": 339,
+      "why": "In a network with IPv6 only, connect_outside awaits reach_by (a blocking getaddrinfo on Apple's systems) before it starts to watch the line. If the interface changes meanwhile, dial keeps waiting for the old network's answer, as long as the resolver takes, and only then fails. The select with `over` covers only the connect itself. The wait for the address should end with the line, too.",
+      "proof": "#!/usr/bin/env bash\n# Exits 10 when the defect is there, 0 when it is not. Adds a test to the copy, runs it, and puts the file back.\nset -u\ngrep -q 'pub struct Outside' crates/clash-core/src/net.rs || exit 0\nfile=crates/clash-core/src/socket.rs\nkept=$(mktemp) && cp \"$file\" \"$kept\" || exit 3\ntrap 'cp \"$kept\" \"$file\"' EXIT\ncat >> \"$file\" <<'RUST'\n\n#[cfg(test)]\nmod proof_of_defect {\n    use std::io;\n    use std::net::{IpAddr, Ipv4Addr, SocketAddr};\n    use std::sync::{Arc, Mutex};\n    use std::time::Duration;\n\n    use super::{Setup, System};\n    use crate::config::raw::Profile;\n    use crate::net::{Cost, Outside, Way};\n\n    fn way(interface: &str, has_v4: bool, has_v6: bool) -> Option<Way> {\n        Some(Way { interface: interface.to_owned(), has_v4, has_v6, cost: Cost::default() })\n    }\n\n    #[derive(Debug)]\n    struct MadeUp {\n        from: Mutex<IpAddr>,\n        wait: Duration,\n    }\n\n    impl System for MadeUp {\n        fn route(&self, _: &Setup, _: SocketAddr) -> io::Result<IpAddr> {\n            Ok(*self.from.lock().unwrap())\n        }\n        fn translate(&self, _: Ipv4Addr) -> io::Result<IpAddr> {\n            std::thread::sleep(self.wait);\n            Err(io::Error::other(\"no answer\"))\n        }\n    }\n\n    fn start(from: &str, wait: u64, own: &[IpAddr]) -> (Arc<MadeUp>, Arc<Outside>, Setup) {\n        let system = MadeUp { from: Mutex::new(from.parse().unwrap()), wait: Duration::from_millis(wait) };\n        let system = Arc::new(system);\n        let outside = Arc::new(Outside::with(false, own, Arc::clone(&system) as _));\n        let setup = Setup::inside(&Profile::read(b\"\").unwrap(), None, &outside);\n        (system, outside, setup)\n    }\n\n    #[tokio::test]\n    async fn it_holds() {\n        let (_system, outside, setup) = start(\"2001:db8::7\", 6000, &[]);\n        outside.change(way(\"one0\", false, true));\n        let opening = tokio::spawn(async move { setup.dial(&[[192, 0, 2, 1].into()], 80).await.is_ok() });\n        tokio::time::sleep(Duration::from_millis(300)).await;\n        assert!(!opening.is_finished());\n        assert!(outside.change(way(\"two0\", true, true)));\n        if tokio::time::timeout(Duration::from_secs(3), opening).await.is_err() {\n            panic!(\"DEFECT-SEEN still opening over the interface that is gone\");\n        }\n    }\n}\nRUST\nout=$(cargo test --offline -p clash-core --lib -- --nocapture proof_of_defect::it_holds 2>&1)\ncode=$?\nif [ $code -eq 0 ] && grep -q 'test result: ok. 1 passed' <<<\"$out\"; then exit 0; fi\nif grep 'DEFECT-SEEN' <<<\"$out\" | grep -v 'assert'; then exit 10; fi\ntail -40 <<<\"$out\"\nexit 3\n",
+      "status": "proven"
+    },
+    {
+      "id": "1A3",
+      "round": "05c734ed6fa8c01a",
+      "title": "A connection opened while no interface was known is taken to be over the earlier one when that comes back, without asking for its route",
+      "file": "crates/clash-core/src/net.rs",
+      "line": 367,
+      "why": "one0 is in use, then none, and the system already sends over another network when a connection is opened. Then one0 is back. `old` is None, so the line is assigned to one0 and holds() is never asked, although the route now starts at another address and ask_later is there for lines whose interface nobody knew. The connection over the network that is gone does not end and hangs. Lines opened before the gap do have to stay; this is only about those with `over` None.",
+      "proof": "#!/usr/bin/env bash\n# Exits 10 when the defect is there, 0 when it is not. Adds a test to the copy, runs it, and puts the file back.\nset -u\ngrep -q 'pub struct Outside' crates/clash-core/src/net.rs || exit 0\nfile=crates/clash-core/src/socket.rs\nkept=$(mktemp) && cp \"$file\" \"$kept\" || exit 3\ntrap 'cp \"$kept\" \"$file\"' EXIT\ncat >> \"$file\" <<'RUST'\n\n#[cfg(test)]\nmod proof_of_defect {\n    use std::io;\n    use std::net::{IpAddr, Ipv4Addr, SocketAddr};\n    use std::sync::{Arc, Mutex};\n    use std::time::Duration;\n\n    use super::{Setup, System};\n    use crate::config::raw::Profile;\n    use crate::net::{Cost, Outside, Way};\n\n    fn way(interface: &str, has_v4: bool, has_v6: bool) -> Option<Way> {\n        Some(Way { interface: interface.to_owned(), has_v4, has_v6, cost: Cost::default() })\n    }\n\n    #[derive(Debug)]\n    struct MadeUp {\n        from: Mutex<IpAddr>,\n        wait: Duration,\n    }\n\n    impl System for MadeUp {\n        fn route(&self, _: &Setup, _: SocketAddr) -> io::Result<IpAddr> {\n            Ok(*self.from.lock().unwrap())\n        }\n        fn translate(&self, _: Ipv4Addr) -> io::Result<IpAddr> {\n            std::thread::sleep(self.wait);\n            Err(io::Error::other(\"no answer\"))\n        }\n    }\n\n    fn start(from: &str, wait: u64, own: &[IpAddr]) -> (Arc<MadeUp>, Arc<Outside>, Setup) {\n        let system = MadeUp { from: Mutex::new(from.parse().unwrap()), wait: Duration::from_millis(wait) };\n        let system = Arc::new(system);\n        let outside = Arc::new(Outside::with(false, own, Arc::clone(&system) as _));\n        let setup = Setup::inside(&Profile::read(b\"\").unwrap(), None, &outside);\n        (system, outside, setup)\n    }\n\n    #[tokio::test]\n    async fn it_holds() {\n        use tokio::io::AsyncWriteExt;\n        // An address of this machine that is not loopback. Nothing is sent.\n        let probe = std::net::UdpSocket::bind(\"0.0.0.0:0\").unwrap();\n        probe.connect(\"192.0.2.1:9\").expect(\"a network\");\n        let near = probe.local_addr().unwrap().ip();\n        let server = tokio::net::TcpListener::bind((near, 0)).await.unwrap();\n        let port = server.local_addr().unwrap().port();\n        let (system, outside, setup) = start(&near.to_string(), 0, &[]);\n        outside.change(way(\"one0\", true, true));\n        outside.change(None);\n        // The system already uses another network, from whose address this starts.\n        let Ok(mut stream) = setup.dial(&[near], port).await else { panic!(\"no connection\") };\n        // one0 is back, and the same target is now reached from another address.\n        *system.from.lock().unwrap() = [192, 0, 2, 7].into();\n        outside.change(way(\"one0\", true, true));\n        if stream.write_all(b\"more\").await.is_ok() {\n            panic!(\"DEFECT-SEEN it is taken to be over one0\");\n        }\n    }\n}\nRUST\nout=$(cargo test --offline -p clash-core --lib -- --nocapture proof_of_defect::it_holds 2>&1)\ncode=$?\nif [ $code -eq 0 ] && grep -q 'test result: ok. 1 passed' <<<\"$out\"; then exit 0; fi\nif grep 'DEFECT-SEEN' <<<\"$out\" | grep -v 'assert'; then exit 10; fi\ntail -40 <<<\"$out\"\nexit 3\n",
+      "status": "proven"
+    },
+    {
+      "id": "1B1",
+      "round": "05c734ed6fa8c01a",
+      "title": "Packets on an open socket are not guarded after the network loses one kind of address",
+      "file": "crates/clash-core/src/socket.rs",
+      "line": 283,
+      "why": "`Setup::check` asks for the route only when no interface is in use. State: a tunnel with an address of IPv6, a socket of `packets()` opened while the network had IPv6, then the app reports the same or another interface with has_v6 = false (or, for IPv4, has_v4 = false). The interface is in use, so `check` returns Ok for a target whose only way is the own tunnel, and the packet goes back into it. A new socket and a TCP connection to the same target are refused. The comment promises the opposite: it has to be asked before each packet because the network may have changed, and only without an interface may the system lead into the tunnel. `check` should refuse or ask for the route if the network lacks that kind of address. The test covers only an interface with both kinds.",
+      "proof": "#!/usr/bin/env bash\nset -u\nexport CARGO_PROFILE_DEV_DEBUG=0\nwork=$(mktemp -d); trap 'rm -rf \"$work\"' EXIT\ntar --exclude=./.git --exclude=./target -cf - . | tar -xmf - -C \"$work\" && cd \"$work\" || exit 2\n# A folder of its own, so that nothing built for another copy is taken for this one.\nexport CARGO_TARGET_DIR=\"$work/target\"\ncat >> crates/clash-core/src/socket/tests/outside.rs <<'R'\n\n#[test]\nfn proof_control() {\n    let system = made_up(Some(OWN[1]), ip(\"192.0.2.1\"));\n    let outside = outside(&system);\n    let setup = inside(&outside);\n    assert!(setup.check(\"[2001:db8::1]:53\".parse().unwrap()).is_err());\n}\n\n#[test]\nfn proof_packets_after_the_network_lost_one_kind() {\n    for (own, far, v4, v6) in [\n        (OWN[1], \"[2001:db8::1]:53\", true, false),\n        (OWN[0], \"192.0.2.1:53\", false, true),\n    ] {\n        let system = made_up(Some(own), ip(\"192.0.2.1\"));\n        let outside = outside(&system);\n        let setup = inside(&outside);\n        // The socket was opened in a network with both, and now the app says that one is gone.\n        outside.change(way(\"one0\", true, true));\n        outside.change(way(\"one0\", v4, v6));\n        assert!(setup.check(far.parse().unwrap()).is_err(), \"{far}\");\n    }\n}\nR\nrun() { cargo test --offline --locked -p clash-core --lib -- \"$1\" 2>&1 | tee \"$work/log\" | tail -8; }\nrun proof_control; grep -q \"1 passed; 0 failed\" \"$work/log\" || exit 2\nrun proof_packets_after; grep -q \"1 passed; 0 failed\" \"$work/log\" && exit 0\ngrep -q \"0 passed; 1 failed\" \"$work/log\" && exit 10\nexit 2\n",
+      "status": "proven"
+    },
+    {
+      "id": "1B2",
+      "round": "05c734ed6fa8c01a",
+      "title": "With a named interface on Apple's systems, the tunnel guard refuses nearby addresses that the connection itself could reach",
+      "file": "crates/clash-core/src/socket.rs",
+      "line": 124,
+      "why": "`route` asks with a socket for packets, for which `is_bound` says yes for nearby targets, while the TCP connection to the same target is deliberately not bound because Apple's systems refuse what only counts behind one interface on another. With a tunnel and `interface-name` set, TCP to an address such as 169.254.0.1 or 0.0.0.0 that is not behind that interface fails in the guard before the unbound connection is tried; without a tunnel it works. The guard has to ask for the way the connection will take. The proof switches the branch of Apple's systems on and shows the same connection working without and failing with addresses of a tunnel.",
+      "proof": "#!/usr/bin/env bash\nset -u\nexport CARGO_PROFILE_DEV_DEBUG=0\nwork=$(mktemp -d); trap 'rm -rf \"$work\"' EXIT\ntar --exclude=./.git --exclude=./target -cf - . | tar -xmf - -C \"$work\" && cd \"$work\" || exit 2\n# A folder of its own, so that nothing built for another copy is taken for this one.\nexport CARGO_TARGET_DIR=\"$work/target\"\n# Takes the branch of Apple's systems on this one. 0.0.0.0 counts nearby, and a connection to it is not bound there.\npython3 - <<'P' || exit 2\nimport re,sys\nf='crates/clash-core/src/socket.rs'; s=open(f).read()\nt,n=re.subn(r'const IS_APPLE: bool = [^;]+;','const IS_APPLE: bool = true;',s)\nopen(f,'w').write(t); sys.exit(n!=1)\nP\ncat >> crates/clash-core/src/socket/tests/outside.rs <<'R'\n\nasync fn proof_dial(own: &[IpAddr]) {\n    let server = TcpListener::bind(\"127.0.0.1:0\").await.unwrap();\n    let port = server.local_addr().unwrap().port();\n    let outside = Arc::new(Outside::new(false, own));\n    let profile = Profile::read(b\"interface-name: nothere0\").unwrap();\n    let setup = Setup::inside(&profile, None, &outside);\n    if let Err(why) = setup.dial(&[ip(\"0.0.0.0\")], port).await {\n        panic!(\"{}\", why.why);\n    }\n}\n\n#[tokio::test]\nasync fn proof_control() {\n    proof_dial(&[]).await;\n}\n\n#[tokio::test]\nasync fn proof_with_tunnel() {\n    proof_dial(&OWN.map(ip)).await;\n}\nR\nrun() { cargo test --offline --locked -p clash-core --lib -- \"$1\" 2>&1 | tee \"$work/log\" | tail -12; }\nrun proof_control; grep -q \"1 passed; 0 failed\" \"$work/log\" || exit 2\nrun proof_with_tunnel; grep -q \"1 passed; 0 failed\" \"$work/log\" && exit 0\ngrep -q \"0 passed; 1 failed\" \"$work/log\" && exit 10\nexit 2\n",
+      "status": "proven"
+    },
+    {
+      "id": "1B3",
+      "round": "05c734ed6fa8c01a",
+      "title": "No test notices if a connection bound to a proxy's own interface is ended by changes of another one",
+      "file": "crates/clash-core/src/socket.rs",
+      "line": 337,
+      "why": "Replace `outside.open(&self.interface)` with `outside.open(\"\")`: each connection is then noted as over the network in use, so one bound to another interface ends although its interface stays, which was asked not to happen. All tests of the library pass. `net/tests.rs` only calls `Outside::open` with names by hand; nothing checks that `Setup` passes its interface.",
+      "proof": "#!/usr/bin/env bash\nset -u\nexport CARGO_PROFILE_DEV_DEBUG=0\nwork=$(mktemp -d); trap 'rm -rf \"$work\"' EXIT\ntar --exclude=./.git --exclude=./target -cf - . | tar -xmf - -C \"$work\" && cd \"$work\" || exit 2\n# A folder of its own, so that nothing built for another copy is taken for this one.\nexport CARGO_TARGET_DIR=\"$work/target\"\nrun() { cargo test --offline --locked -p clash-core --lib > \"$work/log\" 2>&1; }\nrun || { tail -20 \"$work/log\"; exit 2; }\ncp crates/clash-core/src/socket.rs \"$work/kept\"\n# Breaks one thing after the other. A test has to fail each time.\nfor which in 0; do\n  cp \"$work/kept\" crates/clash-core/src/socket.rs\n  python3 - \"$which\" <<'P' || exit 2\nimport re,sys\nf='crates/clash-core/src/socket.rs'; s=open(f).read()\na,b=[\n(r'outside\\.open\\(&self\\.interface\\)', 'outside.open(\"\")'),\n][int(sys.argv[1])]\nt,n=re.subn(a,b,s,count=1)\nopen(f,'w').write(t); sys.exit(n!=1)\nP\n  cargo test --offline --locked -p clash-core --lib --no-run > \"$work/log\" 2>&1 || { tail -20 \"$work/log\"; exit 2; }\n  run && { echo \"no test noticed change $which\"; exit 10; }\ndone\nexit 0\n",
+      "status": "proven"
+    },
+    {
+      "id": "1B4",
+      "round": "05c734ed6fa8c01a",
+      "title": "No test notices if a writer that waits is never woken when the interface is gone",
+      "file": "crates/clash-core/src/socket.rs",
+      "line": 524,
+      "why": "Register every waiter as `Side::Read` in `Outgoing::poll`: a task blocked in writing and one blocked in reading on the two halves then overwrite each other's waker, and one of them hangs on a dead interface. All tests of the library pass, as the test through `Outgoing` only has a reader waiting and writes after the end. Sending `poll_write_vectored` around the check altogether also leaves the socket and net tests green.",
+      "proof": "#!/usr/bin/env bash\nset -u\nexport CARGO_PROFILE_DEV_DEBUG=0\nwork=$(mktemp -d); trap 'rm -rf \"$work\"' EXIT\ntar --exclude=./.git --exclude=./target -cf - . | tar -xmf - -C \"$work\" && cd \"$work\" || exit 2\n# A folder of its own, so that nothing built for another copy is taken for this one.\nexport CARGO_TARGET_DIR=\"$work/target\"\nrun() { cargo test --offline --locked -p clash-core --lib > \"$work/log\" 2>&1; }\nrun || { tail -20 \"$work/log\"; exit 2; }\ncp crates/clash-core/src/socket.rs \"$work/kept\"\n# Breaks one thing after the other. A test has to fail each time.\nfor which in 0; do\n  cp \"$work/kept\" crates/clash-core/src/socket.rs\n  python3 - \"$which\" <<'P' || exit 2\nimport re,sys\nf='crates/clash-core/src/socket.rs'; s=open(f).read()\na,b=[\n(r'line\\.wait\\(side, cx\\)', 'line.wait({ let _ = side; Side::Read }, cx)'),\n][int(sys.argv[1])]\nt,n=re.subn(a,b,s,count=1)\nopen(f,'w').write(t); sys.exit(n!=1)\nP\n  cargo test --offline --locked -p clash-core --lib --no-run > \"$work/log\" 2>&1 || { tail -20 \"$work/log\"; exit 2; }\n  run && { echo \"no test noticed change $which\"; exit 10; }\ndone\nexit 0\n",
+      "status": "proven"
+    },
+    {
+      "id": "1B5",
+      "round": "05c734ed6fa8c01a",
+      "title": "No test notices if the tunnel guard ignores the interface that the sockets are bound to",
+      "file": "crates/clash-core/src/socket.rs",
+      "line": 124,
+      "why": "Let `Real::route` use a default `Setup`: it then reports the default route rather than that of the named interface. Where the default route is the tunnel, every connection bound to a real interface is refused, and a bound one that does lead into the tunnel is judged by the wrong route. All tests of the library pass; the made-up system ignores its `Setup`, and the test with the real one names no interface.",
+      "proof": "#!/usr/bin/env bash\nset -u\nexport CARGO_PROFILE_DEV_DEBUG=0\nwork=$(mktemp -d); trap 'rm -rf \"$work\"' EXIT\ntar --exclude=./.git --exclude=./target -cf - . | tar -xmf - -C \"$work\" && cd \"$work\" || exit 2\n# A folder of its own, so that nothing built for another copy is taken for this one.\nexport CARGO_TARGET_DIR=\"$work/target\"\nrun() { cargo test --offline --locked -p clash-core --lib > \"$work/log\" 2>&1; }\nrun || { tail -20 \"$work/log\"; exit 2; }\ncp crates/clash-core/src/socket.rs \"$work/kept\"\n# Breaks one thing after the other. A test has to fail each time.\nfor which in 0; do\n  cp \"$work/kept\" crates/clash-core/src/socket.rs\n  python3 - \"$which\" <<'P' || exit 2\nimport re,sys\nf='crates/clash-core/src/socket.rs'; s=open(f).read()\na,b=[\n(r'setup\\.socket\\(to\\.ip\\(\\), Type::DGRAM\\)', '{ let _ = setup; Setup::default().socket(to.ip(), Type::DGRAM) }'),\n][int(sys.argv[1])]\nt,n=re.subn(a,b,s,count=1)\nopen(f,'w').write(t); sys.exit(n!=1)\nP\n  cargo test --offline --locked -p clash-core --lib --no-run > \"$work/log\" 2>&1 || { tail -20 \"$work/log\"; exit 2; }\n  run && { echo \"no test noticed change $which\"; exit 10; }\ndone\nexit 0\n",
+      "status": "proven"
+    },
+    {
+      "id": "1B6",
+      "round": "05c734ed6fa8c01a",
+      "title": "No test notices if Apple's keep-alive or binding rules apply on other systems",
+      "file": "crates/clash-core/src/socket.rs",
+      "line": 157,
+      "why": "It was asked that all stays as it was elsewhere. Pass `true` in place of `IS_APPLE` to `keep_alive` in `Setup::new`, or to `is_bound` in `Setup::socket`: on Linux connections are then probed after 600 s instead of 15 s, and nearby targets are no longer bound to the named interface. All tests of the library pass either way, because they call the helpers with both values but never look at a socket or `Setup` made with the defaults of this system.",
+      "proof": "#!/usr/bin/env bash\nset -u\nexport CARGO_PROFILE_DEV_DEBUG=0\nwork=$(mktemp -d); trap 'rm -rf \"$work\"' EXIT\ntar --exclude=./.git --exclude=./target -cf - . | tar -xmf - -C \"$work\" && cd \"$work\" || exit 2\n# A folder of its own, so that nothing built for another copy is taken for this one.\nexport CARGO_TARGET_DIR=\"$work/target\"\nrun() { cargo test --offline --locked -p clash-core --lib > \"$work/log\" 2>&1; }\nrun || { tail -20 \"$work/log\"; exit 2; }\ncp crates/clash-core/src/socket.rs \"$work/kept\"\n# Breaks one thing after the other. A test has to fail each time.\nfor which in 0 1; do\n  cp \"$work/kept\" crates/clash-core/src/socket.rs\n  python3 - \"$which\" <<'P' || exit 2\nimport re,sys\nf='crates/clash-core/src/socket.rs'; s=open(f).read()\na,b=[\n(r'keep_alive\\(profile, IS_APPLE\\)', 'keep_alive(profile, true)'),\n(r'self\\.is_bound\\(to, kind, IS_APPLE\\)', 'self.is_bound(to, kind, true)'),\n][int(sys.argv[1])]\nt,n=re.subn(a,b,s,count=1)\nopen(f,'w').write(t); sys.exit(n!=1)\nP\n  cargo test --offline --locked -p clash-core --lib --no-run > \"$work/log\" 2>&1 || { tail -20 \"$work/log\"; exit 2; }\n  run && { echo \"no test noticed change $which\"; exit 10; }\ndone\nexit 0\n",
+      "status": "proven"
+    },
+    {
+      "id": "1B7",
+      "round": "05c734ed6fa8c01a",
+      "title": "Nothing in the core uses the new protection, while the comments say that it does",
+      "file": "crates/clash-core/src/socket.rs",
+      "line": 171,
+      "why": "`outbound.rs` and `tunnel.rs` still call `Setup::new`, which sets `outside: None`, so the guard, the refusal of IPv6, the address for networks with IPv6 only and the end of connections never run in the core. None of what was asked for holds for a real connection yet. The reasons at the allowed dead code state the opposite in the present: '`outbound` and `tunnel` call it in place of `new`', '`outbound` asks it before it sends a packet'. Those allowances also silence the compiler's only hint that the guard is not connected. Either connect it or say that it is not in use yet. The proof makes `inside` exist for tests only, and the core still builds.",
+      "proof": "#!/usr/bin/env bash\n# Leaves `Setup::inside` to the tests alone. If the core still builds, nothing in it uses it.\nset -u\n\nwork=$(mktemp -d); trap 'rm -rf \"$work\"' EXIT\ntar --exclude=./.git --exclude=./target -cf - . | tar -xmf - -C \"$work\" && cd \"$work\" || exit 2\nexport CARGO_TARGET_DIR=\"$work/target\"\ncargo check --offline --locked -p clash-core --lib > \"$work/log\" 2>&1 || { tail \"$work/log\"; exit 2; }\npython3 - <<'P' || exit 2\nimport re,sys\nf='crates/clash-core/src/socket.rs'; s=open(f).read()\nt,n=re.subn(r'\\n    pub fn inside\\(','\\n    #[cfg(test)]\\n    pub fn inside(',s)\nopen(f,'w').write(t); sys.exit(n!=1)\nP\ncargo check --offline --locked -p clash-core --lib > \"$work/log\" 2>&1 && exit 10\ngrep -q 'E0599' \"$work/log\" && exit 0\ntail \"$work/log\"; exit 2\n",
+      "status": "proven"
+    }
+  ]
+}
