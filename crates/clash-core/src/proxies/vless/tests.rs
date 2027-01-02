@@ -2,7 +2,7 @@
 //! with, and errors by the reading of its profiles.
 
 use std::future::{pending, poll_fn};
-use std::io::{self, ErrorKind};
+use std::io::{self, Cursor, ErrorKind};
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::pin::{Pin, pin};
@@ -12,7 +12,8 @@ use std::task::{Context, Poll, Wake, Waker};
 use std::time::Duration;
 
 use tokio::io::{
-    AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufWriter, ReadBuf, duplex, split,
+    AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufWriter, ReadBuf, duplex, join, sink,
+    split,
 };
 use tokio::task::yield_now;
 use tokio::time::{sleep, timeout};
@@ -938,6 +939,16 @@ async fn frames_are_read_as_by_mihomo() {
             "EOF",
         ),
         (
+            "0019 0000 02 01 02 0035 02 10 3a3a666666663a3139322e302e322e32 0001 61",
+            &[("a", OTHER)],
+            "EOF",
+        ),
+        (
+            "001b 0000 02 01 02 0035 02 12 5b3a3a666666663a3139322e302e322e325d 0001 61",
+            &[("a", OTHER)],
+            "EOF",
+        ),
+        (
             "000c 0007 02 01 02 0035 01 c0000202 0001 61",
             &[("a", OTHER)],
             "EOF",
@@ -1049,6 +1060,109 @@ async fn packets_are_over_when_reading_fails() {
         for _ in 0..2 {
             let why = packets.receive(&mut [0; 8]).await.unwrap_err();
             assert_eq!(why.kind(), ErrorKind::UnexpectedEof);
+        }
+    }
+}
+
+/// Gives what it holds, and then fails.
+struct Breaks(Cursor<Vec<u8>>);
+
+impl AsyncRead for Breaks {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        room: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        if self.0.position() == self.0.get_ref().len() as u64 {
+            return Poll::Ready(Err(ErrorKind::ConnectionReset.into()));
+        }
+        Pin::new(&mut self.0).poll_read(cx, room)
+    }
+}
+
+/// Only a server that hangs up has nothing more to say.
+#[tokio::test]
+async fn a_connection_that_breaks_is_no_end() {
+    for additions in [Vec::new(), bytes(ADDITIONS)] {
+        let front = 2 + additions.len();
+        let said = [&[0, additions.len() as u8], &*additions, b"pong"].concat();
+        for end in 0..=said.len() {
+            let breaks = Breaks(Cursor::new(said[..end].to_vec()));
+            let way = Given::new(join(breaks, sink()));
+            let to = Address::Name("a.test", 443);
+            let mut stream = plain().connect(&way, to).await.unwrap();
+            stream.write_all(b"ping").await.unwrap();
+            let mut heard = Vec::new();
+            let why = stream.read_to_end(&mut heard).await.unwrap_err();
+            assert_eq!(why.kind(), ErrorKind::ConnectionReset, "{end}");
+            assert_eq!(heard, &said[front.min(end)..end], "{end}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn what_came_is_read_though_nothing_can_be_sent() {
+    for (options, answer) in [(plain(), XUDP_ANSWER), (packet_addr(), PACKET_ADDR_ANSWER)] {
+        let told = Told(Arc::new(Mutex::new((Poll::Ready(Ok(())), 0))));
+        let answer = Cursor::new(bytes(answer));
+        let way = Given::new(join(answer, told.clone()));
+        let packets = options.packets(&way).await.unwrap();
+        packets.send(b"p0", ip(TARGETS[0])).await.unwrap();
+        // The second one is on its way when the connection breaks.
+        told.0.lock().unwrap().0 = Poll::Pending;
+        packets.send(b"p1", ip(TARGETS[1])).await.unwrap();
+        told.0.lock().unwrap().0 = Poll::Ready(Err(ErrorKind::BrokenPipe));
+        for (at, to) in TARGETS[..2].iter().enumerate() {
+            let mut room = [0; 9];
+            let (count, from) = packets.receive(&mut room).await.unwrap();
+            assert_eq!(room[..count], *format!("re:p{at}").as_bytes());
+            assert_eq!(from, ip(to));
+        }
+        let why = packets.send(b"p2", ip(TARGETS[2])).await.unwrap_err();
+        assert_eq!(why.kind(), ErrorKind::BrokenPipe);
+    }
+}
+
+/// One that is refused is none: the server has not heard of a session yet.
+#[tokio::test]
+async fn packets_begin_with_the_first_that_fits() {
+    for (options, wanted) in [(plain(), XUDP), (packet_addr(), PACKET_ADDR)] {
+        let (way, pieces) = Kept::way(usize::MAX);
+        let packets = options.packets(&way).await.unwrap();
+        for _ in 0..2 {
+            let refused = packets.send(&[7; 1 << 16], ip(TARGETS[1])).await;
+            let why = refused.unwrap_err().to_string();
+            assert_eq!(why, "Clash Core: the packet is too long");
+        }
+        for (at, to) in TARGETS.iter().enumerate() {
+            let packet = format!("p{at}");
+            packets.send(packet.as_bytes(), ip(to)).await.unwrap();
+        }
+        assert_eq!(shown(&pieces), wanted);
+    }
+}
+
+/// Their length has 16 bits, and each of them counts.
+#[tokio::test]
+async fn packets_of_every_length_come_back() {
+    for (options, head, around) in [
+        (plain(), "0004 0000 02 01", 0),
+        (packet_addr(), "", bytes("01 c0000201 0035").len()),
+    ] {
+        for length in [255, 256, 32_768, 65_535] {
+            let packet: Vec<_> = (0..length - around).map(|at| (at % 251) as u8).collect();
+            let mut said = bytes(&format!("0000 {head} {length:04x}"));
+            if around > 0 {
+                said.extend(bytes("01 c0000201 0035"));
+            }
+            said.extend(&packet);
+            let way = Given::new(join(Cursor::new(said), sink()));
+            let packets = options.packets(&way).await.unwrap();
+            packets.send(b"p0", ip(TARGETS[0])).await.unwrap();
+            let mut room = vec![0; 1 << 16];
+            let (count, from) = packets.receive(&mut room).await.unwrap();
+            assert_eq!((count, from), (packet.len(), ip(TARGETS[0])));
+            assert!(room[..count] == packet, "{length}");
         }
     }
 }
@@ -1363,6 +1477,68 @@ fn what_mihomo_refuses_in_a_profile_is_refused() {
     ];
     for (at, (change, wanted)) in cases.iter().enumerate() {
         assert_eq!(check(*change), *wanted, "{at}");
+    }
+}
+
+#[test]
+fn options_have_the_limits_of_mihomo() {
+    let said = |change: &dyn Fn(&mut Vless)| match with(change).check() {
+        Ok(()) => String::new(),
+        Err(why) => why.0,
+    };
+    // A key has 32 bytes.
+    for (letters, is_key) in [(4, false), (42, false), (43, true), (44, false)] {
+        let why = said(&|options| {
+            options.tls = true;
+            options.reality_opts = reality(&"A".repeat(letters), "");
+        });
+        let wanted = if is_key {
+            ""
+        } else {
+            "invalid REALITY public key"
+        };
+        assert_eq!(why, wanted, "{letters}");
+    }
+    let encryption = |rest: &str| {
+        let text = format!("mlkem768x25519plus.{rest}");
+        let why = said(&|options| options.encryption.clone_from(&text));
+        why.replace(&text, "$")
+    };
+    for mode in ["native", "xorpub", "random"] {
+        for trips in ["0rtt", "1rtt"] {
+            assert_eq!(encryption(&format!("{mode}.{trips}.{KEY}")), "");
+        }
+    }
+    // What has 20 letters is a key, and then none of a length there is.
+    let none = "failed to use encryption: empty nfsPKeysBytes";
+    let wrong = "invaild vless encryption value: $";
+    for (letters, wanted) in [(14, none), (19, none), (20, wrong), (21, wrong)] {
+        let why = encryption(&format!("native.0rtt.{}", "1".repeat(letters)));
+        assert_eq!(why, wanted, "{letters}");
+    }
+    for version in [-2, -1] {
+        let why = said(&|options| {
+            options.tls = true;
+            options.shadow_tls_opts = shadow_tls(version, "a");
+        });
+        let wanted = format!("shadow-tls: unknown protocol version: {version}");
+        assert_eq!(why, wanted);
+    }
+    // These two stand for 62 and 63. In a URL others do.
+    for (config, at) in [
+        ("+/+/", None),
+        ("++//", None),
+        ("-_-_", Some(0)),
+        ("+-", Some(1)),
+        ("AAA_", Some(3)),
+    ] {
+        let why = said(&|options| options.ech_opts = ech(true, config));
+        let wanted = at.map_or_else(String::new, |at| {
+            format!(
+                "base64 decode ech config string failed: illegal base64 data at input byte {at}"
+            )
+        });
+        assert_eq!(why, wanted, "{config}");
     }
 }
 

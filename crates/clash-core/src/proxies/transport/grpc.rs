@@ -22,8 +22,7 @@
 //!   enough for any that is taken.
 //! - It never looks at how the server says that it ended. Here an error in the trailers is one for whoever reads, and so is an
 //!   end within the first bytes of a message.
-//! - It takes an IPv6 address with a zone for the name of a server, which is refused here. It refuses `user@` in front of a
-//!   name, which is sent here as it is.
+//! - It sends an address of IPv6 without a port as the profile has it. Here it goes in brackets, as HTTP/2 wants it.
 //! - It can share connections. This cannot yet, and refuses the options for it.
 
 use std::future::poll_fn;
@@ -115,6 +114,7 @@ pub async fn open(stream: BoxStream, host: &str, options: &Grpc) -> io::Result<B
         queue: Arc::clone(&queue),
         turn: Arc::clone(&turn),
     };
+    let ends = Arc::clone(&queue);
     let (mut sender, mut connection) = h2::client::Builder::new()
         .enable_push(false)
         .initial_window_size(WINDOW)
@@ -136,7 +136,7 @@ pub async fn open(stream: BoxStream, host: &str, options: &Grpc) -> io::Result<B
     let inbox = Arc::<Mutex<Inbox>>::default();
     let (writes, writes_no_more) = oneshot::channel();
     let (reads, reads_no_more) = oneshot::channel();
-    let received = receive(answer, Arc::clone(&inbox));
+    let received = receive(answer, Arc::clone(&inbox), ends);
     tokio::spawn(async move {
         let received = async {
             tokio::select! {
@@ -145,7 +145,8 @@ pub async fn open(stream: BoxStream, host: &str, options: &Grpc) -> io::Result<B
             }
         };
         let mut both = pin!(async {
-            tokio::join!(drive(connection, pings, rest, writes_no_more), received);
+            // What the server said last is known before it is known that it left.
+            tokio::join!(biased; received, drive(connection, pings, rest, writes_no_more));
         });
         poll_fn(|cx| {
             loop {
@@ -171,12 +172,16 @@ pub async fn open(stream: BoxStream, host: &str, options: &Grpc) -> io::Result<B
 }
 
 fn request(host: &str, options: &Grpc) -> io::Result<Request<()>> {
-    let host = match host.parse::<Ipv6Addr>() {
-        Ok(address) => format!("[{address}]"),
+    let (address, zone) = host.split_at(host.find('%').unwrap_or(host.len()));
+    let host = match address.parse::<Ipv6Addr>() {
+        Ok(address) => format!("[{address}{zone}]"),
         Err(_) => host.to_owned(),
     };
-    let authority = Authority::try_from(host.as_str())
-        .map_err(|_| wrong(format_args!("{host} is not the name of a server")))?;
+    // `http` takes a user in front of it, which HTTP/2 forbids.
+    let authority = Authority::try_from(host.as_str()).ok();
+    let authority = authority
+        .filter(|_| !host.contains('@'))
+        .ok_or_else(|| wrong(format_args!("{host} is not the name of a server")))?;
     let path = match options.grpc_service_name.as_str() {
         "" => "/GunService/Tun".to_owned(),
         path if path.starts_with('/') => path.to_owned(),
@@ -244,7 +249,13 @@ impl AsyncRead for Heard {
             self.turn.is_given.store(true, Ordering::Relaxed);
             return Poll::Pending;
         }
-        ready!(Pin::new(&mut self.stream).poll_read(cx, room))?;
+        let before = room.filled().len();
+        let read = ready!(Pin::new(&mut self.stream).poll_read(cx, room));
+        if read.is_err() || room.filled().len() == before {
+            // `h2` drops what waits then, and only closes the stream.
+            change(&self.queue, |queue| queue.is_cut = true);
+        }
+        read?;
         self.turn.has_read.store(true, Ordering::Relaxed);
         *self.last.lock().unwrap_or_else(PoisonError::into_inner) = Instant::now();
         Poll::Ready(Ok(()))
@@ -350,7 +361,7 @@ fn tell(inbox: &Mutex<Inbox>, change: impl FnOnce(&mut Inbox)) {
 }
 
 /// Takes what the server sends until the end. There is never more than the window, as only what is read makes room in it.
-async fn receive(answer: ResponseFuture, inbox: Arc<Mutex<Inbox>>) {
+async fn receive(answer: ResponseFuture, inbox: Arc<Mutex<Inbox>>, queue: Arc<Mutex<Queue>>) {
     let all = async {
         let (head, mut body) = answer.await.map_err(failed)?.into_parts();
         if head.status != StatusCode::OK {
@@ -370,6 +381,7 @@ async fn receive(answer: ResponseFuture, inbox: Arc<Mutex<Inbox>>) {
         }
     };
     let end = all.await.map_err(|why| Told(Arc::new(why)));
+    change(&queue, |queue| queue.is_done = end.is_ok());
     tell(&inbox, |inbox| inbox.end = Some(end));
 }
 
@@ -384,8 +396,12 @@ struct Queue {
     /// Whether something was dropped before all of it was sent, and whether the end was.
     is_lost: bool,
     is_end_lost: bool,
+    /// Whether the server hung up, so that nothing more is taken from here.
+    is_cut: bool,
     /// Whether there is no connection any more.
     is_over: bool,
+    /// Whether the server said all it had to say. One that leaves then needs no end from us.
+    is_done: bool,
     waiting: Option<Waker>,
 }
 
@@ -447,7 +463,7 @@ impl Drop for Part {
         change(&self.queue, |queue| {
             queue.count -= 1;
             if self.is_end {
-                queue.is_end_lost |= queue.is_over;
+                queue.is_end_lost |= queue.is_over || queue.is_cut;
                 queue.is_end_held = true;
             } else {
                 queue.is_lost |= queue.is_over || self.bytes.has_remaining();
@@ -560,7 +576,7 @@ impl Out {
             queue.waiting = Some(cx.waker().clone());
             return Poll::Pending;
         }
-        if queue.is_lost || queue.is_end_lost {
+        if queue.is_lost || queue.is_end_lost && !queue.is_done {
             let why = Error("gRPC: the stream ended before everything was sent".to_owned());
             return Poll::Ready(Err(io::Error::new(io::ErrorKind::BrokenPipe, why)));
         }
@@ -762,9 +778,7 @@ impl AsyncWrite for Gun {
             let end = Part::new(Bytes::new(), &out.queue);
             if out.sending.send_data(end, true).is_err() {
                 // Where the server takes no more, there is nothing to end, and nothing is lost by that.
-                change(&out.queue, |queue| {
-                    (queue.is_end_held, queue.is_end_lost) = (false, false);
-                });
+                change(&out.queue, |queue| queue.is_end_held = false);
             }
         }
         out.poll_gone(cx)

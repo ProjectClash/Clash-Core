@@ -354,7 +354,8 @@ fn headers<'a>(lines: impl Iterator<Item = &'a str>) -> io::Result<Vec<(String, 
             let why = format!("malformed MIME header line: {}", quote(&line));
             return Err(broken(why));
         }
-        let value = value.trim_matches([' ', '\t']);
+        // What stands behind it was taken off each line, and a line of nothing leaves a space, as in Go.
+        let value = value.trim_start_matches([' ', '\t']);
         Ok((name.to_owned(), value.to_owned()))
     };
     all.into_iter().map(read).collect()

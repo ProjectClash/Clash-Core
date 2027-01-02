@@ -29,10 +29,12 @@ mod process;
 )]
 mod proxies;
 pub mod rules;
+pub mod sniff;
 mod socket;
 pub mod stream;
 pub mod time;
 mod tls;
+pub mod tun;
 pub mod tunnel;
 mod udp;
 mod url;

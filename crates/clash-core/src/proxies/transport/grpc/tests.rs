@@ -12,9 +12,10 @@ use http::{HeaderMap, Request, Response, StatusCode};
 use tokio::io::{
     AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufWriter, DuplexStream, ReadBuf, duplex,
 };
+use tokio::sync::Notify;
 use tokio::time::{Instant, sleep, timeout};
 
-use super::{WINDOW, decoded, open};
+use super::{SHARE, WINDOW, decoded, open};
 use crate::config::proxy_options::Grpc;
 use crate::stream::BoxStream;
 
@@ -159,6 +160,10 @@ async fn an_address_of_ipv6_is_put_in_brackets() {
     for (host, sent) in [
         ("2001:db8::1", "[2001:db8::1]"),
         ("[2001:db8::1]:443", "[2001:db8::1]:443"),
+        // It may say where it is good, as `tls` takes it.
+        ("fe80::1%en0", "[fe80::1%en0]"),
+        ("[fe80::1%en0]", "[fe80::1%en0]"),
+        ("[fe80::1%en0]:443", "[fe80::1%en0]:443"),
     ] {
         let (near, far) = duplex(1 << 16);
         let _stream = open(boxed(near), host, &Grpc::default()).await.unwrap();
@@ -1055,4 +1060,250 @@ async fn what_is_not_done_is_refused_and_sends_nothing() {
     let refused = open(boxed(near), "a b", &plain()).await;
     let said = refused.err().expect("an error").to_string();
     assert_eq!(said, "Clash Core: gRPC: a b is not the name of a server");
+}
+
+/// HTTP/2 has no room for who asks in front of the name.
+#[tokio::test]
+async fn a_user_in_front_of_the_host_is_refused() {
+    for host in [
+        "user@example.com",
+        "user@example.com:443",
+        "user:word@example.com",
+        "@example.com",
+        "fe80::1%a@b",
+        "[fe80::1%a@b]:443",
+    ] {
+        let (near, mut far) = duplex(1 << 16);
+        let refused = open(boxed(near), host, &Grpc::default()).await;
+        let said = refused.err().expect(host).to_string();
+        assert!(said.ends_with(" is not the name of a server"), "{said}");
+        assert_eq!(far.read(&mut [0; 1]).await.unwrap(), 0);
+    }
+}
+
+/// All of it went out, but for the end.
+#[tokio::test]
+async fn an_end_that_comes_after_the_server_left_is_not_said_to_be_sent() {
+    for is_noticed in [false, true] {
+        let (near, mut far) = duplex(1 << 16);
+        let options = Grpc::default();
+        let mut stream = open(boxed(near), "example.com", &options).await.unwrap();
+        stream.write_all(b"abcde").await.unwrap();
+        stream.flush().await.unwrap();
+        far.read_u8().await.unwrap();
+        drop(far);
+        if is_noticed {
+            // Whoever reads hears of it once the connection is gone.
+            stream.read_u8().await.unwrap_err();
+        }
+        for _ in 0..2 {
+            let why = stream.shutdown().await.unwrap_err();
+            assert_eq!(why.kind(), ErrorKind::BrokenPipe, "{is_noticed}");
+        }
+    }
+}
+
+/// The server is done and hangs up, which the connection does not know yet. Nobody is left who needs an end.
+#[tokio::test]
+async fn an_end_is_not_missed_by_a_server_that_is_done() {
+    let (near, mut far) = duplex(1 << 16);
+    let options = Grpc::default();
+    let mut stream = open(boxed(near), "example.com", &options).await.unwrap();
+    stream.write_all(b"abcde").await.unwrap();
+    stream.flush().await.unwrap();
+    // Settings, that ours are known, the status 200, and the end.
+    let all = "00000004000000000000000004010000000000000101040000000188000000000100000001";
+    far.write_all(&bytes(all)).await.unwrap();
+    drop(far);
+    for _ in 0..2 {
+        stream.shutdown().await.unwrap();
+    }
+    assert_eq!(stream.read(&mut [0; 1]).await.unwrap(), 0);
+}
+
+/// What a server sends, as one piece, before it ends. Gives what is read of it.
+async fn read_of(message: &[u8]) -> Result<Vec<u8>, String> {
+    let (mut stream, _body, mut answer) = both().await;
+    let message = Bytes::copy_from_slice(message);
+    answer.send_data(message, true).unwrap();
+    let mut read = Vec::new();
+    let end = stream.read_to_end(&mut read).await;
+    end.map(|_| read).map_err(|why| why.to_string())
+}
+
+#[tokio::test]
+async fn a_message_may_have_several_fields() {
+    let twice = [0, 0, 0, 0, 6, 10, 1, b'a', 10, 1, b'b'];
+    assert_eq!(read_of(&twice).await.unwrap(), b"ab");
+    assert_eq!(read_of(&twice.repeat(2)).await.unwrap(), b"abab");
+}
+
+#[tokio::test]
+async fn a_field_that_holds_nothing_may_be_the_last() {
+    let nothing = [0, 0, 0, 0, 2, 10, 0];
+    assert_eq!(read_of(&nothing).await.unwrap(), b"");
+    let behind = [&[0, 0, 0, 0, 3, 10, 1, b'x'][..], &nothing].concat();
+    assert_eq!(read_of(&behind).await.unwrap(), b"x");
+    let inside = [0, 0, 0, 0, 5, 10, 1, b'x', 10, 0];
+    assert_eq!(read_of(&inside).await.unwrap(), b"x");
+}
+
+/// A small length may be written in more bytes than it needs, but not in any number of them.
+#[tokio::test]
+async fn a_length_ends_after_five_bytes() {
+    for (length, is_read) in [
+        (&[0x81, 0][..], true),
+        (&[0x81, 0x80, 0x80, 0x80, 0], true),
+        (&[0x81, 0x80, 0x80, 0x80, 0x80, 0], false),
+    ] {
+        let whole = (1 + length.len() + 1) as u8;
+        let message = [&[0, 0, 0, 0, whole, 10][..], length, b"x"].concat();
+        let read = read_of(&message).await;
+        let wanted = if is_read {
+            Ok(b"x".to_vec())
+        } else {
+            Err("Clash Core: gRPC: invalid length".to_owned())
+        };
+        assert_eq!(read, wanted, "{length:?}");
+    }
+}
+
+/// The window is full, and whoever reads takes its time. The server may go on before all of it is read.
+#[tokio::test(start_paused = true)]
+async fn a_server_hears_early_that_there_is_room_again() {
+    let (mut stream, _body, mut answer) = both().await;
+    let second = Duration::from_secs(1);
+    let window = WINDOW as usize;
+    // One message, which is longer than all that is sent here.
+    let head = [0, 0, 0x40, 0, 5, 10, 0x80, 0x80, 0x80, 2];
+    let mut left = [&head[..], &vec![7; window - head.len()]].concat();
+    answer.reserve_capacity(2 * window);
+    while !left.is_empty() {
+        let room = std::future::poll_fn(|cx| answer.poll_capacity(cx)).await;
+        let rest = left.split_off(room.unwrap().unwrap().min(left.len()));
+        answer.send_data(left.into(), false).unwrap();
+        left = rest;
+    }
+    let mut more = async || {
+        let room = std::future::poll_fn(|cx| answer.poll_capacity(cx));
+        timeout(second, room)
+            .await
+            .map(|room| room.unwrap().unwrap())
+    };
+    // Nobody reads, and then too little of it to be worth a word.
+    assert!(more().await.is_err());
+    stream.read_exact(&mut vec![0; SHARE / 2]).await.unwrap();
+    assert!(more().await.is_err());
+    stream.read_exact(&mut vec![0; SHARE / 2]).await.unwrap();
+    let room = more().await.expect("the server hears of it");
+    assert!((SHARE..2 * SHARE).contains(&room), "{room}");
+}
+
+/// What lies below, which breaks in its own way.
+struct Broken(DuplexStream);
+
+impl AsyncRead for Broken {
+    fn poll_read(
+        self: Pin<&mut Self>,
+        _: &mut Context<'_>,
+        _: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        Poll::Ready(Err(ErrorKind::HostUnreachable.into()))
+    }
+}
+
+impl AsyncWrite for Broken {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        bytes: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        Pin::new(&mut self.0).poll_write(cx, bytes)
+    }
+
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.0).poll_flush(cx)
+    }
+
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.0).poll_shutdown(cx)
+    }
+}
+
+#[tokio::test]
+async fn an_error_keeps_its_kind() {
+    let (near, _far) = duplex(1 << 16);
+    let options = Grpc::default();
+    let near = Box::new(Broken(near));
+    let mut broken = open(near, "example.com", &options).await.unwrap();
+    let mut elsewhere = replay(ELSEWHERE).await;
+    let (mut ended, _body, mut answer) = both().await;
+    let mut trailers = HeaderMap::new();
+    trailers.insert("grpc-status", "14".parse().unwrap());
+    answer.send_trailers(trailers).unwrap();
+    for (stream, kind) in [
+        (&mut broken, ErrorKind::HostUnreachable),
+        (&mut elsewhere, ErrorKind::InvalidData),
+        (&mut ended, ErrorKind::InvalidData),
+    ] {
+        for _ in 0..2 {
+            assert_eq!(stream.read_u8().await.unwrap_err().kind(), kind);
+        }
+    }
+}
+
+#[tokio::test]
+async fn who_writes_nothing_sends_nothing() {
+    let (mut stream, mut body, _answer) = both().await;
+    assert_eq!(stream.write(b"").await.unwrap(), 0);
+    stream.write_all(b"abcde").await.unwrap();
+    assert_eq!(stream.write(b"").await.unwrap(), 0);
+    stream.shutdown().await.unwrap();
+    assert_eq!(whole(&mut body).await, bytes(SAID[0])[9..]);
+}
+
+/// Says when it heard that nothing follows.
+struct Ending(DuplexStream, Arc<Notify>);
+
+impl AsyncRead for Ending {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        room: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.0).poll_read(cx, room)
+    }
+}
+
+impl AsyncWrite for Ending {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        bytes: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        Pin::new(&mut self.0).poll_write(cx, bytes)
+    }
+
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.0).poll_flush(cx)
+    }
+
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        self.1.notify_one();
+        Pin::new(&mut self.0).poll_shutdown(cx)
+    }
+}
+
+/// TLS says so itself, and must not just stop.
+#[tokio::test(start_paused = true)]
+async fn the_stream_below_hears_of_the_end() {
+    let (near, far) = duplex(1 << 16);
+    let has_ended = Arc::new(Notify::new());
+    let near = Box::new(Ending(near, Arc::clone(&has_ended)));
+    let options = Grpc::default();
+    let stream = open(near, "example.com", &options).await.unwrap();
+    let _asked = asked(far).await;
+    drop(stream);
+    let long = Duration::from_secs(60);
+    timeout(long, has_ended.notified()).await.expect("an end");
 }
