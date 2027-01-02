@@ -928,6 +928,77 @@ mod tests {
             let looked = looks(&names);
             assert!(looked < most, "{looked} times at each byte, and not {most}");
         }
+        for (shape, names) in endings_of_many_lengths(400) {
+            let looked = looks(&names);
+            assert!(looked < 6.0, "{shape}: {looked} times at each byte");
+        }
+    }
+
+    /// Names that go on from each other, in orders that are hard in different ways, and those that part again and again.
+    fn endings_of_many_lengths(count: usize) -> Vec<(&'static str, Vec<String>)> {
+        let up: Vec<_> = (1..=count).map(|n| "x".repeat(n)).collect();
+        let down: Vec<_> = up.iter().rev().cloned().collect();
+        let mixed: Vec<_> = (0..count).map(|n| up[n * 7919 % count].clone()).collect();
+        // The longest one comes last as well, and each seems to share the most with it until the next one comes.
+        let mut falling = down.clone();
+        falling.push(up[count - 1].clone());
+        // The first and the last go on from all others, and hide in bytes what those cost.
+        let mut hidden = down.clone();
+        hidden.insert(0, "x".repeat(50 * count));
+        hidden.push("x".repeat(50 * count));
+        // Each leaves the longest one at a place of its own, to both sides of it, and a few go on together from there.
+        let leaving = (0..count)
+            .map(|n| {
+                let side = ["a", "z"][n / 4 % 2];
+                let on = side.repeat(40);
+                format!("n{}.{on}{}", n % 4, "m".repeat(1 + n / 4))
+            })
+            .collect();
+        // Small groups leave at each length, and come before the large one that goes on.
+        let own = ["", "b", "c", "d", "e"];
+        let small = (0..4 * count)
+            .map(|n| n * 7919 % (4 * count))
+            .map(|n| format!("{}a{}", own[n % 5], "x".repeat(1 + n / 5)))
+            .collect();
+        // Half of them leave at each step, and the others share much from there on.
+        let halves = (0..count)
+            .map(|n| {
+                let step = n.trailing_ones() as usize;
+                format!("n{n}.{}{}", "b".repeat(60), "a".repeat(1 + 20 * step))
+            })
+            .collect();
+        vec![
+            ("up", up),
+            ("down", down),
+            ("mixed", mixed),
+            ("falling", falling),
+            ("hidden", hidden),
+            ("leaving", leaving),
+            ("small", small),
+            ("halves", halves),
+        ]
+    }
+
+    #[test]
+    fn endings_of_many_lengths_make_the_same_tree() {
+        for (shape, names) in endings_of_many_lengths(300) {
+            // `hidden` is too long to be made node by node.
+            let mut names: Vec<_> = names.into_iter().filter(|name| name.len() < 1000).collect();
+            // Some twice, and some that stand for all below them.
+            names.extend_from_within(..20);
+            names.extend(
+                (40..60)
+                    .map(|at| format!("+.{}", names[at]))
+                    .collect::<Vec<_>>(),
+            );
+            let want = plain(&names);
+            let bits = usize::BITS - builder(&names).keys.len().leading_zeros();
+            for bits in [bits, 32, 41, 56] {
+                let set = builder(&names).build_with(Entry { bits });
+                let parts = (set.leaves, set.shape.words, set.edges);
+                assert!(parts == want, "{bits} bits for {shape}");
+            }
+        }
     }
 
     #[test]
