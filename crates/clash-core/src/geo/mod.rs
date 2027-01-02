@@ -52,7 +52,8 @@ pub enum Missing {
     Fetched,
     /// Reading a profile never asks the web. The rule is taken and fits nothing, whether its list is turned round by `!` or
     /// not, until [`Geo::fetch_missing`] has put the file in use. That is for an extension of a phone, which has to start
-    /// without a network.
+    /// without a network. A list that the file does not have, or that cannot be read, is no reason to refuse the profile
+    /// either: `fetch_missing` tells of it.
     ///
     /// What a logic rule makes of it is not for the files to say: `NOT` still turns round that nothing fits.
     Later,
@@ -269,6 +270,7 @@ impl Geo {
     pub(crate) fn with_settings(&self, settings: Settings) -> Self {
         let mut files = self.files();
         files.absent.clear();
+        files.forget_what_is_over();
         files.site_lists.retain(|_, list| list.strong_count() > 0);
         (files.address_lists).retain(|_, list| list.strong_count() > 0);
         drop(files);
@@ -309,9 +311,7 @@ impl Geo {
         let _only_one = (self.shared.fetching.lock()).unwrap_or_else(PoisonError::into_inner);
         let waiting: Vec<File> = {
             let mut files = self.files();
-            for rules in files.asked.values_mut() {
-                rules.retain(|rule| !rule.is_over());
-            }
+            files.forget_what_is_over();
             let waiting = files.asked.iter().filter(|(_, rules)| !rules.is_empty());
             waiting.map(|(&file, _)| file).collect()
         };
@@ -418,13 +418,16 @@ impl Geo {
         }
         let key = [list].into_iter().chain(attributes);
         let key = key.collect::<Vec<_>>().join("@");
-        if waits {
-            let rule = Arc::new(SiteMatcher::waiting(not));
-            files.wait(File::Sites, Waiting::Sites(key, Arc::downgrade(&rule)));
-            return Ok((rule, false));
+        if !waits {
+            match files.site_list(&key) {
+                Ok(list) => return Ok((Arc::new(list.into()), not)),
+                Err(why) if !self.comes_later() => return Err(why),
+                Err(_) => {}
+            }
         }
-        let list = files.site_list(&key)?;
-        Ok((Arc::new(list.into()), not))
+        let rule = Arc::new(SiteMatcher::waiting(not));
+        files.wait(File::Sites, Waiting::Sites(key, Arc::downgrade(&rule)));
+        Ok((rule, false))
     }
 
     /// Finds what `GEOIP` names, in lower case. Returns whether the answer is to be turned round, as `sites` does.
@@ -457,14 +460,23 @@ impl Geo {
         if name.is_empty() {
             return Err(Error("[GeoIP] country code could not be empty".to_owned()));
         }
-        if waits {
-            let rule = Arc::new(Database::waiting());
-            let waiting = Waiting::Addresses(name.to_owned(), Arc::downgrade(&rule));
-            files.wait(File::Addresses, waiting);
-            return Ok((Countries::Database(rule), false));
+        if !waits {
+            let (name, not) = negated(name);
+            match files.address_list(name) {
+                Ok(list) => return Ok((Countries::List(list), not)),
+                Err(why) if !self.comes_later() => return Err(why),
+                Err(_) => {}
+            }
         }
-        let (name, not) = negated(name);
-        Ok((Countries::List(files.address_list(name)?), not))
+        let rule = Arc::new(Database::waiting());
+        let waiting = Waiting::Addresses(name.to_owned(), Arc::downgrade(&rule));
+        files.wait(File::Addresses, waiting);
+        Ok((Countries::Database(rule), false))
+    }
+
+    /// Whether a file holds up no profile, also by what it lacks. `fetch_missing` says then what that is.
+    fn comes_later(&self) -> bool {
+        matches!(self.place, Place::Folder(_, Missing::Later))
     }
 
     pub(crate) fn asn(&self) -> Result<Arc<Database>, Error> {
@@ -480,6 +492,13 @@ impl Geo {
 }
 
 impl Files {
+    /// Lets go of what is kept for rules that are gone.
+    fn forget_what_is_over(&mut self) {
+        for rules in self.asked.values_mut() {
+            rules.retain(|rule| !rule.is_over());
+        }
+    }
+
     fn wait(&mut self, file: File, rule: Waiting) {
         self.asked.entry(file).or_default().push(rule);
     }

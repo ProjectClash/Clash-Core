@@ -497,6 +497,27 @@ mod tests {
         assert!(!open(&in_gap).unwrap().is_of_countries());
     }
 
+    /// A database of something else does not take the place of a good one.
+    #[test]
+    fn the_type_tells_what_a_file_is_about() {
+        for (kind, countries, networks) in [
+            (b"sing-geoip", true, false),
+            (b"My-Country", true, false),
+            (b"All-Cities", true, true),
+            (b"A-City-One", true, false),
+            (b"My-ASN-One", false, true),
+            (b"ASNCountry", true, true),
+            (b"Some-Other", true, true),
+        ] {
+            let mut file = file(HALVES, DATA, b"");
+            let at = file.len() - kind.len();
+            file[at..].copy_from_slice(kind);
+            let file = open(&file).unwrap();
+            let is_of = (file.is_of_countries(), file.is_of_networks());
+            assert_eq!(is_of, (countries, networks), "{kind:?}");
+        }
+    }
+
     #[test]
     fn any_byte_may_be_wrong() {
         let good = file(HALVES, DATA, b"");

@@ -171,6 +171,7 @@ impl Web {
 impl Host for Web {
     fn fetch(&self, request: &Request, out: &mut dyn Write) -> Result<(), FetchError> {
         let name = request.url.strip_prefix("https://files.example/").unwrap();
+        assert_eq!(request.user_agent, "made-up agent");
         self.asked.lock().unwrap().push(name.to_owned());
         let Some(page) = self.pages.get(name) else {
             return Err(FetchError::NoAnswer("no route".to_owned()));
@@ -189,7 +190,8 @@ impl Host for NoWeb {
     }
 }
 
-const URLS: &str = "geox-url:
+const URLS: &str = "global-ua: made-up agent
+geox-url:
   geosite: https://files.example/GeoSite.dat
   geoip: https://files.example/GeoIP.dat
   mmdb: https://files.example/geoip.metadb
@@ -374,6 +376,68 @@ fn only_a_good_file_takes_the_place_of_another() {
             assert_eq!(fs::read(&path).unwrap(), *good);
             assert_eq!(names(&folder), [name]);
         }
+    }
+}
+
+/// A file of lists, each with one domain.
+fn lists(lists: &[(&str, u8, &str)]) -> Vec<u8> {
+    let field = |key: u8, content: &[u8]| {
+        let length = u8::try_from(content.len()).unwrap();
+        [&[key << 3 | 2, length][..], content].concat()
+    };
+    let list = |&(name, kind, value): &(&str, u8, &str)| {
+        let domain = [&[8, kind][..], &field(2, value.as_bytes())].concat();
+        let list = [field(1, name.as_bytes()), field(2, &domain)].concat();
+        field(1, &list)
+    };
+    lists.iter().flat_map(list).collect()
+}
+
+/// A file may be whole and still be one that the core cannot use, as its list `cn` is missing or cannot be read. It is no
+/// reason to refuse a profile, and takes the place of none.
+#[test]
+fn a_file_without_a_good_list_is_not_good() {
+    for bad in [
+        lists(&[("ADS", 3, "ads.example")]),
+        lists(&[("CN", 1, "("), ("ADS", 3, "ads.example")]),
+        lists(&[("CN", 3, "a..b")]),
+    ] {
+        let folder = Folder::new();
+        let path = folder.0.join("GeoSite.dat");
+        fs::write(&path, &bad).unwrap();
+        let text = profile(&["GEOSITE,cn"], "");
+        let config = config(&text, &in_extension(&folder)).unwrap();
+        assert_eq!(config.geo.fetch_missing(&Web::of(made_up())), []);
+        assert!(works(&config));
+
+        let web = Web::of([("GeoSite.dat".to_owned(), bad)].into());
+        fs::write(&path, "broken").unwrap();
+        let config = self::config(&text, &in_extension(&folder)).unwrap();
+        assert_eq!(config.geo.fetch_missing(&web).len(), 1);
+        assert_eq!(fs::read(&path).unwrap(), b"broken");
+        let host: Arc<dyn Host> = Arc::new(web);
+        let _ = self::config(&text, &Geo::in_folder(&folder.0, host));
+        assert_eq!(fs::read(&path).unwrap(), b"broken");
+    }
+}
+
+/// Any other list that is missing or cannot be read costs its own rules, and holds up no extension either. As a program the
+/// core refuses the profile, as the reference does.
+#[test]
+fn a_bad_list_holds_up_no_extension() {
+    let folder = Folder::new();
+    let file = lists(&[("CN", 3, "a.cn.example"), ("ADS", 1, "(")]);
+    fs::write(folder.0.join("GeoSite.dat"), file).unwrap();
+    fs::write(folder.0.join("GeoIP.dat"), &made_up()["GeoIP.dat"]).unwrap();
+    for rule in ["GEOSITE,ads", "GEOSITE,!nope", "GEOIP,zz", "GEOIP,!zz"] {
+        let text = profile(&[rule, "GEOSITE,cn"], "geodata-mode: true\n");
+        let as_program = Geo::in_folder(&folder.0, Arc::new(NoWeb));
+        assert!(config(&text, &as_program).is_err(), "{rule}");
+        let config = config(&text, &in_extension(&folder)).expect(rule);
+        assert_eq!(fitting(&config, "a.cn.example", "192.0.2.1"), [1], "{rule}");
+        assert_eq!(config.geo.fetch_missing(&NoWeb).len(), 1, "{rule}");
+        assert_eq!(config.geo.fetch_missing(&NoWeb), []);
+        assert_eq!(fitting(&config, "a.cn.example", "192.0.2.1"), [1], "{rule}");
     }
 }
 
@@ -626,10 +690,14 @@ fn nothing_is_left_lying_around() {
         let file = fs::File::create(folder.0.join(name)).unwrap();
         file.set_modified(time).unwrap();
     };
-    made("GeoSite.dat.1-0-123.part", long_ago);
+    let left = [
+        "GeoSite.dat.1-0-123.part",
+        "GeoSite.dat.1-0-123.part.1-1-124.part",
+        "GeoSite.dat.part",
+    ];
+    left.iter().for_each(|name| made(name, long_ago));
     for (name, time) in [
         ("GeoSite.dat.2-0-123.part", SystemTime::now()),
-        ("GeoSite.dat.part", long_ago),
         ("GeoSite.dat.mine.part", long_ago),
         ("GeoIP.dat.1-0-123.part", long_ago),
         ("GeoSite.dat.1-0-123", long_ago),
@@ -647,9 +715,14 @@ fn nothing_is_left_lying_around() {
             "GeoSite.dat.1-0-123",
             "GeoSite.dat.2-0-123.part",
             "GeoSite.dat.mine.part",
-            "GeoSite.dat.part",
         ]
     );
+    // The copy that is mapped may be left behind as well, when nothing is fetched.
+    left.iter().for_each(|name| made(name, long_ago));
+    assert!(works(
+        &config(&profile(&["GEOSITE,cn"], ""), &in_extension(&folder)).unwrap()
+    ));
+    assert_eq!(names(&folder).len(), 5);
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;

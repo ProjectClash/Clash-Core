@@ -432,6 +432,30 @@ fn data_files_take_no_more_than_the_lists_in_use() {
             ));
         }
     }
+    // Profiles that are gone leave nothing behind, whether their files ever came or not.
+    for geo in [
+        Geo::in_folder(home.join("none"), Arc::new(NoWeb)).when_missing(Missing::Later),
+        Geo::unopened(),
+    ] {
+        let rules = (0..200).map(|at| format!("'GEOSITE,l{at},DIRECT'"));
+        let rules = rules.collect::<Vec<_>>().join(", ");
+        let read = || {
+            let profile = format!("rules: [{rules}, 'GEOIP,cn,DIRECT', 'IP-ASN,1,DIRECT']");
+            let profile = Profile::read(profile.as_bytes()).unwrap();
+            let surroundings = Surroundings {
+                geo: geo.clone(),
+                ..Surroundings::default()
+            };
+            drop(Config::new(profile, &surroundings).unwrap());
+        };
+        (0..3).for_each(|_| read());
+        let before = HELD.load(Relaxed);
+        (0..20).for_each(|_| read());
+        let more = HELD.load(Relaxed).saturating_sub(before);
+        if more > 1_000 {
+            wrong.push(format!("profiles that are gone leave {more} bytes"));
+        }
+    }
     fs::remove_dir_all(&home).unwrap();
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }

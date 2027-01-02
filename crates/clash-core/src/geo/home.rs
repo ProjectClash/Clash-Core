@@ -13,7 +13,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use super::Data;
 use crate::Error;
-use crate::rules::text::{equal_fold, quote};
+use crate::rules::text::{self, equal_fold, quote};
 use crate::url::{NO_URL, Query, Url};
 
 /// What the core asks the web for. All of it may hold a key, so what it shows of itself for debugging is the server alone.
@@ -32,7 +32,6 @@ impl fmt::Debug for Request {
         let url = Url::parse(&self.url).map_or_else(|_| NO_URL.to_owned(), |url| server(&url));
         f.debug_struct("Request")
             .field("url", &url)
-            .field("user_agent", &self.user_agent)
             .finish_non_exhaustive()
     }
 }
@@ -76,6 +75,7 @@ pub trait Host: Send + Sync {
 /// Where the file system can share the content between two files, the copy takes no room and no time.
 #[cfg(all(unix, target_pointer_width = "64"))]
 fn map(path: &Path) -> io::Result<Data> {
+    Part::clean(path);
     let copy = Part::beside(path);
     fs::copy(path, &copy.0)?;
     let file = File::open(&copy.0)?;
@@ -180,6 +180,11 @@ impl<T> Kind<T> {
         self.names.last().copied().unwrap_or_default()
     }
 
+    /// Whether the core can use it, and the reference as well. Only such a one may take the place of another.
+    fn is_good(&self, made: &T) -> bool {
+        (self.is_taken)(made) && (self.is_whole)(made)
+    }
+
     fn open(&self, host: &dyn Host, path: &Path) -> Result<T, Error> {
         (self.make)(host.open(path).map_err(|why| Error(why.to_string()))?)
     }
@@ -190,7 +195,7 @@ pub(super) type From<'a> = (&'a str, &'a str);
 
 impl Home {
     /// Opens a file as the reference does. If it is missing it is fetched first, and once more if nothing good can be made of
-    /// it. What comes then is taken as it is, but it stays on the disk only if it is whole.
+    /// it. What comes then is taken as it is, but it stays on the disk only if it is good.
     pub fn open<T>(&self, kind: &Kind<T>, from: From<'_>) -> Result<T, Error> {
         let (path, (first, later)) = (self.find(kind), kind.called);
         let is_there = path.exists();
@@ -205,16 +210,16 @@ impl Home {
         }
     }
 
-    /// Opens a file if it is there and whole, without asking the web.
+    /// Opens a file if it is there and good, without asking the web.
     pub fn look<T>(&self, kind: &Kind<T>) -> Option<T> {
         let made = kind.open(&*self.host, &self.find(kind));
-        made.ok().filter(kind.is_whole)
+        made.ok().filter(|made| kind.is_good(made))
     }
 
-    /// Gets a file by way of `host`, and only a whole one.
+    /// Gets a file by way of `host`, and only a good one.
     pub fn renew<T>(&self, kind: &Kind<T>, host: &dyn Host, from: From<'_>) -> Result<T, Error> {
         let made = fetch(kind, host, from, &self.find(kind)).map_err(missing(kind.called.0))??;
-        if (kind.is_whole)(&made) {
+        if kind.is_good(&made) {
             return Ok(made);
         }
         let name = kind.name();
@@ -241,7 +246,7 @@ fn missing(called: &'static str) -> impl Fn(String) -> Error {
     move |why| Error(format!("can't download {called}: {why}"))
 }
 
-/// Gets a file and opens it. If it is whole, it takes the place of the one at `path`.
+/// Gets a file and opens it. If it is good, it takes the place of the one at `path`.
 fn fetch<T>(
     kind: &Kind<T>,
     host: &dyn Host,
@@ -253,7 +258,7 @@ fn fetch<T>(
     let (part, mut file) = Part::create(path).map_err(told)?;
     (host.fetch(&request, &mut file)).map_err(|why| asked.told(&why))?;
     let made = kind.open(host, &part.0);
-    if made.as_ref().is_ok_and(kind.is_whole) {
+    if made.as_ref().is_ok_and(|made| kind.is_good(made)) {
         part.replace(&file, path).map_err(told)?;
     }
     Ok(made)
@@ -263,7 +268,6 @@ fn fetch<T>(
 struct Part(PathBuf);
 
 impl Part {
-    const ENDING: &str = ".part";
     /// Nobody writes for that long, so what is older was left behind by a process that was killed.
     const LONG_AGO: Duration = Duration::from_hours(1);
 
@@ -274,7 +278,7 @@ impl Part {
         // Two containers may share a folder, and the process may have the same number in both.
         let now = (SystemTime::now().duration_since(UNIX_EPOCH)).map_or(0, |now| now.as_nanos());
         let mut name = path.as_os_str().to_owned();
-        name.push(format!(".{process}-{count}-{now}{}", Self::ENDING));
+        name.push(format!(".{process}-{count}-{now}.part"));
         Self(name.into())
     }
 
@@ -295,11 +299,14 @@ impl Part {
         let (Some(folder), Some(name)) = (path.parent(), path.file_name()) else {
             return;
         };
+        // A part that is looked at is mapped as well, and its copy has both names.
+        let is_ours =
+            |word: &str| word == "part" || word.bytes().all(|b| b.is_ascii_digit() || b == b'-');
         let is_part = |file: OsString| {
-            let middle = (file.to_str())
+            let rest = (file.to_str())
                 .and_then(|file| file.strip_prefix(name.to_str()?)?.strip_prefix('.'))
-                .and_then(|file| file.strip_suffix(Self::ENDING));
-            middle.is_some_and(|all| all.bytes().all(|b| b.is_ascii_digit() || b == b'-'))
+                .filter(|rest| rest.ends_with("part"));
+            rest.is_some_and(|rest| rest.split('.').all(is_ours))
         };
         for file in fs::read_dir(folder).into_iter().flatten().flatten() {
             let age = || file.metadata().ok()?.modified().ok()?.elapsed().ok();
@@ -403,27 +410,33 @@ impl Asked {
         out
     }
 
-    /// The parts of the address that may be a key, as they are written and as they are meant.
+    /// The words of the address that may be a key, as they are written and as they are meant, in lower case. Nobody can tell
+    /// a key from any other word, so that a reason may lose one that both have.
     fn keys(&self) -> Vec<String> {
         let url = &self.0;
         let written = url.path_and_query();
         let (path, query) = written.split_once('?').unwrap_or((&written, ""));
-        // A short word as in `releases/latest/download` is none, and the reason may need it.
-        let is_word = |part: &str| part.len() <= 8 && part.bytes().all(|b| b.is_ascii_lowercase());
-        let parts = (path.split('/').chain(url.path.split('/'))).filter(|part| !is_word(part));
         let values = || query.split(['&', '=']);
         let meant = values().map(|value| Query::parse(&format!("={value}")).0.get("").to_owned());
+        let (name, password) = (url.user_name(), url.password().unwrap_or_default());
+        // As it is sent.
+        let sent = crate::base64::encode(format!("{name}:{password}").as_bytes());
         let login = url.login();
-        let login = login.split(':').chain([url.user_name()]);
-        let login = login.chain(url.password());
-        let keys = parts.chain(login).chain(values()).map(str::to_owned);
-        let keys = keys.chain(meant);
-        keys.filter(|key| !key.is_empty()).collect()
+        let all = (path.split('/').chain(url.path.split('/'))).chain(values());
+        let all = all.chain(login.split(':')).chain([name, password]);
+        let all =
+            (all.map(str::to_owned).chain(meant)).chain([sent.trim_end_matches('=').to_owned()]);
+        let words = |key: String| {
+            let words = key.split_whitespace().map(text::lower);
+            words.collect::<Vec<_>>()
+        };
+        all.flat_map(words).collect()
     }
 }
 
-/// Whether a word has a key in it. A short one has to be all of the word, or hardly any would be left.
+/// Whether a word has a key in it, in letters of any size. A short one has to be all of the word, or hardly any would be left.
 fn has(word: &str, key: &str) -> bool {
+    let word = text::lower(word);
     if key.len() < 4 {
         word.trim_matches(|c: char| c.is_ascii_punctuation()) == key
     } else {
@@ -514,6 +527,23 @@ mod tests {
                 }
             }
         }
+        // A short word may be a key as well, and nobody quotes one with a space in it.
+        let (_, asked) = request(
+            "https://files.example/hunter/my%20secret/Other-Key/GeoSite.dat",
+            "",
+        )
+        .unwrap();
+        for (why, shown) in [
+            ("no such bucket: hunter", "no such bucket: ***"),
+            ("no bucket my secret here", "no bucket *** *** here"),
+            ("no bucket other-key", "no bucket ***"),
+        ] {
+            assert_eq!(asked.without_keys(why), shown);
+        }
+        // The login may come back as it was sent.
+        let login = crate::base64::encode(b"us/er:pass-word");
+        told_all.extend(told(&login));
+        told_all.extend(told(login.trim_end_matches('=')));
         // Another address, of which nothing is known here.
         for why in [
             "404 at https://cdn.example/other-key",
@@ -527,7 +557,10 @@ mod tests {
         for told in told_all {
             let rest = told.replace("files.example:8443", "");
             let rest = rest.to_lowercase();
-            for key in KEYS.into_iter().chain(["other-key", "part", "a b"]) {
+            for key in
+                KEYS.into_iter()
+                    .chain(["other-key", "part", "a b", login.trim_end_matches('=')])
+            {
                 let words = rest.split(|c: char| !c.is_alphanumeric());
                 let is_told = if key.len() < 4 {
                     words.into_iter().any(|word| word == key)
@@ -553,6 +586,10 @@ mod tests {
             assert_eq!(told(why), [shown, why.to_owned()]);
         }
         assert_eq!(told("404 at /x: no")[1], "404 at *** no");
+        for quote in ['"', '`', '\''] {
+            let why = format!("parse {quote}x{quote}: invalid port");
+            assert_eq!(told(&why)[1], "parse ***: invalid port");
+        }
     }
 
     #[test]
@@ -594,10 +631,11 @@ mod tests {
 
     #[test]
     fn a_request_does_not_show_its_keys() {
-        let (request, _) = request(&address(), "test").unwrap();
+        let (request, _) = request(&address(), "agent-key").unwrap();
         let shown = format!("{request:?}");
         assert!(shown.contains("https://files.example:8443"), "{shown}");
-        for key in KEYS.into_iter().filter(|key| key.len() > 2) {
+        let keys = KEYS.into_iter().filter(|key| key.len() > 2);
+        for key in keys.chain(["agent-key"]) {
             assert!(!shown.contains(key), "{key} in {shown}");
         }
     }
