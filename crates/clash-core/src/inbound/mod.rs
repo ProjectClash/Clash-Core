@@ -8,9 +8,11 @@ pub use socks::serve_packets;
 
 use std::cell::Cell;
 use std::collections::HashMap;
+use std::future::poll_fn;
 use std::net::{IpAddr, SocketAddr};
-use std::pin::Pin;
+use std::pin::{Pin, pin};
 use std::sync::Arc;
+use std::task::Poll;
 use std::time::Duration;
 
 use tokio::io::AsyncWriteExt;
@@ -111,23 +113,31 @@ pub async fn serve(hub: Arc<Hub>, listener: TcpListener, speaks: Speaks) {
 /// A greeting, and the place for what comes of it.
 type Greeting<F> = Pin<Box<TaskLocalFuture<Cell<Option<Opened>>, F>>>;
 
-/// Lets a greeting come to its end, and joins the client with its target until both are done, or someone ends the
-/// connection.
-async fn welcome<F: Future<Output = ()>>(mut greeting: Greeting<F>) {
+/// Lets a greeting come to its end, and gives what came of it. Everything else of it is gone then.
+async fn greeted<F: Future<Output = ()>>(mut greeting: Greeting<F>) -> Option<Opened> {
     greeting.as_mut().await;
-    let place = greeting.as_mut().take_value();
+    greeting.as_mut().take_value()?.into_inner()
+}
+
+/// Joins a client with its target after the greeting, until both are done, or someone ends the connection.
+async fn welcome<F: Future<Output = ()>>(greeting: Greeting<F>) {
     let Some(Opened {
         mut client,
         target,
         guard,
-    }) = place.and_then(Cell::into_inner)
+    }) = greeted(greeting).await
     else {
         return;
     };
-    drop(greeting);
-    tokio::select! {
-        () = join(&mut client, target, ROOM) => {}
-        () = guard.open.closed() => {}
+    {
+        // A `select!` would keep a little more for every connection.
+        let mut joined = pin!(join(&mut client, target, ROOM));
+        let mut closed = pin!(guard.open.closed());
+        poll_fn(move |cx| match joined.as_mut().poll(cx) {
+            Poll::Ready(()) => Poll::Ready(()),
+            Poll::Pending => closed.as_mut().poll(cx),
+        })
+        .await;
     }
     // Whoever is still there learns that it is over.
     let _ = client.shutdown().await;
@@ -200,13 +210,17 @@ fn holds(prefix: &Prefix, ip: IpAddr) -> bool {
 /// Opens the way to the target of a client, which is joined with it as soon as the greeting returns.
 async fn relay(client: &Client, session: Session, stream: Peekable<TcpStream>) {
     if let Some((guard, target)) = client.hub.now().open(session).await {
-        let client = stream;
-        OPENED.with(|place| {
-            place.set(Some(Opened {
-                client,
-                target,
-                guard,
-            }));
-        });
+        leave(stream, target, guard);
     }
+}
+
+/// Leaves a client and its target to be joined once the greeting has returned.
+fn leave(client: Peekable<TcpStream>, target: BoxStream, guard: Guard) {
+    OPENED.with(|place| {
+        place.set(Some(Opened {
+            client,
+            target,
+            guard,
+        }));
+    });
 }

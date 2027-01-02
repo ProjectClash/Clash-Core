@@ -37,9 +37,20 @@ unsafe impl GlobalAlloc for Counting {
 static COUNTING: Counting = Counting;
 
 const COUNT: usize = 300;
-/// What one connection may hold while it is idle: about 500 bytes for its task, twice 256 for what tokio knows of a socket,
-/// 500 for the entry in the list of connections, and 250 for the boxes and lists around the stream to its target.
-const IDLE: usize = 1_900;
+/// What one connection may hold while it is idle: 512 bytes for its task, twice 256 for what tokio knows of a socket, 520
+/// for the entry in the list of connections with its texts, and 200 for the boxes and lists around the stream to its target.
+const IDLE: usize = 1_800 + LOCKS;
+/// A `Mutex` of the standard library is a number on Linux. On the systems of Apple it is a pointer to 64 bytes that are
+/// taken when it is first locked. Three are for each connection: in what tokio knows of its two sockets, and in the `Notify`
+/// that ends it, which grows by 8 bytes for the pointer as well.
+const LOCKS: usize = if cfg!(target_vendor = "apple") {
+    3 * 64 + 8
+} else {
+    0
+};
+/// What a client and a server that wait for the next request may hold. As the greeting is not over, all of it is there as well:
+/// 5,700 bytes.
+const KEPT: usize = 7_700 + LOCKS;
 /// What one direction may hold while its receiver is slow.
 const WAITING: usize = 64 * 1024;
 
@@ -68,8 +79,20 @@ fn free_port() -> u16 {
 /// A client and its target.
 type Ends = (TcpStream, TcpStream);
 
-/// Goes through SOCKS5 to a target, and gives both ends. The first bytes may come along with the greeting.
-fn open(port: u16, server: &TcpListener, first: &[u8], others: &[Ends]) -> Ends {
+/// How a client comes in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Way {
+    Socks,
+    Connect,
+    /// HTTP/1.1 up to an answer with 101, as a WebSocket begins.
+    Upgrade,
+    /// A request and its answer, after which both connections stay open for the next one.
+    Request,
+}
+
+/// Goes to a target, and gives both ends. The first bytes may come along with the greeting, or with the
+/// answer to an upgrade.
+fn open(way: Way, port: u16, server: &TcpListener, first: &[u8], others: &[Ends]) -> Ends {
     // The core refuses a client whose address is its own on the way to the same target. Here both are on one machine, so
     // that the system may give the same port to both.
     let is_taken = |client: &TcpStream| {
@@ -82,20 +105,68 @@ fn open(port: u16, server: &TcpListener, first: &[u8], others: &[Ends]) -> Ends 
         client = connect();
     }
     client.set_nodelay(true).unwrap();
-    let to = server.local_addr().unwrap().port().to_be_bytes();
-    client.write_all(&[5, 1, 0]).unwrap();
-    client.read_exact(&mut [0; 2]).unwrap();
-    let mut asks = [0; 110];
-    asks[..10].copy_from_slice(&[5, 1, 0, 1, 127, 0, 0, 1, to[0], to[1]]);
-    asks[10..10 + first.len()].copy_from_slice(first);
-    client.write_all(&asks[..10 + first.len()]).unwrap();
-    client.read_exact(&mut [0; 10]).unwrap();
+    let to = server.local_addr().unwrap();
+    let mut asks = match way {
+        Way::Socks => {
+            client.write_all(&[5, 1, 0]).unwrap();
+            client.read_exact(&mut [0; 2]).unwrap();
+            let [high, low] = to.port().to_be_bytes();
+            vec![5, 1, 0, 1, 127, 0, 0, 1, high, low]
+        }
+        Way::Connect => format!("CONNECT {to} HTTP/1.1\r\n\r\n").into_bytes(),
+        Way::Upgrade => {
+            format!("GET http://{to}/ HTTP/1.1\r\nHost: {to}\r\n{UPGRADE}").into_bytes()
+        }
+        Way::Request => {
+            let stays = "Proxy-Connection: keep-alive";
+            format!("GET http://{to}/ HTTP/1.1\r\nHost: {to}\r\n{stays}\r\n\r\n").into_bytes()
+        }
+    };
+    if way != Way::Upgrade {
+        asks.extend(first);
+    }
+    client.write_all(&asks).unwrap();
+    if way == Way::Socks {
+        client.read_exact(&mut [0; 10]).unwrap();
+    } else if way == Way::Connect {
+        head(&mut client);
+    }
     let (mut target, _) = server.accept().unwrap();
     target.set_nodelay(true).unwrap();
+    if way == Way::Upgrade {
+        head(&mut target);
+        let answer = format!("HTTP/1.1 101 Switching Protocols\r\n{UPGRADE}");
+        target
+            .write_all(&[answer.as_bytes(), first].concat())
+            .unwrap();
+        head(&mut client);
+    } else if way == Way::Request {
+        head(&mut target);
+        (target.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello")).unwrap();
+        head(&mut client);
+        client.read_exact(&mut [0; 5]).unwrap();
+    }
     let mut read = [0; 100];
-    target.read_exact(&mut read[..first.len()]).unwrap();
+    let hears = if way == Way::Upgrade {
+        &mut client
+    } else {
+        &mut target
+    };
+    hears.read_exact(&mut read[..first.len()]).unwrap();
     assert_eq!(&read[..first.len()], first);
     (client, target)
+}
+
+const UPGRADE: &str = "Connection: Upgrade\r\nUpgrade: websocket\r\n\r\n";
+
+/// Reads up to the end of a head.
+fn head(end: &mut TcpStream) {
+    let mut read = Vec::new();
+    while !read.ends_with(b"\r\n\r\n") {
+        let mut byte = [0];
+        end.read_exact(&mut byte).unwrap();
+        read.extend(byte);
+    }
 }
 
 fn pass(from: &mut TcpStream, to: &mut TcpStream, count: usize) {
@@ -136,7 +207,7 @@ fn empty(end: &mut TcpStream, mut count: usize) {
 fn an_idle_connection_holds_next_to_nothing() {
     let port = free_port();
     let server = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
-    let profile = format!("{{socks-port: {port}, mode: direct, log-level: silent}}");
+    let profile = format!("{{mixed-port: {port}, mode: direct, log-level: silent}}");
     let config = Config::new(
         Profile::read(profile.as_bytes()).unwrap(),
         &Surroundings::default(),
@@ -151,54 +222,67 @@ fn an_idle_connection_holds_next_to_nothing() {
 
     let mut open_ends = Vec::with_capacity(COUNT);
     // What is made once, and the lists that grow, are there after this.
-    for _ in 0..COUNT {
-        let ends = open(port, &server, b"first", &open_ends);
-        open_ends.push(ends);
+    for way in [Way::Socks, Way::Connect, Way::Upgrade, Way::Request] {
+        for _ in 0..COUNT {
+            let ends = open(way, port, &server, b"", &open_ends);
+            open_ends.push(ends);
+        }
+        open_ends.clear();
+        held();
     }
-    open_ends.clear();
     let start = held();
-    let for_each = |now: usize, count: usize| now.saturating_sub(start) / count;
+    let for_each = |now: usize| now.saturating_sub(start) / COUNT;
     let mut wrong = Vec::new();
-    let mut check = |what: &str, holds: usize, most: usize| {
-        println!("{what}: {holds} bytes");
+    let mut check = |way: Way, when: &str, holds: usize, most: usize| {
+        println!("{way:?}, {when}: {holds} bytes");
         if holds > most {
-            wrong.push(format!("{what}: {holds} bytes, and not {most}"));
+            wrong.push(format!("{way:?}, {when}: {holds} bytes, and not {most}"));
         }
     };
 
-    for at in 0..COUNT {
-        let first: &[u8] = if at % 2 == 0 { b"" } else { &[9; 100] };
-        let ends = open(port, &server, first, &open_ends);
+    for way in [Way::Socks, Way::Connect, Way::Upgrade] {
+        for at in 0..COUNT {
+            let first: &[u8] = if at % 2 == 0 { b"" } else { &[9; 100] };
+            let ends = open(way, port, &server, first, &open_ends);
+            open_ends.push(ends);
+        }
+        check(way, "after the greeting", for_each(held()), IDLE);
+        for (client, target) in &mut open_ends {
+            pass(client, target, 50);
+            pass(target, client, 50);
+        }
+        let idle = held();
+        check(way, "after bytes both ways", for_each(idle), IDLE);
+
+        // Every receiver is slow, in both directions.
+        const SLOW: usize = 2;
+        let mut sent = [(0, 0); SLOW];
+        for ((client, target), sent) in open_ends.iter_mut().zip(&mut sent) {
+            *sent = (fill(client), fill(target));
+        }
+        let waits = held().saturating_sub(idle) / (2 * SLOW);
+        check(way, "while the receiver is slow", waits, WAITING + 100);
+        for ((client, target), (up, down)) in open_ends.iter_mut().zip(sent) {
+            empty(target, up);
+            empty(client, down);
+        }
+        check(way, "after a burst", for_each(held()), IDLE);
+
+        // It still works, and nothing stays of those that are over.
+        for (client, target) in &mut open_ends {
+            pass(client, target, 1);
+            pass(target, client, 1);
+        }
+        open_ends.clear();
+        check(way, "once all are closed", for_each(held()), 50);
+    }
+
+    for _ in 0..COUNT {
+        let ends = open(Way::Request, port, &server, b"", &open_ends);
         open_ends.push(ends);
     }
-    check("after the greeting", for_each(held(), COUNT), IDLE);
-    for (client, target) in &mut open_ends {
-        pass(client, target, 50);
-        pass(target, client, 50);
-    }
-    let idle = held();
-    check("after bytes both ways", for_each(idle, COUNT), IDLE);
-
-    // Every receiver is slow, in both directions.
-    const SLOW: usize = 4;
-    let mut sent = [(0, 0); SLOW];
-    for ((client, target), sent) in open_ends.iter_mut().zip(&mut sent) {
-        *sent = (fill(client), fill(target));
-    }
-    let waits = held().saturating_sub(idle) / (2 * SLOW);
-    check("while the receiver is slow", waits, WAITING + 100);
-    for ((client, target), (up, down)) in open_ends.iter_mut().zip(sent) {
-        empty(target, up);
-        empty(client, down);
-    }
-    check("after a burst", for_each(held(), COUNT), IDLE);
-
-    // It still works, and nothing stays of those that are over.
-    for (client, target) in &mut open_ends {
-        pass(client, target, 1);
-        pass(target, client, 1);
-    }
+    check(Way::Request, "after the answer", for_each(held()), KEPT);
     open_ends.clear();
-    check("once all are closed", for_each(held(), COUNT), 50);
+    check(Way::Request, "once all are closed", for_each(held()), 50);
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }

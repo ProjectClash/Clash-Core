@@ -113,6 +113,17 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Peekable<S> {
     }
 }
 
+impl Peekable<BoxStream> {
+    /// Gives the stream itself if nothing of it is held.
+    pub fn into_box(self) -> BoxStream {
+        if self.held().is_empty() {
+            self.inner
+        } else {
+            Box::new(self)
+        }
+    }
+}
+
 impl<S: AsyncRead + Unpin> AsyncRead for Peekable<S> {
     fn poll_read(
         mut self: Pin<&mut Self>,
@@ -297,7 +308,7 @@ impl AsyncWrite for Nothing {
 
 #[cfg(test)]
 mod tests {
-    use super::Peekable;
+    use super::{BoxStream, Peekable};
     use tokio::io::{AsyncReadExt, AsyncWriteExt, duplex};
 
     #[tokio::test]
@@ -321,6 +332,25 @@ mod tests {
         let mut rest = Vec::new();
         stream.read_to_end(&mut rest).await.unwrap();
         assert_eq!(rest, b"four");
+    }
+
+    #[tokio::test]
+    async fn what_it_holds_stays_with_the_stream() {
+        for first in ["", "one "] {
+            let (near, mut far) = duplex(100);
+            let mut stream = Peekable::new(Box::new(near) as BoxStream);
+            far.write_all(format!("{first}.").as_bytes()).await.unwrap();
+            stream.more().await.unwrap();
+            stream.take_held(1);
+            let held = stream.held().len();
+            assert_eq!(held, first.len());
+            let mut stream = stream.into_box();
+            far.write_all(b"two").await.unwrap();
+            drop(far);
+            let mut read = String::new();
+            stream.read_to_string(&mut read).await.unwrap();
+            assert_eq!(read, format!("{}two", format!("{first}.").split_off(1)));
+        }
     }
 
     #[tokio::test]
