@@ -449,6 +449,7 @@ pub fn join(
 #[cfg(test)]
 mod tests {
     use super::{FAREWELL, Joint, ROOM, Reading, STANDSTILL, Way, join};
+    use std::collections::VecDeque;
     use std::io::{self, ErrorKind};
     use std::pin::Pin;
     use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
@@ -1155,11 +1156,167 @@ mod tests {
             let _ = way.poll_pass(&mut cx, &mut source, &mut near);
             let (waits, holds) = (way.waiting.as_ref())
                 .map_or((0, 0), |waiting| (waiting.left(), waiting.bytes.capacity()));
-            assert!(holds <= 8 * waits + 8, "{holds} bytes for {waits}");
+            assert!(holds <= 2 * waits + SPARE, "{holds} bytes for {waits}");
             seen = seen.max(holds);
             passed += far.read(&mut [0; 1000]).await.unwrap();
         }
         assert!(passed == 2 * ROOM && seen > 0, "{passed} {seen}");
+    }
+
+    /// What may be held beyond twice what waits. The number stands for itself, as it has to hold whatever the constants are.
+    const SPARE: usize = 256;
+
+    /// Gives these pieces, one for each read, and then nothing more. Takes so many bytes, then none until it is asked again,
+    /// and so on, and in the end none at all.
+    struct Script {
+        says: VecDeque<usize>,
+        takes: VecDeque<usize>,
+        said: usize,
+        taken: Vec<u8>,
+    }
+
+    impl Script {
+        fn new(says: &[usize], takes: &[usize]) -> Self {
+            Self {
+                says: says.iter().copied().collect(),
+                takes: takes.iter().copied().collect(),
+                said: 0,
+                taken: Vec::new(),
+            }
+        }
+    }
+
+    impl AsyncRead for Script {
+        fn poll_read(
+            mut self: Pin<&mut Self>,
+            _: &mut Context<'_>,
+            buf: &mut ReadBuf<'_>,
+        ) -> Poll<io::Result<()>> {
+            let Some(piece) = self.says.pop_front() else {
+                return Poll::Pending;
+            };
+            let count = piece.min(buf.remaining());
+            if count < piece {
+                self.says.push_front(piece - count);
+            }
+            buf.put_slice(&bytes(self.said + count)[self.said..]);
+            self.said += count;
+            Poll::Ready(Ok(()))
+        }
+    }
+
+    impl AsyncWrite for Script {
+        fn poll_write(
+            mut self: Pin<&mut Self>,
+            _: &mut Context<'_>,
+            buf: &[u8],
+        ) -> Poll<io::Result<usize>> {
+            let count = match self.takes.front_mut() {
+                None => return Poll::Pending,
+                Some(0) => {
+                    self.takes.pop_front();
+                    return Poll::Pending;
+                }
+                Some(may) => {
+                    let count = buf.len().min(*may);
+                    *may -= count;
+                    count
+                }
+            };
+            self.taken.extend(&buf[..count]);
+            Poll::Ready(Ok(count))
+        }
+
+        fn poll_flush(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<io::Result<()>> {
+            Poll::Ready(Ok(()))
+        }
+
+        fn poll_shutdown(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<io::Result<()>> {
+            Poll::Ready(Ok(()))
+        }
+    }
+
+    /// Passes on what one end says and the other one takes, until that stands still. What is held has to go with what waits
+    /// all the time. Gives how much waits in the end.
+    #[track_caller]
+    fn stall(says: &[usize], takes: &[usize]) -> usize {
+        let first =
+            |steps: &[usize]| format!("{:?} of {}", &steps[..steps.len().min(4)], steps.len());
+        let what = format!("{} to {}", first(says), first(takes));
+        let (mut from, mut to) = (Script::new(says, &[]), Script::new(&[], takes));
+        let mut way = Way::new(ROOM);
+        let mut cx = Context::from_waker(std::task::Waker::noop());
+        let mut left = 0;
+        // Each time it does something, or the receiver is a step further, or nothing will change any more.
+        for _ in 0..takes.len() + says.len() + 3 {
+            assert!(way.poll_pass(&mut cx, &mut from, &mut to).is_pending());
+            let holds;
+            (left, holds) = (way.waiting.as_ref())
+                .map_or((0, 0), |waiting| (waiting.left(), waiting.bytes.capacity()));
+            assert_eq!(left, from.said - to.taken.len(), "{what}");
+            let most = 2 * left + SPARE;
+            assert!(holds <= most, "{what}: {holds} bytes for {left}");
+        }
+        assert!(to.takes.is_empty(), "{what}");
+        // And all of it is still there.
+        to.takes = [usize::MAX].into();
+        while way.waiting.is_some() || !from.says.is_empty() {
+            assert!(way.poll_pass(&mut cx, &mut from, &mut to).is_pending());
+        }
+        let said: usize = says.iter().sum();
+        assert!(to.taken == bytes(said), "{what}: {}", to.taken.len());
+        left
+    }
+
+    #[test]
+    fn a_receiver_that_takes_most_and_stands_still_holds_only_the_rest() {
+        for left in [
+            1, 100, 1_000, 8_191, 8_192, 8_300, 16_384, 30_000, 32_700, 50_000, 65_535,
+        ] {
+            // At once, in two steps, and right away.
+            let takes = ROOM - left;
+            assert_eq!(stall(&[ROOM], &[0, takes]), left);
+            assert_eq!(stall(&[ROOM], &[takes / 2, takes - takes / 2, 0]), left);
+            assert_eq!(stall(&[ROOM], &[takes]), left);
+            // And the same with memory that was there, and with what came in pieces.
+            assert_eq!(stall(&[ROOM, ROOM], &[0, ROOM + takes]), left);
+            assert_eq!(stall(&[ROOM / 4; 4], &[0, takes]), left);
+        }
+    }
+
+    #[test]
+    fn a_receiver_that_takes_bit_by_bit_holds_only_the_rest() {
+        for each in [100, 1_000, 5_000, 20_000] {
+            for left in [1, 700, 8_300] {
+                let takes = ROOM - left;
+                let mut steps = vec![each; takes / each];
+                steps.push(takes % each);
+                steps.insert(0, 0);
+                assert_eq!(stall(&[ROOM], &steps), left);
+            }
+        }
+    }
+
+    /// It is read to where there is room for much more, and then the receiver takes nothing of it, or a part.
+    #[test]
+    fn a_small_piece_behind_a_burst_holds_only_itself() {
+        for piece in [1, 500, 8_191, 8_300, 15_000, 16_384, 20_000, 32_000, 40_000] {
+            assert_eq!(stall(&[ROOM, piece], &[0, ROOM]), piece);
+            assert_eq!(stall(&[ROOM, piece, 100], &[0, ROOM]), piece + 100);
+            let takes = piece / 3;
+            assert_eq!(stall(&[ROOM, piece], &[0, ROOM + takes]), piece - takes);
+            assert_eq!(stall(&[ROOM, piece], &[0, ROOM, takes]), piece - takes);
+        }
+    }
+
+    /// The turn of a direction may end with any of the pieces, while the receiver has everything so far.
+    #[test]
+    fn many_small_pieces_behind_a_burst_hold_only_themselves() {
+        for count in 1..100 {
+            let mut says = vec![100; count];
+            says.insert(0, ROOM);
+            assert_eq!(stall(&says, &[0, ROOM]), 100 * count);
+        }
     }
 
     /// How many bytes may wait while their sender is still listened to: everything below 16 KB. The numbers stand for
