@@ -36,14 +36,16 @@ impl Binaries {
         let files = [
             ours.map_or_else(|| build_ours(root), Ok)?,
             theirs.map_or_else(|| build_mihomo(root, &folder), Ok)?,
-        ]
-        .map(|file| file.canonicalize().map_err(|why| (file, why)));
-        let files = match files {
-            [Ok(ours), Ok(theirs)] => [ours, theirs],
-            [Err((file, why)), _] | [_, Err((file, why))] => {
-                return Err(format!("{}: {why}", file.display()).into());
-            }
-        };
+        ];
+        // How many pages of its file a program has depends on how the system came to keep that file. So both are written anew,
+        // in the same way: one program in two files differed by 1 MB, always.
+        let copies = ["ours", "theirs"].map(|side| folder.join(side).join("core"));
+        for (file, copy) in files.iter().zip(&copies) {
+            fs::create_dir_all(copy.parent().ok_or("no folder")?)?;
+            let _ = fs::remove_file(copy);
+            fs::copy(file, copy).map_err(|why| format!("{}: {why}", file.display()))?;
+        }
+        let files = copies;
         let names = [version(&files[0])?, version(&files[1])?];
         Ok(Self {
             files,
