@@ -1142,6 +1142,11 @@ mod tests {
                 &two,
                 "failed to find PEM block with type ending in \"PRIVATE KEY\" in key input",
             ),
+            (
+                &own,
+                &key.replace("PRIVATE", "XPRIVATE"),
+                "failed to find PEM block with type ending in \"PRIVATE KEY\" in key input",
+            ),
             (&own, &empty.join("\n"), "failed to parse private key"),
         ] {
             let options = Options {
@@ -1164,6 +1169,7 @@ mod tests {
         let own = CertificateParams::new(Vec::new()).unwrap();
         let own = own.signed_by(&key, &root).unwrap().pem();
         let key = key.serialize_pem();
+        let other = KeyPair::generate().unwrap();
         let noted = |text: &str| text.replacen("-----\n", "-----\nComment: x\n\n", 1);
         let broken = own.replacen("MII", "M!I", 1);
         for (certificate, private_key) in [
@@ -1172,6 +1178,8 @@ mod tests {
             (format!("{own}{}", &own[..90]), key.clone()),
             (format!("{key}{own}"), format!("{own}{key}")),
             (noted(&own), noted(&key)),
+            // The first of two keys counts.
+            (own.clone(), format!("{key}{}", other.serialize_pem())),
         ] {
             let options = Options {
                 name: "a.test",
@@ -1469,7 +1477,9 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("clash-own-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let (one, other) = (folder.join("certificate"), folder.join("key"));
-        std::fs::write(&one, certificate.pem()).unwrap();
+        // Words in front of it may be in any letters.
+        let words = [b"caf\xe9\n", certificate.pem().as_bytes()].concat();
+        std::fs::write(&one, words).unwrap();
         std::fs::write(&other, key.serialize_pem()).unwrap();
 
         let find = |path: &str| match path {
