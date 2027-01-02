@@ -11,7 +11,7 @@
 //!   itself or in one between the two.
 //! - One that knows nothing newer than AES with CBC.
 //! - One that shows seven others or more between its own certificate and the one that is pinned, or one among them that
-//!   limits the names of directories.
+//!   limits the names of directories, or mailboxes or links if the server has such.
 //! - One with a name like `*.test`, with a single part behind the star, if the one that signed it is pinned.
 //! - A name that is none, like `-a.test` or one with letters that are not of ASCII, even with `skip-cert-verify`.
 //!
@@ -26,7 +26,6 @@ use std::sync::Arc;
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::client::{Resumption, verify_server_name};
 use rustls::crypto::verify_tls13_signature_with_raw_key;
-use rustls::pki_types::pem::{self, PemObject};
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName, UnixTime};
 use rustls::server::ParsedCertificate;
 use rustls::sign::{CertifiedKey, SingleCertAndKey};
@@ -39,6 +38,8 @@ use webpki::{ExtendedKeyUsageValidator, KeyPurposeId, KeyPurposeIdIter, RawPubli
 
 use super::Way;
 use super::issuer;
+use super::limits::Limits;
+use super::pem::blocks;
 use super::records::{Greeted, Records};
 use super::wire::broken;
 use crate::Error;
@@ -192,7 +193,14 @@ impl ServerCertVerifier for Verifier {
                 if at > 0 {
                     let most = issuer::check(chain[at], now)?.unwrap_or(usize::MAX);
                     let bad = |why| rustls::Error::General(format!("bad certificate: {why}"));
-                    let root = webpki::anchor_from_trusted_cert(chain[at]).map_err(bad)?;
+                    let mut root = webpki::anchor_from_trusted_cert(chain[at]).map_err(bad)?;
+                    let limits = (root.name_constraints.as_deref())
+                        .map(|it| Limits::read(it).ok_or(CertificateError::BadEncoding))
+                        .transpose()?;
+                    // It would not know all of them. They are looked at below.
+                    root.name_constraints = None;
+                    let is_allowed =
+                        |one: &[u8]| limits.as_ref().is_none_or(|limits| limits.allow(one));
                     // Of what the server sends, only what leads to the root counts.
                     let is_good = |path: &webpki::VerifiedPath<'_>| {
                         if path.intermediate_certificates().count() > most {
@@ -202,8 +210,15 @@ impl ServerCertVerifier for Verifier {
                         for one in path.intermediate_certificates() {
                             let checked = issuer::check(&one.der(), now);
                             checked.map_err(|_| webpki::Error::EndEntityUsedAsCa)?;
+                            if !is_allowed(&one.der()) {
+                                return Err(webpki::Error::NameConstraintViolation);
+                            }
                         }
-                        Ok(())
+                        if is_allowed(own) {
+                            Ok(())
+                        } else {
+                            Err(webpki::Error::NameConstraintViolation)
+                        }
                     };
                     let parsed = webpki::EndEntityCert::try_from(own).map_err(bad)?;
                     parsed
@@ -267,15 +282,6 @@ impl ServerCertVerifier for Verifier {
     }
 }
 
-/// Says why this is no PEM, without what is in it: it may be a key.
-fn damaged(why: pem::Error) -> String {
-    match why {
-        pem::Error::NoItemsFound => "no items found".to_owned(),
-        pem::Error::Io(why) => why.to_string(),
-        _ => "damaged PEM".to_owned(),
-    }
-}
-
 /// Our own certificate and its key: both the text itself, or both a path. Errors are shown and logged, so they say nothing of
 /// either, not even what was taken for a path.
 fn own(
@@ -283,27 +289,52 @@ fn own(
     find: Find<'_>,
 ) -> Result<(Vec<CertificateDer<'static>>, PrivateKeyDer<'static>), String> {
     fn parse(
-        certificate: &[u8],
-        key: &[u8],
-    ) -> Result<(Vec<CertificateDer<'static>>, PrivateKeyDer<'static>), String> {
-        let chain = CertificateDer::pem_slice_iter(certificate).collect::<Result<Vec<_>, _>>();
-        let chain = chain.map_err(damaged)?;
-        if chain.is_empty() {
-            return Err("tls: failed to find any PEM data in certificate input".to_owned());
+        certificate: &str,
+        key: &str,
+    ) -> Result<(Vec<CertificateDer<'static>>, PrivateKeyDer<'static>), &'static str> {
+        let (mut chain, mut others) = (Vec::new(), Vec::new());
+        for (label, der) in blocks(certificate) {
+            match label {
+                "CERTIFICATE" => chain.push(CertificateDer::from(der)),
+                _ => others.push(label),
+            }
         }
-        let key = PrivateKeyDer::from_pem_slice(key).map_err(damaged)?;
-        // Go tries all three ways to write one, whatever the label says.
-        let bare = PrivateKeyDer::try_from(key.secret_der().to_vec());
-        Ok((chain, bare.unwrap_or(key)))
+        if chain.is_empty() {
+            return Err(match others[..] {
+                [] => "tls: failed to find any PEM data in certificate input",
+                [one] if one.ends_with("PRIVATE KEY") => {
+                    "tls: failed to find certificate PEM data in certificate input, but did find a private key; PEM inputs may have been switched"
+                }
+                _ => "tls: failed to find \"CERTIFICATE\" PEM block in certificate input",
+            });
+        }
+        let mut found = blocks(key);
+        let is_key = |(label, _): &(&str, _)| format!(" {label}").ends_with(" PRIVATE KEY");
+        let Some(at) = found.iter().position(is_key) else {
+            return Err(match found[..] {
+                [] => "tls: failed to find any PEM data in key input",
+                [("CERTIFICATE", _)] => {
+                    "tls: found a certificate rather than a key in the PEM for the private key"
+                }
+                _ => {
+                    "tls: failed to find PEM block with type ending in \"PRIVATE KEY\" in key input"
+                }
+            });
+        };
+        let (_, key) = found.swap_remove(at);
+        // There are three ways to write one. The label does not say which, and one that is none of them says nothing.
+        let key = PrivateKeyDer::try_from(key);
+        Ok((chain, key.map_err(|_| "tls: failed to parse private key")?))
     }
     let (certificate, key) = (options.certificate, options.private_key);
-    parse(certificate.as_bytes(), key.as_bytes()).or_else(|as_text| {
+    parse(certificate, key).or_else(|as_text| {
         let read = |path| {
             let path = find(path).map_err(|_| "no file that may be read")?;
-            fs::read(path).map_err(|why| why.to_string())
+            let text = fs::read(path).map_err(|why| why.to_string())?;
+            Ok::<_, String>(String::from_utf8_lossy(&text).into_owned())
         };
-        let as_path = || parse(&read(certificate)?, &read(key)?);
-        as_path().map_err(|as_path| {
+        let as_path = || Ok(parse(&read(certificate)?, &read(key)?)?);
+        as_path().map_err(|as_path: String| {
             format!(
                 "parse certificate failed, maybe format error:{as_text}, or path error: {as_path}"
             )
@@ -444,12 +475,15 @@ mod tests {
         BasicConstraints, CertificateParams, CertifiedIssuer, CustomExtension,
         ExtendedKeyUsagePurpose, IsCa, KeyPair, KeyUsagePurpose,
     };
+    use rustls::internal::msgs::codec::Codec;
     use rustls::pki_types::pem::PemObject;
     use rustls::pki_types::{CertificateDer, PrivateKeyDer};
     use rustls::server::{Acceptor, WebPkiClientVerifier};
     use rustls::sign::{CertifiedKey, SingleCertAndKey};
     use rustls::version::{TLS12, TLS13};
-    use rustls::{HandshakeKind, RootCertStore, ServerConfig, SupportedProtocolVersion};
+    use rustls::{
+        DigitallySignedStruct, HandshakeKind, RootCertStore, ServerConfig, SupportedProtocolVersion,
+    };
     use sha2::{Digest, Sha256};
     use tokio_rustls::{LazyConfigAcceptor, TlsAcceptor, TlsConnector};
 
@@ -613,17 +647,22 @@ mod tests {
                 let told = |ask| {
                     let trust = options.trust().unwrap();
                     let name = server_name(options.name).unwrap();
-                    let now = UnixTime::now();
+                    let now = UnixTime::since_unix_epoch(Duration::from_secs(12));
                     Verifier(trust, ask)
-                        .verify_server_cert(&chain[0], &chain[1..], &name, &[], now)
+                        .verify_server_cert(&chain[0], &chain[1..], &name, b"ocsp", now)
                         .map(|_| ())
                         .map_err(|why| why.to_string())
                 };
-                let why = told(|chain, name, _, _| {
-                    let said = format!("{} for {}", chain.len(), name.to_str());
+                let why = told(|chain, name, ocsp, now| {
+                    let (count, now) = (chain.len(), now.as_secs());
+                    let ocsp = str::from_utf8(ocsp).unwrap();
+                    let said = format!("{count} for {} with {ocsp} at {now}", name.to_str());
                     Err(rustls::Error::General(said))
                 });
-                assert_eq!(why, Err(format!("unexpected error: 2 for {asked}")));
+                assert_eq!(
+                    why,
+                    Err(format!("unexpected error: 2 for {asked} with ocsp at 12"))
+                );
                 assert_eq!(told(|_, _, _, _| Ok(())), Ok(()));
             }
         }
@@ -675,6 +714,112 @@ mod tests {
             };
             let greeted = greet(&shown(&chain), None, options).await;
             assert_eq!(greeted.is_ok(), is_trusted, "{case}: {greeted:?}");
+        }
+    }
+
+    /// Go does not mind limits for directories that need not be understood, and compares mailboxes and links.
+    #[tokio::test]
+    async fn a_pinned_issuer_may_limit_any_names() {
+        use rcgen::{GeneralSubtree, NameConstraints, SanType, string::Ia5String};
+        const DIRECTORY: &[u8] = &[
+            0x30, 0x13, 0xa1, 0x11, 0x30, 0x0f, 0xa4, 0x0d, 0x30, 0x0b, 0x31, 0x09, 0x30, 0x07,
+            0x06, 0x03, 0x55, 0x04, 0x03, 0x0c, 0x00,
+        ];
+        let text = |text: &str| Ia5String::try_from(text).unwrap();
+        let mailbox = SanType::Rfc822Name(text("me@a.test"));
+        let link = SanType::URI(text("https://a.test/me"));
+        let allowed = |permitted_subtrees| NameConstraints {
+            permitted_subtrees,
+            excluded_subtrees: Vec::new(),
+        };
+        let mailboxes = |domain: &str| vec![GeneralSubtree::Rfc822Name(domain.to_owned())];
+        let hosts = |domain: &str| vec![GeneralSubtree::DnsName(domain.to_owned())];
+        for (limits, names, is_trusted) in [
+            (None, vec![], true),
+            (None, vec![mailbox.clone()], true),
+            (Some(mailboxes("a.test")), vec![], true),
+            (Some(mailboxes("a.test")), vec![mailbox.clone()], true),
+            (Some(mailboxes("a.test")), vec![link.clone()], true),
+            (Some(mailboxes("b.test")), vec![mailbox.clone()], false),
+            // What it says about hosts counts as before.
+            (Some(hosts("a.test")), vec![mailbox.clone()], true),
+            (Some(hosts("b.test")), vec![], false),
+            // Nobody can read it.
+            (Some(mailboxes(".")), vec![], false),
+        ] {
+            let case = format!("{limits:?} {names:?}");
+            let root = issuer(None, |it| match limits {
+                Some(limits) => it.name_constraints = Some(allowed(limits)),
+                None => {
+                    let limits =
+                        CustomExtension::from_oid_content(&[2, 5, 29, 30], DIRECTORY.into());
+                    it.custom_extensions = vec![limits];
+                }
+            });
+            // Those of one between the two count as well.
+            let between = issuer(Some(&root), |it| it.subject_alt_names.clone_from(&names));
+            let with = |it: &mut CertificateParams| it.subject_alt_names.extend(names.clone());
+            let pinned = digest(root.der());
+            let options = Options {
+                name: "a.test",
+                fingerprint: &pinned,
+                ..Options::default()
+            };
+            for shown in [shown_with(&[&root], with), shown(&[&between, &root])] {
+                let greeted = greet(&shown, None, options).await;
+                assert_eq!(greeted.is_ok(), is_trusted, "{case}: {greeted:?}");
+            }
+        }
+    }
+
+    /// Runs a test in a process of its own, for which the system has just the roots in one file.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_server_that_the_system_knows_is_trusted() {
+        let folder = std::env::temp_dir().join(format!("clash-known-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--ignored", "--exact"])
+            .arg(
+                concat!(module_path!(), "::with_a_root_of_our_own")
+                    .split_once("::")
+                    .unwrap()
+                    .1,
+            )
+            .env("SSL_CERT_FILE", folder.join("roots.pem"))
+            .env("CLASH_TEST_ROOTS", folder.join("roots.pem"))
+            .env_remove("SSL_CERT_DIR")
+            .output();
+        std::fs::remove_dir_all(&folder).unwrap();
+        let output = output.unwrap();
+        let said = String::from_utf8_lossy(&output.stdout);
+        assert!(
+            output.status.success() && said.contains("1 passed"),
+            "{said}"
+        );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    #[ignore = "another test starts it, with a file for the roots"]
+    async fn with_a_root_of_our_own() {
+        let (root, other) = (issuer(None, |_| ()), issuer(None, |_| ()));
+        // Someone may have a file of this system there.
+        let file = std::env::var_os("CLASH_TEST_ROOTS").expect("another test starts this");
+        std::fs::write(file, root.pem()).unwrap();
+        for (by, name, verify, is_trusted) in [
+            (&root, "a.test", "", true),
+            (&root, "b.test", "", false),
+            (&root, "b.test", "a.test", true),
+            (&other, "a.test", "", false),
+        ] {
+            let options = Options {
+                name,
+                name_cert_verify: verify,
+                ..Options::default()
+            };
+            let greeted = greet(&shown(&[by]), None, options).await;
+            assert_eq!(greeted.is_ok(), is_trusted, "{name} {verify}: {greeted:?}");
         }
     }
 
@@ -936,6 +1081,8 @@ mod tests {
             ("PRIVATE KEY", &whole),
             ("EC PRIVATE KEY", &plain),
             ("PRIVATE KEY", &plain),
+            ("ECDSA PRIVATE KEY", &plain),
+            ("ANY PRIVATE KEY", &whole),
             ("EC PRIVATE KEY", &whole),
             ("RSA PRIVATE KEY", &plain),
         ] {
@@ -950,6 +1097,91 @@ mod tests {
             };
             let greeted = greet(&shown, Some(&root), options).await;
             assert_eq!(greeted, Ok(()), "{label} {}", der.len());
+        }
+    }
+
+    /// In the words of Go, but without the labels of other blocks, as nobody knows what was taken for one.
+    #[test]
+    fn what_is_wrong_with_our_certificate_is_said() {
+        let key = KeyPair::generate().unwrap();
+        let own = CertificateParams::new(Vec::new()).unwrap();
+        let (own, key) = (own.self_signed(&key).unwrap().pem(), key.serialize_pem());
+        let other = own.replace("CERTIFICATE", "OTHER");
+        let (twice, two) = (format!("{other}{other}"), format!("{own}{other}"));
+        let empty = key.lines().enumerate().filter(|(at, _)| *at != 1);
+        let empty: Vec<_> = empty.map(|(_, line)| line).collect();
+        for (certificate, private_key, why) in [
+            (
+                "",
+                &*key,
+                "failed to find any PEM data in certificate input",
+            ),
+            (
+                &key,
+                &own,
+                "but did find a private key; PEM inputs may have been switched",
+            ),
+            (
+                &other,
+                &key,
+                "failed to find \"CERTIFICATE\" PEM block in certificate input",
+            ),
+            (
+                &twice,
+                &key,
+                "failed to find \"CERTIFICATE\" PEM block in certificate input",
+            ),
+            (&own, "", "failed to find any PEM data in key input"),
+            (
+                &own,
+                &own,
+                "found a certificate rather than a key in the PEM for the private key",
+            ),
+            (
+                &own,
+                &two,
+                "failed to find PEM block with type ending in \"PRIVATE KEY\" in key input",
+            ),
+            (&own, &empty.join("\n"), "failed to parse private key"),
+        ] {
+            let options = Options {
+                certificate,
+                private_key,
+                ..Options::default()
+            };
+            let said = super::own(&options, &|_| Err(Error(String::new()))).unwrap_err();
+            let said = said.split_once(", or path error: ").unwrap().0;
+            assert!(said.ends_with(why), "{said}");
+        }
+    }
+
+    /// What is damaged beside a good one does not count, as in Go.
+    #[tokio::test]
+    async fn our_certificate_may_have_more_around_it() {
+        let root = issuer(None, |_| ());
+        let shown = shown(&[&root]);
+        let key = KeyPair::generate().unwrap();
+        let own = CertificateParams::new(Vec::new()).unwrap();
+        let own = own.signed_by(&key, &root).unwrap().pem();
+        let key = key.serialize_pem();
+        let noted = |text: &str| text.replacen("-----\n", "-----\nComment: x\n\n", 1);
+        let broken = own.replacen("MII", "M!I", 1);
+        for (certificate, private_key) in [
+            (format!("{own}{broken}"), key.clone()),
+            (format!("{broken}{own}"), key.clone()),
+            (format!("{own}{}", &own[..90]), key.clone()),
+            (format!("{key}{own}"), format!("{own}{key}")),
+            (noted(&own), noted(&key)),
+        ] {
+            let options = Options {
+                name: "a.test",
+                skip_cert_verify: true,
+                certificate: &certificate,
+                private_key: &private_key,
+                ..Options::default()
+            };
+            let greeted = greet(&shown, Some(&root), options).await;
+            assert_eq!(greeted, Ok(()), "{certificate}");
         }
     }
 
@@ -1067,6 +1299,29 @@ mod tests {
                 assert_eq!(why, None, "{kind:?} {version:?}");
             }
         }
+    }
+
+    /// The server says how it signed. A signature that is good in another way is none.
+    #[test]
+    fn a_signature_is_of_the_kind_that_the_server_named() {
+        use rustls::SignatureScheme::{self, ECDSA_NISTP256_SHA256, ECDSA_NISTP384_SHA384};
+        let key = KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256).unwrap();
+        let own = CertificateParams::new(Vec::new()).unwrap();
+        let own = own.self_signed(&key).unwrap();
+        let key = PrivateKeyDer::Pkcs8(key.serialize_der().into());
+        let key = CRYPTO.key_provider.load_private_key(key).unwrap();
+        let signer = key.choose_scheme(&[ECDSA_NISTP256_SHA256]).unwrap();
+        let signature = signer.sign(b"message").unwrap();
+        let length = (signature.len() as u16).to_be_bytes();
+        let verifier = Verifier(Trust::Anyone, |_, _, _, _| unreachable!("not asked"));
+        let is_good = |scheme: SignatureScheme| {
+            let scheme = u16::from(scheme).to_be_bytes();
+            let signed = [&scheme, &length, &*signature].concat();
+            let signed = DigitallySignedStruct::read_bytes(&signed).unwrap();
+            (verifier.verify_tls12_signature(b"message", own.der(), &signed)).is_ok()
+        };
+        assert!(is_good(ECDSA_NISTP256_SHA256));
+        assert!(!is_good(ECDSA_NISTP384_SHA384));
     }
 
     /// One setup may be used again. A server is not told that it was there before.
@@ -1294,24 +1549,30 @@ mod tests {
         for broken in &broken {
             // Someone may take one for the other.
             for (certificate, private_key) in [(&own, broken), (broken, &key), (broken, broken)] {
-                let way = Strict(Near::new().await.0, None);
                 let options = Options {
                     name: "a.test",
                     certificate,
                     private_key,
                     ..Options::default()
                 };
-                let why = open(&way, Some(options)).await.err().unwrap().to_string();
-                assert!(why.contains("parse certificate failed"), "{why}");
-                // Not as text, and not as numbers either.
-                let digits: Vec<_> = secret.bytes().take(8).map(|it| it.to_string()).collect();
-                for part in [
-                    &secret[..8],
-                    &digits.join(", "),
-                    "BEGIN",
-                    "66, 69, 71, 73, 78",
-                ] {
-                    assert!(!why.contains(part), "{part} is in {why}");
+                // One way lets no file be read, the other one any.
+                let ways: [Box<dyn Way>; 2] = [
+                    Box::new(Strict(Near::new().await.0, None)),
+                    Box::new(Near::new().await.0),
+                ];
+                for way in ways {
+                    let why = open(&*way, Some(options)).await.err().unwrap().to_string();
+                    assert!(why.contains("parse certificate failed"), "{why}");
+                    // Not as text, and not as numbers either.
+                    let digits: Vec<_> = secret.bytes().take(8).map(|it| it.to_string()).collect();
+                    for part in [
+                        &secret[..8],
+                        &digits.join(", "),
+                        "BEGIN",
+                        "66, 69, 71, 73, 78",
+                    ] {
+                        assert!(!why.contains(part), "{part} is in {why}");
+                    }
                 }
             }
         }

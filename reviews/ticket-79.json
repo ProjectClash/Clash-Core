@@ -1,0 +1,77 @@
+{
+  "rounds": [
+    {
+      "id": "0c5ce5c6b22b6420",
+      "at": 1798873395,
+      "change": "890edb3a2112d2ebc71d42b8167ea122c73a62b96d4527408740894de99aca5d",
+      "base": "2108cae97a3b52ff1d27011e53ce121fd66074d9",
+      "reviewers": [
+        {
+          "name": "A",
+          "awake": true,
+          "planted": {
+            "file": "crates/clash-core/src/proxies/transport/grpc.rs",
+            "line": 466,
+            "tests_tried": 4,
+            "tests_noticed": 4
+          },
+          "found": {
+            "title": "poll_lost has the test of is_end_lost the wrong way round: flush hangs when all was sent, and a lost end is reported as sent",
+            "file": "crates/clash-core/src/proxies/transport/grpc.rs",
+            "line": 466,
+            "why": "`_ if self.is_end_lost => Poll::Ready(false)` should be `_ if !self.is_end_lost`. With an open stream whose bytes all went out, is_end_lost is false and is_end_wanted is None, so poll_lost stays Pending: flush, and shutdown after an end that did go out, wait until the server ends the stream, for ever if the server waits for the client first. If the server then leaves without a word, they fail with BrokenPipe though everything was sent. The other way round, when the end really was lost while the server still waited for it, shutdown gives Ok. Both are the opposite of what was asked. Flush has to return once the bytes are out, and only a lost end that was still wanted is an error."
+          },
+          "tried": [
+            "Ran the gRPC tests on HEAD: several never finish (for instance a_client_may_end_after_a_server_that_is_done, a_short_message_that_is_lost_is_not_said_to_be_sent); stopped after minutes, while the version before the change passes the proof.",
+            "Negated the is_end_lost arm of poll_lost in a scratch copy: all 145 tests of grpc, vmess and vless pass in 6 s, so the hangs have this one cause.",
+            "On that mended copy, 5999 random runs over four threads (short writes, pending writes and flushes, small pipes, both frame sizes, server that stays, ends, resets, leaves with GOAWAY or answers 404), comparing what the server got with what shutdown said: no hang, no loss reported as sent. The only refusals from a server that kept reading were answers sent before the request, which h2 rejects.",
+            "On the mended copy, took the ping out of the test matrix and added GOAWAY with error codes: every case still right, nothing depends on a wake-up by the ping.",
+            "On the mended copy, broke is_remote, the check of the frame kind, the end that send_data refuses, and the loss of held bytes, one at a time: tests fail each time. Setting is_held on every partial advance changes nothing that a test sees.",
+            "Set the room for VMess padding to 0: the_longest_packets_leave_room_for_padding fails, as it should. The tests for none/zero and for REALITY keys with - and _ pass."
+          ],
+          "failed": 0
+        },
+        {
+          "name": "B",
+          "awake": true,
+          "planted": {
+            "file": "crates/clash-core/src/proxies/transport/grpc.rs",
+            "line": 456,
+            "tests_tried": 4,
+            "tests_noticed": 4
+          },
+          "found": {
+            "title": "After the first flush the queue always claims to hold an end, so flush and shutdown of a healthy gRPC stream never finish",
+            "file": "crates/clash-core/src/proxies/transport/grpc.rs",
+            "line": 456,
+            "why": "Queue::settle ends with (is_held, is_end_held) = (false, true). It runs each time everything went out, and when the connection is dropped. poll_lost is Pending while is_end_held is set, so whoever flushes or ends a stream waits forever, even with a server that reads everything. The next settle without an end among the frames also notes an end as lost that nobody sent. Both have to be false there, as nothing is held any more. The gRPC tests hang instead of ending."
+          },
+          "tried": [
+            "Ran the gRPC tests as they are: the suite does not finish. a_server_hears_at_once_that_nobody_listens fails and others wait forever. The cause is Queue::settle, which sets is_end_held to true after every flush.",
+            "Set that one value to false in a scratch copy: all 378 library tests pass, clippy with -D warnings and rustfmt are clean.",
+            "With that mended, broke grpc.rs in 21 ways, one at a time. Sixteen were noticed. Two that change when is_held is set may be equivalent, and one that swaps the order of the join! touches code from before the change. The other two break Frames::follow for writes that are cut, and no test noticed.",
+            "With that mended, wrote to a pipe of 1 to 64 bytes, so that heads of frames are cut anywhere: the code is right, only a test for it is missing.",
+            "Changed the room for padding of VMess from 63 to 62 and to 64, and cut packets without a seal into chunks: the new tests notice each.",
+            "With that mended, ran the gRPC and VMess tests 36 times, six at once: no failure, no flake.",
+            "Looked for tests, checks or limits that were removed, new dependencies and unsafe: none, and only tests were added. The leak gate finds nothing, and the tests of the scripts pass."
+          ],
+          "failed": 0
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "1B1",
+      "round": "0c5ce5c6b22b6420",
+      "title": "No test notices if the follower of frames loses its place when a write cuts the head of a frame",
+      "file": "crates/clash-core/src/proxies/transport/grpc.rs",
+      "line": 271,
+      "why": "Frames::follow puts heads together by hand across writes, and whether an end counts as sent hangs on it alone. A socket may take any part of a write, but the tests use pipes that take each write whole. With `self.known = count` in place of `+=`, every gRPC test still passes (once the hang in settle is mended), while over a pipe of a few bytes shutdown then never finishes. Passing all the bytes to follow rather than those that were written goes unnoticed, too. The code itself is right today. A test over a pipe of a few bytes, with flush and shutdown, would hold it.",
+      "proof": "#!/usr/bin/env bash\n# Breaks how the head of a frame is put together if a write cuts it, and asks the tests of gRPC.\n# 10: none of them notices. 0: one does.\nset -u\nexport CARGO_TARGET_DIR=\"${CARGO_TARGET_DIR:-$PWD/target}\" CARGO_NET_OFFLINE=true\ncopy=$(mktemp -d) || exit 2\ntrap 'rm -rf \"$copy\"' EXIT\ntar --exclude=./target --exclude=./.git -cf - . | tar -xf - -C \"$copy\" || exit 2\ncd \"$copy\" || exit 2\nfile=crates/clash-core/src/proxies/transport/grpc.rs\n# Without the follower of frames there is nothing to test.\ngrep -q 'fn follow(' \"$file\" || exit 0\n# The other defect would hide this one, as nearly every test hangs with it.\nsed -i 's/(self.is_held, self.is_end_held) = (false, true);/(self.is_held, self.is_end_held) = (false, false);/' \"$file\"\nrun() {\n    cargo test --locked -p clash-core --lib --no-run || exit 2\n    timeout -k 5 200 cargo test --locked -p clash-core --lib -- transport::grpc\n}\nrun || exit 2\nsed -i 's/self\\.known += count;/self.known = count;/' \"$file\"\ngrep -q 'self\\.known = count;' \"$file\" || exit 2\nrun && exit 10\nexit 0\n",
+      "status": "proven",
+      "answer": "The code is right; only a test is missing. Left for #55.",
+      "answered_for": "890edb3a2112d2ebc71d42b8167ea122c73a62b96d4527408740894de99aca5d"
+    }
+  ]
+}
