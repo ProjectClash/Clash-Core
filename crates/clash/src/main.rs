@@ -96,7 +96,7 @@ fn run(flags: &Flags) -> Result<(), (LogLevel, String)> {
             (text, home.join("config.yaml"))
         }
     };
-    let config = files.read(&text);
+    let config = files.shown(&text, files.place.as_deref());
     if flags.has("t") {
         let shown = shown.display();
         return match config {
@@ -105,7 +105,7 @@ fn run(flags: &Flags) -> Result<(), (LogLevel, String)> {
                 Ok(())
             }
             Err(why) => {
-                say(LogLevel::Error, &why.to_string());
+                say(LogLevel::Error, &why);
                 println!("configuration file {shown} test failed");
                 std::process::exit(1);
             }
@@ -157,20 +157,26 @@ enum End {
     ToStartAnew,
 }
 
-/// Runs a core until someone asks it to stop.
-async fn serve(config: Config, files: Arc<Files>) -> Result<End, (LogLevel, String)> {
+/// Says what is odd about a profile.
+fn warn(config: &Config) {
     for why in &config.warnings {
         say(LogLevel::Warning, why);
     }
+}
+
+/// Runs a core until someone asks it to stop.
+async fn serve(config: Config, files: Arc<Files>) -> Result<End, (LogLevel, String)> {
+    warn(&config);
     let core = Core::with_profiles(config, Arc::clone(&files) as _)
         .map_err(|why| (LogLevel::Error, why.to_string()))?;
-    let tunnel = core.hub.now();
-    let mut lines = tunnel.log.listen();
+    // Not the profile, which takes much room and may be replaced.
+    let log = Arc::clone(&core.hub.now().log);
+    let mut lines = log.listen();
     let writer = tokio::spawn(async move {
         use tokio::sync::broadcast::error::RecvError;
         loop {
             match lines.recv().await {
-                Ok(line) if tunnel.log.shows(line.level) => say(line.level, &line.text),
+                Ok(line) if log.shows(line.level) => say(line.level, &line.text),
                 Ok(_) => {}
                 Err(RecvError::Lagged(count)) => {
                     say(LogLevel::Warning, &format!("{count} lines were left out"));
@@ -194,13 +200,18 @@ async fn serve(config: Config, files: Arc<Files>) -> Result<End, (LogLevel, Stri
         if asked == Asked::ToStop {
             break End::Stopped;
         }
-        if files.place.is_none() {
-            continue;
-        }
         // It may have to fetch a file, for which this thread cannot wait.
-        let changed = match tokio::task::block_in_place(|| files.in_file(None)) {
-            Ok(config) => core.change(config).await,
-            Err(why) => Err(why),
+        let again = |file: &Path| {
+            let text = fs::read(file).map_err(|why| why.to_string())?;
+            files.shown(&text, Some(file))
+        };
+        let changed = match tokio::task::block_in_place(|| files.place.as_deref().map(again)) {
+            None => continue,
+            Some(Ok(config)) => {
+                warn(&config);
+                core.change(config).await.map_err(|why| why.to_string())
+            }
+            Some(Err(why)) => Err(why),
         };
         match changed {
             Ok(()) => say(LogLevel::Info, "The profile was read again"),
@@ -300,6 +311,12 @@ impl Files {
         }
     }
 
+    /// Reads a profile for the log of the program. `file` is where the text is from, if it is from one.
+    fn shown(&self, text: &[u8], file: Option<&Path>) -> Result<Config, String> {
+        says_something(text, file)?;
+        self.read(text).map_err(|why| why.to_string())
+    }
+
     fn read(&self, text: &[u8]) -> Result<Config, Error> {
         let mut profile = Profile::read_encrypted(text, &self.keys)?;
         let fields = [
@@ -327,15 +344,28 @@ impl Profiles for Files {
                 None => self.home.join("config.yaml"),
             },
         };
-        self.read(&fs::read(path).map_err(Error::from)?)
+        let text = fs::read(&path).map_err(Error::from)?;
+        says_something(&text, Some(&path)).map_err(io::Error::other)?;
+        self.read(&text)
     }
 
     fn in_text(&self, text: &[u8]) -> Result<Config, Error> {
+        says_something(text, None).map_err(io::Error::other)?;
         self.read(text)
     }
 
     fn again(&self, profile: Profile) -> Result<Config, Error> {
         Config::new(profile, &self.surroundings())
+    }
+}
+
+/// Refuses a profile with nothing in it, which would close every port.
+fn says_something(text: &[u8], file: Option<&Path>) -> Result<(), String> {
+    match file {
+        _ if !text.is_empty() => Ok(()),
+        // Someone may be writing it just now.
+        Some(file) => Err(format!("configuration file {} is empty", file.display())),
+        None => Err("the configuration is empty".to_owned()),
     }
 }
 

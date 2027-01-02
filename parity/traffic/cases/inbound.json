@@ -1374,6 +1374,75 @@
     ]
    ]
   },
+  "get/login-in-address": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://me:p%40w"
+    ],
+    [
+     "send",
+     "@$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: x\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "get/name-in-address": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://me"
+    ],
+    [
+     "send",
+     "@$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: x\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "get/two-logins": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://me:pw"
+    ],
+    [
+     "send",
+     "@$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: x\r\nAuthorization: own\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
   "get/fragment": {
    "profile": "mixed-port: $MIXED\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
    "script": [
@@ -1907,6 +1976,89 @@
     ]
    ]
   },
+  "body/empty-coding": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "POST http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: x\r\nTransfer-Encoding:\r\n\r\n5\r\nhello\r\n0\r\n\r\n"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "body/empty-coding-first": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "POST http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: x\r\nTransfer-Encoding:\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "body/two-codings": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "POST http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: x\r\nTransfer-Encoding: chunked\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "body/coding-no-text": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "POST http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: x\r\nTransfer-Encoding: \u00ff\r\n\r\n5\r\nhello\r\n0\r\n\r\n"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "body/old-coding": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "POST http://$web/ HTTP/1.0\r\nHost: $web\r\nUser-Agent: x\r\nContent-Length: 2\r\nTransfer-Encoding: chunked\r\n\r\nhi"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
   "upgrade/yes": {
    "profile": "mixed-port: $MIXED\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
    "script": [
@@ -1936,6 +2088,98 @@
     [
      "read",
      "5"
+    ]
+   ]
+  },
+  "upgrade/ws": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET ws://$web/switch HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\nConnection: Upgrade\r\nUpgrade: echo\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "send",
+     "hello"
+    ],
+    [
+     "read",
+     "5"
+    ]
+   ]
+  },
+  "upgrade/path": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET /switch HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\nConnection: Upgrade\r\nUpgrade: echo\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "send",
+     "hello"
+    ],
+    [
+     "read",
+     "5"
+    ]
+   ]
+  },
+  "upgrade/login": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://me:pw"
+    ],
+    [
+     "send",
+     "@$web/switch HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\nConnection: Upgrade\r\nUpgrade: echo\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "send",
+     "hello"
+    ],
+    [
+     "read",
+     "5"
+    ]
+   ]
+  },
+  "upgrade/no-host": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET /switch HTTP/1.1\r\nUser-Agent: test\r\nConnection: Upgrade\r\nUpgrade: echo\r\n\r\n"
+    ],
+    [
+     "rest"
     ]
    ]
   },
@@ -4291,6 +4535,471 @@
     ],
     [
      "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "value/bare-return": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://$web/last HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\nX-A: a\rX-B: 1\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "value-stays/bare-return": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://$web/empty HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\nProxy-Connection: keep-alive\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "send",
+     "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\nProxy-Connection: keep-alive\r\nX-A: a\rX-B: 1\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "value/zero": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://$web/last HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\nX-A: a\u0000b\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "value-stays/zero": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://$web/empty HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\nProxy-Connection: keep-alive\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "send",
+     "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\nProxy-Connection: keep-alive\r\nX-A: a\u0000b\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "value/control": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://$web/last HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\nX-A: a\u0001b\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "value-stays/control": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://$web/empty HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\nProxy-Connection: keep-alive\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "send",
+     "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\nProxy-Connection: keep-alive\r\nX-A: a\u0001b\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "value/delete": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://$web/last HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\nX-A: a\u007fb\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "value-stays/delete": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://$web/empty HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\nProxy-Connection: keep-alive\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "send",
+     "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\nProxy-Connection: keep-alive\r\nX-A: a\u007fb\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "value/tab": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://$web/last HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\nX-A: a\tb\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "value-stays/tab": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://$web/empty HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\nProxy-Connection: keep-alive\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "send",
+     "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\nProxy-Connection: keep-alive\r\nX-A: a\tb\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "get-stays/odd-name": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://$web/empty HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\nProxy-Connection: keep-alive\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "send",
+     "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\nProxy-Connection: keep-alive\r\nX A: 1\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "get/control-answer": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://$web/control HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "get/return-answer": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DOMAIN,refused.example,REJECT\",\"DOMAIN,direct.example,DIRECT\",\"MATCH,DIRECT\"]\nhosts: {echo.example: 127.0.0.1, web.example: 127.0.0.1, other.example: web.example}\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://$web/return HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "get/empty-port": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DST-PORT,80,REJECT-DROP\",\"MATCH,REJECT\"]\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://a.example/ HTTP/1.1\r\nHost: a.example:\r\nUser-Agent: test\r\n\r\n"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "get/empty-port-v6": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DST-PORT,80,REJECT-DROP\",\"MATCH,REJECT\"]\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://a.example/ HTTP/1.1\r\nHost: [2001:db8::1]:\r\nUser-Agent: test\r\n\r\n"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "get/empty-port-in-address": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DST-PORT,80,REJECT-DROP\",\"MATCH,REJECT\"]\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://a.example:/ HTTP/1.1\r\nUser-Agent: test\r\n\r\n"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "get/big-port": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DST-PORT,80,REJECT\",\"MATCH,REJECT-DROP\"]\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://a.example/ HTTP/1.1\r\nHost: a.example:65536\r\nUser-Agent: test\r\n\r\n"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "get/big-port-in-address": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DST-PORT,80,REJECT\",\"MATCH,REJECT-DROP\"]\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://a.example:65536/ HTTP/1.1\r\nUser-Agent: test\r\n\r\n"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "get/odd-port": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DST-PORT,80,REJECT\",\"MATCH,REJECT-DROP\"]\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://a.example/ HTTP/1.1\r\nHost: a.example:x\r\nUser-Agent: test\r\n\r\n"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "get/signed-port": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DST-PORT,80,REJECT\",\"MATCH,REJECT-DROP\"]\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://a.example/ HTTP/1.1\r\nHost: a.example:+81\r\nUser-Agent: test\r\n\r\n"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "upgrade/empty-port": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DST-PORT,80,REJECT\",\"MATCH,REJECT-DROP\"]\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET / HTTP/1.1\r\nHost: a.example:\r\nConnection: Upgrade\r\nUpgrade: echo\r\n\r\n"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "upgrade/big-port": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DST-PORT,80,REJECT\",\"MATCH,REJECT-DROP\"]\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET / HTTP/1.1\r\nHost: a.example:65536\r\nConnection: Upgrade\r\nUpgrade: echo\r\n\r\n"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "upgrade/odd-port": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DST-PORT,80,REJECT\",\"MATCH,REJECT-DROP\"]\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET / HTTP/1.1\r\nHost: a.example:x\r\nConnection: Upgrade\r\nUpgrade: echo\r\n\r\n"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "upgrade/signed-port": {
+   "profile": "mixed-port: $MIXED\nrules: [\"DST-PORT,80,REJECT\",\"MATCH,REJECT-DROP\"]\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET / HTTP/1.1\r\nHost: a.example:+81\r\nConnection: Upgrade\r\nUpgrade: echo\r\n\r\n"
     ],
     [
      "rest"

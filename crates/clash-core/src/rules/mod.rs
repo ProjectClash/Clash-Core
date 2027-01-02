@@ -317,6 +317,15 @@ impl Rule {
         (self.matcher.parts().iter()).find_map(|rule| rule.unknown_rule_set(known))
     }
 
+    /// Whether it, or a part of it, asks which program a connection comes from.
+    pub(crate) fn asks_for_process(&self) -> bool {
+        use Matcher as M;
+        matches!(
+            self.matcher,
+            M::Uid(_) | M::ProcessIs(_) | M::ProcessRegex(..) | M::ProcessWildcard(..)
+        ) || self.matcher.parts().iter().any(Self::asks_for_process)
+    }
+
     /// Tells whether what the rule compares is the same. For `SUB-RULE` that is its condition alone.
     fn holds(&self, query: Query<'_, '_>) -> Result<bool, Need> {
         self.matcher.matches(&self.payload, query)

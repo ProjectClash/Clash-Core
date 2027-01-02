@@ -296,8 +296,7 @@ pub async fn get(
             return Ok(answer);
         }
         let next = url.join(place).map_err(io::Error::other)?;
-        if next.name() != url.name() {
-            // The login is for the first one alone.
+        if !may_know_login(&url, &next) {
             fields.retain(|(name, _)| !name.eq_ignore_ascii_case("Authorization"));
         }
         url = next;
@@ -305,13 +304,63 @@ pub async fn get(
     Err(io::Error::other(format!("stopped after {HOPS} redirects")))
 }
 
+/// Whether the login goes on to where a server points. It is for that server alone, and never for everyone to read.
+fn may_know_login(from: &Url, to: &Url) -> bool {
+    to.name() == from.name() && (to.scheme == from.scheme || to.scheme == "https")
+}
+
 #[cfg(test)]
 mod tests {
     use std::io::{BufRead, BufReader, Write};
     use std::net::TcpListener;
 
-    use super::DirectWeb;
+    use super::{DirectWeb, may_know_login};
     use crate::geo::{Host, Request};
+    use crate::url::Url;
+
+    #[test]
+    fn a_login_is_not_for_everyone_to_read() {
+        let may = |from: &str, to: &str| {
+            let read = |text: &str| Url::of_request(text).unwrap();
+            may_know_login(&read(from), &read(to))
+        };
+        assert!(may("https://one.example/a", "https://one.example/b"));
+        assert!(may("http://one.example/a", "http://one.example/b"));
+        assert!(may("http://one.example/a", "https://one.example/a"));
+        assert!(!may("https://one.example/a", "http://one.example/a"));
+        assert!(!may("https://one.example/a", "https://other.example/a"));
+    }
+
+    #[test]
+    fn a_login_is_not_for_another_host() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            let mut asked = Vec::new();
+            for answer in [
+                format!("302 Found\r\nLocation: http://localhost:{port}/b"),
+                "200 OK".to_owned(),
+            ] {
+                let (stream, _) = listener.accept().unwrap();
+                let mut stream = BufReader::new(stream);
+                let mut head = String::new();
+                while !head.ends_with("\r\n\r\n") {
+                    stream.read_line(&mut head).unwrap();
+                }
+                asked.push(head.contains("Authorization"));
+                let answer = format!("HTTP/1.1 {answer}\r\nContent-Length: 0\r\n\r\n");
+                stream.get_mut().write_all(answer.as_bytes()).unwrap();
+            }
+            asked
+        });
+        let request = Request {
+            url: format!("http://127.0.0.1:{port}/a"),
+            login: Some(("me".to_owned(), "pw".to_owned())),
+            user_agent: String::new(),
+        };
+        DirectWeb.fetch(&request, &mut Vec::new()).unwrap();
+        assert_eq!(server.join().unwrap(), [true, false]);
+    }
 
     #[test]
     fn a_file_is_followed_to_where_it_is() {

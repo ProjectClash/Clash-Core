@@ -21,6 +21,7 @@ memory-stats = "1.2"
 miniz_oxide = { version = "0.9", default-features = false, features = ["with-alloc"] }
 ml-kem = { version = "0.3.8", default-features = false }
 regex-automata = { version = "0.4", default-features = false, features = ["std", "syntax", "meta", "perf", "unicode", "nfa-backtrack", "dfa-onepass"] }
+ring = "0.17.14"
 ruzstd = { version = "0.9", default-features = false, features = ["std"] }
 serde_json = { version = "1.0.158", default-features = false, features = ["std"] }
 sha1 = { version = "0.11", default-features = false }
@@ -34,6 +35,7 @@ bytes = "1.12.2"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 socket2 = { version = "0.6.7", features = ["all"] }
 tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12"] }
+webpki = { package = "rustls-webpki", version = "0.103.17", default-features = false, features = ["std"] }
 x25519-dalek = { version = "3.0.0", default-features = false }
 
 [target.'cfg(target_vendor = "apple")'.dependencies]

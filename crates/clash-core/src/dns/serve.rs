@@ -12,7 +12,7 @@ use tokio::time::timeout;
 use super::message::{A, AAAA, CNAME, HTTPS, Message, OPT, Record, SERVER_FAILURE, SUCCESS, SVCB};
 use super::{Told, Whose, lock};
 use crate::config::HostValue;
-use crate::tunnel::{Hub, Tunnel};
+use crate::tunnel::{Hub, Latest, Tunnel};
 
 /// How long an address of `hosts` is good for.
 const HOSTS_TTL: u32 = 10;
@@ -55,14 +55,12 @@ async fn from_hosts(tunnel: &Arc<Tunnel>, question: &Message) -> Result<Message,
     }
     let host = asked.host();
     // Follows names to the last one, or to the addresses.
-    let (mut last, mut found) = (None, config.hosts.find(host));
-    while let Some(HostValue::Name(next)) = found {
-        last = Some(next.clone());
-        if asked.kind == CNAME {
-            break;
-        }
-        found = config.hosts.find(next);
-    }
+    let steps = if asked.kind == CNAME { 1 } else { usize::MAX };
+    let names = (config.hosts.follow(host).take(steps)).filter_map(|value| match value {
+        HostValue::Name(next) => Some(next.clone()),
+        HostValue::Addresses(_) => None,
+    });
+    let last = names.last();
     let mut answer = question.clone();
     let done = |mut answer: Message| {
         answer.answer_to(question, SUCCESS);
@@ -88,7 +86,7 @@ async fn from_hosts(tunnel: &Arc<Tunnel>, question: &Message) -> Result<Message,
                 .answers
                 .push(Record::address(&asked.name, ip, HOSTS_TTL));
             if let Some(told) = &tunnel.names.told {
-                told.remember(ip, host, HOSTS_TTL);
+                told.remember(ip, host);
             }
         }
         return Ok(done(answer));
@@ -158,7 +156,7 @@ async fn noted(tunnel: &Arc<Tunnel>, told: &Told, question: &Message) -> Result<
     if asked.is_for_address() {
         for record in &answer.answers {
             if let Some(ip) = record.ip().filter(|ip| is_of_the_net(*ip)) {
-                told.remember(ip, asked.host(), record.ttl.max(1));
+                told.remember(ip, asked.host());
             }
         }
     }
@@ -209,7 +207,7 @@ async fn respond(tunnel: &Arc<Tunnel>, question: &Message) -> Message {
 }
 
 /// Answers what comes over a stream, one question after the other, until it ends or says nothing for so long.
-pub async fn answer_stream<S>(tunnel: &Arc<Tunnel>, mut stream: S, idle: Option<Duration>)
+pub async fn answer_stream<S>(latest: Latest, mut stream: S, idle: Option<Duration>)
 where
     S: AsyncRead + AsyncWrite + Unpin,
 {
@@ -222,7 +220,10 @@ where
         ) {
             break;
         }
-        let Some(answer) = checked(tunnel, &packet, usize::from(u16::MAX)).await else {
+        let Some(tunnel) = latest.get() else { break };
+        let answer = checked(&tunnel, &packet, usize::from(u16::MAX)).await;
+        drop(tunnel);
+        let Some(answer) = answer else {
             break;
         };
         let length = (answer.len() as u16).to_be_bytes();
@@ -310,8 +311,8 @@ pub async fn serve_streams(hub: Arc<Hub>, listener: TcpListener) {
         };
         match accepted {
             Ok((stream, _)) => {
-                let tunnel = hub.now();
-                clients.spawn(async move { answer_stream(&tunnel, stream, Some(IDLE)).await });
+                let latest = hub.now().latest.clone();
+                clients.spawn(answer_stream(latest, stream, Some(IDLE)));
             }
             // No more files, for one. It passes, but not at once.
             Err(_) => tokio::time::sleep(Duration::from_millis(50)).await,

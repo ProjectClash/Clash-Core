@@ -16,8 +16,11 @@ CARGO_ENCODED_RUSTFLAGS=$(printf '%s\x1f%s\x1f%s' \
     "--remap-path-prefix=$root=/clash-core" \
     "--remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo" \
     "--remap-path-prefix=${RUSTUP_HOME:-$HOME/.rustup}=/rustup")
-# Parts in C carry notes for debuggers, which name the folders they were built in.
-export CFLAGS="-ffile-prefix-map=$root=/clash-core -ffile-prefix-map=${CARGO_HOME:-$HOME/.cargo}=/cargo"
+# Parts in C carry notes for debuggers, which name the folders they were built in. A folder may have a space in its name.
+export CC_SHELL_ESCAPED_FLAGS=1 CFLAGS
+CFLAGS=$(printf '%s %q %q' "${CFLAGS:-}" \
+    "-ffile-prefix-map=$root=/clash-core" \
+    "-ffile-prefix-map=${CARGO_HOME:-$HOME/.cargo}=/cargo")
 
 # Slice, architectures as lipo names them, SDK, clang target suffix, then the Rust targets.
 # Rust ships no standard library for the Intel tvOS simulator, so that slice is arm64 alone.
@@ -34,13 +37,19 @@ mkdir -p "$out"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
+# All targets in one go: each ends in a long step on a single core, and this way those steps share the cores.
+all=()
+for slice in "${slices[@]}"; do
+    for target in ${slice##*|}; do all+=("$target"); done
+done
+rustup target add "${all[@]}"
+cargo build --release --locked -p clash-apple "${all[@]/#/--target=}"
+
 arguments=()
 for slice in "${slices[@]}"; do
     IFS='|' read -r name _ _ _ targets <<<"$slice"
     libraries=()
     for target in $targets; do
-        rustup target add "$target"
-        cargo build --release --locked -p clash-apple --target "$target"
         libraries+=("target/$target/release/libclash_apple.a")
     done
     mkdir -p "$work/$name"

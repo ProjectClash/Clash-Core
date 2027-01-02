@@ -26,6 +26,11 @@ mod packets;
 mod ports;
 mod process;
 pub mod providers;
+#[allow(
+    dead_code,
+    reason = "`outbound` leads here with the first protocol that is spoken"
+)]
+mod proxies;
 mod renewal;
 pub mod rules;
 mod socket;

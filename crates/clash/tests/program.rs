@@ -98,6 +98,44 @@ fn profiles_are_tested() {
     assert!(output.unwrap().status.success());
 }
 
+/// A file is empty for a moment while it is written, and a profile with nothing in it would close every port.
+#[test]
+fn an_empty_profile_is_refused() {
+    let home = Folder::new("an_empty_profile_is_refused");
+    let file = home.0.join("config.yaml");
+    fs::write(&file, "").unwrap();
+    let why = format!("configuration file {} is empty", file.display());
+    for (words, wanted) in [
+        (&["-t"][..], why.as_str()),
+        (&["-t", "-f", "config.yaml"], why.as_str()),
+        (&["-t", "-f", "-"], "the configuration is empty"),
+        (&["-t", "-config", "\n"], "the configuration is empty"),
+    ] {
+        let output = program(&home, words).current_dir(&home.0).output().unwrap();
+        assert!(!output.status.success(), "{words:?}");
+        let said = text(&output);
+        let wanted = format!("level=error msg=\"{wanted}\"\n");
+        assert!(said.contains(&wanted), "{words:?}: {said}");
+        assert!(said.ends_with("test failed\n"), "{words:?}: {said}");
+    }
+    let mut core = Running::start(&home, "");
+    // A core that starts all the same would run until someone stops it.
+    for _ in 0..500 {
+        if core.child.try_wait().unwrap().is_some() {
+            break;
+        }
+        thread::sleep(Duration::from_millis(20));
+    }
+    let status = core.child.try_wait().unwrap();
+    assert!(status.is_some_and(|status| !status.success()), "{status:?}");
+    assert_eq!(core.wait_for("Parse config error: "), why);
+
+    // What is there but says nothing is a profile.
+    fs::write(&file, "\n").unwrap();
+    let output = program(&home, &["-t"]).output().unwrap();
+    assert!(output.status.success());
+}
+
 #[test]
 fn connections_go_through() {
     let server = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -171,10 +209,48 @@ fn a_changed_profile_is_read_again() {
     again(&core, "port: x");
     core.wait_for("Parse config error: ");
     assert!(TcpStream::connect(("127.0.0.1", first)).is_ok());
+    again(&core, "");
+    // The next line, whatever it says.
+    let said = core.wait_for("msg=");
+    assert!(said.contains("Parse config error: "), "{said}");
+    assert!(said.ends_with("config.yaml is empty"), "{said}");
+    assert!(TcpStream::connect(("127.0.0.1", first)).is_ok());
     again(&core, &format!("port: {second}"));
     core.wait_for("The profile was read again");
     assert!(TcpStream::connect(("127.0.0.1", second)).is_ok());
     assert!(TcpStream::connect(("127.0.0.1", first)).is_err());
+}
+
+/// What is odd about a profile and what has no effect are told of at the start and each time it is read again.
+#[cfg(unix)]
+#[test]
+fn a_profile_is_warned_about_each_time() {
+    let home = Folder::new("a_profile_is_warned_about_each_time");
+    let profile = |name: &str| {
+        let port = free_port();
+        format!("hosts: {{'{name}': 192.0.2.1}}\nntp: {{enable: true}}\nsocks-port: {port}")
+    };
+    let mut core = Running::start(&home, &profile("a..b"));
+    for (at, name) in ["a..b", "c..d", "e..f"].into_iter().enumerate() {
+        if at > 0 {
+            fs::write(home.0.join("config.yaml"), profile(name)).unwrap();
+            let asked = Command::new("kill")
+                .args(["-HUP", &core.child.id().to_string()])
+                .status();
+            assert!(asked.unwrap().success());
+        }
+        // This line comes last and in any case, so that the test ends if another one is missing.
+        let mut said = String::new();
+        while !said.contains("proxy listening at: ") {
+            assert_ne!(core.lines.read_line(&mut said).unwrap(), 0, "{said}");
+        }
+        let warnings = said.lines().filter(|line| line.contains("level=warning"));
+        let warnings = warnings.collect::<Vec<_>>();
+        for wanted in [name, "ntp: "] {
+            let count = warnings.iter().filter(|line| line.contains(wanted));
+            assert_eq!(count.count(), 1, "{wanted}: {said}");
+        }
+    }
 }
 
 #[cfg(unix)]

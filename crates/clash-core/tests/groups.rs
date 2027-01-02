@@ -224,6 +224,7 @@ rules: ['MATCH,from']
     let hub = std::sync::Arc::clone(&core.hub);
     let opening = tokio::spawn(async move { core.open().await });
     let mut stream = loop {
+        assert!(!opening.is_finished(), "the file is given up at once");
         match TcpStream::connect(address).await {
             Ok(stream) => break stream,
             Err(_) => sleep(Duration::from_millis(10)).await,
@@ -238,4 +239,63 @@ rules: ['MATCH,from']
     let all = hub.now().connections.all();
     assert!(all.iter().all(|open| open.session.connection.src_port == 0));
     opening.abort();
+}
+
+/// The rules may lead what fetches a list to the very group that waits for it.
+#[tokio::test]
+async fn a_group_may_fetch_its_own_members() {
+    let home = Home::new("a_group_may_fetch_its_own_members");
+    let port = silent().await;
+    let web = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+        .await
+        .expect("a port");
+    let from = web.local_addr().expect("an address").port();
+    tokio::spawn(async move {
+        while let Ok((mut client, _)) = web.accept().await {
+            let _ = client.read(&mut [0; 1000]).await;
+            let list = "proxies: [{name: one, type: direct}]";
+            let length = list.len();
+            let answer = format!("HTTP/1.1 200 OK\r\nContent-Length: {length}\r\n\r\n{list}");
+            client.write_all(answer.as_bytes()).await.expect("the core");
+        }
+    });
+    let profile = format!(
+        "{HOSTS}proxy-providers: {{far: {{type: http, url: 'http://list.example:{from}/', path: far.yaml}}}}
+proxy-groups: [{{name: from, type: select, use: [far]}}]
+rules: ['MATCH,from']
+"
+    );
+    let (core, address) = home.start(&profile).await;
+    assert_eq!(member_for(&core, address, "x.example", port).await, "one");
+}
+
+/// Whoever names what is used in place of members that are missing asked for it. Nobody asked for the direct way.
+#[tokio::test]
+async fn a_group_without_members_goes_where_the_profile_says() {
+    let port = silent().await;
+    for (fallback, wanted) in [("empty-fallback: b, ", Some("b")), ("", None)] {
+        let home = Home::new("a_group_without_members");
+        let profile = format!(
+            "{HOSTS}proxy-providers: {{own: {{type: file, path: own.yaml}}}}
+proxy-groups: [{{name: from, type: select, {fallback}use: [own]}}]
+rules: ['MATCH,from']
+"
+        );
+        let (core, address) = home.start(&profile).await;
+        if let Some(wanted) = wanted {
+            assert_eq!(member_for(&core, address, "x.example", port).await, wanted);
+            continue;
+        }
+        let mut lines = core.hub.now().log.listen();
+        let mut stream = TcpStream::connect(address).await.expect("the core");
+        let asked = format!("CONNECT x.example:{port} HTTP/1.1\r\n\r\n");
+        stream.write_all(asked.as_bytes()).await.expect("the core");
+        let mut answer = Vec::new();
+        let all = stream.read_to_end(&mut answer);
+        let ended = tokio::time::timeout(Duration::from_secs(4), all).await;
+        assert!(ended.is_ok(), "it went out directly");
+        let all = std::iter::from_fn(|| lines.try_recv().ok());
+        let told = all.filter(|line| line.text.contains("from has no member"));
+        assert_eq!(told.count(), 1);
+    }
 }

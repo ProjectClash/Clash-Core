@@ -396,6 +396,16 @@ impl Stations {
             .filter_map(|name| self.providers.get(name))
     }
 
+    /// Whether a group has nothing but what stands in by itself, as the file of a provider was never read. That one goes
+    /// out directly, which nobody asked for then. One that the profile names is asked for.
+    fn waits(&self, group: &Group, members: &[Arc<Station>]) -> bool {
+        let usual = self.by_name.get(&group.empty_fallback);
+        let usual = usual.filter(|one| one.kind() == Some(ProxyKind::Compatible));
+        let stands_in =
+            usual.is_some_and(|usual| members.iter().all(|one| Arc::ptr_eq(one, usual)));
+        stands_in && (self.providers_of(group)).any(|provider| !provider.was_read())
+    }
+
     /// The members of a group. There is always one, unless even the one that stands in is missing.
     pub(crate) fn members(&self, station: &Station) -> Members {
         let Some(group) = station.group() else {
@@ -435,7 +445,8 @@ impl Stations {
         members
     }
 
-    /// The member that a group uses now. `is_used` says that a connection is about to go through it.
+    /// The member that a group uses now. `is_used` says that a connection is about to go through it. There is none for
+    /// clients while the group waits for its members. What the core asks for itself may be that very list.
     pub(crate) fn now(
         &self,
         station: &Arc<Station>,
@@ -448,6 +459,10 @@ impl Stations {
                 .for_each(|provider| provider.touch());
         }
         let members = self.members(station);
+        let is_own = connection.is_some_and(|connection| connection.inbound == Inbound::Inner);
+        if !is_own && self.waits(group, &members) {
+            return None;
+        }
         let first = members.first()?;
         let url = &*group.url;
         let mut memory = lock(&station.memory);
@@ -506,7 +521,8 @@ impl Stations {
             Outbound::Group(group) if group.kind == GroupKind::LoadBalance => true,
             Outbound::Group(_) => self
                 .now(station, None, false)
-                .is_some_and(|member| self.takes_udp(&member)),
+                // Without a member they end there, as any other rule could lead around it.
+                .is_none_or(|member| self.takes_udp(&member)),
         }
     }
 

@@ -136,7 +136,9 @@ func (world *world) look(question *D.Msg, from string, number int) *D.Msg {
 	switch {
 	case name == "which" && v4:
 		add(60, "A", fmt.Sprintf("192.0.2.%d", number))
-	case name == "local" && v4:
+	case name == "moved" && v4 && number == 1:
+		add(60, "A", "192.0.2.51")
+	case name == "local" && v4, name == "moved" && v4:
 		add(60, "A", "127.0.0.1")
 	case name == "both" && v4:
 		add(60, "A", "192.0.2.11")

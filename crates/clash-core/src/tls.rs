@@ -28,7 +28,7 @@ pub struct Trust {
     deprecated,
     reason = "it is the one that builds for every Apple system"
 )]
-static CRYPTO: LazyLock<Arc<CryptoProvider>> =
+pub(crate) static CRYPTO: LazyLock<Arc<CryptoProvider>> =
     LazyLock::new(|| Arc::new(rustls::crypto::ring::default_provider()));
 
 /// Fills a place with bytes that nobody can guess.
@@ -45,11 +45,21 @@ pub fn random(out: &mut [u8]) {
 /// Asks the system whether a certificate is good. It knows what its owner added or took away, and its roots take no
 /// memory here.
 #[cfg(target_vendor = "apple")]
-fn check(
+pub(crate) fn check(
     chain: &[&CertificateDer<'_>],
     name: &ServerName<'_>,
     _: &[u8],
     _: UnixTime,
+) -> Result<(), rustls::Error> {
+    check_with(chain, name, &[])
+}
+
+/// The same, with `roots` that count besides those of the system.
+#[cfg(target_vendor = "apple")]
+fn check_with(
+    chain: &[&CertificateDer<'_>],
+    name: &ServerName<'_>,
+    roots: &[security_framework::certificate::SecCertificate],
 ) -> Result<(), rustls::Error> {
     use security_framework::certificate::SecCertificate;
     use security_framework::policy::SecPolicy;
@@ -65,6 +75,11 @@ fn check(
     let policy = SecPolicy::create_ssl(SslProtocolSide::SERVER, Some(&name.to_str()));
     let mut trust =
         SecTrust::create_with_certificates(&chain, &[policy]).map_err(|why| refused(&why))?;
+    if !roots.is_empty() {
+        trust
+            .set_anchor_certificates(roots)
+            .map_err(|why| refused(&why))?;
+    }
     // It would go out by itself, around the rules of the profile.
     trust
         .set_network_fetch_allowed(false)
@@ -74,7 +89,7 @@ fn check(
 
 /// Looks for one of the roots of the system behind a certificate.
 #[cfg(not(target_vendor = "apple"))]
-fn check(
+pub(crate) fn check(
     chain: &[&CertificateDer<'_>],
     name: &ServerName<'_>,
     ocsp: &[u8],
@@ -293,5 +308,49 @@ impl Server {
         stream: S,
     ) -> io::Result<tokio_rustls::server::TlsStream<S>> {
         self.0.accept(stream).await
+    }
+}
+
+#[cfg(all(test, target_vendor = "apple"))]
+mod tests {
+    use rcgen::{
+        BasicConstraints, CertificateParams, ExtendedKeyUsagePurpose, IsCa, Issuer, KeyPair,
+        date_time_ymd,
+    };
+    use rustls::pki_types::ServerName;
+    use security_framework::certificate::SecCertificate;
+
+    use super::check_with;
+
+    /// Only on Linux can the roots of the whole program be others for a test.
+    #[test]
+    fn a_certificate_is_for_one_name() {
+        let since = std::time::UNIX_EPOCH.elapsed().unwrap().as_secs();
+        let year = 1970 + i32::try_from(since / 31_556_952).unwrap();
+        let signed = |name: &str, root: Option<&Issuer<'_, KeyPair>>| {
+            let key = KeyPair::generate().unwrap();
+            let mut params = CertificateParams::new([name.to_owned()]).unwrap();
+            // The system refuses one that is good for longer.
+            params.not_before = date_time_ymd(year, 1, 1);
+            params.not_after = date_time_ymd(year + 2, 1, 1);
+            let own = if let Some(root) = root {
+                params.extended_key_usages = vec![ExtendedKeyUsagePurpose::ServerAuth];
+                params.signed_by(&key, root).unwrap()
+            } else {
+                params.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
+                params.self_signed(&key).unwrap()
+            };
+            (own, Issuer::new(params, key))
+        };
+        let (root, issuer) = signed("root.example", None);
+        let (own, _) = signed("server.example", Some(&issuer));
+        let roots = [SecCertificate::from_der(root.der()).unwrap()];
+        let is_good = |name: &'static str, roots: &[SecCertificate]| {
+            let name = ServerName::try_from(name).unwrap();
+            check_with(&[own.der()], &name, roots).is_ok()
+        };
+        assert!(is_good("server.example", &roots));
+        assert!(!is_good("other.example", &roots));
+        assert!(!is_good("server.example", &[]));
     }
 }

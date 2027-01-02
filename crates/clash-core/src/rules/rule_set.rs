@@ -157,6 +157,14 @@ impl RuleSet {
         self.count
     }
 
+    /// Its entries, if they are rules.
+    pub(crate) fn rules(&self) -> &[Rule] {
+        match &self.entries {
+            Entries::Rules(rules) => rules.rules(),
+            Entries::Domains(_) | Entries::Addresses(_) => &[],
+        }
+    }
+
     pub(super) fn matches(&self, query: Query<'_, '_>) -> Result<bool, Need> {
         match &self.entries {
             Entries::Domains(set) => Ok(set.contains(query.host)),

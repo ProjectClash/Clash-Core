@@ -79,6 +79,11 @@ impl Head {
             fields: Vec::new(),
         };
         for line in lines.take_while(|line| !line.is_empty()) {
+            // A lone return could pass for the end of a line elsewhere, and what follows for a field of its own.
+            let is_odd = |byte: &u8| byte.is_ascii_control() && *byte != b'\t';
+            if line.iter().any(is_odd) {
+                return Err(broken("malformed field"));
+            }
             if let ([b' ' | b'\t', ..], Some((_, value))) = (line, head.fields.last_mut()) {
                 // An old way to write one value on several lines.
                 value.push(b' ');
@@ -94,6 +99,14 @@ impl Head {
             head.fields.push((name, value[1..].trim_ascii().to_vec()));
         }
         Ok(head)
+    }
+
+    /// Whether the first line is one of a request. What is odd in it may mean something else to the next one who reads it.
+    pub fn is_request(&self) -> bool {
+        let [method, _, version] = &self.line;
+        let is_version = matches!(version.as_bytes(), [b'H', b'T', b'T', b'P', b'/', a, b'.', b]
+            if a.is_ascii_digit() && b.is_ascii_digit());
+        is_version && !method.is_empty() && method.bytes().all(is_token)
     }
 
     /// Whether no name of a field has a space in it.
@@ -184,20 +197,21 @@ impl Head {
         }
     }
 
-    fn body(&self) -> io::Result<Option<Body>> {
-        let coding = self.get("Transfer-Encoding");
-        if !coding.is_empty() {
-            return if coding.eq_ignore_ascii_case("chunked") {
+    fn body(&self, version: &str) -> io::Result<Option<Body>> {
+        let values = |wanted: &'static str| {
+            (self.fields.iter()).filter(move |(name, _)| name.eq_ignore_ascii_case(wanted))
+        };
+        let mut codings = values("Transfer-Encoding");
+        // Before 1.1 there was no such thing, and who sends it does not mean it.
+        if let Some((_, coding)) = codings.next().filter(|_| self.is_new(version)) {
+            return if coding.eq_ignore_ascii_case(b"chunked") && codings.next().is_none() {
                 let has_trailer = !self.get("Trailer").is_empty();
                 Ok(Some(Body::Chunked { has_trailer }))
             } else {
                 Err(broken("unsupported transfer encoding"))
             };
         }
-        let mut lengths = self
-            .fields
-            .iter()
-            .filter(|(name, _)| name.eq_ignore_ascii_case("Content-Length"));
+        let mut lengths = values("Content-Length");
         let Some((_, first)) = lengths.next() else {
             return Ok(None);
         };
@@ -214,7 +228,7 @@ impl Head {
 
     /// Where the body of a request ends.
     pub fn request_body(&self) -> io::Result<Body> {
-        Ok(match self.body()? {
+        Ok(match self.body(&self.line[2])? {
             None | Some(Body::Length(0)) => Body::None,
             Some(body) => body,
         })
@@ -240,7 +254,7 @@ impl Head {
         if method == "HEAD" || status.starts_with('1') || status == "204" || status == "304" {
             return Ok(Body::None);
         }
-        Ok(self.body()?.unwrap_or(Body::UntilClose))
+        Ok(self.body(&self.line[0])?.unwrap_or(Body::UntilClose))
     }
 
     pub fn write(&self) -> Vec<u8> {
@@ -454,6 +468,24 @@ async fn read_line<R: AsyncRead + Unpin>(from: &mut Peekable<R>) -> io::Result<V
         }
         if from.more().await? == 0 {
             return Err(io::ErrorKind::UnexpectedEof.into());
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Body, copy_body};
+    use crate::stream::Peekable;
+
+    #[tokio::test]
+    async fn what_stands_behind_a_body_says_nothing_of_its_end() {
+        let sent = b"0\r\nX-Sum: 7\r\nContent-Length: 5\r\ntransfer-encoding: chunked\r\nTrailer: x\r\nno field\r\n: x\r\n\r\n";
+        for (has_trailer, wanted) in [(true, &b"0\r\nX-Sum: 7\r\n\r\n"[..]), (false, b"0\r\n\r\n")]
+        {
+            let (mut from, mut to) = (Peekable::new(&sent[..]), Vec::new());
+            let body = Body::Chunked { has_trailer };
+            copy_body(&mut from, &mut to, body).await.unwrap();
+            assert_eq!(to, wanted);
         }
     }
 }

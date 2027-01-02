@@ -46,6 +46,11 @@
         "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
       ]
     },
+    "body/coding-no-text": {
+      "read": [
+        "<ends>"
+      ]
+    },
     "body/delete": {
       "read": [
         "HTTP/1.1 200 OK | connection: close | content-length: 5",
@@ -58,6 +63,16 @@
     "body/early": {
       "read": [
         "HTTP/1.1 413 Too Much | connection: close | content-length: 0",
+        "<ends>"
+      ]
+    },
+    "body/empty-coding": {
+      "read": [
+        "<ends>"
+      ]
+    },
+    "body/empty-coding-first": {
+      "read": [
         "<ends>"
       ]
     },
@@ -129,6 +144,15 @@
         "<ends>"
       ]
     },
+    "body/old-coding": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 POST / HTTP/1.1 | connection: close | content-length: 2 | host: $web | user-agent: x <hi>"
+      ]
+    },
     "body/options": {
       "read": [
         "HTTP/1.1 200 OK | connection: close | content-length: 5",
@@ -197,6 +221,11 @@
         "#1 GET /empty HTTP/1.1 | host: $web | user-agent: test <>",
         "#1 POST / HTTP/1.1 | content-length: 0 | host: $web | user-agent: test <>",
         "#1 GET /empty HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "body/two-codings": {
+      "read": [
+        "<ends>"
       ]
     },
     "body/two-lengths": {
@@ -422,6 +451,16 @@
         "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
       ]
     },
+    "get-stays/odd-name": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: keep-alive | content-length: 0 | keep-alive: timeout=4 | proxy-connection: keep-alive",
+        "HTTP/1.1 502 Bad Gateway | connection: keep-alive | content-length: 0 | keep-alive: timeout=4 | proxy-connection: keep-alive",
+        "<waits>"
+      ],
+      "web": [
+        "#1 GET /empty HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
     "get-stays/old": {
       "read": [
         "HTTP/1.0 200 OK | connection: keep-alive | content-length: 3 | keep-alive: timeout=4 | proxy-connection: keep-alive",
@@ -541,6 +580,16 @@
         "<ends>"
       ]
     },
+    "get/big-port": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\nContent-Length: 0\r\n\r\n<ends>"
+      ]
+    },
+    "get/big-port-in-address": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\nContent-Length: 0\r\n\r\n<ends>"
+      ]
+    },
     "get/blank-before": {
       "read": [
         "<ends>"
@@ -598,6 +647,15 @@
         "#2 GET / HTTP/1.1 | host: $web | user-agent: test <>"
       ]
     },
+    "get/control-answer": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>"
+      ],
+      "web": [
+        "#1 GET /control HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
     "get/early": {
       "read": [
         "HTTP/1.1 200 OK | connection: close | content-length: 2",
@@ -614,6 +672,21 @@
       ],
       "web": [
         "#1 GET /empty HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get/empty-port": {
+      "read": [
+        "<waits>"
+      ]
+    },
+    "get/empty-port-in-address": {
+      "read": [
+        "<waits>"
+      ]
+    },
+    "get/empty-port-v6": {
+      "read": [
+        "<waits>"
       ]
     },
     "get/empty-query": {
@@ -700,6 +773,15 @@
         "#1 GET / HTTP/1.1 | host: $web | user-agent: x <>"
       ]
     },
+    "get/login-in-address": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | authorization: Basic bWU6cEB3 | host: $web | user-agent: x <>"
+      ]
+    },
     "get/moved": {
       "read": [
         "HTTP/1.1 302 Found | connection: close | content-length: 0 | location: http://server.example/",
@@ -716,6 +798,15 @@
       ],
       "web": [
         "#1 GET / HTTP/1.1 | host: web.example:%web | user-agent: test <>"
+      ]
+    },
+    "get/name-in-address": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | authorization: Basic bWU6 | host: $web | user-agent: x <>"
       ]
     },
     "get/no-host": {
@@ -754,6 +845,11 @@
       ],
       "web": [
         "#1 GET /nothing HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get/odd-port": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\nContent-Length: 0\r\n\r\n<ends>"
       ]
     },
     "get/old": {
@@ -815,6 +911,15 @@
         "<ends>"
       ]
     },
+    "get/return-answer": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>"
+      ],
+      "web": [
+        "#1 GET /return HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
     "get/root": {
       "read": [
         "HTTP/1.1 200 OK | connection: close | content-length: 5",
@@ -842,6 +947,11 @@
         "#1 GET /short HTTP/1.1 | host: $web | user-agent: test <>"
       ]
     },
+    "get/signed-port": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\nContent-Length: 0\r\n\r\n<ends>"
+      ]
+    },
     "get/space-in-name": {
       "read": [
         "HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\nContent-Length: 0\r\n\r\n<ends>"
@@ -866,6 +976,15 @@
       "web": [
         "#1 GET /trailer HTTP/1.1 | host: $web | user-agent: test <>",
         "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get/two-logins": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | authorization: own | host: $web | user-agent: x <>"
       ]
     },
     "get/user-in-address": {
@@ -1502,6 +1621,25 @@
         "x"
       ]
     },
+    "upgrade/big-port": {
+      "read": [
+        "<ends>"
+      ]
+    },
+    "upgrade/empty-port": {
+      "read": [
+        "<ends>"
+      ]
+    },
+    "upgrade/login": {
+      "read": [
+        "HTTP/1.1 101 Switching Protocols | connection: Upgrade | upgrade: echo",
+        "hello"
+      ],
+      "web": [
+        "#1 GET /switch HTTP/1.1 | connection: Upgrade | host: $web | upgrade: echo | user-agent: test <>"
+      ]
+    },
     "upgrade/no": {
       "read": [
         "HTTP/1.1 403 Forbidden | content-length: 2",
@@ -1511,9 +1649,42 @@
         "#1 GET /refuse HTTP/1.1 | connection: Upgrade | host: $web | upgrade: echo | user-agent: test <>"
       ]
     },
+    "upgrade/no-host": {
+      "read": [
+        "<ends>"
+      ]
+    },
     "upgrade/nobody": {
       "read": [
         "<ends>"
+      ]
+    },
+    "upgrade/odd-port": {
+      "read": [
+        "<ends>"
+      ]
+    },
+    "upgrade/path": {
+      "read": [
+        "HTTP/1.1 101 Switching Protocols | connection: Upgrade | upgrade: echo",
+        "hello"
+      ],
+      "web": [
+        "#1 GET /switch HTTP/1.1 | connection: Upgrade | host: $web | upgrade: echo | user-agent: test <>"
+      ]
+    },
+    "upgrade/signed-port": {
+      "read": [
+        "<ends>"
+      ]
+    },
+    "upgrade/ws": {
+      "read": [
+        "HTTP/1.1 101 Switching Protocols | connection: Upgrade | upgrade: echo",
+        "hello"
+      ],
+      "web": [
+        "#1 GET /switch HTTP/1.1 | connection: Upgrade | host: $web | upgrade: echo | user-agent: test <>"
       ]
     },
     "upgrade/yes": {
@@ -1524,6 +1695,90 @@
       ],
       "web": [
         "#1 GET /switch HTTP/1.1 | connection: Upgrade | host: $web | sec-websocket-key: x | upgrade: echo | user-agent: test <>"
+      ]
+    },
+    "value-stays/bare-return": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: keep-alive | content-length: 0 | keep-alive: timeout=4 | proxy-connection: keep-alive",
+        "<ends>",
+        "<ends>"
+      ],
+      "web": [
+        "#1 GET /empty HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "value-stays/control": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: keep-alive | content-length: 0 | keep-alive: timeout=4 | proxy-connection: keep-alive",
+        "<ends>",
+        "<ends>"
+      ],
+      "web": [
+        "#1 GET /empty HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "value-stays/delete": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: keep-alive | content-length: 0 | keep-alive: timeout=4 | proxy-connection: keep-alive",
+        "<ends>",
+        "<ends>"
+      ],
+      "web": [
+        "#1 GET /empty HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "value-stays/tab": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: keep-alive | content-length: 0 | keep-alive: timeout=4 | proxy-connection: keep-alive",
+        "HTTP/1.1 200 OK | connection: keep-alive | content-length: 5 | keep-alive: timeout=4 | proxy-connection: keep-alive",
+        "hello<waits>"
+      ],
+      "web": [
+        "#1 GET /empty HTTP/1.1 | host: $web | user-agent: test <>",
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test | x-a: a\tb <>"
+      ]
+    },
+    "value-stays/zero": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: keep-alive | content-length: 0 | keep-alive: timeout=4 | proxy-connection: keep-alive",
+        "<ends>",
+        "<ends>"
+      ],
+      "web": [
+        "#1 GET /empty HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "value/bare-return": {
+      "read": [
+        "<ends>",
+        "<ends>"
+      ]
+    },
+    "value/control": {
+      "read": [
+        "<ends>",
+        "<ends>"
+      ]
+    },
+    "value/delete": {
+      "read": [
+        "<ends>",
+        "<ends>"
+      ]
+    },
+    "value/tab": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 4",
+        "last<ends>"
+      ],
+      "web": [
+        "#1 GET /last HTTP/1.1 | host: $web | user-agent: test | x-a: a\tb <>"
+      ]
+    },
+    "value/zero": {
+      "read": [
+        "<ends>",
+        "<ends>"
       ]
     }
   }

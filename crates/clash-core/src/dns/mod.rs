@@ -55,7 +55,11 @@ fn no_address() -> Failure {
     is_final("couldn't find ip")
 }
 
-/// Waits for the first answer. The others are not waited for.
+fn is_failure(answer: &Message) -> bool {
+    matches!(answer.code, SERVER_FAILURE | REFUSED)
+}
+
+/// Waits for the first answer that is not about a failure of the server. The others are not waited for.
 async fn first_of<F>(asked: impl IntoIterator<Item = F>) -> Result<Message, String>
 where
     F: Future<Output = Result<Message, String>> + Send + 'static,
@@ -64,6 +68,10 @@ where
     let mut first = None;
     while let Some(answer) = all.join_next().await {
         match answer {
+            Ok(Ok(answer)) if is_failure(&answer) => {
+                let why = format!("server failure: {}", shown::code(answer.code));
+                first.get_or_insert(why);
+            }
             Ok(Ok(answer)) => return Ok(answer),
             Ok(Err(why)) => drop(first.get_or_insert(why)),
             Err(_) => {}
@@ -233,8 +241,8 @@ impl Resolver {
             Arc::clone(&own.is_shared),
         );
         tokio::spawn(async move {
-            let answer = timeout(PATIENCE, resolver.ask_servers(&tunnel, &question)).await;
-            let answer = answer.unwrap_or_else(|_| Err("context deadline exceeded".to_owned()));
+            // Each server has its own time. If all ran out together, nobody would look at what the fallback said.
+            let answer = resolver.ask_servers(&tunnel, &question).await;
             let outcome = answer.map(|(answer, stays)| {
                 let answer = Arc::new(answer);
                 if stays {
@@ -438,8 +446,8 @@ fn ask_all<'a>(
                     )
                 });
                 let answer = server.ask(&tunnel, &question).await?;
-                if matches!(answer.code, SERVER_FAILURE | REFUSED) {
-                    return Err(format!("server failure: {}", shown::code(answer.code)));
+                if is_failure(&answer) {
+                    return Ok(answer);
                 }
                 tunnel.log.debug(|| {
                     let all: Vec<_> = answer.addresses().map(|ip| ip.to_string()).collect();
@@ -470,8 +478,8 @@ pub enum Whose {
 struct Told {
     v4: Option<Mutex<Pool>>,
     v6: Option<Mutex<Pool>>,
-    /// Real addresses, with when the name is forgotten.
-    real: Mutex<Lru<IpAddr, (String, Option<Instant>)>>,
+    /// Real addresses. A client may use one for longer than it is good for, so that only newer ones push a name out.
+    real: Mutex<Lru<IpAddr, String>>,
 }
 
 impl Told {
@@ -479,9 +487,8 @@ impl Told {
         self.v4.iter().chain(&self.v6)
     }
 
-    fn remember(&self, ip: IpAddr, name: &str, ttl: u32) {
-        let end = Instant::now() + Duration::from_secs(u64::from(ttl));
-        lock(&self.real).put(ip, (name.to_owned(), Some(end)));
+    fn remember(&self, ip: IpAddr, name: &str) {
+        lock(&self.real).put(ip, name.to_owned());
     }
 }
 
@@ -667,13 +674,11 @@ impl Names {
 
     /// The addresses that `hosts` has for a name.
     pub fn in_hosts(&self, config: &Config, name: &str) -> Option<Vec<IpAddr>> {
-        let mut name = name;
         let mut was_found = false;
-        loop {
-            match config.hosts.find(name) {
-                Some(HostValue::Addresses(all)) => return Some(all.clone()),
-                Some(HostValue::Name(next)) => (name, was_found) = (next, true),
-                None => break,
+        for value in config.hosts.follow(name) {
+            match value {
+                HostValue::Addresses(all) => return Some(all.clone()),
+                HostValue::Name(_) => was_found = true,
             }
         }
         if was_found || !self.uses_system_hosts {
@@ -767,10 +772,7 @@ impl Names {
         if let Some(name) = told.pools().find_map(|pool| lock(pool).name_of(ip)) {
             return Some(name);
         }
-        let (name, _) = (lock(&told.real).get(&ip))
-            .filter(|(_, end)| end.is_none_or(|end| end > Instant::now()))?
-            .clone();
-        Some(name)
+        lock(&told.real).get(&ip).cloned()
     }
 
     /// Whether an address is made up.
@@ -818,8 +820,21 @@ pub fn pick(all: &[IpAddr], prefers_v6: bool) -> Option<IpAddr> {
 
 #[cfg(test)]
 mod tests {
-    use super::message::Record;
-    use super::{count_down, v6_wait};
+    use super::message::{Message, Record, SERVER_FAILURE};
+    use super::{count_down, first_of, v6_wait};
+
+    /// Of two servers of the system, the broken one may well be the quicker one.
+    #[tokio::test]
+    async fn a_server_that_fails_does_not_win() {
+        let asked = [(SERVER_FAILURE, 0), (0, 50)].map(async |(code, pause)| {
+            tokio::time::sleep(std::time::Duration::from_millis(pause)).await;
+            Ok(Message {
+                code,
+                ..Message::default()
+            })
+        });
+        assert_eq!(first_of(asked).await.map(|answer| answer.code), Ok(0));
+    }
 
     #[test]
     fn addresses_of_ipv6_get_a_while() {

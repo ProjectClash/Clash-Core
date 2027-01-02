@@ -513,6 +513,18 @@ impl Provider {
         Arc::clone(&lock(&self.stations))
     }
 
+    /// Whether its proxies are known. Those in a file are not before that was read once.
+    pub(crate) fn was_read(&self) -> bool {
+        match &self.source {
+            ProxySource::Profile(file) => {
+                *file.source() == Source::Inline
+                    || self.version() > 0
+                    || !self.stations().is_empty()
+            }
+            ProxySource::Group => true,
+        }
+    }
+
     /// Changes whenever the proxies do.
     pub(crate) fn version(&self) -> u64 {
         self.version.load(Ordering::Acquire)

@@ -135,6 +135,9 @@ pub async fn put(hub: &Arc<Hub>, asked: &Asked) -> Whole {
         Ok(Err(why)) => return Whole::error(400, &why.to_string()),
         Err(why) => return Whole::error(500, &why.to_string()),
     };
+    for why in &config.warnings {
+        hub.now().log.warn(|| why.clone());
+    }
     let keeps = if asked.query.get("force") == "true" {
         Keeps::Nothing
     } else {

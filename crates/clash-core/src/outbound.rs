@@ -8,13 +8,13 @@ use std::time::Duration;
 use tokio::io::ReadBuf;
 use tokio::sync::mpsc;
 
-use crate::config::{Proxy, ProxyKind, ProxyOptions};
+use crate::config::{Outbound, Proxy, ProxyKind, ProxyOptions};
 use crate::dns::{Whose, serve};
 use crate::packets::{BoxPackets, Direct, Packets};
 use crate::rules::Network;
 use crate::socket::Setup;
 use crate::stream::{BoxStream, Holding, Nothing, Silent};
-use crate::tunnel::{Session, Tunnel};
+use crate::tunnel::{Latest, Session, Tunnel};
 
 /// How long `REJECT-DROP` keeps a client waiting.
 const DROP_TIME: Duration = Duration::from_secs(60);
@@ -52,10 +52,8 @@ impl Failure {
 /// Whether packets can go out through a proxy.
 pub fn takes_udp(proxy: &Proxy) -> bool {
     use ProxyKind as K;
-    matches!(
-        proxy.kind,
-        K::Direct | K::Compatible | K::Reject | K::RejectDrop | K::Dns | K::Rematch
-    )
+    // Also those that this core cannot speak to yet. There it ends, as any other rule could lead around them.
+    !matches!(proxy.kind, K::Pass | K::PassRule)
 }
 
 /// Whether what goes to such a proxy goes straight on to its target.
@@ -141,6 +139,18 @@ fn setup(tunnel: &Tunnel, proxy: &Proxy) -> Setup {
     Setup::new(&tunnel.settings(), own)
 }
 
+/// What is wrong with a group that nothing can go through.
+pub fn no_member(group: &Outbound) -> Failure {
+    Failure {
+        why: format!(
+            "{} has no member, as the files of its providers could not be read",
+            group.name()
+        ),
+        is_final: true,
+        is_unsupported: false,
+    }
+}
+
 fn not_yet(kind: ProxyKind) -> Failure {
     Failure {
         why: format!("{} is not supported yet", kind.name()),
@@ -187,8 +197,7 @@ pub async fn connect(
         }
         ProxyKind::Dns => {
             let (near, far) = tokio::io::duplex(1 << 14);
-            let tunnel = Arc::clone(tunnel);
-            tokio::spawn(async move { serve::answer_stream(&tunnel, far, None).await });
+            tokio::spawn(serve::answer_stream(tunnel.latest.clone(), far, None));
             Ok((Box::new(near), None))
         }
         kind => Err(not_yet(kind)),
@@ -338,7 +347,7 @@ type Answer = (Vec<u8>, SocketAddr);
 
 /// Answers every packet as a question of DNS, whoever it is for.
 struct ToDns {
-    tunnel: Arc<Tunnel>,
+    latest: Latest,
     sender: mpsc::Sender<Answer>,
     answers: Mutex<mpsc::Receiver<Answer>>,
 }
@@ -350,7 +359,7 @@ impl ToDns {
     fn new(tunnel: &Arc<Tunnel>) -> Self {
         let (sender, answers) = mpsc::channel(16);
         Self {
-            tunnel: Arc::clone(tunnel),
+            latest: tunnel.latest.clone(),
             sender,
             answers: Mutex::new(answers),
         }
@@ -364,11 +373,10 @@ impl Packets for ToDns {
         packet: &[u8],
         to: SocketAddr,
     ) -> std::task::Poll<std::io::Result<()>> {
-        let (tunnel, sender, packet) = (
-            Arc::clone(&self.tunnel),
-            self.sender.clone(),
-            packet.to_vec(),
-        );
+        let Some(tunnel) = self.latest.get() else {
+            return std::task::Poll::Ready(Ok(()));
+        };
+        let (sender, packet) = (self.sender.clone(), packet.to_vec());
         tokio::spawn(async move {
             if let Some(answer) = serve::answer_packet(&tunnel, &packet, Self::LONGEST).await {
                 // The client may be gone.

@@ -211,7 +211,7 @@ fn split(head: Head) -> Option<(Asked, Body)> {
         return None;
     }
     let place = head.line[1].clone();
-    if !head.line[2].starts_with("HTTP/1.") || !head.has_plain_names() {
+    if !head.is_request() || !head.line[2].starts_with("HTTP/1.") || !head.has_plain_names() {
         return None;
     }
     // Some write the whole address.

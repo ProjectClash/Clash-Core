@@ -64,11 +64,12 @@ impl Core {
     /// these are there. Needs a runtime of tokio with its network and its clock.
     pub async fn open(&self) {
         let _changing = self.hub.changing.lock().await;
-        self.hub.tell_missing();
+        let told = self.hub.tell_missing(Vec::new());
         self.hub.open_api().await;
         self.hub.open_ports().await;
         let tunnel = self.hub.now();
         tunnel.load().await;
+        self.hub.tell_missing(told);
         self.hub.keep_geo_new(&tunnel);
     }
 

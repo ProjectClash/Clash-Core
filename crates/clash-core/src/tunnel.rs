@@ -4,14 +4,14 @@ use std::collections::{BTreeMap, HashMap};
 use std::io;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
-use std::sync::{Arc, Mutex, PoisonError, RwLock};
+use std::sync::{Arc, Mutex, PoisonError, RwLock, Weak};
 use std::task::{Context, Poll, ready};
 use std::time::{Duration, SystemTime};
 
 use tokio::io::ReadBuf;
 use tokio::sync::Notify;
 use tokio::task::JoinSet;
-use tokio::time::{Instant, sleep, timeout, timeout_at};
+use tokio::time::{Instant, sleep, timeout_at};
 
 use crate::api;
 use crate::config::raw::{FindProcessMode, Mode, Profile};
@@ -20,7 +20,7 @@ use crate::core::Profiles;
 use crate::dns::{self, Names, Resolver, Whose};
 use crate::log::Log;
 use crate::outbound::{self, Failure};
-use crate::packets::{BoxPackets, Direct, Packets};
+use crate::packets::{BoxPackets, Connected, Packets};
 use crate::ports::Port;
 use crate::process;
 use crate::providers::{self, RuleSource};
@@ -77,6 +77,11 @@ impl Session {
             (host, _) => host.to_owned(),
         };
         join(&host, connection.dst_port)
+    }
+
+    /// Whether the name was found for an address that the client has. Only right before the rules look at it.
+    pub(crate) fn is_told(&self) -> bool {
+        self.connection.dst_ip.is_some() && !self.connection.host.is_empty()
     }
 
     /// The address that the client has for its target, if it has one.
@@ -268,6 +273,8 @@ pub struct Tunnel {
     /// What is kept between two starts.
     pub(crate) store: Arc<Store>,
     mode: Arc<AtomicU8>,
+    /// Finds the one that took over from this one.
+    pub(crate) latest: Latest,
     /// Whether the files of providers are still being loaded. Until then nobody may go through, as a group without its
     /// members would let everything out directly.
     is_loading: AtomicBool,
@@ -279,11 +286,28 @@ pub struct Tunnel {
     pub log: Arc<Log>,
 }
 
+/// Finds the profile at work. Whoever may stay for longer than a profile lasts holds this, as a profile takes much room.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Latest(Arc<Mutex<Weak<Tunnel>>>);
+
+impl Latest {
+    /// Gives none once the core has ended.
+    pub(crate) fn get(&self) -> Option<Arc<Tunnel>> {
+        let latest = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        latest.upgrade()
+    }
+
+    fn set(&self, tunnel: &Arc<Tunnel>) {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Arc::downgrade(tunnel);
+    }
+}
+
 impl Tunnel {
     fn new(
         config: Config,
         store: Arc<Store>,
         mode: Arc<AtomicU8>,
+        latest: Latest,
         connections: Arc<Connections>,
         log: Arc<Log>,
     ) -> Result<Self, String> {
@@ -298,6 +322,7 @@ impl Tunnel {
             config,
             store,
             mode,
+            latest,
             connections,
             log,
             is_loading: AtomicBool::new(true),
@@ -596,7 +621,7 @@ impl Tunnel {
             .stations
             .chain(station, Some(&session.connection), true);
         let Outbound::Proxy(proxy) = &*chain[0].outbound else {
-            return Err(format!("{} has no member", chain[0].name()).into());
+            return Err(outbound::no_member(&chain[0].outbound));
         };
         // To get to the server of a proxy may take another one, so that this comes back here.
         let opened = Box::pin(outbound::connect(self, proxy, session));
@@ -613,24 +638,19 @@ impl Tunnel {
         }
     }
 
-    /// Opens a way for packets through a station.
+    /// Opens a way for packets through the last of some stations. The first packet goes to `to`.
     pub(crate) async fn open_packets(
         self: &Arc<Self>,
-        station: &Arc<Station>,
+        chain: Vec<Arc<Station>>,
         session: &Session,
         to: IpAddr,
+        end: Instant,
     ) -> Result<(BoxPackets, Way), Failure> {
-        let chain = self
-            .stations
-            .chain(station, Some(&session.connection), true);
         let Outbound::Proxy(proxy) = &*chain[0].outbound else {
-            return Err(format!("{} has no member", chain[0].name()).into());
+            return Err(outbound::no_member(&chain[0].outbound));
         };
-        let opened = timeout(
-            DIAL_TIMEOUT,
-            Box::pin(outbound::packets(self, proxy, session, to)),
-        )
-        .await;
+        let opened = Box::pin(outbound::packets(self, proxy, session, to));
+        let opened = timeout_at(end, opened).await;
         match opened.unwrap_or_else(|_| Err("context deadline exceeded".into())) {
             Ok(packets) => Ok((
                 packets,
@@ -723,11 +743,12 @@ impl Tunnel {
     }
 
     /// How our own sockets are set up, with the interface that a DNS server names.
-    fn setup_for_dns(&self, via: &str) -> Setup {
+    fn setup_for_dns(&self, host: &str, via: &str) -> Setup {
         let mut setup = Setup::new(&self.settings(), None);
         if !via.is_empty() {
             via.clone_into(&mut setup.interface);
         }
+        setup.scope = crate::socket::scope(host);
         setup
     }
 
@@ -745,7 +766,8 @@ impl Tunnel {
                 Some(ip) => vec![ip],
                 None => self.names.find_server(self, finder, host).await?,
             };
-            return Ok(Box::new(self.setup_for_dns(via).dial(&all, port).await?));
+            let setup = self.setup_for_dns(host, via);
+            return Ok(Box::new(setup.dial(&all, port).await?));
         };
         let mut to = session.clone();
         if session.connection.dst_ip.is_some() {
@@ -773,31 +795,49 @@ impl Tunnel {
         };
         let to = SocketAddr::new(ip, port);
         let Some(route) = route else {
-            let socket = self
-                .setup_for_dns(via)
-                .packets(ip)
-                .map_err(|why| why.to_string())?;
-            return Ok((Box::new(Direct(socket, ())), to));
+            let shown = |why: std::io::Error| why.to_string();
+            let setup = self.setup_for_dns(host, via);
+            let (socket, to) = (setup.packets(ip).map_err(shown)?, setup.place(ip, port));
+            let packets = Connected::new(socket, to).await.map_err(shown)?;
+            return Ok((Box::new(packets), to));
         };
         if !self.stations.takes_udp(&route.station) {
             let name = route.station.name();
             return Err(format!("proxy adapter [{name}] UDP is not supported").into());
         }
-        let opened = self.open_packets(&route.station, &session, ip).await;
+        let chain = (self.stations).chain(&route.station, Some(&session.connection), true);
+        let end = Instant::now() + DIAL_TIMEOUT;
+        let opened = self.open_packets(chain, &session, ip, end).await;
         let (packets, way) = opened.inspect_err(|why| self.tell_failure(&session, &route, why))?;
         self.tell(&session, &route, &way.chain);
         let guard = self.connections.add(session, &route, way);
         Ok((Box::new(Tracked { packets, guard }), to))
     }
 
-    /// Tries again for a while: a network that just changed fails at first.
     async fn dial(self: &Arc<Self>, route: &Route, session: &Session) -> Option<(BoxStream, Way)> {
+        // A failure by time counts for the groups on the way too, so that the time is theirs.
+        let end = Instant::now() + DIAL_TIMEOUT;
+        let connect = || self.connect_until(&route.station, session, end);
+        self.try_for_a_while(route, session, connect).await
+    }
+
+    /// Tries again for a while: a network that just changed fails at first. Tells of each failure.
+    pub(crate) async fn try_for_a_while<T, F>(
+        &self,
+        route: &Route,
+        session: &Session,
+        mut once: impl FnMut() -> F,
+    ) -> Option<T>
+    where
+        F: Future<Output = Result<T, Failure>>,
+    {
         let end = Instant::now() + DIAL_TIMEOUT;
         let mut pause = Duration::from_millis(10);
         for _ in 0..10 {
-            let failed = match self.connect_until(&route.station, session, end).await {
-                Ok(opened) => return Some(opened),
-                Err(failed) => failed,
+            let failed = match timeout_at(end, once()).await {
+                Ok(Ok(done)) => return Some(done),
+                Ok(Err(failed)) => failed,
+                Err(_) => Failure::from("context deadline exceeded"),
             };
             self.tell_failure(session, route, &failed);
             if failed.is_final || timeout_at(end, sleep(some_of(pause))).await.is_err() {
@@ -838,6 +878,12 @@ impl Tunnel {
                 connection.dst_ip = Some(ip);
                 return Ok(());
             }
+            // The client did not ask for a name now, so that the rules see the last one.
+            let last = self.config.hosts.follow(&connection.host).last();
+            if let Some(HostValue::Name(last)) = last {
+                connection.host.clone_from(last);
+            }
+            return Ok(());
         }
         // Only one step is taken, so that the rules see the name that it leads to and not one further on.
         if let Some(HostValue::Name(next)) = self.config.hosts.find(&connection.host) {
@@ -932,9 +978,11 @@ impl Hub {
         let store = Arc::new(Store::in_folder(config.home.clone()));
         let mode = Arc::new(AtomicU8::new(place_of(config.profile.mode)));
         let log = Arc::new(Log::new(config.profile.log_level));
-        let tunnel = Tunnel::new(config, store, mode, Arc::default(), log)?;
+        let tunnel = Tunnel::new(config, store, mode, Latest::default(), Arc::default(), log)?;
+        let tunnel = Arc::new(tunnel);
+        tunnel.latest.set(&tunnel);
         Ok(Self {
-            now: RwLock::new(Arc::new(tunnel)),
+            now: RwLock::new(tunnel),
             ports: Mutex::default(),
             profiles,
             changing: tokio::sync::Mutex::default(),
@@ -959,13 +1007,14 @@ impl Hub {
         let _changing = self.changing.lock().await;
         let old = self.now();
         let (mode, level) = (place_of(config.profile.mode), config.profile.log_level);
-        let parts = (
+        let new = Arc::new(Tunnel::new(
+            config,
             Arc::clone(&old.store),
             Arc::clone(&old.mode),
+            old.latest.clone(),
             Arc::clone(&old.connections),
             Arc::clone(&old.log),
-        );
-        let new = Arc::new(Tunnel::new(config, parts.0, parts.1, parts.2, parts.3)?);
+        )?);
         let before = old.settings();
         if keeps == Keeps::Everything {
             new.set(|now| now.clone_from(&before));
@@ -994,10 +1043,11 @@ impl Hub {
             old.mode.store(mode, Ordering::Relaxed);
             old.log.set_level(level);
         }
+        new.latest.set(&new);
         *self.now.write().unwrap_or_else(PoisonError::into_inner) = new;
         old.stop();
         self.keep_geo_new(&self.now());
-        self.tell_missing();
+        self.tell_missing(Vec::new());
         self.open_ports().await;
         Ok(())
     }
@@ -1106,4 +1156,35 @@ pub(crate) fn fastrand(end: usize) -> usize {
     use std::hash::{BuildHasher, RandomState};
     let random = RandomState::new().hash_one(0) as usize;
     random.checked_rem(end).unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use super::{DIAL_TIMEOUT, Hub, Route, Session};
+    use crate::config::raw::Profile;
+    use crate::config::{Config, Surroundings};
+    use crate::outbound::Failure;
+
+    /// The system may wait for minutes for a target that says nothing.
+    #[tokio::test(start_paused = true)]
+    async fn nobody_waits_for_a_target_for_long() {
+        let config = Config::new(Profile::read(b"{}").unwrap(), &Surroundings::default());
+        let tunnel = Hub::new(config.unwrap(), None).unwrap().now();
+        let route = Route {
+            station: Arc::clone(tunnel.stations.get("DIRECT").unwrap()),
+            rule: None,
+        };
+        let start = tokio::time::Instant::now();
+        let (session, silent) = (
+            Session::default(),
+            std::future::pending::<Result<(), Failure>>,
+        );
+        let tried = tunnel.try_for_a_while(&route, &session, silent);
+        // Ten times as long is without end.
+        let tried = tokio::time::timeout(DIAL_TIMEOUT * 10, tried).await;
+        assert_eq!(tried, Ok(None));
+        assert_eq!(start.elapsed(), DIAL_TIMEOUT);
+    }
 }

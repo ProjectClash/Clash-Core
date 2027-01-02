@@ -428,6 +428,22 @@ async fn the_log_is_told_as_it_is_written() {
 }
 
 /// Bytes with their length in front, as a field of Protocol Buffers.
+/// What is odd about a profile is told of each time one is read, whoever asked for it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_profile_that_is_sent_is_warned_about() {
+    let (core, door) = start(&Home::new(), "").await;
+    let mut lines = core.hub.now().log.listen();
+    let profile =
+        "external-controller: 127.0.0.1:0\nhosts: {'a..b': 192.0.2.1}\nntp: {enable: true}";
+    let body = json!({"payload": profile}).to_string();
+    assert_eq!(ask(door, "PUT /configs", &body).await.0, 204);
+    let all = std::iter::from_fn(|| lines.try_recv().ok()).collect::<Vec<_>>();
+    for wanted in ["a..b", "ntp: "] {
+        let told = all.iter().filter(|line| line.text.contains(wanted));
+        assert_eq!(told.count(), 1, "{wanted}: {all:?}");
+    }
+}
+
 fn field(number: u8, bytes: &[u8]) -> Vec<u8> {
     [&[number << 3 | 2, bytes.len() as u8], bytes].concat()
 }

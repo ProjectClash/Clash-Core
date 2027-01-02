@@ -49,10 +49,21 @@ A data file that is missing or broken is fetched, and once more if what came is 
 takes even a broken database, and exits when the first connection asks it; this core refuses the profile. It also leaves
 no half of a file behind, and finds a file again whose name was not written as usual.
 
-Where a client asks a server whether it wants the body of a request, with `Expect: 100-continue`, the reference keeps the
-answer to itself, and a client that waits for it waits for ever. Here the client gets it, and after a second without one
-it is told to go on. A plain request for an `https:` address, without `CONNECT`, is refused: the client would never see
-whose certificate the server has. `lan-allowed-ips` and `lan-disallowed-ips` count for packets here as well.
+A file with nothing in it is no profile, as for the reference. Where standard input is empty, or what `-config` stands for,
+the reference turns to a `config.yaml` in the folder it was started in, which nobody asked for; this core refuses that, too.
+
+Where a client asks a server whether it wants the body of a request, with `Expect: 100-continue`, the reference keeps
+the answer to itself, and a client that waits for it waits for ever. Here the client gets it, and after a second without
+one it is told to go on. If the core itself refuses such a request, as it does without a login, it also ends the
+connection: the body may still come, and nobody could tell it from the next request, for which the reference takes it. A
+plain request for an `https:` address, without `CONNECT`, is refused: the client would never see whose certificate the
+server has. The same goes for an upgrade to `wss:`. A port in `Host` that is no number is refused: the reference takes
+it for a part of the name and goes to port 80. A request that does not say what program it comes from is not given the
+name of a library, as the reference does. `lan-allowed-ips` and `lan-disallowed-ips` count for packets here as well.
+
+A group whose members come from a provider that could not be read has none, and the reference lets what goes through it out
+directly. Here that is refused, unless the profile names an `empty-fallback` itself, and the log says so. What the core
+asks for itself still goes that way, as it may be the list of that very provider, or the address of its server.
 
 Three things of `override-expr` are not taken over either. An assignment such as `.servers[] = .` gives every place the
 value from before it, not what has become of it halfway through. An operator without a value, as in
