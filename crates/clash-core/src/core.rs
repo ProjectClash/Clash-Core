@@ -55,7 +55,6 @@ impl Core {
     /// Ends the core, and waits until its ports are free.
     pub async fn close(self) {
         self.hub.close_ports().await;
-        self.hub.now().stop();
     }
 }
 

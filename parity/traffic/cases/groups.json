@@ -159,7 +159,7 @@
    ]
   },
   "url-test/disable-udp": {
-   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: url-test, proxies: [no, out], url: 'http://$web/empty', disable-udp: true}]\nrules: [\"MATCH,g\"]\n",
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: url-test, proxies: [no, out], url: 'http://$web/empty', disable-udp: true}]\nrules: [\"MATCH,g\", \"MATCH,no\"]\n",
    "script": [
     ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"],
     ["packet", "$MIXED", "\u0000\u0000\u0000\u0001$packets:x"],
@@ -265,7 +265,7 @@
    ]
   },
   "fallback/disable-udp": {
-   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: fallback, proxies: [no, out], url: 'http://$web/empty', disable-udp: true}]\nrules: [\"MATCH,g\"]\n",
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: fallback, proxies: [no, out], url: 'http://$web/empty', disable-udp: true}]\nrules: [\"MATCH,g\", \"MATCH,no\"]\n",
    "script": [
     ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"],
     ["packet", "$MIXED", "\u0000\u0000\u0000\u0001$packets:x"],
@@ -393,7 +393,7 @@
    ]
   },
   "load-balance/disable-udp": {
-   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: load-balance, proxies: [no, out], url: 'http://$web/empty', disable-udp: true}]\nrules: [\"MATCH,g\"]\n",
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: load-balance, proxies: [no, out], url: 'http://$web/empty', disable-udp: true}]\nrules: [\"MATCH,g\", \"MATCH,no\"]\n",
    "script": [
     ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"],
     ["packet", "$MIXED", "\u0000\u0000\u0000\u0001$packets:x"],
@@ -441,7 +441,7 @@
    ]
   },
   "rules/packets": {
-   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: url-test, proxies: [no, out], url: 'http://$web/empty', disable-udp: true}]\nrules: [\"NETWORK,udp,g\", \"MATCH,out\"]\n",
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: url-test, proxies: [no, out], url: 'http://$web/empty', disable-udp: true}]\nrules: [\"NETWORK,udp,g\", \"MATCH,no\"]\n",
    "script": [
     ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"],
     ["packet", "$MIXED", "\u0000\u0000\u0000\u0001$packets:x"],
