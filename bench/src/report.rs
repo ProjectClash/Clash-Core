@@ -1,5 +1,6 @@
 //! What came out, as a table.
 
+use std::cmp::Ordering;
 use std::fmt::Write;
 use std::{env, fs, thread};
 
@@ -18,9 +19,12 @@ struct Row {
     values: [Vec<f64>; 3],
 }
 
-/// How often each core has to run before one is called better. Of two that are the same, all runs of one are beyond those of
-/// the other in 3 of 100 cases by chance with four, and in 1 of 3 with two.
-const ENOUGH: usize = 4;
+/// How sure a verdict is: this is how often two cores that are the same would be told apart for the worse.
+const CHANCE: f64 = 0.01;
+/// The same for all lines together, as one of them is enough for `--strict`.
+const STRICT_CHANCE: f64 = 0.05;
+/// How many runs that takes with the lines that there are: with five even the clearest line is too little.
+pub const STRICT: usize = 6;
 
 /// Every value, in the order in which they first came.
 #[derive(Default)]
@@ -41,9 +45,11 @@ impl Report {
         self.0[at].values[side].push(value);
     }
 
-    /// Whether ours is worse in anything.
+    /// Whether ours is worse in anything, and not only by one of the many chances that there are for it.
     pub fn is_worse(&self) -> bool {
-        self.0.iter().any(|row| row.is_better() == Some(false))
+        let lines = self.0.iter().filter(|row| !row.values[1].is_empty());
+        let most = STRICT_CHANCE / lines.clone().count() as f64;
+        lines.map(Row::chances).any(|(_, worse)| worse < most)
     }
 
     /// The middle of the runs, with the least and the most, and who is better.
@@ -66,19 +72,13 @@ impl Report {
 }
 
 impl Row {
-    /// Whether ours is better or worse. Only what is beyond every run of the other one counts: less may be chance.
-    fn is_better(&self) -> Option<bool> {
-        let [ours, theirs] = [&self.values[0], &self.values[1]];
-        if ours.len().min(theirs.len()) < ENOUGH {
-            return None;
-        }
-        let (ours, theirs) = (Spread::of(ours)?, Spread::of(theirs)?);
-        if ours.most < theirs.least {
-            Some(self.better == Better::Less)
-        } else if ours.least > theirs.most {
-            Some(self.better == Better::More)
-        } else {
-            None
+    /// How likely it is by chance that ours looks that much better, and that much worse.
+    fn chances(&self) -> (f64, f64) {
+        let [ours, theirs, _] = &self.values;
+        let (less, more) = (chance(ours, theirs), chance(theirs, ours));
+        match self.better {
+            Better::Less => (less, more),
+            Better::More => (more, less),
         }
     }
 
@@ -87,13 +87,16 @@ impl Row {
         let Some((ours, theirs)) = middle(0).zip(middle(1)) else {
             return "not measured".to_owned();
         };
-        let word = match self.is_better() {
-            Some(true) => "better",
-            Some(false) => "**worse**",
-            None if self.values[..2].iter().any(|all| all.len() < ENOUGH) => {
-                return "unknown, too few runs".to_owned();
-            }
-            None => return "the same".to_owned(),
+        let (better, worse) = self.chances();
+        let counts = [0, 1].map(|side| self.values[side].len());
+        let word = if better < CHANCE {
+            "better"
+        } else if worse < CHANCE {
+            "**worse**"
+        } else if 1.0 / ways(counts[0], counts[1]).iter().sum::<f64>() >= CHANCE {
+            return "unknown, too few runs".to_owned();
+        } else {
+            return "the same".to_owned();
         };
         let [less, more] = [ours.min(theirs), ours.max(theirs)];
         if less > 0.0 {
@@ -102,6 +105,45 @@ impl Row {
             word.to_owned()
         }
     }
+}
+
+/// How likely it is that the first ones are as much less than the others, or more so, if all of them come from the same core:
+/// the test of Mann and Whitney, which asks for nothing but the order. More runs see a smaller difference, and one that is
+/// far off counts for no more than any other.
+fn chance(first: &[f64], others: &[f64]) -> f64 {
+    let mut above = 0.0_f64;
+    for one in first {
+        for other in others {
+            above += match one.total_cmp(other) {
+                Ordering::Greater => 1.0,
+                Ordering::Equal => 0.5,
+                Ordering::Less => 0.0,
+            };
+        }
+    }
+    let ways = ways(first.len(), others.len());
+    let as_low = above.ceil() as usize;
+    ways[..=as_low].iter().sum::<f64>() / ways.iter().sum::<f64>()
+}
+
+/// In how many ways two groups can be in one order, by how many pairs are the wrong way round.
+fn ways(first: usize, others: usize) -> Vec<f64> {
+    // For no one of the first group yet, and so many of the others.
+    let mut all = vec![vec![1.0]; others + 1];
+    for count in 1..=first {
+        for other in 1..=others {
+            // The last one is of the first group, above all of the others, or it is not.
+            let mut next = vec![0.0; count * other + 1];
+            for (at, ways) in all[other].iter().enumerate() {
+                next[at + other] += ways;
+            }
+            for (at, ways) in all[other - 1].iter().enumerate() {
+                next[at] += ways;
+            }
+            all[other] = next;
+        }
+    }
+    all.pop().unwrap_or_default()
 }
 
 struct Spread {
@@ -178,40 +220,69 @@ mod tests {
     }
 
     #[test]
-    fn only_what_is_beyond_every_run_of_the_other_one_counts() {
+    fn a_verdict_is_no_chance() {
         use Better::{Less, More};
-        let low = [1.0, 2.0, 2.0, 3.0];
-        let high = [4.0, 5.0, 5.0, 6.0];
+        let low = [1.0, 2.0, 2.0, 2.0, 3.0];
+        let high = [4.0, 5.0, 5.0, 5.0, 6.0];
         for (better, ours, theirs, expected) in [
-            (Less, &low, &high, "better, 2.50 times"),
+            (Less, &low[..], &high[..], "better, 2.50 times"),
             (More, &low, &high, "**worse**, 2.50 times"),
             (Less, &high, &low, "**worse**, 2.50 times"),
             (More, &high, &low, "better, 2.50 times"),
-            // Two runs are as good as each other.
-            (Less, &low, &[3.0, 5.0, 5.0, 6.0], "the same"),
-            (More, &low, &[3.0, 5.0, 5.0, 6.0], "the same"),
-            (Less, &[0.0; 4], &low, "better"),
+            (Less, &low, &low, "the same"),
+            (More, &low, &[2.0, 2.0, 2.0, 5.0, 6.0], "the same"),
+            (Less, &[0.0; 5], &low, "better"),
+            (Less, &low[1..], &high[1..], "unknown, too few runs"),
+            (Less, &[], &high, "not measured"),
         ] {
-            assert_eq!(verdict(better, ours, theirs), expected);
+            assert_eq!(
+                verdict(better, ours, theirs),
+                expected,
+                "{ours:?} {theirs:?}"
+            );
         }
-        assert_eq!(verdict(Less, &low[..3], &high), "unknown, too few runs");
-        assert_eq!(verdict(Less, &low, &high[..3]), "unknown, too few runs");
-        assert_eq!(verdict(Less, &[], &high), "not measured");
+        // One that is far off hides nothing if there are more runs.
+        let (mut ours, mut theirs) = (low.repeat(3), high.repeat(3));
+        (ours[0], theirs[0]) = (9.0, 0.0);
+        assert_eq!(verdict(Less, &ours, &theirs), "better, 2.50 times");
+    }
+
+    /// From the tables for this test.
+    #[test]
+    fn chances_are_those_of_the_tables() {
+        assert_eq!(ways(2, 2), [1.0, 1.0, 2.0, 1.0, 1.0]);
+        assert_eq!(ways(5, 5).iter().sum::<f64>(), 252.0);
+        assert_eq!(ways(5, 5)[..5], [1.0, 1.0, 2.0, 3.0, 5.0]);
+        assert_eq!(ways(0, 3), [1.0]);
+        assert_eq!(chance(&[1.0, 2.0], &[3.0, 4.0]), 1.0 / 6.0);
+        assert_eq!(chance(&[3.0, 4.0], &[1.0, 2.0]), 1.0);
+        assert_eq!(chance(&[1.0, 3.0], &[2.0, 4.0]), 2.0 / 6.0);
+        // Two that are equal are half of one each.
+        assert_eq!(chance(&[1.0, 2.0], &[2.0, 3.0]), 2.0 / 6.0);
     }
 
     #[test]
     fn one_line_that_is_worse_is_enough() {
         let mut report = Report::default();
-        for _ in 0..4 {
+        for _ in 0..STRICT {
             report.add(0, "a", "ms", Better::Less, 1.0);
             report.add(1, "a", "ms", Better::Less, 2.0);
         }
         assert!(!report.is_worse());
-        for _ in 0..4 {
+        // As many lines as there are in the table. Those without a core do not count.
+        for line in 0..24 {
+            for side in [0, 1].repeat(STRICT) {
+                report.add(side, &line.to_string(), "ms", Better::Less, 1.0);
+            }
+        }
+        report.add(2, "none", "ms", Better::Less, 1.0);
+        assert!(!report.is_worse());
+        for run in 1..=STRICT {
+            assert!(!report.is_worse());
             report.add(0, "b", "GB/s", Better::More, 1.0);
             report.add(1, "b", "GB/s", Better::More, 2.0);
+            assert_eq!(report.is_worse(), run == STRICT);
         }
-        assert!(report.is_worse());
     }
 
     #[test]
@@ -224,7 +295,7 @@ mod tests {
     #[test]
     fn a_value_goes_to_its_core_and_its_line() {
         let mut report = Report::default();
-        for (side, value) in [(1, 8.0), (0, 2.0)].repeat(4) {
+        for (side, value) in [(1, 8.0), (0, 2.0)].repeat(5) {
             report.add(side, "a", "ms", Better::Less, value);
             report.add(side, "b", "MB", Better::More, value);
         }

@@ -1,5 +1,6 @@
 //! The two programs: how they are built and started, and what the system says about them.
 
+use std::ffi::OsStr;
 use std::io::{BufRead, BufReader};
 use std::net::{SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
@@ -14,9 +15,8 @@ use crate::{Result, wait_for};
 pub const PORT: u16 = 17_890;
 
 /// Starts a core and says which process it is. It ends with the program that holds the other end of the input, however that
-/// ends, so that none is left behind on the port.
-const WATCHED: &str =
-    r#""$0" "$@" >"$LOG" 2>&1 & exec 2>/dev/null; echo $!; read -r _; kill -9 $!; wait $!"#;
+/// ends, so that none is left behind on the port. What a terminal sends to all at once is not for this one.
+const WATCHED: &str = r#"trap '' HUP INT QUIT TERM; "$0" "$@" >"$LOG" 2>&1 & exec 2>/dev/null; echo $!; read -r _; kill -9 $!; wait $!"#;
 /// How much of what a core said is shown if it fails.
 const LAST_LINES: usize = 10;
 
@@ -78,7 +78,7 @@ impl Binaries {
     pub fn only_read(&self, side: usize, profile: &str) -> Result<Duration> {
         let home = self.home(side, profile)?;
         let log = fs::File::create(home.join("log"))?;
-        let mut command = Command::new(&self.files[side]);
+        let mut command = alone(&self.files[side]);
         (command.arg("-d").arg(&home).arg("-t"))
             .stdin(Stdio::null())
             .stdout(log.try_clone()?)
@@ -100,7 +100,7 @@ impl Binaries {
             return Err(format!("something listens on port {PORT} already").into());
         }
         let home = self.home(side, profile)?;
-        let mut command = Command::new("sh");
+        let mut command = alone("sh");
         command.args(["-c", WATCHED]).arg(&self.files[side]);
         command.arg("-d").arg(&home).env("LOG", home.join("log"));
         let core = Running::watched(&mut command)?;
@@ -112,6 +112,14 @@ impl Binaries {
         })?;
         Ok(core)
     }
+}
+
+/// A command that knows nothing of whoever runs this. Both cores take a profile of the user out of variables, and would run it.
+fn alone(program: impl AsRef<OsStr>) -> Command {
+    let mut command = Command::new(program);
+    command.env_clear();
+    command.envs(env::var_os("PATH").map(|path| ("PATH", path)));
+    command
 }
 
 /// Builds this core, and asks where it is: settings of cargo may put it anywhere.
@@ -182,7 +190,7 @@ fn build_mihomo(root: &Path, folder: &Path) -> Result<PathBuf> {
 }
 
 fn version(file: &Path) -> Result<String> {
-    let all = said(Command::new(file).arg("-v"))?;
+    let all = said(alone(file).arg("-v"))?;
     Ok(all.lines().next().unwrap_or_default().trim().to_owned())
 }
 
@@ -308,7 +316,7 @@ mod tests {
     fn a_core_ends_with_this_and_is_seen_to_end() {
         let log = env::temp_dir().join(format!("bench-log-{}", std::process::id()));
         let start = |words: &[&str]| {
-            let mut command = Command::new("sh");
+            let mut command = alone("sh");
             command.args(["-c", WATCHED]).args(words).env("LOG", &log);
             Running::watched(&mut command).unwrap()
         };
@@ -317,8 +325,23 @@ mod tests {
         let core = long.core;
         assert!(is_there(core) && !long.is_over());
         assert!(long.files().unwrap() > 0 && long.memory().unwrap().1 > 0.0);
+        // As when a terminal is closed.
+        for signal in ["-HUP", "-INT", "-TERM"] {
+            let shell = long.shell.id().to_string();
+            assert!(
+                Command::new("kill")
+                    .args([signal, &shell])
+                    .status()
+                    .unwrap()
+                    .success()
+            );
+        }
         drop(long);
         assert!(!is_there(core));
+        let told = start(&["sh", "-c", "set; exit 1"]);
+        wait_for("its end", || Ok(told.is_over())).unwrap();
+        let told = fs::read_to_string(&log).unwrap();
+        assert!(told.contains("PATH=") && !told.contains("CARGO"), "{told}");
         let short = start(&["sh", "-c", "echo no; exit 1"]);
         wait_for("its end", || Ok(short.is_over())).unwrap();
         assert_eq!(fs::read_to_string(&log).unwrap(), "no\n");

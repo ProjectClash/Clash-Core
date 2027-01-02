@@ -15,8 +15,9 @@ did. `--help` lists the rest.
 ## Reading it
 
 - Every core is measured several times, in turns. A value is the middle of the runs, with the least and the most behind it.
-- One of them is better or worse only if its runs are all beyond those of the other. Else it says *the same*, as it may be
-  chance. With fewer than four runs nobody can say.
+- One of them is better or worse only if two that are the same would look like that in fewer than 1 of 100 cases. Else it
+  says *the same*. That is asked of the order of the runs alone, so that more runs see a smaller difference. With fewer than
+  five nobody can say. `--strict` asks for the same of all lines together, for which it needs six.
 - What goes up is counted where it arrives.
 - *No core* is the same load without any core. That is as much as the machine and the load allow: no core can have less time
   until the first byte, or more new connections. Data crosses the machine twice with a core and once without, so that half

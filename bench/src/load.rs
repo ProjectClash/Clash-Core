@@ -9,6 +9,9 @@ use std::time::{Duration, Instant};
 
 use crate::Result;
 
+/// What goes through a core, again and again, and how far apart the bytes are that are looked at. All of them would take time.
+const BYTE: u8 = 7;
+const APART: usize = 997;
 /// How many clients make connections at the same time, and how many threads answer them.
 const CLIENTS: usize = 16;
 /// How many addresses the core has for its clients, and the servers for the core. A system has some 28,000 ports to come from,
@@ -51,7 +54,7 @@ impl Servers {
             address,
             down: serve(address, 1, |mut stream| {
                 thread::spawn(move || {
-                    let piece = vec![7; PIECE];
+                    let piece = vec![BYTE; PIECE];
                     while stream.write_all(&piece).is_ok() {}
                 });
             })?,
@@ -61,6 +64,10 @@ impl Servers {
                 thread::spawn(move || {
                     let mut piece = vec![0; PIECE];
                     while let Ok(count @ 1..) = stream.read(&mut piece) {
+                        if !is_sound(&piece[..count]) {
+                            // The client hears of it as an end.
+                            return;
+                        }
                         came.fetch_add(count as u64, Relaxed);
                     }
                 });
@@ -68,7 +75,7 @@ impl Servers {
             echo: (0..SPREAD)
                 .map(|_| {
                     serve(address, CLIENTS, |mut stream| {
-                        if echo(&mut stream).is_ok() {
+                        if echo(&mut stream, |_| ()).is_ok() {
                             // The client closes first, as most do.
                             let _ = stream.read(&mut [0]);
                         }
@@ -76,11 +83,12 @@ impl Servers {
                 })
                 .collect::<Result<_>>()?,
             quiet: serve(address, 1, move |mut stream| {
-                if echo(&mut stream).is_ok() {
-                    hold.lock()
-                        .unwrap_or_else(PoisonError::into_inner)
-                        .push(stream);
-                }
+                // It is held before the client goes on. One that is broken is no loss.
+                let _ = echo(&mut stream, |stream| {
+                    let held = stream.try_clone();
+                    let mut all = hold.lock().unwrap_or_else(PoisonError::into_inner);
+                    all.extend(held);
+                });
             })?,
             held,
         })
@@ -110,10 +118,12 @@ fn own_address() -> Result<Ipv4Addr> {
     }
 }
 
-fn echo(stream: &mut TcpStream) -> io::Result<()> {
+/// Gives a byte back, after something else was done with the stream.
+fn echo(stream: &mut TcpStream, first: impl FnOnce(&TcpStream)) -> io::Result<()> {
     stream.set_read_timeout(Some(PATIENCE))?;
     let mut byte = [0];
     stream.read_exact(&mut byte)?;
+    first(stream);
     stream.write_all(&byte)
 }
 
@@ -211,15 +221,38 @@ fn connect(core: Option<u16>, target: Target, number: usize) -> Result<TcpStream
 fn once(core: Option<u16>, target: Target, number: usize) -> Result<TcpStream> {
     let mut stream = connect(core, target, number)
         .map_err(|why| format!("connection {number} was not made: {why}"))?;
-    (stream.write_all(&[7]))
-        .and_then(|()| stream.read_exact(&mut [0]))
+    let (sent, mut byte) = ([number as u8], [0]);
+    (stream.write_all(&sent))
+        .and_then(|()| stream.read_exact(&mut byte))
         .map_err(|why| format!("connection {number} did not give its byte back: {why}"))?;
+    if byte != sent {
+        return Err(format!("connection {number} gave another byte back").into());
+    }
     Ok(stream)
 }
 
 /// A connection that was of use once, and says nothing from now on.
 pub fn quiet(core: Option<u16>, at: SocketAddr, number: usize) -> Result<TcpStream> {
     once(core, Target::address(&[at]), number)
+}
+
+/// Whether nobody has closed any of them.
+pub fn are_open(streams: &[TcpStream]) -> Result<bool> {
+    for stream in streams {
+        stream.set_nonblocking(true)?;
+        let is_open = stream
+            .peek(&mut [0])
+            .is_err_and(|why| why.kind() == io::ErrorKind::WouldBlock);
+        stream.set_nonblocking(false)?;
+        if !is_open {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+fn is_sound(bytes: &[u8]) -> bool {
+    bytes.iter().step_by(APART).all(|byte| *byte == BYTE)
 }
 
 /// Makes connections one after the other, and says how long each took until its first byte was back.
@@ -259,6 +292,9 @@ pub fn down(
     let bytes = AtomicU64::new(0);
     flow(core, servers.down, count, time, &bytes, |stream, piece| {
         let count = stream.read(piece)?;
+        if !is_sound(&piece[..count]) {
+            return Err(io::Error::other("the core changed what went through it"));
+        }
         bytes.fetch_add(count as u64, Relaxed);
         Ok(count)
     })
@@ -296,7 +332,7 @@ fn flow(
         let mut stream = streams[number]
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
-        let mut piece = vec![7; PIECE];
+        let mut piece = vec![BYTE; PIECE];
         ready.wait();
         while !done.load(Relaxed) {
             if step(&mut stream, &mut piece)? == 0 {
@@ -334,8 +370,32 @@ fn together(count: usize, work: impl Fn(usize) -> Result<()> + Sync) -> Result<(
 mod tests {
     use super::*;
 
-    /// A core that is as simple as can be. It passes on what goes up, or throws it away.
-    fn stand_in(loses: bool) -> u16 {
+    /// What a core may do to what goes through it.
+    #[derive(Clone, Copy, PartialEq)]
+    enum Does {
+        PassOn,
+        Lose,
+        Change,
+    }
+
+    fn pass(mut from: TcpStream, mut to: TcpStream, does: Does) {
+        let mut piece = vec![0; PIECE];
+        while let Ok(count @ 1..) = from.read(&mut piece) {
+            if does == Does::Lose {
+                continue;
+            }
+            if does == Does::Change {
+                piece[..count].iter_mut().for_each(|byte| *byte ^= 1);
+            }
+            if to.write_all(&piece[..count]).is_err() {
+                break;
+            }
+        }
+        let _ = to.shutdown(std::net::Shutdown::Write);
+    }
+
+    /// A core that is as simple as can be.
+    fn stand_in(up: Does, down: Does) -> u16 {
         let listener = TcpListener::bind((Ipv4Addr::UNSPECIFIED, 0)).unwrap();
         let port = listener.local_addr().unwrap().port();
         thread::spawn(move || {
@@ -347,18 +407,11 @@ mod tests {
                     client.read_exact(&mut head[..10]).unwrap();
                     let [.., a, b, c, d, high, low, _, _, _] = head;
                     let port = u16::from_be_bytes([high, low]);
-                    let mut target = TcpStream::connect((Ipv4Addr::new(a, b, c, d), port)).unwrap();
+                    let target = TcpStream::connect((Ipv4Addr::new(a, b, c, d), port)).unwrap();
                     client.write_all(&[5, 0, 0, 1, 0, 0, 0, 0, 0, 0]).unwrap();
-                    let (mut up, mut out) =
-                        (client.try_clone().unwrap(), target.try_clone().unwrap());
-                    thread::spawn(move || {
-                        if loses {
-                            let _ = io::copy(&mut up, &mut io::sink());
-                        }
-                        let _ = io::copy(&mut up, &mut out);
-                        out.shutdown(std::net::Shutdown::Write)
-                    });
-                    let _ = io::copy(&mut target, &mut client);
+                    let (from, to) = (client.try_clone().unwrap(), target.try_clone().unwrap());
+                    thread::spawn(move || pass(from, to, up));
+                    pass(target, client, down);
                 });
             }
         });
@@ -369,7 +422,7 @@ mod tests {
     fn what_arrives_counts() {
         let servers = Servers::start_at(Ipv4Addr::LOCALHOST).unwrap();
         let time = Duration::from_millis(200);
-        for core in [None, Some(stand_in(false))] {
+        for core in [None, Some(stand_in(Does::PassOn, Does::PassOn))] {
             for count in [1, 4] {
                 for flow in [down, up] {
                     let (bytes, took) = flow(core, &servers, count, time).unwrap();
@@ -390,10 +443,20 @@ mod tests {
                 .map(|at| quiet(core, servers.quiet, at).unwrap())
                 .collect();
             assert_eq!(servers.held.lock().unwrap().len(), all.len());
+            assert!(are_open(&all).unwrap());
             servers.let_go();
+            thread::sleep(time);
+            assert!(!are_open(&all).unwrap());
         }
-        let why = up(Some(stand_in(true)), &servers, 1, time).unwrap_err();
+        let lost = Some(stand_in(Does::Lose, Does::PassOn));
+        let why = up(lost, &servers, 1, time).unwrap_err();
         assert_eq!(why.to_string(), "nothing arrived");
+        let changed = Some(stand_in(Does::Change, Does::PassOn));
+        assert!(up(changed, &servers, 1, time).is_err());
+        let changed = Some(stand_in(Does::PassOn, Does::Change));
+        let why = down(changed, &servers, 1, time).unwrap_err();
+        assert_eq!(why.to_string(), "the core changed what went through it");
+        assert!(alone(changed, Target::address(&servers.echo), 1).is_err());
     }
 
     #[test]

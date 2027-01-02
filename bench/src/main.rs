@@ -22,7 +22,7 @@ Usage: cargo run --release --manifest-path bench/Cargo.toml -- [OPTION]...
 
   --runs N       how often each core is measured, 5 if left out
   --seconds N    how long data goes each time, 3 if left out
-  --strict       ends with 3 if this core is worse in anything
+  --strict       ends with 3 if this core is worse in anything, for which it takes 6 runs or more
   --ours FILE    a program to measure in place of this core, as it is here
   --theirs FILE  a program to measure in place of mihomo: an older build of this core, for one
 ";
@@ -87,6 +87,9 @@ fn options(mut words: impl Iterator<Item = String>) -> Result<Option<Options>> {
             "--theirs" => options.theirs = Some(value()?.into()),
             _ => return Err(format!("{word} is not known").into()),
         }
+    }
+    if options.is_strict && options.runs < report::STRICT {
+        return Err(format!("--strict needs --runs {} or more", report::STRICT).into());
     }
     Ok(Some(options))
 }
@@ -213,6 +216,9 @@ fn quiet(binaries: &Binaries, side: usize, servers: &Servers, add: Add) -> Resul
         }
         thread::sleep(Duration::from_secs(3));
         look(&core, &format!("{count} quiet connections"))?;
+        if !load::are_open(&open)? {
+            return Err("the core closed connections that were quiet".into());
+        }
     }
     let files = (core.files()?.saturating_sub(files)) as f64 / open.len() as f64;
     drop(open);
@@ -271,4 +277,37 @@ fn wait_for(what: &str, mut done: impl FnMut() -> Result<bool>) -> Result<()> {
         thread::sleep(Duration::from_millis(5));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn strict_wants_enough_runs() {
+        let read = |words: &str| options(words.split_whitespace().map(str::to_owned));
+        assert!(read("--strict").is_err());
+        assert!(read("--strict --runs 5").is_err());
+        assert!(read("--runs 6 --strict").unwrap().unwrap().is_strict);
+        assert_eq!(read("--runs 1").unwrap().unwrap().runs, 1);
+        assert!(read("--help").unwrap().is_none());
+        assert!(read("--runs").is_err() && read("--runs x").is_err() && read("x").is_err());
+    }
+
+    /// Only of what there is for each second more is better.
+    #[test]
+    fn every_line_knows_what_is_better() {
+        let servers = Servers::start().unwrap();
+        let mut all = Vec::new();
+        let mut add = |what: &str, unit, better, value: f64| {
+            assert!(value > 0.0 && value.is_finite(), "{what}: {value}");
+            all.push((what.to_owned(), unit, better));
+        };
+        traffic(None, &servers, Duration::from_millis(50), &mut add).unwrap();
+        assert_eq!(all.len(), 7);
+        for (what, unit, better) in all {
+            let is_more = ["GB/s", "per s"].contains(&unit);
+            assert_eq!(better == Better::More, is_more, "{what}");
+        }
+    }
 }
