@@ -999,6 +999,512 @@ rules: ['MATCH,g']"
     assert!(notes.lock().expect("no panic").is_empty());
 }
 
+/// How a server of DNS here answers whatever it is asked.
+#[derive(Clone, Copy, Debug)]
+enum Says {
+    /// This machine, for every name.
+    Here,
+    /// That there is nothing.
+    Empty,
+    Failure,
+    Nothing,
+}
+
+/// The servers of DNS that a profile names, and what they were asked.
+struct Asked {
+    here: String,
+    empty: String,
+    fails: String,
+    silent: String,
+    /// Asked by nobody, as no profile says so for the name of a server.
+    usual: String,
+    notes: names::Notes,
+}
+
+impl Asked {
+    async fn open() -> Self {
+        let notes = names::Notes::default();
+        let serve = async |label: &'static str, says: Says| {
+            let (packets, listener) = names::both().await.expect("ports");
+            let port = listener.local_addr().expect("an address").port();
+            let notes = Arc::clone(&notes);
+            tokio::spawn(async move {
+                let _listener = listener;
+                let mut room = vec![0; 2048];
+                while let Ok((count, from)) = packets.recv_from(&mut room).await {
+                    notes.lock().expect("no panic").push(label.to_owned());
+                    let is_v4 = room[count - 4..count] == [0, 1, 0, 1] || room[count - 3] == 1;
+                    let mut answer = room[..count].to_vec();
+                    answer[2] = 0x81;
+                    answer[3] = 0x80;
+                    match says {
+                        Says::Nothing => continue,
+                        Says::Failure => answer[3] |= 2,
+                        Says::Here if is_v4 => {
+                            answer[7] = 1;
+                            answer.extend([0xc0, 12, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4, 127, 0, 0, 1]);
+                        }
+                        Says::Here | Says::Empty => {}
+                    }
+                    let _ = packets.send_to(&answer, from).await;
+                }
+            });
+            format!("'127.0.0.1:{port}'")
+        };
+        Self {
+            here: serve("here", Says::Here).await,
+            empty: serve("empty", Says::Empty).await,
+            fails: serve("fails", Says::Failure).await,
+            silent: serve("silent", Says::Nothing).await,
+            usual: serve("usual", Says::Here).await,
+            notes,
+        }
+    }
+
+    /// Who was asked.
+    fn all(&self) -> BTreeSet<String> {
+        let notes = self.notes.lock().expect("no panic");
+        notes.iter().cloned().collect()
+    }
+}
+
+/// The kinds of groups that find out by themselves which member works.
+const FINDING: [&str; 3] = ["fallback", "url-test", "load-balance"];
+
+/// Goes by groups of each kind whose first member is `way`, and the next one the direct way. The servers of DNS are those that
+/// `dns` names. Gives the lines of the log that say why, or what came back in the end.
+///
+/// A group that takes turns has to take each until one is known not to work. All others know at once.
+async fn go_by_groups(what: &str, dns: &str, proxies: &str, is_lacked: bool) {
+    let mut aims = Vec::new();
+    for _ in FINDING {
+        aims.push(Target::open().await.expect("a target"));
+    }
+    let page = Target::open().await.expect("a page");
+    let groups = FINDING.map(|kind| {
+        // Each has its own page, so that none goes by the tests of another one.
+        format!(
+            "{{name: {kind}, type: {kind}, proxies: [way, DIRECT], url: 'http://{}/{kind}', interval: 300, timeout: 1500}}",
+            page.streams
+        )
+    });
+    let rules: Vec<_> = (FINDING.iter().zip(&aims))
+        .flat_map(|(kind, aim)| [(kind, aim.streams), (kind, aim.packets)])
+        .map(|(kind, at)| format!("'DST-PORT,{},{kind}'", at.port()))
+        .collect();
+    let profile = format!(
+        "dns: {{enable: true, use-system-hosts: false, {dns}}}
+proxies: [{proxies}]
+proxy-groups: [{}]
+rules: [{}, 'MATCH,REJECT']",
+        groups.join(", "),
+        rules.join(", ")
+    );
+    let (core, address) = start_with(&profile).await;
+    for (kind, aim) in FINDING.iter().zip(&aims) {
+        let mut lines = core.hub.now().log.listen();
+        let told = async {
+            loop {
+                let heard = hear(address, aim.streams, b"!").await;
+                let has_come = heard == b"bye";
+                if is_lacked {
+                    assert!(
+                        !has_come || *kind == "load-balance",
+                        "{what}, {kind}: it came to the target"
+                    );
+                } else if has_come {
+                    return;
+                }
+                while let Ok(line) = lines.try_recv() {
+                    let is_told = line
+                        .text
+                        .contains(&format!("{kind} cannot pick a member without "));
+                    assert!(is_lacked || !is_told, "{what}, {kind}: {}", line.text);
+                    if is_told {
+                        let whys = ["not supported yet", "is not the name of a server"];
+                        let is_why = whys.iter().any(|why| line.text.contains(why));
+                        assert!(is_why, "{what}: {}", line.text);
+                        return;
+                    }
+                }
+            }
+        };
+        let told = timeout(LONG, told).await;
+        assert!(told.is_ok(), "{what}, {kind}: it goes on");
+        if is_lacked {
+            let came = aim.count();
+            for _ in 0..3 {
+                assert_eq!(
+                    hear(address, aim.streams, b"!").await,
+                    b"",
+                    "{what}, {kind}"
+                );
+                let sent = send(address, aim.packets, &[5], Duration::from_millis(50)).await;
+                sent.expect_err("no answer");
+            }
+            assert_eq!(aim.count(), came, "{what}, {kind}: it came to the target");
+        }
+    }
+}
+
+/// Waits for all of them, a part of them at a time.
+async fn all_of(cases: Vec<std::pin::Pin<Box<dyn Future<Output = ()> + Send>>>) {
+    let room = Arc::new(tokio::sync::Semaphore::new(64));
+    let mut tasks = tokio::task::JoinSet::new();
+    for case in cases {
+        let room = Arc::clone(&room);
+        tasks.spawn(async move {
+            let _place = room.acquire().await;
+            case.await;
+        });
+    }
+    let (mut failed, count) = (0, tasks.len());
+    while let Some(done) = tasks.join_next().await {
+        failed += usize::from(done.is_err());
+    }
+    assert_eq!(failed, 0, "of {count} cases");
+}
+
+/// The servers of DNS that cannot be asked yet, each with the proxy `by` that it is asked by, if that is why.
+fn unasked() -> Vec<(String, String)> {
+    let mut all: Vec<_> = [
+        "quic://192.0.2.1",
+        "https://192.0.2.1/dns-query#h3=true",
+        "dhcp://en0",
+        "tailscale://a",
+        "easytier://a",
+    ]
+    .map(|server| (format!("'{server}'"), String::new()))
+    .into();
+    const VLESS: &str = "type: vless, uuid: a";
+    const VMESS: &str = "type: vmess, uuid: a, alterId: 0, cipher: auto";
+    const TROJAN: &str = "type: trojan, password: a";
+    const KEY: &str = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+    let modes = [
+        "shadow-tls-opts: {password: a, version: 3}".to_owned(),
+        "restls-opts: {password: a, version-hint: tls13}".to_owned(),
+        "jls-opts: {username: a, password: a}".to_owned(),
+        format!("reality-opts: {{public-key: {KEY}}}"),
+        "ech-opts: {enable: true}".to_owned(),
+        "client-fingerprint: chrome".to_owned(),
+    ];
+    let wrapped = [
+        "network: ws, ws-opts: {headers: {Host: \"\u{fc}.example\"}}",
+        "network: grpc, grpc-opts: {max-connections: 4}",
+        "network: grpc, grpc-opts: {min-streams: 4}",
+        "network: grpc, grpc-opts: {max-streams: 4}",
+        "smux: {enabled: true}",
+        "dialer-proxy: far",
+    ];
+    let mut options = Vec::new();
+    for protocol in [VLESS, VMESS, TROJAN] {
+        let tls = if protocol == TROJAN {
+            ""
+        } else {
+            ", tls: true"
+        };
+        options.extend(modes.iter().map(|mode| format!("{protocol}{tls}, {mode}")));
+        options.extend(wrapped.iter().map(|more| format!("{protocol}, {more}")));
+    }
+    options.extend(
+        [
+            "flow: xtls-rprx-vision".to_owned(),
+            format!("encryption: mlkem768x25519plus.native.1rtt.{KEY}"),
+            "network: xhttp".to_owned(),
+            "network: http, http-opts: {headers: {Host: [\"\u{fc}.example\"]}}".to_owned(),
+            "network: h2, h2-opts: {host: [\"\u{fc}.example\"]}".to_owned(),
+            "tls: true, servername: -a.example".to_owned(),
+        ]
+        .map(|more| format!("{VLESS}, {more}")),
+    );
+    options.extend([
+        format!("{VMESS}, network: kcp"),
+        format!("{VMESS}, network: mekya"),
+        format!("{VMESS}, tls: true, tlsmirror-opts: {{primary-key: {KEY}}}"),
+        format!("{VMESS}, network: h2, h2-opts: {{host: [\"\u{fc}.example\"]}}"),
+        "type: vmess, uuid: a, alterId: 1, cipher: auto".to_owned(),
+        "type: vmess, uuid: a, alterId: 0, cipher: aes-128-cfb".to_owned(),
+        format!("{TROJAN}, ss-opts: {{enabled: true, password: a}}"),
+        format!("{TROJAN}, sni: -a.example"),
+    ]);
+    let far = "{name: far, type: ssh, server: 127.0.0.1, port: 1, username: a}";
+    let ways = [
+        "tcp://127.0.0.1:1",
+        "udp://127.0.0.1:1",
+        "tls://127.0.0.1:1",
+        "https://127.0.0.1:1/a",
+    ];
+    all.extend(options.iter().enumerate().map(|(at, options)| {
+        let by = format!("{{name: by, server: 127.0.0.1, port: 1, udp: true, {options}}}, {far}");
+        (format!("'{}#by'", ways[at % ways.len()]), by)
+    }));
+    all
+}
+
+/// The ways in which a server of DNS that cannot be asked yet is named beside others: what it is called, the servers, and who may
+/// be asked then. `QUIC` stands for the one that cannot be asked, and the others for what they do.
+const BESIDE: [(&str, &str, &[&str]); 13] = [
+    ("alone", "nameserver: [QUIC]", &[]),
+    (
+        "before one that fails",
+        "nameserver: [QUIC, FAILS]",
+        &["fails"],
+    ),
+    (
+        "behind one that fails",
+        "nameserver: [FAILS, QUIC]",
+        &["fails"],
+    ),
+    (
+        "beside one that is silent",
+        "nameserver: [SILENT, QUIC]",
+        &["silent"],
+    ),
+    (
+        "as fallback of one that fails",
+        "nameserver: [FAILS], fallback: [QUIC]",
+        &["fails"],
+    ),
+    (
+        "as fallback of one that is silent",
+        "nameserver: [SILENT], fallback: [QUIC]",
+        &["silent"],
+    ),
+    (
+        "as the last fallback",
+        "nameserver: [FAILS], fallback: [QUIC], fallback-lazy-query: true",
+        &["fails"],
+    ),
+    (
+        "with a fallback that fails",
+        "nameserver: [QUIC], fallback: [FAILS]",
+        &["fails"],
+    ),
+    (
+        "with a fallback that is silent",
+        "nameserver: [QUIC], fallback: [SILENT]",
+        &["silent"],
+    ),
+    (
+        "with a last fallback that is silent",
+        "nameserver: [QUIC], fallback: [SILENT], fallback-lazy-query: true",
+        &["silent"],
+    ),
+    (
+        "by a policy",
+        "nameserver: [USUAL], nameserver-policy: {'+.example': [QUIC]}",
+        &[],
+    ),
+    (
+        "by a policy, beside one that is silent",
+        "nameserver: [USUAL], nameserver-policy: {'+.example': [SILENT, QUIC]}",
+        &["silent"],
+    ),
+    (
+        "for proxies alone",
+        "nameserver: [USUAL], proxy-server-nameserver: [QUIC, FAILS]",
+        &["fails"],
+    ),
+];
+
+/// Names the servers of DNS in a part of a profile.
+fn with_servers(dns: &str, unasked: &str, asked: &Asked) -> String {
+    dns.replace("QUIC", unasked)
+        .replace("HERE", &asked.here)
+        .replace("EMPTY", &asked.empty)
+        .replace("FAILS", &asked.fails)
+        .replace("SILENT", &asked.silent)
+        .replace("USUAL", &asked.usual)
+}
+
+/// The proxy whose server has a name. Nobody is there, so that only its name matters.
+fn named(gone: u16) -> String {
+    format!("{{name: way, type: vless, server: server.example, port: {gone}, uuid: a, udp: true}}")
+}
+
+/// Where the name of a server may be known to one that this core cannot ask yet, nobody can say that the proxy does not work,
+/// whatever the others say or do not say.
+#[tokio::test(flavor = "multi_thread")]
+async fn no_group_goes_around_a_name_that_this_core_cannot_ask_for() {
+    let mut cases: Vec<std::pin::Pin<Box<dyn Future<Output = ()> + Send>>> = Vec::new();
+    for (at, (unasked, by)) in unasked().into_iter().enumerate() {
+        // The first are of another kind each. Of those by way of a proxy each is there alone and in one other way.
+        for (number, (how, dns, who)) in BESIDE.into_iter().enumerate() {
+            if at >= 7 && number != 0 && number != 1 + at % (BESIDE.len() - 1) {
+                continue;
+            }
+            let (unasked, by) = (unasked.clone(), by.clone());
+            cases.push(Box::pin(async move {
+                let asked = Asked::open().await;
+                let what = format!("{unasked} {how}, {by}");
+                let dns = with_servers(dns, &unasked, &asked);
+                let dns = format!(
+                    "default-nameserver: [192.0.2.1], fallback-filter: {{geoip: false}}, {dns}"
+                );
+                let mut proxies = named(free_port());
+                if !by.is_empty() {
+                    proxies = format!("{proxies}, {by}");
+                }
+                go_by_groups(&what, &dns, &proxies, true).await;
+                let who: BTreeSet<_> = who.iter().map(|one| (*one).to_owned()).collect();
+                assert_eq!(asked.all(), who, "{what}");
+            }));
+        }
+    }
+    // The server of DNS has a name itself, which nobody can be asked for, and a proxy on the way to it has one.
+    for (dns, by) in [
+        (
+            "default-nameserver: [QUIC], nameserver: ['tcp://dns.example:1']",
+            "",
+        ),
+        (
+            "default-nameserver: ['https://192.0.2.1/a#h3=true', SILENT], nameserver: ['udp://dns.example:1']",
+            "",
+        ),
+        (
+            "default-nameserver: [192.0.2.1], nameserver: [USUAL], nameserver-policy: {server.example: 'tcp://127.0.0.1:1#by', by.example: [SILENT, QUIC]}",
+            "{name: by, type: vless, server: by.example, port: 1, uuid: a}",
+        ),
+        (
+            "default-nameserver: [192.0.2.1], nameserver: [USUAL], nameserver-policy: {server.example: 'udp://127.0.0.1:1#by', by.example: [QUIC, FAILS]}",
+            "{name: by, type: trojan, server: by.example, port: 1, password: a, udp: true}",
+        ),
+    ] {
+        cases.push(Box::pin(async move {
+            let asked = Asked::open().await;
+            let text = with_servers(dns, "'quic://192.0.2.1'", &asked);
+            let mut proxies = named(free_port());
+            if !by.is_empty() {
+                proxies = format!("{proxies}, {by}");
+            }
+            go_by_groups(dns, &text, &proxies, true).await;
+            assert!(!asked.all().contains("usual"), "{dns}");
+        }));
+    }
+    all_of(cases).await;
+}
+
+/// A server that is simply down is no reason to stop, and neither is one of DNS that nobody needs: a group goes on, as in the
+/// reference.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_group_goes_on_if_only_the_server_is_down() {
+    let silent = server(b"", false).await;
+    let rude = server(b"", true).await;
+    let odd = server(b"HTTP/1.1 400 Bad Request\r\n\r\n", false).await;
+    let by = "{name: by, type: vless, server: 127.0.0.1, port: 1, uuid: a, udp: true}";
+    let mut cases: Vec<std::pin::Pin<Box<dyn Future<Output = ()> + Send>>> = Vec::new();
+    for (dns, more) in [
+        ("nameserver: [HERE]", ""),
+        ("nameserver: [EMPTY]", ""),
+        ("nameserver: [FAILS]", ""),
+        ("nameserver: [SILENT]", ""),
+        ("nameserver: [SILENT, FAILS]", ""),
+        ("nameserver: [FAILS], fallback: [SILENT]", ""),
+        ("nameserver: ['tcp://127.0.0.1:1#by']", by),
+        ("nameserver: ['udp://127.0.0.1:1#by']", by),
+        // Whoever answers is believed, and nobody knows of the other one.
+        ("nameserver: [QUIC, HERE]", ""),
+        ("nameserver: [QUIC, EMPTY]", ""),
+        ("nameserver: [QUIC], fallback: [HERE]", ""),
+        ("nameserver: [HERE], fallback: [QUIC]", ""),
+        // Nobody asks it for this name.
+        ("nameserver: [QUIC], proxy-server-nameserver: [FAILS]", ""),
+        (
+            "nameserver: [QUIC], nameserver-policy: {'+.example': [SILENT]}",
+            "",
+        ),
+        (
+            "nameserver: [FAILS], nameserver-policy: {other.example: [QUIC]}",
+            "",
+        ),
+        ("nameserver: [FAILS], direct-nameserver: [QUIC]", ""),
+    ] {
+        cases.push(Box::pin(async move {
+            let asked = Asked::open().await;
+            let text = with_servers(dns, "'quic://192.0.2.1'", &asked);
+            let text = format!(
+                "default-nameserver: [192.0.2.1], fallback-filter: {{geoip: false}}, {text}"
+            );
+            let mut proxies = named(free_port());
+            if !more.is_empty() {
+                proxies = format!("{proxies}, {more}");
+            }
+            go_by_groups(dns, &text, &proxies, false).await;
+        }));
+    }
+    let gone = free_port();
+    for options in [
+        format!("port: {gone}, type: vless, uuid: a"),
+        format!("port: {gone}, type: trojan, password: a"),
+        format!("port: {silent}, type: trojan, password: a"),
+        format!("port: {rude}, type: trojan, password: a"),
+        format!("port: {odd}, type: trojan, password: a"),
+        format!("port: {odd}, type: vmess, uuid: a, alterId: 0, cipher: auto"),
+        format!("port: {rude}, type: vless, uuid: a, tls: true, fingerprint: a"),
+    ] {
+        cases.push(Box::pin(async move {
+            let proxies = format!("{{name: way, server: 127.0.0.1, udp: true, {options}}}");
+            go_by_groups(
+                &options,
+                "nameserver: ['quic://192.0.2.1']",
+                &proxies,
+                false,
+            )
+            .await;
+        }));
+    }
+    all_of(cases).await;
+}
+
+/// The address of a target is found once for a packet, however often its way is tried. Another answer could lead elsewhere.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_packet_keeps_the_address_of_its_target() {
+    let notes = names::Notes::default();
+    let ports: BTreeMap<_, _> = names::serve(&notes)
+        .await
+        .expect("servers")
+        .into_iter()
+        .collect();
+    let (core, address) = start_with(&format!(
+        "ipv6: true
+dns: {{enable: true, ipv6: true, use-system-hosts: false, default-nameserver: [192.0.2.1], nameserver: ['127.0.0.1:{}']}}
+proxies: [{{name: way, type: vless, server: 127.0.0.1, port: {}, uuid: a, udp: true}}]
+rules: ['MATCH,way']",
+        ports["names"],
+        free_port()
+    ))
+    .await;
+    let mut lines = core.hub.now().log.listen();
+    let socket = UdpSocket::bind(LOCAL).await.expect("a port");
+    // Nobody may keep what is said of this name.
+    let name = b"zero.example";
+    let packet = [
+        &[0, 0, 0, 3, name.len() as u8][..],
+        name,
+        &[0, 80],
+        b"hello",
+    ]
+    .concat();
+    socket.send_to(&packet, address).await.expect("the core");
+    let tried = async {
+        let mut count = 0;
+        while count < 5 {
+            let line = lines.recv().await.expect("a line");
+            count += usize::from(line.text.starts_with("[UDP] dial "));
+        }
+    };
+    timeout(LONG, tried).await.expect("it is not tried again");
+    let mut asked = notes.lock().expect("no panic").clone();
+    asked.sort();
+    assert_eq!(
+        asked,
+        [
+            "names/udp: A zero.example.",
+            "names/udp: AAAA zero.example."
+        ]
+    );
+}
+
 /// A profile whose proxies lead to each other, each to the next one: `server` gives what is said of the one with a number.
 fn chain_of(count: usize, server: impl Fn(usize) -> String) -> String {
     let line = |at: usize| {

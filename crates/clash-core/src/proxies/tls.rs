@@ -1384,6 +1384,346 @@ mod tests {
         opened.err().map(|why| why.to_string())
     }
 
+    /// The same, with all that the error says.
+    async fn refused(
+        chain: &[CertificateDer<'static>],
+        key: &PrivateKeyDer<'_>,
+        options: Options<'_>,
+    ) -> io::Error {
+        let key = CRYPTO.key_provider.load_private_key(key.clone_key());
+        let shown = CertifiedKey::new(chain.to_vec(), key.unwrap());
+        let setup = ServerConfig::builder_with_provider(Arc::clone(&CRYPTO))
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_no_client_auth()
+            .with_cert_resolver(Arc::new(SingleCertAndKey::from(shown)));
+        let (near, server) = Near::new().await;
+        let greeter = TlsAcceptor::from(Arc::new(setup));
+        let (opened, _) = tokio::join!(open(&near, Some(options)), greeter.accept(server.stream));
+        opened.err().expect("an error")
+    }
+
+    /// Changes one of the fields of a certificate, by its place behind the version. Its signature is wrong then.
+    fn with_field(of: &[u8], at: usize, field: &[u8]) -> CertificateDer<'static> {
+        let mut whole = reader::expect(&mut &*of, reader::SEQUENCE).unwrap();
+        let mut fields = reader::expect(&mut whole, reader::SEQUENCE).unwrap();
+        let mut all = Vec::new();
+        while let Some((tag, held)) = reader::take(&mut fields) {
+            all.push(tagged(tag, held));
+        }
+        field.clone_into(&mut all[1 + at]);
+        let fields = tagged(reader::SEQUENCE, &all.concat());
+        tagged(reader::SEQUENCE, &[&fields, whole].concat()).into()
+    }
+
+    /// The place of the key among the fields of a certificate.
+    const KEY: usize = 5;
+
+    /// Says of a certificate that it is signed in another way, by the last byte of the name of that.
+    fn signed_as(of: &[u8], last: u8) -> CertificateDer<'static> {
+        const BY: &[u8] = &[0x2a, 0x86, 0x48, 0xce, 0x3d, 4, 3, 3];
+        let mut changed = of.to_vec();
+        let places: Vec<_> = (0..of.len() - BY.len())
+            .filter(|at| &of[*at..at + BY.len()] == BY)
+            .collect();
+        assert_eq!(places.len(), 2);
+        for at in places {
+            changed[at + BY.len() - 1] = last;
+        }
+        changed.into()
+    }
+
+    /// A public key as a certificate has it: on a curve, by the end of its name, or one of RSA with so many bits.
+    fn key_on(curve: &[u8]) -> Vec<u8> {
+        let name = [
+            &[6, 7, 0x2a, 0x86, 0x48, 0xce, 0x3d, 2, 1][..],
+            &tagged(6, curve),
+        ]
+        .concat();
+        let point = [&[0, 4][..], &[7; 132]].concat();
+        tagged(0x30, &[tagged(0x30, &name), tagged(3, &point)].concat())
+    }
+
+    const P521: &[u8] = &[0x2b, 0x81, 4, 0, 0x23];
+    const RSA: &[u8] = &[6, 9, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 1, 1, 1, 5, 0];
+
+    fn key_of_rsa(bits: usize) -> Vec<u8> {
+        let numbers = [
+            tagged(2, &[&[0][..], &vec![0xff; bits / 8]].concat()),
+            tagged(2, &[1, 0, 1]),
+        ];
+        let numbers = [&[0][..], &tagged(0x30, &numbers.concat())].concat();
+        tagged(0x30, &[tagged(0x30, RSA), tagged(3, &numbers)].concat())
+    }
+
+    /// The reference takes some certificates that are refused here. Whoever meets one does not know that the server is no good, as
+    /// with one that both refuse.
+    #[tokio::test]
+    async fn what_only_this_core_refuses_is_told_apart() {
+        use rcgen::{GeneralSubtree, NameConstraints, SanType, string::Ia5String};
+        let root = issuer(None, |_| ());
+        let mailbox = SanType::Rfc822Name(Ia5String::try_from("me@a.test").unwrap());
+        let limited = |domain: &str| {
+            let limits = NameConstraints {
+                permitted_subtrees: vec![GeneralSubtree::Rfc822Name(domain.to_owned())],
+                excluded_subtrees: Vec::new(),
+            };
+            issuer(Some(&root), |it| it.name_constraints = Some(limits))
+        };
+        let (fitting, unfitting) = (limited("a.test"), limited("b.test"));
+        let with_mailbox = |between: &Issuer| {
+            shown_with(&[between, &root], |it| {
+                it.subject_alt_names.push(mailbox.clone())
+            })
+        };
+        let critical = |name: &[u64], value: &[u8]| {
+            let mut one = CustomExtension::from_oid_content(name, value.to_vec());
+            one.set_criticality(true);
+            shown_with(&[&root], |it| it.custom_extensions = vec![one])
+        };
+        // One policy, which is any.
+        let policies = critical(
+            &[2, 5, 29, 32],
+            &[0x30, 8, 0x30, 6, 6, 4, 0x55, 0x1d, 0x20, 0],
+        );
+        let unknown = critical(&[1, 2, 3, 4], &[5, 0]);
+        let named = |name: &str| {
+            let name = SanType::DnsName(name.try_into().unwrap());
+            shown_with(&[&root], |it| it.subject_alt_names = vec![name])
+        };
+        let authority = shown_with(&[&root], |it| {
+            it.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
+        });
+        let old = shown_with(&[&root], |it| {
+            it.not_after = rcgen::date_time_ymd(2002, 1, 1)
+        });
+        let good = shown(&[&root]);
+        let changed = |at: usize, one: CertificateDer<'static>| {
+            let mut changed = (good.0.clone(), good.1.clone_key());
+            changed.0[at] = one;
+            changed
+        };
+        let first = changed(0, first_version(&good.0[0]));
+        let (long, unknown_way) = (signed_as(&good.0[0], 4), signed_as(&good.0[0], 1));
+        let (long, unknown_way) = (changed(0, long), changed(0, unknown_way));
+        let by_p521 = changed(1, with_field(root.der(), KEY, &key_on(P521)));
+        let by_short = changed(1, with_field(root.der(), KEY, &key_of_rsa(1024)));
+        let mut all: Vec<Issuer> = Vec::new();
+        for _ in 0..8 {
+            all.push(issuer(all.last(), |_| ()));
+        }
+        let many = shown(&all.iter().rev().collect::<Vec<_>>());
+        let few = shown(&all[..6].iter().rev().collect::<Vec<_>>());
+
+        for (what, shown, is_beyond) in [
+            ("its own of version 1", first, true),
+            ("signed with SHA-512", long, true),
+            ("signed with SHA-224", unknown_way, false),
+            ("signed on P-521", by_p521, true),
+            ("signed by RSA, as it does not say", by_short, false),
+            ("may sign others", authority, true),
+            ("policies that are critical", policies, true),
+            ("something critical that nobody knows", unknown, false),
+            ("seven between", many, true),
+            ("a star in front of one part", named("*.test"), true),
+            ("a star for others", named("*.b.test"), false),
+            ("another name", named("b.test"), false),
+            (
+                "limits for mailboxes that fit",
+                with_mailbox(&fitting),
+                true,
+            ),
+            (
+                "limits for mailboxes that do not",
+                with_mailbox(&unfitting),
+                false,
+            ),
+            ("too old", old, false),
+        ] {
+            let pinned = digest(shown.0.last().unwrap());
+            let options = Options {
+                name: "a.test",
+                fingerprint: &pinned,
+                ..Options::default()
+            };
+            let why = refused(&shown.0, &shown.1, options).await;
+            let is_undone = why.kind() == ErrorKind::Unsupported;
+            assert_eq!(is_undone, is_beyond, "{what}: {why}");
+            assert!(
+                why.to_string()
+                    .starts_with("Clash Core: near:1 connect error: "),
+                "{why}"
+            );
+        }
+        let pinned = digest(few.0.last().unwrap());
+        let options = Options {
+            name: "a.test",
+            fingerprint: &pinned,
+            ..Options::default()
+        };
+        assert_eq!(greet(&few, None, options).await, Ok(()));
+        // Nobody has to know who signed it to see that its own key is of no use here.
+        let anyone = Options {
+            name: "a.test",
+            skip_cert_verify: true,
+            ..Options::default()
+        };
+        for (bits, is_beyond) in [(512, false), (1024, true), (2040, true), (2048, false)] {
+            let shown = changed(0, with_field(&good.0[0], KEY, &key_of_rsa(bits)));
+            let why = refused(&shown.0, &shown.1, anyone).await;
+            assert_eq!(
+                why.kind() == ErrorKind::Unsupported,
+                is_beyond,
+                "{bits}: {why}"
+            );
+        }
+        for (name, is_beyond) in [
+            ("-a.test", true),
+            ("b\u{fc}cher.example", true),
+            ("", false),
+        ] {
+            let options = Options { name, ..anyone };
+            let why = refused(&good.0, &good.1, options).await;
+            assert_eq!(
+                why.kind() == ErrorKind::Unsupported,
+                is_beyond,
+                "{name}: {why}"
+            );
+        }
+    }
+
+    /// Servers of DNS are greeted in another way, and there it is the same.
+    #[tokio::test]
+    async fn what_only_this_core_refuses_of_others_is_told_apart_as_well() {
+        let (own, key) = shown(&[&issuer(None, |_| ())]);
+        let short = with_field(&own[0], KEY, &key_of_rsa(1024));
+        for (name, own, anyone, is_beyond) in [
+            ("a.test", &short, true, true),
+            ("-a.test", &own[0], true, true),
+            ("", &own[0], true, false),
+            // The system does not know it, whatever it is.
+            ("a.test", &own[0], false, false),
+        ] {
+            let key = CRYPTO.key_provider.load_private_key(key.clone_key());
+            let shown = CertifiedKey::new(vec![own.clone()], key.unwrap());
+            let setup = ServerConfig::builder_with_provider(Arc::clone(&CRYPTO))
+                .with_safe_default_protocol_versions()
+                .unwrap()
+                .with_no_client_auth()
+                .with_cert_resolver(Arc::new(SingleCertAndKey::from(shown)));
+            let greeter = TlsAcceptor::from(Arc::new(setup));
+            let trust = crate::tls::Trust {
+                anyone,
+                ..Default::default()
+            };
+            let client = crate::tls::Client::new(trust, &[]).unwrap();
+            let (near, far) = duplex(1 << 16);
+            let (opened, _) = tokio::join!(client.connect(name, near), greeter.accept(far));
+            let why = opened.err().unwrap();
+            assert_eq!(
+                why.kind() == ErrorKind::Unsupported,
+                is_beyond,
+                "{name}: {why}"
+            );
+        }
+    }
+
+    /// A way to a server that can be gone more than once.
+    struct Often(Box<dyn Fn() -> Option<BoxStream> + Send + Sync>);
+
+    impl Way for Often {
+        fn name(&self) -> String {
+            "often:1".to_owned()
+        }
+
+        fn stream(&self) -> Opening<'_, BoxStream> {
+            let stream = self.0().ok_or(ErrorKind::ConnectionRefused.into());
+            Box::pin(async { stream })
+        }
+
+        fn address(&self, _: Option<IpVersion>) -> Opening<'_, SocketAddr> {
+            unreachable!("nobody asks")
+        }
+
+        fn packets(&self, _: SocketAddr) -> Opening<'_, BoxPackets> {
+            unreachable!("nobody asks")
+        }
+
+        fn file(&self, _: &str) -> Result<PathBuf, Error> {
+            unreachable!("nobody asks")
+        }
+    }
+
+    /// The bytes of a greeting.
+    async fn greeting_on(stream: &mut (impl tokio::io::AsyncRead + Unpin)) -> Vec<u8> {
+        let mut heard = vec![0; 5];
+        stream.read_exact(&mut heard).await.unwrap();
+        let length = u16::from_be_bytes([heard[3], heard[4]]);
+        heard.resize(5 + usize::from(length), 0);
+        stream.read_exact(&mut heard[5..]).await.unwrap();
+        heard
+    }
+
+    /// Whether a cipher is among those of a greeting. They come behind what is random and a number of as many bytes.
+    fn offers(greeting: &[u8], cipher: [u8; 2]) -> bool {
+        let length = usize::from(u16::from_be_bytes([greeting[76], greeting[77]]));
+        greeting[78..78 + length].chunks(2).any(|one| one == cipher)
+    }
+
+    /// A server that takes nothing of what it is offered says no more than that. Whether it takes what the reference offers is
+    /// seen by offering that.
+    #[tokio::test]
+    async fn a_server_that_refuses_a_greeting_is_offered_what_the_reference_offers() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        // Only with CBC, never, only once, and for another reason.
+        let refused = [21, 3, 3, 0, 2, 2, 40];
+        let old = [21, 3, 3, 0, 2, 2, 70];
+        let cbc = [0xc0, 0x13];
+        for (what, alert, takes_cbc, is_there, tried) in [
+            ("it only takes CBC", refused, true, 2, 2),
+            ("it takes nobody", refused, false, 2, 2),
+            ("it is gone", refused, true, 1, 2),
+            ("it is too old", old, true, 2, 1),
+        ] {
+            let count = Arc::new(AtomicUsize::new(0));
+            let counter = Arc::clone(&count);
+            let way = Often(Box::new(move || {
+                if counter.fetch_add(1, Ordering::SeqCst) >= is_there {
+                    return None;
+                }
+                let (near, mut far) = duplex(1 << 16);
+                tokio::spawn(async move {
+                    let greeting = greeting_on(&mut far).await;
+                    let answer = if takes_cbc && offers(&greeting, cbc) {
+                        [22, 3, 3, 0, 2, 2, 0]
+                    } else {
+                        alert
+                    };
+                    far.write_all(&answer).await.unwrap();
+                });
+                Some(Box::new(near))
+            }));
+            let options = Options {
+                name: "a.test",
+                protocols: &["h2", "http/1.1"],
+                skip_cert_verify: true,
+                ..Options::default()
+            };
+            let why = open(&way, Some(options)).await.err().unwrap();
+            let is_beyond = why.kind() == ErrorKind::Unsupported;
+            assert_eq!(
+                is_beyond,
+                takes_cbc && is_there == 2 && tried == 2,
+                "{what}: {why}"
+            );
+            assert!(
+                why.to_string().contains("received fatal alert: "),
+                "{what}: {why}"
+            );
+            assert_eq!(count.load(Ordering::SeqCst), tried, "{what}");
+        }
+    }
+
     /// Anyone can show the certificate of a server. Only the server has its key.
     #[tokio::test]
     async fn a_server_has_to_have_the_key_of_what_it_shows() {
