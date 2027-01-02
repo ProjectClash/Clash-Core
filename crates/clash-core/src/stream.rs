@@ -21,7 +21,7 @@ pub type BoxStream = Box<dyn Stream>;
 /// A stream whose next bytes can be looked at before they are taken.
 pub struct Peekable<S> {
     inner: S,
-    /// Takes no memory while it is empty and the stream has nothing either.
+    /// Takes no memory while it is empty: nobody may read from the stream again.
     held: Vec<u8>,
     /// How many of the held bytes were taken.
     taken: usize,
@@ -56,7 +56,7 @@ impl<S: AsyncRead + Unpin> Peekable<S> {
     fn pass_over(&mut self, count: usize) {
         self.taken += count;
         if self.taken == self.held.len() {
-            self.held.clear();
+            self.held = Vec::new();
             self.taken = 0;
         }
     }
@@ -68,20 +68,11 @@ impl<S: AsyncRead + Unpin> Peekable<S> {
         poll_fn(|cx| {
             let mut room = [const { MaybeUninit::uninit() }; 2048];
             let mut room = ReadBuf::uninit(&mut room);
-            ready!(self.poll_inner(cx, &mut room))?;
+            ready!(Pin::new(&mut self.inner).poll_read(cx, &mut room))?;
             self.held.extend_from_slice(room.filled());
             Poll::Ready(Ok(room.filled().len()))
         })
         .await
-    }
-
-    /// Reads from the stream itself. Gives the memory back if there is nothing in it and nothing comes.
-    fn poll_inner(&mut self, cx: &mut Context<'_>, room: &mut ReadBuf<'_>) -> Poll<io::Result<()>> {
-        let read = Pin::new(&mut self.inner).poll_read(cx, room);
-        if read.is_pending() && self.held.is_empty() {
-            self.held = Vec::new();
-        }
-        read
     }
 
     /// Takes exactly so many bytes.
@@ -131,7 +122,7 @@ impl<S: AsyncRead + Unpin> AsyncRead for Peekable<S> {
         buf: &mut ReadBuf<'_>,
     ) -> Poll<io::Result<()>> {
         if self.held().is_empty() {
-            return self.poll_inner(cx, buf);
+            return Pin::new(&mut self.inner).poll_read(cx, buf);
         }
         let count = self.held().len().min(buf.remaining());
         buf.put_slice(&self.held()[..count]);
@@ -309,7 +300,10 @@ impl AsyncWrite for Nothing {
 #[cfg(test)]
 mod tests {
     use super::{BoxStream, Peekable};
-    use tokio::io::{AsyncReadExt, AsyncWriteExt, duplex};
+    use std::io::{self, ErrorKind};
+    use std::pin::Pin;
+    use std::task::{Context, Poll};
+    use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt, ReadBuf, duplex, join, sink};
 
     #[tokio::test]
     async fn what_was_looked_at_is_read_first() {
@@ -371,6 +365,74 @@ mod tests {
             let waited = tokio::time::timeout(std::time::Duration::ZERO, waits).await;
             assert!(waited.is_err(), "nothing was sent");
             assert_eq!(stream.held.capacity(), 0);
+        }
+    }
+
+    /// Has so many bytes, then fails once, and then ends.
+    struct Breaks {
+        left: usize,
+        is_broken: bool,
+    }
+
+    impl AsyncRead for Breaks {
+        fn poll_read(
+            mut self: Pin<&mut Self>,
+            _: &mut Context<'_>,
+            buf: &mut ReadBuf<'_>,
+        ) -> Poll<io::Result<()>> {
+            if self.left == 0 && !self.is_broken {
+                self.is_broken = true;
+                return Poll::Ready(Err(ErrorKind::ConnectionReset.into()));
+            }
+            let count = self.left.min(buf.remaining());
+            buf.put_slice(&vec![7; count]);
+            self.left -= count;
+            Poll::Ready(Ok(()))
+        }
+    }
+
+    /// Nobody may ever read from it again: it is at its end, or broken, or its receiver takes nothing.
+    #[tokio::test]
+    async fn memory_goes_with_the_last_byte_that_was_in_it() {
+        for taken in [0, 1, 12_000] {
+            for way in 0..5 {
+                let mut stream = Peekable::new(join(
+                    Breaks {
+                        left: 12_000,
+                        is_broken: false,
+                    },
+                    sink(),
+                ));
+                while stream.held().len() < 12_000 {
+                    stream.more().await.unwrap();
+                }
+                let first = stream.take_held(taken);
+                assert!(first.iter().all(|byte| *byte == 7) && first.len() == taken);
+                let left = 12_000 - taken;
+                match way {
+                    0 => assert_eq!(stream.take_held(left).len(), left),
+                    1 => assert_eq!(stream.take_held(usize::MAX).len(), left),
+                    2 => drop(stream.read_exact(&mut vec![0; left]).await.unwrap()),
+                    3 => {
+                        for _ in 0..left {
+                            assert_eq!(stream.exactly().await.unwrap(), [7]);
+                        }
+                    }
+                    _ => {
+                        let (mut reader, _) = stream.split();
+                        reader.read_exact(&mut vec![0; left]).await.unwrap();
+                        assert_eq!(reader.held.capacity(), 0, "{taken} {way}");
+                        let held = reader.take_held(usize::MAX);
+                        stream.rejoin(held);
+                    }
+                }
+                assert_eq!(stream.held.capacity(), 0, "{taken} {way}");
+                // It is broken, and after that at its end.
+                assert!(stream.more().await.is_err());
+                assert_eq!(stream.held.capacity(), 0, "{taken} {way}");
+                assert_eq!(stream.more().await.unwrap(), 0);
+                assert_eq!(stream.held.capacity(), 0, "{taken} {way}");
+            }
         }
     }
 }
