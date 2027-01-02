@@ -2,7 +2,6 @@ use std::collections::BTreeSet;
 use std::io;
 use std::pin::Pin;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::task::{Context, Poll};
 use std::time::Duration;
 
@@ -13,6 +12,7 @@ use bytes::Bytes;
 use tokio::io::{
     AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufWriter, DuplexStream, ReadBuf, duplex,
 };
+use tokio::sync::Notify;
 use tokio::time::timeout;
 
 use super::open;
@@ -547,8 +547,8 @@ async fn the_server_is_told_not_to_push() {
     .await;
 }
 
-/// Notes whether it heard that nothing follows.
-struct Ending(DuplexStream, Arc<AtomicBool>);
+/// Says when it heard that nothing follows.
+struct Ending(DuplexStream, Arc<Notify>);
 
 impl AsyncRead for Ending {
     fn poll_read(
@@ -574,7 +574,7 @@ impl AsyncWrite for Ending {
     }
 
     fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
-        self.1.store(true, Relaxed);
+        self.1.notify_one();
         Pin::new(&mut self.0).poll_shutdown(cx)
     }
 }
@@ -584,8 +584,8 @@ impl AsyncWrite for Ending {
 async fn the_stream_below_hears_of_the_end() {
     soon(async {
         let (client, server) = duplex(1 << 16);
-        let is_ended = Arc::new(AtomicBool::new(false));
-        let client = Box::new(Ending(client, Arc::clone(&is_ended)));
+        let has_ended = Arc::new(Notify::new());
+        let client = Box::new(Ending(client, Arc::clone(&has_ended)));
         let options = options(&["a.test"], "/");
         let (stream, _asked) = tokio::join!(open(client, &options), async {
             let (request, mut respond) = accept(server).await;
@@ -593,9 +593,7 @@ async fn the_stream_below_hears_of_the_end() {
             (request, sender)
         });
         drop(stream.unwrap());
-        while !is_ended.load(Relaxed) {
-            tokio::time::sleep(Duration::from_millis(1)).await;
-        }
+        has_ended.notified().await;
     })
     .await;
 }
