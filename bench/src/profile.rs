@@ -10,10 +10,12 @@ const RULES: usize = 20_000;
 const NAMES: usize = 100_000;
 const NETS: usize = 20_000;
 
-/// The names of the targets are this machine, so that no server for names is asked. Lines of the log for each connection
+/// Clients come to more than one address, but only from here. The names of the targets are this machine, so that no server for names is asked. Lines of the log for each connection
 /// would measure the log.
 fn head(targets: Ipv4Addr) -> String {
-    format!("mixed-port: {PORT}\nlog-level: silent\nhosts: {{'+.example.com': {targets}}}\n")
+    format!(
+        "mixed-port: {PORT}\nallow-lan: true\nlan-allowed-ips: [127.0.0.0/8]\nlog-level: silent\nhosts: {{'+.example.com': {targets}}}\n"
+    )
 }
 
 /// Everything goes out directly.

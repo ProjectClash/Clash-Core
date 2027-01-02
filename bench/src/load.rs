@@ -11,6 +11,10 @@ use crate::Result;
 
 /// How many clients make connections at the same time, and how many threads answer them.
 const CLIENTS: usize = 16;
+/// How many addresses the core has for its clients, and the servers for the core. A system has some 28,000 ports to come from,
+/// and keeps each for a minute after use. Once half of them went to one address it looks through all for every new
+/// connection, which takes 400 µs in place of 16: that would be measured, and not a core. Real targets are many as well.
+const SPREAD: usize = 16;
 /// How much is read and written at once. It is more than either core takes, so that it does not hold them up.
 const PIECE: usize = 256 * 1024;
 /// Nothing here takes that long. A core that does not answer should be noticed.
@@ -24,8 +28,8 @@ pub struct Servers {
     pub down: SocketAddr,
     /// Reads for as long as somebody sends.
     pub up: SocketAddr,
-    /// Gives one byte back.
-    pub echo: SocketAddr,
+    /// Each gives one byte back.
+    pub echo: Vec<SocketAddr>,
     /// Gives one byte back, and stays there.
     pub quiet: SocketAddr,
     held: Arc<Mutex<Vec<TcpStream>>>,
@@ -50,12 +54,16 @@ impl Servers {
                     while stream.read(&mut piece).is_ok_and(|count| count > 0) {}
                 });
             })?,
-            echo: serve(address, CLIENTS, |mut stream| {
-                if echo(&mut stream).is_ok() {
-                    // The client closes first, as most do.
-                    let _ = stream.read(&mut [0]);
-                }
-            })?,
+            echo: (0..SPREAD)
+                .map(|_| {
+                    serve(address, CLIENTS, |mut stream| {
+                        if echo(&mut stream).is_ok() {
+                            // The client closes first, as most do.
+                            let _ = stream.read(&mut [0]);
+                        }
+                    })
+                })
+                .collect::<Result<_>>()?,
             quiet: serve(address, 1, move |mut stream| {
                 if echo(&mut stream).is_ok() {
                     hold.lock()
@@ -123,39 +131,48 @@ fn serve(
 
 /// What a client asks a core for.
 #[derive(Clone, Copy)]
-pub struct Target {
-    at: SocketAddr,
+pub struct Target<'a> {
+    /// They are taken in turns.
+    at: &'a [SocketAddr],
     named: bool,
 }
 
-impl Target {
-    pub fn address(at: SocketAddr) -> Self {
+impl<'a> Target<'a> {
+    pub fn address(at: &'a [SocketAddr]) -> Self {
         Self { at, named: false }
     }
 
     /// By a name, another one each time, which the profiles say is this machine.
-    pub fn name(at: SocketAddr) -> Self {
+    pub fn name(at: &'a [SocketAddr]) -> Self {
         Self { at, named: true }
     }
 
+    fn at(self, number: usize) -> SocketAddr {
+        self.at[number % self.at.len()]
+    }
+
     fn write(self, number: usize, to: &mut Vec<u8>) {
+        let at = self.at(number);
         if self.named {
             let name = format!("t{number}.example.com");
             to.extend([3, name.len() as u8]);
             to.extend(name.bytes());
-        } else if let IpAddr::V4(address) = self.at.ip() {
+        } else if let IpAddr::V4(address) = at.ip() {
             to.push(1);
             to.extend(address.octets());
         }
-        to.extend(self.at.port().to_be_bytes());
+        to.extend(at.port().to_be_bytes());
     }
 }
 
 /// Connects through a core, and waits for its word that it is done. Without one it goes to the target by itself.
 fn connect(core: Option<u16>, target: Target, number: usize) -> Result<TcpStream> {
     let mut stream = match core {
-        Some(port) => TcpStream::connect((Ipv4Addr::LOCALHOST, port))?,
-        None => TcpStream::connect(target.at)?,
+        Some(port) => {
+            let address = Ipv4Addr::new(127, 0, 0, 1 + (number % SPREAD) as u8);
+            TcpStream::connect((address, port))?
+        }
+        None => TcpStream::connect(target.at(number))?,
     };
     stream.set_nodelay(true)?;
     stream.set_read_timeout(Some(PATIENCE))?;
@@ -191,7 +208,7 @@ fn once(core: Option<u16>, target: Target, number: usize) -> Result<TcpStream> {
 
 /// A connection that was of use once, and says nothing from now on.
 pub fn quiet(core: Option<u16>, at: SocketAddr, number: usize) -> Result<TcpStream> {
-    once(core, Target::address(at), number)
+    once(core, Target::address(&[at]), number)
 }
 
 /// Makes connections one after the other, and says how long each took until its first byte was back.
@@ -250,7 +267,7 @@ fn flow(
 ) -> Result<(u64, Duration)> {
     let (bytes, done) = (AtomicU64::new(0), AtomicBool::new(false));
     let streams: Vec<_> = (0..count)
-        .map(|_| connect(core, Target::address(at), 0).map(Mutex::new))
+        .map(|_| connect(core, Target::address(&[at]), 0).map(Mutex::new))
         .collect::<Result<_>>()?;
     let ready = Barrier::new(count);
     let start = Instant::now();
@@ -296,9 +313,9 @@ mod tests {
     #[test]
     fn a_target_is_written_as_socks5_says() {
         let (mut address, mut name) = (Vec::new(), Vec::new());
-        Target::address("192.0.2.7:4660".parse().unwrap()).write(5, &mut address);
+        Target::address(&["192.0.2.7:4660".parse().unwrap()]).write(5, &mut address);
         assert_eq!(address, [1, 192, 0, 2, 7, 0x12, 0x34]);
-        Target::name("192.0.2.7:80".parse().unwrap()).write(5, &mut name);
+        Target::name(&["192.0.2.7:80".parse().unwrap()]).write(5, &mut name);
         assert_eq!(name, b"\x03\x0et5.example.com\x00\x50");
     }
 

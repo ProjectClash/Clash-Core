@@ -83,7 +83,7 @@ impl Binaries {
 
     /// Starts a core, and waits until a connection to `echo` goes all the way. That it listens says less: mihomo closes what
     /// comes before all of it has started.
-    pub fn start(&self, side: usize, profile: &str, echo: SocketAddr) -> Result<Running> {
+    pub fn start(&self, side: usize, profile: &str, echo: &[SocketAddr]) -> Result<Running> {
         if TcpStream::connect(("127.0.0.1", PORT)).is_ok() {
             return Err(format!("something listens on port {PORT} already").into());
         }

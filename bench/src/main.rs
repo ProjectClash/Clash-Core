@@ -104,7 +104,7 @@ fn run(options: &Options) -> Result<()> {
             };
             let in_step = |step| move |why| format!("{step}: {why}");
             reading(&binaries, side, &servers, &mut add).map_err(in_step("reading"))?;
-            let core = binaries.start(side, &profile::small(servers.address), servers.echo)?;
+            let core = binaries.start(side, &profile::small(servers.address), &servers.echo)?;
             traffic(Some(&core), &servers, options.time, &mut add).map_err(in_step("traffic"))?;
             drop(core);
             quiet(&binaries, side, &servers, &mut add).map_err(in_step("quiet"))?;
@@ -137,7 +137,7 @@ fn traffic(core: Option<&Running>, servers: &Servers, time: Duration, add: Add) 
     let port = core.map(|core| core.port);
     let cpu = || core.map(Running::cpu).transpose();
     // Whatever is made only once is not what is looked for.
-    load::alone(port, Target::address(servers.echo), 200)?;
+    load::alone(port, Target::address(&servers.echo), 200)?;
 
     for (count, how) in [(1, "1 connection"), (MANY, "64 connections")] {
         for (way, server) in [("down", servers.down), ("up", servers.up)] {
@@ -158,7 +158,7 @@ fn traffic(core: Option<&Running>, servers: &Servers, time: Duration, add: Add) 
         }
     }
 
-    let mut times = load::alone(port, Target::address(servers.echo), ALONE)?;
+    let mut times = load::alone(port, Target::address(&servers.echo), ALONE)?;
     times.sort_unstable();
     for (what, at) in [
         ("first byte of a new connection, median", ALONE / 2),
@@ -169,7 +169,7 @@ fn traffic(core: Option<&Running>, servers: &Servers, time: Duration, add: Add) 
     ] {
         add(what, "µs", Better::Less, times[at].as_secs_f64() * 1e6);
     }
-    let took = load::crowd(port, Target::address(servers.echo), CROWD)?;
+    let took = load::crowd(port, Target::address(&servers.echo), CROWD)?;
     add(
         "new connections",
         "per s",
@@ -181,7 +181,7 @@ fn traffic(core: Option<&Running>, servers: &Servers, time: Duration, add: Add) 
 
 /// Memory with connections that are open and say nothing.
 fn quiet(binaries: &Binaries, side: usize, servers: &Servers, add: Add) -> Result<()> {
-    let core = binaries.start(side, &profile::small(servers.address), servers.echo)?;
+    let core = binaries.start(side, &profile::small(servers.address), &servers.echo)?;
     let mut look = |core: &Running, what: &str| -> Result<()> {
         let (own, all) = core.memory()?;
         add(&format!("memory, {what}"), "MB", Better::Less, own);
@@ -225,10 +225,10 @@ fn matching(binaries: &Binaries, side: usize, servers: &Servers, add: Add) -> Re
         ("small", profile::small(servers.address)),
         ("large", profile::large(servers.address)),
     ] {
-        let core = binaries.start(side, &text, servers.echo)?;
-        load::crowd(Some(core.port), Target::name(servers.echo), 1_000)?;
+        let core = binaries.start(side, &text, &servers.echo)?;
+        load::crowd(Some(core.port), Target::name(&servers.echo), 1_000)?;
         let before = core.cpu()?;
-        load::crowd(Some(core.port), Target::name(servers.echo), CROWD)?;
+        load::crowd(Some(core.port), Target::name(&servers.echo), CROWD)?;
         let each = (core.cpu()? - before).as_secs_f64() * 1e6 / CROWD as f64;
         add(
             &format!("CPU for a new connection, {what} profile"),
