@@ -30,6 +30,7 @@ mod providers;
 )]
 mod proxies;
 pub mod rules;
+pub mod sniff;
 mod socket;
 mod stations;
 pub mod stream;
