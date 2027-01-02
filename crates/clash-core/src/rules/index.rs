@@ -395,6 +395,163 @@ mod tests {
         assert!(tries(100_000) <= tries(100) + 10, "{}", tries(100_000));
     }
 
+    /// A rule on a keyword, which may be empty, as a profile cannot write it.
+    fn keyword(payload: &str, target: &str) -> Rule {
+        Rule {
+            payload: payload.into(),
+            target: target.into(),
+            matcher: Matcher::DomainKeyword,
+        }
+    }
+
+    /// However many keywords there are, a name is gone through once, with a few looks for each of its bytes.
+    #[test]
+    fn many_keywords_try_no_more_rules_than_few() {
+        // Some share a start, some an end, and some both.
+        let shapes: [fn(usize) -> String; 5] = [
+            |n| format!("keyword{n}"),
+            |n| format!("{n}keyword"),
+            |n| format!("key{n}word"),
+            |n| format!("{n:05}"),
+            |n| format!("{:x}", n.wrapping_mul(0x9e37_79b9_7f4a_7c15)),
+        ];
+        for shape in shapes {
+            let tries = |count: usize, host: &str, from: usize, place: Option<usize>| {
+                let rules = (0..count).map(|n| keyword(&shape(n), "A")).collect();
+                let (list, lists) = (RuleList::new(rules), Lists::default());
+                let connection = Connection {
+                    host: host.to_owned(),
+                    ..Connection::default()
+                };
+                let before = tried();
+                let found = list.find(from, &connection, Looked::default(), &lists);
+                assert_eq!(found, Ok(place.map(|at| (at, "A"))), "{host} from {from}");
+                tried() - before
+            };
+            let last = shape(99_999);
+            for (host, from, place) in [
+                ("www.nowhere.example".to_owned(), 0, None),
+                ("key.word.keyword.example".to_owned(), 0, None),
+                (format!("www.{last}.example"), 12_000, Some(99_999)),
+                (format!("www.{last}.example"), 100_000, None),
+            ] {
+                let tries = tries(100_000, &host, from, place);
+                let most = 8 * host.len();
+                assert!(tries <= most, "{host} from {from}: {tries} of {most}");
+            }
+        }
+    }
+
+    /// One keyword may come very often, and each time be passed over.
+    #[test]
+    fn a_keyword_that_comes_again_is_found_from_any_number_on() {
+        let rules = (0..100_000).map(|n| keyword(["again", "other"][n % 2], "PASS"));
+        let (list, lists) = (RuleList::new(rules.collect()), Lists::default());
+        let connection = Connection {
+            host: "once.again.example".to_owned(),
+            ..Connection::default()
+        };
+        for from in [0, 1, 2, 49_999, 77_777, 99_997, 99_998, 99_999] {
+            let before = tried();
+            let found = list.find(from, &connection, Looked::default(), &lists);
+            let next = from.next_multiple_of(2);
+            let place = (next < 100_000).then_some((next, "PASS"));
+            assert_eq!(found, Ok(place), "{from}");
+            let tries = tried() - before;
+            assert!(tries <= 8 * 18, "{from}: {tries}");
+        }
+    }
+
+    /// Keywords that overlap, lie within each other, come twice, are empty or hold bytes beyond ASCII, among other rules.
+    #[test]
+    fn keywords_give_what_trying_every_rule_gives() {
+        let mut state = 98_u64;
+        let mut random = |below: usize| {
+            state = state.wrapping_mul(0x5851_f42d_4c95_7f2d).wrapping_add(1);
+            (state >> 33) as usize % below
+        };
+        let mut lists = Lists::default();
+        let sub = ["ab", "b", "é", "a"];
+        let sub = sub.iter().enumerate();
+        let sub = sub.map(|(at, word)| keyword(word, ["X", "PASS-RULE"][at % 2]));
+        lists
+            .sub_rules
+            .insert("sub".to_owned(), RuleList::new(sub.collect()));
+        // The more letters there are, the longer the words have to be to lie within each other.
+        let letters = [
+            &["a", "b"][..],
+            &["a", "b", "c", ".", "-", "1", "é"],
+            &["ab", "ß", "例", "\0", "x", "\u{10ffff}", "abcdefgh"],
+        ];
+        let (mut hits, mut misses) = (0, 0);
+        for round in 0..600 {
+            let letters = letters[random(3)];
+            let longest = [3, 6, 20][random(3)];
+            let mut word = |most: usize| -> String {
+                let count = random(most + 1);
+                (0..count).map(|_| letters[random(letters.len())]).collect()
+            };
+            let words: Vec<String> = (0..60).map(|_| word(longest)).collect();
+            let hosts: Vec<String> = (0..20).map(|_| word(40)).collect();
+            let empty = random(4) == 0;
+            let count = [0, 1, 2, 5, 20, 300][random(6)];
+            let rules: Vec<_> = (0..count)
+                .map(|_| {
+                    let target = ["A", "B", "PASS-RULE"][random(3)];
+                    let line = match random(40) {
+                        0 => format!("PROCESS-NAME,curl,{target}"),
+                        1 => "SUB-RULE,(NETWORK,tcp),sub".to_owned(),
+                        2 => format!("IP-CIDR,192.0.2.0/24,{target}"),
+                        3 => format!("DOMAIN,{},{target}", hosts[random(20)]),
+                        _ => {
+                            let word = &words[random(60)];
+                            let word = if empty || !word.is_empty() {
+                                word
+                            } else {
+                                "no"
+                            };
+                            return keyword(word, target);
+                        }
+                    };
+                    Rule::parse(&line, &Geo::default()).unwrap_or_else(|_| keyword("a", target))
+                })
+                .collect();
+            let list = RuleList::new(rules);
+            for host in hosts.iter().map(String::as_str).chain(["", "a", "AB.É"]) {
+                let connection = Connection {
+                    host: host.to_owned(),
+                    dst_ip: [None, Some([192, 0, 2, 1].into())][random(2)],
+                    process: ["", "curl"][random(2)].to_owned(),
+                    ..Connection::default()
+                };
+                let looked = Looked {
+                    address: random(4) > 0,
+                    process: random(4) > 0,
+                };
+                // As whoever passes rules over does it, from wherever it starts.
+                let mut from = random(list.rules().len() + 1) * random(2);
+                loop {
+                    let one_by_one = (from..list.rules().len()).find_map(|at| {
+                        let target = list.rules()[at].apply(&connection, looked, &lists);
+                        target.map(|target| Some((at, target?))).transpose()
+                    });
+                    let found = list.find(from, &connection, looked, &lists);
+                    assert_eq!(
+                        found,
+                        one_by_one.transpose(),
+                        "round {round}: {connection:?} {looked:?} {from} {list:?}"
+                    );
+                    match found {
+                        Ok(Some((at, _))) => from = at + 1,
+                        _ => break misses += 1,
+                    }
+                    hits += 1;
+                }
+            }
+        }
+        assert!(hits > 100_000 && misses > 10_000, "{hits} {misses}");
+    }
+
     #[test]
     fn rules_stay_small() {
         assert!(size_of::<Rule>() <= 72, "{}", size_of::<Rule>());
