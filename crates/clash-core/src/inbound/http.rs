@@ -8,7 +8,7 @@ use tokio::io::{AsyncRead, AsyncWriteExt};
 use tokio::net::TcpStream;
 use tokio::time::timeout;
 
-use super::{Client, join::join, relay};
+use super::{Client, leave, relay};
 use crate::base64::{Letters, decode, encode};
 use crate::http1::{Body, Head, copy_body};
 use crate::net::split_host_port;
@@ -277,8 +277,6 @@ fn is_of_client(why: &io::Error) -> bool {
 const REPEATABLE: [&str; 4] = ["GET", "HEAD", "OPTIONS", "TRACE"];
 /// How long a server may take to say that it wants the body.
 const WANTS_BODY: Duration = Duration::from_secs(1);
-/// How much of a connection that was upgraded is held on its way through, for each direction.
-const UPGRADED: usize = 8 * 1024;
 /// How much a client may send ahead before it is not listened to.
 const AHEAD: usize = 1 << 16;
 
@@ -371,7 +369,7 @@ async fn ask(
     Ok((head, true))
 }
 
-/// Passes on the answer to an upgrade, and after that whatever both sides say.
+/// Passes on the answer to an upgrade. Whatever both sides say after that is passed on once the greeting has returned.
 async fn upgrade(
     mut client: Peekable<TcpStream>,
     mut server: Server,
@@ -383,10 +381,7 @@ async fn upgrade(
         let body = head.answer_body("GET")?;
         return copy_body(&mut server.stream, &mut client, body).await;
     }
-    tokio::select! {
-        () = join(&mut client, server.stream, UPGRADED) => {}
-        () = server.guard.open.closed() => {}
-    }
+    leave(client, server.stream.into_box(), server.guard);
     Ok(())
 }
 
