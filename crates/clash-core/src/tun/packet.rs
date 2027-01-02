@@ -168,10 +168,20 @@ impl<'a> Packet<'a> {
             octets.map_or(Ipv6Addr::UNSPECIFIED, |octets| (*octets).into())
         };
         let (source, target) = (ip(8), ip(24));
+        // The rules would judge one address, and another one would be reached.
+        if source
+            .to_ipv4_mapped()
+            .or(target.to_ipv4_mapped())
+            .is_some()
+        {
+            return Err(Refused::Broken);
+        }
         let mut protocol = fixed[6];
         // Heads that only routers and the last station look at. Each is at least eight bytes long, so this ends.
         while let [next, size, ..] = *rest {
             let size = match protocol {
+                // A route with stations to come is for someone else.
+                43 if rest.get(3) != Some(&0) => return Err(Refused::Broken),
                 0 | 43 | 60 => (usize::from(size) + 1) * 8,
                 44 => {
                     // One that is the whole packet may say so, which means nothing.
@@ -319,7 +329,10 @@ impl Options {
                 return read;
             };
             match *option {
-                [2, 4, high, low] => read.largest = Some(u16::from_be_bytes([high, low])),
+                // Nobody means 0.
+                [2, 4, high, low] if high | low != 0 => {
+                    read.largest = Some(u16::from_be_bytes([high, low]));
+                }
                 [3, 3, scale] => read.scale = Some(scale.min(14)),
                 _ => {}
             }

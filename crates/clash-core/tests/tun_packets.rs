@@ -46,6 +46,17 @@ const PING: Echo<'_> = Echo {
     payload: b"ping",
 };
 
+/// A whole datagram.
+fn udp(source: SocketAddr, target: SocketAddr, payload: &[u8]) -> Option<Vec<u8>> {
+    write::udp(source, target, payload).map(|head| head.with(payload))
+}
+
+/// A whole segment.
+fn tcp(source: IpAddr, target: IpAddr, segment: &Segment<'_>) -> Vec<u8> {
+    let head = write::tcp(source, target, segment).expect("a packet");
+    head.with(segment.payload)
+}
+
 /// The segments in `SYN_V4` and `DATA_V6`.
 fn segments() -> [Segment<'static>; 2] {
     let opens = Segment {
@@ -111,51 +122,47 @@ fn packets_are_read() {
 
 #[test]
 fn packets_are_written() {
-    let mut out = vec![9; 99];
     for (is_v4, text) in [(true, UDP_V4), (false, UDP_V6)] {
         let (source, target) = ends(is_v4);
         let (source, target) = (SocketAddr::new(source, 5000), SocketAddr::new(target, 53));
-        assert!(write::udp(&mut out, source, target, b"hello"));
-        assert_eq!(out, bytes(text));
-        assert!(write::unreachable(&mut out, source, target, &HELLO));
-        assert_eq!(out, bytes(if is_v4 { REPORT_V4 } else { REPORT_V6 }));
+        assert_eq!(udp(source, target, b"hello"), Some(bytes(text)));
+        let report = bytes(if is_v4 { REPORT_V4 } else { REPORT_V6 });
+        assert_eq!(write::unreachable(source, target, &HELLO), Some(report));
     }
     let [opens, carries] = segments();
     for (is_v4, segment, text) in [(true, opens, SYN_V4), (false, carries, DATA_V6)] {
         let (source, target) = ends(is_v4);
-        assert!(write::tcp(&mut out, source, target, &segment));
-        assert_eq!(out, bytes(text));
+        assert_eq!(tcp(source, target, &segment), bytes(text));
     }
     for (is_v4, text) in [(true, REPLY_V4), (false, REPLY_V6)] {
         let (source, target) = ends(is_v4);
-        assert!(write::echo_reply(&mut out, source, target, &PING));
-        assert_eq!(out, bytes(text));
+        let reply = write::echo_reply(source, target, &PING);
+        assert_eq!(reply, Some(bytes(text)));
     }
 }
 
 /// In a datagram 0 means that there is no sum, so that one that comes out as 0 is written in another way.
 #[test]
 fn a_datagram_never_has_the_sum_zero() {
-    let (wanted, mut out) = (bytes(ZERO_SUM), Vec::new());
+    let wanted = bytes(ZERO_SUM);
     assert_eq!(wanted[26..28], [0xff, 0xff]);
     let (source, target) = ends(true);
     let (source, target) = (SocketAddr::new(source, 5000), SocketAddr::new(target, 53));
-    assert!(write::udp(&mut out, source, target, &wanted[28..]));
-    assert_eq!(out, wanted);
-    assert!(Packet::read(&out, true).is_ok());
+    assert!(Packet::read(&wanted, true).is_ok());
+    assert_eq!(udp(source, target, &wanted[28..]), Some(wanted));
 }
 
 #[test]
 fn what_cannot_be_a_packet_is_not_written() {
-    let (mut out, big) = (Vec::new(), vec![0; 65536]);
+    let big = vec![0; 65536];
     let (v4, v6) = (ends(true).0, ends(false).0);
     let at = |ip| SocketAddr::new(ip, 1);
-    assert!(!write::udp(&mut out, at(v4), at(v6), b""));
+    assert_eq!(udp(at(v4), at(v6), b""), None);
+    assert_eq!(write::unreachable(at(v4), at(v6), &HELLO), None);
     for (ip, most) in [(v4, 65535 - 28), (v6, 65535 - 8)] {
-        assert!(write::udp(&mut out, at(ip), at(ip), &big[..most]));
-        assert!(Packet::read(&out, true).is_ok());
-        assert!(!write::udp(&mut out, at(ip), at(ip), &big[..=most]));
-        assert!(out.is_empty());
+        let written = udp(at(ip), at(ip), &big[..most]).expect("a packet");
+        assert!(Packet::read(&written, true).is_ok());
+        assert_eq!(udp(at(ip), at(ip), &big[..=most]), None);
     }
 }
 
@@ -169,9 +176,8 @@ fn a_report_is_short() {
             ..HELLO
         };
         let (source, target) = (SocketAddr::new(source, 5000), SocketAddr::new(target, 53));
-        let mut out = Vec::new();
-        assert!(write::unreachable(&mut out, source, target, &asked));
-        assert_eq!(out.len(), most);
+        let report = write::unreachable(source, target, &asked);
+        assert_eq!(report.map(|report| report.len()), Some(most));
     }
 }
 
@@ -199,7 +205,9 @@ fn what_is_not_taken_is_told_apart() {
         (DATA_V6, 52, 0x60, Refused::Broken),
         // A first part, and a later one.
         (UDP_V4, 6, 0x20, Refused::Fragment),
+        (UDP_V4, 6, 0x10, Refused::Fragment),
         (UDP_V4, 7, 1, Refused::Fragment),
+        (UDP_V4, 7, 0x80, Refused::Fragment),
         // Other protocols, and other questions.
         (UDP_V4, 9, 47, Refused::Protocol(47)),
         (UDP_V4, 9, 58, Refused::Protocol(58)),
@@ -213,6 +221,63 @@ fn what_is_not_taken_is_told_apart() {
         assert_eq!(read, Err(wanted), "{text} {at} {value}");
     }
     assert_eq!(read(&[]), Err(Refused::Broken));
+}
+
+/// Which flag stands where is known to everyone.
+#[test]
+fn flags_have_their_places() {
+    let plain = bytes(DATA_V6);
+    for (bits, text) in [(1, "F"), (2, "S"), (4, "R"), (8, "P"), (16, "A")] {
+        let mut bytes = plain.clone();
+        bytes[53] = bits;
+        let read = Packet::read(&bytes, false).expect("a packet");
+        let Body::Tcp(segment) = read.body else {
+            panic!("no segment")
+        };
+        let flags = Flags {
+            fin: text == "F",
+            syn: text == "S",
+            rst: text == "R",
+            psh: text == "P",
+            ack: text == "A",
+        };
+        assert_eq!(segment.flags, flags);
+        // The start and the end of a stream take a place each.
+        let marks = u32::from(flags.syn || flags.fin);
+        assert_eq!(segment.length(), 3 + marks);
+        assert_eq!(tcp(read.source, read.target, &segment)[53], bits);
+    }
+}
+
+/// Only a datagram of IPv4 may have no sum, and no segment.
+#[test]
+fn a_segment_needs_its_sum() {
+    for (text, at) in [(SYN_V4, 36), (DATA_V6, 56), (ECHO_V4, 22), (ECHO_V6, 42)] {
+        let mut bytes = bytes(text);
+        bytes[at..at + 2].fill(0);
+        assert_eq!(Packet::read(&bytes, true), Err(Refused::Damaged), "{text}");
+    }
+}
+
+/// Each kind of addresses has an ICMP of its own.
+#[test]
+fn an_echo_belongs_to_its_kind() {
+    let (mut v4, mut v6) = (bytes(ECHO_V4), bytes(ECHO_V6));
+    (v4[9], v4[20]) = (58, 128);
+    (v6[6], v6[40]) = (1, 8);
+    assert_eq!(Packet::read(&v4, false), Err(Refused::Protocol(58)));
+    assert_eq!(Packet::read(&v6, false), Err(Refused::Protocol(1)));
+}
+
+/// An address of IPv4 in the head of IPv6 would be judged by one kind of rules and reached by the other.
+#[test]
+fn kinds_of_addresses_do_not_mix() {
+    for at in [8, 24] {
+        let mut bytes = bytes(UDP_V6);
+        bytes[at..at + 16].fill(0);
+        bytes[at + 10..at + 16].copy_from_slice(&[0xff, 0xff, 192, 0, 2, 1]);
+        assert_eq!(Packet::read(&bytes, false), Err(Refused::Broken), "{at}");
+    }
 }
 
 /// Each bit counts, and only if someone asked for that.
@@ -277,10 +342,17 @@ fn heads_between_are_passed() {
     // The number of the parts of a packet that was never cut.
     let whole = [&heads[..], &[17, 0, 0, 0, 1, 2, 3, 4]].concat();
     assert_eq!(read(&with(&whole)), Ok(true));
-    for place in [[0, 1], [0, 8]] {
+    for place in [[0, 1], [0, 8], [1, 0], [0x80, 0]] {
         let part = [&heads[..], &[17, 0], &place, &[1, 2, 3, 4]].concat();
         assert_eq!(read(&with(&part)), Err(Refused::Fragment));
     }
+    // A route that has not come to its end: the packet is for someone else.
+    let route = [17, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    let mut bytes = with(&route);
+    bytes[6] = 43;
+    assert_eq!(read(&bytes), Err(Refused::Broken));
+    bytes[43] = 0;
+    assert_eq!(read(&bytes), Ok(true));
     // One that is longer than the packet.
     assert_eq!(
         read(&with(&[17, 9, 0, 0, 0, 0, 0, 0])),
@@ -301,8 +373,7 @@ fn options_are_read_as_far_as_they_make_sense() {
             payload: options,
             ..Segment::default()
         };
-        let mut out = Vec::new();
-        assert!(write::tcp(&mut out, source, target, &segment));
+        let mut out = tcp(source, target, &segment);
         // What was written as bytes of the stream belongs to the head now.
         out[32] = (5 + u8::try_from(options.len() / 4).expect("a few")) << 4;
         let read = Packet::read(&out, false).expect("a packet");
@@ -319,6 +390,8 @@ fn options_are_read_as_far_as_they_make_sense() {
     assert_eq!(read(&all, false), (None, None));
     // More than can be is as much as can be.
     assert_eq!(read(&[3, 3, 200, 0], true), (None, Some(14)));
+    // No segment at all would be too little.
+    assert_eq!(read(&[2, 4, 0, 0], true), (None, None));
     // Behind the end, a length that leads nowhere, and one that is too long.
     assert_eq!(read(&[0, 3, 3, 1], true), (None, None));
     assert_eq!(read(&[2, 4, 1, 0, 9, 0, 3, 3], true), (Some(256), None));
