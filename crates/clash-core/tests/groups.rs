@@ -367,7 +367,8 @@ async fn a_dead_member_has_no_turn() {
 #[tokio::test]
 async fn members_are_tested_once_a_connection_is_refused() {
     let pages = Pages::open().await;
-    let group = "type: fallback, proxies: [first, second], interval: 3600";
+    // It is tried more than once, and that must not be what counts.
+    let group = "type: fallback, proxies: [first, second], interval: 3600, max-failed-times: 100";
     let (_core, address) = start(&pages.profile(group)).await;
     pages.settle().await;
     let asked = pages.all.asked();
