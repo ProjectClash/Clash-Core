@@ -71,7 +71,9 @@
       "line": 466,
       "why": "The server answers 200, sends RST_STREAM and closes the connection; all that was written had gone out. In poll_shutdown send_data fails, as the stream is closed, and the comment there says that there is nothing to end and nothing is lost by that. But the Part that is dropped in this moment sets is_end_lost, as is_cut or is_over is set, and the change took out the line that set is_end_lost back to false. So shutdown gives BrokenPipe 'the stream ended before everything was sent'. If the server resets the stream and leaves the connection open, the same shutdown is Ok, so the result depends on when the connection goes. Before the change both were Ok, and the task says that nothing else changes. An end that was refused because the server reset the stream should not count as lost.",
       "proof": "#!/usr/bin/env bash\n# 10: a server that refused the stream and then hung up makes the end of ours an error; 0: it does not.\nset -u\nW=$(mktemp -d) || exit 3\ntrap 'rm -rf \"$W\"' EXIT\nmkdir \"$W/code\" && tar cf - --exclude=./target --exclude=./.git . | tar xf - -C \"$W/code\" || exit 3\ncd \"$W/code\" || exit 3\ncat >> crates/clash-core/src/proxies/transport/grpc/tests.rs <<'E'\n\n#[tokio::test]\nasync fn proof_shutdown_after_a_refusal() {\n    // Settings, that ours are known, the status 200, and then RST_STREAM with REFUSED_STREAM.\n    let reset = \"00000004000000000000000004010000000000000101040000000188000004030000000001\\\n                 00000007\";\n    let mut said = Vec::new();\n    for hangs_up in [false, true] {\n        let (near, mut far) = duplex(1 << 16);\n        let mut stream = open(boxed(near), \"example.com\", &Grpc::default()).await.unwrap();\n        stream.write_all(b\"abcde\").await.unwrap();\n        stream.flush().await.unwrap();\n        far.write_all(&bytes(reset)).await.unwrap();\n        let far = if hangs_up { drop(far); None } else { Some(far) };\n        // Whoever reads hears that the server took the stream away.\n        stream.read_u8().await.unwrap_err();\n        sleep(Duration::from_millis(50)).await;\n        said.push(stream.shutdown().await.is_ok());\n        drop(far);\n    }\n    println!(\"PROOF-SAID {said:?}\");\n}\nE\nexport CARGO_TARGET_DIR=\"${CARGO_TARGET_DIR:-$W/target}\"\nout=$(cargo test --offline -p clash-core --lib proof_shutdown_after_a_refusal -- --nocapture 2>&1)\ncase \"$out\" in\n  *\"PROOF-SAID [true, true]\"*) exit 0 ;;\n  *\"PROOF-SAID [\"*) echo \"$out\" | grep PROOF-SAID; exit 10 ;;\n  *) echo \"$out\" | tail -30; exit 3 ;;\nesac\n",
-      "status": "proven"
+      "status": "proven",
+      "answer": "True, and wrong, but nothing is lost by it: the server had already reset the stream and hung up, and who wrote to it gets an error where it got none before. It is mended in #79, as the result must not depend on when the connection goes.",
+      "answered_for": "16346c6339a35c29ad6bc7be74a690ac3f143f0b01b968ef069e6bdcf3b4dbb3"
     },
     {
       "id": "1B1",
@@ -81,7 +83,9 @@
       "line": 62,
       "why": "The change documents that a packet which has no room beside padding is dropped. The test for the longest packets has no case with global-padding. If the 63 bytes are left out of room(), the whole suite passes as before, but sending a packet of 65,507 bytes with aes-128-gcm, packet-addr and global-padding then fails at random with `the chunk is too long` instead of dropping the packet. A test that sends some of these with padding notices it.",
       "proof": "#!/usr/bin/env bash\n# Breaks one place in a copy, and looks whether any test of the crate notices.\nset -u\ntop=$PWD; dir=$(mktemp -d); trap 'rm -rf \"$dir\"' EXIT\nexport CARGO_TARGET_DIR=\"${CARGO_TARGET_DIR:-$top/target}\"\nmkdir \"$dir/c\" && cp -r Cargo.toml Cargo.lock crates \"$dir/c/\" || exit 1\n[ -d parity ] && cp -r parity \"$dir/c/\"\n[ -f rust-toolchain.toml ] && cp rust-toolchain.toml \"$dir/c/\"\ncd \"$dir/c\" || exit 1\nrun() { cargo test --offline --locked -p clash-core --lib 2>&1; }\nnames() { grep -E '^test .* FAILED$' | sort; }\n# What fails without the change below does not count.\nbefore=$(run); grep -q 'test result' <<<\"$before\" || exit 1\npython3 - <<'P' || exit 1\nimport re, sys\npath = \"crates/clash-core/src/proxies/vmess/stream.rs\"\ntext = open(path).read()\ntext, count = re.subn(r\"\"\"(is_sealed && )self\\.shape\\.pads( \\{\\s*63)\"\"\", r\"\"\"\\1false\\2\"\"\", text)\nopen(path, \"w\").write(text)\nsys.exit(count != 1)\nP\nafter=$(run); grep -q 'test result' <<<\"$after\" || { echo \"$after\" | tail -20; exit 1; }\nnew=$(comm -13 <(names <<<\"$before\") <(names <<<\"$after\"))\n[ -z \"$new\" ] && exit 10\necho \"$new\"; exit 0\n",
-      "status": "proven"
+      "status": "proven",
+      "answer": "True. The code is right, and the test that is missing is in #79.",
+      "answered_for": "16346c6339a35c29ad6bc7be74a690ac3f143f0b01b968ef069e6bdcf3b4dbb3"
     },
     {
       "id": "1B2",
@@ -91,7 +95,9 @@
       "line": 258,
       "why": "With cipher none or zero and no packet encoding, each chunk is a packet to the server, so that one of more than 15,000 bytes has to stay whole. If `|| self.security == Security::None` is taken away, the suite passes as before, but a packet of 20,000 bytes goes out as two. The change extends the test of packets without a target to udp/none, but its packets are too short to show this.",
       "proof": "#!/usr/bin/env bash\n# Breaks one place in a copy, and looks whether any test of the crate notices.\nset -u\ntop=$PWD; dir=$(mktemp -d); trap 'rm -rf \"$dir\"' EXIT\nexport CARGO_TARGET_DIR=\"${CARGO_TARGET_DIR:-$top/target}\"\nmkdir \"$dir/c\" && cp -r Cargo.toml Cargo.lock crates \"$dir/c/\" || exit 1\n[ -d parity ] && cp -r parity \"$dir/c/\"\n[ -f rust-toolchain.toml ] && cp rust-toolchain.toml \"$dir/c/\"\ncd \"$dir/c\" || exit 1\nrun() { cargo test --offline --locked -p clash-core --lib 2>&1; }\nnames() { grep -E '^test .* FAILED$' | sort; }\n# What fails without the change below does not count.\nbefore=$(run); grep -q 'test result' <<<\"$before\" || exit 1\npython3 - <<'P' || exit 1\nimport re, sys\npath = \"crates/clash-core/src/proxies/vmess/packets.rs\"\ntext = open(path).read()\ntext, count = re.subn(r\"\"\"self\\.has_targets \\|\\| self\\.security == Security::None( \\{)\"\"\", r\"\"\"self.has_targets\\1\"\"\", text)\nopen(path, \"w\").write(text)\nsys.exit(count != 1)\nP\nafter=$(run); grep -q 'test result' <<<\"$after\" || { echo \"$after\" | tail -20; exit 1; }\nnew=$(comm -13 <(names <<<\"$before\") <(names <<<\"$after\"))\n[ -z \"$new\" ] && exit 10\necho \"$new\"; exit 0\n",
-      "status": "proven"
+      "status": "proven",
+      "answer": "True. The code is right, and the test that is missing is in #79.",
+      "answered_for": "16346c6339a35c29ad6bc7be74a690ac3f143f0b01b968ef069e6bdcf3b4dbb3"
     },
     {
       "id": "1B3",
@@ -101,7 +107,9 @@
       "line": 294,
       "why": "The new test of the limits only uses keys made of the letter A, which both alphabets have. If Letters::Url becomes Letters::Standard here, the suite passes as before, but valid public keys with - or _ in them, which are common, are refused as `invalid REALITY public key`. The same test does check the letters for ech-opts.",
       "proof": "#!/usr/bin/env bash\n# Breaks one place in a copy, and looks whether any test of the crate notices.\nset -u\ntop=$PWD; dir=$(mktemp -d); trap 'rm -rf \"$dir\"' EXIT\nexport CARGO_TARGET_DIR=\"${CARGO_TARGET_DIR:-$top/target}\"\nmkdir \"$dir/c\" && cp -r Cargo.toml Cargo.lock crates \"$dir/c/\" || exit 1\n[ -d parity ] && cp -r parity \"$dir/c/\"\n[ -f rust-toolchain.toml ] && cp rust-toolchain.toml \"$dir/c/\"\ncd \"$dir/c\" || exit 1\nrun() { cargo test --offline --locked -p clash-core --lib 2>&1; }\nnames() { grep -E '^test .* FAILED$' | sort; }\n# What fails without the change below does not count.\nbefore=$(run); grep -q 'test result' <<<\"$before\" || exit 1\npython3 - <<'P' || exit 1\nimport re, sys\npath = \"crates/clash-core/src/proxies/vless/options.rs\"\ntext = open(path).read()\ntext, count = re.subn(r\"\"\"(key\\.as_bytes\\(\\), Letters::)Url(, false\\);\\s*if !key)\"\"\", r\"\"\"\\1Standard\\2\"\"\", text)\nopen(path, \"w\").write(text)\nsys.exit(count != 1)\nP\nafter=$(run); grep -q 'test result' <<<\"$after\" || { echo \"$after\" | tail -20; exit 1; }\nnew=$(comm -13 <(names <<<\"$before\") <(names <<<\"$after\"))\n[ -z \"$new\" ] && exit 10\necho \"$new\"; exit 0\n",
-      "status": "proven"
+      "status": "proven",
+      "answer": "True. The code is right, and the test that is missing is in #79.",
+      "answered_for": "16346c6339a35c29ad6bc7be74a690ac3f143f0b01b968ef069e6bdcf3b4dbb3"
     }
   ]
 }
