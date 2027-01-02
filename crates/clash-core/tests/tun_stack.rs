@@ -1,0 +1,833 @@
+//! All connections of a device at once, over a device that is nothing but two lists of packets.
+
+use std::collections::VecDeque;
+use std::io;
+use std::net::{IpAddr, SocketAddr};
+use std::time::{Duration, Instant};
+
+use clash_core::tun::Device;
+use clash_core::tun::hijack::Hijack;
+use clash_core::tun::packet::{Body, Echo, Flags, Options as Said, Packet, Segment};
+use clash_core::tun::stack::{Event, Id, Options, Refusal, Stack};
+use clash_core::tun::tcp::Read;
+use clash_core::tun::write;
+
+/// A device without a wire.
+#[derive(Debug, Default)]
+struct Lists {
+    incoming: VecDeque<Vec<u8>>,
+    packet: Vec<u8>,
+    outgoing: Vec<Vec<u8>>,
+    /// How many packets there is room for.
+    room: usize,
+    is_broken: bool,
+}
+
+impl Device for Lists {
+    fn receive(&mut self) -> io::Result<bool> {
+        if self.is_broken {
+            return Err(io::ErrorKind::BrokenPipe.into());
+        }
+        self.packet = self.incoming.pop_front().unwrap_or_default();
+        Ok(!self.packet.is_empty())
+    }
+
+    fn packet(&self) -> &[u8] {
+        &self.packet
+    }
+
+    fn send(&mut self, head: &[u8], body: &[u8]) -> io::Result<bool> {
+        if self.is_broken {
+            return Err(io::ErrorKind::BrokenPipe.into());
+        }
+        let has_room = self.outgoing.len() < self.room;
+        if has_room {
+            self.outgoing.push([head, body].concat());
+        }
+        Ok(has_room)
+    }
+}
+
+const OPTIONS: Options = Options {
+    packet: 1500,
+    connections: 100,
+    waiting: 10,
+    each: 1 << 17,
+    all: 1 << 22,
+    is_checked: true,
+};
+
+fn address(text: &str) -> SocketAddr {
+    text.parse().expect("an address")
+}
+
+/// What came out, with owned bytes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Seen {
+    from: SocketAddr,
+    to: SocketAddr,
+    flags: Flags,
+    sequence: u32,
+    acknowledged: u32,
+    window: u16,
+    payload: Vec<u8>,
+}
+
+struct Test {
+    device: Lists,
+    stack: Stack,
+    now: Instant,
+}
+
+/// What a program knows of its connection.
+#[derive(Clone, Copy, Debug)]
+struct Program {
+    from: SocketAddr,
+    to: SocketAddr,
+    sequence: u32,
+    acknowledged: u32,
+}
+
+const fn flags(syn: bool, ack: bool, fin: bool, rst: bool) -> Flags {
+    Flags {
+        syn,
+        ack,
+        fin,
+        rst,
+        psh: false,
+    }
+}
+
+const OPENS: Flags = flags(true, false, false, false);
+const SAYS: Flags = flags(false, true, false, false);
+const ENDS: Flags = flags(false, true, true, false);
+const BREAKS: Flags = flags(false, false, false, true);
+
+impl Test {
+    fn new(options: Options) -> Self {
+        let device = Lists {
+            room: usize::MAX,
+            ..Lists::default()
+        };
+        Self {
+            device,
+            stack: Stack::new(options),
+            now: Instant::now(),
+        }
+    }
+
+    fn say(&mut self, program: Program, flags: Flags, payload: &[u8]) {
+        let segment = Segment {
+            source: program.from.port(),
+            target: program.to.port(),
+            sequence: program.sequence,
+            acknowledged: if flags.ack { program.acknowledged } else { 0 },
+            flags,
+            window: 65535,
+            options: Said {
+                largest: flags.syn.then_some(1460),
+                scale: None,
+            },
+            payload,
+        };
+        let head = write::tcp(program.from.ip(), program.to.ip(), &segment).unwrap();
+        self.device.incoming.push_back(head.with(payload));
+    }
+
+    /// Everything that happens, without the datagrams.
+    fn events(&mut self) -> Vec<Event<'static>> {
+        let mut all = Vec::new();
+        while let Some(event) = self
+            .stack
+            .receive(&mut self.device, self.now)
+            .expect("a device")
+        {
+            all.push(match event {
+                Event::Connect { id, from, to } => Event::Connect { id, from, to },
+                Event::Changed(id) => Event::Changed(id),
+                Event::Datagram { .. } => panic!("nobody sent a datagram"),
+            });
+        }
+        all
+    }
+
+    fn sent(&mut self) -> Vec<Seen> {
+        assert!(
+            self.stack
+                .flush(&mut self.device, self.now)
+                .expect("a device")
+        );
+        let packets = std::mem::take(&mut self.device.outgoing);
+        let seen = |bytes: &Vec<u8>| {
+            let packet = Packet::read(bytes, true).expect("a packet");
+            let Body::Tcp(segment) = packet.body else {
+                panic!("no segment")
+            };
+            Seen {
+                from: packet.from(),
+                to: packet.to(),
+                flags: Flags {
+                    psh: false,
+                    ..segment.flags
+                },
+                sequence: segment.sequence,
+                acknowledged: segment.acknowledged,
+                window: segment.window,
+                payload: segment.payload.to_vec(),
+            }
+        };
+        packets.iter().map(seen).collect()
+    }
+
+    /// A program asks for a connection.
+    fn ask(&mut self, port: u16) -> (Program, Option<Id>) {
+        let program = Program {
+            from: SocketAddr::new(IpAddr::from([192, 0, 2, 1]), port),
+            to: address("198.51.100.2:443"),
+            sequence: 1000 * u32::from(port),
+            acknowledged: 0,
+        };
+        self.say(program, OPENS, b"");
+        let id = self.events().into_iter().find_map(|event| match event {
+            Event::Connect { id, from, to } => {
+                assert_eq!((from, to), (program.from, program.to));
+                Some(id)
+            }
+            _ => None,
+        });
+        let program = Program {
+            sequence: program.sequence + 1,
+            ..program
+        };
+        (program, id)
+    }
+
+    /// A connection that is open.
+    fn open(&mut self, port: u16) -> (Program, Id) {
+        let (mut program, id) = self.ask(port);
+        let id = id.expect("a connection");
+        assert!(self.stack.accept(id, self.now));
+        let answer = self.sent().pop().expect("an answer");
+        assert_eq!(answer.flags, flags(true, true, false, false));
+        program.acknowledged = answer.sequence.wrapping_add(1);
+        self.say(program, SAYS, b"");
+        assert_eq!(self.events(), [Event::Changed(id)]);
+        (program, id)
+    }
+
+    fn read(&mut self, id: Id) -> Vec<u8> {
+        let (mut all, mut buffer) = (Vec::new(), [0; 5000]);
+        while let Read::Bytes(count) = self.stack.read(id, &mut buffer) {
+            all.extend(&buffer[..count]);
+        }
+        all
+    }
+}
+
+#[test]
+fn a_connection_lives_and_ends() {
+    let mut test = Test::new(OPTIONS);
+    let (mut program, id) = test.ask(1);
+    let id = id.expect("a connection");
+    // The program is not told anything before it is known whether the target answers.
+    assert!(test.sent().is_empty());
+    assert_eq!(test.stack.read(id, &mut [0; 1]), Read::Waits);
+    assert_eq!(test.stack.write(id, b"x", test.now), None);
+    assert!(test.stack.accept(id, test.now) && test.stack.accept(id, test.now));
+    let answers = test.sent();
+    assert_eq!(answers.len(), 1);
+    assert_eq!((answers[0].from, answers[0].to), (program.to, program.from));
+    assert_eq!(answers[0].acknowledged, program.sequence);
+    program.acknowledged = answers[0].sequence.wrapping_add(1);
+    test.say(program, SAYS, b"question");
+    assert_eq!(test.events(), [Event::Changed(id)]);
+    assert_eq!(test.read(id), b"question");
+    assert_eq!(test.stack.write(id, b"answer", test.now), Some(6));
+    let sent = test.sent();
+    assert_eq!((sent.len(), &*sent[0].payload), (1, &b"answer"[..]));
+    test.stack.finish(id);
+    assert_eq!(test.sent()[0].flags, ENDS);
+    program.sequence += 8;
+    program.acknowledged += 7;
+    test.say(program, ENDS, b"");
+    test.events();
+    assert_eq!(test.stack.read(id, &mut [0; 1]), Read::Ended);
+    assert_eq!(test.sent()[0].acknowledged, program.sequence + 1);
+    // It is over, and told of once more. What is known of it stays until it is closed.
+    assert_eq!(test.events(), [Event::Changed(id)]);
+    assert_eq!(test.stack.size(), (1, 0));
+    assert_eq!(test.stack.deadline(), None);
+    test.stack.close(id, test.now);
+    assert_eq!(test.stack.size(), (0, 0));
+    assert!(test.sent().is_empty() && test.events().is_empty());
+    assert_eq!(test.stack.read(id, &mut [0; 1]), Read::Broken);
+}
+
+#[test]
+fn programs_are_turned_down() {
+    let mut test = Test::new(OPTIONS);
+    let (program, id) = test.ask(1);
+    test.stack
+        .refuse(id.expect("a connection"), Refusal::Closed);
+    let sent = test.sent();
+    assert_eq!(sent.len(), 1);
+    assert_eq!(sent[0].flags, flags(false, true, false, true));
+    assert_eq!(
+        (sent[0].sequence, sent[0].acknowledged),
+        (0, program.sequence)
+    );
+    let (_, id) = test.ask(2);
+    test.stack
+        .refuse(id.expect("a connection"), Refusal::Silent);
+    assert!(test.sent().is_empty());
+    assert_eq!(test.stack.size(), (0, 0));
+    // The same for one that is closed before it was opened.
+    let (_, id) = test.ask(3);
+    test.stack.close(id.expect("a connection"), test.now);
+    assert!(test.sent()[0].flags.rst);
+    // None of them waits any more, so that others can.
+    for port in 10..40 {
+        let (_, id) = test.ask(port);
+        test.stack
+            .refuse(id.expect("a connection"), Refusal::Silent);
+    }
+    // And one that is open is broken off.
+    let (_, id) = test.open(4);
+    test.stack.refuse(id, Refusal::Silent);
+    assert!(test.sent()[0].flags.rst);
+}
+
+#[test]
+fn a_program_may_change_its_mind() {
+    let mut test = Test::new(OPTIONS);
+    let (program, first) = test.ask(1);
+    let first = first.expect("a connection");
+    // It asks again, as nobody answers.
+    assert_eq!(test.ask(1).1, None);
+    assert!(test.events().is_empty());
+    // It asks for another one from the same port.
+    let mut other = program;
+    other.sequence += 77;
+    test.say(other, OPENS, b"");
+    let events = test.events();
+    let [Event::Connect { id, .. }, Event::Changed(gone)] = events[..] else {
+        panic!("{events:?}")
+    };
+    assert_eq!(gone, first);
+    assert!(!test.stack.accept(first, test.now));
+    // It gives up.
+    test.say(other, BREAKS, b"");
+    assert_eq!(test.events(), [Event::Changed(id)]);
+    assert!(!test.stack.accept(id, test.now));
+    assert_eq!(test.stack.size(), (0, 0));
+    assert!(test.sent().is_empty());
+}
+
+#[test]
+fn nobody_knows_an_old_connection() {
+    let mut test = Test::new(OPTIONS);
+    let program = Program {
+        from: address("[2001:db8::1]:5"),
+        to: address("[2001:db8::2]:80"),
+        sequence: 10,
+        acknowledged: 99,
+    };
+    test.say(program, SAYS, b"hello");
+    test.say(program, flags(false, false, true, false), b"hello");
+    test.say(program, flags(true, true, false, false), b"");
+    test.say(program, BREAKS, b"");
+    test.say(program, flags(false, true, false, true), b"");
+    assert!(test.events().is_empty());
+    let sent: Vec<_> = (test.sent().iter())
+        .map(|sent| (sent.flags, sent.sequence, sent.acknowledged))
+        .collect();
+    let with = flags(false, true, false, true);
+    assert_eq!(sent, [(BREAKS, 99, 15), (with, 0, 16), (BREAKS, 99, 11)]);
+}
+
+#[test]
+fn others_than_programs_are_not_listened_to() {
+    let mut test = Test::new(OPTIONS);
+    for (from, to) in [
+        ("192.0.2.1:1", "224.0.0.1:1"),
+        ("192.0.2.1:1", "0.0.0.0:1"),
+        ("224.0.0.1:1", "192.0.2.1:1"),
+        ("[2001:db8::1]:1", "[ff02::1]:1"),
+    ] {
+        let program = Program {
+            from: address(from),
+            to: address(to),
+            sequence: 0,
+            acknowledged: 0,
+        };
+        test.say(program, OPENS, b"");
+        test.say(program, SAYS, b"");
+    }
+    assert!(test.events().is_empty());
+    assert!(test.sent().is_empty());
+}
+
+#[test]
+fn an_echo_comes_back() {
+    let mut test = Test::new(OPTIONS);
+    let asked = Echo {
+        numbers: [1, 2, 3, 4],
+        payload: b"ping",
+    };
+    for (from, to) in [
+        ("192.0.2.1", "198.51.100.2"),
+        ("2001:db8::1", "2001:db8::2"),
+    ] {
+        let (from, to): (IpAddr, IpAddr) = (from.parse().unwrap(), to.parse().unwrap());
+        // The question is the answer to one from the other side, but for its kind.
+        let mut question = write::echo_reply(to, from, &asked).unwrap();
+        let at = if from.is_ipv4() { 20 } else { 40 };
+        question[at] = if from.is_ipv4() { 8 } else { 128 };
+        // One less at one place is one more at another.
+        question[at + 2] = question[at + 2].wrapping_sub(if from.is_ipv4() { 8 } else { 0xff });
+        let answer = write::echo_reply(from, to, &asked).unwrap();
+        assert!(Packet::read(&question, true).is_ok(), "{from}");
+        test.device.incoming.push_back(question);
+        assert!(test.events().is_empty());
+        assert!(test.stack.flush(&mut test.device, test.now).unwrap());
+        assert_eq!(std::mem::take(&mut test.device.outgoing), [answer]);
+    }
+}
+
+#[test]
+fn datagrams_go_both_ways() {
+    let mut test = Test::new(OPTIONS);
+    let (from, to) = (address("192.0.2.1:5000"), address("198.51.100.2:53"));
+    let mut out = write::udp(from, to, b"question").unwrap().with(b"question");
+    // Something behind the end.
+    out.extend([1, 2, 3]);
+    test.device.incoming.push_back(out);
+    let wanted = Event::Datagram {
+        from,
+        to,
+        payload: b"question",
+    };
+    assert_eq!(
+        test.stack.receive(&mut test.device, test.now).unwrap(),
+        Some(wanted)
+    );
+    assert_eq!(
+        test.stack.receive(&mut test.device, test.now).unwrap(),
+        None
+    );
+    assert!(
+        test.stack
+            .send(&mut test.device, to, from, b"answer")
+            .unwrap()
+    );
+    test.stack.refuse_datagram(from, to, b"question");
+    assert!(test.stack.flush(&mut test.device, test.now).unwrap());
+    let sent = std::mem::take(&mut test.device.outgoing);
+    let answer = Packet::read(&sent[0], true).unwrap();
+    assert_eq!((answer.from(), answer.to()), (to, from));
+    assert!(matches!(answer.body, Body::Udp(datagram) if datagram.payload == b"answer"));
+    // A word of ICMP, that a port is closed.
+    assert_eq!((sent[1][9], sent[1][20], sent[1][21]), (1, 3, 3));
+    // Too long for a packet of this device.
+    assert!(
+        test.stack
+            .send(&mut test.device, to, from, &[0; 1472])
+            .unwrap()
+    );
+    assert!(
+        !test
+            .stack
+            .send(&mut test.device, to, from, &[0; 1473])
+            .unwrap()
+    );
+    test.device.room = 0;
+    assert!(
+        !test
+            .stack
+            .send(&mut test.device, to, from, b"lost")
+            .unwrap()
+    );
+}
+
+#[test]
+fn a_full_device_loses_nothing() {
+    let mut test = Test::new(OPTIONS);
+    let (program, id) = test.open(1);
+    let bytes: Vec<u8> = (0..50_000_u32).map(|at| at as u8).collect();
+    assert_eq!(test.stack.write(id, &bytes, test.now), Some(50_000));
+    test.stack.refuse_datagram(program.from, program.to, b"");
+    test.stack.refuse_datagram(program.from, program.to, b"");
+    let mut came = Vec::new();
+    test.device.room = 0;
+    assert!(!test.stack.flush(&mut test.device, test.now).unwrap());
+    for _ in 0..100 {
+        test.device.room = 1;
+        if test.stack.flush(&mut test.device, test.now).unwrap() {
+            break;
+        }
+        came.append(&mut test.device.outgoing);
+    }
+    came.append(&mut test.device.outgoing);
+    assert_eq!(came.len(), 2 + 50_000_usize.div_ceil(1460));
+    let mut whole = Vec::<u8>::new();
+    for packet in &came[2..] {
+        let Body::Tcp(segment) = Packet::read(packet, true).unwrap().body else {
+            panic!("no segment")
+        };
+        assert_eq!(
+            segment.sequence.wrapping_sub(program.acknowledged) as usize,
+            whole.len()
+        );
+        whole.extend(segment.payload);
+    }
+    assert!(whole == bytes);
+    test.device.is_broken = true;
+    assert!(test.stack.receive(&mut test.device, test.now).is_err());
+    test.stack.refuse_datagram(program.from, program.to, b"");
+    assert!(test.stack.flush(&mut test.device, test.now).is_err());
+}
+
+/// No connection may keep the others from sending.
+#[test]
+fn connections_take_turns() {
+    let mut test = Test::new(OPTIONS);
+    let (first, one) = test.open(1);
+    let (_, other) = test.open(2);
+    test.stack.write(one, &[1; 60_000], test.now);
+    test.stack.write(other, b"short", test.now);
+    let sent = test.sent();
+    let at = sent.iter().position(|sent| sent.to != first.from).unwrap();
+    assert!(at < 20 && sent.len() > 40, "{at} of {}", sent.len());
+}
+
+#[test]
+fn what_nobody_reads_is_refused() {
+    let mut test = Test::new(OPTIONS);
+    // Something was not read.
+    let (program, id) = test.open(1);
+    test.say(program, SAYS, b"!");
+    test.events();
+    test.stack.close(id, test.now);
+    assert!(test.sent()[0].flags.rst);
+    assert_eq!(test.stack.size(), (0, 0));
+    // The same if the program broke it off itself.
+    let (mut program, id) = test.open(1);
+    test.say(program, SAYS, b"unread");
+    program.sequence += 6;
+    test.say(program, BREAKS, b"");
+    test.events();
+    assert!(test.sent().is_empty());
+    assert!(test.stack.size().1 > 0);
+    test.stack.close(id, test.now);
+    assert_eq!(test.stack.size(), (0, 0));
+    // What was written still arrives. Then the program sends something more.
+    let (mut program, id) = test.open(2);
+    test.stack.write(id, b"goodbye", test.now);
+    test.stack.close(id, test.now);
+    let last = test.sent().remove(0);
+    assert_eq!((last.flags, &*last.payload), (ENDS, &b"goodbye"[..]));
+    // It is sent again long before the program would have to be done.
+    let soon = test.stack.deadline().expect("something to wait for");
+    assert!(soon - test.now <= Duration::from_secs(1));
+    program.acknowledged += 8;
+    test.say(program, SAYS, b"");
+    test.events();
+    assert_eq!(test.stack.size().0, 1);
+    test.say(program, SAYS, b"?");
+    test.events();
+    assert!(test.sent()[0].flags.rst);
+    assert_eq!(test.stack.size(), (0, 0));
+    // One that ends as it should.
+    let (mut program, id) = test.open(3);
+    test.stack.close(id, test.now);
+    test.sent();
+    program.acknowledged += 1;
+    test.say(program, ENDS, b"");
+    test.events();
+    assert_eq!(test.sent().len(), 1);
+    assert_eq!((test.stack.size(), test.stack.deadline()), ((0, 0), None));
+    // And one that never ends.
+    let (mut program, id) = test.open(4);
+    test.stack.close(id, test.now);
+    test.sent();
+    program.acknowledged += 1;
+    test.say(program, SAYS, b"");
+    test.events();
+    assert!(test.sent().is_empty());
+    let until = test.stack.deadline().expect("an end");
+    assert_eq!(until - test.now, Duration::from_secs(60));
+    test.now = until;
+    assert!(test.sent()[0].flags.rst);
+    assert_eq!((test.stack.size(), test.stack.deadline()), ((0, 0), None));
+}
+
+#[test]
+fn a_silent_program_is_told_of() {
+    let mut test = Test::new(OPTIONS);
+    let (_, id) = test.open(1);
+    test.stack.write(id, b"anyone?", test.now);
+    let mut count = 0;
+    while let Some(at) = {
+        test.sent();
+        test.stack.deadline()
+    } {
+        test.now = at;
+        count += 1;
+        assert!(count < 20);
+    }
+    assert_eq!(test.events(), [Event::Changed(id)]);
+    assert_eq!(test.stack.read(id, &mut [0; 1]), Read::Broken);
+    assert_eq!(test.stack.size(), (1, 0));
+    // The program may use the port again meanwhile.
+    let (_, other) = test.ask(1);
+    assert!(other.is_some_and(|other| other != id));
+    test.stack.close(id, test.now);
+    assert!(test.stack.accept(other.unwrap(), test.now));
+}
+
+#[test]
+fn there_is_an_end_to_connections() {
+    let mut test = Test::new(Options {
+        connections: 3,
+        waiting: 2,
+        ..OPTIONS
+    });
+    let (_, one) = test.ask(1);
+    assert!(test.ask(2).1.is_some());
+    // Without a word, as it asks again.
+    assert_eq!(test.ask(3).1, None);
+    assert!(test.sent().is_empty());
+    test.stack.accept(one.unwrap(), test.now);
+    test.sent();
+    let (_, quiet) = test.ask(3);
+    test.stack.accept(quiet.unwrap(), test.now);
+    test.sent();
+    // All of them did something a moment ago.
+    test.now += Duration::from_secs(9);
+    assert_eq!(test.ask(4).1, None);
+    assert!(test.sent()[0].flags.rst);
+    assert_eq!(test.stack.write(one.unwrap(), b"busy", test.now), Some(4));
+    test.now += Duration::from_secs(1);
+    let (program, new) = test.ask(5);
+    assert!(new.is_some());
+    assert_eq!(test.stack.read(quiet.unwrap(), &mut [0; 1]), Read::Broken);
+    assert_eq!(test.stack.read(one.unwrap(), &mut [0; 1]), Read::Waits);
+    let sent = test.sent();
+    assert!(
+        sent.iter()
+            .any(|sent| sent.flags.rst && sent.to.port() == 3)
+    );
+    assert!(sent.iter().all(|sent| sent.to != program.from));
+}
+
+/// However much all programs send, only so much is kept. And none of them is shut out by the others.
+#[test]
+fn there_is_an_end_to_what_is_kept() {
+    let all = 1 << 20;
+    let mut test = Test::new(Options { all, ..OPTIONS });
+    let mut open: Vec<_> = (1..=60).map(|port| (test.open(port), 0)).collect();
+    for _ in 0..100 {
+        for ((program, _), sent) in &mut open {
+            let mut next = *program;
+            next.sequence += *sent;
+            test.say(next, SAYS, &[7; 1460]);
+        }
+        test.events();
+        for answer in test.sent() {
+            let ((program, _), sent) = &mut open[usize::from(answer.to.port()) - 1];
+            *sent = answer.acknowledged - program.sequence;
+        }
+        // A buffer may have twice the room that it needs, and each connection may keep a little.
+        assert!(
+            test.stack.size().1 <= 2 * all + 60 * (1 << 14),
+            "{:?}",
+            test.stack.size()
+        );
+    }
+    assert!(open.iter().all(|(_, sent)| *sent >= 8 * 1460), "{open:?}");
+    for ((_, id), sent) in &open {
+        assert_eq!(test.read(*id).len(), *sent as usize);
+    }
+    assert_eq!(test.stack.size(), (60, 0));
+}
+
+/// As long as nobody else needs it, one connection may use all that is meant for one.
+#[test]
+fn one_connection_may_keep_a_lot() {
+    let mut test = Test::new(OPTIONS);
+    let (program, id) = test.open(1);
+    let mut next = program;
+    for _ in 0..200 {
+        test.say(next, SAYS, &[7; 1460]);
+        test.events();
+        if let Some(answer) = test.sent().pop() {
+            next.sequence = answer.acknowledged;
+        }
+    }
+    let came = (next.sequence - program.sequence) as usize;
+    // The last bit of room is not worth a segment.
+    assert!(
+        (OPTIONS.each - 1460..=OPTIONS.each).contains(&came),
+        "{came}"
+    );
+    assert!(
+        test.stack.size().1 <= 2 * OPTIONS.each,
+        "{:?}",
+        test.stack.size()
+    );
+    assert_eq!(test.read(id).len(), came);
+    let mut count = 0;
+    while let Some(1..) = test.stack.write(id, &[7; 1000], test.now) {
+        count += 1;
+    }
+    assert_eq!(count, OPTIONS.each.div_ceil(1000));
+}
+
+#[test]
+fn nobody_can_guess_where_a_stream_starts() {
+    let mut starts = Vec::new();
+    let mut test = Test::new(OPTIONS);
+    for port in [1, 2, 3, 1] {
+        let (program, id) = test.open(port);
+        starts.push(program.acknowledged);
+        test.stack.reset(id);
+        test.sent();
+        test.stack.close(id, test.now);
+        test.now += Duration::from_millis(40);
+    }
+    // For the same ends it goes on with the time. For others there is no telling.
+    assert_eq!(starts[3].wrapping_sub(starts[0]), 3 * 10_000);
+    assert!(starts[1].abs_diff(starts[0]) > 20_000 || starts[2].abs_diff(starts[1]) > 20_000);
+    let mut other = Test::new(OPTIONS);
+    assert_ne!(other.open(1).0.acknowledged, starts[0]);
+}
+
+/// Nothing that comes in may end the core, or make it lose count.
+#[test]
+fn whatever_comes_in_is_survived() {
+    let mut state = 0x9e37_79b9_7f4a_7c15_u64;
+    let mut random = move |below: u64| {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        state % below
+    };
+    let options = Options {
+        connections: 5,
+        waiting: 3,
+        each: 20_000,
+        all: 30_000,
+        is_checked: false,
+        ..OPTIONS
+    };
+    for _ in 0..300 {
+        let mut test = Test::new(options);
+        let mut known: Vec<Id> = Vec::new();
+        let mut next = 0;
+        for _ in 0..300 {
+            let program = Program {
+                from: SocketAddr::new(IpAddr::from([192, 0, 2, 1]), 1 + random(8) as u16),
+                to: address("198.51.100.2:443"),
+                sequence: 1000 + random(3000) as u32,
+                acknowledged: next + random(3000) as u32,
+            };
+            let bits = random(32);
+            let has = |bit: u32| bits >> bit & 1 == 1;
+            let flags = flags(
+                has(0) && has(1),
+                has(2) || has(3),
+                has(1) && has(2),
+                has(0) && has(4),
+            );
+            test.say(program, flags, &vec![1; random(1400) as usize]);
+            if random(10) == 0 {
+                let packet = test.device.incoming.back_mut().unwrap();
+                let at = random(packet.len() as u64) as usize;
+                packet[at] = random(256) as u8;
+            }
+            test.device.room = random(10) as usize;
+            while let Ok(Some(event)) = test.stack.receive(&mut test.device, test.now) {
+                match event {
+                    Event::Connect { id, .. } | Event::Changed(id) => known.push(id),
+                    Event::Datagram { .. } => {}
+                }
+            }
+            if !known.is_empty() {
+                let id = known[random(known.len() as u64) as usize];
+                match random(9) {
+                    0..3 => drop(test.stack.accept(id, test.now)),
+                    3 => drop(test.stack.read(id, &mut [0; 999])),
+                    4 => drop(test.stack.write(id, &[2; 999], test.now)),
+                    5 => test.stack.finish(id),
+                    6 => test.stack.reset(id),
+                    7 => test.stack.refuse(id, Refusal::Closed),
+                    _ => test.stack.close(id, test.now),
+                }
+            }
+            drop(test.stack.flush(&mut test.device, test.now));
+            for packet in std::mem::take(&mut test.device.outgoing) {
+                if let Ok(Packet {
+                    body: Body::Tcp(segment),
+                    ..
+                }) = Packet::read(&packet, true)
+                {
+                    next = segment.sequence;
+                }
+            }
+            test.now += Duration::from_millis(random(20_000));
+        }
+        for id in known {
+            test.stack.close(id, test.now);
+        }
+        test.device.room = usize::MAX;
+        for _ in 0..40 {
+            drop(test.stack.flush(&mut test.device, test.now));
+            while let Ok(Some(event)) = test.stack.receive(&mut test.device, test.now) {
+                assert!(matches!(event, Event::Changed(_)));
+            }
+            test.now += Duration::from_secs(61);
+        }
+        assert_eq!((test.stack.size(), test.stack.deadline()), ((0, 0), None));
+    }
+}
+
+#[test]
+fn questions_are_hijacked() {
+    let own = [
+        "198.18.0.1".parse().unwrap(),
+        "fdfe:dcba:9876::1".parse().unwrap(),
+    ];
+    let read = |list: &[&str]| {
+        let list: Vec<_> = list.iter().map(ToString::to_string).collect();
+        Hijack::new(&list, &own)
+    };
+    let hijack = read(&["any:53", "tcp://192.0.2.1:5353"]).unwrap();
+    for (target, wanted) in [
+        ("203.0.113.1:53", true),
+        ("[2001:db8::1]:53", true),
+        ("192.0.2.1:5353", true),
+        ("192.0.2.2:5353", false),
+        ("203.0.113.1:54", false),
+    ] {
+        assert_eq!(hijack.takes(address(target)), wanted, "{target}");
+    }
+    let hijack = read(&["192.0.2.1:53"]).unwrap();
+    for (target, wanted) in [
+        ("192.0.2.1:53", true),
+        ("203.0.113.1:53", false),
+        // What the system is told to ask.
+        ("198.18.0.2:53", true),
+        ("198.18.0.1:53", false),
+        ("[fdfe:dcba:9876::2]:53", true),
+    ] {
+        assert_eq!(hijack.takes(address(target)), wanted, "{target}");
+    }
+    // Any address with another port is about port 53 all the same.
+    let hijack = read(&["any:1053", "[::]:1"]).unwrap();
+    assert!(hijack.takes(address("203.0.113.1:53")));
+    assert!(!hijack.takes(address("203.0.113.1:1053")));
+    for wrong in ["any", "192.0.2.1", "dns.example:53", ""] {
+        let why = read(&[wrong]).unwrap_err().to_string();
+        assert!(why.contains("parse dns-hijack url error"), "{why}");
+    }
+}
