@@ -66,7 +66,7 @@ fn every_length_is_answered_as_in_the_reference() {
         assert_eq!(length, bytes.len() + 1, "{name}");
         count += 1;
     }
-    assert_eq!(count, 96);
+    assert_eq!(count, 113);
 }
 
 #[test]
@@ -146,5 +146,29 @@ fn a_greeting_may_be_cut_into_any_records() {
         let cut: Vec<_> = greeting.chunks(length).flat_map(record).collect();
         let found = tls(&cut);
         assert_eq!(found, Found::Name("example.com".to_owned()), "{length}");
+    }
+}
+
+/// A record holds 16 KiB at most, and that much it may hold.
+#[test]
+fn a_record_may_be_as_long_as_it_can() {
+    for (length, is_read) in [(16_383, true), (16_384, true), (16_385, false)] {
+        // The name stands behind something long that nobody looks at.
+        let name = b"\0\0\0\x10\0\x0e\0\0\x0bexample.com";
+        let around = [&[1, 0, 0, 0, 3, 3][..], &[0; 32], &[0, 0, 2, 0, 0, 1, 0]].concat();
+        let padding = length - around.len() - 2 - 4 - name.len();
+        let short = |number: usize| (number as u16).to_be_bytes();
+        let extensions = [&short(21), &short(padding), &vec![0; padding][..], name].concat();
+        let mut greeting = [&around[..], &short(extensions.len()), &extensions].concat();
+        greeting[2..4].copy_from_slice(&short(length - 4));
+        assert_eq!(greeting.len(), length);
+        let record = [&[22, 3, 1][..], &short(greeting.len()), &greeting].concat();
+        let found = tls(&record);
+        let name = Found::Name("example.com".to_owned());
+        assert_eq!(
+            found,
+            if is_read { name } else { Found::Nothing },
+            "{length}"
+        );
     }
 }
