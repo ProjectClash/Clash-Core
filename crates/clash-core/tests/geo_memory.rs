@@ -355,13 +355,14 @@ fn data_files_take_no_more_than_the_lists_in_use() {
     let all = [
         (
             "GeoSite.dat",
-            "rules: ['GEOSITE,cn,DIRECT']",
+            // What names a list again takes nothing for it.
+            "{rules: ['GEOSITE,cn,DIRECT'], sub-rules: {a: ['GEOSITE,!cn,DIRECT']}}",
             &names,
             [14 * count + 50_000, 50 * count + 260_000],
         ),
         (
             "GeoIP.dat",
-            "{geodata-mode: true, rules: ['GEOIP,cn,DIRECT']}",
+            "{geodata-mode: true, rules: ['GEOIP,cn,DIRECT'], sub-rules: {a: ['GEOIP,!cn,DIRECT']}}",
             &addresses,
             [networks * 7 / 5, 3 * networks],
         ),

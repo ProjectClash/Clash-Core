@@ -444,6 +444,73 @@ mod tests {
 
     use super::*;
 
+    /// A database of one node. The upper half of IPv4 belongs to the record at the start, and the lower half to nobody.
+    fn file(halves: [u8; 6], data: &[u8], about: &[u8]) -> Vec<u8> {
+        let numbers = b"\x4anode_count\xa1\x01\x4brecord_size\xa1\x18\x4aip_version\xa1\x04";
+        let kind = b"\x4ddatabase_type\x4asing-geoip";
+        [
+            &halves[..],
+            &[0; GAP],
+            data,
+            MARKER,
+            b"\xe4",
+            numbers,
+            kind,
+            about,
+        ]
+        .concat()
+    }
+
+    fn open(file: &[u8]) -> Result<Reader, Error> {
+        Reader::open(Arc::new(file.to_vec()))
+    }
+
+    const HALVES: [u8; 6] = [0, 0, 1, 0, 0, 17];
+    /// `cn`, and a list with a place of it in it.
+    const DATA: &[u8] = b"\x42cn\x01\x04\x20\x00";
+
+    #[test]
+    fn a_whole_file_leads_nowhere_else() {
+        let [low, high] = ["192.0.2.1", "1.0.0.1"].map(|ip| ip.parse().unwrap());
+        let whole = open(&file(HALVES, DATA, b"")).unwrap();
+        assert!(whole.is_of_countries() && !whole.is_of_networks());
+        assert!(whole.is_in(low, "cn") && !whole.is_in(high, "cn"));
+        for (halves, data, about) in [
+            // Into the gap, behind the end, and to the left as well.
+            ([0, 0, 1, 0, 0, 2], DATA, &b""[..]),
+            ([0, 0, 1, 0, 0, 16], DATA, b""),
+            ([0, 0, 1, 0, 0, 17 + DATA.len() as u8], DATA, b""),
+            ([1, 0, 0, 0, 0, 17], DATA, b""),
+            // A record that ends early, a list that does, one of a kind that there is not, and a way out of the file.
+            (HALVES, b"\x42c", b""),
+            (HALVES, b"\x42cn\x02\x04\x20\x00", b""),
+            (HALVES, b"\x42cn\x00\x09", b""),
+            (HALVES, b"\x42cn\x20\x05", b""),
+            (HALVES, DATA, b"\x41"),
+            (HALVES, DATA, b"\x41aa"),
+        ] {
+            let bad = open(&file(halves, data, about)).unwrap();
+            assert!(!bad.is_of_countries(), "{halves:?} {data:?} {about:?}");
+        }
+        let mut in_gap = file(HALVES, DATA, b"");
+        in_gap[6 + GAP - 1] = 1;
+        assert!(!open(&in_gap).unwrap().is_of_countries());
+    }
+
+    #[test]
+    fn any_byte_may_be_wrong() {
+        let good = file(HALVES, DATA, b"");
+        let ips = ["192.0.2.1", "1.0.0.1", "2001:db8::1"].map(|ip| ip.parse().unwrap());
+        for (at, value) in (0..good.len()).flat_map(|at| (0..=255).map(move |value| (at, value))) {
+            let mut bad = good.clone();
+            bad[at] = value;
+            if let Ok(bad) = open(&bad) {
+                let _ = bad.is_of_countries();
+                let _ = ips.map(|ip| (bad.is_in(ip, "cn"), bad.is_from(ip, "1")));
+            }
+        }
+    }
+
     #[test]
     fn a_number_is_compared_as_it_is_written() {
         let numbers = [0, 1, 10, 64_496, u32::MAX];

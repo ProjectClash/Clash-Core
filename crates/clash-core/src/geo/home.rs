@@ -122,14 +122,10 @@ mod mapped {
     unsafe impl Sync for Mapped {}
 
     impl Mapped {
-        /// Maps a whole file, which nobody else may have a way to: it must not change or get shorter.
+        /// Maps a whole file, which nobody else may have a way to: it must not change or get shorter. The system refuses an
+        /// empty one.
         pub fn new(file: &File) -> io::Result<Self> {
             let length = usize::try_from(file.metadata()?.len()).map_err(io::Error::other)?;
-            if length == 0 {
-                // There is nothing to map, and the system would refuse it.
-                let at = NonNull::dangling();
-                return Ok(Self { at, length });
-            }
             // SAFETY: the system picks a place that is free, and the file is open.
             let at = unsafe {
                 let file = file.as_raw_fd();
@@ -145,18 +141,16 @@ mod mapped {
 
     impl AsRef<[u8]> for Mapped {
         fn as_ref(&self) -> &[u8] {
-            // SAFETY: so many bytes are mapped there until this is dropped, or there are none. They are those of a file that
-            // has no name, and that only this process had open, to read it. So nobody changes them.
+            // SAFETY: so many bytes are mapped there until this is dropped. They are those of a file that has no name, and that
+            // only this process had open, to read it. So nobody changes them.
             unsafe { std::slice::from_raw_parts(self.at.as_ptr(), self.length) }
         }
     }
 
     impl Drop for Mapped {
         fn drop(&mut self) {
-            if self.length > 0 {
-                // SAFETY: this is what was mapped, and nobody borrows it any more.
-                unsafe { munmap(self.at.as_ptr().cast(), self.length) };
-            }
+            // SAFETY: this is what was mapped, and nobody borrows it any more.
+            unsafe { munmap(self.at.as_ptr().cast(), self.length) };
         }
     }
 }
@@ -305,9 +299,7 @@ impl Part {
             let middle = (file.to_str())
                 .and_then(|file| file.strip_prefix(name.to_str()?)?.strip_prefix('.'))
                 .and_then(|file| file.strip_suffix(Self::ENDING));
-            middle.is_some_and(|middle| {
-                !middle.is_empty() && middle.bytes().all(|b| b.is_ascii_digit() || b == b'-')
-            })
+            middle.is_some_and(|all| all.bytes().all(|b| b.is_ascii_digit() || b == b'-'))
         };
         for file in fs::read_dir(folder).into_iter().flatten().flatten() {
             let age = || file.metadata().ok()?.modified().ok()?.elapsed().ok();
@@ -476,21 +468,20 @@ mod tests {
 
     /// A login, a path, a query and a fragment that all hold a key. Parted, as no link with a login may stand here.
     fn address() -> String {
-        let login = ["https://us%2Fer", ":", "pass word", "@"].concat();
-        let login = login.replace(' ', "%20");
-        format!("{login}files.example:8443/latest/path-key/GeoSite.dat?sign=query%20key&x=ab#part")
+        let login = ["https://us%2Fer", ":", "pass%2Dword", "@"].concat();
+        format!("{login}files.example:8443/latest/path-key/GeoSite.dat?sign=query%2Dkey&x=ab#part")
     }
 
     /// Everything of it that is nobody's business.
     const KEYS: [&str; 10] = [
         "us/er",
         "us%2Fer",
-        "pass word",
-        "pass%20word",
+        "pass-word",
+        "pass%2Dword",
         "path-key",
         "GeoSite.dat",
-        "query key",
-        "query%20key",
+        "query-key",
+        "query%2Dkey",
         "sign",
         "ab",
     ];
@@ -522,6 +513,16 @@ mod tests {
                     told_all.extend(told(&why));
                 }
             }
+        }
+        // Another address, of which nothing is known here.
+        for why in [
+            "404 at https://cdn.example/other-key",
+            "404 at /other-key",
+            "404 for ?other-key",
+            r#"parse "other-key": no scheme"#,
+            r#"parse "a\"other-key": no scheme"#,
+        ] {
+            told_all.extend(told(why));
         }
         for told in told_all {
             let rest = told.replace("files.example:8443", "");

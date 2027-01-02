@@ -385,13 +385,79 @@ impl<'a> Fields<'a> {
 mod tests {
     use super::*;
 
+    fn field(key: u8, content: &[u8]) -> Vec<u8> {
+        let length = u8::try_from(content.len()).expect("short");
+        [&[key << 3 | 2, length][..], content].concat()
+    }
+
+    /// What may take the place of a file has to be one of its kind, in all of its lists.
+    #[test]
+    fn a_whole_file_has_nothing_wrong_in_it() {
+        assert!(are_sites(SITES) && are_addresses(ADDRESSES));
+        assert!(!are_sites(ADDRESSES) && !are_addresses(SITES));
+        assert!(!are_sites(b"") && !are_addresses(b""));
+        let with = |entry: &[u8]| [field(1, b"CN"), field(2, entry)].concat();
+        let behind = |file: &[u8], list: &[u8]| [file, &field(1, list)].concat();
+
+        let domain = field(2, b"a.com");
+        let attribute = |key: &[u8]| [&domain[..], &field(3, &field(1, key))].concat();
+        let later = [&domain[..], &field(9, b"new")].concat();
+        for good in [&domain[..], &attribute(b"x"), &later] {
+            assert!(are_sites(&behind(SITES, &with(good))), "{good:?}");
+        }
+        for bad in [
+            &b""[..],
+            b"\x08\x03",
+            &field(1, b"x"),
+            &field(2, b""),
+            &field(2, b"\xff"),
+            b"\x10\x01",
+            &[&domain[..], b"\x18\x01"].concat(),
+            &attribute(b"\xff"),
+            &[&domain[..], &field(3, b"\x0a\x05")].concat(),
+        ] {
+            assert!(!are_sites(&behind(SITES, &with(bad))), "{bad:?}");
+        }
+
+        let network = |ip: &[u8], bits: &[u8]| [&field(1, ip)[..], &[16], bits].concat();
+        for good in [
+            network(&[0; 4], &[32]),
+            network(&[0; 16], &[0x80, 1]),
+            field(1, &[0; 4]),
+        ] {
+            assert!(are_addresses(&behind(ADDRESSES, &with(&good))), "{good:?}");
+        }
+        for bad in [
+            network(&[0; 4], &[33]),
+            network(&[0; 16], &[0x81, 1]),
+            network(&[0; 5], &[8]),
+            network(b"", &[0]),
+            vec![16, 1],
+            vec![8, 1, 16, 1],
+            [field(1, &[0; 4]), field(2, b"8")].concat(),
+        ] {
+            assert!(!are_addresses(&behind(ADDRESSES, &with(&bad))), "{bad:?}");
+        }
+
+        for list in [
+            &b""[..],
+            &field(1, b""),
+            &field(1, b"\xff"),
+            b"\x08\x01",
+            b"\x0a",
+        ] {
+            assert!(!are_sites(&behind(SITES, list)), "{list:?}");
+            assert!(!are_addresses(&behind(ADDRESSES, list)), "{list:?}");
+        }
+        // A field that is not known says nothing, and a list may be empty.
+        assert!(are_sites(&[SITES, &field(9, b"new")].concat()));
+        assert!(are_sites(&behind(SITES, &field(1, b"EMPTY"))));
+        assert!(!are_sites(&[SITES, b"\x08\x01"].concat()));
+    }
+
     /// The check that builds no list agrees with what builds it, whatever a list holds.
     #[test]
     fn a_list_is_good_if_it_can_be_read() {
-        let field = |key: u8, content: &[u8]| {
-            let length = u8::try_from(content.len()).expect("short");
-            [&[key << 3 | 2, length][..], content].concat()
-        };
         let (mut good, mut bad) = (0, 0);
         for value in [
             "a.example",

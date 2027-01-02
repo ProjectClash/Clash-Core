@@ -13,7 +13,7 @@ use std::time::{Duration, SystemTime};
 use clash_core::DirectWeb;
 use clash_core::config::raw::Profile;
 use clash_core::config::{Config, Surroundings};
-use clash_core::geo::{FetchError, Geo, Host, Missing, Needed, Request};
+use clash_core::geo::{Data, FetchError, Geo, Host, Missing, Needed, Request};
 use clash_core::rules::{Connection, Looked};
 use serde::Deserialize;
 
@@ -538,7 +538,11 @@ fn nobody_waits_for_a_file_that_is_on_its_way() {
         has_begun.recv().unwrap();
         let second = config(&text, &geo).unwrap();
         assert!(!works(&first) && !works(&second));
+        // The other one waits for its turn. If it did not, it would have to be told to go on as well.
+        let is_alone = has_begun.recv_timeout(Duration::from_millis(200)).is_err();
         go.send(()).unwrap();
+        go.send(()).unwrap();
+        assert!(is_alone);
         for done in fetching {
             assert_eq!(done.join().unwrap(), []);
         }
@@ -546,6 +550,71 @@ fn nobody_waits_for_a_file_that_is_on_its_way() {
         assert!(works(&first) && works(&second));
     });
     assert_eq!(slow.web.asked(), ["GeoSite.dat"]);
+}
+
+/// Counts how often a file is opened.
+#[derive(Default)]
+struct Opened(AtomicUsize);
+
+impl Host for Opened {
+    fn fetch(&self, request: &Request, out: &mut dyn Write) -> Result<(), FetchError> {
+        NoWeb.fetch(request, out)
+    }
+
+    fn open(&self, path: &Path) -> std::io::Result<Data> {
+        self.0.fetch_add(1, Relaxed);
+        NoWeb.open(path)
+    }
+}
+
+/// A profile may have thousands of rules on one file. It is looked for once, and again when the profile is read again.
+#[test]
+fn a_profile_looks_once_for_a_file() {
+    let folder = Folder::new();
+    let path = folder.0.join("GeoSite.dat");
+    fs::write(&path, "broken").unwrap();
+    let opened = Arc::new(Opened::default());
+    let host: Arc<dyn Host> = Arc::<Opened>::clone(&opened);
+    let geo = Geo::in_folder(&folder.0, host).when_missing(Missing::Later);
+    let text = profile(&["GEOSITE,cn", "GEOSITE,ads", "GEOSITE,!cn"], "");
+    let before = config(&text, &geo).unwrap();
+    assert_eq!(opened.0.load(Relaxed), 1);
+    fs::write(&path, &made_up()["GeoSite.dat"]).unwrap();
+    assert!(works(&config(&text, &geo).unwrap()));
+    assert_eq!(opened.0.load(Relaxed), 2);
+    assert!(!works(&before));
+    assert_eq!(before.geo.fetch_missing(&NoWeb), []);
+    assert!(works(&before));
+    assert_eq!(opened.0.load(Relaxed), 2);
+}
+
+/// Nothing is fetched for a profile that is gone.
+#[test]
+fn a_file_that_no_rule_needs_any_more_is_not_fetched() {
+    let folder = Folder::new();
+    let geo = in_extension(&folder);
+    drop(config(&profile(&RULES, ""), &geo).unwrap());
+    assert_eq!(geo.fetch_missing(&NoWeb), []);
+}
+
+/// Reading profiles again and again leaves no file mapped.
+#[cfg(target_os = "linux")]
+#[test]
+fn what_was_mapped_is_given_back() {
+    let folder = Folder::new();
+    for (name, file) in made_up() {
+        fs::write(folder.0.join(name), file).unwrap();
+    }
+    let name = folder.0.file_name().unwrap().to_str().unwrap();
+    let mapped = || {
+        let maps = fs::read_to_string("/proc/self/maps").unwrap();
+        maps.lines().filter(|line| line.contains(name)).count()
+    };
+    let text = profile(&RULES, "");
+    let config = config(&text, &in_extension(&folder)).unwrap();
+    assert_eq!(mapped(), 3);
+    drop(config);
+    assert_eq!(mapped(), 0);
 }
 
 /// What is written is for its owner only, and what a process that was killed left behind goes.
