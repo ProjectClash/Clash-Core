@@ -102,6 +102,58 @@
           "failed": 0
         }
       ]
+    },
+    {
+      "id": "bb58ef4a952da3b5",
+      "at": 1798882525,
+      "change": "6c7a6ad860521b35c2579c8e700ae965b0ac2596f546fd8e32b27f501246adb6",
+      "base": "d6b316717f42859285a69befbd527d6ce396718d",
+      "reviewers": [
+        {
+          "name": "A",
+          "awake": true,
+          "planted": {
+            "file": "crates/clash-core/src/inbound/join.rs",
+            "line": 421,
+            "tests_tried": 4,
+            "tests_noticed": 4
+          },
+          "found": {
+            "title": "An answer that is still on its way is cut off when the target breaks or takes no more: the condition before `finish` is the wrong way round",
+            "file": "crates/clash-core/src/inbound/join.rs",
+            "line": 421,
+            "why": "`if joint.down.is_over` calls `finish` only when there is nothing left to pass on, where it does nothing. When the target is gone (a write to it fails, or it is reset) while the direction to the client is not over, what the target had already said is dropped, the target is closed, and the client gets a clean end after a part of the answer: a silent truncation. Before the change it was `if !is_down_over`, and the client got all. It should be `if !joint.down.is_over`. Seven tests of the module fail because of it."
+          },
+          "tried": [
+            "Ran the unit tests as they are: 7 of inbound::join fail, all because `finish` is skipped for an answer that is not over; with that one condition turned around the whole suite of clash-core passes, tests/idle.rs included.",
+            "A target that answered 300,000 bytes and then takes no more, with a client that reads slowly: 1,000 bytes arrive, all of them before the change.",
+            "A receiver that takes part of a burst and stalls, after which the sender is reset: before the change it is noticed and over after the 10 seconds of standstill, now it stays open for ever if 16 KB or more of the burst were taken. Holds in both directions, and with the first defect mended as well.",
+            "The same over real sockets through the built program (first defect mended), 300 connections with bursts around what the system buffers: about 121 stay open after the reset before the change, 195 after it, 25 seconds later.",
+            "Processor time over loopback, release builds before and after: bulk, both ways at once, 200-byte pieces, slow and tiny reads, ping-pong: no difference beyond the noise. 2,000 idle connections: about 27 KB each before, 2 KB after.",
+            "Read through the hand-over from the greeting to the join (CONNECT, SOCKS, upgrade with bytes ahead, guard closed, no way out) and Peekable's memory handling: found no difference, and their tests pass."
+          ],
+          "failed": 0
+        },
+        {
+          "name": "B",
+          "awake": false,
+          "planted": {
+            "file": "crates/clash-core/src/inbound/join.rs",
+            "line": 1108,
+            "tests_tried": 4,
+            "tests_noticed": 3
+          },
+          "found": null,
+          "tried": [
+            "Ran all tests of clash-core, clippy with -D warnings, fmt and doc: clean. The memory test also passes with ulimit -n 256.",
+            "About 45 mutations of join.rs, mod.rs, http.rs and stream.rs against the unit tests, idle and ways: most are caught (flush, interrupted calls, wake-ups, budget, read-ahead limits, memory given back, boxes, shutdown at the end, closing from outside). The survivors that matter are below.",
+            "Ran the old and the new join side by side on 800 random plans with slow, half-closed, reset and refusing ends, both with 16 KB: same bytes and same duration, except for one run cut off by the time limit of the comparison itself.",
+            "Looked for removed or loosened tests, limits and permissions, new dependencies, unsafe, ignored errors and private data: no old test was weakened, there is no new dependency, unsafe is only in the counting allocator of a test and has its SAFETY comments, nothing private was found.",
+            "Measured the memory after one end was reset while bytes still waited for it: they stay, see the findings."
+          ],
+          "failed": 0
+        }
+      ]
     }
   ],
   "findings": [
@@ -193,7 +245,7 @@
       "line": 81,
       "why": "Peekable::poll_inner gives the memory of `held` back only if the read is pending. If the client sends its end right behind the greeting or its first bytes, the next read is ready with 0 bytes, the direction is over, and nobody reads that stream again. The emptied buffer then stays until the connection closes, though the answer may take hours. After a CONNECT head of 12 KB an idle connection holds about 18 KB in place of 1.7 KB, and a head may have up to 1 MiB. An idle connection should hold next to nothing, and the field's own comment says that it takes no memory while it is empty and the stream has nothing either. The buffer has to go at the end (and on an error) as well, as Wire::poll_fill already does.",
       "proof": "#!/usr/bin/env bash\n# Counts the heap of idle connections through the core: open ones, and ones whose client has already sent its end.\nset -u\nname=proof_half_closed_$$\nfile=crates/clash-core/tests/$name.rs\ntrap 'rm -f \"$file\"' EXIT\ncat > \"$file\" <<'RUST'\n#![allow(unsafe_code, missing_docs)]\nuse std::alloc::{GlobalAlloc, Layout, System};\nuse std::io::{Read, Write};\nuse std::net::{Ipv4Addr, Shutdown, TcpListener, TcpStream};\nuse std::sync::atomic::{AtomicUsize, Ordering::Relaxed};\nuse std::thread::sleep;\nuse std::time::Duration;\n\nuse clash_core::Core;\nuse clash_core::config::raw::Profile;\nuse clash_core::config::{Config, Surroundings};\n\nstruct Counting;\nstatic HELD: AtomicUsize = AtomicUsize::new(0);\n// SAFETY: the system allocator does all of it.\nunsafe impl GlobalAlloc for Counting {\n    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {\n        HELD.fetch_add(layout.size(), Relaxed);\n        // SAFETY: as the caller promises.\n        unsafe { System.alloc(layout) }\n    }\n    unsafe fn dealloc(&self, pointer: *mut u8, layout: Layout) {\n        HELD.fetch_sub(layout.size(), Relaxed);\n        // SAFETY: as the caller promises.\n        unsafe { System.dealloc(pointer, layout) }\n    }\n}\n#[global_allocator]\nstatic COUNTING: Counting = Counting;\n\nconst COUNT: usize = 100;\n\nfn open(port: u16, server: &TcpListener, is_done: bool, others: &[(TcpStream, TcpStream)]) -> (TcpStream, TcpStream) {\n    let to = server.local_addr().unwrap();\n    // The core refuses a client whose address equals that of a way out to the same target.\n    let connect = || TcpStream::connect((Ipv4Addr::LOCALHOST, port)).unwrap();\n    let mut client = connect();\n    while (others.iter()).any(|(_, target)| target.peer_addr().ok() == client.local_addr().ok()) {\n        client = connect();\n    }\n    let long = \"a\".repeat(12_000);\n    let head = format!(\"CONNECT {to} HTTP/1.1\\r\\nX-Long: {long}\\r\\n\\r\\nquestion\");\n    client.write_all(head.as_bytes()).unwrap();\n    if is_done {\n        client.shutdown(Shutdown::Write).unwrap();\n    }\n    let (mut target, _) = server.accept().unwrap();\n    let mut read = [0; 8];\n    target.read_exact(&mut read).unwrap();\n    assert_eq!(&read, b\"question\");\n    if is_done {\n        assert_eq!(target.read(&mut read).unwrap(), 0);\n    }\n    (client, target)\n}\n\n#[test]\nfn half_closed() {\n    let port = {\n        let free = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();\n        free.local_addr().unwrap().port()\n    };\n    let server = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();\n    let profile = format!(\"{{mixed-port: {port}, mode: direct, log-level: silent}}\");\n    let config = Config::new(\n        Profile::read(profile.as_bytes()).unwrap(),\n        &Surroundings::default(),\n    );\n    let core = Core::new(config.unwrap()).unwrap();\n    let runtime = tokio::runtime::Builder::new_multi_thread()\n        .worker_threads(2)\n        .enable_all()\n        .build()\n        .unwrap();\n    runtime.block_on(core.open());\n    let mut ends = Vec::with_capacity(4 * COUNT);\n    for _ in 0..2 * COUNT {\n        let pair = open(port, &server, true, &ends);\n        ends.push(pair);\n    }\n    ends.clear();\n    let mut holds = [0; 2];\n    for is_done in [false, true] {\n        sleep(Duration::from_secs(1));\n        let start = HELD.load(Relaxed);\n        for _ in 0..COUNT {\n            let pair = open(port, &server, is_done, &ends);\n            ends.push(pair);\n        }\n        sleep(Duration::from_secs(1));\n        holds[usize::from(is_done)] = HELD.load(Relaxed).saturating_sub(start) / COUNT;\n        ends.clear();\n    }\n    println!(\"RESULT open {} half-closed {}\", holds[0], holds[1]);\n    println!(\"{}\", if holds[1] > holds[0] + 4000 { \"VERDICT kept\" } else { \"VERDICT released\" });\n}\nRUST\nout=$(timeout 1500 cargo test --offline --locked -p clash-core --test \"$name\" -- --nocapture 2>&1)\nprintf '%s\\n' \"$out\" | tail -n 15\ncase $out in\n  *\"VERDICT kept\"*) exit 10 ;;\n  *\"VERDICT released\"*) exit 0 ;;\n  *) exit 2 ;;\nesac\n",
-      "status": "proven"
+      "status": "fixed"
     },
     {
       "id": "2B1",
@@ -203,7 +255,7 @@
       "line": 50,
       "why": "BEFORE is 300 connections with both ends and the core in one process: four descriptors each, 1,200 in all. With a soft limit of 1024 (the usual default on Linux) or 256 (the usual one of a macOS shell) the core cannot open the next socket to the target, and the test waits in accept() without end. None of its blocking reads and accepts has a time limit, so it says nothing of the reason. cargo test and scripts/check.sh then never finish on such a machine; the tests in ways.rs pass there. It should need fewer descriptors or raise the soft limit itself, and fail after a while rather than hang, as it would also for a lost byte.",
       "proof": "#!/usr/bin/env bash\n# 10: the idle test passes with many open files allowed, and hangs or fails with 1024.\n[ -f crates/clash-core/tests/idle.rs ] || exit 0\nhard=$(ulimit -Hn)\n[ \"$hard\" = unlimited ] || [ \"$hard\" -ge 4096 ] || exit 3\ncargo test -p clash-core --locked --offline --test idle --no-run || exit 4\nrun() { (ulimit -Sn \"$1\" && timeout -k 5 \"$2\" cargo test -p clash-core --locked --offline --test idle); }\nrun 4096 150 || exit 5\nrun 1024 150 && exit 0\nexit 10\n",
-      "status": "proven"
+      "status": "fixed"
     },
     {
       "id": "2B2",
@@ -213,6 +265,66 @@
       "line": 23,
       "why": "The change replaces the 16 KB buffer, which was read into until full, by a separate limit AHEAD. That broken connections are handled as before hangs on it. The only test, a_sender_that_goes_while_its_bytes_wait_is_noticed, has 5 bytes waiting. With AHEAD at 1024 all tests pass, but a client that sends 5,000 bytes to a target that takes none and is then reset stays for ever, where before and now it is let go after STANDSTILL (checked with such a test: it passes as is and fails with 1024). A case with some thousand bytes waiting, up to just below 16 KB, is missing.",
       "proof": "#!/usr/bin/env bash\n# 10: the tests stay green though a sender that is gone is no longer noticed behind 1 KB to 16 KB that wait.\nset -u\nsrc=crates/clash-core/src/inbound/join.rs\ngrep -q '^const AHEAD: usize = 16 \\* 1024;' \"$src\" || exit 3\nrun() { timeout -k 5 600 cargo test -p clash-core --locked --offline --lib -- inbound:: >/dev/null 2>&1; }\nrun || exit 4\ncp \"$src\" \"$src.kept\"\ntrap 'mv \"$src.kept\" \"$src\"; touch \"$src\"' EXIT\nsed -i 's/^const AHEAD: usize = 16 \\* 1024;/const AHEAD: usize = 1024;/' \"$src\"\ntimeout 600 cargo test -p clash-core --locked --offline --lib --no-run >/dev/null 2>&1 || exit 5\nrun && exit 10\nexit 0\n",
+      "status": "fixed"
+    },
+    {
+      "id": "3A1",
+      "round": "bb58ef4a952da3b5",
+      "title": "A sender that is reset while its receiver stalls is not noticed any more once 16 KB of the burst were taken, and the connection stays for ever",
+      "file": "crates/clash-core/src/inbound/join.rs",
+      "line": 195,
+      "why": "Up to 64 KB are now read at once, but whether the sender is still listened to is decided by `size.min(AHEAD).saturating_sub(waiting.passed)`, where `passed` counts all that the receiver took since it last had everything. Example: 62,000 bytes come, the receiver takes 60,000 and stalls. 2,000 are left, `most` is 0, so the sender is not polled and nothing wakes the task when it is reset. Before the change, with 16 KB at a time, `passed` was never more than the part of the last buffer: the fourth buffer was not full, the sender was read, the reset was seen and the connection was over after STANDSTILL (10 s). Now both sockets, the task and the entry in the list of connections stay for as long as the receiver stalls and the other direction is quiet. Broken connections and slow receivers were to be handled as they were. The module's own tests only use bursts below 16 KB (`WAITS`), and so do not see it. What is left, and not what was passed since, should decide.",
+      "proof": "#!/usr/bin/env bash\n# 10: the defect is there, 0: it is not, 1: the proof itself is broken.\nset -u\nfile=crates/clash-core/src/inbound/join.rs\n[ -f \"$file\" ] || exit 1\nkept=$(mktemp) && cp \"$file\" \"$kept\" || exit 1\nlog=$(mktemp)\ntrap 'cp \"$kept\" \"$file\"; rm -f \"$kept\" \"$log\"' EXIT\ncat >> \"$file\" <<'EOF'\n\n#[cfg(test)]\nmod proof_reset_unseen {\n    use std::io::{self, ErrorKind};\n    use std::pin::Pin;\n    use std::task::{Context, Poll, ready};\n    use std::time::Duration;\n    use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, DuplexStream, ReadBuf, duplex};\n\n    /// An end that is reset, and not closed, once the other side is gone.\n    struct End {\n        inner: DuplexStream,\n        takes_nothing: bool,\n        is_reset: bool,\n    }\n\n    impl AsyncRead for End {\n        fn poll_read(mut self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &mut ReadBuf<'_>) -> Poll<io::Result<()>> {\n            let before = buf.filled().len();\n            ready!(Pin::new(&mut self.inner).poll_read(cx, buf))?;\n            if self.is_reset && buf.filled().len() == before {\n                return Poll::Ready(Err(ErrorKind::ConnectionReset.into()));\n            }\n            Poll::Ready(Ok(()))\n        }\n    }\n\n    impl AsyncWrite for End {\n        fn poll_write(mut self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &[u8]) -> Poll<io::Result<usize>> {\n            if self.takes_nothing {\n                return Poll::Ready(Err(ErrorKind::BrokenPipe.into()));\n            }\n            Pin::new(&mut self.inner).poll_write(cx, buf)\n        }\n        fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {\n            Pin::new(&mut self.inner).poll_flush(cx)\n        }\n        fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {\n            Pin::new(&mut self.inner).poll_shutdown(cx)\n        }\n    }\n\n    fn end(room: usize, takes_nothing: bool, is_reset: bool) -> (End, DuplexStream) {\n        let (inner, other) = duplex(room);\n        (End { inner, takes_nothing, is_reset }, other)\n    }\n\n    /// The receiver takes `takes` bytes of `sends` and then none. After that the sender is reset.\n    async fn is_noticed(is_client: bool, sends: usize, takes: usize) -> bool {\n        let (from, mut sender) = end(1 << 20, false, true);\n        let (to, _receiver) = end(takes, false, false);\n        let goes = async {\n            sender.write_all(&vec![7; sends]).await.unwrap();\n            tokio::time::sleep(Duration::from_secs(5)).await;\n            drop(sender);\n        };\n        let (mut client, target) = if is_client { (from, to) } else { (to, from) };\n        let joined = tokio::time::timeout(\n            Duration::from_secs(24 * 3600),\n            super::join(&mut client, target, 64 * 1024),\n        );\n        tokio::join!(joined, goes).0.is_ok()\n    }\n\n    #[tokio::test(start_paused = true)]\n    async fn reset() {\n        let mut is_bad = false;\n        for is_client in [true, false] {\n            // The first one is what both sides of the change notice, so that the test itself is seen to work.\n            assert!(is_noticed(is_client, 5_000, 1_000).await);\n            for (sends, takes) in [(20_000, 17_000), (40_000, 33_000), (62_000, 60_000)] {\n                if !is_noticed(is_client, sends, takes).await {\n                    is_bad = true;\n                    println!(\"\\nPROOF-BAD: sender is client: {is_client}, {sends} sent, {takes} taken: still open a day after the reset\");\n                }\n            }\n        }\n        if !is_bad {\n            println!(\"\\nPROOF-GOOD\");\n        }\n    }\n}\nEOF\ncargo test --offline -p clash-core --lib proof_reset_unseen -- --nocapture > \"$log\" 2>&1\ngrep -q \"PROOF-BAD\" \"$log\" && { grep PROOF- \"$log\"; exit 10; }\ngrep -q \"PROOF-GOOD\" \"$log\" && exit 0\ntail -30 \"$log\"\nexit 1\n",
+      "status": "proven"
+    },
+    {
+      "id": "3B1",
+      "round": "bb58ef4a952da3b5",
+      "title": "No test notices when bytes that a slow receiver takes stop counting as progress, and then it loses the rest of an answer",
+      "file": "crates/clash-core/src/inbound/join.rs",
+      "line": 286,
+      "why": "After one end broke, finish() gives up if `moves` stands still for 10 seconds. While the sender has nothing more to give, only this line in write() counts. With it removed, all unit tests of the relay, idle, ways and traffic stay green, but a client that takes 100 bytes every 5 seconds gets 200 of 6000 bytes after the target was reset (6000 with the line). Slow receivers and what is left in either direction were to stay as they were, and this rewritten code has no test for a receiver that is slow but steady.",
+      "proof": "#!/usr/bin/env bash\n# What a receiver takes no longer counts as progress. 10 if no test of the relay notices, though a slow receiver then\n# loses the rest of an answer.\nset -uo pipefail\nf=crates/clash-core/src/inbound/join.rs\ncp \"$f\" \"$f.orig\" || exit 2\ntrap 'mv -f \"$f.orig\" \"$f\"; touch \"$f\"' EXIT\npython3 - \"$f\" <<'P' || exit 2\nimport re, sys\nt = open(sys.argv[1]).read()\nn, c = re.subn(r\"(self\\.is_flushed = false;\\n)\\s*self\\.moves \\+= 1;\\n\", r\"\\1\", t, count=1)\nif c != 1: sys.exit(1)\nopen(sys.argv[1], \"w\").write(n)\nP\ntouch \"$f\"\ncargo test --offline -p clash-core --no-run || exit 2\ncargo test --offline -p clash-core --lib -- inbound stream:: || exit 0\ncargo test --offline -p clash-core --test idle --test ways --test traffic || exit 0\nexit 10\n",
+      "status": "proven"
+    },
+    {
+      "id": "3B2",
+      "round": "bb58ef4a952da3b5",
+      "title": "Bytes for a target that is gone are held for as long as the client takes the rest of its answer",
+      "file": "crates/clash-core/src/inbound/join.rs",
+      "line": 421,
+      "why": "The target is reset while up to 64 KB from the client wait for it. Nobody can ever take them, but up.waiting is not dropped before down.finish() and the farewell, which go on for as long as the client makes some progress every 10 seconds. Measured: 60,460 bytes are still held 300 seconds later, with at most 100 bytes of answer left to pass on. The other way round, down.waiting stays during up.finish(). Memory was to be held only for bytes that a receiver has yet to take. Setting the waiting bytes of the dead direction to None before finish() cures it.",
+      "proof": "#!/usr/bin/env bash\n# 60,000 bytes wait for a target that is reset, while the client slowly takes the last 100 bytes of the answer.\n# 10 if the relay still holds the bytes that nobody can take any more.\nset -uo pipefail\nt=crates/clash-core/tests/zz_gone.rs\ntrap 'rm -f \"$t\"' EXIT\ncat > \"$t\" <<'R'\n#![allow(unsafe_code, dead_code, missing_docs, unused_imports)]\nuse std::alloc::{GlobalAlloc, Layout, System};\nuse std::io;\nuse std::pin::Pin;\nuse std::sync::atomic::{AtomicUsize, Ordering::Relaxed};\nuse std::task::{Context, Poll};\nuse std::time::Duration;\nuse tokio::io::{AsyncRead, AsyncWrite, ReadBuf};\n#[path = \"../src/inbound/join.rs\"]\nmod join;\n#[path = \"../src/stream.rs\"]\nmod stream;\nstruct Counting;\nstatic HELD: AtomicUsize = AtomicUsize::new(0);\n// SAFETY: the system does all of it.\nunsafe impl GlobalAlloc for Counting {\n    unsafe fn alloc(&self, l: Layout) -> *mut u8 {\n        HELD.fetch_add(l.size(), Relaxed);\n        // SAFETY: as the caller promises.\n        unsafe { System.alloc(l) }\n    }\n    unsafe fn dealloc(&self, p: *mut u8, l: Layout) {\n        HELD.fetch_sub(l.size(), Relaxed);\n        // SAFETY: as the caller promises.\n        unsafe { System.dealloc(p, l) }\n    }\n}\n#[global_allocator]\nstatic COUNTING: Counting = Counting;\n/// Has `left` bytes, then is reset or says nothing. Takes a byte every 5 seconds, or none.\nstruct End {\n    left: usize,\n    is_reset: bool,\n    takes: Option<Pin<Box<tokio::time::Sleep>>>,\n}\nimpl AsyncRead for End {\n    fn poll_read(mut self: Pin<&mut Self>, _: &mut Context<'_>, b: &mut ReadBuf<'_>) -> Poll<io::Result<()>> {\n        if self.left == 0 {\n            return if self.is_reset {\n                Poll::Ready(Err(io::ErrorKind::ConnectionReset.into()))\n            } else {\n                Poll::Pending\n            };\n        }\n        let n = self.left.min(b.remaining()).min(10_000);\n        b.put_slice(&[7; 10_000][..n]);\n        self.left -= n;\n        Poll::Ready(Ok(()))\n    }\n}\nimpl AsyncWrite for End {\n    fn poll_write(mut self: Pin<&mut Self>, cx: &mut Context<'_>, _: &[u8]) -> Poll<io::Result<usize>> {\n        let Some(s) = &mut self.takes else { return Poll::Pending };\n        std::task::ready!(s.as_mut().poll(cx));\n        s.as_mut().reset(tokio::time::Instant::now() + Duration::from_secs(5));\n        Poll::Ready(Ok(1))\n    }\n    fn poll_flush(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<io::Result<()>> {\n        Poll::Ready(Ok(()))\n    }\n    fn poll_shutdown(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<io::Result<()>> {\n        Poll::Ready(Ok(()))\n    }\n}\n#[tokio::test(start_paused = true)]\nasync fn zz_gone() {\n    let sleep = Box::pin(tokio::time::sleep(Duration::from_secs(5)));\n    let mut client = End { left: 60_000, is_reset: false, takes: Some(sleep) };\n    let target = End { left: 100, is_reset: true, takes: None };\n    let before = HELD.load(Relaxed);\n    let joined = join::join(&mut client, target, 65_536);\n    let look = async {\n        tokio::time::sleep(Duration::from_secs(300)).await;\n        HELD.load(Relaxed).saturating_sub(before)\n    };\n    tokio::select! {\n        () = joined => println!(\"ZZ over\"),\n        held = look => println!(\"ZZ held {held}\"),\n    }\n}\nR\ncargo test --offline -p clash-core --test zz_gone --no-run || exit 2\nout=$(cargo test --offline -p clash-core --test zz_gone -- --exact zz_gone --nocapture 2>&1)\nheld=$(sed -n 's/.*ZZ held \\([0-9]*\\).*/\\1/p' <<<\"$out\")\necho \"held: $held\"\n[ -n \"$held\" ] || { echo \"$out\"; exit 3; }\n[ \"$held\" -gt 30000 ] && exit 10\nexit 0\n",
+      "status": "proven"
+    },
+    {
+      "id": "3B3",
+      "round": "bb58ef4a952da3b5",
+      "title": "No test notices when a direction goes to sleep though only its turn ended the reading ahead",
+      "file": "crates/clash-core/src/inbound/join.rs",
+      "line": 204,
+      "why": "The new limit of 32 reads and writes can end read_ahead() before the sender was pending, so the sender's waker is not registered. `self.moves < end` here is what makes the direction wake itself then. Without it a sender of many small pieces that goes while the receiver is stuck is not noticed. Taking the condition out leaves the unit tests, idle and ways green: the tests of an end behind waiting bytes only use senders that give everything in a few reads.",
+      "proof": "#!/usr/bin/env bash\n# With a receiver that is slow, a direction goes to sleep even if only its turn ended the reading ahead: then nobody\n# wakes it when the sender goes. 10 if no test of the relay notices.\nset -uo pipefail\nf=crates/clash-core/src/inbound/join.rs\ncp \"$f\" \"$f.orig\" || exit 2\ntrap 'mv -f \"$f.orig\" \"$f\"; touch \"$f\"' EXIT\npython3 - \"$f\" <<'P' || exit 2\nimport re, sys\nt = open(sys.argv[1]).read()\nn, c = re.subn(r\"if left > 0 && self\\.moves < end \\{\", \"if left > 0 {\", t, count=1)\nif c != 1: sys.exit(1)\nopen(sys.argv[1], \"w\").write(n)\nP\ntouch \"$f\"\ncargo test --offline -p clash-core --no-run || exit 2\ntimeout 120 cargo test --offline -p clash-core --lib -- inbound stream:: || exit 0\ntimeout 300 cargo test --offline -p clash-core --test idle --test ways || exit 0\nexit 10\n",
+      "status": "proven"
+    },
+    {
+      "id": "3B4",
+      "round": "bb58ef4a952da3b5",
+      "title": "The bound on reading what nobody wants is not tested",
+      "file": "crates/clash-core/src/inbound/join.rs",
+      "line": 356,
+      "why": "poll_waste() is new and is to give others their turn after 32 reads, and the time limits of finish() and the farewell depend on it returning: with a client whose reads are always ready, an endless loop here never lets them fire. Without the bound all unit tests, idle and ways stay green. a_busy_connection_lets_others_have_their_turn covers only the main path, and a_client_with_much_to_say_still_gets_the_answer stops after 1000 reads.",
+      "proof": "#!/usr/bin/env bash\n# The bound on how long bytes nobody wants are read in one go is taken out. 10 if no test of the relay notices.\nset -uo pipefail\nf=crates/clash-core/src/inbound/join.rs\ncp \"$f\" \"$f.orig\" || exit 2\ntrap 'mv -f \"$f.orig\" \"$f\"; touch \"$f\"' EXIT\npython3 - \"$f\" <<'P' || exit 2\nimport re, sys\nt = open(sys.argv[1]).read()\nn, c = re.subn(r\"(fn poll_waste\\(.*?)for _ in 0\\.\\.TURN \\{\", r\"\\1for _ in 0..u64::MAX {\", t, count=1, flags=re.S)\nif c != 1: sys.exit(1)\nopen(sys.argv[1], \"w\").write(n)\nP\ntouch \"$f\"\ncargo test --offline -p clash-core --no-run || exit 2\ntimeout 120 cargo test --offline -p clash-core --lib -- inbound stream:: || exit 0\ntimeout 300 cargo test --offline -p clash-core --test idle --test ways || exit 0\nexit 10\n",
+      "status": "proven"
+    },
+    {
+      "id": "3B5",
+      "round": "bb58ef4a952da3b5",
+      "title": "The limit for a kept HTTP connection leaves room for 200 more bytes that the memory test does not notice",
+      "file": "crates/clash-core/tests/idle.rs",
+      "line": 68,
+      "why": "The comment gives 5,700 bytes on top of an idle connection (limit 1,800), which makes 7,500. The limit is 7,700. Measured are 7,438 to 7,461, and the test passes with 7,500 as well. With a greeting that holds 200 more bytes per connection the test still passes; with 7,500 it fails as it should.",
+      "proof": "#!/usr/bin/env bash\n# Each greeting is made to hold 200 bytes more in the heap. 10 if the test that counts memory does not notice.\nset -uo pipefail\nf=crates/clash-core/src/inbound/mod.rs\ncp \"$f\" \"$f.orig\" || exit 2\ntrap 'mv -f \"$f.orig\" \"$f\"; touch \"$f\"' EXIT\npython3 - \"$f\" <<'P' || exit 2\nimport re, sys\nt = open(sys.argv[1]).read()\nn, c = re.subn(r\"(async fn greet\\([^{]*\\{\\n)\", r\"\\1    let _more = std::hint::black_box(vec![1_u8; 200]);\\n\", t, count=1)\nif c != 1: sys.exit(1)\nopen(sys.argv[1], \"w\").write(n)\nP\ntouch \"$f\"\ncargo test --offline -p clash-core --test idle --no-run || exit 2\nout=$(cargo test --offline -p clash-core --test idle -- --nocapture 2>&1); code=$?\necho \"$out\" | grep -E \"Request|test result|and not\"\n[ $code -eq 0 ] && exit 10\necho \"$out\" | grep -qE \"after the answer: [0-9]+ bytes, and not\" && exit 0\nexit 3\n",
       "status": "proven"
     }
   ]
