@@ -918,6 +918,60 @@ mod tests {
         assert!(why.contains("nobody can listen there"), "{why}");
     }
 
+    /// The names of proxies are found as any other if the profile has no servers for them.
+    #[tokio::test]
+    async fn a_proxy_in_the_policy_is_not_found_through_itself() {
+        let _pretended = Pretended::start(false);
+        let (port, behind) = server([192, 0, 2, 1]).await;
+        let (spare, last) = server([192, 0, 2, 2]).await;
+        let hub = hub(&format!(
+            "nameserver: ['127.0.0.1:{port}#GLOBAL'], default-nameserver: ['127.0.0.1:{spare}'], nameserver-policy: {{'proxy.example': system}}"
+        ));
+        assert!(find(&hub, Whose::Proxy, "proxy.example").await.is_ok());
+        assert!(asked(&behind).is_empty());
+        assert_eq!(asked(&last), ["proxy.example"]);
+    }
+
+    #[tokio::test]
+    async fn to_give_way_to_a_fixed_answer_gives_it() {
+        let _pretended = Pretended::start(false);
+        let hub = hub(
+            "nameserver: ['rcode://name_error'], nameserver-policy: {'+.near.example': system}",
+        );
+        let tunnel = hub.now();
+        let usual = tunnel.names.usual.as_ref().unwrap();
+        let question = Message::question("a.near.example", A);
+        let answer = usual.ask(&tunnel, &question).await.unwrap();
+        assert!(answer.is_response);
+        assert_eq!((answer.id, answer.code), (question.id, 3));
+    }
+
+    /// Neither stands beside the system, nor can the system give way to it.
+    #[tokio::test]
+    async fn who_cannot_answer_does_not_count() {
+        let _pretended = Pretended::start(true);
+        let (port, _) = server([192, 0, 2, 1]).await;
+        let (other, absent) = server([192, 0, 2, 2]).await;
+        for unable in [format!("127.0.0.1:{other}"), "quic://192.0.2.53".to_owned()] {
+            for (usual, policy) in [
+                (format!("system, '{unable}'"), &*unable),
+                (format!("'{unable}'"), "system"),
+            ] {
+                let hub = hub(&format!(
+                    "listen: '127.0.0.1:{port}', nameserver: [{usual}], default-nameserver: ['127.0.0.1:{port}'], nameserver-policy: {{'+.near.example': '{policy}'}}"
+                ));
+                let name = if policy == "system" {
+                    "a.near.example"
+                } else {
+                    "a.example"
+                };
+                let found = find(&hub, Whose::Any, name).await;
+                assert!(found.is_ok(), "{usual} {policy}: {found:?}");
+            }
+        }
+        assert!(asked(&absent).is_empty());
+    }
+
     /// The server of names is found by its name, which the system alone is asked for, which gives way to that server.
     #[tokio::test]
     async fn to_give_way_does_not_go_round() {

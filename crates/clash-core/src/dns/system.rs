@@ -1334,6 +1334,73 @@ mod tests {
     }
 
     #[test]
+    fn servers_behind_several_interfaces_stay() {
+        let mut places = wifi();
+        places.push(place("en5", "198.51.100.5", 24));
+        let all = ["127.0.0.1", "192.0.2.1", "198.51.100.1"];
+        let (seen, mut network) = on_wifi();
+        seen.change(|world| {
+            world.places.clone_from(&places);
+            world.servers = all.to_vec();
+            world.ways = vec![
+                ("127.0.0.1", "127.0.0.1"),
+                ("198.51.100.1", "198.51.100.5"),
+                ("*", "192.0.2.5"),
+            ];
+        });
+        assert_eq!(network.servers(), all);
+        // Only our tunnel is new.
+        seen.change(|world| {
+            world.places = with_tunnel(places);
+            world.servers = vec!["203.0.113.2"];
+        });
+        assert_eq!(network.servers(), all);
+    }
+
+    /// The core may be started anew while its tunnel stays.
+    #[test]
+    fn a_tunnel_that_was_there_first_is_not_believed() {
+        let seen = Seen::default();
+        seen.change(|world| {
+            world.places = with_tunnel(wifi());
+            world.servers = vec!["203.0.113.200"];
+            world.ways = vec![("*", "192.0.2.5")];
+        });
+        let mut network = Network::new(Box::new(seen.clone()));
+        assert_eq!(network.servers(), NONE);
+        network.hand_over("en0", &texts(&["192.0.2.3"]));
+        assert_eq!(network.servers(), ["192.0.2.3"]);
+        // It may be another VPN, which leaves names to the network. Then the server is next to us.
+        seen.change(|world| world.servers = vec!["192.0.2.1", "203.0.113.200"]);
+        assert_eq!(network.servers(), ["192.0.2.3"], "the app knows better");
+        let mut network = Network::new(Box::new(seen.clone()));
+        assert_eq!(network.servers(), ["192.0.2.1"]);
+        // What a phone talks to its Mac through has such an address, and no names.
+        seen.change(|world| {
+            world.places = wifi();
+            world.places.push(place("utun3", "fd00::1", 64));
+            world.servers = vec!["203.0.113.200"];
+        });
+        let mut network = Network::new(Box::new(seen));
+        assert_eq!(network.servers(), ["203.0.113.200"]);
+    }
+
+    #[test]
+    fn what_the_app_told_ends_with_the_network() {
+        let (seen, mut network) = behind_tunnel();
+        network.hand_over("en0", &texts(&["192.0.2.3"]));
+        // Wi-Fi keeps its address while the system goes over to cellular.
+        seen.change(|world| {
+            world.places.extend(cellular());
+            world.ways = vec![("*", "198.51.100.7")];
+        });
+        assert_eq!(network.servers(), NONE);
+        // The app may know of another interface than the one that our own sockets take.
+        network.hand_over("en0", &texts(&["192.0.2.4"]));
+        assert_eq!(network.servers(), ["192.0.2.4"]);
+    }
+
+    #[test]
     fn a_server_on_the_link_keeps_its_interface() {
         let (seen, mut network) = on_wifi();
         seen.change(|world| world.servers = vec!["fe80::1", "fe80::1%en1", "fe80::1%utun0"]);
