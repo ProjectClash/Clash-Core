@@ -14,10 +14,12 @@ held_to() {
     printf '%s' "$words"
 }
 if [ "${1:-}" = --check ]; then
-    words=$(held_to "$2")
-    [[ $(git log --format=%B "$2") == *"Take ticket $3"$'\n\n'"$words"* ]] ||
-        fail "start a ticket with scripts/take.sh, not by hand"
-    exit
+    # With the words as they were when it was taken, and not as they are now.
+    for commit in $(git rev-list --grep="^Take ticket $3\$" "$2"); do
+        words=$(held_to "$commit^") || continue
+        [[ $(git log -1 --format=%B "$commit") != "Take ticket $3"$'\n\n'"$words"$'\n\nClaim: '* ]] || exit 0
+    done
+    fail "start a ticket with scripts/take.sh, not by hand"
 fi
 # The number becomes the name of the branch, so there is only one way to write it.
 [[ ${1:-} =~ ^[1-9][0-9]*$ ]] || { echo "Usage: take.sh NUMBER [BASE]" >&2; exit 2; }

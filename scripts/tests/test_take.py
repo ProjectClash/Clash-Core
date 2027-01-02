@@ -221,6 +221,45 @@ class Take(unittest.TestCase):
         self.assertEqual(self.taken(), ["refs/heads/ticket/7"])
         self.git("push", "-q", "origin", "HEAD:refs/heads/ticket/7-tests")
 
+    def test_the_words_are_those_of_when_it_was_taken(self):
+        self.assertEqual(self.take("7").returncode, 0)
+        (self.root / "AGENTS.md").write_text(AGENTS.replace("fast.", "faster."))
+        self.git("commit", "-q", "-a", "-m", "Ask for more")
+        self.git("push", "-q", "origin", "HEAD:refs/heads/ticket/7-tests")
+        # Another ticket on top of it is held to the new ones.
+        for words, is_right in ((WORDS, False), (WORDS.replace("fast.", "faster."), True)):
+            self.git("switch", "-q", "--detach", "ticket/7")
+            self.git("commit", "-q", "--allow-empty", "-m", "Take ticket 8", "-m", words, "-m", "Claim: 0123456789abcdef")
+            done = self.git("push", "-q", "origin", "HEAD:refs/heads/ticket/8", check=False)
+            self.assertEqual(done.returncode == 0, is_right, done.stderr)
+
+    def test_other_words_are_refused(self):
+        claim = "Claim: 0123456789abcdef"
+        for message in (
+            f"Take ticket 8\n\nMend the cause.\n\n{claim}",
+            f"Take ticket 8\n\n{WORDS}\n\nOr do not.\n\n{claim}",
+            f"Take ticket 8\n\n{claim}",
+            f"Take ticket 88\n\n{WORDS}\n\n{claim}",
+            f"Do not\n\nTake ticket 8\n\n{WORDS}\n\n{claim}",
+        ):
+            with self.subTest(message):
+                self.git("switch", "-q", "--detach", "main")
+                self.git("commit", "-q", "--allow-empty", "-m", message)
+                done = self.git("push", "-q", "origin", "HEAD:refs/heads/ticket/8", check=False)
+                self.assertNotEqual(done.returncode, 0)
+                self.assertIn("not by hand", done.stderr)
+        self.assertEqual(self.taken(), [])
+
+    def test_a_ticket_taken_where_there_were_no_words_is_refused(self):
+        self.git("switch", "-q", "-c", "ticket/8")
+        (self.root / "AGENTS.md").write_text("# AGENTS.md\n")
+        self.git("commit", "-q", "-a", "-m", "Lose them")
+        self.git("commit", "-q", "--allow-empty", "--cleanup=verbatim", "-m", "Take ticket 8\n\n\n\nClaim: 0123456789abcdef")
+        (self.root / "AGENTS.md").write_text(AGENTS)
+        self.git("commit", "-q", "-a", "-m", "Find them")
+        self.assertNotEqual(self.git("push", "-q", "origin", "ticket/8", check=False).returncode, 0)
+        self.assertEqual(self.taken(), [])
+
     def test_other_pushes_go_on(self):
         self.git("switch", "-q", "-c", "feat/other")
         self.git("commit", "-q", "--allow-empty", "-m", "Other")
