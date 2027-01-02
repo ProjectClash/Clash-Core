@@ -4,10 +4,10 @@
 //! Packets get lost here only if a queue inside the device is full. So there is no more than is needed to go on after
 //! that: no selective acknowledgements, and a simple way to slow down.
 
-use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 use super::packet::{Flags, Options, Segment};
+use super::queue::{Queue, Spot};
 
 /// How long an answer may take at least, at most, and before one was measured.
 const PATIENCE: (Duration, Duration, Duration) = (
@@ -64,7 +64,7 @@ pub struct Connection {
     limits: Limits,
 
     /// What came in order, and was not read yet.
-    received: VecDeque<u8>,
+    received: Queue,
     /// What came too early, with its place.
     early: Vec<(u32, Vec<u8>)>,
     /// The place of the next byte to come, and of the first one that there was no room promised for.
@@ -83,7 +83,7 @@ pub struct Connection {
     complaints: u8,
 
     /// What goes to the program, from the first byte that it has not confirmed.
-    sending: VecDeque<u8>,
+    sending: Queue,
     /// The place of that byte, of the next one to send, and of the first one that was never sent.
     first: u32,
     at: u32,
@@ -122,24 +122,6 @@ fn is_before(one: u32, other: u32) -> bool {
     one.wrapping_sub(other) > u32::MAX / 2
 }
 
-/// Some bytes from the middle that lie next to each other. There may be more behind them.
-fn part(bytes: &VecDeque<u8>, from: usize, most: usize) -> &[u8] {
-    let (one, other) = bytes.as_slices();
-    let found = match from.checked_sub(one.len()) {
-        None => &one[from..],
-        Some(from) => other.get(from..).unwrap_or_default(),
-    };
-    &found[..most.min(found.len())]
-}
-
-/// Takes bytes off the front. Once all are gone, so is the room for them.
-fn take(bytes: &mut VecDeque<u8>, count: usize) {
-    bytes.drain(..count);
-    if bytes.is_empty() {
-        *bytes = VecDeque::new();
-    }
-}
-
 impl Connection {
     /// Lets a program in that asked for a connection with `request`. `sequence` is where our stream starts. Nobody else
     /// should be able to guess it.
@@ -151,12 +133,13 @@ impl Connection {
             .max(1);
         let usual = if is_v4 { 536 } else { 1220 };
         let theirs = request.options.largest.unwrap_or(usual).max(1);
+        let largest = own.min(theirs);
         let (first, next) = (sequence.wrapping_add(1), request.sequence.wrapping_add(1));
         let bits = u32::BITS - (limits.received >> 16).leading_zeros();
         Self {
             state: State::Opening,
             limits,
-            received: VecDeque::new(),
+            received: Queue::new(1),
             early: Vec::new(),
             next,
             edge: next.wrapping_add(limits.received.min(0xffff)),
@@ -167,7 +150,7 @@ impl Connection {
             takes: own,
             owes_answer: true,
             complaints: 0,
-            sending: VecDeque::new(),
+            sending: Queue::new(largest.into()),
             first,
             at: first,
             furthest: first,
@@ -176,7 +159,7 @@ impl Connection {
             window: request.window.into(),
             their_scale: request.options.scale.unwrap_or(0),
             window_from: (request.sequence, first),
-            largest: own.min(theirs),
+            largest,
             allowed: START,
             threshold: u32::MAX,
             repeats: 0,
@@ -263,7 +246,7 @@ impl Connection {
         let count = place.wrapping_sub(self.first) as usize;
         let bytes = count.min(self.sending.len());
         self.is_finish_known |= count > bytes;
-        take(&mut self.sending, bytes);
+        self.sending.take(bytes);
         self.first = place;
         if is_before(self.at, place) {
             self.at = place;
@@ -368,7 +351,7 @@ impl Connection {
     fn append(&mut self, start: u32, bytes: &[u8]) {
         let known = self.next.wrapping_sub(start) as usize;
         if let Some(new) = bytes.get(known..) {
-            self.received.extend(new);
+            self.received.add(new);
             self.next = self.next.wrapping_add(new.len() as u32);
         }
     }
@@ -389,11 +372,17 @@ impl Connection {
 
     /// Gives bytes to whoever reads, as many as are there and fit. What came before the connection broke off still counts.
     pub fn read(&mut self, into: &mut [u8]) -> Read {
-        let found = part(&self.received, 0, into.len());
-        let count = found.len();
+        let mut count = 0;
+        while count < into.len() && !self.received.is_empty() {
+            let found = self
+                .received
+                .part(self.received.find(0), into.len() - count);
+            let size = found.len();
+            into[count..count + size].copy_from_slice(found);
+            self.received.take(size);
+            count += size;
+        }
         if count > 0 {
-            into[..count].copy_from_slice(found);
-            take(&mut self.received, count);
             self.tell_of_room();
             return Read::Bytes(count);
         }
@@ -412,7 +401,7 @@ impl Connection {
         }
         let room = self.limits.sending.saturating_sub(self.sending.len());
         let count = room.min(bytes.len());
-        self.sending.extend(&bytes[..count]);
+        self.sending.add(&bytes[..count]);
         Some(count)
     }
 
@@ -425,13 +414,13 @@ impl Connection {
     pub fn reset(&mut self) {
         if !self.is_over() {
             self.break_off(false);
-            self.received = VecDeque::new();
+            self.received = Queue::new(1);
         }
     }
 
     fn break_off(&mut self, is_told: bool) {
         self.state = State::Broken { is_told };
-        self.sending = VecDeque::new();
+        self.sending = Queue::new(1);
         self.early = Vec::new();
         self.deadline = None;
     }
@@ -456,7 +445,7 @@ impl Connection {
     pub fn held(&self) -> usize {
         let early: usize = self.early.iter().map(|(_, bytes)| bytes.capacity()).sum();
         let places = self.early.capacity() * size_of::<(u32, Vec<u8>)>();
-        self.received.capacity() + self.sending.capacity() + early + places
+        self.received.held() + self.sending.held() + early + places
     }
 
     /// How many bytes came in order and wait for someone to read them.
@@ -546,11 +535,10 @@ impl Connection {
             self.owes_answer = self.complaints > 0;
             return Some(self.bare());
         }
-        let (from, size, is_last) = self.choose();
-        if size == 0 && !is_last {
+        let Some((from, spot, size, is_last)) = self.choose() else {
             self.wait_for_window(now);
             return std::mem::take(&mut self.owes_answer).then(|| self.bare());
-        }
+        };
         self.owes_answer = false;
         self.sends_again = false;
         let end = from.wrapping_add(size as u32 + u32::from(is_last));
@@ -566,17 +554,19 @@ impl Connection {
         if is_before(self.furthest, end) {
             self.furthest = end;
         }
-        self.deadline.get_or_insert(now + self.patience());
+        if self.deadline.is_none() {
+            self.deadline = Some(now + self.patience());
+        }
         let window = self.promise();
-        let offset = from.wrapping_sub(self.first) as usize;
-        let payload = part(&self.sending, offset, size);
+        let is_all = from.wrapping_sub(self.first) as usize + size == self.sending.len();
+        let payload = self.sending.part(spot, size);
         Some(Segment {
             sequence: from,
             acknowledged: self.next,
             flags: Flags {
                 ack: true,
                 fin: is_last,
-                psh: size > 0 && offset + size == self.sending.len(),
+                psh: size > 0 && is_all,
                 ..Flags::default()
             },
             window,
@@ -634,8 +624,9 @@ impl Connection {
         })
     }
 
-    /// Chooses what to send: from where, how many bytes, and whether the end of the stream goes with them.
-    fn choose(&self) -> (u32, usize, bool) {
+    /// Chooses what to send, if anything: from where, where that lies, how many bytes, and whether the end of the stream
+    /// goes with them.
+    fn choose(&self) -> Option<(u32, Spot, usize, bool)> {
         let total = self.sending.len();
         let end = self.first.wrapping_add(total as u32);
         let from = if self.sends_again {
@@ -645,7 +636,7 @@ impl Connection {
         };
         let offset = from.wrapping_sub(self.first) as usize;
         if offset > total || self.is_finish_known {
-            return (self.furthest, 0, false);
+            return None;
         }
         let away = offset as u32;
         let window = match (self.sends_again, self.window) {
@@ -655,14 +646,15 @@ impl Connection {
             (false, window) => window.min(self.allowed).saturating_sub(away),
         };
         let most = (window as usize).min(self.largest.into());
-        let size = part(&self.sending, offset, most).len();
+        let spot = self.sending.find(offset);
+        let size = self.sending.part(spot, most).len();
         let is_last = self.is_finished && from.wrapping_add(size as u32) == end;
         // A tiny part is worth it only if nothing else is on its way.
         let is_tiny = size < self.largest.into() && offset + size < total && size == most;
         if is_tiny && !self.sends_again && self.at != self.first {
-            return (self.furthest, 0, false);
+            return None;
         }
-        (from, size, is_last)
+        (size > 0 || is_last).then_some((from, spot, size, is_last))
     }
 
     /// If there is something to send and the program takes nothing, it is asked again after a while.
