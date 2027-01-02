@@ -16,12 +16,19 @@
 //! - A name that is none, like `-a.test` or one with letters that are not of ASCII, even with `skip-cert-verify`.
 //!
 //! Of our own keys, one of a curve that leaves out its public half is refused as well, and one of RSA of more than 4096 bits.
+//!
+//! None of these is a server that does not work. Errors about them are of the kind [`io::ErrorKind::Unsupported`], and no others
+//! are.
+
+pub mod beyond;
+mod offer;
 
 use std::fs;
 use std::io;
 use std::net::IpAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::client::{Resumption, verify_server_name};
@@ -29,7 +36,9 @@ use rustls::crypto::verify_tls13_signature_with_raw_key;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName, UnixTime};
 use rustls::server::ParsedCertificate;
 use rustls::sign::{CertifiedKey, SingleCertAndKey};
-use rustls::{CertificateError, ClientConfig, DigitallySignedStruct, SignatureScheme};
+use rustls::{
+    AlertDescription, CertificateError, ClientConfig, DigitallySignedStruct, SignatureScheme,
+};
 use sha2::{Digest, Sha256};
 use tokio_rustls::TlsConnector;
 use webpki::{ExtendedKeyUsageValidator, KeyPurposeId, KeyPurposeIdIter, RawPublicKeyEntity};
@@ -47,6 +56,8 @@ use crate::tls::{CRYPTO, check};
 
 /// How long all protocols that are offered may be. A greeting has 64 KiB for them and for all else that is in it.
 const PROTOCOLS: usize = 60_000;
+/// How long Go lets them be.
+const PROTOCOLS_OF_GO: usize = 65_535;
 
 /// Finds a file that a profile names.
 pub type Find<'a> = &'a (dyn Fn(&str) -> Result<PathBuf, Error> + Sync);
@@ -127,15 +138,26 @@ fn pin(text: &str) -> Result<[u8; 32], Error> {
         .map_err(|_| Error("fingerprint string length error,need sha256 fingerprint".to_owned()))
 }
 
-/// A name or an address as rustls wants it.
-fn server_name(text: &str) -> Result<ServerName<'static>, Error> {
+/// An error about something that Go can do and this cannot.
+fn undone(why: impl ToString) -> io::Error {
+    io::Error::new(io::ErrorKind::Unsupported, why.to_string())
+}
+
+/// A name or an address as rustls wants it. Go takes any text but none at all.
+fn server_name(text: &str) -> io::Result<ServerName<'static>> {
     let text = text.trim_start_matches('[').trim_end_matches(']');
-    ServerName::try_from(text.to_owned())
-        .map_err(|_| Error(format!("tls: {text} is not the name of a server")))
+    ServerName::try_from(text.to_owned()).map_err(|_| {
+        let why = format!("tls: {text} is not the name of a server");
+        if text.is_empty() {
+            io::Error::other(why)
+        } else {
+            undone(why)
+        }
+    })
 }
 
 /// The name of a server by its address, which may say where it is good, like `fe80::1%en0`. That is no part of the name.
-fn name_of(address: &str) -> Result<ServerName<'static>, Error> {
+fn name_of(address: &str) -> io::Result<ServerName<'static>> {
     let bare = address.trim_start_matches('[').trim_end_matches(']');
     match bare.rsplit_once('%') {
         Some((bare, _)) if bare.parse::<IpAddr>().is_ok() => server_name(bare),
@@ -166,7 +188,12 @@ type Ask =
     fn(&[&CertificateDer<'_>], &ServerName<'_>, &[u8], UnixTime) -> Result<(), rustls::Error>;
 
 #[derive(Debug)]
-struct Verifier(Trust, Ask);
+struct Verifier {
+    trust: Trust,
+    ask: Ask,
+    /// Whether the server showed a certificate. What comes before that is about the greeting.
+    is_shown: Arc<AtomicBool>,
+}
 
 impl ServerCertVerifier for Verifier {
     fn verify_server_cert(
@@ -177,10 +204,15 @@ impl ServerCertVerifier for Verifier {
         ocsp: &[u8],
         now: UnixTime,
     ) -> Result<ServerCertVerified, rustls::Error> {
+        self.is_shown.store(true, Ordering::Relaxed);
         let chain: Vec<_> = std::iter::once(own).chain(between).collect();
-        match &self.0 {
+        match &self.trust {
             Trust::Anyone => {}
-            Trust::System(other) => self.1(&chain, other.as_ref().unwrap_or(name), ocsp, now)?,
+            Trust::System(other) => {
+                let name = other.as_ref().unwrap_or(name);
+                let asked = (self.ask)(&chain, name, ocsp, now);
+                asked.map_err(|why| beyond::of_server(why, &chain, name, now))?;
+            }
             Trust::One(digest, other) => {
                 let found = chain
                     .iter()
@@ -192,7 +224,14 @@ impl ServerCertVerifier for Verifier {
                 };
                 if at > 0 {
                     let most = issuer::check(chain[at], now)?.unwrap_or(usize::MAX);
-                    let bad = |why| rustls::Error::General(format!("bad certificate: {why}"));
+                    let bad = |why: webpki::Error| {
+                        let said = format!("bad certificate: {why}");
+                        if beyond::of_chain(&why, &chain[..=at], now) {
+                            beyond::undone(said)
+                        } else {
+                            rustls::Error::General(said)
+                        }
+                    };
                     let mut root = webpki::anchor_from_trusted_cert(chain[at]).map_err(bad)?;
                     let limits = (root.name_constraints.as_deref())
                         .map(|it| Limits::read(it).ok_or(CertificateError::BadEncoding))
@@ -232,11 +271,12 @@ impl ServerCertVerifier for Verifier {
                             Some(&is_good),
                         )
                         .map_err(bad)?;
-                    let own = ParsedCertificate::try_from(own)?;
+                    let parsed = ParsedCertificate::try_from(own)?;
                     let name = other.as_ref().unwrap_or(name);
                     // An address is not sent to the server, so that the reference has no name to compare.
                     if other.is_some() || matches!(name, ServerName::DnsName(_)) {
-                        verify_server_name(&own, name)?;
+                        let is_for = verify_server_name(&parsed, name);
+                        is_for.map_err(|why| beyond::of_server(why, &chain, name, now))?;
                     }
                 }
             }
@@ -262,7 +302,8 @@ impl ServerCertVerifier for Verifier {
         if is_good {
             Ok(HandshakeSignatureValid::assertion())
         } else {
-            Err(CertificateError::BadSignature.into())
+            let why = CertificateError::BadSignature.into();
+            Err(beyond::of_signature(why, own))
         }
     }
 
@@ -274,7 +315,8 @@ impl ServerCertVerifier for Verifier {
     ) -> Result<HandshakeSignatureValid, rustls::Error> {
         let known = &CRYPTO.signature_verification_algorithms;
         let key = issuer::key(own).ok_or(CertificateError::BadEncoding)?;
-        verify_tls13_signature_with_raw_key(message, &key, signature, known)
+        let verified = verify_tls13_signature_with_raw_key(message, &key, signature, known);
+        verified.map_err(|why| beyond::of_signature(why, own))
     }
 
     fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
@@ -282,10 +324,37 @@ impl ServerCertVerifier for Verifier {
     }
 }
 
+/// Why our own certificate is of no use.
+#[derive(Debug, PartialEq, Eq)]
+struct Useless {
+    why: String,
+    /// Whether that is so only here. The reference can show it to a server.
+    is_undone: bool,
+}
+
+impl From<&str> for Useless {
+    fn from(why: &str) -> Self {
+        Self {
+            why: why.to_owned(),
+            is_undone: false,
+        }
+    }
+}
+
+impl Useless {
+    fn into_error(self) -> io::Error {
+        if self.is_undone {
+            undone(self.why)
+        } else {
+            io::Error::other(self.why)
+        }
+    }
+}
+
 /// Our own certificate and its key: both the text itself, or both a path. Errors are shown and logged, so they say nothing of
 /// either, not even what was taken for a path.
-fn own(options: &Options<'_>, find: Find<'_>) -> Result<CertifiedKey, String> {
-    fn parse(certificate: &str, key: &str) -> Result<CertifiedKey, &'static str> {
+fn own(options: &Options<'_>, find: Find<'_>) -> Result<CertifiedKey, Useless> {
+    fn parse(certificate: &str, key: &str) -> Result<CertifiedKey, Useless> {
         let (mut chain, mut others) = (Vec::new(), Vec::new());
         for (label, der) in blocks(certificate) {
             match label {
@@ -294,18 +363,19 @@ fn own(options: &Options<'_>, find: Find<'_>) -> Result<CertifiedKey, String> {
             }
         }
         if chain.is_empty() {
-            return Err(match others[..] {
+            let why = match others[..] {
                 [] => "tls: failed to find any PEM data in certificate input",
                 [one] if one.ends_with("PRIVATE KEY") => {
                     "tls: failed to find certificate PEM data in certificate input, but did find a private key; PEM inputs may have been switched"
                 }
                 _ => "tls: failed to find \"CERTIFICATE\" PEM block in certificate input",
-            });
+            };
+            return Err(why.into());
         }
         let mut found = blocks(key);
         let is_key = |(label, _): &(&str, _)| format!(" {label}").ends_with(" PRIVATE KEY");
         let Some(at) = found.iter().position(is_key) else {
-            return Err(match found[..] {
+            let why = match found[..] {
                 [] => "tls: failed to find any PEM data in key input",
                 [("CERTIFICATE", _)] => {
                     "tls: found a certificate rather than a key in the PEM for the private key"
@@ -313,31 +383,34 @@ fn own(options: &Options<'_>, find: Find<'_>) -> Result<CertifiedKey, String> {
                 _ => {
                     "tls: failed to find PEM block with type ending in \"PRIVATE KEY\" in key input"
                 }
-            });
+            };
+            return Err(why.into());
         };
         let (_, key) = found.swap_remove(at);
-        // There are three ways to write one. The label does not say which, and one that is none of them says nothing.
-        let key = PrivateKeyDer::try_from(key);
-        fitting(chain, key.map_err(|_| NO_KEY)?)
+        fitting(chain, key)
     }
     let (certificate, key) = (options.certificate, options.private_key);
     parse(certificate, key).or_else(|as_text| {
         let read = |path| {
             let path = find(path).map_err(|_| "no file that may be read")?;
-            let text = fs::read(path).map_err(|why| why.to_string())?;
-            Ok::<_, String>(String::from_utf8_lossy(&text).into_owned())
+            let text = fs::read(path).map_err(|why| Useless::from(&*why.to_string()))?;
+            Ok::<_, Useless>(String::from_utf8_lossy(&text).into_owned())
         };
-        let as_path = || Ok(parse(&read(certificate)?, &read(key)?)?);
-        as_path().map_err(|as_path: String| {
-            format!(
-                "parse certificate failed, maybe format error:{as_text}, or path error: {as_path}"
-            )
+        let as_path = || parse(&read(certificate)?, &read(key)?);
+        as_path().map_err(|as_path| Useless {
+            why: format!(
+                "parse certificate failed, maybe format error:{}, or path error: {}",
+                as_text.why, as_path.why
+            ),
+            is_undone: as_text.is_undone || as_path.is_undone,
         })
     })
 }
 
-/// Takes off that an error was not expected, which `rustls` puts in front of what is said here about a server.
+/// Takes off that an error was not expected, which `rustls` puts in front of what is said here about a server, and lets its kind
+/// say whether this core lacks something.
 fn plain(why: io::Error) -> io::Error {
+    let why = beyond::told(why);
     let inner = why
         .get_ref()
         .and_then(|why| why.downcast_ref::<rustls::Error>());
@@ -350,10 +423,7 @@ fn plain(why: io::Error) -> io::Error {
 const NO_KEY: &str = "tls: failed to parse private key";
 
 /// Puts our certificate and its key together. `rustls` would read more of the certificate, and refuse one of version 1.
-fn fitting(
-    chain: Vec<CertificateDer<'static>>,
-    key: PrivateKeyDer<'static>,
-) -> Result<CertifiedKey, &'static str> {
+fn fitting(chain: Vec<CertificateDer<'static>>, key: Vec<u8>) -> Result<CertifiedKey, Useless> {
     // What kind it is of, all that says so, and the key itself. Go does not look at what comes behind them.
     fn parts(key: &[u8]) -> Option<[&[u8]; 3]> {
         let mut fields = issuer::expect(&mut &*key, issuer::SEQUENCE)?;
@@ -365,14 +435,23 @@ fn fitting(
     let of_chain = own.and_then(|own| issuer::key(own));
     let of_chain = of_chain.as_deref().and_then(parts);
     let of_chain = of_chain.ok_or("x509: malformed certificate")?;
-    let key = (CRYPTO.key_provider.load_private_key(key)).map_err(|_| NO_KEY)?;
+    let useless = Useless {
+        why: NO_KEY.to_owned(),
+        is_undone: beyond::is_key_of(&key, of_chain),
+    };
+    // There are three ways to write one. The label does not say which, and one that is none of them says nothing.
+    let key = match PrivateKeyDer::try_from(key) {
+        Ok(key) => CRYPTO.key_provider.load_private_key(key).ok(),
+        Err(_) => None,
+    };
+    let key = key.ok_or(useless)?;
     if let Some(public) = key.public_key() {
         let public = parts(&public).ok_or(NO_KEY)?;
         if public[0] != of_chain[0] {
-            return Err("tls: private key type does not match public key type");
+            return Err("tls: private key type does not match public key type".into());
         }
         if public != of_chain {
-            return Err("tls: private key does not match public key");
+            return Err("tls: private key does not match public key".into());
         }
     }
     Ok(CertifiedKey::new(chain, key))
@@ -385,19 +464,23 @@ impl Options<'_> {
         if !self.fingerprint.is_empty() {
             pin(self.fingerprint)?;
         }
-        if !self.certificate.is_empty() || !self.private_key.is_empty() {
-            own(self, find).map_err(Error)?;
+        if self.certificate.is_empty() && self.private_key.is_empty() {
+            return Ok(());
         }
-        Ok(())
+        match own(self, find) {
+            Err(useless) if !useless.is_undone => Err(Error(useless.why)),
+            _ => Ok(()),
+        }
     }
 
-    fn trust(&self) -> Result<Trust, Error> {
+    fn trust(&self) -> io::Result<Trust> {
         let other = match self.name_cert_verify {
             "" => None,
             other => Some(server_name(other)?),
         };
         Ok(if !self.fingerprint.is_empty() {
-            Trust::One(pin(self.fingerprint)?, other)
+            let pinned = pin(self.fingerprint).map_err(|why| io::Error::other(why.0))?;
+            Trust::One(pinned, other)
         } else if self.skip_cert_verify && other.is_none() {
             Trust::Anyone
         } else {
@@ -405,13 +488,18 @@ impl Options<'_> {
         })
     }
 
-    /// Greets a server. What goes over the stream that comes out is for it alone.
+    /// Greets a server. What goes over the stream that comes out is for it alone. Notes whether the server showed a certificate.
     ///
     /// # Errors
     /// Returns what is wrong with the options, the certificate or the greeting.
-    pub async fn connect(&self, stream: BoxStream, find: Find<'_>) -> io::Result<BoxStream> {
-        let name = name_of(self.name).map_err(|why| io::Error::other(why.0))?;
-        let connector = TlsConnector::from(Arc::new(self.config(find).map_err(plain)?));
+    async fn connect(
+        &self,
+        stream: BoxStream,
+        find: Find<'_>,
+        is_shown: &Arc<AtomicBool>,
+    ) -> io::Result<BoxStream> {
+        let name = name_of(self.name)?;
+        let connector = TlsConnector::from(Arc::new(self.config(find, is_shown).map_err(plain)?));
         let greeted = connector.connect(name, Records::new(stream)).await;
         let greeted = greeted.map_err(plain)?;
         let chosen = greeted.get_ref().1.alpn_protocol().unwrap_or_default();
@@ -424,30 +512,43 @@ impl Options<'_> {
         Ok(Box::new(Greeted(greeted)))
     }
 
-    fn config(&self, find: Find<'_>) -> io::Result<ClientConfig> {
+    /// Whether a server that refused our greeting takes that of the reference. It does not say why, so that it has to be asked.
+    async fn is_beyond(&self, way: &dyn Way) -> bool {
+        let asked = async {
+            let name = name_of(self.name)?;
+            offer::is_taken(way.stream().await?, &name, self.protocols).await
+        };
+        asked.await.unwrap_or(false)
+    }
+
+    fn config(&self, find: Find<'_>, is_shown: &Arc<AtomicBool>) -> io::Result<ClientConfig> {
         // As Go says it. What this is built on would send nonsense, or panic.
         if !(self.protocols.iter()).all(|one| (1..=255).contains(&one.len())) {
             return Err(io::Error::other("tls: invalid NextProtos value"));
         }
-        if self
-            .protocols
-            .iter()
-            .map(|one| 1 + one.len())
-            .sum::<usize>()
-            > PROTOCOLS
-        {
-            return Err(io::Error::other("tls: NextProtos values too large"));
+        let length: usize = self.protocols.iter().map(|one| 1 + one.len()).sum();
+        if length > PROTOCOLS {
+            const LONG: &str = "tls: NextProtos values too large";
+            return Err(if length > PROTOCOLS_OF_GO {
+                io::Error::other(LONG)
+            } else {
+                undone(LONG)
+            });
         }
-        let trust = self.trust().map_err(|why| io::Error::other(why.0))?;
+        let verifier = Verifier {
+            trust: self.trust()?,
+            ask: check,
+            is_shown: Arc::clone(is_shown),
+        };
         let builder = ClientConfig::builder_with_provider(Arc::clone(&CRYPTO))
             .with_safe_default_protocol_versions()
             .map_err(io::Error::other)?
             .dangerous()
-            .with_custom_certificate_verifier(Arc::new(Verifier(trust, check)));
+            .with_custom_certificate_verifier(Arc::new(verifier));
         let mut config = if self.certificate.is_empty() && self.private_key.is_empty() {
             builder.with_no_client_auth()
         } else {
-            let own = own(self, find).map_err(io::Error::other)?;
+            let own = own(self, find).map_err(Useless::into_error)?;
             builder.with_client_cert_resolver(Arc::new(SingleCertAndKey::from(own)))
         };
         // A session that goes on shows a server, and whoever looks on, who came before. The reference keeps none, either.
@@ -475,8 +576,32 @@ pub async fn open(way: &dyn Way, options: Option<Options<'_>>) -> io::Result<Box
     let Some(options) = options else {
         return Ok(stream);
     };
-    let greeted = options.connect(stream, &|path| way.file(path)).await;
-    greeted.map_err(|why| broken(format!("{start}{why}")))
+    let is_shown = Arc::default();
+    let find = |path: &str| way.file(path);
+    let why = match options.connect(stream, &find, &is_shown).await {
+        Ok(stream) => return Ok(stream),
+        Err(why) => why,
+    };
+    let is_beyond = why.kind() == io::ErrorKind::Unsupported
+        || is_refusal(&why) && !is_shown.load(Ordering::Relaxed) && options.is_beyond(way).await;
+    let why = format!("{start}{why}");
+    Err(if is_beyond {
+        io::Error::new(io::ErrorKind::Unsupported, Error(why))
+    } else {
+        broken(why)
+    })
+}
+
+/// Whether a server found nothing that it takes in what it was offered.
+fn is_refusal(why: &io::Error) -> bool {
+    use AlertDescription as A;
+    let inner = (why.get_ref()).and_then(|why| why.downcast_ref::<rustls::Error>());
+    matches!(
+        inner,
+        Some(rustls::Error::AlertReceived(
+            A::HandshakeFailure | A::InsufficientSecurity
+        ))
+    )
 }
 
 #[cfg(test)]
@@ -501,7 +626,8 @@ mod tests {
     use rustls::sign::{CertifiedKey, SingleCertAndKey};
     use rustls::version::{TLS12, TLS13};
     use rustls::{
-        DigitallySignedStruct, HandshakeKind, RootCertStore, ServerConfig, SupportedProtocolVersion,
+        DigitallySignedStruct, HandshakeKind, RootCertStore, ServerConfig, SignatureScheme,
+        SupportedProtocolVersion,
     };
     use sha2::{Digest, Sha256};
     use tokio_rustls::{LazyConfigAcceptor, TlsAcceptor, TlsConnector};
@@ -667,10 +793,15 @@ mod tests {
                     let trust = options.trust().unwrap();
                     let name = server_name(options.name).unwrap();
                     let now = UnixTime::since_unix_epoch(Duration::from_secs(12));
-                    Verifier(trust, ask)
-                        .verify_server_cert(&chain[0], &chain[1..], &name, b"ocsp", now)
-                        .map(|_| ())
-                        .map_err(|why| why.to_string())
+                    let is_shown = Arc::default();
+                    Verifier {
+                        trust,
+                        ask,
+                        is_shown,
+                    }
+                    .verify_server_cert(&chain[0], &chain[1..], &name, b"ocsp", now)
+                    .map(|_| ())
+                    .map_err(|why| why.to_string())
                 };
                 let why = told(|chain, name, ocsp, now| {
                     let (count, now) = (chain.len(), now.as_secs());
@@ -1444,6 +1575,7 @@ mod tests {
         tagged(0x30, &[tagged(0x30, &name), tagged(3, &point)].concat())
     }
 
+    const P384: &[u8] = &[0x2b, 0x81, 4, 0, 0x22];
     const P521: &[u8] = &[0x2b, 0x81, 4, 0, 0x23];
     const RSA: &[u8] = &[6, 9, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 1, 1, 1, 5, 0];
 
@@ -1724,6 +1856,185 @@ mod tests {
         }
     }
 
+    /// The reference can show a server some keys that are of no use here.
+    #[test]
+    fn a_key_of_our_own_that_only_this_core_cannot_use_is_told_apart() {
+        let usual = KeyPair::generate().unwrap();
+        let params = CertificateParams::new(Vec::new()).unwrap();
+        let usual_own = params.self_signed(&usual).unwrap();
+        let of_usual = usual_own.der().to_vec();
+        let public = usual.public_key_raw().to_vec();
+        let label = "PRIVATE ".to_owned() + "KEY";
+        let pem = |label: &str, der: &[u8]| {
+            let text = crate::base64::encode(der);
+            format!("-----BEGIN {label}-----\n{text}\n-----END {label}-----\n")
+        };
+        let curve = |curve: &[u8]| {
+            let name = [
+                &[6, 7, 0x2a, 0x86, 0x48, 0xce, 0x3d, 2, 1][..],
+                &tagged(6, curve),
+            ]
+            .concat();
+            tagged(0x30, &name)
+        };
+        let framed = |kind: Vec<u8>, inner: &[u8]| {
+            tagged(0x30, &[vec![2, 1, 0], kind, tagged(4, inner)].concat())
+        };
+        // A key on a curve, with its public half or without.
+        let secret = |length: usize, more: &[u8]| {
+            let secret = tagged(4, &vec![1; length]);
+            tagged(0x30, &[&[2, 1, 1][..], &secret, more].concat())
+        };
+        let half = |public: &[u8]| tagged(0xa1, &tagged(3, &[&[0][..], public].concat()));
+        let point = [&[4][..], &[7; 132]].concat();
+        let on_p521 = with_field(&of_usual, KEY, &key_on(P521)).to_vec();
+        // One of RSA, with its two public numbers and whatever else.
+        let numbers = |bits: usize| {
+            let modulus = tagged(2, &[&[0][..], &vec![0xff; bits / 8]].concat());
+            tagged(
+                0x30,
+                &[&[2, 1, 0][..], &modulus, &[2, 3, 1, 0, 1, 2, 1, 5]].concat(),
+            )
+        };
+        let rsa = || tagged(0x30, RSA);
+        let of_rsa = |bits| with_field(&of_usual, KEY, &key_of_rsa(bits)).to_vec();
+        for (what, certificate, key, is_undone) in [
+            (
+                "P-521",
+                &on_p521,
+                framed(curve(P521), &secret(66, &[])),
+                true,
+            ),
+            (
+                "P-521 with its half",
+                &on_p521,
+                framed(curve(P521), &secret(66, &half(&point))),
+                true,
+            ),
+            (
+                "P-521 with another half",
+                &on_p521,
+                framed(curve(P521), &secret(66, &half(&public))),
+                false,
+            ),
+            (
+                "P-521 for another certificate",
+                &of_usual,
+                framed(curve(P521), &secret(66, &[])),
+                false,
+            ),
+            (
+                "without its public half",
+                &of_usual,
+                framed(curve(P384), &secret(48, &[])),
+                true,
+            ),
+            (
+                "RSA with many bits",
+                &of_rsa(8192),
+                framed(rsa(), &numbers(8192)),
+                true,
+            ),
+            (
+                "RSA with few bits",
+                &of_rsa(1024),
+                framed(rsa(), &numbers(1024)),
+                true,
+            ),
+            (
+                "RSA with fewer bits",
+                &of_rsa(512),
+                framed(rsa(), &numbers(512)),
+                false,
+            ),
+            (
+                "RSA with other numbers",
+                &of_rsa(8192),
+                framed(rsa(), &numbers(4096)),
+                false,
+            ),
+            ("RSA without a frame", &of_rsa(8192), numbers(8192), true),
+            ("no key", &of_usual, b"none".to_vec(), false),
+            (
+                "a part of one",
+                &on_p521,
+                framed(curve(P521), &[0x30, 3, 2, 1, 1]),
+                false,
+            ),
+        ] {
+            let (certificate, key) = (pem("CERTIFICATE", certificate), pem(&label, &key));
+            let options = Options {
+                name: "a.test",
+                certificate: &certificate,
+                private_key: &key,
+                skip_cert_verify: true,
+                ..Options::default()
+            };
+            // Who reads a profile refuses what the reference refuses.
+            let checked = options.check(&|_| Err(Error(String::new())));
+            assert_eq!(checked.is_ok(), is_undone, "{what}: {checked:?}");
+            let find = |_: &str| Err(Error(String::new()));
+            let (near, _far) = duplex(1 << 16);
+            let is_shown = Arc::default();
+            let mut opening = Box::pin(options.connect(Box::new(near), &find, &is_shown));
+            let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+            let std::task::Poll::Ready(Err(why)) = opening.as_mut().poll(&mut context) else {
+                panic!("{what}: it goes on");
+            };
+            assert_eq!(
+                why.kind() == ErrorKind::Unsupported,
+                is_undone,
+                "{what}: {why}"
+            );
+        }
+    }
+
+    /// Made by hand, so that someone else has to read it.
+    #[tokio::test]
+    async fn what_the_reference_offers_is_a_greeting() {
+        for name in ["a.test", "192.0.2.1"] {
+            let name = rustls::pki_types::ServerName::try_from(name).unwrap();
+            let (near, far) = duplex(1 << 16);
+            let reading = LazyConfigAcceptor::new(Acceptor::default(), far);
+            let asked = super::offer::is_taken(Box::new(near), &name, &["h2", "x"]);
+            let heard = async {
+                let started = reading.await.unwrap();
+                let hello = started.client_hello();
+                let expected = matches!(name, rustls::pki_types::ServerName::DnsName(_));
+                assert_eq!(hello.server_name(), expected.then_some("a.test"));
+                let protocols: Vec<_> = hello.alpn().unwrap().collect();
+                assert_eq!(protocols, [&b"h2"[..], b"x"]);
+                let ciphers: Vec<_> = hello
+                    .cipher_suites()
+                    .iter()
+                    .copied()
+                    .map(u16::from)
+                    .collect();
+                assert!(
+                    ciphers.contains(&0xc013) && ciphers.contains(&0x1301),
+                    "{ciphers:?}"
+                );
+                let schemes = hello.signature_schemes();
+                assert!(schemes.contains(&SignatureScheme::ECDSA_NISTP521_SHA512));
+            };
+            let (asked, ()) = tokio::join!(asked, heard);
+            assert!(asked.is_err());
+        }
+        // A server of today answers it with its own.
+        let shown = shown(&[&issuer(None, |_| ())]);
+        let setup = ServerConfig::builder_with_provider(Arc::clone(&CRYPTO))
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_no_client_auth()
+            .with_single_cert(shown.0, shown.1);
+        let (near, far) = duplex(1 << 16);
+        let greeter = TlsAcceptor::from(Arc::new(setup.unwrap()));
+        let name = rustls::pki_types::ServerName::try_from("a.test").unwrap();
+        tokio::spawn(async move { greeter.accept(far).await.map(drop) });
+        let asked = super::offer::is_taken(Box::new(near), &name, &[]).await;
+        assert!(asked.unwrap());
+    }
+
     /// Anyone can show the certificate of a server. Only the server has its key.
     #[tokio::test]
     async fn a_server_has_to_have_the_key_of_what_it_shows() {
@@ -1786,7 +2097,11 @@ mod tests {
         let signer = key.choose_scheme(&[ECDSA_NISTP256_SHA256]).unwrap();
         let signature = signer.sign(b"message").unwrap();
         let length = (signature.len() as u16).to_be_bytes();
-        let verifier = Verifier(Trust::Anyone, |_, _, _, _| unreachable!("not asked"));
+        let verifier = Verifier {
+            trust: Trust::Anyone,
+            ask: |_, _, _, _| unreachable!("not asked"),
+            is_shown: Arc::default(),
+        };
         let is_good = |scheme: SignatureScheme| {
             let scheme = u16::from(scheme).to_be_bytes();
             let signed = [&scheme, &length, &*signature].concat();
@@ -1811,7 +2126,9 @@ mod tests {
             skip_cert_verify: true,
             ..Options::default()
         };
-        let ours = options.config(&|_| unreachable!("no file")).unwrap();
+        let ours = options
+            .config(&|_| unreachable!("no file"), &Arc::default())
+            .unwrap();
         let mut keeps = ours.clone();
         keeps.resumption = Resumption::default();
         for (config, second) in [(ours, HandshakeKind::Full), (keeps, HandshakeKind::Resumed)] {
@@ -1855,7 +2172,9 @@ mod tests {
         };
         let all = async {
             let find = |_: &str| unreachable!("no file");
-            let (ours, theirs) = tokio::join!(options.connect(near, &find), greeter.accept(far));
+            let shown = Arc::default();
+            let (ours, theirs) =
+                tokio::join!(options.connect(near, &find, &shown), greeter.accept(far));
             let (mut ours, mut theirs) = (ours.unwrap(), theirs.unwrap());
             ours.write_all(b"ping").await.unwrap();
             ours.flush().await.unwrap();
@@ -2030,7 +2349,7 @@ mod tests {
         ];
         assert_eq!(checked.each_ref().map(Option::as_deref), whys);
         for refused in refused {
-            let why = refused.unwrap_err();
+            let why = refused.unwrap_err().why;
             assert!(
                 why.ends_with("or path error: no file that may be read"),
                 "{why}"

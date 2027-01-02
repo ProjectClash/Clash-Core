@@ -176,12 +176,13 @@ impl Way for NoWay<'_> {
 }
 
 /// What the options of a proxy ask for that its protocol, or the TLS around it, cannot do yet. Each refuses that before it waits
-/// for its server. TLS is only asked if the way there is open.
+/// for its server, with an error of the kind `Unsupported`. What the reference refuses as well, such as a fingerprint that is none,
+/// is of another kind: with that a proxy is one that does not work. TLS is only asked if the way there is open.
 fn undone(protocol: &dyn Protocol, is_open: bool, outbounds: &Outbounds) -> Option<String> {
     fn refused<T>(mut opening: Opening<'_, T>) -> Option<String> {
         let mut context = Context::from_waker(Waker::noop());
         match opening.as_mut().poll(&mut context) {
-            Poll::Ready(Err(why)) if is_undone(&why) => Some(said(&why)),
+            Poll::Ready(Err(why)) if why.kind() == io::ErrorKind::Unsupported => Some(said(&why)),
             _ => None,
         }
     }
@@ -198,21 +199,6 @@ fn undone(protocol: &dyn Protocol, is_open: bool, outbounds: &Outbounds) -> Opti
     // Nobody is there who could be named.
     let bare = why.strip_prefix(" connect error: ");
     Some(bare.map_or_else(|| why.clone(), str::to_owned))
-}
-
-/// Whether a refusal is about what this core cannot do, and not about what the reference refuses as well, such as a fingerprint
-/// that is none. With that a proxy is one that does not work. Only for what comes out before a server says anything.
-fn is_undone(why: &io::Error) -> bool {
-    /// What the TLS that this is built on does not know, in its words, as it has no kind for that: names with other letters,
-    /// and keys of our own.
-    const OF_TLS: [&str; 2] = [
-        " is not the name of a server",
-        "failed to parse private key as RSA",
-    ];
-    why.kind() == io::ErrorKind::Unsupported || {
-        let why = why.to_string();
-        OF_TLS.iter().any(|what| why.contains(what))
-    }
 }
 
 /// What an error says behind the name of this core.
