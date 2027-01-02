@@ -481,7 +481,7 @@ mod network {
     /// Whether a server is on the same link as this machine, or on it. No tunnel needs to be asked for the way.
     fn is_next_to_us(ip: IpAddr, places: &[Place]) -> bool {
         let mut near = places.iter().filter(|at| !is_tunnel(&at.interface));
-        ip.is_loopback() || is_link_local(ip) || near.any(|at| at.holds(ip))
+        near.any(|at| at.holds(ip))
     }
 
     fn shown(ip: IpAddr, zone: Option<&str>) -> String {
