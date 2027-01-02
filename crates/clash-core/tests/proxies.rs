@@ -4,11 +4,12 @@
 mod common;
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fs::File;
 use std::io;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU16, AtomicUsize, Ordering::SeqCst};
+use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 use clash_core::config::raw::Profile;
@@ -469,11 +470,24 @@ async fn it_speaks_to_servers_of_the_reference() {
 
 /// A port that nobody listens on and nobody else gets, below those that the system gives out.
 fn free_port() -> u16 {
+    /// A thousand ports that no other run of these tests has for as long as this one lasts, and the file that says so.
+    static OWN: LazyLock<(File, u16)> = LazyLock::new(|| {
+        loop {
+            for block in 10..20 {
+                let path = std::env::temp_dir().join(format!("clash-core-ports-{block}"));
+                // It may be somebody else's.
+                if let Ok(file) = File::create(path)
+                    && file.try_lock().is_ok()
+                {
+                    return (file, block * 1000);
+                }
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    });
     static NEXT: AtomicU16 = AtomicU16::new(0);
-    // Another run of these tests at the same time starts elsewhere.
-    let start = (std::process::id().wrapping_mul(1009) % 6000) as u16;
     loop {
-        let port = 14_000 + (start + NEXT.fetch_add(1, SeqCst) % 6000) % 6000;
+        let port = OWN.1 + NEXT.fetch_add(1, SeqCst) % 1000;
         if std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, port)).is_ok() {
             return port;
         }
