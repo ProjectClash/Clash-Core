@@ -353,6 +353,10 @@ fn others_than_programs_are_not_listened_to() {
         ("192.0.2.1:1", "224.0.0.1:1"),
         ("192.0.2.1:1", "0.0.0.0:1"),
         ("192.0.2.1:1", "255.255.255.255:1"),
+        ("192.0.2.1:1", "127.0.0.1:1"),
+        ("192.0.2.1:1", "169.254.1.1:1"),
+        ("[2001:db8::1]:1", "[::1]:1"),
+        ("[2001:db8::1]:1", "[fe80::1]:1"),
         ("224.0.0.1:1", "192.0.2.1:1"),
         ("[2001:db8::1]:1", "[ff02::1]:1"),
     ] {
@@ -495,6 +499,8 @@ fn connections_take_turns() {
     let mut test = Test::new(OPTIONS);
     let (first, one) = test.open(1);
     let (_, other) = test.open(2);
+    // So that the first one is the first to have something to send.
+    assert!(test.sent().is_empty());
     test.stack.write(one, &[1; 60_000], test.now);
     test.stack.write(other, b"short", test.now);
     let sent = test.sent();
@@ -815,6 +821,33 @@ fn windows_grow_with_what_comes() {
     assert!(windows.last() > Some(&60_000), "{windows:?}");
 }
 
+/// What a server sends fills no more memory than what programs send, whatever waits in the other direction.
+#[test]
+fn there_is_an_end_to_what_is_written() {
+    let all = 1 << 20;
+    let mut test = Test::new(Options { all, ..OPTIONS });
+    let mut open: Vec<_> = (1..=16).map(|port| test.open(port)).collect();
+    // Nobody reads what these say.
+    for _ in 0..44 {
+        for (program, _) in &mut open {
+            test.say(*program, SAYS, &[7; 1460]);
+            program.sequence += 1460;
+        }
+        test.events();
+        test.sent();
+    }
+    let before = test.stack.size().1;
+    assert!(before > all / 2, "{before}");
+    for _ in 0..50 {
+        for (_, id) in &open {
+            test.stack.write(*id, &[7; 10_000], test.now);
+        }
+    }
+    // A little for each, and no block is longer than another 16 KB.
+    let held = test.stack.size().1;
+    assert!(held <= all + 16 * (1 << 15), "{held}");
+}
+
 /// What came too early may fill all there is. Then the part that is missing has to get in, or nobody ever goes on.
 #[test]
 fn a_missing_part_gets_in_when_nothing_else_does() {
@@ -845,6 +878,81 @@ fn a_missing_part_gets_in_when_nothing_else_does() {
     }
 }
 
+/// A segment that there is no room for is as if it had been lost, and so is the end that it carries.
+#[test]
+fn what_is_refused_ends_nothing() {
+    let all = 1 << 16;
+    let mut test = Test::new(Options { all, ..OPTIONS });
+    let (mut program, id) = test.open(1);
+    for _ in 0..all / 1460 + 1 {
+        test.say(program, SAYS, &[7; 1460]);
+        test.events();
+        if let Some(answer) = test.sent().pop() {
+            program.sequence = answer.acknowledged;
+        }
+    }
+    test.say(program, ENDS, &[7; 1460]);
+    test.events();
+    let came = test.read(id).len();
+    assert_eq!(came % 1460, 0);
+    assert_eq!(test.stack.read(id, &mut [0; 1]), Read::Waits);
+    test.sent();
+    // It comes again, and now there is room.
+    test.say(program, ENDS, &[7; 1460]);
+    test.events();
+    assert_eq!(test.read(id).len(), 1460);
+    assert_eq!(test.stack.read(id, &mut [0; 1]), Read::Ended);
+}
+
+/// Who only sends is as busy as who is sent something.
+#[test]
+fn a_program_that_sends_is_not_quiet() {
+    let mut test = Test::new(Options {
+        connections: 2,
+        ..OPTIONS
+    });
+    let ((busy, one), (_, quiet)) = (test.open(1), test.open(2));
+    test.now += Duration::from_secs(20);
+    test.say(busy, SAYS, b"still here");
+    test.events();
+    assert!(test.ask(3).1.is_some());
+    assert_eq!(test.stack.read(quiet, &mut [0; 1]), Read::Broken);
+    assert_eq!(test.read(one), b"still here");
+}
+
+/// Answers wait for a device that takes nothing, but not all there may ever be.
+#[test]
+fn few_answers_wait() {
+    let mut test = Test::new(OPTIONS);
+    for port in 1..1000 {
+        let program = Program {
+            from: SocketAddr::new(IpAddr::from([192, 0, 2, 1]), port),
+            to: address("198.51.100.2:443"),
+            sequence: 1,
+            acknowledged: 1,
+        };
+        test.say(program, SAYS, b"");
+    }
+    assert!(test.events().is_empty());
+    assert_eq!(test.sent().len(), 64);
+}
+
+#[test]
+fn damaged_packets_are_left_out_if_sums_are_looked_at() {
+    for is_checked in [true, false] {
+        let mut test = Test::new(Options {
+            is_checked,
+            ..OPTIONS
+        });
+        let (from, to) = (address("192.0.2.1:5000"), address("198.51.100.2:53"));
+        let mut packet = write::udp(from, to, b"question").unwrap().with(b"question");
+        *packet.last_mut().unwrap() ^= 1;
+        test.device.incoming.push_back(packet);
+        let event = test.stack.receive(&mut test.device, test.now).unwrap();
+        assert_eq!(event.is_none(), is_checked);
+    }
+}
+
 /// A program may take nothing before it has said all. So what waits for it must not keep that out.
 #[test]
 fn what_waits_for_a_program_does_not_shut_it_up() {
@@ -858,6 +966,44 @@ fn what_waits_for_a_program_does_not_shut_it_up() {
     test.say(program, SAYS, b"more");
     test.events();
     assert_eq!(test.read(id), b"more");
+}
+
+/// However whoever reads goes about it, and if all start at once.
+#[test]
+fn programs_share_what_there_is_room_for_from_the_start() {
+    let announced = 1 << 20;
+    let mut test = Test::new(Options {
+        announced,
+        ..OPTIONS
+    });
+    let mut open: Vec<_> = (1..=32).map(|port| test.open(port)).collect();
+    let mut buffer = vec![0; 1 << 17];
+    for turn in 0..60 {
+        // Each sends as much as it may, up to 40 segments.
+        for (program, _) in &mut open {
+            for _ in 0..4 {
+                test.say(*program, SAYS, &[7; 1460]);
+                program.sequence += 1460;
+            }
+        }
+        test.events();
+        for (_, id) in &open {
+            // Once, and not until there is nothing.
+            assert_eq!(test.stack.read(*id, &mut buffer), Read::Bytes(4 * 1460));
+        }
+        let sent = test.sent();
+        let last = |(program, _): &(Program, Id)| {
+            let mut answers = sent.iter().rev();
+            let last = answers.find(|answer| answer.to == program.from);
+            last.map_or(0, |last| usize::from(last.window))
+        };
+        let sum: usize = open.iter().map(last).sum();
+        // What was told before is not taken back, so there are a few turns until all have their share.
+        assert!(turn < 20 || sum <= announced, "{turn}: {sum}");
+        if turn == 40 {
+            test.now += Duration::from_secs(1);
+        }
+    }
 }
 
 /// As long as nobody else needs it, one connection may use all that is meant for one.

@@ -72,6 +72,8 @@ pub struct Connection {
     /// The place of the next byte to come, and of the first one that there was no room promised for.
     next: u32,
     edge: u32,
+    /// How many bytes that have not come yet the program may be told of, whatever room there is.
+    announced: u32,
     /// Where the stream of the program ends, once that is known, and whether all came up to there.
     end: Option<u32>,
     has_ended: bool,
@@ -145,6 +147,7 @@ impl Connection {
             early: Vec::new(),
             next,
             edge: next.wrapping_add(limits.received.min(limits.at_first).min(0xffff)),
+            announced: u32::MAX,
             end: None,
             has_ended: false,
             // Only if both ends know of it.
@@ -489,9 +492,15 @@ impl Connection {
         self.tell_of_room();
     }
 
+    /// Changes how many bytes the program is told that it may send from now on, as far as there is room.
+    pub fn announce(&mut self, most: u32) {
+        self.announced = most;
+    }
+
     /// Someone who waits for room is told once there is a good deal more of it.
     fn tell_of_room(&mut self) {
-        let (left, most) = (self.edge.wrapping_sub(self.next), self.limits.received);
+        let left = self.edge.wrapping_sub(self.next);
+        let most = self.limits.received.min(self.announced);
         let least = (most / 2).min(2 * u32::from(self.largest)).max(1);
         if self.state == State::Open && left < most / 2 && self.room() - left >= least {
             self.owes_answer = true;
@@ -505,6 +514,7 @@ impl Connection {
             .limits
             .received
             .saturating_sub(held)
+            .min(self.announced)
             .min(0xffff << self.scale);
         free.max(self.edge.wrapping_sub(self.next))
     }

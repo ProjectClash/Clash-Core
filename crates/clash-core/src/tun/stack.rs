@@ -51,6 +51,19 @@ pub struct Options {
     pub is_checked: bool,
 }
 
+impl Options {
+    /// Tells a connection how much it may keep and announce while all of them together keep so much.
+    fn allow(&self, connection: &mut Connection, held: usize, share: usize) {
+        // What nobody uses is there for everyone. It goes to one direction or the other, and not to both.
+        let free = self.all.saturating_sub(held);
+        let most = |kept: usize| kept.saturating_add(free).max(LEAST).min(self.each);
+        let as_told = |count| u32::try_from(count).unwrap_or(u32::MAX);
+        connection.announce(as_told(share));
+        let (unread, unconfirmed) = (connection.unread(), connection.unconfirmed());
+        connection.limit(as_told(most(unread)), most(unconfirmed));
+    }
+}
+
 /// What happened.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Event<'a> {
@@ -90,6 +103,16 @@ enum State {
     /// The program asked with this segment, and waits.
     Waiting(Segment<'static>),
     Open(Box<Connection>),
+}
+
+/// Whether a target is somewhere else. What is for this device, for its neighbours or for everyone near has no business in
+/// a tunnel. It would reach whoever is at the other end, or what listens only for the device that this core runs on.
+fn is_for_a_tunnel(ip: IpAddr) -> bool {
+    let is_near = match ip {
+        IpAddr::V4(ip) => ip.is_link_local() || ip.is_broadcast(),
+        IpAddr::V6(ip) => ip.is_unicast_link_local(),
+    };
+    !(is_near || ip.is_loopback() || ip.is_multicast() || ip.is_unspecified())
 }
 
 /// What a packet was about.
@@ -142,6 +165,12 @@ impl Senders {
             all,
             each: all.max(LEAST),
         }
+    }
+
+    /// How much one may be told of that has sent so much. Who has not sent much is not told of much, so that many who
+    /// never do hold no share of it.
+    fn share(&self, came: usize) -> usize {
+        self.each.min(LEAST.saturating_add(came))
     }
 
     /// Counts one, unless it was counted in this turn.
@@ -241,13 +270,7 @@ impl Stack {
     fn take(&mut self, input: &[u8], now: Instant) -> Option<Found> {
         let packet = Packet::read(input, self.options.is_checked).ok()?;
         let (from, to) = (packet.from(), packet.to());
-        // What is for everyone near is no traffic for a tunnel.
-        let is_for_all = |ip| matches!(ip, IpAddr::V4(ip) if ip.is_broadcast());
-        if to.ip().is_multicast()
-            || to.ip().is_unspecified()
-            || is_for_all(to.ip())
-            || from.ip().is_multicast()
-        {
+        if !is_for_a_tunnel(to.ip()) || from.ip().is_multicast() {
             return None;
         }
         match packet.body {
@@ -291,11 +314,16 @@ impl Stack {
         }
         let has_room = self.held < self.options.all || segment.payload.is_empty();
         self.change(id, |connection, is_abandoned| {
-            // What is missing has to get in, or what came behind it would stay for good and keep everyone out.
-            if !has_room && connection.unread() < LEAST && connection.waits_for(segment) {
+            let is_let_in = if has_room || connection.came() < LEAST {
+                true
+            } else if connection.unread() < LEAST && connection.waits_for(segment) {
+                // What is missing has to get in, or what came behind it would stay for good and keep everyone out.
                 connection.forget_early();
-            }
-            if has_room || connection.came() < LEAST {
+                true
+            } else {
+                false
+            };
+            if is_let_in {
                 connection.receive(segment, now);
             } else {
                 // It is as if the bytes had been lost on the way. They come again.
@@ -440,14 +468,7 @@ impl Stack {
             return None;
         };
         let before = connection.held();
-        // What nobody uses is there for everyone.
-        let most = before + self.options.all.saturating_sub(self.held);
-        let most = most.max(LEAST).min(self.options.each);
-        // Who has not sent much is not told of much, so that many who never do hold no share of it. What was not read
-        // yet has arrived, so that only the rest can get lost.
-        let share = self.senders.each.min(LEAST.saturating_add(flow.came));
-        let received = most.min(connection.unread().saturating_add(share));
-        connection.limit(u32::try_from(received).unwrap_or(u32::MAX), most);
+        (self.options).allow(connection, self.held, self.senders.share(flow.came));
         let changed = change(connection, flow.abandoned.is_some());
         self.held = self.held + connection.held() - before;
         if !flow.is_ready {
@@ -656,6 +677,8 @@ impl Stack {
             return Ok(None);
         };
         let before = connection.held();
+        // By now all are counted that sent at the same time.
+        (self.options).allow(connection, self.held, self.senders.share(flow.came));
         let (mut is_done, mut has_room) = (false, true);
         for _ in 0..TURN {
             let Some(segment) = connection.poll(now) else {
