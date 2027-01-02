@@ -26,7 +26,11 @@ const NAMES: &[u8] = &[0x55, 0x1d, 0x11];
 const PURPOSES: &[u8] = &[0x55, 0x1d, 0x25];
 const LIMITS: &[u8] = &[0x55, 0x1d, 0x1e];
 /// The kinds of names that Go reads: of a mailbox, a host, a link and an address.
-const KINDS: [u8; 4] = [0x81, 0x82, 0x86, 0x87];
+pub const MAILBOX: u8 = 0x81;
+pub const HOST: u8 = 0x82;
+pub const LINK: u8 = 0x86;
+pub const ADDRESS: u8 = 0x87;
+const KINDS: [u8; 4] = [MAILBOX, HOST, LINK, ADDRESS];
 /// The purposes that are for servers: this one, and any.
 pub const SERVERS: [&[u8]; 2] = [
     &[0x2b, 0x06, 0x01, 0x05, 0x05, 0x07, 0x03, 0x01],
@@ -185,6 +189,30 @@ pub fn key(certificate: &[u8]) -> Option<SubjectPublicKeyInfoDer<'_>> {
     Some(before[..before.len() - fields.len()].into())
 }
 
+/// What a certificate is for: every name, with its kind. Gives none if it cannot be read.
+pub fn names(certificate: &[u8]) -> Option<Vec<(u8, &[u8])>> {
+    let mut whole = expect(&mut &*certificate, SEQUENCE)?;
+    let mut fields = expect(&mut whole, SEQUENCE)?;
+    let mut all = Vec::new();
+    while let Some((tag, mut held)) = take(&mut fields) {
+        if tag != EXTENSIONS {
+            continue;
+        }
+        let mut extensions = expect(&mut held, SEQUENCE)?;
+        while !extensions.is_empty() {
+            let mut one = expect(&mut extensions, SEQUENCE)?;
+            if expect(&mut one, NAME)? == NAMES {
+                maybe(&mut one, BOOLEAN);
+                let mut names = expect(&mut expect(&mut one, OCTETS)?, SEQUENCE)?;
+                while !names.is_empty() {
+                    all.push(take(&mut names)?);
+                }
+            }
+        }
+    }
+    Some(all)
+}
+
 /// Refuses one that may not sign others now. Gives how many may stand between it and that of a server, if it says so.
 ///
 /// # Errors
@@ -308,6 +336,16 @@ mod tests {
         }
         assert!(check(&made(|params| params.is_ca = IsCa::NoCa), now).is_err());
         assert!(check(&made(|params| params.is_ca = IsCa::ExplicitNoCa), now).is_err());
+        // Some write out that it is none.
+        for (is, is_good) in [(0, false), (1, true), (0xff, true)] {
+            let made = made(|it| {
+                it.is_ca = IsCa::NoCa;
+                let limits = vec![0x30, 3, 1, 1, is];
+                let limits = CustomExtension::from_oid_content(&[2, 5, 29, 19], limits);
+                it.custom_extensions = vec![limits];
+            });
+            assert_eq!(check(&made, now).is_ok(), is_good, "{is}");
+        }
         let few = IsCa::Ca(BasicConstraints::Constrained(1));
         assert_eq!(check(&made(|params| params.is_ca = few), now), Ok(Some(1)));
     }
