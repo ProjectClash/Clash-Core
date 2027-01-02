@@ -17,6 +17,7 @@ use std::time::{Duration, Instant};
 
 use tokio::sync::watch;
 use tokio::task::JoinSet;
+use tokio::time::timeout;
 
 use ask::{Connector, Server};
 use fake::Pool;
@@ -385,7 +386,8 @@ impl Resolver {
         host: &str,
         doubt: &Doubt,
     ) -> Result<Vec<IpAddr>, Failure> {
-        let of_v6 = Doubt::default();
+        // Once one kind is there, nobody has to know what was lacking for the other one.
+        let (own, of_v6) = (doubt.part(), Doubt::default());
         let v6 = {
             let (resolver, tunnel, host) = (Arc::clone(self), Arc::clone(tunnel), host.to_owned());
             let doubt = of_v6.clone();
@@ -394,19 +396,29 @@ impl Resolver {
                 found.inspect_err(|why| doubt.note(why))
             })
         };
-        let v4 = self.addresses(tunnel, host, A, doubt).await;
+        let v4 = self.addresses(tunnel, host, A, &own).await;
         if let Err(why) = &v4 {
             // All depends on the others now.
-            doubt.note(why);
-            doubt.follow(&of_v6);
+            own.note(why);
+            own.follow(&of_v6);
         }
-        let v6 = async { v6.await.unwrap_or_else(|_| Err(no_address())) };
-        match (v4, of_v6.within(self.v6_wait, v6).await) {
-            (Err(v4), Err(v6)) => {
-                let why = v4.or(v6);
-                Err(if why.is_undone() { why } else { no_address() })
+        let v6 = match timeout(self.v6_wait, v6).await {
+            Ok(found) => Some(found.unwrap_or_else(|_| Err(no_address()))),
+            Err(_) => None,
+        };
+        match (v4, v6) {
+            (Ok(v4), v6) => Ok([v4, v6.and_then(Result::ok).unwrap_or_default()].concat()),
+            (Err(_), Some(Ok(v6))) => Ok(v6),
+            (Err(v4), v6) => {
+                let is_late = v6.is_none();
+                let why = v4.or(v6.and_then(Result::err).unwrap_or_else(|| of_v6.late()));
+                match why.is_undone() {
+                    true => Err(why),
+                    // As in the reference, there is none then, and the next try may find one.
+                    false if is_late => Ok(Vec::new()),
+                    false => Err(no_address()),
+                }
             }
-            (v4, v6) => Ok([v4.unwrap_or_default(), v6.unwrap_or_default()].concat()),
         }
     }
 
@@ -801,9 +813,14 @@ pub fn pick(all: &[IpAddr], prefers_v6: bool) -> Option<IpAddr> {
 #[cfg(test)]
 mod tests {
     use super::message::{Message, Record, SERVER_FAILURE};
-    use super::{Names, count_down, first_of, v6_wait};
+    use super::{A, Names, Whose, count_down, first_of, v6_wait};
     use crate::config::raw::Profile;
-    use crate::config::{Config, Surroundings};
+    use crate::config::{Config, IpVersion, Surroundings};
+    use crate::failure::Doubt;
+    use crate::tunnel::Hub;
+    use std::net::IpAddr;
+    use std::time::Duration;
+    use tokio::net::UdpSocket;
 
     #[test]
     fn localhost_is_this_machine_whatever_the_profile_has() {
@@ -833,6 +850,79 @@ mod tests {
             first_of(asked).await.ok().map(|answer| answer.code),
             Some(0)
         );
+    }
+
+    /// What one server of DNS says of a name: to the question for IPv4, and to that for IPv6.
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    enum Says {
+        Address,
+        Failure,
+        Nothing,
+    }
+
+    /// The addresses of both kinds are asked for at once, and one is enough. Where one only takes too long the other one counts,
+    /// as in the reference. Nothing of what was not known on the way is left once it is over.
+    #[tokio::test]
+    async fn one_kind_of_address_is_enough() {
+        use Says::{Address, Failure, Nothing};
+        const QUIC: &str = ", 'quic://192.0.2.1'";
+        const OF_V6: &str = ", 'quic://192.0.2.1#disable-ipv4=true'";
+        // How long those of IPv6 are waited for. Nobody here waits for more than a second.
+        for (v4, v6, quic, wait, count, is_undone) in [
+            (Address, Nothing, "", 100, Some(1), false),
+            (Failure, Address, "", 100, Some(1), false),
+            (Failure, Failure, "", 100, None, false),
+            // It may still come. Whoever asks tries again.
+            (Failure, Nothing, "", 100, Some(0), false),
+            (Failure, Address, QUIC, 100, Some(1), false),
+            (Failure, Failure, QUIC, 100, None, true),
+            (Failure, Nothing, QUIC, 100, None, true),
+            (Nothing, Address, QUIC, 100, None, true),
+            // There is none of IPv4 then, as the one that is not asked for it says so.
+            (Nothing, Failure, OF_V6, 100, None, true),
+            (Nothing, Nothing, OF_V6, 100, None, true),
+            (Nothing, Nothing, OF_V6, 9000, None, true),
+            (Nothing, Address, OF_V6, 100, Some(1), false),
+        ] {
+            let socket = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+            let at = socket.local_addr().unwrap();
+            tokio::spawn(async move {
+                let mut room = [0; 512];
+                while let Ok((count, from)) = socket.recv_from(&mut room).await {
+                    let mut answer = Message::read(&room[..count]).unwrap();
+                    answer.is_response = true;
+                    let is_v4 = answer.questions[0].kind == A;
+                    match if is_v4 { v4 } else { v6 } {
+                        Nothing => continue,
+                        Failure => answer.code = SERVER_FAILURE,
+                        Address => {
+                            let ip: IpAddr = if is_v4 {
+                                [192, 0, 2, 1].into()
+                            } else {
+                                "2001:db8::1".parse().unwrap()
+                            };
+                            (answer.answers).push(Record::address("a.example.", ip, 60));
+                        }
+                    }
+                    let _ = socket.send_to(&answer.write().unwrap(), from).await;
+                }
+            });
+            let text = format!(
+                "ipv6: true\ndns: {{enable: true, ipv6: true, nameserver: ['{at}'{quic}], ipv6-timeout: {wait}, default-nameserver: [192.0.2.1]}}"
+            );
+            let profile = Profile::read(text.as_bytes()).unwrap();
+            let config = Config::new(profile, &Surroundings::default()).unwrap();
+            let tunnel = Hub::new(config).unwrap().now();
+            let doubt = Doubt::default();
+            let found =
+                (tunnel.names).find(&tunnel, Whose::Proxy, "a.example", IpVersion::Dual, &doubt);
+            // One who waits for less than a server may take knows the same.
+            let found = doubt.within(Duration::from_secs(1), found).await;
+            let case = format!("{v4:?} {v6:?} {quic} {wait}: {found:?}");
+            assert_eq!(found.as_ref().ok().map(Vec::len), count, "{case}");
+            assert_eq!(found.is_err_and(|why| why.is_undone()), is_undone, "{case}");
+            assert!(!doubt.late().is_undone(), "{case}: it is over");
+        }
     }
 
     #[test]
