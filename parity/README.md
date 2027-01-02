@@ -81,7 +81,10 @@ a file, and whether or not such a proxy works.** If that cannot be told, it refu
   nothing either, and the group is tested again once it leads elsewhere.
 
 The same holds for an option of a proxy that is not there yet, such as `flow`, and for what its `dialer-proxy` leads to. Each
-protocol is asked about its options when the profile is read.
+protocol, each transport and TLS are asked about their options when the profile is read, so that none of them refuses anything
+later that the profile already said. Where only a connection shows it, as with a server whose name a server of DNS over QUIC would
+have to tell, a group stops there as well, from the first test that comes to it. What the reference cannot do either, such as
+a fingerprint that is none, makes a proxy that does not work, and groups go on without it.
 
 Nothing ever goes around a proxy. Whatever goes wrong on the way to its server ends the connection, and so it does in the
 reference. In this it differs:
@@ -90,6 +93,8 @@ reference. In this it differs:
 - The name of a server that has no address is asked for once for each connection, whatever the protocol. The reference does so
   with Trojan, and asks up to ten times with VLESS and VMess.
 - If `dialer-proxy` leads to `REJECT`, a connection with VLESS begins and ends at once. The reference tries that ten times.
+- If proxies follow each other by `dialer-proxy`, one that has the same server and port as the next is not named twice when that
+  one fails.
 - What comes about through VLESS does not end the count of failures of a group, as it does not with the other protocols.
 
 The proxies that the `payload` of a provider of type `http` or `file` has, and `empty-fallback`, only stand in until the file is
