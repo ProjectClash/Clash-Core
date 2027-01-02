@@ -23,14 +23,17 @@ mod outbound;
 mod packets;
 mod ports;
 mod process;
+mod providers;
 #[allow(
     dead_code,
     reason = "`outbound` leads here with the first protocol that is spoken"
 )]
 mod proxies;
 pub mod rules;
+mod sites;
 pub mod sniff;
 mod socket;
+mod stations;
 pub mod stream;
 pub mod time;
 mod tls;
