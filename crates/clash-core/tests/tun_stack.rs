@@ -54,6 +54,7 @@ const OPTIONS: Options = Options {
     waiting: 10,
     each: 1 << 17,
     all: 1 << 22,
+    announced: 1 << 22,
     is_checked: true,
 };
 
@@ -649,6 +650,54 @@ fn there_is_an_end_to_what_is_kept() {
         assert_eq!(test.read(*id).len(), *sent as usize);
     }
     assert_eq!(test.stack.size(), (60, 0));
+}
+
+/// A device has room for so many bytes that nobody has taken yet, whoever sends them. What is more gets lost in there.
+#[test]
+fn programs_share_what_the_device_has_room_for() {
+    let announced = 1 << 20;
+    let mut test = Test::new(Options {
+        announced,
+        ..OPTIONS
+    });
+    let mut open: Vec<_> = (1..=32).map(|port| test.open(port)).collect();
+    // Each of them sends `count` segments, and hears how much more it may send.
+    let carry = |test: &mut Test, all: &mut [(Program, Id)], count: u32| -> Vec<u16> {
+        for (program, _) in &mut *all {
+            for _ in 0..count {
+                test.say(*program, SAYS, &[7; 1460]);
+                program.sequence += 1460;
+            }
+        }
+        test.events();
+        for (_, id) in &*all {
+            assert_eq!(test.read(*id).len(), 1460 * count as usize);
+        }
+        let sent = test.sent();
+        let heard = all.iter().map(|(program, _)| {
+            let mut answers = sent.iter().rev();
+            let last = answers.find(|answer| answer.to == program.from);
+            let last = last.expect("an answer");
+            assert_eq!(last.acknowledged, program.sequence);
+            last.window
+        });
+        heard.collect()
+    };
+    let sum = |windows: &[u16]| {
+        windows
+            .iter()
+            .map(|window| usize::from(*window))
+            .sum::<usize>()
+    };
+    (0..30).for_each(|_| _ = carry(&mut test, &mut open, 4));
+    let windows = carry(&mut test, &mut open, 4);
+    assert!(sum(&windows) <= announced, "{windows:?}");
+    // Nobody waits for another one.
+    assert!(windows.iter().all(|window| *window > 20_000), "{windows:?}");
+    // Those that are quiet leave it to the others.
+    test.now += Duration::from_secs(1);
+    (0..30).for_each(|_| _ = carry(&mut test, &mut open[..1], 4));
+    assert!(carry(&mut test, &mut open[..1], 4)[0] > 60_000);
 }
 
 /// As long as nobody else needs it, one connection may use all that is meant for one.

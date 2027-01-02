@@ -75,6 +75,7 @@ fn a_quiet_connection_takes_less_than_two_kilobytes() {
         waiting: 10,
         each: 1 << 18,
         all: 1 << 24,
+        announced: 1 << 21,
         is_checked: true,
     };
     let now = Instant::now();

@@ -25,6 +25,8 @@ const LINGER: Duration = Duration::from_secs(60);
 const ANSWERS: usize = 64;
 /// How many segments of one connection go out before the next one has its turn.
 const TURN: usize = 16;
+/// For how long a program counts as one that sends, at least, and at most twice as long.
+const BUSY: Duration = Duration::from_millis(100);
 /// What a connection may hold whatever the others do, so that none waits for another one.
 const LEAST: usize = 1 << 14;
 
@@ -41,6 +43,9 @@ pub struct Options {
     pub each: usize,
     /// How many bytes all of them keep together, besides a little for each.
     pub all: usize,
+    /// How many bytes programs are told that they may send, all together. The device has to have room for as many, as what
+    /// is more gets lost in there.
+    pub announced: usize,
     /// Whether sums are looked at. The packets of a system on the same machine are as it made them.
     pub is_checked: bool,
 }
@@ -100,12 +105,43 @@ struct Flow {
     state: State,
     /// When something last came in or went out.
     used: Instant,
+    /// The turn in which it was counted among those that send.
+    counted: u64,
     /// When it is in the list of those that have something to do.
     due: Option<Instant>,
     /// Whether it has something to send, and is in the list for that.
     is_ready: bool,
     /// Until when the program may still close it, if nobody here cares for it any more.
     abandoned: Option<Instant>,
+}
+
+/// Counts who sends, in turns. Nobody has to be told when one stops: it is missing in the next turn.
+#[derive(Debug)]
+struct Senders {
+    turn: u64,
+    since: Instant,
+    /// How many there are in this turn until now, and how many there were in the one before.
+    now: usize,
+    before: usize,
+}
+
+impl Senders {
+    /// Counts one, unless it was counted in this turn.
+    fn count(&mut self, counted: &mut u64, now: Instant) {
+        let past = now.saturating_duration_since(self.since);
+        if past >= BUSY {
+            self.before = if past < 2 * BUSY { self.now } else { 0 };
+            (self.turn, self.since, self.now) = (self.turn + 1, now, 0);
+        }
+        if *counted != self.turn {
+            *counted = self.turn;
+            self.now += 1;
+        }
+    }
+
+    fn many(&self) -> usize {
+        self.now.max(self.before).max(1)
+    }
 }
 
 /// All connections of a device.
@@ -117,6 +153,8 @@ pub struct Stack {
     waiting: usize,
     /// How many bytes all of them keep.
     held: usize,
+    /// How many programs send. They share what may be announced.
+    senders: Senders,
     due: BTreeSet<(Instant, Id)>,
     ready: VecDeque<Id>,
     answers: VecDeque<Vec<u8>>,
@@ -133,19 +171,26 @@ impl Stack {
     /// Makes a stack without any connections.
     #[must_use]
     pub fn new(options: Options) -> Self {
+        let start = Instant::now();
         Self {
             options,
             flows: Table::new(),
             ids: HashMap::with_hasher(Quick::new()),
             waiting: 0,
             held: 0,
+            senders: Senders {
+                turn: 1,
+                since: start,
+                now: 0,
+                before: 0,
+            },
             due: BTreeSet::new(),
             ready: VecDeque::new(),
             answers: VecDeque::new(),
             news: VecDeque::new(),
             stuck: Vec::new(),
             secret: RandomState::new(),
-            start: Instant::now(),
+            start,
         }
     }
 
@@ -224,6 +269,9 @@ impl Stack {
             return self.take_while_waiting(id, from, to, segment, now);
         };
         flow.used = now;
+        if !segment.payload.is_empty() {
+            self.senders.count(&mut flow.counted, now);
+        }
         let has_room = self.held < self.options.all || connection.held() < LEAST;
         let bare;
         // Without room it is as if the bytes had been lost on the way. They come again.
@@ -278,6 +326,7 @@ impl Stack {
             to,
             state: State::Waiting(request),
             used: now,
+            counted: 0,
             due: None,
             is_ready: false,
             abandoned: None,
@@ -371,7 +420,10 @@ impl Stack {
         // What nobody uses is there for everyone.
         let most = before + self.options.all.saturating_sub(self.held);
         let most = most.max(LEAST).min(self.options.each);
-        connection.limit(u32::try_from(most).unwrap_or(u32::MAX), most);
+        // What was not read yet has arrived, so that only the rest can get lost.
+        let share = (self.options.announced / self.senders.many()).max(LEAST);
+        let received = most.min(connection.unread().saturating_add(share));
+        connection.limit(u32::try_from(received).unwrap_or(u32::MAX), most);
         let changed = change(connection, flow.abandoned.is_some());
         self.held = self.held + connection.held() - before;
         if !flow.is_ready {
