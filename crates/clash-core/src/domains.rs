@@ -4,6 +4,7 @@
 //! level, and two bits per node are all that is kept of its shape: in `shape`, each node has a 0 for every edge to a
 //! child and then a 1. Counting zeros and ones leads from a node to its children.
 
+use std::cmp::Ordering;
 use std::collections::HashMap;
 
 use crate::rules::text;
@@ -21,9 +22,9 @@ const ALSO: u8 = 0xfe;
 const PIECE: usize = 1 << 14;
 /// How many levels of the tree are written at a time. Hardly a name is longer, and those that are go on in the next turn.
 const LEVELS: usize = 256;
-/// How far keys are compared at a time once they were sorted by their first bytes. All names of DNS are shorter. Without an
-/// end to it, two long keys would be compared as a whole again each time that a short one leaves them.
-const STRETCH: usize = 256;
+/// How many bytes may be read in vain for each key of a group, to find what all share, before the group is taken apart by
+/// how much each shares with one of them.
+const SPARE: usize = 16;
 /// How many keys are fetched from memory at a time.
 const AHEAD: usize = 32;
 
@@ -173,7 +174,14 @@ impl Builder {
             return DomainSet::default();
         }
         let mut entries = vec![0; self.count];
-        let (edges, steps) = self.keys.sort(&mut entries, entry);
+        let mut sorter = Sorter {
+            keys: &self.keys,
+            entry,
+            edges: 0,
+            steps: [0; LEVELS + 1],
+        };
+        sorter.sort(&mut entries);
+        let Sorter { edges, steps, .. } = sorter;
         let (leaves, shape, edges) = self.keys.tree(entries, entry, edges, steps);
         drop(self);
         DomainSet::new(leaves, shape, edges)
@@ -340,90 +348,18 @@ impl Keys {
             if new < 16 {
                 break;
             }
+            // Where that much has no end, there may be none for much longer.
+            if len < most {
+                let bytes = self.rest(at + len).as_chunks::<32>().0;
+                let has_none = |bytes: &&[u8; 32]| {
+                    looked(32);
+                    bytes.iter().fold(0, |most, byte| most.max(*byte)) < ALSO
+                };
+                let steps = bytes.iter().take((most - len) / 32);
+                len += 32 * steps.take_while(has_none).count();
+            }
         }
         len.min(most)
-    }
-
-    /// Finds all keys and sorts them. Gives the number of edges in their tree, and how it changes from level to level.
-    fn sort(&self, entries: &mut [u64], entry: Entry) -> (usize, Steps) {
-        let (mut edges, mut steps) = (0, [0_usize; LEVELS + 1]);
-        steps[0] = 1;
-        let (mut common, mut stale) = (0, 0);
-        let mut place = 0;
-        for (at, slot) in entries.iter_mut().enumerate() {
-            let mut shared = 0;
-            if at > 0 {
-                shared = self.shared(0, place, common);
-                if shared < common {
-                    (common, stale) = (shared, at);
-                }
-            }
-            // What is the same as in the first key need not be read again to find the end.
-            let len = shared + self.end(place + shared, usize::MAX);
-            if at == 0 {
-                common = len;
-            }
-            *slot = self.head(place + common) & entry.mask() | place as u64;
-            edges += len;
-            let level = &mut steps[len.min(LEVELS)];
-            *level = level.wrapping_sub(1);
-            place += len + 1;
-        }
-        let mut split = |run: &mut [u64], stale: usize, depth: usize, before: usize| {
-            // These were looked at when more seemed to be the same in all of them.
-            for slot in &mut run[..stale] {
-                let place = entry.place(*slot);
-                *slot = self.head(place + depth) & entry.mask() | place as u64;
-            }
-            run.sort_unstable();
-            let mut last = run[0];
-            run[0] = entry.with(entry.place(last), before, false);
-            for slot in &mut run[1..] {
-                let this = *slot;
-                let differs = (this ^ last) & entry.mask();
-                let same = match differs {
-                    // Nothing comes behind the end.
-                    0 => ends(this.swap_bytes()).trailing_zeros() / 8,
-                    _ => differs.leading_zeros() / 8,
-                };
-                let is_open = differs == 0 && same >= entry.bytes();
-                let shared = depth + same.min(entry.bytes()) as usize;
-                *slot = entry.with(entry.place(this), shared, is_open);
-                if !is_open {
-                    edges -= shared;
-                    let level = &mut steps[shared.min(LEVELS)];
-                    *level = level.wrapping_add(1);
-                }
-                last = this;
-            }
-        };
-        split(entries, stale, common, 0);
-        let mut start = 0;
-        while start < entries.len() {
-            let others = entries[start + 1..].iter();
-            let open = others.take_while(|other| entry.is_open(**other)).count();
-            if open == 0 {
-                start += 1;
-                continue;
-            }
-            let run = &mut entries[start..=start + open];
-            let (before, depth) = (entry.shared(run[0]), entry.shared(run[1]));
-            let last = entry.place(run[open]);
-            // At the most that can be said they would be back with no more known of them, so there all is compared.
-            let is_known = depth < entry.most();
-            let (mut common, mut stale) = (if is_known { STRETCH } else { usize::MAX }, 0);
-            for (at, slot) in run[..open].iter_mut().enumerate() {
-                let place = entry.place(*slot);
-                let shared = self.shared(last + depth, place + depth, common);
-                if shared < common {
-                    (common, stale) = (shared, at);
-                }
-                *slot = self.head(place + depth + common) & entry.mask() | place as u64;
-            }
-            run[open] = self.head(last + depth + common) & entry.mask() | last as u64;
-            split(run, stale, depth + common, before);
-        }
-        (edges, steps)
     }
 
     /// Writes down the tree: its leaves, its shape and its edges. The keys are gone through in order, and each byte that is
@@ -515,6 +451,207 @@ impl Keys {
             entries.truncate(kept);
         }
         (leaves, shape, edges)
+    }
+}
+
+/// Puts keys in order and counts the edges of their tree on the way.
+struct Sorter<'a> {
+    keys: &'a Keys,
+    entry: Entry,
+    edges: usize,
+    steps: Steps,
+}
+
+impl Sorter<'_> {
+    /// A key with so many bytes has an edge for each.
+    fn add(&mut self, len: usize) {
+        self.edges += len;
+        let level = &mut self.steps[len.min(LEVELS)];
+        *level = level.wrapping_sub(1);
+    }
+
+    /// What a key shares with the one before it has its edges already.
+    fn share(&mut self, shared: usize) {
+        self.edges -= shared;
+        let level = &mut self.steps[shared.min(LEVELS)];
+        *level = level.wrapping_add(1);
+    }
+
+    /// Finds all keys and sorts them.
+    fn sort(&mut self, entries: &mut [u64]) {
+        let (keys, entry) = (self.keys, self.entry);
+        self.steps[0] = 1;
+        let (mut common, mut stale) = (0, 0);
+        let mut place = 0;
+        for (at, slot) in entries.iter_mut().enumerate() {
+            let mut shared = 0;
+            if at > 0 {
+                shared = keys.shared(0, place, common);
+                if shared < common {
+                    (common, stale) = (shared, at);
+                }
+            }
+            // What is the same as in the first key need not be read again to find the end.
+            let len = shared + keys.end(place + shared, usize::MAX);
+            if at == 0 {
+                common = len;
+            }
+            *slot = keys.head(place + common) & entry.mask() | place as u64;
+            self.add(len);
+            place += len + 1;
+        }
+        self.split(entries, stale, common, 0);
+        // The groups that the next one came out of: where each ends, and half of how many it had. Each is less than half of
+        // the one below it, so there is room for all.
+        let mut groups = [(usize::MAX, usize::MAX); usize::BITS as usize + 1];
+        let (mut start, mut top) = (0, 0);
+        while start < entries.len() {
+            let others = entries[start + 1..].iter();
+            let open = others.take_while(|other| entry.is_open(**other)).count();
+            if open == 0 {
+                start += 1;
+                continue;
+            }
+            while groups[top].0 <= start {
+                top -= 1;
+            }
+            // Most of a group is still one, so it is left behind in small steps.
+            let is_slow = open >= groups[top].1;
+            top += usize::from(!is_slow);
+            groups[top] = (start + open + 1, open.div_ceil(2));
+            let run = &mut entries[start..=start + open];
+            let (before, depth) = (entry.shared(run[0]), entry.shared(run[1]));
+            // At the most that can be said they would be back with no more known of them, so there all is compared.
+            let is_known = depth < entry.most();
+            if is_slow && is_known {
+                let pivot = entry.place(run[open / 2]);
+                self.part(run, pivot, (0, 0), depth, before);
+                continue;
+            }
+            let last = entry.place(run[open]);
+            let (mut common, mut stale, mut vain) = (usize::MAX, 0, 0);
+            let mut slots = run[..open].iter_mut().enumerate();
+            let uneven = slots.position(|(at, slot)| {
+                let place = entry.place(*slot);
+                let shared = keys.shared(last + depth, place + depth, common);
+                if shared < common {
+                    // All before this one were read further than they need be.
+                    vain += at * (common - shared);
+                    (common, stale) = (shared, at);
+                }
+                let head = keys.head(place + depth + common);
+                *slot = head & entry.mask() | place as u64;
+                vain > SPARE * open && is_known
+            });
+            if let Some(at) = uneven {
+                self.part(run, last, (at + 1, common), depth, before);
+            } else {
+                run[open] = keys.head(last + depth + common) & entry.mask() | last as u64;
+                self.split(run, stale, depth + common, before);
+            }
+        }
+    }
+
+    /// Sorts keys by what comes next in them behind `depth` bytes, which all share, and says what each shares with the one
+    /// before it. The first one shares `before` bytes with whatever that is.
+    #[inline(always)]
+    fn split(&mut self, run: &mut [u64], stale: usize, depth: usize, before: usize) {
+        let entry = self.entry;
+        // These were looked at when more seemed to be the same in all of them.
+        for slot in &mut run[..stale] {
+            let place = entry.place(*slot);
+            *slot = self.keys.head(place + depth) & entry.mask() | place as u64;
+        }
+        run.sort_unstable();
+        let mut last = run[0];
+        run[0] = entry.with(entry.place(last), before, false);
+        for slot in &mut run[1..] {
+            let this = *slot;
+            let differs = (this ^ last) & entry.mask();
+            let same = match differs {
+                // Nothing comes behind the end.
+                0 => ends(this.swap_bytes()).trailing_zeros() / 8,
+                _ => differs.leading_zeros() / 8,
+            };
+            let is_open = differs == 0 && same >= entry.bytes();
+            let shared = depth + same.min(entry.bytes()) as usize;
+            *slot = entry.with(entry.place(this), shared, is_open);
+            if !is_open {
+                self.share(shared);
+            }
+            last = this;
+        }
+    }
+
+    /// Takes apart keys that go on from each other for very different lengths. Each is compared with one of them, the
+    /// pivot, as far as the two are the same, and no byte of that is read again. Of those that come before the pivot, the
+    /// ones that share more with it come later, and of those behind it earlier. So how much each shares with it puts them
+    /// in order, but for those that leave it at the same place, which are then split by what comes there.
+    ///
+    /// The first `known.0` keys share at least `known.1` more bytes with the pivot than the `depth` that all do.
+    #[cold]
+    #[inline(never)]
+    fn part(
+        &mut self,
+        run: &mut [u64],
+        pivot: usize,
+        known: (usize, usize),
+        depth: usize,
+        mut before: usize,
+    ) {
+        let (keys, entry) = (self.keys, self.entry);
+        // Small for what comes before the pivot, large for what comes behind, and in the middle for what is the same.
+        let (same, all) = (entry.most(), u64::MAX >> entry.bits);
+        // How much those share that are the same as the pivot, which is not told where they go on for too long.
+        let mut end = same;
+        for (at, slot) in run.iter_mut().enumerate() {
+            let place = entry.place(*slot);
+            let mut rank = same as u64;
+            if place != pivot {
+                let (this, other) = (place + depth, pivot + depth);
+                let from = if at < known.0 { known.1.min(same) } else { 0 };
+                let shared = from + keys.shared(other + from, this + from, same - from);
+                if shared < same {
+                    let [this] = keys.bytes(this + shared);
+                    let [other] = keys.bytes(other + shared);
+                    match this.cmp(&other) {
+                        Ordering::Less => rank = shared as u64,
+                        Ordering::Equal => end = shared,
+                        Ordering::Greater => rank = all - shared as u64,
+                    }
+                }
+            }
+            *slot = rank << entry.bits | place as u64;
+        }
+        run.sort_unstable();
+        let mut start = 0;
+        while start < run.len() {
+            let rank = run[start] >> entry.bits;
+            let others = run[start..].iter();
+            let len = others
+                .take_while(|slot| *slot >> entry.bits == rank)
+                .count();
+            let group = &mut run[start..start + len];
+            let shared = depth + rank.min(all - rank) as usize;
+            if start > 0 {
+                before = before.min(shared);
+                self.share(before);
+            }
+            if len == 1 || rank == same as u64 {
+                let is_open = end == same;
+                group[0] = entry.with(entry.place(group[0]), before, false);
+                for slot in &mut group[1..] {
+                    *slot = entry.with(entry.place(*slot), depth + end, is_open);
+                    if !is_open {
+                        self.share(depth + end);
+                    }
+                }
+            } else {
+                self.split(group, len, shared, before);
+            }
+            before = shared;
+            start += len;
+        }
     }
 }
 
