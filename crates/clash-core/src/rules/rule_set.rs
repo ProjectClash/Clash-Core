@@ -2,7 +2,8 @@
 
 use std::io::{BufRead, Read};
 use std::net::{IpAddr, Ipv6Addr};
-use std::sync::{PoisonError, RwLock};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, OnceLock, PoisonError, RwLock};
 
 use ruzstd::decoding::StreamingDecoder;
 
@@ -86,8 +87,27 @@ impl Format {
 pub struct RuleSet {
     /// What it was made with. It counts until there is something else.
     first: Content,
-    /// What came later. Whoever asks holds on to it, and whoever puts something else there only swaps it.
-    later: RwLock<Option<Box<Content>>>,
+    /// What came later, if anything did.
+    later: OnceLock<Box<[Place]>>,
+}
+
+/// One of several places for what came later. They all hold the same. Every connection asks every set, and if all threads took one
+/// lock for that, they would wait for each other's caches most of the time. So threads that ask at the same time go to different
+/// places, each with a piece of memory of its own.
+#[derive(Debug)]
+#[repr(align(128))]
+struct Place(RwLock<Arc<Content>>);
+
+/// How many places there are.
+const PLACES: usize = 8;
+
+/// The place that this thread goes to.
+fn own_place() -> usize {
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    thread_local! {
+        static OWN: usize = NEXT.fetch_add(1, Ordering::Relaxed) % PLACES;
+    }
+    OWN.with(|own| *own)
 }
 
 #[derive(Debug)]
@@ -169,26 +189,42 @@ impl RuleSet {
     fn new(count: i64, entries: Entries) -> Self {
         Self {
             first: Content { count, entries },
-            later: RwLock::default(),
+            later: OnceLock::new(),
         }
     }
 
     /// Puts the entries of another one in the place of its own, for all that hold it.
     pub fn put(&self, other: Self) {
-        let later = other.later.into_inner();
-        let later = later.unwrap_or_else(PoisonError::into_inner);
-        let new = later.unwrap_or_else(|| Box::new(other.first));
-        let mut place = self.later.write().unwrap_or_else(PoisonError::into_inner);
-        let old = place.replace(new);
+        let new = Arc::new(other.first);
+        let places = self.later.get_or_init(|| {
+            let place = || Place(RwLock::new(Arc::clone(&new)));
+            std::iter::repeat_with(place).take(PLACES).collect()
+        });
+        let write = |Place(place): &Place| {
+            let mut place = place.write().unwrap_or_else(PoisonError::into_inner);
+            std::mem::replace(&mut *place, Arc::clone(&new))
+        };
+        let Some((Place(first), others)) = places.split_first() else {
+            return;
+        };
+        // Held until all are done, so that of two who put something the last one has every place.
+        let mut first = first.write().unwrap_or_else(PoisonError::into_inner);
+        let old: Vec<_> = others.iter().map(write).collect();
+        let last = std::mem::replace(&mut *first, Arc::clone(&new));
         // A large one takes a while to take apart. Nobody waits for that.
-        drop(place);
-        drop(old);
+        drop(first);
+        drop((old, last));
     }
 
     /// Does something with the entries that count now.
     fn with<T>(&self, act: impl FnOnce(&Content) -> T) -> T {
-        let later = self.later.read().unwrap_or_else(PoisonError::into_inner);
-        act(later.as_deref().unwrap_or(&self.first))
+        match self.later.get() {
+            None => act(&self.first),
+            Some(places) => {
+                let place = places[own_place()].0.read();
+                act(&place.unwrap_or_else(PoisonError::into_inner))
+            }
+        }
     }
 
     /// How many entries it says it has.
@@ -486,6 +522,37 @@ impl<R: Read> Binary<R> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn whoever_holds_a_set_has_what_was_put_in_it() {
+        let set = |names: &[&str]| {
+            let names = names.iter().copied();
+            RuleSet::from_entries(names, Behavior::Domain, &Geo::default(), &mut |_| {})
+        };
+        let held = Arc::new(set(&["a.example"]));
+        let has = |name: &str| {
+            held.with(|content| match &content.entries {
+                Entries::Domains(set) => set.contains(name),
+                _ => false,
+            })
+        };
+        // More threads than there are places, so that each place is asked.
+        let all_have = |name: &str| {
+            std::thread::scope(|scope| {
+                let asked: Vec<_> = (0..2 * PLACES).map(|_| scope.spawn(|| has(name))).collect();
+                let said: Vec<_> = asked.into_iter().map(|one| one.join().unwrap()).collect();
+                assert!(said.iter().all(|one| *one == said[0]), "{said:?}");
+                said[0]
+            })
+        };
+        assert!(all_have("a.example") && held.count() == 1);
+        for names in [["b.example", "c.example"], ["d.example", "e.example"]] {
+            held.put(set(&names));
+            assert!(all_have(names[0]) && all_have(names[1]) && !all_have("a.example"));
+            assert_eq!(held.count(), 2);
+        }
+        assert!(!has("b.example"));
+    }
 
     /// The short way has to give what the long one gives, or leave the line to it.
     #[test]
