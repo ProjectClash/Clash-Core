@@ -582,14 +582,14 @@ pub async fn open(way: &dyn Way, options: Option<Options<'_>>) -> io::Result<Box
         Ok(stream) => return Ok(stream),
         Err(why) => why,
     };
-    let is_beyond = why.kind() == io::ErrorKind::Unsupported
-        || is_refusal(&why) && !is_shown.load(Ordering::Relaxed) && options.is_beyond(way).await;
-    let why = format!("{start}{why}");
-    Err(if is_beyond {
-        io::Error::new(io::ErrorKind::Unsupported, Error(why))
-    } else {
-        broken(why)
-    })
+    if why.kind() == io::ErrorKind::Unsupported {
+        return Err(undone(Error(format!("{start}{why}"))));
+    }
+    if is_refusal(&why) && !is_shown.load(Ordering::Relaxed) && options.is_beyond(way).await {
+        let why = format!("{start}{why}, and the cipher or key that it wants is not supported yet");
+        return Err(undone(Error(why)));
+    }
+    Err(broken(format!("{start}{why}")))
 }
 
 /// Whether a server found nothing that it takes in what it was offered.

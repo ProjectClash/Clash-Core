@@ -1127,6 +1127,8 @@ rules: [{}, 'MATCH,REJECT']",
                         return;
                     }
                 }
+                // Each connection keeps a port for a while, also once it is over.
+                sleep(Duration::from_millis(50)).await;
             }
         };
         let told = timeout(LONG, told).await;
