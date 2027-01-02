@@ -234,7 +234,7 @@ fn is_net(held: &[u8]) -> bool {
 fn host(link: &str) -> Option<String> {
     let host = Url::parse(link).ok()?.host;
     let name = match host.split_once(':') {
-        Some((name, port)) if !host.ends_with(']') => {
+        Some((name, port)) => {
             let is_parted = !port.contains(':') && !host.contains(['[', ']']);
             is_parted.then_some(name)?
         }
@@ -378,6 +378,7 @@ mod tests {
             (HOST, "\u{e9}.test", false),
             (ADDRESS, "abcd", true),
             (ADDRESS, "abcde", false),
+            (LINK, "https://a.test]", true),
             (LINK, "https://a.test]:80", false),
             (LINK, "\u{e9}://a.test", false),
             (LINK, "spiffe://a.test/b", true),
