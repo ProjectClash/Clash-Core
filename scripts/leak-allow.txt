@@ -6,4 +6,5 @@ public-address reviews/proxies-ground.json 16ecf1afaf28346e The object identifie
 public-address reviews/proxies-ground.json 927ef1e7a3205fc5 The object identifier of the limits of names in a certificate, from the standard for them. It is no address.
 url-credentials reviews/feat-traffic.json 57fb61a50d40c39a a reviewer's example of a login in an address, made of the words name and password
 url-credentials reviews/feat-groups-1-68f7e5be.json 57fb61a50d40c39a a reviewer's example of a login in an address, made of the words name and password
+url-credentials reviews/allow-record-68-1f1d05cc.json 57fb61a50d40c39a a reviewer's example of a login in an address, made of the words name and password
 url-credentials reviews/feat-traffic.json 093866188144b021 a reviewer's example of a login in an address, made of the words user and password
