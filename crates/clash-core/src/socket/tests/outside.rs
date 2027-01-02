@@ -210,6 +210,56 @@ async fn connections_end_with_their_interface() {
     assert_eq!(outside.count(), 0);
 }
 
+/// The system may take the next network before the app knows of it.
+#[tokio::test]
+async fn a_connection_from_between_two_networks_stays_if_it_is_over_the_next() {
+    let near = own_address();
+    let server = TcpListener::bind((near, 0)).await.unwrap();
+    let port = server.local_addr().unwrap().port();
+    for (route, stays) in [(near, true), (ip("192.0.2.7"), false)] {
+        let system = made_up(Some("192.0.2.7"), near);
+        let outside = outside(&system);
+        outside.change(way("one0", true, true));
+        outside.change(None);
+        let stream = inside(&outside).dial(&[near], port).await;
+        let mut stream = stream.expect("a connection");
+        *system.from.lock().unwrap() = Some(route);
+        assert!(outside.change(way("two0", true, true)));
+        assert_eq!(stream.write_all(b"more").await.is_ok(), stays, "{route}");
+    }
+}
+
+/// One address that is of no use says nothing about the next.
+#[tokio::test]
+async fn trying_again_is_of_use_if_it_is_for_one_address() {
+    let port = {
+        let server = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        server.local_addr().unwrap().port()
+    };
+    let outside = Arc::new(Outside::new(false, &[]));
+    outside.change(way("one0", true, false));
+    let setup = inside(&outside);
+    let (never, closed, other) = (ip("2001:db8::1"), ip("::1"), ip("127.0.0.1"));
+    for (all, is_final) in [
+        (vec![never, never], true),
+        (vec![never, closed], false),
+        (vec![closed, never], false),
+        (vec![never, other], false),
+        (vec![other, never], false),
+    ] {
+        for is_hasty in [false, true] {
+            let setup = Setup {
+                is_hasty,
+                ..setup.clone()
+            };
+            let Err(why) = setup.dial(&all, port).await else {
+                panic!("a connection")
+            };
+            assert_eq!(why.is_final, is_final, "{all:?} {}", why.why);
+        }
+    }
+}
+
 /// This machine does not change its network.
 #[tokio::test]
 async fn connections_within_this_machine_stay() {
@@ -351,6 +401,7 @@ fn only_addresses_far_away_are_bound_to_an_interface() {
         ("169.254.0.1", false, true),
         ("224.0.0.251", false, true),
         ("255.255.255.255", false, true),
+        ("0.0.0.0", false, true),
         ("fe80::1", false, true),
         ("ff02::fb", false, true),
         ("::ffff:169.254.0.1", false, true),
