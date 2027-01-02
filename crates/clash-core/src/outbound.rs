@@ -8,7 +8,7 @@ use std::time::Duration;
 use tokio::io::ReadBuf;
 use tokio::sync::mpsc;
 
-use crate::config::{Config, Group, Outbound, Proxy, ProxyKind, Source};
+use crate::config::{Outbound, Proxy, ProxyKind};
 use crate::dns::{Whose, serve};
 use crate::packets::{BoxPackets, Direct, Packets};
 use crate::rules::Network;
@@ -25,6 +25,8 @@ pub struct Failure {
     pub why: String,
     /// Whether trying again is of no use.
     pub is_final: bool,
+    /// Whether the way out cannot do what it is asked for, which says nothing about whether it works.
+    pub is_unsupported: bool,
 }
 
 impl<T: Into<String>> From<T> for Failure {
@@ -32,6 +34,7 @@ impl<T: Into<String>> From<T> for Failure {
         Self {
             why: why.into(),
             is_final: false,
+            is_unsupported: false,
         }
     }
 }
@@ -46,34 +49,11 @@ impl Failure {
     }
 }
 
-/// The member of a group that is in use. There is none if it would come from a provider whose file is not read yet: what
-/// stands in for no member at all goes out directly.
-pub fn selected(config: &Config, group: &Group) -> Option<Arc<Outbound>> {
-    let first = config.outbounds.members(group).into_iter().next()?;
-    let stands_in =
-        first.name() == group.empty_fallback && !group.proxies.contains(&group.empty_fallback);
-    let providers = &config.outbounds.providers;
-    let mut own = group
-        .providers
-        .iter()
-        .filter_map(|name| providers.get(name));
-    let waits = own.any(|one| one.source != Source::Inline && one.proxies.is_empty());
-    (!(stands_in && waits)).then_some(first)
-}
-
-/// Whether packets can go out this way. A group may forbid it, and else its member in use decides.
-pub fn takes_udp(config: &Config, outbound: &Outbound) -> bool {
+/// Whether packets can go out through a proxy.
+pub fn takes_udp(proxy: &Proxy) -> bool {
     use ProxyKind as K;
-    match outbound {
-        Outbound::Proxy(proxy) => {
-            // Also those that this core cannot speak to yet. There it ends, as any other rule could lead around them.
-            !matches!(proxy.kind, K::Pass | K::PassRule)
-        }
-        Outbound::Group(group) => {
-            !group.disable_udp
-                && selected(config, group).is_none_or(|member| takes_udp(config, &member))
-        }
-    }
+    // Also those that this core cannot speak to yet. There it ends, as any other rule could lead around them.
+    !matches!(proxy.kind, K::Pass | K::PassRule)
 }
 
 /// Whether what goes to such a proxy goes straight on to its target.
@@ -141,6 +121,7 @@ impl Own {
             return Err(Failure {
                 why: format!("reject loopback connection to: {}", session.target()),
                 is_final: true,
+                is_unsupported: false,
             });
         }
         Ok(())
@@ -166,6 +147,7 @@ pub fn no_member(group: &Outbound) -> Failure {
             group.name()
         ),
         is_final: true,
+        is_unsupported: false,
     }
 }
 
@@ -173,18 +155,16 @@ fn not_yet(kind: ProxyKind) -> Failure {
     Failure {
         why: format!("{} is not supported yet", kind.name()),
         is_final: true,
+        is_unsupported: true,
     }
 }
 
 /// Opens a connection through an outbound.
 pub async fn connect(
     tunnel: &Arc<Tunnel>,
-    outbound: &Outbound,
+    proxy: &Proxy,
     session: &Session,
 ) -> Result<BoxStream, Failure> {
-    let Outbound::Proxy(proxy) = outbound else {
-        return Err(no_member(outbound));
-    };
     match proxy.kind {
         ProxyKind::Direct | ProxyKind::Compatible => {
             Own::check(session)?;
@@ -228,13 +208,10 @@ async fn direct(
 /// Opens a way out for packets. The first of them goes to `to`.
 pub async fn packets(
     tunnel: &Arc<Tunnel>,
-    outbound: &Outbound,
+    proxy: &Proxy,
     session: &Session,
     to: IpAddr,
 ) -> Result<BoxPackets, Failure> {
-    let Outbound::Proxy(proxy) = outbound else {
-        return Err(no_member(outbound));
-    };
     match proxy.kind {
         ProxyKind::Direct | ProxyKind::Compatible => {
             Own::check(session)?;

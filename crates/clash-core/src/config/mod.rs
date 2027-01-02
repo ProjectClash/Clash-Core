@@ -32,6 +32,7 @@ use std::sync::Arc;
 pub use dns::{Dns, FakeIpRange, NameServer, Policy, PolicyNames, RealIp, Transport};
 pub use fields::{Bytes, IpVersion};
 pub use filters::{AddressFilter, NameFilter};
+pub(crate) use groups::Member;
 pub use groups::{Group, GroupKind, Strategy};
 pub use hosts::{HostValue, Hosts};
 pub use listeners::Listener;

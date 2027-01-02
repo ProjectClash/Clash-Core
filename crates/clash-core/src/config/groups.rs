@@ -183,7 +183,11 @@ fn in_order_of_filters<T: Member>(all: &[T], filters: &[Regex]) -> Vec<T> {
 impl Group {
     /// Picks the members from the proxies that the group names, and from what each of its providers has. There may be
     /// none, and then `empty_fallback` stands in.
-    fn pick<T: Member>(&self, named: Vec<T>, provided: impl IntoIterator<Item = Vec<T>>) -> Vec<T> {
+    pub(crate) fn pick<T: Member>(
+        &self,
+        named: Vec<T>,
+        provided: impl IntoIterator<Item = Vec<T>>,
+    ) -> Vec<T> {
         let mut members = named;
         for own in provided {
             members.extend(if self.filters.is_empty() {

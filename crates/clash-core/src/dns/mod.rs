@@ -47,6 +47,7 @@ fn is_final(why: &str) -> Failure {
     Failure {
         why: why.to_owned(),
         is_final: true,
+        is_unsupported: false,
     }
 }
 
