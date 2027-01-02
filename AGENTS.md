@@ -2,6 +2,15 @@
 
 Rules for everyone, person or tool, who changes this repository.
 
+## How good is good enough
+
+Do the hard, right thing. Reject workarounds, embrace the pain, and fix root causes. Caching, timeouts, limits, caps are a
+crutch until the code is fast.
+
+Push to the limits of physics. On hot paths and scale, never accept the first working result. Compute hardware limits in
+bandwidth, cycles, cores, or frame time, iterate hard until near them, and keep only measured gains. Leave cold bugfixes
+simple.
+
 ## Nothing private, ever
 
 This repository is public and is developed in the open. What is pushed cannot be taken back.
@@ -36,9 +45,10 @@ own, a worktree or a clone, and that they change different files.
 - A branch has one owner. Others do not push to it, rebase it, mend what its reviewers found, or start a round of review for
   it. The owner starts the rounds; the reviewers are still people or tools that did not write the change. For the branch of a
   contributor or a bot, a maintainer does what the owner would.
-- To claim work, `git fetch`, read the open pull requests, push a branch with an empty commit, and open a draft that names the
-  files it will change. Then look again: if two named the same file from the start, the lower number has it, and the other one
-  yields. A file that is added later goes to whoever named it first.
+- To claim a ticket, read the open pull requests and run `scripts/take.sh NUMBER`. It makes the branch and a draft that names
+  the files, and puts what the work is held to in front of you. For work without a ticket, push a branch with an empty commit
+  and open such a draft by hand. Then look again: if two named the same file from the start, the lower number has it, and the
+  other one yields. A file that is added later goes to whoever named it first.
 - What an open pull request names is taken, draft or not, until it is merged or closed. If nothing was pushed for three hours and
   its text does not say what it waits for, a maintainer may give it to someone else.
 - A change does one thing and starts from `main`. At most one that is not merged yet may lie below it, and the files of that one
