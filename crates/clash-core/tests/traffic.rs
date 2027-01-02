@@ -16,7 +16,8 @@ use serde::Deserialize;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::net::{TcpListener, TcpStream, UdpSocket};
-use tokio::task::JoinSet;
+use tokio::runtime::Runtime;
+use tokio::task::JoinHandle;
 use tokio::time::timeout;
 
 mod common;
@@ -306,8 +307,8 @@ async fn web(world: Arc<World>, stream: TcpStream) -> io::Result<()> {
 }
 
 /// The ports of these tests. Linux gives out those from 32768 on by itself, macOS those from 49152 on, so no connection
-/// gets one of these. The oracle takes its own from 26000 on.
-const PORTS: Range<u16> = 10_000..18_000;
+/// gets one of these. The oracle takes its own from 20000 to 25999, which the claims stay below, too.
+const PORTS: Range<u16> = 10_000..15_000;
 /// As long as a port is in use, someone listens on the one that lies this far above it.
 const CLAIMS: u16 = PORTS.end - PORTS.start;
 
@@ -327,6 +328,11 @@ fn unused(port: u16) -> io::Result<()> {
         Err(error) if error.kind() == io::ErrorKind::ConnectionRefused => Ok(()),
         Err(error) => Err(error),
     }
+}
+
+/// Fails with `AddrInUse` if somebody works with the port, whether it is open already or not.
+fn claim(port: u16) -> io::Result<std::net::TcpListener> {
+    std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, port + CLAIMS))
 }
 
 /// Whether the bytes of a port may be a part of an address as text. Such a port would be seen in the address of every other
@@ -384,8 +390,7 @@ impl<'a> Site<'a> {
             self.world.name(name, port);
             // Beside what stands around it, or beside another port, it may look like something else.
             if self.world.fits(self.want) {
-                let claim = std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, port + CLAIMS));
-                match claim.and_then(|claim| Ok((open(port)?, claim))) {
+                match claim(port).and_then(|claim| Ok((open(port)?, claim))) {
                     Ok((opened, claim)) => {
                         self.claims.0.push(claim);
                         NEXT.store(at + 1, Relaxed);
@@ -401,10 +406,36 @@ impl<'a> Site<'a> {
     }
 }
 
-/// A world with its servers, which end with it. After them others may have its ports.
+/// The runtime of the servers of a world. They end with it, those of DNS as well, and so does every connection to them.
+struct Servers(Option<Runtime>);
+
+impl Servers {
+    fn new() -> io::Result<Self> {
+        let mut builder = tokio::runtime::Builder::new_multi_thread();
+        Ok(Self(Some(builder.worker_threads(1).enable_all().build()?)))
+    }
+
+    fn spawn<T: Send + 'static>(
+        &self,
+        server: impl Future<Output = T> + Send + 'static,
+    ) -> JoinHandle<T> {
+        self.0.as_ref().expect("a runtime").spawn(server)
+    }
+}
+
+impl Drop for Servers {
+    fn drop(&mut self) {
+        // To wait for the end is not allowed here. Who takes one of the ports next looks whether it is closed.
+        if let Some(runtime) = self.0.take() {
+            runtime.shutdown_background();
+        }
+    }
+}
+
+/// A world with its servers. After it others may have its ports.
 struct Place {
     world: Arc<World>,
-    _servers: JoinSet<()>,
+    _servers: Servers,
     _claims: Claims,
 }
 
@@ -416,16 +447,16 @@ impl Deref for Place {
     }
 }
 
-fn listen(port: u16) -> io::Result<TcpListener> {
+fn listen(port: u16) -> io::Result<std::net::TcpListener> {
     let listener = std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, port))?;
     listener.set_nonblocking(true)?;
-    TcpListener::from_std(listener)
+    Ok(listener)
 }
 
-fn receive(port: u16) -> io::Result<UdpSocket> {
+fn receive(port: u16) -> io::Result<std::net::UdpSocket> {
     let packets = std::net::UdpSocket::bind((Ipv4Addr::LOCALHOST, port))?;
     packets.set_nonblocking(true)?;
-    UdpSocket::from_std(packets)
+    Ok(packets)
 }
 
 /// Makes a world whose ports fit the answer.
@@ -440,12 +471,15 @@ async fn build(want: &Answer) -> io::Result<Place> {
     let Site {
         mut world, claims, ..
     } = site;
-    for (name, port) in names::serve(&world.looked).await? {
+    let servers = Servers::new()?;
+    let looked = Arc::clone(&world.looked);
+    let of_names = servers.spawn(async move { names::serve(&looked).await });
+    for (name, port) in of_names.await.map_err(io::Error::other)?? {
         world.unseen.extend(names_of(name, port));
     }
     let world = Arc::new(world);
-    let mut servers = JoinSet::new();
     servers.spawn(async move {
+        let echo = TcpListener::from_std(echo).expect("a listener");
         while let Ok((mut stream, _)) = echo.accept().await {
             tokio::spawn(async move {
                 let (mut reader, mut writer) = stream.split();
@@ -455,11 +489,13 @@ async fn build(want: &Answer) -> io::Result<Place> {
     });
     let own = Arc::clone(&world);
     servers.spawn(async move {
+        let web_server = TcpListener::from_std(web_server).expect("a listener");
         while let Ok((stream, _)) = web_server.accept().await {
             tokio::spawn(web(Arc::clone(&own), stream));
         }
     });
     servers.spawn(async move {
+        let packets = UdpSocket::from_std(packets).expect("a socket");
         let mut buffer = vec![0; 65535];
         while let Ok((count, from)) = packets.recv_from(&mut buffer).await {
             let answer = [b"re: ", &buffer[..count]].concat();
@@ -629,10 +665,10 @@ fn servers_do_not_share_a_number() {
     }
 }
 
-/// A server gets some of these ports nearly every time.
+/// If nobody looked at the answer, one of the servers would get one of these ports.
 #[tokio::test]
 async fn servers_have_ports_that_fit() {
-    let some = (32_768..=u16::MAX).filter(|port| port % 8 == 1);
+    let some = PORTS.filter(|port| port % 8 == 1);
     let want = Answer {
         read: some.map(|port| from_bytes(&port.to_be_bytes())).collect(),
         ..Answer::default()
@@ -698,6 +734,64 @@ fn no_port_looks_like_a_part_of_an_address() {
     }
 }
 
+fn ports_of(world: &World) -> [u16; 9] {
+    let names = [
+        "%echo", "%web", "%packets", "%nobody", "$MIXED", "$HTTP", "$SOCKS", "$OTHER", "$DNS",
+    ];
+    names.map(|name| world.fill(name).parse().expect("a port"))
+}
+
+/// Most of them are not open yet when a world is ready, and one never is.
+#[tokio::test]
+async fn nobody_else_gets_the_ports_of_a_world() {
+    let place = build(&Answer::default()).await.expect("servers");
+    for port in ports_of(&place) {
+        let error = claim(port).expect_err("a claim");
+        assert_eq!(error.kind(), io::ErrorKind::AddrInUse, "{port}");
+    }
+}
+
+/// `freePort` of the oracle gives out these, and may run at the same time.
+#[test]
+fn the_ports_are_not_those_of_the_oracle() {
+    let oracle = 20_000..26_000;
+    for port in PORTS {
+        assert!(
+            !oracle.contains(&port) && !oracle.contains(&(port + CLAIMS)),
+            "{port}"
+        );
+        assert!(
+            port + CLAIMS < 32_768 && !PORTS.contains(&(port + CLAIMS)),
+            "{port}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn servers_end_with_their_world() {
+    let place = build(&Answer::default()).await.expect("servers");
+    let servers = [
+        "%echo", "%web", "%names", "%others", "%tls", "%https", "%plain",
+    ];
+    let ports = servers.map(|name| place.fill(name).parse::<u16>().expect("a port"));
+    for port in ports {
+        let is_there = TcpStream::connect((Ipv4Addr::LOCALHOST, port)).await;
+        assert!(is_there.is_ok(), "{port}");
+    }
+    drop(place);
+    for (name, port) in servers.into_iter().zip(ports) {
+        let ends = async {
+            while TcpStream::connect((Ipv4Addr::LOCALHOST, port))
+                .await
+                .is_ok()
+            {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        };
+        assert!(timeout(PATIENCE, ends).await.is_ok(), "{name} goes on");
+    }
+}
+
 /// Nobody draws so many of these by luck. Two worlds at once do not get the same ones, although nobody has opened most of
 /// them yet.
 #[tokio::test]
@@ -706,11 +800,7 @@ async fn servers_have_the_few_ports_that_an_answer_leaves() {
     let (one, other) = (build(&want).await, build(&want).await);
     let (one, other) = (one.expect("servers"), other.expect("servers"));
     assert!(one.fits(&want) && other.fits(&want));
-    let numbers = ["echo", "web", "packets", "nobody"].map(|name| format!("%{name}"));
-    let more = ["MIXED", "HTTP", "SOCKS", "OTHER", "DNS"].map(|name| format!("${name}"));
-    let ports: HashSet<String> = (numbers.iter().chain(&more))
-        .flat_map(|name| [one.fill(name), other.fill(name)])
-        .collect();
+    let ports: HashSet<u16> = ports_of(&one).into_iter().chain(ports_of(&other)).collect();
     assert_eq!(ports.len(), 18, "{ports:?}");
 }
 
@@ -721,7 +811,7 @@ fn a_port_fits_beside_what_stands_around_it() {
         read: vec!["1$MIXED".to_owned()],
         ..Answer::default()
     };
-    for (others, wanted) in [(11_000..11_800, false), (11_800..11_801, true)] {
+    for (others, wanted) in [(11_000..11_500, false), (11_500..11_501, true)] {
         let mut site = Site::new(&want);
         let others = others.map(|port: u16| ("$OTHER".to_owned(), port.to_string()));
         site.world.names.extend(others);
