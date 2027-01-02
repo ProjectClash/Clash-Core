@@ -1499,6 +1499,19 @@ fn options_have_the_limits_of_mihomo() {
         };
         assert_eq!(why, wanted, "{letters}");
     }
+    // It is written in the letters of Base64 that may stand in a URL.
+    for (letters, wanted) in [
+        ("-_", ""),
+        ("+A", "invalid REALITY public key"),
+        ("/A", "invalid REALITY public key"),
+    ] {
+        let key = letters.to_owned() + &KEY[2..];
+        let why = said(&|options| {
+            options.tls = true;
+            options.reality_opts = reality(&key, "");
+        });
+        assert_eq!(why, wanted, "{letters}");
+    }
     let encryption = |rest: &str| {
         let text = format!("mlkem768x25519plus.{rest}");
         let why = said(&|options| options.encryption.clone_from(&text));

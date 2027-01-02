@@ -113,8 +113,9 @@ pub async fn open(stream: BoxStream, host: &str, options: &Grpc) -> io::Result<B
         last: Arc::clone(&heard),
         queue: Arc::clone(&queue),
         turn: Arc::clone(&turn),
+        frames: Frames::default(),
     };
-    let ends = Arc::clone(&queue);
+    let (ends, unheard) = (Arc::clone(&queue), Arc::clone(&queue));
     let (mut sender, mut connection) = h2::client::Builder::new()
         .enable_push(false)
         .initial_window_size(WINDOW)
@@ -141,7 +142,8 @@ pub async fn open(stream: BoxStream, host: &str, options: &Grpc) -> io::Result<B
         let received = async {
             tokio::select! {
                 () = received => {}
-                _ = reads_no_more => {}
+                // Nobody will ask what the server wanted, and nothing waits for it.
+                _ = reads_no_more => change(&unheard, |queue| queue.is_end_wanted = Some(true)),
             }
         };
         let mut both = pin!(async {
@@ -226,15 +228,56 @@ struct Heard {
     last: Arc<Mutex<Instant>>,
     queue: Arc<Mutex<Queue>>,
     turn: Arc<Turn>,
+    frames: Frames,
 }
 
 impl Drop for Heard {
     fn drop(&mut self) {
-        change(&self.queue, |queue| {
-            queue.is_lost |= queue.is_held;
-            queue.is_end_lost |= queue.is_end_held;
-            queue.is_over = true;
-        });
+        change(&self.queue, |queue| queue.settle(false, false));
+    }
+}
+
+/// Follows the frames that are written, to see our end among them. `h2` does not tell whether it wrote an end or threw it
+/// away.
+struct Frames {
+    head: [u8; 9],
+    /// How much of the head is known.
+    known: usize,
+    /// How much comes before the next head.
+    left: usize,
+    has_end: bool,
+}
+
+impl Default for Frames {
+    fn default() -> Self {
+        Self {
+            head: [0; 9],
+            known: 0,
+            // What every connection starts with.
+            left: b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n".len(),
+            has_end: false,
+        }
+    }
+}
+
+impl Frames {
+    fn follow(&mut self, mut bytes: &[u8]) {
+        while !bytes.is_empty() {
+            let passed = self.left.min(bytes.len());
+            self.left -= passed;
+            bytes = &bytes[passed..];
+            let count = (self.head.len() - self.known).min(bytes.len());
+            self.head[self.known..][..count].copy_from_slice(&bytes[..count]);
+            self.known += count;
+            bytes = &bytes[count..];
+            if self.known == self.head.len() {
+                let [high, middle, low, kind, flags, ..] = self.head;
+                self.left = u32::from_be_bytes([0, high, middle, low]) as usize;
+                self.known = 0;
+                // There is only one stream. The flag means something else on frames that are no data.
+                self.has_end |= kind == 0 && flags & 1 != 0;
+            }
+        }
     }
 }
 
@@ -249,13 +292,7 @@ impl AsyncRead for Heard {
             self.turn.is_given.store(true, Ordering::Relaxed);
             return Poll::Pending;
         }
-        let before = room.filled().len();
-        let read = ready!(Pin::new(&mut self.stream).poll_read(cx, room));
-        if read.is_err() || room.filled().len() == before {
-            // `h2` drops what waits then, and only closes the stream.
-            change(&self.queue, |queue| queue.is_cut = true);
-        }
-        read?;
+        ready!(Pin::new(&mut self.stream).poll_read(cx, room))?;
         self.turn.has_read.store(true, Ordering::Relaxed);
         *self.last.lock().unwrap_or_else(PoisonError::into_inner) = Instant::now();
         Poll::Ready(Ok(()))
@@ -268,15 +305,16 @@ impl AsyncWrite for Heard {
         cx: &mut Context<'_>,
         bytes: &[u8],
     ) -> Poll<io::Result<usize>> {
-        Pin::new(&mut self.stream).poll_write(cx, bytes)
+        let count = ready!(Pin::new(&mut self.stream).poll_write(cx, bytes))?;
+        self.frames.follow(&bytes[..count]);
+        Poll::Ready(Ok(count))
     }
 
     fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
         ready!(Pin::new(&mut self.stream).poll_flush(cx))?;
         // `h2` asks for this when it has written all that it held.
-        change(&self.queue, |queue| {
-            (queue.is_held, queue.is_end_held) = (false, false);
-        });
+        let has_end = self.frames.has_end;
+        change(&self.queue, |queue| queue.settle(true, has_end));
         Poll::Ready(Ok(()))
     }
 
@@ -362,8 +400,14 @@ fn tell(inbox: &Mutex<Inbox>, change: impl FnOnce(&mut Inbox)) {
 
 /// Takes what the server sends until the end. There is never more than the window, as only what is read makes room in it.
 async fn receive(answer: ResponseFuture, inbox: Arc<Mutex<Inbox>>, queue: Arc<Mutex<Queue>>) {
+    // Whatever the server says against us is its last word. Only what goes wrong without one leaves our end wanted.
+    let mut is_end_wanted = false;
+    let mut failed = |why: h2::Error| {
+        is_end_wanted = !why.is_remote();
+        failed(why)
+    };
     let all = async {
-        let (head, mut body) = answer.await.map_err(failed)?.into_parts();
+        let (head, mut body) = answer.await.map_err(&mut failed)?.into_parts();
         if head.status != StatusCode::OK {
             let status = head.status;
             return Err(wrong(format_args!("the server answered {status}")));
@@ -372,42 +416,58 @@ async fn receive(answer: ResponseFuture, inbox: Arc<Mutex<Inbox>>, queue: Arc<Mu
         let flow = body.flow_control().clone();
         tell(&inbox, |inbox| inbox.flow = Some(flow));
         while let Some(part) = body.data().await {
-            let part = part.map_err(failed)?;
+            let part = part.map_err(&mut failed)?;
             tell(&inbox, |inbox| inbox.held.extend_from_slice(&part));
         }
-        match body.trailers().await.map_err(failed)? {
+        match body.trailers().await.map_err(&mut failed)? {
             Some(trailers) => refused(&trailers),
             None => Ok(()),
         }
     };
     let end = all.await.map_err(|why| Told(Arc::new(why)));
-    change(&queue, |queue| queue.is_done = end.is_ok());
+    change(&queue, |queue| queue.is_end_wanted = Some(is_end_wanted));
     tell(&inbox, |inbox| inbox.end = Some(end));
 }
 
-/// What the connection has still to send.
+/// What the connection has still to send, and what became of the rest.
+///
+/// Bytes are lost if they did not go out, whatever the server wanted. The end is lost only if the server still waited for it:
+/// not if it ended or reset the stream, or answered that it does not serve it.
 #[derive(Default)]
 struct Queue {
     /// How many parts wait for it.
     count: usize,
-    /// Whether it took some that may not have gone out yet, and whether it took the end.
+    /// Whether it has some, and whether it had the end, since everything last went out.
     is_held: bool,
     is_end_held: bool,
     /// Whether something was dropped before all of it was sent, and whether the end was.
     is_lost: bool,
     is_end_lost: bool,
-    /// Whether the server hung up, so that nothing more is taken from here.
-    is_cut: bool,
-    /// Whether there is no connection any more.
-    is_over: bool,
-    /// Whether the server said all it had to say. One that leaves then needs no end from us.
-    is_done: bool,
+    /// Whether the server still waited for our end when the stream was over for it. Until then nobody knows.
+    is_end_wanted: Option<bool>,
     waiting: Option<Waker>,
 }
 
 impl Queue {
-    fn is_empty(&self) -> bool {
-        self.count == 0 && (self.is_over || !(self.is_held || self.is_end_held))
+    /// Notes whether what the connection had went out, and whether the end is among all that did.
+    fn settle(&mut self, is_sent: bool, has_end: bool) {
+        self.is_lost |= self.is_held && !is_sent;
+        self.is_end_lost |= self.is_end_held && !has_end;
+        (self.is_held, self.is_end_held) = (false, false);
+    }
+
+    /// Waits until it is known whether anything was lost, and gives that.
+    fn poll_lost(&self) -> Poll<bool> {
+        if self.count > 0 || self.is_held || self.is_end_held {
+            return Poll::Pending;
+        }
+        match self.is_end_wanted {
+            _ if self.is_lost => Poll::Ready(true),
+            _ if !self.is_end_lost => Poll::Ready(false),
+            // The stream is over, so that this gets known.
+            None => Poll::Pending,
+            Some(is_end_wanted) => Poll::Ready(is_end_wanted),
+        }
     }
 }
 
@@ -415,10 +475,9 @@ impl Queue {
 fn change(queue: &Mutex<Queue>, change: impl FnOnce(&mut Queue)) {
     let mut queue = queue.lock().unwrap_or_else(PoisonError::into_inner);
     change(&mut queue);
-    let waiting = if queue.is_empty() {
-        queue.waiting.take()
-    } else {
-        None
+    let waiting = match queue.poll_lost() {
+        Poll::Ready(_) => queue.waiting.take(),
+        Poll::Pending => None,
     };
     drop(queue);
     if let Some(waiting) = waiting {
@@ -455,6 +514,9 @@ impl Buf for Part {
 
     fn advance(&mut self, count: usize) {
         self.bytes.advance(count);
+        if count > 0 && self.bytes.is_empty() {
+            change(&self.queue, |queue| queue.is_held = true);
+        }
     }
 }
 
@@ -462,13 +524,8 @@ impl Drop for Part {
     fn drop(&mut self) {
         change(&self.queue, |queue| {
             queue.count -= 1;
-            if self.is_end {
-                queue.is_end_lost |= queue.is_over || queue.is_cut;
-                queue.is_end_held = true;
-            } else {
-                queue.is_lost |= queue.is_over || self.bytes.has_remaining();
-                queue.is_held = true;
-            }
+            queue.is_lost |= !self.bytes.is_empty();
+            queue.is_end_held |= self.is_end;
         });
     }
 }
@@ -572,11 +629,11 @@ impl Out {
     /// Waits until the connection has sent everything.
     fn poll_gone(&self, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
         let mut queue = self.queue.lock().unwrap_or_else(PoisonError::into_inner);
-        if !queue.is_empty() {
+        let Poll::Ready(is_lost) = queue.poll_lost() else {
             queue.waiting = Some(cx.waker().clone());
             return Poll::Pending;
-        }
-        if queue.is_lost || queue.is_end_lost && !queue.is_done {
+        };
+        if is_lost {
             let why = Error("gRPC: the stream ended before everything was sent".to_owned());
             return Poll::Ready(Err(io::Error::new(io::ErrorKind::BrokenPipe, why)));
         }
@@ -777,8 +834,10 @@ impl AsyncWrite for Gun {
             self.is_shut = true;
             let end = Part::new(Bytes::new(), &out.queue);
             if out.sending.send_data(end, true).is_err() {
-                // Where the server takes no more, there is nothing to end, and nothing is lost by that.
-                change(&out.queue, |queue| queue.is_end_held = false);
+                // The stream is closed, and the connection never had the end.
+                change(&out.queue, |queue| {
+                    (queue.is_end_held, queue.is_end_lost) = (false, true);
+                });
             }
         }
         out.poll_gone(cx)
