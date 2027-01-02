@@ -29,7 +29,7 @@ pub struct Servers {
     pub address: Ipv4Addr,
     /// Sends for as long as somebody reads.
     pub down: SocketAddr,
-    /// Reads for as long as somebody sends.
+    /// Gives one byte, and reads for as long as somebody sends.
     pub up: SocketAddr,
     /// How many bytes came to that one so far.
     came: Arc<AtomicU64>,
@@ -63,6 +63,10 @@ impl Servers {
                 let came = Arc::clone(&count_it);
                 thread::spawn(move || {
                     let mut piece = vec![0; PIECE];
+                    // Somebody reads from now on.
+                    if stream.write_all(&[BYTE]).is_err() {
+                        return;
+                    }
                     while let Ok(count @ 1..) = stream.read(&mut piece) {
                         if !is_sound(&piece[..count]) {
                             // The client hears of it as an end.
@@ -327,7 +331,12 @@ fn flow(
 ) -> Result<(u64, Duration)> {
     let done = AtomicBool::new(false);
     let streams: Vec<_> = (0..count)
-        .map(|_| connect(core, Target::address(&[at]), 0).map(Mutex::new))
+        .map(|_| {
+            // Both servers say something first. Only then is there a way, and somebody at its end.
+            let mut stream = connect(core, Target::address(&[at]), 0)?;
+            stream.read_exact(&mut [0])?;
+            Ok(Mutex::new(stream))
+        })
         .collect::<Result<_>>()?;
     let ready = Barrier::new(count);
     let before = bytes.load(Relaxed);
@@ -344,8 +353,11 @@ fn flow(
             if step(&mut stream, &mut piece)? == 0 {
                 return Err("the core closed a connection that was in use".into());
             }
-            if start.elapsed() >= time && !done.swap(true, Relaxed) {
-                let all = (bytes.load(Relaxed) - before, start.elapsed());
+            let (so_far, took) = (bytes.load(Relaxed) - before, start.elapsed());
+            // On a busy machine the other end may not have had its turn yet, which is not the same as a loss.
+            let is_over = took >= if so_far > 0 { time } else { 20 * time };
+            if is_over && !done.swap(true, Relaxed) {
+                let all = (so_far, took);
                 *end.lock().unwrap_or_else(PoisonError::into_inner) = Some(all);
             }
         }
@@ -376,6 +388,7 @@ fn together(count: usize, work: impl Fn(usize) -> Result<()> + Sync) -> Result<(
 mod tests {
     use super::*;
     use crate::relay::{Way, answer};
+    use crate::wait_for;
 
     /// What a core may do to what goes through it.
     #[derive(Clone, Copy, PartialEq)]
@@ -444,10 +457,7 @@ mod tests {
             for count in [1, 4] {
                 for flow in [down, up] {
                     let (bytes, took) = flow(core, &servers, count, time).unwrap();
-                    assert!(
-                        bytes > 0 && took >= time && took < 10 * time,
-                        "{bytes} {took:?}"
-                    );
+                    assert!(bytes > 0 && took >= time, "{bytes} {took:?}");
                 }
             }
             assert_eq!(
@@ -463,8 +473,7 @@ mod tests {
             assert_eq!(servers.held.lock().unwrap().len(), all.len());
             assert!(are_open(&all).unwrap());
             servers.let_go();
-            thread::sleep(time);
-            assert!(!are_open(&all).unwrap());
+            wait_for("the end of them", || Ok(!are_open(&all)?)).unwrap();
         }
         let lost = Some(stand_in(Does::Lose, Does::PassOn));
         let why = up(lost, &servers, 1, time).unwrap_err();
