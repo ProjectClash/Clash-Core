@@ -1,5 +1,6 @@
 //! The two programs: how they are built and started, and what the system says about them.
 
+use std::io::{BufRead, BufReader};
 use std::net::{SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -12,8 +13,11 @@ use crate::{Result, wait_for};
 /// Where both cores listen, one after the other. The profiles name it.
 pub const PORT: u16 = 17_890;
 
-/// Both get as many files as the system allows at all, as mihomo takes them by itself and this core does not yet.
-const RAISED: &str = "ulimit -n \"$(ulimit -Hn)\" && exec \"$0\" \"$@\"";
+/// Starts a core and says which process it is. It ends with the program that holds the other end of the input, however that
+/// ends, so that none is left behind on the port.
+const WATCHED: &str = r#""$0" "$@" >"$LOG" 2>&1 & echo $!; read -r _; kill -9 $!; wait $!"#;
+/// How much of what a core said is shown if it fails.
+const LAST_LINES: usize = 10;
 
 pub struct Binaries {
     files: [PathBuf; 2],
@@ -51,34 +55,41 @@ impl Binaries {
         &self.names[side]
     }
 
-    fn command(&self, side: usize, profile: &str) -> Result<Command> {
+    /// The folder of a core, with this profile in it.
+    fn home(&self, side: usize, profile: &str) -> Result<PathBuf> {
         let home = self.folder.join(["ours", "theirs"][side]);
         fs::create_dir_all(&home)?;
-        let file = home.join("config.yaml");
-        fs::write(&file, profile)?;
-        let mut command = Command::new("sh");
-        command
-            .args(["-c", RAISED])
-            .arg(&self.files[side])
-            .arg("-d")
-            .arg(&home)
-            .arg("-f")
-            .arg(&file)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null());
-        Ok(command)
+        fs::write(home.join("config.yaml"), profile)?;
+        Ok(home)
+    }
+
+    /// Says what went wrong with a core, and what it said last.
+    fn failed(&self, side: usize, what: &str) -> Box<dyn std::error::Error + Send + Sync> {
+        let log = self.folder.join(["ours", "theirs"][side]).join("log");
+        let log = fs::read(log).unwrap_or_default();
+        let log = String::from_utf8_lossy(&log);
+        let lines: Vec<_> = log.lines().collect();
+        let last = lines[lines.len().saturating_sub(LAST_LINES)..].join("\n");
+        format!("{} {what}:\n{last}", self.names[side]).into()
     }
 
     /// Has a core read a profile and end, and says how long that took.
     pub fn only_read(&self, side: usize, profile: &str) -> Result<Duration> {
-        let mut command = self.command(side, profile)?;
+        let home = self.home(side, profile)?;
+        let log = fs::File::create(home.join("log"))?;
+        let mut command = Command::new(&self.files[side]);
+        (command.arg("-d").arg(&home).arg("-t"))
+            .stdin(Stdio::null())
+            .stdout(log.try_clone()?)
+            .stderr(log);
         let start = Instant::now();
-        let status = command.arg("-t").status()?;
+        let status = command.status()?;
         let took = start.elapsed();
-        if !status.success() {
-            return Err(format!("{} refuses the profile", self.names[side]).into());
+        if status.success() {
+            Ok(took)
+        } else {
+            Err(self.failed(side, "refuses the profile"))
         }
-        Ok(took)
     }
 
     /// Starts a core, and waits until a connection to `echo` goes all the way. That it listens says less: mihomo closes what
@@ -87,29 +98,58 @@ impl Binaries {
         if TcpStream::connect(("127.0.0.1", PORT)).is_ok() {
             return Err(format!("something listens on port {PORT} already").into());
         }
-        let child = self.command(side, profile)?.spawn()?;
-        let mut core = Running { child, port: PORT };
+        let home = self.home(side, profile)?;
+        let mut command = Command::new("sh");
+        command.args(["-c", WATCHED]).arg(&self.files[side]);
+        command.arg("-d").arg(&home).env("LOG", home.join("log"));
+        let core = Running::watched(&mut command)?;
         wait_for("a core to pass something on", || {
-            match core.child.try_wait()? {
-                Some(status) => Err(format!("{} ended: {status}", self.names[side]).into()),
-                None => Ok(load::alone(Some(PORT), Target::address(echo), 1).is_ok()),
+            if core.is_over() {
+                return Err(self.failed(side, "ended"));
             }
+            Ok(load::alone(Some(PORT), Target::address(echo), 1).is_ok())
         })?;
         Ok(core)
     }
 }
 
+/// Builds this core, and asks where it is: settings of cargo may put it anywhere.
 fn build_ours(root: &Path) -> Result<PathBuf> {
     let cargo = env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
-    ran(Command::new(cargo).current_dir(root).args([
+    let said = said(Command::new(cargo).current_dir(root).args([
         "build",
         "--release",
         "--locked",
+        "--message-format=json-render-diagnostics",
         "-p",
         "clash",
     ]))?;
-    let target = env::var_os("CARGO_TARGET_DIR").map_or(root.join("target"), |to| root.join(to));
-    Ok(target.join("release/clash"))
+    program(&said).ok_or("cargo does not say where the program is".into())
+}
+
+/// Finds the last program in what cargo says.
+fn program(said: &str) -> Option<PathBuf> {
+    let (_, rest) = said.rsplit_once(r#""executable":""#)?;
+    let (mut path, mut letters) = (String::new(), rest.chars());
+    loop {
+        match letters.next()? {
+            '"' => return Some(path.into()),
+            '\\' => path.push(letters.next().filter(|one| r#""\/"#.contains(*one))?),
+            one => path.push(one),
+        }
+    }
+}
+
+/// The level of x86-64 that mihomo is built for. Its usual release wants the third one. Where the CPU has less, people take
+/// the one for all.
+fn level() -> Option<&'static str> {
+    let cpus = fs::read_to_string("/proc/cpuinfo").unwrap_or_default();
+    let flags = cpus.lines().find(|line| line.starts_with("flags"));
+    let flags: Vec<_> = flags.unwrap_or_default().split_whitespace().collect();
+    let is_third = ["avx2", "bmi2", "fma", "abm", "movbe"]
+        .iter()
+        .all(|flag| flags.contains(flag));
+    cfg!(target_arch = "x86_64").then_some(if is_third { "v3" } else { "v1" })
 }
 
 /// What `parity/oracle` is built with is mihomo as a library, whose sums `go.sum` holds there. The program is built out
@@ -125,12 +165,14 @@ fn build_mihomo(root: &Path, folder: &Path) -> Result<PathBuf> {
     ran(go().args(["mod", "download", MODULE]))?;
     let source = said(go().args(["list", "-m", "-f", "{{.Dir}}", MODULE]))?;
     let version = said(go().args(["list", "-m", "-f", "{{.Version}}", MODULE]))?;
-    let file = folder.join(format!("mihomo-{version}"));
+    let level = level().unwrap_or_default();
+    let file = folder.join(format!("mihomo-{version}{level}"));
     if !file.exists() {
         let named = format!("-w -s -X {MODULE}/constant.Version={version}");
         ran(Command::new("go")
             .current_dir(source)
             .env("CGO_ENABLED", "0")
+            .env("GOAMD64", level)
             .args(["build", "-trimpath", "-tags", "with_gvisor", "-ldflags"])
             .args([&named, "-o"])
             .args([&file, Path::new(".")]))?;
@@ -164,13 +206,37 @@ fn said(command: &mut Command) -> Result<String> {
 
 /// A core at work, which ends with this.
 pub struct Running {
-    child: Child,
+    shell: Child,
+    core: u32,
     pub port: u16,
 }
 
 impl Running {
+    /// `command` has to say which process the core is, and to end it when its input does.
+    fn watched(command: &mut Command) -> Result<Self> {
+        let mut shell = command
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()?;
+        let mut line = String::new();
+        let said = shell.stdout.take().ok_or("no output")?;
+        BufReader::new(said).read_line(&mut line)?;
+        Ok(Self {
+            shell,
+            core: line.trim().parse()?,
+            port: PORT,
+        })
+    }
+
+    /// Whether it ended by itself. Nobody has asked for its end yet, so that the system still has a line for it.
+    fn is_over(&self) -> bool {
+        let stat = self.proc("stat").unwrap_or_default();
+        stat.rsplit_once(')')
+            .is_none_or(|(_, rest)| rest.trim_start().starts_with('Z'))
+    }
+
     fn proc(&self, file: &str) -> Result<String> {
-        let path = format!("/proc/{}/{file}", self.child.id());
+        let path = format!("/proc/{}/{file}", self.core);
         fs::read_to_string(&path).map_err(|why| format!("{path}: {why}").into())
     }
 
@@ -187,15 +253,15 @@ impl Running {
 
     /// How many files and connections it has open.
     pub fn files(&self) -> Result<usize> {
-        let path = format!("/proc/{}/fd", self.child.id());
+        let path = format!("/proc/{}/fd", self.core);
         Ok(fs::read_dir(path)?.count())
     }
 }
 
 impl Drop for Running {
     fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        drop(self.shell.stdin.take());
+        let _ = self.shell.wait();
     }
 }
 
@@ -226,6 +292,36 @@ mod tests {
         let stat = "7 (a) b (c) S 1 7 7 0 -1 4194560 100 0 0 0 150 25 0 0 20 0 3 0 5 0 0";
         assert_eq!(cpu(stat).unwrap(), Duration::from_millis(1_750));
         assert!(cpu("7 (a) S 1").is_err());
+    }
+
+    #[test]
+    fn cargo_says_where_the_program_is() {
+        let said = r#"{"executable":null}
+{"executable":"/a \"b\"/c\\d/clash","fresh":true}
+{"reason":"build-finished"}"#;
+        assert_eq!(program(said).unwrap(), Path::new(r#"/a "b"/c\d/clash"#));
+        assert_eq!(program(r#"{"executable":null}"#), None);
+    }
+
+    #[test]
+    fn a_core_ends_with_this_and_is_seen_to_end() {
+        let log = env::temp_dir().join(format!("bench-log-{}", std::process::id()));
+        let start = |words: &[&str]| {
+            let mut command = Command::new("sh");
+            command.args(["-c", WATCHED]).args(words).env("LOG", &log);
+            Running::watched(&mut command).unwrap()
+        };
+        let long = start(&["sleep", "1000"]);
+        let is_there = |core: u32| Path::new(&format!("/proc/{core}")).exists();
+        let core = long.core;
+        assert!(is_there(core) && !long.is_over());
+        assert!(long.files().unwrap() > 0 && long.memory().unwrap().1 > 0.0);
+        drop(long);
+        assert!(!is_there(core));
+        let short = start(&["sh", "-c", "echo no; exit 1"]);
+        wait_for("its end", || Ok(short.is_over())).unwrap();
+        assert_eq!(fs::read_to_string(&log).unwrap(), "no\n");
+        fs::remove_file(&log).unwrap();
     }
 
     #[test]

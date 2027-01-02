@@ -8,14 +8,16 @@ cargo run --release --manifest-path bench/Cargo.toml
 ```
 
 It builds both: this core as it is here, and mihomo in the version that `parity/oracle/go.mod` names, whose sums are in the
-`go.sum` beside it. With `--theirs FILE` an older build of this core can stand in place of mihomo, which says whether a change
-made it slower. `--help` lists the rest.
+`go.sum` beside it. mihomo is built with the flags of its usual release. With `--theirs FILE` an older build of this core
+can stand in place of mihomo, which says whether a change made it slower, and with `--strict` the program ends with 3 if it
+did. `--help` lists the rest.
 
 ## Reading it
 
 - Every core is measured several times, in turns. A value is the middle of the runs, with the least and the most behind it.
 - One of them is better or worse only if its runs are all beyond those of the other. Else it says *the same*, as it may be
-  chance.
+  chance. With fewer than four runs nobody can say.
+- What goes up is counted where it arrives.
 - *No core* is the same load without any core. That is as much as the machine and the load allow: no core can have less time
   until the first byte, or more new connections. Data crosses the machine twice with a core and once without, so that half
   of the throughput is near the limit if all CPUs are busy.

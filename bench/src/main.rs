@@ -1,6 +1,7 @@
 //! Runs this core and mihomo one after the other on this machine, with the same profile, and compares them.
 
 mod core;
+mod files;
 mod load;
 mod profile;
 mod report;
@@ -21,6 +22,7 @@ Usage: cargo run --release --manifest-path bench/Cargo.toml -- [OPTION]...
 
   --runs N       how often each core is measured, 5 if left out
   --seconds N    how long data goes each time, 3 if left out
+  --strict       ends with 3 if this core is worse in anything
   --ours FILE    a program to measure in place of this core, as it is here
   --theirs FILE  a program to measure in place of mihomo: an older build of this core, for one
 ";
@@ -37,6 +39,7 @@ const CROWD: usize = 10_000;
 struct Options {
     runs: usize,
     time: Duration,
+    is_strict: bool,
     ours: Option<PathBuf>,
     theirs: Option<PathBuf>,
 }
@@ -54,7 +57,8 @@ fn main() -> ExitCode {
         }
     };
     match run(&options) {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(is_worse) if is_worse && options.is_strict => ExitCode::from(3),
+        Ok(_) => ExitCode::SUCCESS,
         Err(why) => {
             eprintln!("{why}");
             ExitCode::FAILURE
@@ -66,6 +70,7 @@ fn options(mut words: impl Iterator<Item = String>) -> Result<Option<Options>> {
     let mut options = Options {
         runs: 5,
         time: Duration::from_secs(3),
+        is_strict: false,
         ours: None,
         theirs: None,
     };
@@ -77,6 +82,7 @@ fn options(mut words: impl Iterator<Item = String>) -> Result<Option<Options>> {
         match word.as_str() {
             "--runs" => options.runs = value()?.parse::<usize>()?.max(1),
             "--seconds" => options.time = Duration::from_secs(value()?.parse::<u64>()?.max(1)),
+            "--strict" => options.is_strict = true,
             "--ours" => options.ours = Some(value()?.into()),
             "--theirs" => options.theirs = Some(value()?.into()),
             _ => return Err(format!("{word} is not known").into()),
@@ -85,7 +91,9 @@ fn options(mut words: impl Iterator<Item = String>) -> Result<Option<Options>> {
     Ok(Some(options))
 }
 
-fn run(options: &Options) -> Result<()> {
+/// Gives whether this core is worse in anything.
+fn run(options: &Options) -> Result<bool> {
+    files::raise()?;
     let binaries = Binaries::find(options.ours.clone(), options.theirs.clone())?;
     let servers = Servers::start()?;
     let mut report = Report::default();
@@ -114,8 +122,10 @@ fn run(options: &Options) -> Result<()> {
         traffic(None, &servers, options.time, &mut add)?;
     }
     print!("{}", report::machine());
+    let Options { runs, time, .. } = options;
+    println!("{runs} runs, data for {} s each time", time.as_secs());
     println!("\n{}", report.table(&binaries.names));
-    Ok(())
+    Ok(report.is_worse())
 }
 
 type Add<'a> = &'a mut dyn FnMut(&str, &'static str, Better, f64);
@@ -140,11 +150,11 @@ fn traffic(core: Option<&Running>, servers: &Servers, time: Duration, add: Add) 
     load::alone(port, Target::address(&servers.echo), 200)?;
 
     for (count, how) in [(1, "1 connection"), (MANY, "64 connections")] {
-        for (way, server) in [("down", servers.down), ("up", servers.up)] {
+        for way in ["down", "up"] {
             let before = cpu()?;
             let flow = match way {
-                "down" => load::down(port, server, count, time),
-                _ => load::up(port, server, count, time),
+                "down" => load::down(port, servers, count, time),
+                _ => load::up(port, servers, count, time),
             };
             let (bytes, took) = flow.map_err(|why| format!("{way}, {how}: {why}"))?;
             let cpu = cpu()?.zip(before).map(|(after, before)| after - before);

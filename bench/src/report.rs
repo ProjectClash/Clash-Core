@@ -18,6 +18,10 @@ struct Row {
     values: [Vec<f64>; 3],
 }
 
+/// How often each core has to run before one is called better. Of two that are the same, all runs of one are beyond those of
+/// the other in 3 of 100 cases by chance with four, and in 1 of 3 with two.
+const ENOUGH: usize = 4;
+
 /// Every value, in the order in which they first came.
 #[derive(Default)]
 pub struct Report(Vec<Row>);
@@ -35,6 +39,11 @@ impl Report {
             self.0.len() - 1
         });
         self.0[at].values[side].push(value);
+    }
+
+    /// Whether ours is worse in anything.
+    pub fn is_worse(&self) -> bool {
+        self.0.iter().any(|row| row.is_better() == Some(false))
     }
 
     /// The middle of the runs, with the least and the most, and who is better.
@@ -57,23 +66,36 @@ impl Report {
 }
 
 impl Row {
-    /// Only what is beyond every run of the other one counts: whatever is less than that may be chance.
+    /// Whether ours is better or worse. Only what is beyond every run of the other one counts: less may be chance.
+    fn is_better(&self) -> Option<bool> {
+        let [ours, theirs] = [&self.values[0], &self.values[1]];
+        if ours.len().min(theirs.len()) < ENOUGH {
+            return None;
+        }
+        let (ours, theirs) = (Spread::of(ours)?, Spread::of(theirs)?);
+        if ours.most < theirs.least {
+            Some(self.better == Better::Less)
+        } else if ours.least > theirs.most {
+            Some(self.better == Better::More)
+        } else {
+            None
+        }
+    }
+
     fn verdict(&self) -> String {
-        let [Some(ours), Some(theirs)] = [0, 1].map(|side| Spread::of(&self.values[side])) else {
+        let middle = |side: usize| Spread::of(&self.values[side]).map(|it| it.middle);
+        let Some((ours, theirs)) = middle(0).zip(middle(1)) else {
             return "not measured".to_owned();
         };
-        let word = if ours.most < theirs.least {
-            self.better == Better::Less
-        } else if ours.least > theirs.most {
-            self.better == Better::More
-        } else {
-            return "the same".to_owned();
+        let word = match self.is_better() {
+            Some(true) => "better",
+            Some(false) => "**worse**",
+            None if self.values[..2].iter().any(|all| all.len() < ENOUGH) => {
+                return "unknown, too few runs".to_owned();
+            }
+            None => return "the same".to_owned(),
         };
-        let word = if word { "better" } else { "**worse**" };
-        let [less, more] = [
-            ours.middle.min(theirs.middle),
-            ours.middle.max(theirs.middle),
-        ];
+        let [less, more] = [ours.min(theirs), ours.max(theirs)];
         if less > 0.0 {
             format!("{word}, {:.2} times", more / less)
         } else {
@@ -158,22 +180,38 @@ mod tests {
     #[test]
     fn only_what_is_beyond_every_run_of_the_other_one_counts() {
         use Better::{Less, More};
-        assert_eq!(
-            verdict(Less, &[1.0, 3.0, 2.0], &[3.0, 5.0, 4.0]),
-            "the same"
-        );
-        assert_eq!(
-            verdict(Less, &[1.0, 3.0, 2.0], &[4.0, 6.0, 5.0]),
-            "better, 2.50 times"
-        );
-        assert_eq!(
-            verdict(More, &[1.0, 3.0, 2.0], &[4.0, 6.0, 5.0]),
-            "**worse**, 2.50 times"
-        );
-        assert_eq!(verdict(Less, &[4.0], &[2.0]), "**worse**, 2.00 times");
-        assert_eq!(verdict(More, &[4.0], &[2.0]), "better, 2.00 times");
-        assert_eq!(verdict(Less, &[0.0], &[2.0]), "better");
-        assert_eq!(verdict(Less, &[], &[2.0]), "not measured");
+        let low = [1.0, 2.0, 2.0, 3.0];
+        let high = [4.0, 5.0, 5.0, 6.0];
+        for (better, ours, theirs, expected) in [
+            (Less, &low, &high, "better, 2.50 times"),
+            (More, &low, &high, "**worse**, 2.50 times"),
+            (Less, &high, &low, "**worse**, 2.50 times"),
+            (More, &high, &low, "better, 2.50 times"),
+            // Two runs are as good as each other.
+            (Less, &low, &[3.0, 5.0, 5.0, 6.0], "the same"),
+            (More, &low, &[3.0, 5.0, 5.0, 6.0], "the same"),
+            (Less, &[0.0; 4], &low, "better"),
+        ] {
+            assert_eq!(verdict(better, ours, theirs), expected);
+        }
+        assert_eq!(verdict(Less, &low[..3], &high), "unknown, too few runs");
+        assert_eq!(verdict(Less, &low, &high[..3]), "unknown, too few runs");
+        assert_eq!(verdict(Less, &[], &high), "not measured");
+    }
+
+    #[test]
+    fn one_line_that_is_worse_is_enough() {
+        let mut report = Report::default();
+        for _ in 0..4 {
+            report.add(0, "a", "ms", Better::Less, 1.0);
+            report.add(1, "a", "ms", Better::Less, 2.0);
+        }
+        assert!(!report.is_worse());
+        for _ in 0..4 {
+            report.add(0, "b", "GB/s", Better::More, 1.0);
+            report.add(1, "b", "GB/s", Better::More, 2.0);
+        }
+        assert!(report.is_worse());
     }
 
     #[test]
@@ -186,7 +224,7 @@ mod tests {
     #[test]
     fn a_value_goes_to_its_core_and_its_line() {
         let mut report = Report::default();
-        for (side, value) in [(1, 8.0), (0, 2.0), (1, 8.0), (0, 2.0)] {
+        for (side, value) in [(1, 8.0), (0, 2.0)].repeat(4) {
             report.add(side, "a", "ms", Better::Less, value);
             report.add(side, "b", "MB", Better::More, value);
         }

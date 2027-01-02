@@ -28,6 +28,8 @@ pub struct Servers {
     pub down: SocketAddr,
     /// Reads for as long as somebody sends.
     pub up: SocketAddr,
+    /// How many bytes came to that one so far.
+    came: Arc<AtomicU64>,
     /// Each gives one byte back.
     pub echo: Vec<SocketAddr>,
     /// Gives one byte back, and stays there.
@@ -37,7 +39,12 @@ pub struct Servers {
 
 impl Servers {
     pub fn start() -> Result<Self> {
-        let address = own_address()?;
+        Self::start_at(own_address()?)
+    }
+
+    fn start_at(address: Ipv4Addr) -> Result<Self> {
+        let came = Arc::<AtomicU64>::default();
+        let count_it = Arc::clone(&came);
         let held = Arc::new(Mutex::new(Vec::new()));
         let hold = Arc::clone(&held);
         Ok(Self {
@@ -48,10 +55,14 @@ impl Servers {
                     while stream.write_all(&piece).is_ok() {}
                 });
             })?,
-            up: serve(address, 1, |mut stream| {
+            came,
+            up: serve(address, 1, move |mut stream| {
+                let came = Arc::clone(&count_it);
                 thread::spawn(move || {
                     let mut piece = vec![0; PIECE];
-                    while stream.read(&mut piece).is_ok_and(|count| count > 0) {}
+                    while let Ok(count @ 1..) = stream.read(&mut piece) {
+                        came.fetch_add(count as u64, Relaxed);
+                    }
                 });
             })?,
             echo: (0..SPREAD)
@@ -241,21 +252,27 @@ pub fn crowd(core: Option<u16>, target: Target, count: usize) -> Result<Duration
 /// Reads from `count` connections for some time, and says how much there was and how long it took.
 pub fn down(
     core: Option<u16>,
-    at: SocketAddr,
+    servers: &Servers,
     count: usize,
     time: Duration,
 ) -> Result<(u64, Duration)> {
-    flow(core, at, count, time, |stream, piece| stream.read(piece))
+    let bytes = AtomicU64::new(0);
+    flow(core, servers.down, count, time, &bytes, |stream, piece| {
+        let count = stream.read(piece)?;
+        bytes.fetch_add(count as u64, Relaxed);
+        Ok(count)
+    })
 }
 
-/// Writes to `count` connections for some time, in the same way.
+/// Writes to `count` connections for some time, in the same way. What counts is what came to the server.
 pub fn up(
     core: Option<u16>,
-    at: SocketAddr,
+    servers: &Servers,
     count: usize,
     time: Duration,
 ) -> Result<(u64, Duration)> {
-    flow(core, at, count, time, |stream, piece| stream.write(piece))
+    let write = |stream: &mut TcpStream, piece: &mut [u8]| stream.write(piece);
+    flow(core, servers.up, count, time, &servers.came, write)
 }
 
 fn flow(
@@ -263,14 +280,18 @@ fn flow(
     at: SocketAddr,
     count: usize,
     time: Duration,
+    bytes: &AtomicU64,
     step: impl Fn(&mut TcpStream, &mut [u8]) -> io::Result<usize> + Sync,
 ) -> Result<(u64, Duration)> {
-    let (bytes, done) = (AtomicU64::new(0), AtomicBool::new(false));
+    let done = AtomicBool::new(false);
     let streams: Vec<_> = (0..count)
         .map(|_| connect(core, Target::address(&[at]), 0).map(Mutex::new))
         .collect::<Result<_>>()?;
     let ready = Barrier::new(count);
+    let before = bytes.load(Relaxed);
     let start = Instant::now();
+    // Whoever sees first that the time is over says how much there was then.
+    let end = Mutex::new(None);
     together(count, |number| {
         let mut stream = streams[number]
             .lock()
@@ -278,17 +299,20 @@ fn flow(
         let mut piece = vec![7; PIECE];
         ready.wait();
         while !done.load(Relaxed) {
-            match step(&mut stream, &mut piece)? {
-                0 => return Err("the core closed a connection that was in use".into()),
-                count => bytes.fetch_add(count as u64, Relaxed),
-            };
-            if start.elapsed() >= time {
-                done.store(true, Relaxed);
+            if step(&mut stream, &mut piece)? == 0 {
+                return Err("the core closed a connection that was in use".into());
+            }
+            if start.elapsed() >= time && !done.swap(true, Relaxed) {
+                let all = (bytes.load(Relaxed) - before, start.elapsed());
+                *end.lock().unwrap_or_else(PoisonError::into_inner) = Some(all);
             }
         }
         Ok(())
     })?;
-    Ok((bytes.into_inner(), start.elapsed()))
+    match end.into_inner().unwrap_or_else(PoisonError::into_inner) {
+        Some((0, _)) | None => Err("nothing arrived".into()),
+        Some(all) => Ok(all),
+    }
 }
 
 /// Does something in several threads, and gives the first thing that went wrong.
@@ -309,6 +333,68 @@ fn together(count: usize, work: impl Fn(usize) -> Result<()> + Sync) -> Result<(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A core that is as simple as can be. It passes on what goes up, or throws it away.
+    fn stand_in(loses: bool) -> u16 {
+        let listener = TcpListener::bind((Ipv4Addr::UNSPECIFIED, 0)).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        thread::spawn(move || {
+            for mut client in listener.incoming().flatten() {
+                thread::spawn(move || {
+                    let mut head = [0; 13];
+                    client.read_exact(&mut head[..3]).unwrap();
+                    client.write_all(&[5, 0]).unwrap();
+                    client.read_exact(&mut head[..10]).unwrap();
+                    let [.., a, b, c, d, high, low, _, _, _] = head;
+                    let port = u16::from_be_bytes([high, low]);
+                    let mut target = TcpStream::connect((Ipv4Addr::new(a, b, c, d), port)).unwrap();
+                    client.write_all(&[5, 0, 0, 1, 0, 0, 0, 0, 0, 0]).unwrap();
+                    let (mut up, mut out) =
+                        (client.try_clone().unwrap(), target.try_clone().unwrap());
+                    thread::spawn(move || {
+                        if loses {
+                            let _ = io::copy(&mut up, &mut io::sink());
+                        }
+                        let _ = io::copy(&mut up, &mut out);
+                        out.shutdown(std::net::Shutdown::Write)
+                    });
+                    let _ = io::copy(&mut target, &mut client);
+                });
+            }
+        });
+        port
+    }
+
+    #[test]
+    fn what_arrives_counts() {
+        let servers = Servers::start_at(Ipv4Addr::LOCALHOST).unwrap();
+        let time = Duration::from_millis(200);
+        for core in [None, Some(stand_in(false))] {
+            for count in [1, 4] {
+                for flow in [down, up] {
+                    let (bytes, took) = flow(core, &servers, count, time).unwrap();
+                    assert!(
+                        bytes > 0 && took >= time && took < 10 * time,
+                        "{bytes} {took:?}"
+                    );
+                }
+            }
+            assert_eq!(
+                alone(core, Target::address(&servers.echo), 20)
+                    .unwrap()
+                    .len(),
+                20
+            );
+            crowd(core, Target::address(&servers.echo), 40).unwrap();
+            let all: Vec<_> = (0..5)
+                .map(|at| quiet(core, servers.quiet, at).unwrap())
+                .collect();
+            assert_eq!(servers.held.lock().unwrap().len(), all.len());
+            servers.let_go();
+        }
+        let why = up(Some(stand_in(true)), &servers, 1, time).unwrap_err();
+        assert_eq!(why.to_string(), "nothing arrived");
+    }
 
     #[test]
     fn a_target_is_written_as_socks5_says() {
