@@ -1,7 +1,7 @@
 //! Makes streams and datagrams of packets, and the other way round, for all programs of a device at once.
 //!
-//! It never waits. Whoever runs it calls [`Stack::receive`] when packets may be there, and [`Stack::flush`] after that,
-//! after every change to a connection, and at the [`Stack::deadline`].
+//! It never waits. Whoever runs it calls [`Stack::receive`] when packets may be there and at the [`Stack::deadline`], and
+//! [`Stack::flush`] after that and after every change to a connection.
 
 use std::collections::hash_map::{Entry, HashMap, RandomState};
 use std::collections::{BTreeSet, VecDeque};
@@ -19,7 +19,7 @@ pub use super::table::Id;
 
 /// How long a connection has to be quiet before a new one may take its place.
 const QUIET: Duration = Duration::from_secs(10);
-/// How long a program may take to close a connection that nobody reads or writes any more.
+/// How long a program may take nothing of a connection that nobody here reads or writes any more, or not close it.
 const LINGER: Duration = Duration::from_secs(60);
 /// How many short answers wait for a device that has no room.
 const ANSWERS: usize = 64;
@@ -35,7 +35,8 @@ const LEAST: usize = 1 << 14;
 pub struct Options {
     /// How many bytes a packet may have.
     pub packet: u16,
-    /// How many connections there may be.
+    /// How many connections there may be. Those that ended and wait for [`Stack::close`] come on top, as many as
+    /// `waiting` at most.
     pub connections: usize,
     /// How many of them may wait to be accepted.
     pub waiting: usize,
@@ -111,8 +112,9 @@ struct Flow {
     due: Option<Instant>,
     /// Whether it has something to send, and is in the list for that.
     is_ready: bool,
-    /// Until when the program may still close it, if nobody here cares for it any more.
-    abandoned: Option<Instant>,
+    /// Until when the program may take more of it or close it, if nobody here cares for it any more, and how many bytes it
+    /// had not taken when that was set.
+    abandoned: Option<(Instant, usize)>,
 }
 
 /// Counts who sends, in turns. Nobody has to be told when one stops: it is missing in the next turn.
@@ -311,7 +313,9 @@ impl Stack {
         segment: &Segment<'_>,
         now: Instant,
     ) -> Option<Event<'static>> {
-        if self.waiting >= self.options.waiting {
+        // Those that ended stay until whoever has them closes them. There is an end to that, too.
+        let most = (self.options.connections).saturating_add(self.options.waiting);
+        if self.waiting >= self.options.waiting || self.flows.len() >= most {
             // It asks again in a second.
             return None;
         }
@@ -369,9 +373,11 @@ impl Stack {
 
     /// Ends the connection that has been quiet for the longest time, if that is long enough.
     fn end_quietest(&mut self, now: Instant) -> bool {
-        let open = self.flows.iter().filter(
-            |(_, flow)| matches!(&flow.state, State::Open(connection) if !connection.is_over()),
-        );
+        // One that was ended a moment ago has given its ends away. To end it once more would make no room.
+        let open = self.flows.iter().filter(|(id, flow)| {
+            matches!(flow.state, State::Open(_))
+                && self.ids.get(&Ends::new(flow.from, flow.to)) == Some(id)
+        });
         let quietest = open.min_by_key(|(_, flow)| flow.used);
         let Some((id, _)) = quietest.filter(|(_, flow)| flow.used + QUIET <= now) else {
             return false;
@@ -516,8 +522,8 @@ impl Stack {
         match &flow.state {
             State::Waiting(_) => self.refuse(id, Refusal::Closed),
             State::Open(connection) if connection.is_over() => self.remove(id),
-            State::Open(_) => {
-                flow.abandoned = Some(now + LINGER);
+            State::Open(connection) => {
+                flow.abandoned = Some((now + LINGER, connection.unconfirmed()));
                 self.change(id, |connection, _| {
                     if connection.unread() > 0 {
                         connection.reset();
@@ -559,9 +565,13 @@ impl Stack {
         self.answer(|| write::unreachable(from, to, &asked));
     }
 
-    /// Until when there is nothing to do if no packet comes and nobody reads or writes.
+    /// Until when there is nothing to do if no packet comes and nobody reads or writes. That is over already if
+    /// [`Self::receive`] has something to tell.
     #[must_use]
     pub fn deadline(&self) -> Option<Instant> {
+        if !self.news.is_empty() {
+            return Some(self.start);
+        }
         self.due.first().map(|(at, _)| *at)
     }
 
@@ -575,12 +585,18 @@ impl Stack {
             self.due.remove(&(at, id));
             if let Some(flow) = self.flows.get_mut(id) {
                 flow.due = None;
-                let is_late = flow.abandoned.is_some_and(|until| until <= now);
-                self.change(id, |connection, _| {
-                    if is_late {
+                let late = flow.abandoned.filter(|(until, _)| *until <= now);
+                let left = self.change(id, |connection, _| {
+                    let left = connection.unconfirmed();
+                    // Whoever still takes what was written may be as slow as it likes.
+                    if late.is_some_and(|(_, before)| left >= before) {
                         connection.reset();
                     }
+                    left
                 });
+                if let (Some(_), Some(left), Some(flow)) = (late, left, self.flows.get_mut(id)) {
+                    flow.abandoned = Some((now + LINGER, left));
+                }
             }
         }
         if !self.stuck.is_empty() {
@@ -662,7 +678,10 @@ impl Stack {
             return;
         };
         let (is_over, is_abandoned) = (connection.is_over(), flow.abandoned.is_some());
-        let due = [connection.deadline(), flow.abandoned];
+        let due = [
+            connection.deadline(),
+            flow.abandoned.map(|(until, _)| until),
+        ];
         let due = due.into_iter().flatten().min().filter(|_| !is_over);
         if flow.due != due {
             if let Some(at) = flow.due {

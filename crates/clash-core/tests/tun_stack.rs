@@ -572,11 +572,17 @@ fn a_silent_program_is_told_of() {
         test.sent();
         test.stack.deadline()
     } {
+        // Whoever only waits until then has to hear that it was given up.
+        if at <= test.now {
+            break;
+        }
         test.now = at;
         count += 1;
         assert!(count < 20);
     }
+    assert!(test.stack.deadline().is_some());
     assert_eq!(test.events(), [Event::Changed(id)]);
+    assert_eq!(test.stack.deadline(), None);
     assert_eq!(test.stack.read(id, &mut [0; 1]), Read::Broken);
     assert_eq!(test.stack.size(), (1, 0));
     // The program may use the port again meanwhile.
@@ -619,6 +625,87 @@ fn there_is_an_end_to_connections() {
             .any(|sent| sent.flags.rst && sent.to.port() == 3)
     );
     assert!(sent.iter().all(|sent| sent.to != program.from));
+}
+
+/// Many may ask before anything goes out, and whoever had those that ended may be slow to close them.
+#[test]
+fn nobody_gets_around_the_end_of_connections() {
+    let options = Options {
+        connections: 3,
+        waiting: 10,
+        ..OPTIONS
+    };
+    let mut test = Test::new(options);
+    for port in 1..=3 {
+        test.open(port);
+    }
+    test.now += Duration::from_secs(20);
+    let all: Vec<_> = (4..50).filter_map(|port| test.ask(port).1).collect();
+    assert_eq!(all.len(), 3);
+    // Each of the three was told of once.
+    assert_eq!(test.stack.size().0, 6);
+
+    let mut test = Test::new(options);
+    for port in 1..100 {
+        let (program, id) = test.ask(port);
+        if let Some(id) = id {
+            test.stack.accept(id, test.now);
+            test.sent();
+            test.say(program, BREAKS, b"");
+            test.events();
+        }
+    }
+    let many = test.stack.size().0;
+    assert!((3..=13).contains(&many), "{many}");
+}
+
+/// What was written goes out although nobody here waits for it any more, for as long as the program takes it.
+#[test]
+fn a_slow_program_gets_all() {
+    let mut test = Test::new(OPTIONS);
+    let (mut program, id) = test.open(1);
+    assert_eq!(
+        test.stack.write(id, &[7; OPTIONS.each], test.now),
+        Some(OPTIONS.each)
+    );
+    test.stack.close(id, test.now);
+    let (mut came, mut has_ended) = (0, false);
+    while !has_ended {
+        for sent in test.sent() {
+            assert!(!sent.flags.rst, "{came}");
+            if sent.sequence == program.acknowledged {
+                came += sent.payload.len();
+                program.acknowledged += sent.payload.len() as u32 + u32::from(sent.flags.fin);
+                has_ended |= sent.flags.fin;
+            }
+        }
+        test.now += Duration::from_secs(1);
+        let segment = Segment {
+            source: program.from.port(),
+            target: program.to.port(),
+            sequence: program.sequence,
+            acknowledged: program.acknowledged,
+            flags: SAYS,
+            window: 1000,
+            ..Segment::default()
+        };
+        let head = write::tcp(program.from.ip(), program.to.ip(), &segment).unwrap();
+        test.device.incoming.push_back(head.bytes().to_vec());
+        test.events();
+    }
+    assert_eq!(came, OPTIONS.each);
+    // It never says that it is done, too. So there is an end to that.
+    let mut waited = Duration::ZERO;
+    while test.stack.size().0 > 0 {
+        test.sent();
+        let Some(at) = test.stack.deadline() else {
+            break;
+        };
+        waited += at.saturating_duration_since(test.now);
+        test.now = at.max(test.now);
+        assert!(waited < Duration::from_secs(200));
+    }
+    assert_eq!(test.stack.size(), (0, 0));
 }
 
 /// However much all programs send, only so much is kept. And none of them is shut out by the others.

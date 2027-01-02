@@ -456,6 +456,12 @@ impl Connection {
         self.received.len()
     }
 
+    /// How many bytes that were written the program has not confirmed yet.
+    #[must_use]
+    pub fn unconfirmed(&self) -> usize {
+        self.sending.len()
+    }
+
     /// Changes how many bytes are kept in each direction from now on. What is promised stays promised.
     pub fn limit(&mut self, received: u32, sending: usize) {
         self.limits.received = received;
