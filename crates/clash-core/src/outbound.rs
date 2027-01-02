@@ -37,6 +37,8 @@ pub struct Failure {
     /// What this core cannot use yet, if that is why: a proxy, or a group with the file of a provider. Then this says nothing
     /// about whether the way works.
     pub lacks: Option<Arc<Station>>,
+    /// Whether that is so, but nobody said yet what lacks it: the one whose way this was.
+    pub is_undone: bool,
 }
 
 impl<T: Into<String>> From<T> for Failure {
@@ -45,6 +47,7 @@ impl<T: Into<String>> From<T> for Failure {
             why: why.into(),
             is_final: false,
             lacks: None,
+            is_undone: false,
         }
     }
 }
@@ -105,7 +108,7 @@ fn exit(proxy: &Proxy) -> Result<Exit<'_>, String> {
 }
 
 /// What is said of anything that this core cannot do yet.
-const NOT_YET: &str = " is not supported yet";
+pub const NOT_YET: &str = " is not supported yet";
 
 /// Why this core cannot speak to a proxy, if it cannot. All that the profile alone decides is found here, when it is read: a
 /// group would take what comes out later for a proxy that does not work, and go around it. That takes a while, so that it is
@@ -287,6 +290,7 @@ impl Own {
                 why: format!("reject loopback connection to: {}", session.target()),
                 is_final: true,
                 lacks: None,
+                is_undone: false,
             });
         }
         Ok(())
@@ -379,6 +383,7 @@ impl<'a> ToServer<'a> {
                     why: format!("dialer-proxy of {} leads back to it", proxy.name),
                     is_final: true,
                     lacks: None,
+                    is_undone: false,
                 });
             }
             above = way.above.as_deref();
@@ -462,18 +467,21 @@ impl<'a> ToServer<'a> {
     /// says it. What only comes out now says nothing about whether the proxy works, so that no group goes around it, either.
     fn failure(self, why: &io::Error, station: &Arc<Station>) -> Failure {
         let failed = self.failed.into_inner();
-        let (is_final, lacks) = match failed.unwrap_or_else(PoisonError::into_inner) {
-            Some(below) => (below.is_final, below.lacks),
-            None if why.kind() == io::ErrorKind::Unsupported => {
-                self.tunnel.stations.note_undone(station, &said(why));
-                (true, Some(Arc::clone(station)))
-            }
-            None => (false, None),
+        let is_unsupported = why.kind() == io::ErrorKind::Unsupported;
+        let below = failed.unwrap_or_else(PoisonError::into_inner);
+        let (is_final, mut lacks, is_undone) = match below {
+            Some(below) => (below.is_final, below.lacks, below.is_undone),
+            None => (is_unsupported, None, is_unsupported),
         };
+        if is_undone && lacks.is_none() {
+            (self.tunnel.stations).note_undone(station, &said(why));
+            lacks = Some(Arc::clone(station));
+        }
         Failure {
             why: said(why),
             is_final,
             lacks,
+            is_undone: false,
         }
     }
 }

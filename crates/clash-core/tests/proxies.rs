@@ -947,6 +947,58 @@ rules: ['MATCH,g']"
     assert_eq!(aim.count(), 0);
 }
 
+/// Where the name of a server could only be found by a server of DNS that this core cannot ask yet, nobody knows whether the
+/// proxy works. A group stops there once it was tested, also if the proxy is on the way of another one.
+#[tokio::test(flavor = "multi_thread")]
+async fn no_group_goes_around_a_server_that_nobody_can_be_asked_for() {
+    let notes = names::Notes::default();
+    let server = common::vless::serve(&notes).await.expect("a server");
+    let aim = Target::open().await.expect("a target");
+    let mut tasks = tokio::task::JoinSet::new();
+    for kind in ["fallback", "url-test", "load-balance"] {
+        for (own, v6) in [("", false), ("", true), (", dialer-proxy: b", true)] {
+            let (streams, packets) = (aim.streams, aim.packets);
+            tasks.spawn(async move {
+                let host = if own.is_empty() { "server.example" } else { "127.0.0.1" };
+                let profile = format!(
+                    "ipv6: {v6}
+dns: {{enable: true, ipv6: {v6}, use-system-hosts: false, nameserver: ['quic://192.0.2.1'], default-nameserver: [192.0.2.1]}}
+proxies:
+- {{name: way, type: vless, server: {host}, port: {server}, uuid: a, udp: true{own}}}
+- {{name: b, type: trojan, server: server.example, port: {server}, password: a, udp: true}}
+proxy-groups: [{{name: g, type: {kind}, proxies: [way, DIRECT], url: 'http://{streams}/', interval: 300}}]
+rules: ['MATCH,g']"
+                );
+                let (core, address) = start_with(&profile).await;
+                let mut lines = core.hub.now().log.listen();
+                let is_told = async {
+                    loop {
+                        // By turns is each of them used until one is known not to work.
+                        let heard = hear(address, streams, b"!").await;
+                        assert!(heard.is_empty() || kind == "load-balance", "{kind}");
+                        while let Ok(line) = lines.try_recv() {
+                            if line.text.contains("g cannot pick a member without") {
+                                assert!(line.text.contains("DNS over QUIC is not supported yet"));
+                                return;
+                            }
+                        }
+                    }
+                };
+                timeout(LONG, is_told).await.expect("it goes on");
+                for _ in 0..4 {
+                    assert_eq!(hear(address, streams, b"!").await, b"", "{kind}");
+                    let sent = send(address, packets, &[5], Duration::from_millis(100)).await;
+                    sent.expect_err("no answer");
+                }
+            });
+        }
+    }
+    while let Some(done) = tasks.join_next().await {
+        done.expect("a case");
+    }
+    assert!(notes.lock().expect("no panic").is_empty());
+}
+
 /// A profile whose proxies lead to each other, each to the next one: `server` gives what is said of the one with a number.
 fn chain_of(count: usize, server: impl Fn(usize) -> String) -> String {
     let line = |at: usize| {

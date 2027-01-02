@@ -29,7 +29,7 @@ use crate::config::{
 };
 use crate::domains::Tree;
 use crate::lru::Lru;
-use crate::outbound::Failure;
+use crate::outbound::{Failure, NOT_YET};
 use crate::tunnel::Tunnel;
 
 /// How long a name may take.
@@ -48,6 +48,17 @@ fn is_final(why: &str) -> Failure {
         why: why.to_owned(),
         is_final: true,
         lacks: None,
+        is_undone: false,
+    }
+}
+
+/// Why servers gave no answer. If one of them cannot be asked yet, nobody knows whether there is one.
+fn no_answer(why: String) -> Failure {
+    let is_undone = why.contains(NOT_YET);
+    Failure {
+        is_final: is_undone,
+        is_undone,
+        ..why.into()
     }
 }
 
@@ -353,7 +364,7 @@ impl Resolver {
         let question = Message::question(host, kind);
         let answer = timeout(PATIENCE, self.ask(tunnel, &question)).await;
         let answer = answer.unwrap_or_else(|_| Err("context deadline exceeded".to_owned()));
-        let all: Vec<_> = answer.map_err(Failure::from)?.addresses().collect();
+        let all: Vec<_> = answer.map_err(no_answer)?.addresses().collect();
         if all.is_empty() {
             Err(no_address())
         } else {
@@ -374,7 +385,12 @@ impl Resolver {
         let v4 = self.addresses(tunnel, host, A).await;
         let v6 = timeout(self.v6_wait, v6).await;
         match (v4, v6) {
-            (Err(_), Ok(Ok(Err(_)) | Err(_))) => Err(no_address()),
+            (Err(v4), v6 @ Ok(Ok(Err(_)) | Err(_))) => {
+                let v6 = v6.ok().and_then(Result::ok).and_then(Result::err);
+                let mut undone = [Some(v4), v6].into_iter().flatten();
+                let undone = undone.find(|why| why.is_undone);
+                Err(undone.unwrap_or_else(no_address))
+            }
             (v4, v6) => {
                 let v6 = v6.ok().and_then(Result::ok).and_then(Result::ok);
                 Ok([v4.unwrap_or_default(), v6.unwrap_or_default()].concat())

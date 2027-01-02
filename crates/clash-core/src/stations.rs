@@ -657,6 +657,7 @@ impl Stations {
             why,
             is_final: true,
             lacks: Some(lacked),
+            is_undone: false,
         }
     }
 
