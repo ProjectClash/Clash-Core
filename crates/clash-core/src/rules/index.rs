@@ -9,7 +9,7 @@ use std::net::IpAddr;
 use std::sync::Arc;
 
 use super::matcher::{Matcher, Query, Side};
-use super::{Connection, Lists, Looked, Need, Rule, RuleType};
+use super::{Connection, Lists, Looked, Need, Rule};
 
 /// The rules of a profile, or one of its `sub-rules`, in their order.
 #[derive(Debug, Default)]
@@ -27,8 +27,9 @@ pub struct RuleList {
 impl RuleList {
     /// Prepares the rules for being searched.
     #[must_use]
-    pub fn new(mut rules: Vec<Rule>) -> Self {
-        let mut targets: HashSet<Arc<str>> = HashSet::new();
+    pub fn new(rules: Vec<Rule>) -> Self {
+        let mut rules = rules.into_boxed_slice();
+        let mut targets: HashSet<Arc<Box<str>>> = HashSet::new();
         let (mut asking, mut others) = (Vec::new(), Vec::new());
         let mut networks = HashSet::new();
         for (at, rule) in rules.iter_mut().enumerate() {
@@ -36,32 +37,26 @@ impl RuleList {
                 Some(target) => rule.target = Arc::clone(target),
                 None => drop(targets.insert(Arc::clone(&rule.target))),
             }
-            match &rule.matcher {
-                Matcher::Domain | Matcher::DomainSuffix => {}
-                Matcher::Prefix(side, network, bits) => {
-                    if *side == (Side::Destination { resolve: true }) {
-                        asking.push(at as u32);
-                    }
-                    networks.insert((*side, network.is_ipv4(), *bits));
+            if let Some((side, network, bits)) = rule.matcher.prefix() {
+                if side == (Side::Destination { resolve: true }) {
+                    asking.push(at as u32);
                 }
-                _ => others.push(at as u32),
+                networks.insert((side, network.is_ipv4(), bits));
+            } else if !matches!(rule.matcher, Matcher::Domain | Matcher::DomainSuffix) {
+                others.push(at as u32);
             }
         }
         let count = rules.len() - others.len();
         let mut table = Table::with_room_for(count);
         for (at, rule) in rules.iter().enumerate() {
-            match &rule.matcher {
-                Matcher::Domain | Matcher::DomainSuffix => {
-                    table.insert(domain_hash(&rule.payload), at);
-                }
-                Matcher::Prefix(side, network, bits) => {
-                    table.insert(network_hash(*side, *network, *bits), at);
-                }
-                _ => {}
+            if let Some((side, network, bits)) = rule.matcher.prefix() {
+                table.insert(network_hash(side, network, bits), at);
+            } else if matches!(rule.matcher, Matcher::Domain | Matcher::DomainSuffix) {
+                table.insert(domain_hash(&rule.payload), at);
             }
         }
         Self {
-            rules: rules.into(),
+            rules,
             table,
             networks: networks.into_iter().collect(),
             asking: asking.into(),
@@ -118,7 +113,7 @@ impl RuleList {
         if ask < best {
             return Err(Need::Address);
         }
-        Ok(self.rules.get(best).map(|rule| (best, &*rule.target)))
+        Ok(self.rules.get(best).map(|rule| (best, rule.target())))
     }
 
     fn search_domains(&self, from: usize, host: &str, best: &mut usize) {
@@ -135,9 +130,9 @@ impl RuleList {
             }
             self.table.find(finish(hash), from, best, |found| {
                 let rule = &self.rules[found];
-                let kind = match rule.kind {
-                    RuleType::DomainSuffix => true,
-                    RuleType::Domain => at == 0,
+                let kind = match rule.matcher {
+                    Matcher::DomainSuffix => true,
+                    Matcher::Domain => at == 0,
                     _ => false,
                 };
                 kind && rule.payload.as_bytes() == &bytes[at..]
@@ -157,10 +152,10 @@ impl RuleList {
             let ip = first_bits(ip, bits);
             self.table
                 .find(network_hash(side, ip, bits), from, best, |found| {
-                    let Matcher::Prefix(of, network, length) = self.rules[found].matcher else {
-                        return false;
-                    };
-                    of == side && length == bits && first_bits(network, bits) == ip
+                    let prefix = self.rules[found].matcher.prefix();
+                    prefix.is_some_and(|(of, network, length)| {
+                        of == side && length == bits && first_bits(network, bits) == ip
+                    })
                 });
         }
     }

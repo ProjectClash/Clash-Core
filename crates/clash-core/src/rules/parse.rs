@@ -1,10 +1,12 @@
+use std::borrow::Cow;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::ops::RangeInclusive;
+use std::sync::Arc;
 
 use fancy_regex::Regex;
 
 use super::matcher::{Matcher, Port, Process, Side};
-use super::{Inbound, Network, Ranges, Rule, RuleType, pattern, text};
+use super::{Inbound, Network, Ranges, Rule, pattern, text};
 use crate::Error;
 use crate::error::error;
 use crate::geo::{Countries, Geo};
@@ -31,7 +33,7 @@ impl Rule {
 
 /// The parts of a line, before a rule is made of them.
 pub(crate) struct Fields<'a> {
-    pub(crate) kind: String,
+    pub(crate) kind: Cow<'a, str>,
     pub(crate) payload: String,
     pub(crate) target: &'a str,
     pub(crate) params: Vec<&'a str>,
@@ -41,7 +43,7 @@ impl<'a> Fields<'a> {
     /// Makes the rule that stands behind an entry like `geosite:name`. It looks up nothing.
     pub(crate) fn condition(kind: &str, payload: &str, geo: &Geo) -> Result<Rule, Error> {
         let fields = Fields {
-            kind: kind.to_owned(),
+            kind: kind.into(),
             payload: payload.to_owned(),
             target: "",
             params: vec!["no-resolve"],
@@ -54,30 +56,32 @@ impl<'a> Fields<'a> {
     }
 
     pub(crate) fn split(line: &'a str, with_target: bool) -> Self {
-        let mut items: Vec<_> = line.split(',').map(|item| item.trim_matches(' ')).collect();
-        let kind = text::upper(items[0]);
+        let mut items = line.split(',').map(|item| item.trim_matches(' '));
+        let kind = items.next().unwrap_or_default();
+        let is_upper = |b: u8| b.is_ascii() && !b.is_ascii_lowercase();
+        let kind = if kind.bytes().all(is_upper) {
+            Cow::Borrowed(kind)
+        } else {
+            Cow::Owned(text::upper(kind))
+        };
         let (mut payload, mut target, mut params) = (String::new(), "", Vec::new());
-        match (kind.as_str(), items.len()) {
-            (_, 1) => {}
-            ("MATCH", _) => target = items[1],
+        match &*kind {
+            _ if !line.contains(',') => {}
+            "MATCH" => target = items.next().unwrap_or_default(),
             // Their payload may hold commas, so the target is the last item and there are no parameters.
-            (
-                "NOT" | "OR" | "AND" | "SUB-RULE" | "DOMAIN-REGEX" | "PROCESS-NAME-REGEX"
-                | "PROCESS-PATH-REGEX",
-                _,
-            ) => {
+            "NOT" | "OR" | "AND" | "SUB-RULE" | "DOMAIN-REGEX" | "PROCESS-NAME-REGEX"
+            | "PROCESS-PATH-REGEX" => {
                 if with_target {
-                    target = items.pop().unwrap_or_default();
+                    target = items.next_back().unwrap_or_default();
                 }
-                payload = items[1..].join(",");
+                payload = items.collect::<Vec<_>>().join(",");
             }
             _ => {
-                payload = items[1].to_owned();
-                let mut rest = items.into_iter().skip(2);
+                payload = items.next().unwrap_or_default().to_owned();
                 if with_target {
-                    target = rest.next().unwrap_or_default();
+                    target = items.next().unwrap_or_default();
                 }
-                params = rest.collect();
+                params = items.collect();
             }
         }
         Self {
@@ -100,7 +104,7 @@ pub(super) fn parse(fields: Fields<'_>, geo: &Geo, depth: usize) -> Result<Rule,
 fn make(fields: Fields<'_>, geo: &Geo, depth: usize) -> Result<Rule, Error> {
     let Fields {
         kind,
-        payload,
+        mut payload,
         target,
         params,
     } = fields;
@@ -111,47 +115,38 @@ fn make(fields: Fields<'_>, geo: &Geo, depth: usize) -> Result<Rule, Error> {
             resolve: !params.contains(&"no-resolve"),
         }
     };
-    let by_side = |side, destination, source| {
-        if side == Side::Source {
-            source
-        } else {
-            destination
-        }
-    };
-
-    use {Matcher as M, RuleType as T};
+    use Matcher as M;
     let mut shown = None;
-    let (kind, matcher) = match kind.as_str() {
-        "MATCH" => (T::Match, M::Everything),
+    let matcher = match &*kind {
+        "MATCH" => M::Everything,
         "DOMAIN" => {
-            shown = Some(text::lower(&payload));
-            (T::Domain, M::Domain)
+            payload = lower(payload);
+            M::Domain
         }
         "DOMAIN-SUFFIX" => {
-            shown = Some(text::lower(&payload));
-            (T::DomainSuffix, M::DomainSuffix)
+            payload = lower(payload);
+            M::DomainSuffix
         }
         "DOMAIN-KEYWORD" => {
-            shown = Some(text::lower(&payload));
-            (T::DomainKeyword, M::DomainKeyword)
+            payload = lower(payload);
+            M::DomainKeyword
         }
         "DOMAIN-WILDCARD" => {
-            shown = Some(text::lower(&payload));
-            (T::DomainWildcard, M::DomainWildcard)
+            payload = lower(payload);
+            M::DomainWildcard
         }
-        "DOMAIN-REGEX" => (T::DomainRegex, M::DomainRegex(regex(&payload)?)),
+        "DOMAIN-REGEX" => M::DomainRegex(regex(&payload)?),
         "GEOIP" | "SRC-GEOIP" => {
             let side = if kind == "GEOIP" { side } else { Side::Source };
             let country = shown.insert(text::lower(&payload));
-            let matcher = if country == "lan" {
+            if country == "lan" {
                 M::Lan(side)
             } else {
                 match geo.countries(country)? {
                     (Countries::List(list), not) => M::CountryList(side, list, not),
                     (Countries::Database(all), _) => M::Country(side, all),
                 }
-            };
-            (by_side(side, T::GeoIp, T::SrcGeoIp), matcher)
+            }
         }
         "IP-CIDR" | "IP-CIDR6" | "SRC-IP-CIDR" => {
             let side = if kind == "SRC-IP-CIDR" {
@@ -161,10 +156,7 @@ fn make(fields: Fields<'_>, geo: &Geo, depth: usize) -> Result<Rule, Error> {
             };
             let (ip, bits) = prefix(&payload)?;
             shown = Some(format!("{ip}/{bits}"));
-            (
-                by_side(side, T::IpCidr, T::SrcIpCidr),
-                M::Prefix(side, ip, bits),
-            )
+            M::of_prefix(side, ip, bits)
         }
         "IP-SUFFIX" | "SRC-IP-SUFFIX" => {
             let side = if kind == "SRC-IP-SUFFIX" {
@@ -173,27 +165,21 @@ fn make(fields: Fields<'_>, geo: &Geo, depth: usize) -> Result<Rule, Error> {
                 side
             };
             let (ip, bits) = prefix(&payload)?;
-            (
-                by_side(side, T::IpSuffix, T::SrcIpSuffix),
-                M::Suffix(side, ip, bits),
-            )
+            M::Suffix(side, Box::new(ip), bits)
         }
-        "SRC-PORT" => (T::SrcPort, M::Port(Port::Source, some_ranges(&payload)?)),
-        "DST-PORT" => (
-            T::DstPort,
-            M::Port(Port::Destination, some_ranges(&payload)?),
-        ),
-        "IN-PORT" => (T::InPort, M::Port(Port::Inbound, some_ranges(&payload)?)),
+        "SRC-PORT" => M::Port(Port::Source, some_ranges(&payload)?.into()),
+        "DST-PORT" => M::Port(Port::Destination, some_ranges(&payload)?.into()),
+        "IN-PORT" => M::Port(Port::Inbound, some_ranges(&payload)?.into()),
         "DSCP" => {
             let ranges = ranges::<u8>(&payload)
                 .map_err(|why| Error(format!("parse DSCP rule fail: {}", why.0)))?;
             if ranges.0.iter().any(|range| *range.end() > 63) {
                 return error("DSCP couldn't be negative or exceed 63");
             }
-            (T::Dscp, M::Dscp(ranges))
+            M::Dscp(ranges.into())
         }
         "UID" if cfg!(any(target_os = "linux", target_os = "android")) => {
-            (T::Uid, M::Uid(some_ranges(&payload)?))
+            M::Uid(some_ranges(&payload)?.into())
         }
         "UID" => return error("uid rule not support this platform"),
         "NETWORK" => {
@@ -210,7 +196,7 @@ fn make(fields: Fields<'_>, geo: &Geo, depth: usize) -> Result<Rule, Error> {
                 }
                 .to_owned(),
             );
-            (T::Network, M::Network(network))
+            M::Network(network)
         }
         "IN-TYPE" => {
             let mut types = Vec::new();
@@ -224,75 +210,69 @@ fn make(fields: Fields<'_>, geo: &Geo, depth: usize) -> Result<Rule, Error> {
                 }
             }
             shown = Some(text::upper(&payload));
-            (T::InType, M::InType(types.into()))
+            M::InType(Box::new(types.into()))
         }
-        "IN-NAME" => (T::InName, M::InName(list(&payload, "in name")?)),
-        "IN-USER" => (T::InUser, M::InUser(list(&payload, "in user")?)),
-        "REMATCH-NAME" => (
-            T::RematchName,
-            M::RematchName(list(&payload, "rematch name")?),
-        ),
-        "PROCESS-NAME" => (T::ProcessName, M::ProcessIs(Process::Name)),
-        "PROCESS-PATH" => (T::ProcessPath, M::ProcessIs(Process::Path)),
-        "PROCESS-NAME-REGEX" => (
-            T::ProcessNameRegex,
-            M::ProcessRegex(Process::Name, regex(&payload)?),
-        ),
-        "PROCESS-PATH-REGEX" => (
-            T::ProcessPathRegex,
-            M::ProcessRegex(Process::Path, regex(&payload)?),
-        ),
-        "PROCESS-NAME-WILDCARD" => (
-            T::ProcessNameWildcard,
-            M::ProcessWildcard(Process::Name, text::lower(&payload).into()),
-        ),
-        "PROCESS-PATH-WILDCARD" => (
-            T::ProcessPathWildcard,
-            M::ProcessWildcard(Process::Path, text::lower(&payload).into()),
-        ),
+        "IN-NAME" => M::InName(list(&payload, "in name")?.into()),
+        "IN-USER" => M::InUser(list(&payload, "in user")?.into()),
+        "REMATCH-NAME" => M::RematchName(list(&payload, "rematch name")?.into()),
+        "PROCESS-NAME" => M::ProcessIs(Process::Name),
+        "PROCESS-PATH" => M::ProcessIs(Process::Path),
+        "PROCESS-NAME-REGEX" => M::ProcessRegex(Process::Name, regex(&payload)?),
+        "PROCESS-PATH-REGEX" => M::ProcessRegex(Process::Path, regex(&payload)?),
+        "PROCESS-NAME-WILDCARD" => {
+            M::ProcessWildcard(Process::Name, Box::new(text::lower(&payload).into()))
+        }
+        "PROCESS-PATH-WILDCARD" => {
+            M::ProcessWildcard(Process::Path, Box::new(text::lower(&payload).into()))
+        }
         "AND" => {
             let rules = logic(&payload, geo, depth)?;
             shown = Some(format!("({})", joined(&rules, " && ")));
-            (T::And, M::And(rules.into()))
+            M::And(Box::new(rules.into()))
         }
         "OR" => {
             let rules = logic(&payload, geo, depth)?;
             shown = Some(format!("({})", joined(&rules, " || ")));
-            (T::Or, M::Or(rules.into()))
+            M::Or(Box::new(rules.into()))
         }
         "NOT" => {
             let Some(rule) = only(logic(&payload, geo, depth)?) else {
                 return error("not rule must contain one rule");
             };
-            shown = Some(format!("(!({},{}))", rule.kind, rule.payload));
-            (T::Not, M::Not(rule))
+            shown = Some(format!("(!({},{}))", rule.kind(), rule.payload));
+            M::Not(rule)
         }
         "SUB-RULE" => {
             let Some(rule) = only(logic(&format!("({payload})"), geo, depth)?) else {
                 return error("Sub-Rule rule must contain one rule");
             };
-            (T::SubRules, M::When(rule))
+            M::When(rule)
         }
         "GEOSITE" => {
             let (list, not) = geo.sites(&payload)?;
-            (T::GeoSite, M::Site(list, not))
+            M::Site(list, not)
         }
         "IP-ASN" | "SRC-IP-ASN" => {
             let side = if kind == "IP-ASN" { side } else { Side::Source };
-            (
-                by_side(side, T::IpAsn, T::SrcIpAsn),
-                M::Asn(side, geo.asn()?),
-            )
+            M::Asn(side, geo.asn()?)
         }
-        "RULE-SET" => (T::RuleSet, M::RuleSet(side)),
+        "RULE-SET" => M::RuleSet(side),
         _ => return error(format!("unsupported rule type: {kind}")),
     };
     Ok(Rule {
-        kind,
         payload: shown.unwrap_or(payload).into(),
-        target: target.into(),
+        target: Arc::new(target.into()),
         matcher,
     })
+}
+
+/// Lower-cases a text where it stands, if each letter of it takes one byte.
+fn lower(mut text: String) -> String {
+    if !text.is_ascii() {
+        return text::lower(&text);
+    }
+    text.make_ascii_lowercase();
+    text
 }
 
 fn only(rules: Vec<Rule>) -> Option<Box<Rule>> {
@@ -303,7 +283,7 @@ fn only(rules: Vec<Rule>) -> Option<Box<Rule>> {
 fn joined(rules: &[Rule], by: &str) -> String {
     let rules: Vec<_> = rules
         .iter()
-        .map(|rule| format!("({},{})", rule.kind, rule.payload))
+        .map(|rule| format!("({},{})", rule.kind(), rule.payload))
         .collect();
     rules.join(by)
 }
@@ -343,7 +323,7 @@ fn logic(payload: &str, geo: &Geo, depth: usize) -> Result<Vec<Rule>, Error> {
         .map(|(start, end, _)| {
             let condition = &payload[start + 1..end];
             let fields = Fields::split(condition, false);
-            match fields.kind.as_str() {
+            match &*fields.kind {
                 "MATCH" | "SUB-RULE" => error(format!(
                     "unsupported rule type [{}] on logic rule",
                     fields.kind

@@ -1,10 +1,10 @@
-use std::net::IpAddr;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::ops::RangeInclusive;
 use std::sync::Arc;
 
 use fancy_regex::Regex;
 
-use super::{Connection, Inbound, Lists, Looked, Need, Network, Rule, text};
+use super::{Connection, Inbound, Lists, Looked, Need, Network, Rule, RuleType, text};
 use crate::addresses::AddressSet;
 use crate::geo::{Database, SiteMatcher};
 
@@ -114,7 +114,8 @@ impl<T: PartialOrd> Ranges<T> {
 }
 
 /// How a rule compares. What it compares with is the payload, unless it is kept here in another form: a profile may
-/// have a hundred thousand rules, and a phone gives a network extension little memory.
+/// have a hundred thousand rules, and a phone gives a network extension little memory. So what takes more than a word and
+/// is rare stands elsewhere.
 #[derive(Debug)]
 pub enum Matcher {
     Everything,
@@ -130,28 +131,97 @@ pub enum Matcher {
     CountryList(Side, Arc<AddressSet>, bool),
     Country(Side, Arc<Database>),
     Asn(Side, Arc<Database>),
-    Prefix(Side, IpAddr, u8),
-    Suffix(Side, IpAddr, u8),
+    /// See [`Matcher::prefix`].
+    PrefixV4(Side, Ipv4Addr, u8),
+    PrefixV6(Side, Box<Ipv6Addr>, u8),
+    Suffix(Side, Box<IpAddr>, u8),
     RuleSet(Side),
-    Port(Port, Ranges<u16>),
-    Dscp(Ranges<u8>),
-    Uid(Ranges<u32>),
+    Port(Port, Box<Ranges<u16>>),
+    Dscp(Box<Ranges<u8>>),
+    Uid(Box<Ranges<u32>>),
     Network(Network),
-    InType(Box<[Inbound]>),
-    InName(Box<[String]>),
-    InUser(Box<[String]>),
-    RematchName(Box<[String]>),
+    InType(List<Inbound>),
+    InName(List<String>),
+    InUser(List<String>),
+    RematchName(List<String>),
     ProcessIs(Process),
     ProcessRegex(Process, Box<Regex>),
-    ProcessWildcard(Process, Box<str>),
-    And(Box<[Rule]>),
-    Or(Box<[Rule]>),
+    ProcessWildcard(Process, Box<Box<str>>),
+    And(List<Rule>),
+    Or(List<Rule>),
     Not(Box<Rule>),
     /// The condition of a `SUB-RULE`.
     When(Box<Rule>),
 }
 
+/// A list that takes one word where it is named.
+type List<T> = Box<Box<[T]>>;
+
 impl Matcher {
+    /// Compares the first bits of an address.
+    pub fn of_prefix(side: Side, network: IpAddr, bits: u8) -> Self {
+        match network {
+            IpAddr::V4(ip) => Self::PrefixV4(side, ip, bits),
+            IpAddr::V6(ip) => Self::PrefixV6(side, Box::new(ip), bits),
+        }
+    }
+
+    /// The network it compares an address with, and how many bits of it count, if that is what it does.
+    pub fn prefix(&self) -> Option<(Side, IpAddr, u8)> {
+        match self {
+            Self::PrefixV4(side, ip, bits) => Some((*side, IpAddr::V4(*ip), *bits)),
+            Self::PrefixV6(side, ip, bits) => Some((*side, IpAddr::V6(**ip), *bits)),
+            _ => None,
+        }
+    }
+
+    /// The type of a rule that compares in this way.
+    pub fn kind(&self) -> RuleType {
+        use RuleType as T;
+        let by_side = |side: &Side, destination, source| match side {
+            Side::Source => source,
+            Side::Destination { .. } => destination,
+        };
+        match self {
+            Self::Everything => T::Match,
+            Self::Domain => T::Domain,
+            Self::DomainSuffix => T::DomainSuffix,
+            Self::DomainKeyword => T::DomainKeyword,
+            Self::DomainRegex(_) => T::DomainRegex,
+            Self::DomainWildcard => T::DomainWildcard,
+            Self::Site(..) => T::GeoSite,
+            Self::Lan(side) | Self::CountryList(side, ..) | Self::Country(side, _) => {
+                by_side(side, T::GeoIp, T::SrcGeoIp)
+            }
+            Self::Asn(side, _) => by_side(side, T::IpAsn, T::SrcIpAsn),
+            Self::PrefixV4(side, ..) | Self::PrefixV6(side, ..) => {
+                by_side(side, T::IpCidr, T::SrcIpCidr)
+            }
+            Self::Suffix(side, ..) => by_side(side, T::IpSuffix, T::SrcIpSuffix),
+            Self::RuleSet(_) => T::RuleSet,
+            Self::Port(Port::Source, _) => T::SrcPort,
+            Self::Port(Port::Destination, _) => T::DstPort,
+            Self::Port(Port::Inbound, _) => T::InPort,
+            Self::Dscp(_) => T::Dscp,
+            Self::Uid(_) => T::Uid,
+            Self::Network(_) => T::Network,
+            Self::InType(_) => T::InType,
+            Self::InName(_) => T::InName,
+            Self::InUser(_) => T::InUser,
+            Self::RematchName(_) => T::RematchName,
+            Self::ProcessIs(Process::Name) => T::ProcessName,
+            Self::ProcessIs(Process::Path) => T::ProcessPath,
+            Self::ProcessRegex(Process::Name, _) => T::ProcessNameRegex,
+            Self::ProcessRegex(Process::Path, _) => T::ProcessPathRegex,
+            Self::ProcessWildcard(Process::Name, _) => T::ProcessNameWildcard,
+            Self::ProcessWildcard(Process::Path, _) => T::ProcessPathWildcard,
+            Self::And(_) => T::And,
+            Self::Or(_) => T::Or,
+            Self::Not(_) => T::Not,
+            Self::When(_) => T::SubRules,
+        }
+    }
+
     /// The rules a logic rule is made of.
     pub fn parts(&self) -> &[Rule] {
         match self {
@@ -200,12 +270,15 @@ impl Matcher {
                 set.matches(query)?
             }
             Self::Lan(side) => query.address(*side)?.is_some_and(is_lan),
-            Self::Prefix(side, network, bits) => query
+            Self::PrefixV4(side, network, bits) => query
                 .address(*side)?
-                .is_some_and(|ip| same_bits(ip, *network, |v| first_bits(v, *bits))),
+                .is_some_and(|ip| same_bits(ip, IpAddr::V4(*network), |v| first_bits(v, *bits))),
+            Self::PrefixV6(side, network, bits) => query
+                .address(*side)?
+                .is_some_and(|ip| same_bits(ip, IpAddr::V6(**network), |v| first_bits(v, *bits))),
             Self::Suffix(side, suffix, bits) => query
                 .address(*side)?
-                .is_some_and(|ip| same_bits(ip, *suffix, |v| last_bits(v, *bits))),
+                .is_some_and(|ip| same_bits(ip, **suffix, |v| last_bits(v, *bits))),
             Self::Port(port, ranges) => ranges.holds(query.port(*port)),
             Self::Dscp(ranges) => ranges.holds(&connection.dscp),
             Self::Uid(ranges) => {
@@ -225,7 +298,7 @@ impl Matcher {
                 text::wildcard(pattern, &text::lower(query.process(*field)?))
             }
             Self::And(rules) => {
-                for rule in rules {
+                for rule in rules.iter() {
                     if !rule.holds(query)? {
                         return Ok(false);
                     }
@@ -233,7 +306,7 @@ impl Matcher {
                 true
             }
             Self::Or(rules) => {
-                for rule in rules {
+                for rule in rules.iter() {
                     if rule.holds(query)? {
                         return Ok(true);
                     }
