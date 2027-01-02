@@ -769,7 +769,23 @@ pub fn pick(all: &[IpAddr], prefers_v6: bool) -> Option<IpAddr> {
 #[cfg(test)]
 mod tests {
     use super::message::{Message, Record, SERVER_FAILURE};
-    use super::{count_down, first_of, v6_wait};
+    use super::{Names, count_down, first_of, v6_wait};
+    use crate::config::raw::Profile;
+    use crate::config::{Config, Surroundings};
+
+    #[test]
+    fn localhost_is_this_machine_whatever_the_profile_has() {
+        for hosts in ["{}", "hosts: {other.example: 192.0.2.1}"] {
+            let profile = Profile::read(hosts.as_bytes()).unwrap();
+            let config = Config::new(profile, &Surroundings::default()).unwrap();
+            let names = Names::new(&config).unwrap();
+            let found = |name: &str| names.in_hosts(&config, name);
+            assert_eq!(found("localhost"), Some(vec![[127, 0, 0, 1].into()]));
+            assert_eq!(found("LocalHost"), found("localhost"));
+            let other = (hosts != "{}").then(|| vec![[192, 0, 2, 1].into()]);
+            assert_eq!(found("other.example"), other);
+        }
+    }
 
     /// Of two servers of the system, the broken one may well be the quicker one.
     #[tokio::test]

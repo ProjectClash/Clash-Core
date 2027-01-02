@@ -784,27 +784,44 @@ rules: ['MATCH,way']"
 async fn no_group_goes_around_an_option_that_is_not_spoken() {
     let aim = Target::open().await.expect("a target");
     let mut tasks = tokio::task::JoinSet::new();
-    for (proxy, why) in [
-        ("type: vless, uuid: a, flow: xtls-rprx-vision", "flow"),
+    const OTHER: &str = ", {name: b, type: ssh, server: 127.0.0.1, port: 1, username: a}";
+    // The last ones only lack something on the way to their servers.
+    for (proxy, more, why) in [
+        ("type: vless, uuid: a, flow: xtls-rprx-vision", "", "flow"),
         (
             "type: vless, uuid: a, tls: true, client-fingerprint: chrome",
+            "",
             "client-fingerprint",
         ),
-        ("type: vmess, uuid: a, alterId: 1, cipher: auto", "alterId"),
+        (
+            "type: vmess, uuid: a, alterId: 1, cipher: auto",
+            "",
+            "alterId",
+        ),
         (
             "type: trojan, password: a, client-fingerprint: chrome",
+            "",
             "client-fingerprint",
         ),
-        ("type: trojan, password: a, smux: {enabled: true}", "smux"),
+        (
+            "type: trojan, password: a, smux: {enabled: true}",
+            "",
+            "smux",
+        ),
+        ("type: trojan, password: a, dialer-proxy: b", OTHER, "Ssh"),
+        ("type: vless, uuid: a, dialer-proxy: h", OTHER, "Ssh"),
     ] {
         for kind in ["fallback", "url-test", "load-balance"] {
             let (streams, packets) = (aim.streams, aim.packets);
             tasks.spawn(async move {
                 let gone = free_port();
                 let profile = format!(
-                    "proxies: [{{name: way, server: 127.0.0.1, port: {gone}, udp: true, {proxy}}}]
-proxy-groups: [{{name: g, type: {kind}, proxies: [way, DIRECT], url: 'http://127.0.0.1:{gone}/', interval: 300}}]
-rules: ['MATCH,g']"
+                    "proxies: [{{name: way, server: 127.0.0.1, port: {gone}, udp: true, {proxy}}}{more}]
+proxy-groups:
+- {{name: g, type: {kind}, proxies: [way, DIRECT], url: 'http://127.0.0.1:{gone}/', interval: 300}}
+- {{name: h, type: fallback, proxies: [{}, DIRECT], url: 'http://127.0.0.1:{gone}/', interval: 300}}
+rules: ['MATCH,g']",
+                    if more.is_empty() { "REJECT" } else { "b" }
                 );
                 let (core, address) = start_with(&profile).await;
                 let mut lines = core.hub.now().log.listen();

@@ -9,7 +9,7 @@
 //! - `url-test` and `load-balance` need to know all members, as each of them counts.
 //!
 //! What a profile has to stand in for a file, which is `payload` and `empty-fallback`, is no member while the file was not
-//! read. A group within a group is known if the member that it uses now is.
+//! read. A group within a group is known if the member that it uses now is, and a proxy if what its `dialer-proxy` leads to is.
 
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
@@ -89,7 +89,7 @@ enum Choice {
     Lacks(Arc<Station>),
 }
 
-/// What the groups below another one lack now, if they do.
+/// What the stations below another one lack now, if they do.
 type Lacked = HashMap<*const Station, Option<Arc<Station>>>;
 
 /// The way that a connection takes.
@@ -124,9 +124,9 @@ pub struct Station {
     pub outbound: Arc<Outbound>,
     health: Mutex<Health>,
     memory: Mutex<Memory>,
-    /// What does not change while the profile is at work: its members, and whether this core can use all that it may lead to.
+    /// What does not change while the profile is at work: its members, and whether it may lead to what this core cannot use.
     members: OnceLock<Members>,
-    is_whole: OnceLock<bool>,
+    may_lack: OnceLock<()>,
 }
 
 impl fmt::Debug for Station {
@@ -156,7 +156,7 @@ impl Station {
                 ..Memory::default()
             }),
             members: OnceLock::new(),
-            is_whole: OnceLock::new(),
+            may_lack: OnceLock::new(),
         })
     }
 
@@ -346,14 +346,7 @@ impl Stations {
             groups,
             providers,
         };
-        for station in all.by_name.values() {
-            all.below(station, |one, is_known| {
-                if is_known {
-                    all.is_whole(one);
-                }
-                one.is_whole.get().is_none()
-            });
-        }
+        all.mark();
         all
     }
 
@@ -402,52 +395,69 @@ impl Stations {
         })
     }
 
-    /// Whether this core can use all that a station may ever lead to. Then nothing has to be looked at for each connection.
-    fn is_whole(&self, station: &Station) -> bool {
-        *station.is_whole.get_or_init(|| match &*station.outbound {
-            Outbound::Proxy(proxy) => outbound::is_spoken(proxy),
-            Outbound::Group(group) => {
-                let members = self.members(station, group);
-                members.gap.is_none() && members.known.iter().all(|one| self.is_whole(one))
-            }
-        })
-    }
-
-    /// Goes through the groups that a station may lead to, those within others first, however deep they are. `visit` is told
-    /// whether all below one were visited, and says for the others whether that is needed.
-    fn below(&self, station: &Arc<Station>, mut visit: impl FnMut(&Arc<Station>, bool) -> bool) {
-        let open = |one: &Arc<Station>| {
-            let group = one.group()?;
-            Some((Arc::clone(one), self.members(one, group).known.len()))
-        };
-        let mut all = Vec::from_iter(open(station));
-        while let Some((last, left)) = all.last_mut() {
-            let Some(group) = last.group() else { return };
-            if *left > 0 {
-                *left -= 1;
-                let member = &self.members(last, group).known[*left];
-                if member.group().is_some() && visit(member, false) {
-                    let next = open(member);
-                    all.extend(next);
-                }
-            } else if let Some((last, _)) = all.pop() {
-                visit(&last, true);
+    /// What a station leads to: the members of a group, or what a proxy gets to its server through.
+    fn next<'a>(&'a self, station: &'a Station) -> &'a [Arc<Station>] {
+        match &*station.outbound {
+            Outbound::Group(group) => &self.members(station, group).known,
+            Outbound::Proxy(proxy) => {
+                let dialer = proxy.dialer().and_then(|name| self.get(name));
+                dialer.map_or(&[], std::slice::from_ref)
             }
         }
     }
 
-    /// Looks at all groups that a station may lead to.
+    /// Finds all that may lead to what this core cannot use, once and for all.
+    fn mark(&self) {
+        let provided = self.providers.values();
+        let provided = provided.flat_map(|one| one.stations().unwrap_or_default());
+        let all = || self.by_name.values().chain(provided.clone());
+        let lacks = |one: &&Arc<Station>| match &*one.outbound {
+            Outbound::Proxy(proxy) => !outbound::is_spoken(proxy),
+            Outbound::Group(group) => self.members(one, group).gap.is_some(),
+        };
+        let mut lacking: Vec<_> = all().filter(lacks).collect();
+        if lacking.is_empty() {
+            return;
+        }
+        let mut above: HashMap<_, Vec<_>> = HashMap::new();
+        for one in all() {
+            for next in self.next(one) {
+                above.entry(Arc::as_ptr(next)).or_default().push(one);
+            }
+        }
+        while let Some(one) = lacking.pop() {
+            let _ = one.may_lack.set(());
+            lacking.extend(above.remove(&Arc::as_ptr(one)).into_iter().flatten());
+        }
+    }
+
+    /// Whether this core can use all that a station may ever lead to. Then nothing has to be looked at for each connection.
+    fn is_whole(station: &Station) -> bool {
+        station.may_lack.get().is_none()
+    }
+
+    /// Looks at all that a station may lead to, what is below others first, however deep it is. Only a part that may lack
+    /// something is of interest. What leads back to itself lacks nothing for that.
     fn look(&self, station: &Arc<Station>) -> Lacked {
         let mut lacked = Lacked::new();
-        if !self.is_whole(station) {
-            self.below(station, |one, is_known| {
-                let at = Arc::as_ptr(one);
-                if is_known {
-                    let end = self.end_lacks(one, &lacked);
-                    lacked.insert(at, end);
+        if Self::is_whole(station) {
+            return lacked;
+        }
+        lacked.insert(Arc::as_ptr(station), None);
+        let mut all = vec![(Arc::clone(station), self.next(station).len())];
+        while let Some((last, left)) = all.last_mut() {
+            if *left > 0 {
+                *left -= 1;
+                let next = &self.next(last)[*left];
+                if !Self::is_whole(next) && !lacked.contains_key(&Arc::as_ptr(next)) {
+                    lacked.insert(Arc::as_ptr(next), None);
+                    let next = (Arc::clone(next), self.next(next).len());
+                    all.push(next);
                 }
-                !self.is_whole(one) && !lacked.contains_key(&at)
-            });
+            } else if let Some((last, _)) = all.pop() {
+                let end = self.end_of(&last, &lacked);
+                lacked.insert(Arc::as_ptr(&last), end);
+            }
         }
         lacked
     }
@@ -500,7 +510,7 @@ impl Stations {
                     if *gap == Some(at) {
                         return own_file();
                     }
-                    if let Some(what) = self.lacks(one, url, lacked) {
+                    if let Some(what) = Self::lacks(one, url, lacked) {
                         return Choice::Lacks(what);
                     }
                     if one.is_alive_for(url) {
@@ -517,7 +527,7 @@ impl Stations {
                 if gap.is_some() {
                     return own_file();
                 }
-                if let Some(what) = known.iter().find_map(|one| self.lacks(one, url, lacked)) {
+                if let Some(what) = known.iter().find_map(|one| Self::lacks(one, url, lacked)) {
                     return Choice::Lacks(what);
                 }
                 let mut memory = lock(&station.memory);
@@ -531,28 +541,29 @@ impl Stations {
     }
 
     /// What keeps this core from telling whether a member works: where it leads now, or where the last test came to.
-    fn lacks(&self, member: &Arc<Station>, url: &str, lacked: &Lacked) -> Option<Arc<Station>> {
-        if self.is_whole(member) {
+    fn lacks(member: &Arc<Station>, url: &str, lacked: &Lacked) -> Option<Arc<Station>> {
+        if Self::is_whole(member) {
             return None;
         }
-        self.end_lacks(member, lacked)
-            .or_else(|| member.lacks_for(url))
+        Self::end_lacks(member, lacked).or_else(|| member.lacks_for(url))
     }
 
     /// What this core cannot use at the end of the way that a station leads now.
-    fn end_lacks(&self, station: &Arc<Station>, lacked: &Lacked) -> Option<Arc<Station>> {
-        if self.is_whole(station) {
-            return None;
-        }
-        let Some(group) = station.group() else {
-            return Some(Arc::clone(station));
-        };
-        if let Some(known) = lacked.get(&Arc::as_ptr(station)) {
-            return known.clone();
-        }
-        match self.choose(station, group, None, false, lacked) {
-            Choice::Member(next) => self.end_lacks(&next, lacked),
-            Choice::Lacks(what) => Some(what),
+    fn end_lacks(station: &Arc<Station>, lacked: &Lacked) -> Option<Arc<Station>> {
+        lacked.get(&Arc::as_ptr(station)).cloned().flatten()
+    }
+
+    /// The same, for one that is looked at after all below it.
+    fn end_of(&self, station: &Arc<Station>, lacked: &Lacked) -> Option<Arc<Station>> {
+        match &*station.outbound {
+            Outbound::Proxy(proxy) if !outbound::is_spoken(proxy) => Some(Arc::clone(station)),
+            Outbound::Proxy(_) => {
+                (self.next(station).first()).and_then(|dialer| Self::end_lacks(dialer, lacked))
+            }
+            Outbound::Group(group) => match self.choose(station, group, None, false, lacked) {
+                Choice::Member(next) => Self::end_lacks(&next, lacked),
+                Choice::Lacks(what) => Some(what),
+            },
         }
     }
 
@@ -569,8 +580,7 @@ impl Stations {
             match self.now(last, connection, is_used, &lacked) {
                 Some(Choice::Member(next)) => stations.push(next),
                 Some(Choice::Lacks(what)) => break Some(self.refusal(last, what)),
-                None if self.is_whole(last) => break None,
-                None => break Some(self.refusal(last, Arc::clone(last))),
+                None => break Self::end_lacks(last, &lacked).map(|what| self.refusal(last, what)),
             }
         };
         stations.reverse();
@@ -590,7 +600,12 @@ impl Stations {
             }
         };
         let why = match station.group() {
-            None => why,
+            None if Arc::ptr_eq(station, &lacked) => why,
+            None => format!(
+                "{} cannot get to its server without {}: {why}",
+                station.name(),
+                lacked.name()
+            ),
             Some(group) if Arc::ptr_eq(station, &lacked) => {
                 format!("{} cannot pick a member: {why}", group.name)
             }
@@ -692,7 +707,7 @@ impl Stations {
             stations.look(station),
         );
         let is_old = |one: &Arc<Station>| {
-            one.lacks_for(&group.url).is_some() && stations.end_lacks(one, &lacked).is_none()
+            one.lacks_for(&group.url).is_some() && Self::end_lacks(one, &lacked).is_none()
         };
         if members.iter().any(is_old) {
             Self::test_soon(tunnel, station);
@@ -1700,5 +1715,32 @@ proxy-groups:
             let count = keys.clone().filter(|key| jump(*key, 10) == member).count();
             assert!((50..150).contains(&count), "{member}: {count}");
         }
+    }
+
+    /// A group on the way to a server learns of a failure by time as one that is asked itself.
+    #[tokio::test]
+    async fn a_dialer_that_takes_too_long_has_failed() {
+        let silent = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = silent.local_addr().unwrap().port();
+        let profile = format!(
+            "proxies:
+- {{name: way, type: vless, server: a.example, port: 1, uuid: a, dialer-proxy: g}}
+- {{name: slow, type: trojan, server: 127.0.0.1, port: {port}, password: a}}
+proxy-groups: [{{name: g, type: url-test, proxies: [slow]}}]"
+        );
+        let config = Config::new(
+            Profile::read(profile.as_bytes()).unwrap(),
+            &Surroundings::default(),
+        );
+        let tunnel = Hub::new(config.unwrap()).unwrap().now();
+        let end = tokio::time::Instant::now() + Duration::from_millis(100);
+        let (way, session) = (
+            tunnel.stations.get("way").unwrap(),
+            Session::inner("b.example", 1),
+        );
+        let opened = tunnel.connect_until(way, &session, end).await;
+        let why = opened.err().unwrap().why;
+        assert_eq!(why, "a.example:1 connect error: context deadline exceeded");
+        assert_eq!(lock(&tunnel.stations.get("g").unwrap().memory).failed, 1);
     }
 }

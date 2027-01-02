@@ -660,11 +660,11 @@ mod tests {
     use tokio::net::UdpSocket;
     use tokio::time::Instant;
 
-    use super::{Failure, ToServer, Until, is_spoken, lacked, takes_udp};
+    use super::{Failure, ToServer, Until, connect, is_spoken, lacked, takes_udp};
     use crate::config::raw::Profile;
     use crate::config::{Config, IpVersion, Outbound, Proxy, Surroundings};
     use crate::proxies::Way;
-    use crate::tunnel::{Hub, Tunnel};
+    use crate::tunnel::{Hub, Session, Tunnel};
 
     fn at_work(text: &str) -> Arc<Tunnel> {
         let surroundings = Surroundings {
@@ -757,6 +757,46 @@ proxies:
         }
     }
 
+    /// The name of a server is for the servers of DNS that the profile has for it, and for no others.
+    #[tokio::test]
+    async fn the_address_of_a_server_is_asked_for_where_the_profile_says() {
+        let socket = async || UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let (usual, own) = (socket().await, socket().await);
+        let tunnel = at_work(&format!(
+            "dns: {{enable: true, nameserver: ['{0}'], default-nameserver: ['{0}'], proxy-server-nameserver: ['{1}']}}
+proxies: [{{name: a, server: server.example, port: 1, {VLESS}}}]",
+            usual.local_addr().unwrap(),
+            own.local_addr().unwrap()
+        ));
+        let way = ToServer::new(&tunnel, proxy(&tunnel, "a"), soon()).unwrap();
+        let (mut first, mut second) = ([0; 512], [0; 512]);
+        tokio::select! {
+            _ = way.address(None) => panic!("nobody answered"),
+            _ = usual.recv_from(&mut first) => panic!("the wrong one was asked"),
+            asked = own.recv_from(&mut second) => assert!(asked.is_ok()),
+        }
+        // Both would have been asked at once.
+        let again = tokio::time::timeout(Duration::from_millis(50), usual.recv_from(&mut first));
+        assert!(again.await.is_err());
+    }
+
+    /// Else it could go out through an interface that the profile wants it to keep away from.
+    #[tokio::test]
+    async fn sockets_to_a_server_are_as_the_proxy_says() {
+        let tunnel = at_work(&format!(
+            "proxies:
+- {{name: a, server: 192.0.2.1, port: 1, {VLESS}}}
+- {{name: b, server: 192.0.2.1, port: 1, {VLESS}, interface-name: nothere0}}"
+        ));
+        let at = SocketAddr::from(([192, 0, 2, 1], 1));
+        let way = ToServer::new(&tunnel, proxy(&tunnel, "a"), soon()).unwrap();
+        assert!(way.packets(at).await.is_ok());
+        let way = ToServer::new(&tunnel, proxy(&tunnel, "b"), soon()).unwrap();
+        assert!(way.packets(at).await.is_err());
+        let opened = tokio::time::timeout(Duration::from_secs(1), way.stream()).await;
+        assert!(opened.expect("at once").is_err());
+    }
+
     #[test]
     fn files_are_found_where_the_profile_may_name_them() {
         let tunnel = at_work(&format!(
@@ -773,6 +813,46 @@ proxies:
         let way = way.unwrap();
         assert_eq!(way.file("own.pem").unwrap(), Path::new("/made/up/own.pem"));
         assert!(way.file("../own.pem").is_err());
+    }
+
+    /// What a protocol hands on is words alone.
+    #[tokio::test]
+    async fn a_failure_on_the_way_says_what_is_lacked_and_whether_to_try_again() {
+        let tunnel = at_work(&format!(
+            "proxies:
+- {{name: a, server: a, port: 1, {VLESS}, dialer-proxy: b}}
+- {{name: b, server: a, port: 1, type: ssh, username: a}}
+- {{name: c, server: '::1', port: 1, {VLESS}, ip-version: ipv4}}
+- {{name: d, server: 127.0.0.1, port: 70000, {VLESS}}}"
+        ));
+        let session = Session::inner("server.example", 80);
+        for (name, lacks, is_final, said) in [
+            (
+                "a",
+                Some("b"),
+                true,
+                "a:1 connect error: Ssh is not supported yet",
+            ),
+            (
+                "c",
+                None,
+                true,
+                "[::1]:1 connect error: dns resolve failed: ip version error",
+            ),
+            (
+                "d",
+                None,
+                false,
+                "127.0.0.1:70000 connect error: dial tcp: address 70000: invalid port",
+            ),
+        ] {
+            let opened = connect(&tunnel, proxy(&tunnel, name), &session, soon()).await;
+            let Err(why) = opened else {
+                panic!("{name} works")
+            };
+            assert_eq!(why.lacks.as_ref().map(|one| one.name()), lacks);
+            assert_eq!((&*why.why, why.is_final), (said, is_final));
+        }
     }
 
     #[tokio::test]

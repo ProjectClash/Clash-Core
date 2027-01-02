@@ -111,15 +111,7 @@ impl Proxy {
     /// # Errors
     /// Returns what does not fit, or what mihomo refuses.
     pub fn read(fields: &Map<Value>) -> Result<Self, Error> {
-        // Nobody says here where files may be. What is in one is looked at once a connection wants it.
-        let needs_file = AtomicBool::new(false);
-        Self::read_with(fields, |protocol| {
-            let checked = protocol.check(&|_| {
-                needs_file.store(true, Ordering::Relaxed);
-                error("a file of a provider")
-            });
-            checked.or_else(|why| needs_file.into_inner().then_some(()).ok_or(why))
-        })
+        Self::read_with(fields, check_without_files)
     }
 
     /// Reads one entry of `proxies`. `check` refuses options that mihomo refuses when it reads a profile.
@@ -179,6 +171,19 @@ impl Proxy {
         }
         let (_, common) = self.options.common()?;
         Some(common.dialer_proxy.as_str()).filter(|name| !name.is_empty())
+    }
+}
+
+/// Lets a protocol refuse options where nobody says where files may be. What is in one is looked at once a connection wants it.
+fn check_without_files(protocol: &dyn Protocol) -> Result<(), Error> {
+    let needs_file = AtomicBool::new(false);
+    let checked = protocol.check(&|_| {
+        needs_file.store(true, Ordering::Relaxed);
+        error("a file of a provider")
+    });
+    match checked {
+        Err(why) if !needs_file.into_inner() => Err(why),
+        _ => Ok(()),
     }
 }
 
@@ -364,5 +369,32 @@ impl Outbounds {
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Protocol, check_without_files};
+    use crate::Error;
+    use crate::error::error;
+    use crate::proxies::tls::Find;
+
+    /// Refuses what the file says, or the options themselves if there is none.
+    struct Certified(&'static str);
+
+    impl Protocol for Certified {
+        fn check(&self, find: Find<'_>) -> Result<(), Error> {
+            match self.0 {
+                "" => error("no password"),
+                file => find(file).map(|_| ()),
+            }
+        }
+    }
+
+    #[test]
+    fn a_proxy_of_a_provider_is_not_refused_for_its_file() {
+        assert!(check_without_files(&Certified("own.pem")).is_ok());
+        let refused = check_without_files(&Certified(""));
+        assert_eq!(refused, error("no password"));
     }
 }
