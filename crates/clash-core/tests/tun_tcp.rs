@@ -66,6 +66,7 @@ const fn flags(text: &str) -> Flags {
 const LIMITS: Limits = Limits {
     packet: 1500,
     received: 1 << 18,
+    at_first: u32::MAX,
     sending: 1 << 18,
 };
 /// Where the streams start: close to where places go round.

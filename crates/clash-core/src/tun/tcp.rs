@@ -29,6 +29,8 @@ pub struct Limits {
     pub packet: u16,
     /// How many bytes that nobody has read yet are kept.
     pub received: u32,
+    /// How many of them a program is told that it may send when it opens the connection.
+    pub at_first: u32,
     /// How many bytes that have not arrived yet are kept.
     pub sending: usize,
 }
@@ -70,6 +72,8 @@ pub struct Connection {
     /// The place of the next byte to come, and of the first one that there was no room promised for.
     next: u32,
     edge: u32,
+    /// How many bytes that have not come yet the program may be told of, whatever room there is.
+    announced: u32,
     /// Where the stream of the program ends, once that is known, and whether all came up to there.
     end: Option<u32>,
     has_ended: bool,
@@ -142,7 +146,8 @@ impl Connection {
             received: Queue::new(1),
             early: Vec::new(),
             next,
-            edge: next.wrapping_add(limits.received.min(0xffff)),
+            edge: next.wrapping_add(limits.received.min(limits.at_first).min(0xffff)),
+            announced: u32::MAX,
             end: None,
             has_ended: false,
             // Only if both ends know of it.
@@ -445,15 +450,39 @@ impl Connection {
     /// How much memory it holds besides itself.
     #[must_use]
     pub fn held(&self) -> usize {
+        self.came() + self.sending.held()
+    }
+
+    /// How much of that is for what came from the program.
+    #[must_use]
+    pub fn came(&self) -> usize {
         let early: usize = self.early.iter().map(|(_, bytes)| bytes.capacity()).sum();
         let places = self.early.capacity() * size_of::<(u32, Vec<u8>)>();
-        self.received.held() + self.sending.held() + early + places
+        self.received.held() + early + places
+    }
+
+    /// Whether a segment carries the byte that has to come next.
+    #[must_use]
+    pub fn waits_for(&self, segment: &Segment<'_>) -> bool {
+        let end = segment.sequence.wrapping_add(segment.payload.len() as u32);
+        !is_before(self.next, segment.sequence) && is_before(self.next, end)
+    }
+
+    /// Gives back what came too early. The program sends it again, as nobody has confirmed it.
+    pub fn forget_early(&mut self) {
+        self.early = Vec::new();
     }
 
     /// How many bytes came in order and wait for someone to read them.
     #[must_use]
     pub fn unread(&self) -> usize {
         self.received.len()
+    }
+
+    /// How many bytes that were written the program has not confirmed yet.
+    #[must_use]
+    pub fn unconfirmed(&self) -> usize {
+        self.sending.len()
     }
 
     /// Changes how many bytes are kept in each direction from now on. What is promised stays promised.
@@ -463,13 +492,24 @@ impl Connection {
         self.tell_of_room();
     }
 
+    /// Changes how many bytes the program is told that it may send from now on, as far as there is room.
+    pub fn announce(&mut self, most: u32) {
+        self.announced = most;
+    }
+
     /// Someone who waits for room is told once there is a good deal more of it.
     fn tell_of_room(&mut self) {
-        let (left, most) = (self.edge.wrapping_sub(self.next), self.limits.received);
+        let left = self.edge.wrapping_sub(self.next);
+        let most = self.most();
         let least = (most / 2).min(2 * u32::from(self.largest)).max(1);
         if self.state == State::Open && left < most / 2 && self.room() - left >= least {
             self.owes_answer = true;
         }
+    }
+
+    /// How much may come in at most, if nothing is there that nobody has read.
+    fn most(&self) -> u32 {
+        self.limits.received.min(self.announced)
     }
 
     /// How much more may come in, as far as there is room and can be told.
@@ -479,6 +519,7 @@ impl Connection {
             .limits
             .received
             .saturating_sub(held)
+            .min(self.announced)
             .min(0xffff << self.scale);
         free.max(self.edge.wrapping_sub(self.next))
     }
@@ -489,10 +530,7 @@ impl Connection {
             return 0;
         }
         let left = self.edge.wrapping_sub(self.next);
-        let (room, least) = (
-            self.room(),
-            u32::from(self.largest).min(self.limits.received / 2),
-        );
+        let (room, least) = (self.room(), u32::from(self.largest).min(self.most() / 2));
         // Little room is not worth a word. The other end would fill it with tiny parts.
         let room = if room - left < least { left } else { room };
         let window = (room >> self.scale).min(0xffff);
