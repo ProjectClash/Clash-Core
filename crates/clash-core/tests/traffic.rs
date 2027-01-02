@@ -114,6 +114,11 @@ impl World {
         }
         out
     }
+
+    /// Whether what is to be read stays as it is. If the bytes of a port are in it by chance, they would get its name.
+    fn fits(&self, want: &Answer) -> bool {
+        (want.read.iter().chain(&want.web)).all(|text| self.hide(text) == *text)
+    }
 }
 
 struct Head {
@@ -304,7 +309,18 @@ fn free_port() -> u16 {
     }
 }
 
-async fn build() -> io::Result<Arc<World>> {
+/// Makes a world, and another one if a port of it does not fit. The system gives other ports as long as those are taken.
+async fn build(want: &Answer) -> io::Result<Arc<World>> {
+    for _ in 0..200 {
+        let world = open().await?;
+        if world.fits(want) {
+            return Ok(world);
+        }
+    }
+    Err(io::Error::other("no port fits"))
+}
+
+async fn open() -> io::Result<Arc<World>> {
     let mut world = World::default();
     let local = (Ipv4Addr::LOCALHOST, 0);
     let (echo, web_server) = (
@@ -458,8 +474,8 @@ async fn play(world: &World, script: &[Vec<String>]) -> io::Result<Vec<String>> 
     Ok(read)
 }
 
-async fn answer(case: Case) -> io::Result<Answer> {
-    let world = build().await?;
+async fn answer(case: Case, want: &Answer) -> io::Result<Answer> {
+    let world = build(want).await?;
     let profile = Profile::read(world.fill(&case.profile).as_bytes()).map_err(io::Error::other)?;
     let config = Config::new(profile, &Surroundings::default()).map_err(io::Error::other)?;
     let core = Core::new(config).map_err(io::Error::other)?;
@@ -470,6 +486,34 @@ async fn answer(case: Case) -> io::Result<Answer> {
     let mut names = world.looked.lock().expect("no panic").clone();
     names.sort_unstable();
     Ok(Answer { read, web, names })
+}
+
+/// The flags of an answer of DNS are the bytes of port 33025, too.
+#[test]
+fn a_port_is_not_seen_where_there_is_none() {
+    let refused = "\u{10}\u{92}\u{81}\u{1}\0\0".to_owned();
+    for (port, wanted) in [(33_024, true), (33_025, false), (37_505, false)] {
+        let mut world = World::default();
+        world.name("web", port);
+        let want = Answer {
+            read: vec!["$web::".to_owned(), refused.clone()],
+            ..Answer::default()
+        };
+        assert_eq!(world.fits(&want), wanted, "{port}");
+    }
+}
+
+/// A server gets some of these ports nearly every time.
+#[tokio::test]
+async fn servers_have_ports_that_fit() {
+    let some = (32_768..=u16::MAX).filter(|port| port % 8 == 1);
+    let want = Answer {
+        read: some.map(|port| from_bytes(&port.to_be_bytes())).collect(),
+        ..Answer::default()
+    };
+    for _ in 0..4 {
+        assert!(build(&want).await.expect("servers").fits(&want));
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -484,12 +528,16 @@ async fn clients_read_what_the_reference_answers() {
         let cases: Vec<_> = cases.cases.into_iter().collect();
         for some in cases.chunks(32) {
             let all: Vec<_> = (some.iter())
-                .map(|(name, case)| (name.clone(), tokio::spawn(answer(case.clone()))))
+                .map(|(name, case)| {
+                    let (name, case) = (name.clone(), case.clone());
+                    let want = answers.cases.remove(&name).expect("an answer");
+                    let got = tokio::spawn(async move { (answer(case, &want).await, want) });
+                    (name, got)
+                })
                 .collect();
             for (name, got) in all {
                 count += 1;
-                let want = answers.cases.remove(&name).expect("an answer");
-                let got = got.await.expect("no panic");
+                let (got, want) = got.await.expect("no panic");
                 if !got.as_ref().is_ok_and(|got| *got == want) {
                     wrong.push(format!("{name}\n  got  {got:?}\n  want {want:?}"));
                 }
