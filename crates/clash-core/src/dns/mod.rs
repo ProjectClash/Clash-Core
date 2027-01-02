@@ -636,13 +636,10 @@ impl Names {
     /// The addresses that `hosts` has for a name.
     pub fn in_hosts(&self, config: &Config, name: &str) -> Option<Vec<IpAddr>> {
         let mut was_found = false;
-        // Without names of its own, a profile only has `localhost`. To look for another takes a name apart, for each connection.
-        if !config.profile.hosts.is_empty() || name.eq_ignore_ascii_case("localhost") {
-            for value in config.hosts.follow(name) {
-                match value {
-                    HostValue::Addresses(all) => return Some(all.clone()),
-                    HostValue::Name(_) => was_found = true,
-                }
+        for value in config.hosts.follow(name) {
+            match value {
+                HostValue::Addresses(all) => return Some(all.clone()),
+                HostValue::Name(_) => was_found = true,
             }
         }
         if was_found || !self.uses_system_hosts {
