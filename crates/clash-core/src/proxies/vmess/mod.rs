@@ -29,7 +29,7 @@ mod tests;
 
 use std::future::poll_fn;
 use std::io;
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::Error;
@@ -297,20 +297,25 @@ async fn open(options: &Vmess, way: &dyn Way) -> io::Result<BoxStream> {
     wrapped.map_err(|why| failed(way, why))
 }
 
-/// Takes the brackets off an address of IPv6.
-fn bare(name: &str) -> &str {
-    let inside = name
+/// Reads an address that is text, as the reference does: it may stand in brackets, and one of IPv6 may say where it is good,
+/// which tells nothing to a server.
+fn read_ip(text: &str) -> Option<IpAddr> {
+    let inside = text
         .strip_prefix('[')
-        .and_then(|name| name.strip_suffix(']'));
-    inside.filter(|name| name.contains(':')).unwrap_or(name)
+        .and_then(|text| text.strip_suffix(']'));
+    let text = inside.unwrap_or(text);
+    match text.split_once('%') {
+        Some((ip, zone)) if !zone.is_empty() => ip.parse().ok().map(IpAddr::V6),
+        _ => text.parse().ok(),
+    }
 }
 
 /// A target as it is told to a server. An address that is written as a name is one.
 fn target(to: Address<'_>) -> Address<'_> {
     match to {
-        Address::Name(name, port) => match bare(name).parse() {
-            Ok(ip) => Address::Ip(SocketAddr::new(ip, port)),
-            Err(_) => to,
+        Address::Name(name, port) => match read_ip(name) {
+            Some(ip) => Address::Ip(SocketAddr::new(ip, port)),
+            None => to,
         },
         Address::Ip(_) => to,
     }
