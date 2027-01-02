@@ -414,6 +414,8 @@ async fn tests_go_on_until_the_profile_ends() {
     let all_asked = || [&pages.all, &pages.first, &pages.second].map(Page::asked);
     let (core, _) = start(&profile).await;
     pages.all.until_asked(6).await;
+    // Someone may still look at the old one.
+    let _old = core.hub.now();
     let change = core.change(config("{}").expect("a config")).await;
     change.expect("a change");
     sleep(Duration::from_millis(300)).await;
@@ -425,6 +427,7 @@ async fn tests_go_on_until_the_profile_ends() {
     let change = core.change(config(&profile).expect("a config")).await;
     change.expect("a change");
     pages.all.until_asked(4).await;
+    let _last = core.hub.now();
     core.close().await;
     sleep(Duration::from_millis(300)).await;
     let asked = all_asked();
