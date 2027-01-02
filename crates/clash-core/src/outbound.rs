@@ -56,6 +56,40 @@ pub fn takes_udp(proxy: &Proxy) -> bool {
     !matches!(proxy.kind, K::Pass | K::PassRule)
 }
 
+/// What this core does with what goes to a proxy.
+enum Exit {
+    /// It goes straight on to its target.
+    Direct,
+    /// It ends here.
+    Nothing,
+    /// It ends here, and nobody is told.
+    Drop,
+    /// It is answered here, as questions of DNS.
+    Dns,
+}
+
+/// Finds the way out of a proxy. This is the one place that knows which proxies can be spoken: whatever has no way here is
+/// refused, and no group goes around it.
+fn exit(proxy: &Proxy) -> Result<Exit, Failure> {
+    use ProxyKind as K;
+    match proxy.kind {
+        K::Direct | K::Compatible => Ok(Exit::Direct),
+        K::Reject | K::PassRule | K::Pass => Ok(Exit::Nothing),
+        K::RejectDrop => Ok(Exit::Drop),
+        K::Dns => Ok(Exit::Dns),
+        kind => Err(Failure {
+            why: format!("{} is not supported yet", kind.name()),
+            is_final: true,
+            is_unsupported: true,
+        }),
+    }
+}
+
+/// Whether this core can speak to a proxy.
+pub fn is_spoken(proxy: &Proxy) -> bool {
+    exit(proxy).is_ok()
+}
+
 /// Whether what goes to such a proxy goes straight on to its target.
 pub fn is_direct(kind: ProxyKind) -> bool {
     matches!(kind, ProxyKind::Direct | ProxyKind::Compatible)
@@ -151,36 +185,27 @@ pub fn no_member(group: &Outbound) -> Failure {
     }
 }
 
-fn not_yet(kind: ProxyKind) -> Failure {
-    Failure {
-        why: format!("{} is not supported yet", kind.name()),
-        is_final: true,
-        is_unsupported: true,
-    }
-}
-
 /// Opens a connection through an outbound.
 pub async fn connect(
     tunnel: &Arc<Tunnel>,
     proxy: &Proxy,
     session: &Session,
 ) -> Result<BoxStream, Failure> {
-    match proxy.kind {
-        ProxyKind::Direct | ProxyKind::Compatible => {
+    match exit(proxy)? {
+        Exit::Direct => {
             Own::check(session)?;
             direct(tunnel, session, &setup(tunnel, proxy)).await
         }
-        ProxyKind::Reject | ProxyKind::PassRule | ProxyKind::Pass => Ok(Box::new(Nothing)),
-        ProxyKind::RejectDrop => {
+        Exit::Nothing => Ok(Box::new(Nothing)),
+        Exit::Drop => {
             // A client that is kept waiting does not ask again at once.
             Ok(Box::new(Silent(Box::pin(tokio::time::sleep(DROP_TIME)))))
         }
-        ProxyKind::Dns => {
+        Exit::Dns => {
             let (near, far) = tokio::io::duplex(1 << 14);
             tokio::spawn(serve::answer_stream(tunnel.latest.clone(), far, None));
             Ok(Box::new(near))
         }
-        kind => Err(not_yet(kind)),
     }
 }
 
@@ -212,8 +237,8 @@ pub async fn packets(
     session: &Session,
     to: IpAddr,
 ) -> Result<BoxPackets, Failure> {
-    match proxy.kind {
-        ProxyKind::Direct | ProxyKind::Compatible => {
+    match exit(proxy)? {
+        Exit::Direct => {
             Own::check(session)?;
             let free = Free {
                 setup: setup(tunnel, proxy),
@@ -225,11 +250,8 @@ pub async fn packets(
             free.socket(to).map_err(|why| why.to_string())?;
             Ok(Box::new(free))
         }
-        ProxyKind::Reject | ProxyKind::RejectDrop | ProxyKind::PassRule | ProxyKind::Pass => {
-            Ok(Box::new(Nowhere))
-        }
-        ProxyKind::Dns => Ok(Box::new(ToDns::new(tunnel))),
-        kind => Err(not_yet(kind)),
+        Exit::Nothing | Exit::Drop => Ok(Box::new(Nowhere)),
+        Exit::Dns => Ok(Box::new(ToDns::new(tunnel))),
     }
 }
 

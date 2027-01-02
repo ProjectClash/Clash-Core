@@ -1,6 +1,6 @@
 //! Proxies and groups at work: which member a group uses, and which of them work.
 
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::fmt;
 use std::hash::{BuildHasher, RandomState};
 use std::net::IpAddr;
@@ -11,7 +11,7 @@ use tokio::time::timeout;
 
 use crate::config::{Config, Group, GroupKind, IpVersion, Member, Outbound, ProxyKind, Strategy};
 use crate::lru::Lru;
-use crate::outbound::Failure;
+use crate::outbound::{self, Failure};
 use crate::providers::Provider;
 use crate::rules::{Connection, Inbound, Ranges};
 use crate::tls::{Client, Trust};
@@ -384,8 +384,25 @@ impl Stations {
         Some(Arc::clone(chosen.unwrap_or(first)))
     }
 
-    /// The stations of a way out, with the last first.
+    /// The stations of a way out, with the last first. It ends at a proxy that this core cannot speak to if a group would
+    /// go around one.
     pub(crate) fn chain(
+        &self,
+        station: &Arc<Station>,
+        connection: Option<&Connection>,
+        is_used: bool,
+    ) -> Vec<Arc<Station>> {
+        let chain = self.chosen(station, connection, is_used);
+        let held = (1..chain.len()).find_map(|at| {
+            let mut way = self.held(&chain[at], &chain[at - 1], &chain[0])?;
+            way.extend_from_slice(&chain[at..]);
+            Some(way)
+        });
+        held.unwrap_or(chain)
+    }
+
+    /// The same, as the groups choose by themselves.
+    fn chosen(
         &self,
         station: &Arc<Station>,
         connection: Option<&Connection>,
@@ -399,16 +416,59 @@ impl Stations {
         chain
     }
 
+    /// Finds what keeps a group from using a member, by which a connection comes to `last`: if that leads around the proxies,
+    /// and another member may come to one that this core cannot speak to, it is the way to that one. Tests of it fail for
+    /// what this core lacks, so that they do not tell whether the group would leave it. Who picks a member is not kept
+    /// from it.
+    fn held(
+        &self,
+        station: &Station,
+        member: &Station,
+        last: &Station,
+    ) -> Option<Vec<Arc<Station>>> {
+        let goes_around = last
+            .kind()
+            .is_some_and(|kind| outbound::is_direct(kind) || kind == ProxyKind::Pass);
+        if !goes_around || !station.group().is_some_and(is_tested) {
+            return None;
+        }
+        let (members, mut seen) = (self.members(station), HashSet::new());
+        let mut others = members.iter().filter(|one| !std::ptr::eq(&***one, member));
+        others.find_map(|one| self.way_to_unspoken(one, &mut seen))
+    }
+
+    /// The way to a proxy that this core cannot speak to, with the last first, if a station may come to one. Groups that
+    /// were `seen` have none.
+    fn way_to_unspoken(
+        &self,
+        station: &Arc<Station>,
+        seen: &mut HashSet<*const Station>,
+    ) -> Option<Vec<Arc<Station>>> {
+        let mut way = match &*station.outbound {
+            Outbound::Proxy(proxy) if outbound::is_spoken(proxy) => return None,
+            Outbound::Proxy(_) => Vec::new(),
+            Outbound::Group(_) if !seen.insert(Arc::as_ptr(station)) => return None,
+            Outbound::Group(group) if is_tested(group) => (self.members(station).iter())
+                .find_map(|member| self.way_to_unspoken(member, seen))?,
+            Outbound::Group(_) => self.way_to_unspoken(&self.now(station, None, false)?, seen)?,
+        };
+        way.push(Arc::clone(station));
+        Some(way)
+    }
+
     /// Whether packets can go out this way. A group may forbid it, and else its member in use decides.
     pub(crate) fn takes_udp(&self, station: &Arc<Station>) -> bool {
         match &*station.outbound {
-            Outbound::Proxy(proxy) => crate::outbound::takes_udp(proxy),
+            Outbound::Proxy(proxy) => outbound::takes_udp(proxy),
             Outbound::Group(group) if group.disable_udp => false,
             Outbound::Group(group) if group.kind == GroupKind::LoadBalance => true,
             Outbound::Group(_) => self
                 .now(station, None, false)
-                // Without a member they end there, as any other rule could lead around it.
-                .is_none_or(|member| self.takes_udp(&member)),
+                // Without a member they end there, as any other rule could lead around it. So they do where they are held.
+                .is_none_or(|member| {
+                    let last = &self.chosen(&member, None, false)[0];
+                    self.takes_udp(&member) || self.held(station, &member, last).is_some()
+                }),
         }
     }
 

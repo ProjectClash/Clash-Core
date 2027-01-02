@@ -62,6 +62,11 @@ A group whose members would come from the file of a provider has none, as this c
 goes through it is refused, also if `default-selected` names a proxy that may be in such a file. The reference sends it
 through `empty-fallback`, which is a direct way if the profile names none, or through the first member, until it has the file.
 
+A `url-test`, `fallback` or `load-balance` group with a proxy that this core cannot speak to yet, in itself or in a group
+within it, refuses what it would send straight to the target or leave to the next rule, as the proxy itself does: its tests
+fail only because of this core. The reference speaks to all of them, and goes by the tests. A `select` group goes out
+directly if that is what the profile picks.
+
 Three things of `override-expr` are not taken over either. An assignment such as `.servers[] = .` gives every place the
 value from before it, not what has become of it halfway through. An operator without a value, as in
 `. | .name += select(false)`, is an error, never a value that is none. And one statement may only do so much work, as one

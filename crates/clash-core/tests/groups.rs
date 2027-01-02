@@ -12,6 +12,7 @@ use clash_core::config::{Config, Surroundings};
 use clash_core::{Core, Speaks};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream, UdpSocket};
+use tokio::task::{JoinSet, LocalSet};
 use tokio::time::{sleep, timeout};
 
 fn config(profile: &str) -> Result<Config, clash_core::Error> {
@@ -464,4 +465,227 @@ async fn packets_take_the_member_that_works() {
         .find(|open| open.session.connection.src_port == own)
         .expect("the packet");
     assert_eq!(open.chain.join(" "), "b second all");
+}
+
+/// A proxy of a protocol that this core does not know. Another has to be taken once it learns this one.
+const FAR: &str = "- {name: far, type: ssh, server: 192.0.2.1, port: 1, username: a}\n";
+/// What the log says of each connection that has to go through it.
+const NOT_YET: &str = "Ssh is not supported yet";
+
+/// Profiles with a group named `all` that would go out directly once it leaves `far`, or before it ever comes to it. Each
+/// is there without tests, and with tests that are over soon.
+fn around_far(pages: &Pages) -> Vec<String> {
+    let page = format!("url: 'http://127.0.0.1:{}/all'", pages.port);
+    let mut profiles = Vec::new();
+    for often in ["", ", interval: 1, lazy: false"] {
+        let tested = format!("{page}{often}");
+        let mut add = |kind: &str, members: &str, more: &str| {
+            profiles.push(format!(
+                "{HOSTS}{FAR}proxy-providers: {{empty: {{type: inline, payload: [{{name: d, type: direct}}]}}}}
+proxy-groups: [{{name: all, type: {kind}, proxies: [{members}], {tested}}}{more}]
+rules: ['MATCH,all', 'MATCH,DIRECT']
+"
+            ));
+        };
+        for kind in [
+            "fallback",
+            "url-test",
+            "load-balance, strategy: round-robin",
+            "load-balance, strategy: consistent-hashing",
+            "load-balance, strategy: sticky-sessions",
+        ] {
+            add(kind, "far, DIRECT", "");
+            add(kind, "DIRECT, far", "");
+            add(kind, "far, a", "");
+            // A group that ends at the target, and one that has nothing but what stands in for no member.
+            let near = ", {name: near, type: select, proxies: [DIRECT, far]}";
+            add(kind, "far, near", near);
+            let none = ", {name: none, type: select, use: [empty], filter: nobody}";
+            add(kind, "far, none", none);
+            // Groups that end at the proxy.
+            let picked = ", {name: picked, type: select, proxies: [a, far], default-selected: far}";
+            add(kind, "picked, DIRECT", picked);
+            let deep = ", {name: deep, type: fallback, proxies: [deeper]}, {name: deeper, type: select, proxies: [far]}";
+            add(kind, "deep, DIRECT", deep);
+            // It is the inner one that leaves the proxy.
+            let inner =
+                format!(", {{name: inner, type: {kind}, proxies: [far, DIRECT], {tested}}}");
+            add(kind, "inner", &inner);
+            add("select", "inner", &inner);
+        }
+        // This one may come to the proxy, whatever it uses now.
+        let some = ", {name: some, type: fallback, proxies: [REJECT, far]}";
+        add("fallback", "DIRECT, some", some);
+        add("url-test", "DIRECT, some", some);
+    }
+    profiles
+}
+
+/// Starts a core, and waits for its tests if it has any.
+async fn start_tested(pages: &Pages, profile: &str) -> (Core, SocketAddr) {
+    let (core, address) = start(profile).await;
+    if profile.contains("interval: 1") {
+        let asked = pages.all.asked();
+        // Some have no member that gets to the page.
+        let any = async { until("asked", async || pages.all.asked() > asked).await };
+        let _ = timeout(Duration::from_millis(1500), any).await;
+        sleep(Duration::from_millis(300)).await;
+    }
+    (core, address)
+}
+
+/// Tries all profiles at the same time. Gives what is wrong with any.
+async fn try_all<F>(
+    pages: &Arc<Pages>,
+    profiles: Vec<String>,
+    what_is_wrong: impl Fn(Core, SocketAddr) -> F + Copy + 'static,
+) -> String
+where
+    F: Future<Output = Option<String>>,
+{
+    let mut tasks = JoinSet::new();
+    for profile in profiles {
+        let pages = Arc::clone(pages);
+        tasks.spawn_local(async move {
+            let (core, address) = start_tested(&pages, &profile).await;
+            let wrong = what_is_wrong(core, address).await?;
+            Some(format!("{wrong} with {profile}"))
+        });
+    }
+    let wrong = tasks.join_all().await;
+    wrong.into_iter().flatten().collect::<Vec<_>>().join("\n")
+}
+
+/// That a test fails says nothing about a proxy that this core cannot speak to. So nothing may leave it for the target.
+#[tokio::test]
+async fn no_group_goes_around_a_proxy_that_cannot_be_spoken() {
+    let pages = Pages::open().await;
+    let port = silent().await;
+    let wrong = try_all(
+        &pages,
+        around_far(&pages),
+        move |core, address| async move {
+            let mut lines = core.hub.now().log.listen();
+            // Members may take turns, and each name may have another one.
+            for host in ["a.example", "b.example", "c.example"] {
+                if !is_refused(address, host, port).await {
+                    return Some(format!("{host} went out"));
+                }
+                let told = std::iter::from_fn(|| lines.try_recv().ok());
+                let told: Vec<_> = told.map(|line| line.text).collect();
+                if !told.iter().any(|line| line.contains(NOT_YET)) {
+                    return Some(format!("{host} was refused for {told:?}"));
+                }
+            }
+            None
+        },
+    );
+    let wrong = LocalSet::new().run_until(wrong).await;
+    assert!(wrong.is_empty(), "{wrong}");
+}
+
+/// Sends a packet to a name through the core. Gives whether the target gets it, and what the log says until then.
+async fn packet_arrives(core: &Core, address: SocketAddr) -> (bool, Vec<String>) {
+    let any = (Ipv4Addr::LOCALHOST, 0);
+    let target = UdpSocket::bind(any).await.expect("a socket");
+    let client = UdpSocket::bind(any).await.expect("a socket");
+    let port = target.local_addr().expect("an address").port();
+    let packet = [
+        &b"\0\0\0\x03\x09x.example"[..],
+        &port.to_be_bytes(),
+        b"hello",
+    ]
+    .concat();
+    let mut lines = core.hub.now().log.listen();
+    client.send_to(&packet, address).await.expect("the core");
+    let (mut buffer, mut told) = ([0; 100], Vec::new());
+    for _ in 0..80 {
+        let came = timeout(Duration::from_millis(100), target.recv_from(&mut buffer));
+        if came.await.is_ok() {
+            return (true, told);
+        }
+        told.extend(std::iter::from_fn(|| lines.try_recv().ok()).map(|line| line.text));
+        if told.iter().any(|line| line.contains("error: ")) {
+            break;
+        }
+    }
+    (false, told)
+}
+
+#[tokio::test]
+async fn no_packet_goes_around_a_proxy_that_cannot_be_spoken() {
+    let pages = Pages::open().await;
+    let mut profiles = around_far(&pages);
+    // These leave a packet to the next rule, and that one goes to the target.
+    for (members, more) in [
+        ("far, PASS", ""),
+        (
+            "far, none",
+            ", {name: none, type: select, proxies: [DIRECT], disable-udp: true}",
+        ),
+    ] {
+        for first in [
+            "fallback",
+            "url-test",
+            "load-balance, strategy: round-robin",
+        ] {
+            let (one, other) = members.split_once(", ").expect("two");
+            let turned = format!("{other}, {one}");
+            for members in [members, &turned] {
+                profiles.push(format!(
+                    "{HOSTS}{FAR}proxy-groups: [{{name: all, type: {first}, proxies: [{members}]}}{more}]
+rules: ['MATCH,all', 'MATCH,DIRECT']
+"
+                ));
+            }
+        }
+    }
+    let wrong = try_all(&pages, profiles, |core, address| async move {
+        for _ in 0..2 {
+            let (arrives, told) = packet_arrives(&core, address).await;
+            if arrives {
+                return Some("a packet went out".to_owned());
+            }
+            if !told.iter().any(|line| line.contains(NOT_YET)) {
+                return Some(format!("a packet was refused for {told:?}"));
+            }
+        }
+        None
+    });
+    let wrong = LocalSet::new().run_until(wrong).await;
+    assert!(wrong.is_empty(), "{wrong}");
+}
+
+/// What the profile itself sends to the target goes there, and what has another way takes it.
+#[tokio::test]
+async fn a_proxy_that_cannot_be_spoken_holds_up_nothing_else() {
+    for (groups, wanted) in [
+        (
+            "{name: all, type: select, proxies: [DIRECT, far]}",
+            "DIRECT all",
+        ),
+        (
+            "{name: all, type: select, proxies: [far, a], default-selected: a}",
+            "a all",
+        ),
+        (
+            "{name: all, type: fallback, proxies: [near, b]}, {name: near, type: select, proxies: [a, far]}",
+            "a near all",
+        ),
+        (
+            "{name: all, type: select, proxies: [near, far]}, {name: near, type: url-test, proxies: [a, b]}",
+            "a near all",
+        ),
+        (
+            "{name: all, type: load-balance, strategy: round-robin, proxies: [out, far]}",
+            "out all",
+        ),
+    ] {
+        let profile = format!(
+            "{HOSTS}{FAR}- {{name: out, type: dns}}\nproxy-groups: [{groups}]\nrules: ['MATCH,all']\n"
+        );
+        let (core, address) = start(&profile).await;
+        let chain = chain_for(&core, address, "x.example").await;
+        assert_eq!(chain.join(" "), wanted, "{groups}");
+    }
 }

@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use crate::config::{Config, NameServer, Outbound, ProxyKind, Source, Transport};
+use crate::config::{Config, NameServer, Outbound, Source, Transport};
 use crate::outbound;
 use crate::process;
 use crate::rules::{Rule, RuleList};
@@ -56,10 +56,7 @@ fn parts_on(config: &Config, knows_process: bool) -> Vec<String> {
     };
     let proxies: BTreeSet<_> = (config.outbounds.by_name.values())
         .filter_map(|outbound| match &**outbound {
-            Outbound::Proxy(proxy)
-                if outbound::is_way(proxy.kind) && !outbound::is_direct(proxy.kind)
-                    || proxy.kind == ProxyKind::Rematch =>
-            {
+            Outbound::Proxy(proxy) if !outbound::is_spoken(proxy) => {
                 Some(format!("proxies of type {}", proxy.kind.name()))
             }
             _ => None,
