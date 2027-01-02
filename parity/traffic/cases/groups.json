@@ -586,7 +586,7 @@
    ]
   },
   "fallback/before-groups": {
-   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}, {name: far, type: ssh, server: 127.0.0.1, port: %nobody, username: a}]\nproxy-groups: [{name: g, type: fallback, proxies: [h, far], url: 'http://$web/empty'}, {name: h, type: fallback, proxies: [no, out, far], url: 'http://$web/empty'}]\nrules: [\"MATCH,g\"]\n",
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}, {name: far, type: ssh, server: 127.0.0.1, port: %nobody, username: a}]\nproxy-groups: [{name: g, type: fallback, proxies: [h, far], url: 'http://$web/empty'}, {name: h, type: select, proxies: [out, far]}]\nrules: [\"MATCH,g\"]\n",
    "script": [
     ["pause"],
     ["pause"],

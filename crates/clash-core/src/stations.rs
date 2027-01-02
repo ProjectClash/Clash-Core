@@ -1385,6 +1385,30 @@ proxy-groups:
         }
     }
 
+    /// Trying again is of no use, and nobody takes it for a proxy that does not work.
+    #[tokio::test]
+    async fn what_is_refused_is_refused_for_good() {
+        let tunnel = work(&profiles("type: select, proxies: [a]")[0]);
+        let session = Session::inner("x.example", 1);
+        for (name, what) in [
+            ("far", "far"),
+            ("picks", "far"),
+            ("waits", "waits"),
+            ("fast", "far"),
+        ] {
+            let station = find(&tunnel, name);
+            let stream = tunnel.connect(&station, &session).await.err();
+            let chain = tunnel.stations.chain(&station, None, true);
+            let (to, end) = ([192, 0, 2, 1].into(), tokio::time::Instant::now() + ENOUGH);
+            let packets = tunnel.open_packets(chain, &session, to, end).await.err();
+            for why in [stream, packets] {
+                let why = why.expect(name);
+                assert!(why.is_final, "{name}");
+                assert_eq!(why.lacks.unwrap().name(), what, "{name}");
+            }
+        }
+    }
+
     /// Packets that are refused end there. A rule that comes later would lead around what is lacked.
     #[test]
     fn packets_end_where_a_group_lacks_something() {
@@ -1600,10 +1624,10 @@ proxy-groups:
         ));
         let of = |name: &str| tunnel.stations.providers[name].plan();
         let (own, page) = ("http://own.example/", PAGE);
-        assert_eq!(of("own"), format!("7s {own} 204 c d, {page} 200 c"));
+        assert_eq!(of("own"), format!("7s always: {own} 204 c d, {page} 200 c"));
         // It has no page, and none of its own to say how often.
-        assert_eq!(of("plain"), format!("9s {page} 200 c, {own} * "));
-        assert_eq!(of("far"), format!("7s {own} * , {page} 200 "));
+        assert_eq!(of("plain"), format!("9s if used: {page} 200 c, {own} * "));
+        assert_eq!(of("far"), format!("7s if used: {own} * , {page} 200 "));
     }
 
     #[tokio::test]

@@ -730,6 +730,29 @@ rules: ['MATCH,all', 'MATCH,DIRECT']
     assert!(wrong.is_empty(), "{wrong}");
 }
 
+/// Whoever runs the server of DNS would learn where a packet wanted to go that never went.
+#[tokio::test]
+async fn nobody_is_asked_for_the_address_of_a_packet_that_is_refused() {
+    let any = (Ipv4Addr::LOCALHOST, 0);
+    for members in ["far", "far, DIRECT"] {
+        let names = UdpSocket::bind(any).await.expect("a socket");
+        let port = names.local_addr().expect("an address").port();
+        let profile = format!(
+            "dns: {{enable: true, use-system-hosts: false, nameserver: ['127.0.0.1:{port}']}}
+proxies:
+{FAR}proxy-groups: [{{name: all, type: url-test, url: ' ', proxies: [{members}]}}]
+rules: ['MATCH,all']
+"
+        );
+        let (core, address) = start(&profile).await;
+        let (_, told) = packet_arrives(&core, address).await;
+        let is_told = told.iter().any(|line| line.contains("not supported yet"));
+        assert!(is_told, "{told:?}");
+        let asked = names.try_recv_from(&mut [0; 1000]);
+        assert!(asked.is_err(), "{members}: {asked:?}");
+    }
+}
+
 /// What the profile itself sends to the target goes there, and what has another way takes it.
 #[tokio::test]
 async fn what_cannot_be_used_holds_up_nothing_else() {

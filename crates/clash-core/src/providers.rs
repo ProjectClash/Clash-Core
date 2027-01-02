@@ -100,18 +100,24 @@ impl Provider {
         *lock(&self.touched) = Some(Instant::now());
     }
 
-    /// Tests all proxies with each page. Whoever asks again at once waits for the same tests.
-    pub(crate) async fn check(&self, tunnel: &Arc<Tunnel>) {
-        let mut tested = self.tested.lock().await;
-        if tested.is_some_and(|last| last.elapsed() < TEST_LASTS) {
-            return;
-        }
+    /// All that is tested: each proxy with each page that is for it.
+    fn tests(&self) -> Vec<(&Page, &Arc<Station>)> {
         let mut tests = Vec::new();
         for page in &self.pages {
             let own = self.stations.iter();
             let own = own.filter(|station| page.is_for(station.name()));
             tests.extend(own.map(|station| (page, station)));
         }
+        tests
+    }
+
+    /// Tests all proxies with each page. Whoever asks again at once waits for the same tests.
+    pub(crate) async fn check(&self, tunnel: &Arc<Tunnel>) {
+        let mut tested = self.tested.lock().await;
+        if tested.is_some_and(|last| last.elapsed() < TEST_LASTS) {
+            return;
+        }
+        let tests = self.tests();
         let begun = AtomicUsize::new(0);
         let work = || async {
             while let Some((page, station)) = tests.get(begun.fetch_add(1, Ordering::Relaxed)) {
@@ -170,21 +176,19 @@ impl Provider {
 
 #[cfg(test)]
 impl Provider {
-    /// How often its proxies are tested, and which with which page.
+    /// How often its proxies are tested, whether also while nobody uses them, and each page with its proxies.
     pub(crate) fn plan(&self) -> String {
+        let tests = self.tests();
         let pages = self.pages.iter().map(|page| {
-            let own = self.stations.iter().map(|station| station.name());
-            let own: Vec<_> = own.filter(|name| page.is_for(name)).collect();
+            let own = tests.iter().filter(|(one, _)| std::ptr::eq(*one, page));
+            let own: Vec<_> = own.map(|(_, station)| station.name()).collect();
             let expected = (page.expected.0.iter()).map(|range| range.start().to_string());
             let expected = expected.reduce(|all, one| all + "," + &one);
-            format!(
-                "{} {} {}",
-                page.url,
-                expected.as_deref().unwrap_or("*"),
-                own.join(" ")
-            )
+            let expected = expected.as_deref().unwrap_or("*");
+            format!("{} {expected} {}", page.url, own.join(" "))
         });
         let pages: Vec<_> = pages.collect();
-        format!("{:?} {}", self.interval, pages.join(", "))
+        let when = if self.is_lazy { "if used" } else { "always" };
+        format!("{:?} {when}: {}", self.interval, pages.join(", "))
     }
 }
