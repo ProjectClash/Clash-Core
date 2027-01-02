@@ -1,0 +1,132 @@
+{
+  "rounds": [
+    {
+      "id": "f7a092b90c4e9a99",
+      "at": 1798898174,
+      "change": "2341a503a000b06e6c44d49c4e371342628782ba079ca28a89436227e9dc144e",
+      "base": "8df1336005625fa0ebb65b9308667f1e4bce532b",
+      "reviewers": [
+        {
+          "name": "A",
+          "awake": false,
+          "planted": {
+            "file": "crates/clash-core/tests/traffic.rs",
+            "line": 649,
+            "tests_tried": 1,
+            "tests_noticed": 0
+          },
+          "found": null,
+          "tried": [
+            "Ran the whole file once, then six runs at the same time: 10 of 10 tests passed in each, in about 64 seconds.",
+            "Compared the two port ranges with those of the oracle, and watched a run from outside: the tests listen on ports that the oracle's freePort gives out.",
+            "Ran the traffic cases with 1024 open files: 308 of 432 fail with 'Too many open files' (342 before the change). The DNS servers of every finished world are still there.",
+            "Took out the claims in two ways (claim on any free port; claims dropped as soon as the world is built): all nine quick tests still pass.",
+            "Let every run start its search at the same port, and let the servers outlive their world: no quick test notices either. Took out the check for packets and the check of fit: one test fails for each, as it should.",
+            "Searched the recorded answers for names of the DNS servers, which are no longer put back: there are none, so nothing recorded is lost."
+          ],
+          "failed": 0
+        },
+        {
+          "name": "B",
+          "awake": true,
+          "planted": {
+            "file": "crates/clash-core/tests/traffic.rs",
+            "line": 708,
+            "tests_tried": 1,
+            "tests_noticed": 0
+          },
+          "found": {
+            "title": "The test of scarce ports is content if only one of the two worlds fits",
+            "file": "crates/clash-core/tests/traffic.rs",
+            "line": 708,
+            "why": "The assertion is one.fits(&want) || other.fits(&want), though build promises that each world fits. With every second world built without a look at the answer the test passes. It should be &&, which passes with the code as it is."
+          },
+          "tried": [
+            "Ran the traffic tests alone and four runs at the same time on Linux: all passed; rustfmt and clippy are clean.",
+            "Compared the range of ports and claims with what the oracle takes: claims overlap it in 20000..26000.",
+            "Went through every answer and every port for the first server, looking for one that leaves no port for a later server: none found.",
+            "Dropped the claims at the end of build: the tests other than the large one still pass.",
+            "Let the claim bind any port, left out the truncate, removed the fit check: each made a test fail.",
+            "Built every second world, and then every world, without looking at the answer: the test of scarce ports and servers_have_ports_that_fit, respectively, still passed.",
+            "Replaced || by && in the test of scarce ports: it passes with the code as it is.",
+            "Detached the servers from the JoinSet, and started the search at 0 instead of by process id: no test outside the large one noticed either.",
+            "Dropped a world and opened its ports again: web is free, the DNS server is still there."
+          ],
+          "failed": 0
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "1A1",
+      "round": "f7a092b90c4e9a99",
+      "title": "The claims lie on the ports of the oracle, so a run of the tests and a run of the oracle at the same time disturb each other",
+      "file": "crates/clash-core/tests/traffic.rs",
+      "line": 312,
+      "why": "The comment says that the oracle takes its ports from 26000 on. freePort in parity/oracle/traffic.go takes 20000 to 25999. A claim is a listening socket 8000 above a port of 10000..18000, so the claims fill 18000..26000, which covers the whole range of the oracle. freePort closes its probe and leaves the port unopened: for $nobody during the whole case, for the others until the reference opens them. If a claim takes it in between, the reference cannot listen there, or a connection to $nobody is accepted by the claim instead of refused, and the oracle compares or writes a wrong answer. Runs at the same time should not meet; the claims need a range that neither side uses. The proof takes ports with the oracle's own freePort, starts the tests, and finds them listening on some of those.",
+      "proof": "#!/usr/bin/env bash\n# Takes ports the way the oracle does, then starts the tests: does one of them start to listen on such a port?\nset -uo pipefail\nwork=$(mktemp -d) || exit 2\ntrap 'rm -rf \"$work\"' EXIT\nexport CARGO_TARGET_DIR=\"${CARGO_TARGET_DIR:-$work/target}\"\n{\n  printf 'package main\\nimport (\"fmt\"; \"net\"; \"sync/atomic\")\\nvar nextPort atomic.Uint32\\n'\n  sed -n '/^func freePort() int {/,/^}/p' parity/oracle/traffic.go\n  printf 'func main() { for range 6000 { fmt.Println(freePort()) } }\\n'\n} >\"$work/main.go\"\n(cd \"$work\" && GOTOOLCHAIN=local GOFLAGS= GO111MODULE=off go run main.go) >\"$work/ports\" || exit 2\n[ -s \"$work/ports\" ] || exit 2\nmkdir \"$work/copy\" && cp -R Cargo.toml Cargo.lock rust-toolchain.toml crates parity \"$work/copy/\" || exit 2\ncd \"$work/copy\" || exit 2\ncargo test --offline --locked -p clash-core --test traffic --no-run || exit 2\ncat >\"$work/watch.py\" <<'P'\nimport os, signal, socket, subprocess, sys, time\nports = sorted({int(line) for line in open(sys.argv[1])})\ndef listening(port):\n    with socket.socket() as client:\n        client.settimeout(1)\n        return client.connect_ex((\"127.0.0.1\", port)) == 0\nports = [port for port in ports if not listening(port)]\nprint(\"the oracle may take\", ports[0], \"to\", ports[-1])\n# Where a run starts depends on its process, so look at several.\nfor _ in range(10):\n    run = subprocess.Popen([\"cargo\", \"test\", \"--offline\", \"--locked\", \"-p\", \"clash-core\", \"--test\", \"traffic\", \"--\", \"clients_read\"],\n                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)\n    try:\n        end = time.time() + 5\n        while time.time() < end:\n            taken = [port for port in ports if listening(port)]\n            if taken:\n                print(\"the tests listen on\", len(taken), \"of them:\", taken[:10])\n                sys.exit(10)\n        if run.poll() not in (None, 0):\n            sys.exit(2)\n    finally:\n        try:\n            os.killpg(run.pid, signal.SIGKILL)\n        except ProcessLookupError:\n            pass\n        run.wait()\nsys.exit(0)\nP\npython3 \"$work/watch.py\" \"$work/ports\"\n",
+      "status": "proven"
+    },
+    {
+      "id": "1A2",
+      "round": "f7a092b90c4e9a99",
+      "title": "No test notices when the claims are gone, though one says that two worlds at once do not get the same ports because of them",
+      "file": "crates/clash-core/tests/traffic.rs",
+      "line": 704,
+      "why": "servers_have_the_few_ports_that_an_answer_leaves builds two worlds after one another in one process. The counter NEXT has moved on by then, so they get different ports with or without claims. Let each claim listen on port 0 of the system, so that it excludes nobody, and every quick test still passes (dropping the claims at the end of build passes as well). What keeps several runs apart, which is what was asked for, can therefore break silently. A test should start a second search at the same place while the first world holds its ports, or check that the claimed port is taken.",
+      "proof": "#!/usr/bin/env bash\n# Takes the exclusion between worlds away (each claim listens on any port of the system) and runs the tests.\nset -uo pipefail\nwork=$(mktemp -d) || exit 2\ntrap 'rm -rf \"$work\"' EXIT\nexport CARGO_TARGET_DIR=\"${CARGO_TARGET_DIR:-$work/target}\"\nmkdir \"$work/copy\" && cp -R Cargo.toml Cargo.lock rust-toolchain.toml crates parity \"$work/copy/\" || exit 2\ncd \"$work/copy\" || exit 2\nrun() { cargo test --offline --locked -p clash-core --test traffic -- --skip clients_read_what_the_reference_answers; }\nrun || exit 2\npython3 - <<'P' || exit 2\nimport re\npath = \"crates/clash-core/tests/traffic.rs\"\ntext = open(path).read()\ntext, count = re.subn(r\"TcpListener::bind\\(\\(Ipv4Addr::LOCALHOST, port [+-] CLAIMS\\)\\)\", \"TcpListener::bind((Ipv4Addr::LOCALHOST, 0))\", text)\nassert count == 1, count\nopen(path, \"w\").write(text)\nP\ncargo test --offline --locked -p clash-core --test traffic --no-run || exit 2\n# No test sees that nothing is claimed any more.\nrun && exit 10\nexit 0\n",
+      "status": "proven"
+    },
+    {
+      "id": "1A3",
+      "round": "f7a092b90c4e9a99",
+      "title": "The DNS servers of a world do not end with it: five servers and seven sockets stay open for each case",
+      "file": "crates/clash-core/tests/traffic.rs",
+      "line": 443,
+      "why": "Place is said to hold a world 'with its servers, which end with it', but only echo, web and packets are in the JoinSet. names::serve starts its servers with tokio::spawn and nothing ends them, so after the drop all of names, others, tls, https and plain still accept connections. Over the 432 cases about 3000 sockets pile up, and with the common limit of 1024 open files most cases fail with 'Too many open files' (308 of 432 in a trial). The leak was there before, but the change sets out to end the servers with their world and leaves out most of the sockets. They should end with the Place as the others do.",
+      "proof": "#!/usr/bin/env bash\n# Builds worlds, drops them, and looks whether their servers still listen.\nset -uo pipefail\nwork=$(mktemp -d) || exit 2\ntrap 'rm -rf \"$work\"' EXIT\nexport CARGO_TARGET_DIR=\"${CARGO_TARGET_DIR:-$work/target}\"\nmkdir \"$work/copy\" && cp -R Cargo.toml Cargo.lock rust-toolchain.toml crates parity \"$work/copy/\" || exit 2\ncd \"$work/copy\" || exit 2\ncat >>crates/clash-core/tests/traffic.rs <<'R'\n\n#[tokio::test]\nasync fn proof_servers_end_with_their_world() {\n    let (mut before, mut ports) = (0, Vec::new());\n    for _ in 0..20 {\n        let place = build(&Answer::default()).await.expect(\"servers\");\n        for name in [\"%web\", \"%echo\", \"%names\", \"%others\", \"%tls\", \"%https\", \"%plain\"] {\n            let port: u16 = place.fill(name).parse().expect(\"a port\");\n            before += usize::from(TcpStream::connect((Ipv4Addr::LOCALHOST, port)).await.is_ok());\n            ports.push((name, port));\n        }\n        drop(place);\n    }\n    assert_eq!(before, ports.len());\n    tokio::time::sleep(Duration::from_secs(1)).await;\n    let mut left = BTreeMap::new();\n    for (name, port) in ports {\n        if TcpStream::connect((Ipv4Addr::LOCALHOST, port)).await.is_ok() {\n            *left.entry(name).or_insert(0) += 1;\n        }\n    }\n    println!(\"PROOF left: {left:?}\");\n    println!(\"PROOF {}\", if left.is_empty() { \"ended\" } else { \"leaked\" });\n}\nR\nout=$(cargo test --offline --locked -p clash-core --test traffic -- --nocapture proof_servers_end 2>&1)\nprintf '%s\\n' \"$out\" | tail -15\ncase $out in\n  *\"PROOF leaked\"*) exit 10 ;;\n  *\"PROOF ended\"*) exit 0 ;;\nesac\nexit 2\n",
+      "status": "proven"
+    },
+    {
+      "id": "1B1",
+      "round": "f7a092b90c4e9a99",
+      "title": "The claims lie on the ports of the oracle, and the comment says that they do not",
+      "file": "crates/clash-core/tests/traffic.rs",
+      "line": 309,
+      "why": "The comment says the oracle takes its ports from 26000 on. parity/oracle/traffic.go takes them from 20000 to 25999, and the claims are listeners on 18000 to 25999. If both run at once, a claim can be made on a port that freePort of the oracle has just returned: 'nobody' then accepts connections, or the reference cannot open its own listener, and the oracle gets a wrong answer. Before the change the tests used 26000 to 31999, apart from the oracle. Ports and claims should stay out of its range.",
+      "proof": "#!/usr/bin/env bash\n# Works on a scratch copy; the checkout itself is not changed.\nset -u\nwork=$(mktemp -d) || exit 2\ntrap 'rm -rf \"$work\"' EXIT\ncp -r Cargo.toml Cargo.lock rust-toolchain.toml crates parity \"$work\"/ || exit 2\nexport CARGO_TARGET_DIR=\"${CARGO_TARGET_DIR:-$work/target}\"\ncd \"$work\" || exit 2\nt=crates/clash-core/tests/traffic.rs\nrun() { cargo test --offline --locked -p clash-core --test traffic -- --exact \"$@\" > out 2>&1; }\ncat >> $t <<'R'\n\n#[test]\nfn proof_lists_claims() {\n    let want = Answer::default();\n    for _ in 0..PORTS.len() {\n        let mut site = Site::new(&want);\n        if site.take(\"MIXED\", unused).is_ok() {\n            for claim in &site.claims.0 {\n                println!(\"CLAIM {}\", claim.local_addr().expect(\"an address\").port());\n            }\n        }\n    }\n}\nR\nrun proof_lists_claims --nocapture || { cat out; exit 2; }\npython3 -I - <<'P'\nimport re, sys\ngo = open(\"parity/oracle/traffic.go\").read()\nfound = re.search(r\"port := (\\d+) \\+ int\\(nextPort\\.Add\\(1\\)\\s*%\\s*(\\d+)\\)\", go)\nclaims = {int(port) for port in re.findall(r\"CLAIM (\\d+)\", open(\"out\").read())}\nif not found or not claims:\n    sys.exit(2)\nfirst, count = map(int, found.groups())\nboth = [port for port in claims if first <= port < first + count]\nprint(f\"oracle {first}..{first + count}, claims {min(claims)}..={max(claims)}, shared: {len(both)}\")\nsys.exit(10 if both else 0)\nP\n",
+      "status": "proven"
+    },
+    {
+      "id": "1B2",
+      "round": "f7a092b90c4e9a99",
+      "title": "No test notices if the claims end before the servers are used",
+      "file": "crates/clash-core/tests/traffic.rs",
+      "line": 472,
+      "why": "Holding the claims for as long as the world lives is what keeps several runs apart: 'nobody', MIXED, HTTP, SOCKS, OTHER and DNS are not open yet when build returns. If build drops them (an easy mistake with a field that nothing reads), all tests but the large one, which was left out of this check as it takes a minute and runs alone, still pass. A test should hold a Place and see that its ports cannot be claimed by another until it is dropped. The only check of claims looks at Site, before build hands them over.",
+      "proof": "#!/usr/bin/env bash\n# Works on a scratch copy; the checkout itself is not changed.\nset -u\nwork=$(mktemp -d) || exit 2\ntrap 'rm -rf \"$work\"' EXIT\ncp -r Cargo.toml Cargo.lock rust-toolchain.toml crates parity \"$work\"/ || exit 2\nexport CARGO_TARGET_DIR=\"${CARGO_TARGET_DIR:-$work/target}\"\ncd \"$work\" || exit 2\nt=crates/clash-core/tests/traffic.rs\nrun() { cargo test --offline --locked -p clash-core --test traffic -- --exact \"$@\" > out 2>&1; }\ncargo test --offline --locked -p clash-core --test traffic -- --skip clients_read > out 2>&1 || { cat out; exit 2; }\n# The claims end as soon as a world is built, before it is used.\npython3 -I - $t <<'P' || exit 2\nimport sys\npath = sys.argv[1]\ntext = open(path).read()\nold = \"        _claims: claims,\\n\"\nif text.count(old) != 1:\n    sys.exit(2)\nnew = \"        _claims: {\\n            drop(claims);\\n            Claims::default()\\n        },\\n\"\nopen(path, \"w\").write(text.replace(old, new))\nP\ncargo test --offline --locked -p clash-core --test traffic --no-run > out 2>&1 || { cat out; exit 2; }\n# Nobody notices: the defect is there.\ncargo test --offline --locked -p clash-core --test traffic -- --skip clients_read > out 2>&1 && exit 10\nexit 0\n",
+      "status": "proven"
+    },
+    {
+      "id": "1B3",
+      "round": "f7a092b90c4e9a99",
+      "title": "servers_have_ports_that_fit cannot fail any more, and its comment is no longer true",
+      "file": "crates/clash-core/tests/traffic.rs",
+      "line": 632,
+      "why": "Its answer holds only ports from 32768 on, and it says that a server gets some of these nearly every time. The named servers now only get ports from 10000 to 17999, so none of these can ever be hit. It passes even if no world is built with a look at the answer. A check that used to guard the choice of ports was emptied without a word; the ports in its answer should come from PORTS.",
+      "proof": "#!/usr/bin/env bash\n# Works on a scratch copy; the checkout itself is not changed.\nset -u\nwork=$(mktemp -d) || exit 2\ntrap 'rm -rf \"$work\"' EXIT\ncp -r Cargo.toml Cargo.lock rust-toolchain.toml crates parity \"$work\"/ || exit 2\nexport CARGO_TARGET_DIR=\"${CARGO_TARGET_DIR:-$work/target}\"\ncd \"$work\" || exit 2\nt=crates/clash-core/tests/traffic.rs\nrun() { cargo test --offline --locked -p clash-core --test traffic -- --exact \"$@\" > out 2>&1; }\nrun servers_have_ports_that_fit || { cat out; exit 2; }\n# No world is built with a look at the answer.\npython3 -I - $t <<'P' || exit 2\nimport sys\npath = sys.argv[1]\ntext = open(path).read()\nold = \"    let mut site = Site::new(want);\\n    let echo\"\nif text.count(old) != 1:\n    sys.exit(2)\nnew = \"\"\"    static BUILT: AtomicU32 = AtomicU32::new(0);\n    let blank = Answer::default();\n    let is_blind = BUILT.fetch_add(1, Relaxed) % 2 >= 0;\n    let mut site = Site::new(if is_blind { &blank } else { want });\n    let echo\"\"\"\nopen(path, \"w\").write(text.replace(old, new))\nP\ncargo test --offline --locked -p clash-core --test traffic --no-run > out 2>&1 || { cat out; exit 2; }\nrun servers_have_ports_that_fit && grep -q \"1 passed\" out && exit 10\nexit 0\n",
+      "status": "proven"
+    },
+    {
+      "id": "1B4",
+      "round": "f7a092b90c4e9a99",
+      "title": "The servers of DNS do not end with their world, although the comment on Place says so",
+      "file": "crates/clash-core/tests/traffic.rs",
+      "line": 404,
+      "why": "names::serve spawns its servers by itself, outside of the JoinSet. After a Place is dropped its web server is gone, but the one of $names still holds its port, for streams and packets, until the runtime ends. Either they belong into the set, or the comment should leave them out.",
+      "proof": "#!/usr/bin/env bash\n# Works on a scratch copy; the checkout itself is not changed.\nset -u\nwork=$(mktemp -d) || exit 2\ntrap 'rm -rf \"$work\"' EXIT\ncp -r Cargo.toml Cargo.lock rust-toolchain.toml crates parity \"$work\"/ || exit 2\nexport CARGO_TARGET_DIR=\"${CARGO_TARGET_DIR:-$work/target}\"\ncd \"$work\" || exit 2\nt=crates/clash-core/tests/traffic.rs\nrun() { cargo test --offline --locked -p clash-core --test traffic -- --exact \"$@\" > out 2>&1; }\ncat >> $t <<'R'\n\n#[tokio::test]\nasync fn proof_servers_end() {\n    let place = build(&Answer::default()).await.expect(\"servers\");\n    let port = |name: &str| place.fill(name).parse::<u16>().expect(\"a port\");\n    let (web, names) = (port(\"%web\"), port(\"%names\"));\n    drop(place);\n    tokio::time::sleep(Duration::from_secs(1)).await;\n    assert!(listen(web).is_ok());\n    println!(\"NAMES {}\", if listen(names).is_ok() { \"ended\" } else { \"go on\" });\n}\nR\nrun proof_servers_end --nocapture || { cat out; exit 2; }\ngrep -q \"NAMES go on\" out && exit 10\ngrep -q \"NAMES ended\" out && exit 0\nexit 2\n",
+      "status": "proven"
+    }
+  ]
+}
