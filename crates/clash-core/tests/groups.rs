@@ -322,7 +322,7 @@ rules: ['DOMAIN,picked.example,picked', 'MATCH,any']
         "it went out directly"
     );
     let all = std::iter::from_fn(|| lines.try_recv().ok());
-    let told = all.filter(|line| line.text.contains("picked has no member"));
+    let told = all.filter(|line| line.text.contains("picked lacks members"));
     assert_eq!(told.count(), 1);
 }
 
@@ -381,13 +381,14 @@ async fn members_are_tested_once_a_connection_is_refused() {
 async fn members_are_tested_after_so_many_failures() {
     let pages = Pages::open().await;
     let group = "type: fallback, proxies: [first, second], interval: 3600, max-failed-times: 3, timeout: 60000";
-    let (_core, address) = start(&pages.profile(group)).await;
+    let (core, address) = start(&pages.profile(group)).await;
     pages.settle().await;
     let asked = pages.all.asked();
-    for _ in 0..2 {
-        // Nothing is tried again if a name has no address.
-        assert!(is_refused(address, "a.test", 1).await);
-    }
+    // Nothing is tried again if a name has no address.
+    assert!(is_refused(address, "a.test", 1).await);
+    // That another connection comes about directly tells nothing of a proxy.
+    assert_eq!(pages.way(&core, address).await, "a first all");
+    assert!(is_refused(address, "a.test", 1).await);
     sleep(Duration::from_millis(500)).await;
     assert_eq!(pages.all.asked(), asked);
     assert!(is_refused(address, "a.test", 1).await);
@@ -556,30 +557,54 @@ where
     wrong.into_iter().flatten().collect::<Vec<_>>().join("\n")
 }
 
+/// Gives what is wrong if connections are not refused for a reason.
+async fn is_wrongly_refused(
+    core: Core,
+    address: SocketAddr,
+    port: u16,
+    reason: &str,
+) -> Option<String> {
+    let mut lines = core.hub.now().log.listen();
+    // Members may take turns, and each name may have another one.
+    for host in ["a.example", "b.example", "c.example"] {
+        if !is_refused(address, host, port).await {
+            return Some(format!("{host} went out"));
+        }
+        let told = std::iter::from_fn(|| lines.try_recv().ok());
+        let told: Vec<_> = told.map(|line| line.text).collect();
+        if !told.iter().any(|line| line.contains(reason)) {
+            return Some(format!("{host} was refused for {told:?}"));
+        }
+    }
+    None
+}
+
+/// The same for packets.
+async fn is_packet_wrongly_refused(
+    core: Core,
+    address: SocketAddr,
+    reason: &str,
+) -> Option<String> {
+    for _ in 0..2 {
+        let (arrives, told) = packet_arrives(&core, address).await;
+        if arrives {
+            return Some("a packet went out".to_owned());
+        }
+        if !told.iter().any(|line| line.contains(reason)) {
+            return Some(format!("a packet was refused for {told:?}"));
+        }
+    }
+    None
+}
+
 /// That a test fails says nothing about a proxy that this core cannot speak to. So nothing may leave it for the target.
 #[tokio::test]
 async fn no_group_goes_around_a_proxy_that_cannot_be_spoken() {
     let pages = Pages::open().await;
     let port = silent().await;
-    let wrong = try_all(
-        &pages,
-        around_far(&pages),
-        move |core, address| async move {
-            let mut lines = core.hub.now().log.listen();
-            // Members may take turns, and each name may have another one.
-            for host in ["a.example", "b.example", "c.example"] {
-                if !is_refused(address, host, port).await {
-                    return Some(format!("{host} went out"));
-                }
-                let told = std::iter::from_fn(|| lines.try_recv().ok());
-                let told: Vec<_> = told.map(|line| line.text).collect();
-                if !told.iter().any(|line| line.contains(NOT_YET)) {
-                    return Some(format!("{host} was refused for {told:?}"));
-                }
-            }
-            None
-        },
-    );
+    let wrong = try_all(&pages, around_far(&pages), move |core, address| {
+        is_wrongly_refused(core, address, port, NOT_YET)
+    });
     let wrong = LocalSet::new().run_until(wrong).await;
     assert!(wrong.is_empty(), "{wrong}");
 }
@@ -640,17 +665,8 @@ rules: ['MATCH,all', 'MATCH,DIRECT']
             }
         }
     }
-    let wrong = try_all(&pages, profiles, |core, address| async move {
-        for _ in 0..2 {
-            let (arrives, told) = packet_arrives(&core, address).await;
-            if arrives {
-                return Some("a packet went out".to_owned());
-            }
-            if !told.iter().any(|line| line.contains(NOT_YET)) {
-                return Some(format!("a packet was refused for {told:?}"));
-            }
-        }
-        None
+    let wrong = try_all(&pages, profiles, |core, address| {
+        is_packet_wrongly_refused(core, address, NOT_YET)
     });
     let wrong = LocalSet::new().run_until(wrong).await;
     assert!(wrong.is_empty(), "{wrong}");
@@ -688,4 +704,182 @@ async fn a_proxy_that_cannot_be_spoken_holds_up_nothing_else() {
         let chain = chain_for(&core, address, "x.example").await;
         assert_eq!(chain.join(" "), wanted, "{groups}");
     }
+}
+
+/// Profiles with a group named `all` that would go out directly although the file of a provider was not read.
+fn around_a_file(pages: &Pages) -> Vec<String> {
+    let page = format!("url: 'http://127.0.0.1:{}/all'", pages.port);
+    let mut profiles = Vec::new();
+    let mut add = |payload: &str, groups: &str| {
+        profiles.push(format!(
+            "{HOSTS}proxy-providers: {{list: {{type: http, url: 'http://192.0.2.1/list', path: list.yaml{payload}}}}}
+proxy-groups: [{groups}]
+rules: ['MATCH,all', 'MATCH,DIRECT']
+"
+        ));
+    };
+    let lists = [
+        "{name: of, type: select, use: [list]}",
+        "{name: of, type: fallback, use: [list]}",
+        "{name: of, type: url-test, proxies: [DIRECT], use: [list]}",
+    ];
+    for kind in [
+        "fallback",
+        "url-test",
+        "load-balance, strategy: round-robin",
+        "load-balance, strategy: consistent-hashing",
+        "load-balance, strategy: sticky-sessions",
+    ] {
+        for often in ["", ", interval: 1, lazy: false"] {
+            let tested = format!("name: all, type: {kind}, {page}{often}");
+            for members in ["proxies: [of, DIRECT]", "proxies: [DIRECT, of]"] {
+                for list in lists {
+                    add("", &format!("{{{tested}, {members}}}, {list}"));
+                }
+            }
+            add("", &format!("{{{tested}, proxies: [DIRECT], use: [list]}}"));
+        }
+    }
+    // What stands in for the file is not the proxy that the profile picks.
+    let payload = ", payload: [{name: d, type: direct}]";
+    let picked = "{name: all, type: select, proxies: [a], use: [list], default-selected: one}";
+    add(payload, picked);
+    // What is left out is no member, even if it stands in for one.
+    add(
+        "",
+        "{name: all, type: select, proxies: [DIRECT], use: [list], exclude-type: Direct, empty-fallback: DIRECT}",
+    );
+    profiles
+}
+
+const NOT_READ: &str = "lacks members, as its providers are not supported yet";
+
+#[tokio::test]
+async fn no_group_goes_around_a_file_that_was_not_read() {
+    let pages = Pages::open().await;
+    let port = silent().await;
+    let wrong = try_all(&pages, around_a_file(&pages), move |core, address| {
+        is_wrongly_refused(core, address, port, NOT_READ)
+    });
+    let wrong = LocalSet::new().run_until(wrong).await;
+    assert!(wrong.is_empty(), "{wrong}");
+}
+
+#[tokio::test]
+async fn no_packet_goes_around_a_file_that_was_not_read() {
+    let pages = Pages::open().await;
+    let wrong = try_all(&pages, around_a_file(&pages), |core, address| {
+        is_packet_wrongly_refused(core, address, NOT_READ)
+    });
+    let wrong = LocalSet::new().run_until(wrong).await;
+    assert!(wrong.is_empty(), "{wrong}");
+}
+
+/// The profile has these proxies for just that time.
+#[tokio::test]
+async fn a_payload_stands_in_for_the_file() {
+    let profile = format!(
+        "{HOSTS}proxy-providers: {{list: {{type: http, url: 'http://192.0.2.1/list', path: list.yaml, payload: [{{name: d, type: direct}}]}}}}
+proxy-groups: [{{name: all, type: fallback, use: [list]}}]
+rules: ['MATCH,all']
+"
+    );
+    let (core, address) = start(&profile).await;
+    let chain = chain_for(&core, address, "x.example").await;
+    assert_eq!(chain, ["d", "all"]);
+}
+
+/// The proxies of a provider are tested as the provider says, and with the pages of the groups that use it.
+#[tokio::test]
+async fn members_of_a_provider_are_tested() {
+    for (check, group) in [
+        ("", ", url: '$all', interval: 1, lazy: false"),
+        (
+            ", health-check: {enable: true, url: '$all', interval: 1, lazy: false}",
+            "",
+        ),
+        (
+            ", health-check: {enable: true, url: '$first', interval: 1, lazy: false}",
+            ", url: '$all'",
+        ),
+    ] {
+        let pages = Pages::open().await;
+        let of = |page: &str| format!("http://127.0.0.1:{}/{page}", pages.port);
+        let profile = format!(
+            "{HOSTS}proxy-providers: {{own: {{type: inline, payload: [{{name: no, type: reject}}, {{name: d, type: direct}}]{check}}}}}
+proxy-groups: [{{name: all, type: fallback, use: [own]{group}}}]
+rules: ['MATCH,all']
+"
+        );
+        let profile = profile
+            .replace("$all", &of("all"))
+            .replace("$first", &of("first"));
+        let (core, address) = start(&profile).await;
+        until("it is tested", async || pages.all.asked() > 0).await;
+        pages.until_way(&core, address, "d all").await;
+        // A provider is lazy by itself. Whoever connects keeps it in use.
+        until("it is tested again", async || {
+            pages.way(&core, address).await;
+            pages.all.asked() > 2
+        })
+        .await;
+        assert_eq!(pages.first.asked() > 0, check.contains("$first"));
+    }
+}
+
+/// Starts a group of one member with a page, and gives what the log says of its first test.
+async fn first_test(port: u16, more: &str) -> String {
+    let profile = format!(
+        "{HOSTS}proxy-groups: [{{name: all, type: fallback, proxies: [a], url: 'http://127.0.0.1:{port}/', interval: 1, lazy: false, {more}}}]"
+    );
+    let (core, _) = start(&profile).await;
+    let mut lines = core.hub.now().log.listen();
+    loop {
+        let line = lines.recv().await.expect("a line").text;
+        if line.starts_with("Health Checked, proxy: a") {
+            return line;
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_test_lasts_no_longer_than_the_group_waits() {
+    let tested = first_test(silent().await, "timeout: 300");
+    let tested = timeout(Duration::from_secs(4), tested).await;
+    let line = tested.expect("it lasts longer");
+    assert!(line.contains("context deadline exceeded"), "{line}");
+}
+
+/// Connections take 5 seconds at most, but a test has the time that the profile gives it.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn a_test_waits_as_long_as_the_group_says() {
+    use socket2::{Domain, Socket, Type};
+    // With no room left the kernel answers only the third try of a client, after 7 seconds.
+    let socket = Socket::new(Domain::IPV4, Type::STREAM, None).expect("a socket");
+    let any = SocketAddr::from((Ipv4Addr::LOCALHOST, 0));
+    socket.bind(&any.into()).expect("a port");
+    socket.listen(0).expect("a listener");
+    socket.set_nonblocking(true).expect("a socket");
+    let listener = TcpListener::from_std(socket.into()).expect("a listener");
+    let to = listener.local_addr().expect("an address");
+    let held: Vec<_> = (0..3)
+        .map(|_| tokio::spawn(TcpStream::connect(to)))
+        .collect();
+    sleep(Duration::from_millis(200)).await;
+    tokio::spawn(async move {
+        sleep(Duration::from_millis(5600)).await;
+        held.into_iter().for_each(|one| one.abort());
+        while let Ok((mut client, _)) = listener.accept().await {
+            tokio::spawn(async move {
+                let mut buffer = [0; 1000];
+                if client.read(&mut buffer).await? > 0 {
+                    client.write_all(b"HTTP/1.1 204 x\r\n\r\n").await?;
+                }
+                io::Result::Ok(())
+            });
+        }
+    });
+    let line = first_test(to.port(), "timeout: 20000").await;
+    assert!(line.contains(" delay: "), "{line}");
 }

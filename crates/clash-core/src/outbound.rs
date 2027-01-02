@@ -173,15 +173,15 @@ fn setup(tunnel: &Tunnel, proxy: &Proxy) -> Setup {
     Setup::new(&tunnel.config().profile, own)
 }
 
-/// What is wrong with a group that nothing can go through.
+/// What is wrong with a group that nothing can go through, as it does not know its members.
 pub fn no_member(group: &Outbound) -> Failure {
     Failure {
         why: format!(
-            "{} has no member, as its providers are not supported yet",
+            "{} lacks members, as its providers are not supported yet",
             group.name()
         ),
         is_final: true,
-        is_unsupported: false,
+        is_unsupported: true,
     }
 }
 

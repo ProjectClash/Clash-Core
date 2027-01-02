@@ -58,14 +58,16 @@ server has. The same goes for an upgrade to `wss:`. A port in `Host` that is no 
 it for a part of the name and goes to port 80. A request that does not say what program it comes from is not given the
 name of a library, as the reference does. `lan-allowed-ips` and `lan-disallowed-ips` count for packets here as well.
 
-A group whose members would come from the file of a provider has none, as this core does not read these files yet. What
-goes through it is refused, also if `default-selected` names a proxy that may be in such a file. The reference sends it
-through `empty-fallback`, which is a direct way if the profile names none, or through the first member, until it has the file.
+Nothing leaves a proxy for a direct way only because this core lacks something: the file of a provider, as it does not read
+these files yet, or a protocol that it cannot speak. Where the reference goes by its tests, those fail here for that reason.
 
-A `url-test`, `fallback` or `load-balance` group with a proxy that this core cannot speak to yet, in itself or in a group
-within it, refuses what it would send straight to the target or leave to the next rule, as the proxy itself does: its tests
-fail only because of this core. The reference speaks to all of them, and goes by the tests. A `select` group goes out
-directly if that is what the profile picks.
+- A group without any member but those in such a file refuses what goes through it, and so does a `select` group whose
+  `default-selected` may be in such a file, even if the provider has a `payload`. The reference sends it through
+  `empty-fallback`, which is a direct way if the profile names none, or through the first member, until it has the file.
+- A `url-test`, `fallback` or `load-balance` group refuses what it would send straight to the target or leave to the next
+  rule, if one of its members is such a proxy or a group that may come to one, or if nothing of the file of one of its
+  providers is known. A `payload` stands in for the file, as with the reference.
+- A `select` group goes out directly if that is what the profile picks.
 
 Three things of `override-expr` are not taken over either. An assignment such as `.servers[] = .` gives every place the
 value from before it, not what has become of it halfway through. An operator without a value, as in
@@ -79,6 +81,9 @@ pattern may only take so much memory.
 - Timing: how long a dead server is tried, and how the bytes of one answer are cut into pieces.
 - The text of the log.
 - Which member `load-balance` gives to whom where it goes by a hash, as the reference picks another key each time it starts.
+  What is hashed differs, too: the reference takes the part of a name that one owner has from a list of public suffixes, and
+  this core from the lengths of its labels. So `www.` and `m.` of a site with a short name such as `abc.de` may get different
+  members here, and all names such as `a.io` and `b.io` get the same one while their address is not known.
 - When members are tested again: after `interval`, and after failures. `groups.rs` in `crates/clash-core/tests/` holds that.
 - What is fetched while the core runs: the files of providers, and newer data files.
 - Rule sets of type `file` and `http` in a profile at work. This core does not read their files yet, and the log says so. What

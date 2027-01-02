@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use crate::config::{Config, NameServer, Outbound, Source, Transport};
+use crate::config::{Config, GroupKind, NameServer, Outbound, Source, Transport};
 use crate::outbound;
 use crate::process;
 use crate::rules::{Rule, RuleList};
@@ -34,6 +34,14 @@ fn parts_on(config: &Config, knows_process: bool) -> Vec<String> {
     ]
     .iter()
     .any(|address| !address.is_empty());
+    let has_choice = |outbound: &Arc<Outbound>| match &**outbound {
+        // That one is there without being asked for.
+        Outbound::Group(group) if group.name == "GLOBAL" => false,
+        Outbound::Group(group) => {
+            group.kind == GroupKind::Select && config.outbounds.members(group).len() > 1
+        }
+        Outbound::Proxy(_) => false,
+    };
     let dns = &config.dns;
     let policies = dns.policy.iter().chain(&dns.proxy_policy);
     let mut servers = [
@@ -70,6 +78,10 @@ fn parts_on(config: &Config, knows_process: bool) -> Vec<String> {
     };
     let parts = [
         ("external-controller", has_api),
+        (
+            "switching groups",
+            config.outbounds.by_name.values().any(has_choice),
+        ),
         (
             "name servers over HTTP/3, QUIC, DHCP, Tailscale or EasyTier",
             profile.dns.enable && servers.any(is_unknown),
@@ -187,6 +199,7 @@ proxies: [{name: a, type: http, server: a, port: 1}, {name: b, type: http, serve
 proxy-providers: {d: {type: inline, payload: [{name: d, type: direct}]}}";
         let wanted = [
             "external-controller",
+            "switching groups",
             "name servers over HTTP/3, QUIC, DHCP, Tailscale or EasyTier",
             "proxy-providers",
             "store-fake-ip",
@@ -204,6 +217,10 @@ proxy-providers: {d: {type: inline, payload: [{name: d, type: direct}]}}";
             ("external-controller-tls: a", "external-controller"),
             ("external-controller-unix: a", "external-controller"),
             ("external-controller-pipe: a", "external-controller"),
+            (
+                "proxy-groups: [{name: g, type: select, proxies: [DIRECT, REJECT]}]",
+                "switching groups",
+            ),
             (
                 "dns: {enable: true, nameserver: ['quic://192.0.2.1']}",
                 servers,

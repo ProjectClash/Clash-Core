@@ -9,11 +9,12 @@ use std::time::{Duration, Instant};
 
 use tokio::time::timeout;
 
+use crate::base64;
 use crate::config::{Config, Group, GroupKind, IpVersion, Member, Outbound, ProxyKind, Strategy};
 use crate::lru::Lru;
 use crate::outbound::{self, Failure};
 use crate::providers::Provider;
-use crate::rules::{Connection, Inbound, Ranges};
+use crate::rules::{Connection, Inbound, Network, Ranges};
 use crate::tls::{Client, Trust};
 use crate::tunnel::{Session, Tunnel, fastrand};
 use crate::url::{self, Url};
@@ -181,7 +182,7 @@ impl Station {
         let measured = async {
             // Without this, one that may take no time at all would still go out.
             tokio::time::sleep(Duration::ZERO).await;
-            self.measure(tunnel, url).await
+            self.measure(tunnel, url, patience).await
         };
         let measured = timeout(patience, measured).await;
         let measured = measured.unwrap_or_else(|_| Err("context deadline exceeded".to_owned()));
@@ -208,6 +209,7 @@ impl Station {
         self: &Arc<Self>,
         tunnel: &Arc<Tunnel>,
         url: &str,
+        patience: Duration,
     ) -> Result<(u16, u16), String> {
         let shown = |why: std::io::Error| why.to_string();
         let page = Url::parse(url).map_err(|_| url::NO_URL)?;
@@ -223,7 +225,9 @@ impl Station {
         };
         let session = Session::inner(page.name(), port);
         let mut start = Instant::now();
-        let opened = tunnel.connect(self, &session).await;
+        // A test may take longer than a connection.
+        let end = (start + patience).into();
+        let opened = tunnel.connect_until(self, &session, end).await;
         let (stream, _) = opened.map_err(|why| why.why)?;
         let mut link = if is_plain {
             Link::new(stream, false).await.map_err(shown)?
@@ -232,10 +236,16 @@ impl Station {
             let stream = client.connect(page.name(), stream).await.map_err(shown)?;
             Link::new(Box::new(stream), false).await.map_err(shown)?
         };
+        let mut fields = vec![("User-Agent".to_owned(), b"Go-http-client/1.1".to_vec())];
+        if let Some((name, password)) = &page.user {
+            let login = format!("{name}:{}", password.as_deref().unwrap_or_default());
+            let login = format!("Basic {}", base64::encode(login.as_bytes()));
+            fields.push(("Authorization".to_owned(), login.into_bytes()));
+        }
         let request = Request {
             method: "HEAD",
             url: &page,
-            fields: vec![("User-Agent".to_owned(), b"Go-http-client/1.1".to_vec())],
+            fields,
         };
         let (mut answer, stays) = link.ask(&request, 0).await.map_err(shown)?;
         if tunnel.config().profile.unified_delay && stays {
@@ -297,7 +307,7 @@ impl Stations {
 
     /// Begins to test the members of groups.
     pub(crate) fn keep_testing(&self, tunnel: &Arc<Tunnel>) {
-        for provider in self.groups.values() {
+        for provider in self.groups.values().chain(self.providers.values()) {
             provider.keep_testing(tunnel);
         }
     }
@@ -312,23 +322,40 @@ impl Stations {
     /// Whether a group lacks the member it is about, as the file of a provider was not read: it has nothing but what
     /// stands in for no member at all, or not the one that the profile picks. Another one would go out by a way that
     /// nobody asked for then.
-    fn waits(&self, group: &Group, members: &[Arc<Station>]) -> bool {
-        let picked = &group.default_selected;
-        let lacks_pick = !picked.is_empty() && members.iter().all(|one| one.name() != picked);
-        let stands_in = members
-            .first()
-            .is_some_and(|first| first.name() == group.empty_fallback)
-            && !group.proxies.contains(&group.empty_fallback);
-        (stands_in || lacks_pick) && (self.providers_of(group)).any(|provider| !provider.was_read())
+    fn waits(&self, station: &Station) -> bool {
+        let Some(group) = station.group() else {
+            return false;
+        };
+        let pick = &group.default_selected;
+        let has_it = self.picked(station).is_some_and(|members| {
+            pick.is_empty() || members.iter().any(|member| member.name() == pick)
+        });
+        !has_it && (self.providers_of(group)).any(|provider| !provider.was_read())
+    }
+
+    /// Whether a group would choose between members that are not all there, as nothing of the file of a provider is known.
+    fn lacks_some(&self, station: &Station) -> bool {
+        let group = station.group().filter(|group| is_tested(group));
+        group.is_some_and(|group| {
+            self.providers_of(group)
+                .any(|provider| provider.lacks_all())
+        })
     }
 
     /// The members of a group. There is always one, unless even the one that stands in is missing.
     fn members(&self, station: &Station) -> Members {
-        let Some(group) = station.group() else {
-            return Arc::new([]);
-        };
+        self.picked(station).unwrap_or_else(|| {
+            let name = station.group().map(|group| &group.empty_fallback);
+            let stands_in = name.and_then(|name| self.by_name.get(name));
+            stands_in.cloned().into_iter().collect()
+        })
+    }
+
+    /// The same, or none if another has to stand in.
+    fn picked(&self, station: &Station) -> Option<Members> {
+        let group = station.group()?;
         if let Some(members) = &lock(&station.memory).members {
-            return Arc::clone(members);
+            return Some(Arc::clone(members));
         }
         let mut provided: VecDeque<_> = self
             .providers_of(group)
@@ -342,16 +369,11 @@ impl Stations {
         let named = named.map_or_else(Vec::new, |all| all.to_vec());
         let members = group.pick(named, provided.into_iter().map(|all| all.to_vec()));
         if members.is_empty() {
-            return self
-                .by_name
-                .get(&group.empty_fallback)
-                .cloned()
-                .into_iter()
-                .collect();
+            return None;
         }
         let members: Arc<[_]> = members.into();
         lock(&station.memory).members = Some(Arc::clone(&members));
-        members
+        Some(members)
     }
 
     /// The member that a group uses now. `is_used` says that a connection is about to go through it. There is none while
@@ -368,7 +390,7 @@ impl Stations {
                 .for_each(|provider| provider.touch());
         }
         let members = self.members(station);
-        if self.waits(group, &members) {
+        if self.waits(station) {
             return None;
         }
         let first = members.first()?;
@@ -384,8 +406,8 @@ impl Stations {
         Some(Arc::clone(chosen.unwrap_or(first)))
     }
 
-    /// The stations of a way out, with the last first. It ends at a proxy that this core cannot speak to if a group would
-    /// go around one.
+    /// The stations of a way out, with the last first. It ends at a proxy that is missing here if a group would go around
+    /// one.
     pub(crate) fn chain(
         &self,
         station: &Arc<Station>,
@@ -417,9 +439,8 @@ impl Stations {
     }
 
     /// Finds what keeps a group from using a member, by which a connection comes to `last`: if that leads around the proxies,
-    /// and another member may come to one that this core cannot speak to, it is the way to that one. Tests of it fail for
-    /// what this core lacks, so that they do not tell whether the group would leave it. Who picks a member is not kept
-    /// from it.
+    /// and another member may come to one that is missing here, it is the way to where that ends. Tests of it fail for what
+    /// this core lacks, so that they do not tell whether the group would leave it. Who picks a member is not kept from it.
     fn held(
         &self,
         station: &Station,
@@ -432,14 +453,17 @@ impl Stations {
         if !goes_around || !station.group().is_some_and(is_tested) {
             return None;
         }
+        if self.lacks_some(station) {
+            return Some(Vec::new());
+        }
         let (members, mut seen) = (self.members(station), HashSet::new());
         let mut others = members.iter().filter(|one| !std::ptr::eq(&***one, member));
-        others.find_map(|one| self.way_to_unspoken(one, &mut seen))
+        others.find_map(|one| self.way_to_missing(one, &mut seen))
     }
 
-    /// The way to a proxy that this core cannot speak to, with the last first, if a station may come to one. Groups that
-    /// were `seen` have none.
-    fn way_to_unspoken(
+    /// The way to a proxy that is missing here, with the last first, if a station may come to one: this core cannot speak to
+    /// it, or it is in a file that was not read. In that case the way ends at the group. Groups that were `seen` have none.
+    fn way_to_missing(
         &self,
         station: &Arc<Station>,
         seen: &mut HashSet<*const Station>,
@@ -448,9 +472,10 @@ impl Stations {
             Outbound::Proxy(proxy) if outbound::is_spoken(proxy) => return None,
             Outbound::Proxy(_) => Vec::new(),
             Outbound::Group(_) if !seen.insert(Arc::as_ptr(station)) => return None,
+            Outbound::Group(_) if self.waits(station) || self.lacks_some(station) => Vec::new(),
             Outbound::Group(group) if is_tested(group) => (self.members(station).iter())
-                .find_map(|member| self.way_to_unspoken(member, seen))?,
-            Outbound::Group(_) => self.way_to_unspoken(&self.now(station, None, false)?, seen)?,
+                .find_map(|member| self.way_to_missing(member, seen))?,
+            Outbound::Group(_) => self.way_to_missing(&self.now(station, None, false)?, seen)?,
         };
         way.push(Arc::clone(station));
         Some(way)
@@ -472,8 +497,12 @@ impl Stations {
         }
     }
 
-    /// Notes that a connection through a group came about.
+    /// Notes that a connection through a group came about. One that goes out directly, or ends here, tells nothing of a proxy.
     pub(crate) fn note_success(chain: &[Arc<Station>]) {
+        let kind = chain.first().and_then(|last| last.kind());
+        if !kind.is_some_and(|kind| outbound::is_way(kind) && !outbound::is_direct(kind)) {
+            return;
+        }
         for station in chain
             .iter()
             .filter(|one| one.group().is_some_and(is_tested))
@@ -486,11 +515,20 @@ impl Stations {
     }
 
     /// Notes that a connection failed. If that happens again and again, the members of the groups on its way are tested.
-    pub(crate) fn note_failure(tunnel: &Arc<Tunnel>, chain: &[Arc<Station>], why: &Failure) {
+    pub(crate) fn note_failure(
+        tunnel: &Arc<Tunnel>,
+        chain: &[Arc<Station>],
+        network: Network,
+        why: &Failure,
+    ) {
         use ProxyKind as K;
         for pair in chain.windows(2) {
             let [member, station] = pair else { continue };
-            let Some(group) = station.group().filter(|group| is_tested(group)) else {
+            // As with the reference, only `url-test` minds if there is no way for packets.
+            let counts = |group: &&Group| {
+                group.kind == GroupKind::UrlTest || is_tested(group) && network != Network::Udp
+            };
+            let Some(group) = station.group().filter(counts) else {
                 continue;
             };
             // These have nothing to test.
@@ -518,7 +556,8 @@ impl Stations {
                     memory.failed = 0;
                     false
                 } else {
-                    memory.failed >= usize::try_from(group.max_failed_times).unwrap_or(usize::MAX)
+                    // A number below zero is reached at once.
+                    memory.failed >= usize::try_from(group.max_failed_times).unwrap_or(0)
                 }
             };
             if !is_enough || memory.is_testing {
@@ -769,7 +808,7 @@ mod tests {
     use crate::config::raw::Profile;
     use crate::config::{Config, Group, Outbound, Strategy, Surroundings};
     use crate::outbound::Failure;
-    use crate::rules::Connection;
+    use crate::rules::{Connection, Network};
     use crate::tunnel::Hub;
 
     const PAGE: &str = "http://page.example/";
@@ -940,7 +979,9 @@ mod tests {
 proxy-groups:
 - {name: of, type: select, proxies: [a]}
 - {name: picked, type: select, proxies: [of, a]}
-- {name: fast, type: url-test, url: ' ', proxies: [of, a, h], max-failed-times: 3}";
+- {name: fast, type: url-test, url: ' ', proxies: [of, a, h], max-failed-times: 3}
+- {name: brief, type: fallback, url: ' ', proxies: [of], max-failed-times: 2, timeout: 50}
+- {name: hasty, type: fallback, url: ' ', proxies: [of], max-failed-times: -1}";
         let config = Config::new(
             Profile::read(text.as_bytes()).unwrap(),
             &Surroundings::default(),
@@ -955,7 +996,8 @@ proxy-groups:
                 (memory.failed, memory.fast_since) = (0, Some(Instant::now()));
             }
             for _ in 0..times {
-                Stations::note_failure(&tunnel, &[Arc::clone(&member), Arc::clone(&group)], why);
+                let chain = [Arc::clone(&member), Arc::clone(&group)];
+                Stations::note_failure(&tunnel, &chain, Network::Tcp, why);
             }
             // The test ends at once, as there is no page.
             while super::lock(&group.memory).is_testing {
@@ -978,6 +1020,41 @@ proxy-groups:
         };
         assert!(!looks_again("h", "fast", &unsupported, 3).await);
         assert!(!looks_again("of", "picked", &refused, 3).await);
+
+        // What comes about through a proxy shows that it works. Directly it tells nothing.
+        let fast = find("fast");
+        let count_after = |member: &str| {
+            super::lock(&fast.memory).failed = 2;
+            Stations::note_success(&[find(member), Arc::clone(&fast)]);
+            super::lock(&fast.memory).failed
+        };
+        assert_eq!(count_after("h"), 0);
+        for member in ["a", "REJECT"] {
+            assert_eq!(count_after(member), 2, "{member}");
+        }
+        // Failures that are too far apart do not add up.
+        let brief = find("brief");
+        let fail = |name: &str, network| {
+            Stations::note_failure(&tunnel, &[find("of"), find(name)], network, &any);
+        };
+        let fails = || fail("brief", Network::Tcp);
+        fails();
+        tokio::time::sleep(std::time::Duration::from_millis(60)).await;
+        fails();
+        fails();
+        {
+            let memory = super::lock(&brief.memory);
+            assert_eq!((memory.failed, memory.is_testing), (1, false));
+        }
+        // That there is no way for packets counts for `url-test` only.
+        fail("brief", Network::Udp);
+        assert_eq!(super::lock(&brief.memory).failed, 1);
+        super::lock(&fast.memory).failed = 0;
+        fail("fast", Network::Udp);
+        assert_eq!(super::lock(&fast.memory).failed, 1);
+        // A limit below zero is reached with the second failure.
+        assert!(!looks_again("of", "hasty", &any, 1).await);
+        assert!(looks_again("of", "hasty", &any, 2).await);
     }
 
     #[test]

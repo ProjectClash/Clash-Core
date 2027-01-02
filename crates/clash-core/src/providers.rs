@@ -6,8 +6,7 @@ use std::time::{Duration, Instant};
 
 use tokio::sync::Semaphore;
 
-use crate::config::{Group, ProxyProvider, Source};
-use crate::rules::Ranges;
+use crate::config::{Group, Page, ProxyProvider, Source};
 use crate::stations::{Station, join_all, patience};
 use crate::tunnel::Tunnel;
 use crate::url;
@@ -21,11 +20,9 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// The page that proxies are tested with.
-#[derive(Debug)]
-struct Page {
-    url: String,
-    expected: Ranges<u16>,
+/// Reads a number of seconds. None are less than that.
+fn seconds(number: isize) -> Duration {
+    Duration::from_secs(u64::try_from(number).unwrap_or(0))
 }
 
 /// Where the proxies of a provider come from.
@@ -41,7 +38,7 @@ pub struct Provider {
     name: String,
     source: ProxySource,
     stations: Arc<[Arc<Station>]>,
-    page: Page,
+    pages: Vec<Page>,
     interval: Duration,
     is_lazy: bool,
     patience: Duration,
@@ -58,12 +55,12 @@ impl fmt::Debug for Provider {
 }
 
 impl Provider {
-    fn new(name: &str, source: ProxySource, stations: Vec<Arc<Station>>, page: Page) -> Self {
+    fn new(name: &str, source: ProxySource, stations: Vec<Arc<Station>>, pages: Vec<Page>) -> Self {
         Self {
             name: name.to_owned(),
             source,
             stations: stations.into(),
-            page,
+            pages,
             interval: Duration::ZERO,
             is_lazy: true,
             patience: patience(0),
@@ -72,30 +69,28 @@ impl Provider {
         }
     }
 
-    /// Makes one of `proxy-providers`, with the proxies that the profile has itself. Its file is not read yet, and nothing
-    /// is tested.
+    /// Makes one of `proxy-providers`, with the proxies that the profile has itself. Its file is not read yet.
     pub fn of_profile(provider: &ProxyProvider) -> Self {
         let own = provider.proxies.iter();
         let stations = own.map(|one| Station::new(Arc::clone(one))).collect();
-        let page = Page {
-            url: String::new(),
-            expected: Ranges::default(),
-        };
         let source = ProxySource::Profile(provider.source.clone());
-        Self::new(&provider.name, source, stations, page)
+        let pages = provider.tests.pages.clone();
+        Self {
+            interval: seconds(provider.tests.interval),
+            is_lazy: provider.health_check.lazy,
+            patience: patience(provider.health_check.timeout),
+            ..Self::new(&provider.name, source, stations, pages)
+        }
     }
 
     /// Makes one of the proxies that a group names.
     pub fn of_group(group: &Group, stations: Vec<Arc<Station>>) -> Self {
-        let page = Page {
-            url: group.url.clone(),
-            expected: group.expected_status.clone(),
-        };
+        let page = Page::new(&group.url, group.expected_status.clone());
         Self {
-            interval: Duration::from_secs(u64::try_from(group.interval).unwrap_or(0)),
+            interval: seconds(group.interval),
             is_lazy: group.lazy,
             patience: patience(group.timeout),
-            ..Self::new(&group.name, ProxySource::Group, stations, page)
+            ..Self::new(&group.name, ProxySource::Group, stations, vec![page])
         }
     }
 
@@ -104,12 +99,17 @@ impl Provider {
         &self.stations
     }
 
-    /// Whether its proxies are known. Those in a file are not, but for what stands in for them.
+    /// Whether all of its proxies are known. Those in a file are not, even if others stand in for them.
     pub(crate) fn was_read(&self) -> bool {
         match &self.source {
-            ProxySource::Profile(source) => *source == Source::Inline || !self.stations.is_empty(),
+            ProxySource::Profile(source) => *source == Source::Inline,
             ProxySource::Group => true,
         }
+    }
+
+    /// Whether it has nothing, not even what stands in for its file.
+    pub(crate) fn lacks_all(&self) -> bool {
+        !self.was_read() && self.stations.is_empty()
     }
 
     /// Notes that it is in use. Then its proxies are tested even if it is lazy.
@@ -123,32 +123,43 @@ impl Provider {
         if tested.is_some_and(|last| last.elapsed() < TEST_LASTS) {
             return;
         }
-        let (url, expected) = (self.page.url.trim(), &self.page.expected);
-        if url.is_empty() {
+        let room = Semaphore::new(TESTS);
+        let mut tests = Vec::new();
+        for page in self.pages.iter().filter(|page| !page.url.is_empty()) {
+            for station in self.stations.iter().filter(|one| page.is_for(one.name())) {
+                tests.push(self.test(tunnel, page, station, &room));
+            }
+        }
+        if tests.is_empty() {
             return;
         }
-        let room = Semaphore::new(TESTS);
-        join_all(self.stations.iter().map(|station| {
-            let room = &room;
-            async move {
-                let _place = room.acquire().await;
-                let (name, shown) = (station.name(), url::shown(url));
-                tunnel
-                    .log
-                    .debug(|| format!("Health Checking, proxy: {name}, url: {shown}"));
-                let result = station.test(tunnel, url, expected, self.patience).await;
-                tunnel.log.debug(|| match result {
-                    Ok(delay) => {
-                        format!("Health Checked, proxy: {name}, url: {shown}, delay: {delay} ms")
-                    }
-                    Err(why) => {
-                        format!("Health Checked, proxy: {name}, url: {shown}, error: {why}")
-                    }
-                });
-            }
-        }))
-        .await;
+        join_all(tests).await;
         *tested = Some(Instant::now());
+    }
+
+    /// Tests one proxy with a page, once there is room.
+    async fn test(
+        &self,
+        tunnel: &Arc<Tunnel>,
+        page: &Page,
+        station: &Arc<Station>,
+        room: &Semaphore,
+    ) {
+        let _place = room.acquire().await;
+        let (name, shown) = (station.name(), url::shown(&page.url));
+        tunnel
+            .log
+            .debug(|| format!("Health Checking, proxy: {name}, url: {shown}"));
+        let result = station.test(tunnel, &page.url, &page.expected, self.patience);
+        let result = result.await;
+        tunnel.log.debug(|| match result {
+            Ok(delay) => {
+                format!("Health Checked, proxy: {name}, url: {shown}, delay: {delay} ms")
+            }
+            Err(why) => {
+                format!("Health Checked, proxy: {name}, url: {shown}, error: {why}")
+            }
+        });
     }
 
     /// Tests all proxies again and again.

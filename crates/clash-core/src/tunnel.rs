@@ -434,7 +434,7 @@ impl Tunnel {
             .await
     }
 
-    async fn connect_until(
+    pub(crate) async fn connect_until(
         self: &Arc<Self>,
         station: &Arc<Station>,
         session: &Session,
@@ -453,7 +453,7 @@ impl Tunnel {
                 Ok((stream, Way { chain }))
             }
             Err(why) => {
-                Stations::note_failure(self, &chain, &why);
+                Stations::note_failure(self, &chain, Network::Tcp, &why);
                 Err(why)
             }
         }
@@ -474,7 +474,7 @@ impl Tunnel {
         match opened.unwrap_or_else(|_| Err("context deadline exceeded".into())) {
             Ok(packets) => Ok((packets, Way { chain })),
             Err(why) => {
-                Stations::note_failure(self, &chain, &why);
+                Stations::note_failure(self, &chain, Network::Udp, &why);
                 Err(why)
             }
         }

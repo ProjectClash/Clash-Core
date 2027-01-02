@@ -54,6 +54,44 @@ fields! {
     }
 }
 
+/// A page that the proxies of a provider are tested with.
+#[derive(Clone, Debug, Default)]
+pub struct Page {
+    /// Where it is.
+    pub url: String,
+    /// The answers that count as working.
+    pub expected: Ranges<u16>,
+    /// Only proxies with such a name are tested, if there are any.
+    filters: Vec<Regex>,
+}
+
+impl Page {
+    /// A page for all proxies.
+    #[must_use]
+    pub fn new(url: &str, expected: Ranges<u16>) -> Self {
+        Self {
+            url: url.trim().to_owned(),
+            expected,
+            filters: Vec::new(),
+        }
+    }
+
+    /// Whether a proxy is tested with it.
+    #[must_use]
+    pub fn is_for(&self, name: &str) -> bool {
+        self.filters.is_empty() || self.filters.iter().any(|filter| matches(filter, name))
+    }
+}
+
+/// How the proxies of a provider are tested, by what it says and what the groups say that use it.
+#[derive(Debug, Default)]
+pub struct Tests {
+    /// How often, in seconds. 0 for not at all.
+    pub interval: isize,
+    /// Each page that they are tested with.
+    pub pages: Vec<Page>,
+}
+
 /// One of `proxy-providers`: a file that lists proxies.
 #[derive(Debug)]
 pub struct ProxyProvider {
@@ -67,6 +105,8 @@ pub struct ProxyProvider {
     pub health_check: HealthCheck,
     /// The answers that count as working.
     pub expected_status: Ranges<u16>,
+    /// The same, with what its groups add.
+    pub tests: Tests,
     /// The proxies of an `inline` provider, or those of `payload`, which stand in until the file is there.
     pub proxies: Vec<Arc<Outbound>>,
     /// What to change in each proxy.
@@ -110,12 +150,19 @@ impl ProxyProvider {
         let Some(source) = Source::read(&fields.kind, &fields.path, web, surroundings)? else {
             return error(format!("unsupport vehicle type: {}", fields.kind));
         };
+        let mut tests = Tests::default();
+        if !health_check.url.is_empty() {
+            tests.interval = health_check.interval;
+            let page = Page::new(&health_check.url, expected_status.clone());
+            tests.pages.push(page);
+        }
         let mut provider = Self {
             name: name.to_owned(),
             source,
             interval: fields.interval,
             health_check,
             expected_status,
+            tests,
             proxies: Vec::new(),
             renames: fields.overrides.renames().map_err(Error)?,
             overrides: fields.overrides,
@@ -129,6 +176,37 @@ impl ProxyProvider {
             provider.proxies = provider.take(&fields.payload)?;
         }
         Ok(provider)
+    }
+
+    /// Has the proxies tested with the page of a group, too. A page that is known already stays as it is, but for the names.
+    /// The group says how often if the provider does not.
+    pub(super) fn add_page(
+        &mut self,
+        url: &str,
+        expected: &Ranges<u16>,
+        names: &str,
+        interval: isize,
+    ) -> Result<(), Error> {
+        let page = Page::new(url, expected.clone());
+        if page.url.is_empty() || page.url == self.health_check.url {
+            return Ok(());
+        }
+        if self.tests.interval == 0 {
+            self.tests.interval = interval;
+        }
+        let pages = &mut self.tests.pages;
+        let at = pages.iter().position(|known| known.url == page.url);
+        let at = at.unwrap_or_else(|| {
+            pages.push(page);
+            pages.len() - 1
+        });
+        let names: Vec<_> = (names.split('`').map(str::trim))
+            .filter(|name| !name.is_empty())
+            .collect();
+        pages[at]
+            .filters
+            .extend(filters(&names.join("`"), "filter")?);
+        Ok(())
     }
 
     /// Reads the file of the provider: a list under the key `proxies`, or share links. It may be encrypted with age.
@@ -216,5 +294,71 @@ pub fn types(names: &str) -> Vec<String> {
     match names {
         "" => Vec::new(),
         names => names.split('|').map(str::to_owned).collect(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::config::raw::Profile;
+    use crate::config::{Config, Surroundings};
+
+    /// How often a provider is tested, and with which pages: of each the names that it is for, and whether it wants 204.
+    fn tests(check: &str, groups: &str) -> (isize, Vec<(String, String, bool)>) {
+        let text = format!(
+            "proxy-providers: {{own: {{type: inline, payload: [{{name: a, type: direct}}, {{name: b, type: direct}}]{check}}}}}
+proxy-groups: [{groups}]"
+        );
+        let profile = Profile::read(text.as_bytes()).unwrap();
+        let config = Config::new(profile, &Surroundings::default()).unwrap();
+        let tests = &config.outbounds.providers["own"].tests;
+        let pages = tests.pages.iter().map(|page| {
+            let names = ["a", "b"].into_iter().filter(|name| page.is_for(name));
+            let wants_204 = page.expected.holds(&204) && !page.expected.holds(&200);
+            (page.url.clone(), names.collect(), wants_204)
+        });
+        (tests.interval, pages.collect())
+    }
+
+    #[test]
+    fn groups_add_their_pages() {
+        let check = |more: &str| format!(", health-check: {{enable: true, {more}}}");
+        let group = |name: &str, more: &str| {
+            format!("{{name: {name}, type: fallback, use: [own], {more}}}")
+        };
+        let page =
+            |url: &str, names: &str, wants_204| (url.to_owned(), names.to_owned(), wants_204);
+        // Without a page of its own, a provider is not tested. A group that names none adds none.
+        assert_eq!(
+            tests(&check("interval: 7"), &group("g", "interval: 5")),
+            (0, vec![])
+        );
+        assert_eq!(
+            tests(&check("url: p"), &group("g", "interval: 5")),
+            (300, vec![page("p", "ab", false)])
+        );
+        // The group says how often only if nobody did before.
+        let groups = [
+            group(
+                "g",
+                "url: ' q ', interval: 5, filter: a, expected-status: 204",
+            ),
+            group("h", "url: q, interval: 6, filter: ' `c'"),
+            group("i", "url: r, interval: 6, filter: '`'"),
+        ]
+        .join(", ");
+        let all = vec![page("q", "a", true), page("r", "ab", false)];
+        assert_eq!(tests("", &groups), (5, all.clone()));
+        let (interval, pages) = tests(&check("url: p, interval: 9"), &groups);
+        assert_eq!((interval, &pages[1..]), (9, &all[..]));
+        let twice = [
+            group("g", "url: q, interval: 5, filter: a"),
+            group("h", "url: q, filter: b"),
+        ]
+        .join(", ");
+        assert_eq!(tests("", &twice), (5, vec![page("q", "ab", false)]));
+        // Its own page stays its own.
+        let same = group("g", "url: p, interval: 5, filter: a");
+        let off = ", health-check: {enable: false, url: p}";
+        assert_eq!(tests(off, &same), (0, vec![page("p", "ab", false)]));
     }
 }

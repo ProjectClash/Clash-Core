@@ -29,6 +29,26 @@
         "#2 GET / HTTP/1.1 | host: $web | user-agent: test <>"
       ]
     },
+    "fallback/login": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 HEAD /empty HTTP/1.1 | authorization: Basic bWU6JHNlY3JldA== | host: $web | user-agent: Go-http-client/1.1 <>",
+        "#2 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "fallback/login-name": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 HEAD /empty HTTP/1.1 | authorization: Basic bWU6 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "#2 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
     "fallback/no-page": {
       "read": [
         "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
@@ -302,6 +322,60 @@
       ],
       "names": [
         "names/tcp: A which.example."
+      ]
+    },
+    "providers/disabled-page": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>"
+      ]
+    },
+    "providers/filter": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>"
+      ]
+    },
+    "providers/no-interval-with-proxies": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>"
+      ]
+    },
+    "providers/page-of-both": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "#2 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "providers/page-of-group": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "#2 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "providers/page-of-group-untested": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>"
+      ]
+    },
+    "providers/page-of-provider": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "#2 GET / HTTP/1.1 | host: $web | user-agent: test <>"
       ]
     },
     "rules/packets": {

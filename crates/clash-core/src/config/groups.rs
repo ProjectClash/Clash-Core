@@ -238,7 +238,11 @@ impl Outbounds {
     }
 
     /// Reads one of `proxy-groups`. All that it names has to be there already.
-    pub(super) fn read_group(&self, map: &Map<Value>, proxies: &[String]) -> Result<Group, Error> {
+    pub(super) fn read_group(
+        &mut self,
+        map: &Map<Value>,
+        proxies: &[String],
+    ) -> Result<Group, Error> {
         let mut fields = GroupFields::default();
         if fields::read(map, Names::AnyCase, &mut fields).is_err()
             || fields.kind.is_empty()
@@ -296,6 +300,8 @@ impl Outbounds {
                 None => return Err(wrong(format!("'{name}' not found"))),
             }
         }
+        // A page that the group does not name itself is no affair of its providers.
+        let (own_url, own_interval) = (fields.url.clone(), fields.interval);
         if fields.url.is_empty() {
             let url = if test_url.is_empty() {
                 DEFAULT_TEST_URL
@@ -349,6 +355,13 @@ impl Outbounds {
         let own_filters = filters(&fields.filter, "filter").map_err(|why| wrong(why.0))?;
         let exclude_filters =
             filters(&fields.exclude_filter, "excludeFilter").map_err(|why| wrong(why.0))?;
+        for name in &fields.providers {
+            if let Some(provider) = self.providers.get_mut(name) {
+                provider
+                    .add_page(&own_url, &expected_status, &fields.filter, own_interval)
+                    .map_err(|why| wrong(why.0))?;
+            }
+        }
         let or_usual = |number: isize, usual| if number == 0 { usual } else { number };
         Ok(Group {
             kind,
