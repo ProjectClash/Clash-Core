@@ -218,6 +218,10 @@ async fn a_server_that_says_no_is_heard() {
                 "malformed HTTP status code \"2000\"",
             ),
             (
+                "HTTP/1.1 2x0 OK\r\n\r\n",
+                "malformed HTTP status code \"2x0\"",
+            ),
+            (
                 "HTTP/1.1 200 OK\r\nbad\r\n\r\nx",
                 "malformed MIME header: missing colon: \"bad\"",
             ),
@@ -276,10 +280,12 @@ async fn a_stream_that_holds_bytes_back_is_told_to_send_them() {
         let client = Box::new(BufWriter::new(client));
         let options = HttpTransport::default();
         let mut stream = open(client, "a.test", &options).await.unwrap();
+        // Writing nothing does not use up the request.
+        assert_eq!(stream.write(b"").await.unwrap(), 0);
         stream.write_all(b"hello").await.unwrap();
         stream.flush().await.unwrap();
         let mut heard = Vec::new();
-        while !heard.ends_with(b"\r\n\r\nhello") {
+        while !heard.ends_with(b"Content-Length: 5\r\n\r\nhello") {
             heard.push(server.read_u8().await.unwrap());
         }
         // Who is gone is noticed when something is written.

@@ -3,7 +3,10 @@
 //! What differs from the reference, on purpose:
 //!
 //! - Without `packet-encoding` a connection has one target for all packets. The reference sends those for another target to
-//!   the first one as well. Here they are dropped.
+//!   the first one as well. Here they are dropped, and so is a packet that holds nothing, as that would end the connection.
+//! - With a target in front, a packet goes as one chunk. The reference cuts it after 15,000 bytes, and some servers take each
+//!   part for a packet of its own. One that has no room beside padding is dropped.
+//! - Packets that come from a name are dropped. The reference hands the name on, for which there is no place here.
 //! - The first part of an answer has to have the sign of the request. The reference does not look at it.
 //! - The first part of a frame may be 512 bytes long, which is more than any address needs.
 //! - Padding behind a request is zeros. The reference has there whatever was in the memory before.
@@ -26,7 +29,7 @@ mod tests;
 
 use std::future::poll_fn;
 use std::io;
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::Error;
@@ -90,7 +93,8 @@ fn encoding(options: &Vmess) -> Encoding {
 fn security(name: &str) -> Result<Option<Security>, Error> {
     let name = name.to_lowercase();
     Ok(Some(match &*name {
-        // The one that the machine is quicker with, by the same list as in the reference.
+        // The one that the machine is quicker with. The reference has one more machine in its list, which nothing here is
+        // built for.
         "auto" if cfg!(any(target_arch = "x86_64", target_arch = "aarch64")) => Security::Aes,
         "auto" => Security::ChaCha,
         "aes-128-gcm" => Security::Aes,
@@ -293,12 +297,25 @@ async fn open(options: &Vmess, way: &dyn Way) -> io::Result<BoxStream> {
     wrapped.map_err(|why| failed(way, why))
 }
 
+/// Reads an address that is text, as the reference does: it may stand in brackets, and one of IPv6 may say where it is good,
+/// which tells nothing to a server.
+fn read_ip(text: &str) -> Option<IpAddr> {
+    let inside = text
+        .strip_prefix('[')
+        .and_then(|text| text.strip_suffix(']'));
+    let text = inside.unwrap_or(text);
+    match text.split_once('%') {
+        Some((ip, zone)) if !zone.is_empty() => ip.parse().ok().map(IpAddr::V6),
+        _ => text.parse().ok(),
+    }
+}
+
 /// A target as it is told to a server. An address that is written as a name is one.
 fn target(to: Address<'_>) -> Address<'_> {
     match to {
-        Address::Name(name, port) => match name.parse() {
-            Ok(ip) => Address::Ip(SocketAddr::new(ip, port)),
-            Err(_) => to,
+        Address::Name(name, port) => match read_ip(name) {
+            Some(ip) => Address::Ip(SocketAddr::new(ip, port)),
+            None => to,
         },
         Address::Ip(_) => to,
     }
