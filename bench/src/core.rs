@@ -1,11 +1,12 @@
 //! The two programs: how they are built and started, and what the system says about them.
 
-use std::net::TcpStream;
+use std::net::{SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 use std::{env, fs};
 
+use crate::load::{self, Target};
 use crate::{Result, wait_for};
 
 /// Where both cores listen, one after the other. The profiles name it.
@@ -80,17 +81,19 @@ impl Binaries {
         Ok(took)
     }
 
-    /// Starts a core, and waits until it can be connected to.
-    pub fn start(&self, side: usize, profile: &str) -> Result<Running> {
-        let taken = || TcpStream::connect(("127.0.0.1", PORT)).is_ok();
-        if taken() {
+    /// Starts a core, and waits until a connection to `echo` goes all the way. That it listens says less: mihomo closes what
+    /// comes before all of it has started.
+    pub fn start(&self, side: usize, profile: &str, echo: SocketAddr) -> Result<Running> {
+        if TcpStream::connect(("127.0.0.1", PORT)).is_ok() {
             return Err(format!("something listens on port {PORT} already").into());
         }
         let child = self.command(side, profile)?.spawn()?;
         let mut core = Running { child, port: PORT };
-        wait_for("a core to listen", || match core.child.try_wait()? {
-            Some(status) => Err(format!("{} ended: {status}", self.names[side]).into()),
-            None => Ok(taken()),
+        wait_for("a core to pass something on", || {
+            match core.child.try_wait()? {
+                Some(status) => Err(format!("{} ended: {status}", self.names[side]).into()),
+                None => Ok(load::alone(PORT, Target::address(echo), 1).is_ok()),
+            }
         })?;
         Ok(core)
     }

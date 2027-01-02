@@ -137,7 +137,7 @@ fn traffic(
     time: Duration,
     add: Add,
 ) -> Result<()> {
-    let core = binaries.start(side, &profile::small(servers.address))?;
+    let core = binaries.start(side, &profile::small(servers.address), servers.echo)?;
     // Whatever is made only once is not what is looked for.
     load::alone(core.port, Target::address(servers.echo), 200)?;
 
@@ -185,7 +185,7 @@ fn traffic(
 
 /// Memory with connections that are open and say nothing.
 fn quiet(binaries: &Binaries, side: usize, servers: &Servers, add: Add) -> Result<()> {
-    let core = binaries.start(side, &profile::small(servers.address))?;
+    let core = binaries.start(side, &profile::small(servers.address), servers.echo)?;
     let mut look = |core: &Running, what: &str| -> Result<()> {
         let (own, all) = core.memory()?;
         add(&format!("memory, {what}"), "MB", Better::Less, own);
@@ -229,7 +229,7 @@ fn matching(binaries: &Binaries, side: usize, servers: &Servers, add: Add) -> Re
         ("small", profile::small(servers.address)),
         ("large", profile::large(servers.address)),
     ] {
-        let core = binaries.start(side, &text)?;
+        let core = binaries.start(side, &text, servers.echo)?;
         load::crowd(core.port, Target::name(servers.echo), 1_000)?;
         let before = core.cpu()?;
         load::crowd(core.port, Target::name(servers.echo), CROWD)?;
