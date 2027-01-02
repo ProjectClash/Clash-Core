@@ -15,7 +15,8 @@ pub const PORT: u16 = 17_890;
 
 /// Starts a core and says which process it is. It ends with the program that holds the other end of the input, however that
 /// ends, so that none is left behind on the port.
-const WATCHED: &str = r#""$0" "$@" >"$LOG" 2>&1 & echo $!; read -r _; kill -9 $!; wait $!"#;
+const WATCHED: &str =
+    r#""$0" "$@" >"$LOG" 2>&1 & exec 2>/dev/null; echo $!; read -r _; kill -9 $!; wait $!"#;
 /// How much of what a core said is shown if it fails.
 const LAST_LINES: usize = 10;
 
