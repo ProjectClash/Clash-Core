@@ -69,7 +69,9 @@
       "line": 293,
       "why": "free_port() lets go of its port before it returns, so the second call may give the same number. The core then closes the SOCKS port and opens the HTTP port with that number, and the assertion that nothing listens on `first` fails. That is a panic and not Why::Taken, so with_free_ports does not try again. It is rare with the usual range of ports, and frequent with a small one. The two have to differ.",
       "proof": "#!/usr/bin/env bash\n# In a network of its own with few ports to give out, two calls of free_port() soon give the same one.\nset -u\ncargo test --offline --locked -p clash --test program --no-run || exit 2\ndir=$(mktemp -d) || exit 2\ntrap 'rm -rf \"$dir\"' EXIT\ncat > \"$dir/up.py\" <<'P'\nimport fcntl, os, socket, struct, sys\ns = socket.socket()\nfcntl.ioctl(s, 0x8914, struct.pack(\"16sh14x\", b\"lo\", 0x49))\ns.close()\nwith open(\"/proc/sys/net/ipv4/ip_local_port_range\", \"w\") as f:\n    f.write(\"40000 40015\")\nos.execvp(sys.argv[1], sys.argv[1:])\nP\nin_net() { unshare $how python3 -I \"$dir/up.py\" \"$@\"; }\nhow=-rn; in_net true || { how=-n; in_net true; } || exit 3\nfor _ in $(seq 60); do\n  out=$(in_net timeout 150 cargo test --offline --locked -p clash --test program a_changed_profile_is_read_again -- --exact 2>&1)\n  code=$?\n  # Only what the same number for both leads to counts.\n  grep -Eq 'assertion failed: TcpStream::connect\\(\\(\"127.0.0.1\", first\\)\\).is_err\\(\\)' <<<\"$out\" && { tail -12 <<<\"$out\"; exit 10; }\n  [ \"$code\" = 0 ] && ! grep -q '1 passed' <<<\"$out\" && exit 4\ndone\nexit 0\n",
-      "status": "proven"
+      "status": "proven",
+      "answer": "Let through: true, and rare. It takes a system that gives the same number twice in a row, out of some 28,000, and the test then fails aloud though the core is right. It is in #64, where the tests of a reload are written anew.",
+      "answered_for": "c0929024bd886f3aef78e91ffcc15534e46434ba755786202ec2d47e368ba123"
     }
   ]
 }
