@@ -123,9 +123,23 @@ struct Senders {
     /// How many there are in this turn until now, and how many there were in the one before.
     now: usize,
     before: usize,
+    /// How much may be announced, in all and by each of them.
+    all: usize,
+    each: usize,
 }
 
 impl Senders {
+    fn new(all: usize, since: Instant) -> Self {
+        Self {
+            turn: 1,
+            since,
+            now: 0,
+            before: 0,
+            all,
+            each: all.max(LEAST),
+        }
+    }
+
     /// Counts one, unless it was counted in this turn.
     fn count(&mut self, counted: &mut u64, now: Instant) {
         let past = now.saturating_duration_since(self.since);
@@ -136,11 +150,8 @@ impl Senders {
         if *counted != self.turn {
             *counted = self.turn;
             self.now += 1;
+            self.each = (self.all / self.now.max(self.before)).max(LEAST);
         }
-    }
-
-    fn many(&self) -> usize {
-        self.now.max(self.before).max(1)
     }
 }
 
@@ -178,12 +189,7 @@ impl Stack {
             ids: HashMap::with_hasher(Quick::new()),
             waiting: 0,
             held: 0,
-            senders: Senders {
-                turn: 1,
-                since: start,
-                now: 0,
-                before: 0,
-            },
+            senders: Senders::new(options.announced, start),
             due: BTreeSet::new(),
             ready: VecDeque::new(),
             answers: VecDeque::new(),
@@ -421,8 +427,7 @@ impl Stack {
         let most = before + self.options.all.saturating_sub(self.held);
         let most = most.max(LEAST).min(self.options.each);
         // What was not read yet has arrived, so that only the rest can get lost.
-        let share = (self.options.announced / self.senders.many()).max(LEAST);
-        let received = most.min(connection.unread().saturating_add(share));
+        let received = most.min(connection.unread().saturating_add(self.senders.each));
         connection.limit(u32::try_from(received).unwrap_or(u32::MAX), most);
         let changed = change(connection, flow.abandoned.is_some());
         self.held = self.held + connection.held() - before;
