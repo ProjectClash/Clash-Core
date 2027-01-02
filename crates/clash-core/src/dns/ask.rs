@@ -14,8 +14,8 @@ use tokio::time::{Instant, timeout};
 use tokio_rustls::client::TlsStream;
 
 use super::message::{A, AAAA, Message, OPT, Piece, Record};
-use super::system::Servers;
-use super::{Asking, Resolver, first_of};
+use super::system::{self, Servers};
+use super::{Asking, Part, Resolver, first_of};
 use crate::base64;
 use crate::config::{NameServer, Transport};
 use crate::stream::BoxStream;
@@ -102,6 +102,10 @@ pub struct Connector {
     way: Way,
     /// Finds the address of the server itself.
     finder: Option<Arc<Resolver>>,
+    /// Whether it would have to listen on this machine, where nobody but the core can.
+    is_absent: bool,
+    /// Whether it was told that it is left out.
+    was_told: AtomicBool,
 }
 
 impl fmt::Debug for Connector {
@@ -114,6 +118,23 @@ impl fmt::Debug for Connector {
 fn host_and_port(address: &str) -> (&str, u16) {
     let (host, port) = crate::net::split_host_port(address).unwrap_or((address, "0"));
     (host, port.parse().unwrap_or(0))
+}
+
+/// The address in a host, which may also be the name that every system has for itself.
+fn own_ip(host: &str) -> Option<IpAddr> {
+    if host.eq_ignore_ascii_case("localhost") {
+        return Some(std::net::Ipv4Addr::LOCALHOST.into());
+    }
+    Some(crate::net::address(host).ok()?.ip.to_canonical())
+}
+
+/// Whether what listens at `listen` is asked at `address`.
+fn is_heard_at(listen: &str, address: &str) -> bool {
+    let ((listen, own), (host, port)) = (host_and_port(listen), host_and_port(address));
+    let fits = |ip: IpAddr| {
+        listen.is_empty() || own_ip(listen).is_some_and(|own| own.is_unspecified() || own == ip)
+    };
+    own != 0 && own == port && own_ip(host).is_some_and(fits)
 }
 
 impl Connector {
@@ -161,15 +182,62 @@ impl Connector {
                 _ => 5,
             }),
             Transport::Quic => Way::Missing("DNS over QUIC"),
+            // The system has asked already, and nobody else may. It tells the servers of the network in use, whichever is named.
+            Transport::Dhcp if system::knows_network() => Way::System {
+                servers: Servers::default(),
+                has_usual: false,
+            },
             Transport::Dhcp => Way::Missing("DNS by DHCP"),
             Transport::Tailscale => Way::Missing("DNS of Tailscale"),
             Transport::EasyTier => Way::Missing("DNS of EasyTier"),
         };
-        Ok(Self {
+        let own = Self {
             server,
             way,
             finder,
+            is_absent: false,
+            was_told: AtomicBool::new(false),
+        };
+        Ok(Self {
+            is_absent: system::is_alone()
+                && (own.host().and_then(own_ip)).is_some_and(|ip| ip.is_loopback()),
+            ..own
         })
+    }
+
+    /// The host that is asked, as the profile names it.
+    fn host(&self) -> Option<&str> {
+        match &self.way {
+            Way::Udp | Way::Tcp | Way::Tls { .. } => Some(host_and_port(&self.server.address).0),
+            Way::Https(way) => Some(host_and_port(&way.0.host).0),
+            _ => None,
+        }
+    }
+
+    /// Whether nobody can be there. Tells it once.
+    fn is_left_out(&self, tunnel: &Tunnel) -> bool {
+        if !self.is_absent {
+            return false;
+        }
+        let (via, address) = (&*self.server.proxy, &*self.server.address);
+        // Behind a proxy this is the address of another machine.
+        let is_here = via.is_empty()
+            || via == "DIRECT"
+            || via != "RULES" && tunnel.stations.get(via).is_none();
+        let dns = &tunnel.config().profile.dns;
+        let is_own = dns.enable
+            && matches!(self.way, Way::Udp | Way::Tcp)
+            && is_heard_at(&dns.listen, address);
+        if !is_here || is_own {
+            return false;
+        }
+        if !self.was_told.swap(true, Ordering::Relaxed) {
+            let shown = self.shown();
+            tunnel.log.warn(|| {
+                format!("[DNS] {shown} is left out: nothing else can listen on this device")
+            });
+        }
+        true
     }
 
     /// The servers of the system, or others if it has none.
@@ -187,6 +255,8 @@ impl Connector {
                 has_usual: true,
             },
             finder: None,
+            is_absent: false,
+            was_told: AtomicBool::new(false),
         }
     }
 
@@ -250,6 +320,13 @@ impl Connector {
         question: &'a Message,
     ) -> Asking<'a, Message> {
         let asked = async move {
+            // No server knows these, and none has to hear of them.
+            if system::knows_network() && system::is_nearby(question.host()) {
+                return system::ask_nearby(question).await;
+            }
+            if self.is_left_out(tunnel) {
+                return Err("nobody can listen there".to_owned());
+            }
             match &self.way {
                 Way::Udp => self.over_udp(tunnel, question).await,
                 Way::Tcp => self.over_tcp(tunnel, question).await,
@@ -262,6 +339,16 @@ impl Connector {
                     let mut all: Vec<_> = servers.all().iter().map(|ip| plain(ip)).collect();
                     if all.is_empty() && *has_usual {
                         all = USUAL.iter().map(|address| plain_at(address)).collect();
+                    } else if all.is_empty() && system::knows_network() {
+                        let others = self.others(tunnel);
+                        if others.is_empty() {
+                            return Err("nobody knows the servers of this network".to_owned());
+                        }
+                        let asked = others.into_iter().map(|one| {
+                            let (tunnel, question) = (Arc::clone(tunnel), question.clone());
+                            async move { one.ask(&tunnel, &question).await }
+                        });
+                        return first_of(asked).await;
                     }
                     let asked = all.into_iter().map(|one| {
                         let (tunnel, question) = (Arc::clone(tunnel), question.clone());
@@ -278,6 +365,53 @@ impl Connector {
             let answer = timeout(PATIENCE, asked).await;
             answer.unwrap_or_else(|_| Err("context deadline exceeded".to_owned()))
         })
+    }
+
+    /// The other servers of the profile, which are asked while nobody knows those of the network in use.
+    fn others(&self, tunnel: &Tunnel) -> Vec<Arc<Server>> {
+        let names = &tunnel.names;
+        // Where others stand beside it they are asked already.
+        let (mut stands, mut is_alone, mut is_for_proxies) = (false, false, false);
+        for resolver in [&names.usual, &names.proxies, &names.direct, &names.finder] {
+            for group in resolver.iter().flat_map(|resolver| resolver.groups()) {
+                if group.iter().any(|one| std::ptr::eq(&*one.connector, self)) {
+                    stands = true;
+                    is_alone |= group.iter().all(|one| one.connector.is_of_system());
+                    is_for_proxies |= std::ptr::eq(resolver, &names.proxies);
+                }
+            }
+        }
+        if stands && !is_alone {
+            return Vec::new();
+        }
+        let usual = names.usual.as_ref();
+        let groups = [
+            usual.map(|usual| &usual.servers),
+            usual.and_then(|usual| Some(&usual.fallback.as_ref()?.servers)),
+            names.finder.as_ref().map(|finder| &finder.servers),
+        ];
+        // To find a server by its name, or through a proxy, may have led here and would do so again.
+        let can_be_asked = |one: &Arc<Server>| {
+            let other = &one.connector;
+            let is_direct = other.server.proxy.is_empty();
+            let has_address = other.host().is_some_and(|host| own_ip(host).is_some());
+            !other.is_of_system()
+                && !other.is_left_out(tunnel)
+                && (self.finder.is_some() || is_direct && has_address)
+                && (is_direct || !is_for_proxies)
+        };
+        for group in groups.into_iter().flatten() {
+            let mut others = group.clone();
+            others.retain(can_be_asked);
+            if !others.is_empty() {
+                return others;
+            }
+        }
+        Vec::new()
+    }
+
+    fn is_of_system(&self) -> bool {
+        matches!(self.way, Way::System { .. })
     }
 
     async fn stream(&self, tunnel: &Arc<Tunnel>, address: &str) -> Result<BoxStream, String> {
@@ -464,6 +598,21 @@ impl Connector {
     }
 }
 
+impl Resolver {
+    /// The servers that are asked together.
+    fn groups(&self) -> Vec<&[Arc<Server>]> {
+        let policy = self.policy.iter().flat_map(|part| match part {
+            Part::Patterns(tree) => tree.values(),
+            Part::List(_, servers) => vec![servers],
+        });
+        let fallback = self.fallback.iter().map(|fallback| &*fallback.servers);
+        (policy.map(|servers| &**servers))
+            .chain([&*self.servers])
+            .chain(fallback)
+            .collect()
+    }
+}
+
 /// The way to a server of the system.
 fn plain(ip: &str) -> Connector {
     plain_at(&if ip.contains(':') {
@@ -484,6 +633,8 @@ fn plain_at(address: &str) -> Connector {
         },
         way: Way::Udp,
         finder: None,
+        is_absent: false,
+        was_told: AtomicBool::new(false),
     }
 }
 
@@ -620,11 +771,6 @@ fn tell_subnet(question: &mut Message, (ip, bits): (IpAddr, u8), always: bool) {
     out.extend([bits, 0]);
     out.extend(octets);
     record.data = vec![Piece::Bytes(out)];
-}
-
-#[cfg(test)]
-fn is_heard_at(listen: &str, address: &str) -> bool {
-    listen == address
 }
 
 #[cfg(test)]
@@ -812,6 +958,21 @@ mod tests {
         ] {
             assert_eq!(is_heard_at(listen, address), is_heard, "{listen} {address}");
         }
+    }
+
+    /// Asks the system that this runs on.
+    #[cfg(target_vendor = "apple")]
+    #[tokio::test]
+    async fn the_system_finds_this_machine_nearby() {
+        let (port, usual) = server([192, 0, 2, 1]).await;
+        let hub = hub(&format!("nameserver: ['127.0.0.1:{port}']"));
+        let mut name = std::process::Command::new("scutil");
+        let name = name.args(["--get", "LocalHostName"]).output().unwrap();
+        let name = String::from_utf8(name.stdout).unwrap();
+        let found = find(&hub, Whose::Any, &format!("{}.local", name.trim())).await;
+        assert!(asked(&usual).is_empty());
+        let found = found.unwrap();
+        assert!(!found.is_empty() && !found.contains(&[192, 0, 2, 1].into()));
     }
 
     #[test]
