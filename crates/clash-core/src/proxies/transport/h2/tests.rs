@@ -1,12 +1,18 @@
 use std::collections::BTreeSet;
 use std::io;
+use std::pin::Pin;
+use std::sync::Arc;
+use std::task::{Context, Poll};
 use std::time::Duration;
 
 use ::h2::server::{self, SendResponse};
 use ::h2::{Reason, RecvStream};
 use ::http::{Request, Response};
 use bytes::Bytes;
-use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream, duplex};
+use tokio::io::{
+    AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufWriter, DuplexStream, ReadBuf, duplex,
+};
+use tokio::sync::Notify;
 use tokio::time::timeout;
 
 use super::open;
@@ -497,6 +503,97 @@ async fn an_answer_that_breaks_off_is_no_end() {
             assert!(!is_end, "{length}");
             assert!(b"back!".starts_with(&read[..]), "{length}");
         }
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_stream_that_holds_bytes_back_is_told_to_send_them() {
+    soon(async {
+        let (client, server) = duplex(1 << 16);
+        let client = Box::new(BufWriter::new(client));
+        let options = options(&["a.test"], "/");
+        let (stream, (mut body, _sender)) = tokio::join!(open(client, &options), async {
+            let (request, mut respond) = accept(server).await;
+            let sender = respond.send_response(answer(200), false).unwrap();
+            (request.into_body(), sender)
+        });
+        let mut stream = stream.unwrap();
+        // Writing nothing waits for nothing.
+        assert_eq!(stream.write(b"").await.unwrap(), 0);
+        stream.write_all(b"hello").await.unwrap();
+        stream.flush().await.unwrap();
+        assert_eq!(body.data().await.unwrap().unwrap(), "hello");
+    })
+    .await;
+}
+
+/// A server must not push, as nobody takes what it does.
+#[tokio::test]
+async fn the_server_is_told_not_to_push() {
+    soon(async {
+        let (client, mut server) = duplex(1 << 16);
+        let options = options(&["a.test"], "/");
+        let opening = tokio::spawn(async move { open(Box::new(client), &options).await });
+        let mut start = [0; 24 + 9];
+        server.read_exact(&mut start).await.unwrap();
+        let length = usize::from(start[24 + 2]);
+        let mut settings = vec![0; length];
+        server.read_exact(&mut settings).await.unwrap();
+        let push = settings.chunks(6).find(|one| one[..2] == [0, 2]);
+        assert_eq!(push, Some(&[0, 2, 0, 0, 0, 0][..]));
+        opening.abort();
+    })
+    .await;
+}
+
+/// Says when it heard that nothing follows.
+struct Ending(DuplexStream, Arc<Notify>);
+
+impl AsyncRead for Ending {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        room: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.0).poll_read(cx, room)
+    }
+}
+
+impl AsyncWrite for Ending {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        Pin::new(&mut self.0).poll_write(cx, buf)
+    }
+
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.0).poll_flush(cx)
+    }
+
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        self.1.notify_one();
+        Pin::new(&mut self.0).poll_shutdown(cx)
+    }
+}
+
+/// TLS says so itself, and must not just stop.
+#[tokio::test]
+async fn the_stream_below_hears_of_the_end() {
+    soon(async {
+        let (client, server) = duplex(1 << 16);
+        let has_ended = Arc::new(Notify::new());
+        let client = Box::new(Ending(client, Arc::clone(&has_ended)));
+        let options = options(&["a.test"], "/");
+        let (stream, _asked) = tokio::join!(open(client, &options), async {
+            let (request, mut respond) = accept(server).await;
+            let sender = respond.send_response(answer(200), false).unwrap();
+            (request, sender)
+        });
+        drop(stream.unwrap());
+        has_ended.notified().await;
     })
     .await;
 }
