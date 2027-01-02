@@ -66,7 +66,8 @@ goes another way for that, one rule decides for all groups: **a group only uses 
 a file, and whether or not such a proxy works.** If that cannot be told, it refuses, and the error names what is lacked.
 
 - `select` uses the member that is picked, or the first one if none is, as long as the profile itself has it. If the pick is
-  not there and a file was not read, it refuses, as the pick may be in the file.
+  not there and a file was not read, it refuses, as the pick may be in the file. A name that the profile has itself means that
+  proxy, also if the file may have another one of that name.
 - `fallback` uses the first member that works, as long as it knows of all before it whether they do.
 - `url-test` and `load-balance` have to know all members, as each of them counts.
 - A group within a group counts as what it leads to now. If its last test came to something that is lacked, that test says
