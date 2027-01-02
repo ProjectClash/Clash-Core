@@ -1,0 +1,27 @@
+# What the machine can do, for the code to be held against. It is not a check: the numbers of two runs differ.
+name: Limits
+
+on:
+  push:
+    branches: [ticket/75]
+
+permissions: {}
+
+concurrency:
+  group: limits-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tunnel:
+    name: Tunnel device
+    runs-on: macos-26
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustc --edition 2024 -O -o "$RUNNER_TEMP/tunnel" limits/tunnel.rs
+      - run: sysctl machdep.cpu.brand_string hw.ncpu hw.memsize kern.osproductversion kern.ipc.maxsockbuf
+      - run: sudo "$RUNNER_TEMP/tunnel"
