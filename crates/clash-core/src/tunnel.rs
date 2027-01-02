@@ -3,19 +3,20 @@
 use std::collections::HashMap;
 use std::io;
 use std::net::{IpAddr, SocketAddr};
-use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, PoisonError, RwLock, Weak};
-use std::task::{Context, Poll, ready};
+use std::pin::Pin;
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, RwLock, Weak};
+use std::task::{Context, Poll, Waker, ready};
 use std::time::{Duration, SystemTime};
 
-use tokio::io::ReadBuf;
+use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::sync::Notify;
 use tokio::task::JoinSet;
 use tokio::time::error::Elapsed;
 use tokio::time::{Instant, sleep, timeout_at};
 
 use crate::config::raw::{FindProcessMode, Mode};
-use crate::config::{Config, HostValue, IpVersion, Outbound, Proxy, ProxyKind};
+use crate::config::{Config, HostValue, IpVersion, Outbound, ProxyKind};
 use crate::dns::{self, Names, Resolver, Whose};
 use crate::log::Log;
 use crate::outbound::{self, Failure, Until};
@@ -25,7 +26,7 @@ use crate::process;
 use crate::rules::{Connection, Inbound, Looked, Need, Network, Rule, RuleList, RuleType};
 use crate::socket::Setup;
 use crate::stations::{Chain, Station, Stations};
-use crate::stream::{BoxStream, Counted, Holding, Traffic};
+use crate::stream::{BoxStream, Counted, Traffic};
 
 /// How long it may take to get to a target.
 pub const DIAL_TIMEOUT: Duration = Duration::from_secs(5);
@@ -117,12 +118,28 @@ pub struct Open {
     /// How much went through it.
     pub traffic: Arc<Traffic>,
     closed: Notify,
+    is_closed: AtomicBool,
+    /// What the core holds itself. Nobody waits for the end of that.
+    held: OnceLock<Weak<dyn Held>>,
 }
 
 impl Open {
     /// Ends the connection.
     pub fn close(&self) {
+        self.is_closed.store(true, Ordering::SeqCst);
+        if let Some(held) = self.held.get().and_then(Weak::upgrade) {
+            held.end();
+        }
         self.closed.notify_one();
+    }
+
+    /// Has `held` end with the connection, also if that is over already.
+    fn hold(&self, held: &Arc<impl Held + 'static>) {
+        let own: Weak<dyn Held> = Arc::downgrade(held) as Weak<dyn Held>;
+        let _ = self.held.set(own);
+        if self.is_closed.load(Ordering::SeqCst) {
+            held.end();
+        }
     }
 
     /// Waits until someone else ends the connection.
@@ -165,6 +182,8 @@ impl Connections {
             start: SystemTime::now(),
             traffic: Arc::default(),
             closed: Notify::new(),
+            is_closed: AtomicBool::new(false),
+            held: OnceLock::new(),
         });
         let mut all = self.open.lock().unwrap_or_else(PoisonError::into_inner);
         all.insert(open.id, Arc::clone(&open));
@@ -459,15 +478,16 @@ impl Tunnel {
         self: &Arc<Self>,
         station: &Arc<Station>,
         session: &Session,
-        until: impl Into<Until<'_>>,
+        until: impl Into<Until>,
     ) -> Result<(BoxStream, Way), Failure> {
         let until = until.into();
+        let end = until.end;
         let chain = self
             .stations
             .chain(station, Some(&session.connection), true);
         let proxy = self.last_of(&chain)?;
         let opened = outbound::connect(self, proxy, session, until);
-        let opened = timeout_at(until.end, opened).await;
+        let opened = timeout_at(end, opened).await;
         self.opened(chain.stations, None, opened)
     }
 
@@ -477,20 +497,24 @@ impl Tunnel {
         chain: Chain,
         session: &Session,
         to: IpAddr,
-        until: impl Into<Until<'_>>,
+        until: impl Into<Until>,
     ) -> Result<(BoxPackets, Way), Failure> {
         let until = until.into();
+        let end = until.end;
         let proxy = self.last_of(&chain)?;
         let opened = outbound::packets(self, proxy, session, to, until);
-        let opened = timeout_at(until.end, opened).await;
+        let opened = timeout_at(end, opened).await;
         self.opened(chain.stations, Some(to), opened)
     }
 
     /// The proxy at the end of a way, unless nothing may go there.
-    pub(crate) fn last_of<'a>(self: &Arc<Self>, chain: &'a Chain) -> Result<&'a Proxy, Failure> {
+    pub(crate) fn last_of<'a>(
+        self: &Arc<Self>,
+        chain: &'a Chain,
+    ) -> Result<&'a Arc<Station>, Failure> {
         let last = &chain.stations[0];
         match (&chain.refusal, &*last.outbound) {
-            (None, Outbound::Proxy(proxy)) => Ok(proxy),
+            (None, Outbound::Proxy(_)) => Ok(last),
             (refusal, _) => {
                 Stations::note_refusal(self, last);
                 Err(refusal.clone().unwrap_or_else(|| "no way out".into()))
@@ -619,7 +643,7 @@ impl Tunnel {
         let (stream, way) = opened.inspect_err(|why| self.tell_failure(&session, &route, why))?;
         self.tell(&session, &route, &way.chain);
         let guard = self.add_own(session, route.rule, &way);
-        Ok(Box::new(Holding(guard.count(stream), guard)))
+        Ok(KeptStream::keep(stream, guard))
     }
 
     /// Opens a way for packets to a server of DNS. Gives its address, too.
@@ -653,7 +677,7 @@ impl Tunnel {
         let (packets, way) = opened.inspect_err(|why| self.tell_failure(&session, &route, why))?;
         self.tell(&session, &route, &way.chain);
         let guard = self.add_own(session, route.rule, &way);
-        Ok((Box::new(Tracked { packets, guard }), to))
+        Ok((KeptPackets::keep(packets, guard), to))
     }
 
     /// Finds what `dialer-proxy` names.
@@ -674,13 +698,24 @@ impl Tunnel {
         self: &Arc<Self>,
         name: &str,
         host: &str,
-        port: u16,
-        until: Until<'_>,
+        number: isize,
+        until: Until,
     ) -> Result<BoxStream, Failure> {
-        let (station, session) = (self.dialer(name)?, Session::inner(host, port));
-        let (stream, way) = self.connect_until(station, &session, until).await?;
-        let guard = self.add_own(session, None, &way);
-        Ok(Box::new(Holding(guard.count(stream), guard)))
+        let station = Arc::clone(self.dialer(name)?);
+        // As in the reference, a port that is none is 0. Nobody is there.
+        let port = u16::try_from(number).unwrap_or(0);
+        let session = Session::inner(outbound::host_of(host, number)?, port);
+        let (tunnel, is_deep) = (Arc::clone(self), until.is_deep());
+        let opening = async move {
+            let (stream, way) = tunnel.connect_until(&station, &session, until).await?;
+            let guard = tunnel.add_own(session, None, &way);
+            Ok(KeptStream::keep(stream, guard))
+        };
+        if is_deep {
+            outbound::apart::stream(opening).await
+        } else {
+            opening.await
+        }
     }
 
     /// Opens a way for packets to the server of a proxy by what its `dialer-proxy` names.
@@ -688,16 +723,25 @@ impl Tunnel {
         self: &Arc<Self>,
         name: &str,
         to: SocketAddr,
-        until: Until<'_>,
+        until: Until,
     ) -> Result<BoxPackets, Failure> {
-        let station = self.dialer(name)?;
+        let station = Arc::clone(self.dialer(name)?);
         let mut session = Session::inner("", to.port());
         session.connection.network = Network::Udp;
         session.connection.dst_ip = Some(to.ip());
-        let chain = (self.stations).chain(station, Some(&session.connection), true);
-        let (packets, way) = self.open_packets(chain, &session, to.ip(), until).await?;
-        let guard = self.add_own(session, None, &way);
-        Ok(Box::new(Tracked { packets, guard }))
+        let (tunnel, is_deep) = (Arc::clone(self), until.is_deep());
+        let opening = async move {
+            let chain = (tunnel.stations).chain(&station, Some(&session.connection), true);
+            let opened = tunnel.open_packets(chain, &session, to.ip(), until).await;
+            let (packets, way) = opened?;
+            let guard = tunnel.add_own(session, None, &way);
+            Ok(KeptPackets::keep(packets, guard))
+        };
+        if is_deep {
+            outbound::apart::packets(opening).await
+        } else {
+            opening.await
+        }
     }
 
     async fn dial(self: &Arc<Self>, route: &Route, session: &Session) -> Option<(BoxStream, Way)> {
@@ -897,22 +941,191 @@ fn place_of(mode: Mode) -> u8 {
     }
 }
 
-/// Packets that are counted.
-struct Tracked {
-    packets: BoxPackets,
-    guard: Guard,
+/// What the core opened for itself, and can be told to end.
+trait Held: Send + Sync {
+    /// Lets go of it at once, whether anybody uses it or not. Whoever waits for it hears of that.
+    fn end(&self);
 }
 
-impl Packets for Tracked {
+/// What one hears who uses a connection that someone ended.
+fn was_closed() -> io::Error {
+    io::Error::new(
+        io::ErrorKind::ConnectionAborted,
+        "use of closed network connection",
+    )
+}
+
+/// Notes who has to hear of the end.
+fn wait(place: &mut Option<Waker>, cx: &Context<'_>) {
+    match place {
+        Some(known) if known.will_wake(cx.waker()) => {}
+        _ => *place = Some(cx.waker().clone()),
+    }
+}
+
+/// A stream that the core opened for itself. Its bytes are counted, and it is on the list for as long as it is there.
+struct KeptStream(Arc<Mutex<StreamHeld>>);
+
+struct StreamHeld {
+    /// Nothing once it was ended.
+    stream: Option<(BoxStream, Guard)>,
+    reader: Option<Waker>,
+    writer: Option<Waker>,
+}
+
+impl KeptStream {
+    fn keep(stream: BoxStream, guard: Guard) -> BoxStream {
+        let (stream, open) = (guard.count(stream), Arc::clone(&guard.open));
+        let held = Arc::new(Mutex::new(StreamHeld {
+            stream: Some((stream, guard)),
+            reader: None,
+            writer: None,
+        }));
+        open.hold(&held);
+        Box::new(Self(held))
+    }
+
+    fn held(&self) -> MutexGuard<'_, StreamHeld> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Does something that writes.
+    fn poll_out<T>(
+        &self,
+        cx: &mut Context<'_>,
+        out: impl FnOnce(Pin<&mut BoxStream>, &mut Context<'_>) -> Poll<io::Result<T>>,
+    ) -> Poll<io::Result<T>> {
+        let mut held = self.held();
+        let Some((stream, _)) = &mut held.stream else {
+            return Poll::Ready(Err(was_closed()));
+        };
+        let done = out(Pin::new(stream), cx);
+        if done.is_pending() {
+            wait(&mut held.writer, cx);
+        }
+        done
+    }
+}
+
+impl Held for Mutex<StreamHeld> {
+    fn end(&self) {
+        let mut held = self.lock().unwrap_or_else(PoisonError::into_inner);
+        let (stream, wakers) = (held.stream.take(), [held.reader.take(), held.writer.take()]);
+        drop(held);
+        drop(stream);
+        wakers.into_iter().flatten().for_each(Waker::wake);
+    }
+}
+
+impl AsyncRead for KeptStream {
+    fn poll_read(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        room: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        let mut held = self.held();
+        let Some((stream, _)) = &mut held.stream else {
+            return Poll::Ready(Err(was_closed()));
+        };
+        let read = Pin::new(stream).poll_read(cx, room);
+        if read.is_pending() {
+            wait(&mut held.reader, cx);
+        }
+        read
+    }
+}
+
+impl AsyncWrite for KeptStream {
+    fn poll_write(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        bytes: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        self.poll_out(cx, |stream, cx| stream.poll_write(cx, bytes))
+    }
+
+    fn poll_flush(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        self.poll_out(cx, AsyncWrite::poll_flush)
+    }
+
+    fn poll_shutdown(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        self.poll_out(cx, AsyncWrite::poll_shutdown)
+    }
+}
+
+/// The same for packets.
+struct KeptPackets(Arc<PacketsHeld>);
+
+struct PacketsHeld {
+    /// Nothing once it was ended. Several may use it at a time.
+    packets: RwLock<Option<(BoxPackets, Guard)>>,
+    receiver: Mutex<Option<Waker>>,
+    sender: Mutex<Option<Waker>>,
+}
+
+impl KeptPackets {
+    fn keep(packets: BoxPackets, guard: Guard) -> BoxPackets {
+        let open = Arc::clone(&guard.open);
+        let held = Arc::new(PacketsHeld {
+            packets: RwLock::new(Some((packets, guard))),
+            receiver: Mutex::default(),
+            sender: Mutex::default(),
+        });
+        open.hold(&held);
+        Box::new(Self(held))
+    }
+
+    /// Does something with it. Who has to wait is noted before it can be ended.
+    fn poll<T>(
+        &self,
+        cx: &mut Context<'_>,
+        place: &Mutex<Option<Waker>>,
+        act: impl FnOnce(&BoxPackets, &Guard, &mut Context<'_>) -> Poll<io::Result<T>>,
+    ) -> Poll<io::Result<T>> {
+        let held = (self.0.packets.read()).unwrap_or_else(PoisonError::into_inner);
+        let Some((packets, guard)) = &*held else {
+            return Poll::Ready(Err(was_closed()));
+        };
+        let done = act(packets, guard, cx);
+        if done.is_pending() {
+            wait(
+                &mut place.lock().unwrap_or_else(PoisonError::into_inner),
+                cx,
+            );
+        }
+        done
+    }
+}
+
+impl Held for PacketsHeld {
+    fn end(&self) {
+        let packets = (self.packets.write())
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        drop(packets);
+        for place in [&self.receiver, &self.sender] {
+            let waker = (place.lock())
+                .unwrap_or_else(PoisonError::into_inner)
+                .take();
+            if let Some(waker) = waker {
+                waker.wake();
+            }
+        }
+    }
+}
+
+impl Packets for KeptPackets {
     fn poll_send(
         &self,
         cx: &mut Context<'_>,
         packet: &[u8],
         to: SocketAddr,
     ) -> Poll<io::Result<()>> {
-        ready!(self.packets.poll_send(cx, packet, to))?;
-        self.guard.count_up(packet.len());
-        Poll::Ready(Ok(()))
+        self.poll(cx, &self.0.sender, |packets, guard, cx| {
+            ready!(packets.poll_send(cx, packet, to))?;
+            guard.count_up(packet.len());
+            Poll::Ready(Ok(()))
+        })
     }
 
     fn poll_receive(
@@ -920,9 +1133,11 @@ impl Packets for Tracked {
         cx: &mut Context<'_>,
         room: &mut ReadBuf<'_>,
     ) -> Poll<io::Result<SocketAddr>> {
-        let from = ready!(self.packets.poll_receive(cx, room))?;
-        self.guard.count_down(room.filled().len());
-        Poll::Ready(Ok(from))
+        self.poll(cx, &self.0.receiver, |packets, guard, cx| {
+            let from = ready!(packets.poll_receive(cx, room))?;
+            guard.count_down(room.filled().len());
+            Poll::Ready(Ok(from))
+        })
     }
 }
 

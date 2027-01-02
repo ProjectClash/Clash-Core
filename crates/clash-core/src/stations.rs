@@ -20,7 +20,9 @@ use std::time::{Duration, Instant};
 
 use tokio::time::timeout;
 
-use crate::config::{Config, Group, GroupKind, IpVersion, Member, Outbound, ProxyKind, Strategy};
+use crate::config::{
+    Config, Group, GroupKind, IpVersion, Member, Outbound, Outbounds, ProxyKind, Strategy,
+};
 use crate::lru::Lru;
 use crate::outbound::{self, Failure};
 use crate::providers::Provider;
@@ -68,6 +70,8 @@ impl Default for State {
 /// What is known about whether a proxy works.
 #[derive(Default)]
 struct Health {
+    /// What this core could not do for it, if that came out only with a connection.
+    undone: String,
     /// By all tests.
     all: State,
     /// By those with each page.
@@ -127,6 +131,8 @@ pub struct Station {
     /// What does not change while the profile is at work: its members, and whether it may lead to what this core cannot use.
     members: OnceLock<Members>,
     may_lack: OnceLock<()>,
+    /// Why this core cannot speak to it, if it cannot.
+    unspoken: OnceLock<String>,
 }
 
 impl fmt::Debug for Station {
@@ -157,6 +163,7 @@ impl Station {
             }),
             members: OnceLock::new(),
             may_lack: OnceLock::new(),
+            unspoken: OnceLock::new(),
         })
     }
 
@@ -346,7 +353,7 @@ impl Stations {
             groups,
             providers,
         };
-        all.mark();
+        all.mark(outbounds);
         all
     }
 
@@ -407,20 +414,34 @@ impl Stations {
     }
 
     /// Finds all that may lead to what this core cannot use, once and for all.
-    fn mark(&self) {
-        let provided = self.providers.values();
-        let provided = provided.flat_map(|one| one.stations().unwrap_or_default());
-        let all = || self.by_name.values().chain(provided.clone());
+    fn mark(&self, outbounds: &Outbounds) {
         let lacks = |one: &&Arc<Station>| match &*one.outbound {
-            Outbound::Proxy(proxy) => !outbound::is_spoken(proxy),
+            Outbound::Proxy(proxy) => match outbound::unspoken(proxy, outbounds) {
+                Some(why) => {
+                    let _ = one.unspoken.set(why);
+                    true
+                }
+                None => false,
+            },
             Outbound::Group(group) => self.members(one, group).gap.is_some(),
         };
-        let mut lacking: Vec<_> = all().filter(lacks).collect();
+        self.mark_above(self.all().filter(lacks).collect());
+    }
+
+    /// All proxies and groups, with those of providers.
+    fn all(&self) -> impl Iterator<Item = &Arc<Station>> {
+        let provided = self.providers.values();
+        let provided = provided.flat_map(|one| one.stations().unwrap_or_default());
+        self.by_name.values().chain(provided)
+    }
+
+    /// Marks some that lack something, and all that may lead to them.
+    fn mark_above<'a>(&'a self, mut lacking: Vec<&'a Arc<Station>>) {
         if lacking.is_empty() {
             return;
         }
         let mut above: HashMap<_, Vec<_>> = HashMap::new();
-        for one in all() {
+        for one in self.all() {
             for next in self.next(one) {
                 above.entry(Arc::as_ptr(next)).or_default().push(one);
             }
@@ -428,6 +449,15 @@ impl Stations {
         while let Some(one) = lacking.pop() {
             let _ = one.may_lack.set(());
             lacking.extend(above.remove(&Arc::as_ptr(one)).into_iter().flatten());
+        }
+    }
+
+    /// Notes that this core cannot do what a proxy needs, if that came out only with a connection. What its groups see of that are
+    /// the tests that come to it.
+    pub(crate) fn note_undone(&self, station: &Arc<Station>, why: &str) {
+        why.clone_into(&mut lock(&station.health).undone);
+        if Self::is_whole(station) {
+            self.mark_above(vec![station]);
         }
     }
 
@@ -556,7 +586,7 @@ impl Stations {
     /// The same, for one that is looked at after all below it.
     fn end_of(&self, station: &Arc<Station>, lacked: &Lacked) -> Option<Arc<Station>> {
         match &*station.outbound {
-            Outbound::Proxy(proxy) if !outbound::is_spoken(proxy) => Some(Arc::clone(station)),
+            Outbound::Proxy(_) if station.unspoken.get().is_some() => Some(Arc::clone(station)),
             Outbound::Proxy(_) => {
                 (self.next(station).first()).and_then(|dialer| Self::end_lacks(dialer, lacked))
             }
@@ -590,7 +620,10 @@ impl Stations {
     /// Says why a station refuses what goes through it.
     fn refusal(&self, station: &Arc<Station>, lacked: Arc<Station>) -> Failure {
         let why = match &*lacked.outbound {
-            Outbound::Proxy(proxy) => outbound::unspoken(proxy).unwrap_or_default(),
+            Outbound::Proxy(_) => match lacked.unspoken.get() {
+                Some(why) => why.clone(),
+                None => lock(&lacked.health).undone.clone(),
+            },
             Outbound::Group(group) => {
                 let unread = self
                     .providers_of(group)

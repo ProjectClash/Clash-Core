@@ -68,7 +68,7 @@ fn parts_on(config: &Config, knows_process: bool) -> Vec<String> {
     };
     let proxies: BTreeSet<_> = (config.outbounds.by_name.values())
         .filter_map(|outbound| match &**outbound {
-            Outbound::Proxy(proxy) => outbound::lacked(proxy),
+            Outbound::Proxy(proxy) => outbound::lacked(proxy, &config.outbounds),
             Outbound::Group(_) => None,
         })
         .collect();

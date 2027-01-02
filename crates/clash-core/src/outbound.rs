@@ -8,13 +8,13 @@ use std::sync::{Arc, LazyLock, Mutex, OnceLock, PoisonError};
 use std::task::{Context, Poll, Waker};
 use std::time::Duration;
 
-use tokio::io::ReadBuf;
+use tokio::io::{DuplexStream, ReadBuf};
 use tokio::sync::mpsc;
 use tokio::time::Instant;
 
 use crate::Error;
 use crate::config::proxy_options::SingMux;
-use crate::config::{IpVersion, Proxy, ProxyKind};
+use crate::config::{IpVersion, Outbound, Outbounds, Proxy, ProxyKind};
 use crate::dns::{Whose, serve};
 use crate::packets::{BoxPackets, Direct, Packets};
 use crate::proxies::address::{self, Address};
@@ -107,24 +107,25 @@ fn exit(proxy: &Proxy) -> Result<Exit<'_>, String> {
 /// What is said of anything that this core cannot do yet.
 const NOT_YET: &str = " is not supported yet";
 
-/// Why this core cannot speak to a proxy, if it cannot. That takes a while, so that it is not for each connection.
-pub fn unspoken(proxy: &Proxy) -> Option<String> {
+/// Why this core cannot speak to a proxy, if it cannot. All that the profile alone decides is found here, when it is read: a
+/// group would take what comes out later for a proxy that does not work, and go around it. That takes a while, so that it is
+/// not for each connection.
+pub fn unspoken(proxy: &Proxy, outbounds: &Outbounds) -> Option<String> {
     match exit(proxy) {
-        Ok(Exit::Server(protocol)) => undone(protocol),
+        Ok(Exit::Server(protocol)) => {
+            let transport = proxy.options.undone_by_transport();
+            let why = transport.map(|why| said(&why));
+            why.or_else(|| undone(protocol, outbounds))
+        }
         Ok(_) => None,
         Err(why) => Some(why),
     }
 }
 
-/// Whether this core can speak to a proxy.
-pub fn is_spoken(proxy: &Proxy) -> bool {
-    unspoken(proxy).is_none()
-}
-
 /// What this core lacks for a proxy, if it lacks something: its type, or one of its options.
-pub fn lacked(proxy: &Proxy) -> Option<String> {
+pub fn lacked(proxy: &Proxy, outbounds: &Outbounds) -> Option<String> {
     let proxies = format!("proxies of type {}", proxy.kind.name());
-    let why = unspoken(proxy)?;
+    let why = unspoken(proxy, outbounds)?;
     if proxies::of(&proxy.options).is_none() {
         return Some(proxies);
     }
@@ -133,16 +134,25 @@ pub fn lacked(proxy: &Proxy) -> Option<String> {
     Some(format!("{} of {proxies}", option.unwrap_or(&why)))
 }
 
-/// Leads nowhere.
-struct NoWay;
+/// Leads to a server that never says anything.
+struct NoWay<'a> {
+    outbounds: &'a Outbounds,
+    /// The other ends. Without them the streams would be over.
+    servers: Mutex<Vec<DuplexStream>>,
+}
 
-impl Way for NoWay {
+impl Way for NoWay<'_> {
     fn name(&self) -> String {
         String::new()
     }
 
     fn stream(&self) -> Opening<'_, BoxStream> {
-        Box::pin(std::future::pending())
+        Box::pin(async {
+            let (near, far) = tokio::io::duplex(1);
+            let mut servers = self.servers.lock().unwrap_or_else(PoisonError::into_inner);
+            servers.push(far);
+            Ok(Box::new(near) as BoxStream)
+        })
     }
 
     fn address(&self, _: Option<IpVersion>) -> Opening<'_, SocketAddr> {
@@ -153,22 +163,47 @@ impl Way for NoWay {
         Box::pin(std::future::pending())
     }
 
-    fn file(&self, _: &str) -> Result<PathBuf, Error> {
-        Err(Error("no file".to_owned()))
+    fn file(&self, path: &str) -> Result<PathBuf, Error> {
+        self.outbounds.files.find(path)
     }
 }
 
-/// What the options of a proxy ask for that its protocol cannot do yet. Each protocol refuses that before it asks for the
-/// way to its server, so that it is known once it waits for that or says no.
-fn undone(protocol: &dyn Protocol) -> Option<String> {
+/// What the options of a proxy ask for that its protocol, or the TLS around it, cannot do yet. Each refuses that before it waits
+/// for its server.
+fn undone(protocol: &dyn Protocol, outbounds: &Outbounds) -> Option<String> {
+    fn refused<T>(mut opening: Opening<'_, T>) -> Option<String> {
+        let mut context = Context::from_waker(Waker::noop());
+        match opening.as_mut().poll(&mut context) {
+            Poll::Ready(Err(why)) if is_undone(&why) => Some(said(&why)),
+            _ => None,
+        }
+    }
+    let way = NoWay {
+        outbounds,
+        servers: Mutex::default(),
+    };
     let to = Address::Ip((Ipv4Addr::UNSPECIFIED, 0).into());
-    let mut opening = protocol.connect(&NoWay, to);
-    match opening
-        .as_mut()
-        .poll(&mut Context::from_waker(Waker::noop()))
-    {
-        Poll::Ready(Err(why)) if why.kind() == io::ErrorKind::Unsupported => Some(said(&why)),
-        _ => None,
+    let why = refused(protocol.connect(&way, to)).or_else(|| {
+        let opening = (protocol.takes_udp()).then(|| protocol.packets(&way, None))?;
+        refused(opening)
+    })?;
+    // Nobody is there who could be named.
+    let bare = why.strip_prefix(" connect error: ");
+    Some(bare.map_or_else(|| why.clone(), str::to_owned))
+}
+
+/// Whether a refusal is about what this core cannot do, and not about what the reference refuses as well, such as a fingerprint
+/// that is none. With that a proxy is one that does not work. Only for what comes out before a server says anything.
+fn is_undone(why: &io::Error) -> bool {
+    /// What the TLS that this is built on does not know, in its words, as it has no kind for that: names with other letters,
+    /// and keys of our own.
+    const OF_TLS: [&str; 2] = [
+        " is not the name of a server",
+        "failed to parse private key as RSA",
+    ];
+    why.kind() == io::ErrorKind::Unsupported || {
+        let why = why.to_string();
+        OF_TLS.iter().any(|what| why.contains(what))
     }
 }
 
@@ -264,80 +299,124 @@ fn setup(tunnel: &Tunnel, proxy: &Proxy) -> Setup {
     Setup::new(&tunnel.config().profile, own)
 }
 
-/// By when something has to be open, and the way that it is a part of, if it leads to the server of a proxy.
-#[derive(Clone, Copy)]
-pub struct Until<'a> {
-    pub end: Instant,
-    above: Option<&'a ToServer<'a>>,
+/// How many proxies, one behind the other, are opened and used on one stack. What is behind them has a task of its own, so that a
+/// chain may be of any length. Each needs 20 KiB of the 2 MiB of a worker at most, or twice as much without optimizations.
+const LAYERS: usize = 8;
+
+/// What a way leads to: the server of a proxy, and what that one is opened for in turn.
+struct Above {
+    /// Tells proxies apart. They all last as long as the profile, and so as long as the way.
+    proxy: usize,
+    above: Option<Arc<Above>>,
+    /// How many there are, with this one.
+    count: usize,
 }
 
-impl From<Instant> for Until<'_> {
+impl Drop for Above {
+    /// A chain may be long, and a stack is not.
+    fn drop(&mut self) {
+        let mut next = self.above.take();
+        while let Some(one) = next {
+            next = Arc::into_inner(one).and_then(|mut one| one.above.take());
+        }
+    }
+}
+
+/// By when something has to be open, and the way that it is a part of, if it leads to the server of a proxy.
+pub struct Until {
+    pub end: Instant,
+    above: Option<Arc<Above>>,
+}
+
+impl From<Instant> for Until {
     fn from(end: Instant) -> Self {
         Self { end, above: None }
     }
+}
+
+impl Until {
+    /// Whether what is opened now has to have a stack of its own.
+    pub fn is_deep(&self) -> bool {
+        (self.above.as_ref()).is_some_and(|above| above.count.is_multiple_of(LAYERS))
+    }
+}
+
+/// Takes the host out of what a server or a target is called, as the reference does: it puts the port behind it and parts both
+/// again, so that brackets go away or are refused. Nobody is asked for a name that is refused.
+pub fn host_of(host: &str, port: isize) -> Result<&str, Failure> {
+    if !host.contains(['[', ']']) {
+        return Ok(host);
+    }
+    crate::net::split_host_port(&address::shown(host, port))?;
+    let inside = host.strip_prefix('[').and_then(|it| it.strip_suffix(']'));
+    Ok(inside.unwrap_or(host))
 }
 
 /// The way to the server of a proxy: by ourselves, or through the proxy or group that `dialer-proxy` names. There is no other.
 pub struct ToServer<'a> {
     tunnel: &'a Arc<Tunnel>,
     proxy: &'a Proxy,
-    until: Until<'a>,
+    end: Instant,
+    own: Arc<Above>,
     /// What went wrong on it. A protocol only hands on what that says.
     failed: Mutex<Option<Failure>>,
 }
 
 impl<'a> ToServer<'a> {
     /// Finds no way for a proxy whose server would be reached through the proxy itself. Groups may lead to that at any time.
-    fn new(tunnel: &'a Arc<Tunnel>, proxy: &'a Proxy, until: Until<'a>) -> Result<Self, Failure> {
-        let mut above = until.above;
+    fn new(tunnel: &'a Arc<Tunnel>, proxy: &'a Proxy, until: Until) -> Result<Self, Failure> {
+        let number = std::ptr::from_ref(proxy).addr();
+        let mut above = until.above.as_deref();
         while let Some(way) = above {
-            if std::ptr::eq(way.proxy, proxy) {
+            if way.proxy == number {
                 return Err(Failure {
                     why: format!("dialer-proxy of {} leads back to it", proxy.name),
                     is_final: true,
                     lacks: None,
                 });
             }
-            above = way.until.above;
+            above = way.above.as_deref();
         }
         Ok(Self {
             tunnel,
             proxy,
-            until,
+            end: until.end,
+            own: Arc::new(Above {
+                proxy: number,
+                count: 1 + until.above.as_ref().map_or(0, |above| above.count),
+                above: until.above,
+            }),
             failed: Mutex::default(),
         })
     }
 
     /// What goes to the server on it has to be there as soon as what it is for.
-    fn until(&self) -> Until<'_> {
+    fn until(&self) -> Until {
         Until {
-            end: self.until.end,
-            above: Some(self),
+            end: self.end,
+            above: Some(Arc::clone(&self.own)),
         }
     }
 
     fn setup(&self) -> Setup {
         let mut setup = setup(self.tunnel, self.proxy);
-        let (host, _) = self.proxy.server();
+        let (host, number) = self.proxy.server();
         // An address that only counts behind one interface says which.
         if host.contains('%') {
-            setup.scope = crate::socket::scope(host);
+            setup.scope = crate::socket::scope(host_of(host, number).unwrap_or(host));
         }
         setup
     }
 
     async fn open(&self) -> Result<BoxStream, Failure> {
         let (tunnel, (host, number)) = (self.tunnel, self.proxy.server());
-        let port = u16::try_from(number);
         if let Some(dialer) = self.proxy.dialer() {
-            // As in the reference, a port that is none is 0. Nobody is there.
-            let port = port.unwrap_or(0);
-            return (tunnel.connect_by(dialer, host, port, self.until())).await;
+            return (tunnel.connect_by(dialer, host, number, self.until())).await;
         }
-        let setup = self.setup();
+        let (setup, host) = (self.setup(), host_of(host, number)?);
         let all = (tunnel.names).find(tunnel, Whose::Proxy, host, setup.version);
         let all = all.await.map_err(|why| why.of("dns resolve failed"))?;
-        let Ok(port) = port else {
+        let Ok(port) = u16::try_from(number) else {
             return Err(format!("dial tcp: address {number}: invalid port").into());
         };
         Ok(Box::new(setup.dial(&all, port).await?))
@@ -346,6 +425,7 @@ impl<'a> ToServer<'a> {
     async fn find(&self, version: Option<IpVersion>) -> Result<SocketAddr, Failure> {
         let (tunnel, setup) = (self.tunnel, self.setup());
         let (host, number) = self.proxy.server();
+        let host = host_of(host, number)?;
         let version = version.unwrap_or(setup.version);
         let ip = (tunnel.names).find_one(tunnel, Whose::Proxy, host, version);
         let ip = ip.await?;
@@ -372,12 +452,17 @@ impl<'a> ToServer<'a> {
         })
     }
 
-    /// Why a protocol found no way to its target.
-    fn failure(self, why: &io::Error) -> Failure {
+    /// Why a protocol found no way to its target. What it cannot do yet is known when the profile is read, as far as that alone
+    /// says it. What only comes out now says nothing about whether the proxy works, so that no group goes around it, either.
+    fn failure(self, why: &io::Error, station: &Arc<Station>) -> Failure {
         let failed = self.failed.into_inner();
         let (is_final, lacks) = match failed.unwrap_or_else(PoisonError::into_inner) {
             Some(below) => (below.is_final, below.lacks),
-            None => (why.kind() == io::ErrorKind::Unsupported, None),
+            None if why.kind() == io::ErrorKind::Unsupported => {
+                self.tunnel.stations.note_undone(station, &said(why));
+                (true, Some(Arc::clone(station)))
+            }
+            None => (false, None),
         };
         Failure {
             why: said(why),
@@ -419,18 +504,27 @@ fn target(session: &Session) -> Address<'_> {
     }
 }
 
-/// Opens a connection through an outbound.
+/// The proxy that a station is.
+fn proxy_of(station: &Station) -> Result<&Proxy, Failure> {
+    match &*station.outbound {
+        Outbound::Proxy(proxy) => Ok(proxy),
+        Outbound::Group(_) => Err("no way out".into()),
+    }
+}
+
+/// Opens a connection through a proxy.
 pub async fn connect(
     tunnel: &Arc<Tunnel>,
-    proxy: &Proxy,
+    station: &Arc<Station>,
     session: &Session,
-    until: Until<'_>,
+    until: Until,
 ) -> Result<BoxStream, Failure> {
+    let proxy = proxy_of(station)?;
     match exit(proxy)? {
         Exit::Server(protocol) => {
             let way = ToServer::new(tunnel, proxy, until)?;
             let opened = protocol.connect(&way, target(session)).await;
-            opened.map_err(|why| way.failure(&why))
+            opened.map_err(|why| way.failure(&why, station))
         }
         Exit::Direct => {
             Own::check(session)?;
@@ -459,9 +553,10 @@ async fn direct(
         ("", Some(ip)) => ip.to_string(),
         (host, _) => host.to_owned(),
     };
+    let host = host_of(&host, i32::from(connection.dst_port) as isize)?;
     let all = tunnel
         .names
-        .find(tunnel, Whose::Direct, &host, setup.version)
+        .find(tunnel, Whose::Direct, host, setup.version)
         .await;
     let all = all.map_err(|why| why.of("dns resolve failed"))?;
     let stream = setup.dial(&all, connection.dst_port).await?;
@@ -473,11 +568,12 @@ async fn direct(
 /// Opens a way out for packets. The first of them goes to `to`.
 pub async fn packets(
     tunnel: &Arc<Tunnel>,
-    proxy: &Proxy,
+    station: &Arc<Station>,
     session: &Session,
     to: IpAddr,
-    until: Until<'_>,
+    until: Until,
 ) -> Result<BoxPackets, Failure> {
+    let proxy = proxy_of(station)?;
     match exit(proxy)? {
         Exit::Server(protocol) => {
             let way = ToServer::new(tunnel, proxy, until)?;
@@ -486,7 +582,7 @@ pub async fn packets(
                 .src_ip
                 .map(|ip| SocketAddr::new(ip, connection.src_port));
             let opened = protocol.packets(&way, client).await;
-            opened.map_err(|why| way.failure(&why))
+            opened.map_err(|why| way.failure(&why, station))
         }
         Exit::Direct => {
             Own::check(session)?;
@@ -650,6 +746,475 @@ impl Packets for ToDns {
     }
 }
 
+/// Ways that are opened and used by a task of their own. Whoever has one polls nothing but what lies between, so that what is
+/// behind it takes nothing of their stack.
+pub mod apart {
+    use std::collections::VecDeque;
+    use std::future::poll_fn;
+    use std::io::{self, ErrorKind};
+    use std::net::SocketAddr;
+    use std::pin::{Pin, pin};
+    use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+    use std::task::{Context, Poll, Waker, ready};
+    use std::time::Duration;
+
+    use bytes::{Buf, BytesMut};
+    use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, ReadBuf};
+    use tokio::sync::oneshot;
+    use tokio::time::timeout;
+
+    use super::Failure;
+    use crate::packets::{BoxPackets, Packets};
+    use crate::stream::BoxStream;
+
+    /// How much is read at once.
+    const PART: usize = 16 << 10;
+    /// How much may wait to be written.
+    const ROOM: usize = 64 << 10;
+    /// How many packets may wait, each way.
+    const PACKETS: usize = 32;
+    /// How long what was written may take to go out when nobody needs the stream any more.
+    const LEAVING: Duration = Duration::from_secs(5);
+
+    /// An error that can be told more than once.
+    #[derive(Clone)]
+    struct Said(ErrorKind, String);
+
+    impl From<io::Error> for Said {
+        fn from(why: io::Error) -> Self {
+            Self(why.kind(), why.to_string())
+        }
+    }
+
+    impl From<Said> for io::Error {
+        fn from(Said(kind, why): Said) -> Self {
+            Self::new(kind, why)
+        }
+    }
+
+    /// Notes who waits for something.
+    fn wait(place: &mut Option<Waker>, cx: &Context<'_>) {
+        match place {
+            Some(known) if known.will_wake(cx.waker()) => {}
+            _ => *place = Some(cx.waker().clone()),
+        }
+    }
+
+    fn wake(place: &mut Option<Waker>) {
+        if let Some(waker) = place.take() {
+            waker.wake();
+        }
+    }
+
+    fn lock<T>(shared: &Mutex<T>) -> MutexGuard<'_, T> {
+        shared.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Opens something in a task of its own, and lets `carry` work on it there. Gives what `near` makes of what both share. The
+    /// task ends when nobody waits for it any more.
+    async fn open<T, S, N, C>(
+        open: impl Future<Output = Result<T, Failure>> + Send + 'static,
+        near: impl FnOnce(Arc<S>) -> N + Send + 'static,
+        carry: impl FnOnce(T, Arc<S>) -> C + Send + 'static,
+    ) -> Result<N, Failure>
+    where
+        T: Send + 'static,
+        S: Default + Send + Sync + 'static,
+        N: Send + 'static,
+        C: Future<Output = ()> + Send + 'static,
+    {
+        let (mut sender, opened) = oneshot::channel();
+        tokio::spawn(async move {
+            let way = tokio::select! {
+                biased;
+                () = sender.closed() => return,
+                way = open => way,
+            };
+            match way {
+                Ok(way) => {
+                    let shared = Arc::<S>::default();
+                    if sender.send(Ok(near(Arc::clone(&shared)))).is_ok() {
+                        carry(way, shared).await;
+                    }
+                }
+                // It may have gone.
+                Err(why) => drop(sender.send(Err(why))),
+            }
+        });
+        let opened = opened.await;
+        opened.unwrap_or_else(|_| Err("the core has stopped".into()))
+    }
+
+    /// Opens a stream.
+    pub async fn stream(
+        way: impl Future<Output = Result<BoxStream, Failure>> + Send + 'static,
+    ) -> Result<BoxStream, Failure> {
+        let near = open(way, Stream, carry_stream).await?;
+        Ok(Box::new(near))
+    }
+
+    /// Opens a way for packets.
+    pub async fn packets(
+        way: impl Future<Output = Result<BoxPackets, Failure>> + Send + 'static,
+    ) -> Result<BoxPackets, Failure> {
+        let near = open(way, Letters, carry_packets).await?;
+        Ok(Box::new(near))
+    }
+
+    /// What lies between the two ends of a stream.
+    #[derive(Default)]
+    struct Between {
+        /// What was written and is not taken yet.
+        up: BytesMut,
+        /// Whether something that was written may not have gone out yet.
+        is_unsent: bool,
+        /// Whether someone waits for that.
+        is_flush_wanted: bool,
+        is_end_wanted: bool,
+        /// Whether the end went out.
+        is_ended: bool,
+        /// Why nothing can be written any more.
+        broken: Option<Said>,
+        /// What was read and is not taken yet.
+        down: BytesMut,
+        /// What comes behind that.
+        down_end: Option<Result<(), Said>>,
+        is_gone: bool,
+        reader: Option<Waker>,
+        writer: Option<Waker>,
+        carrier: Option<Waker>,
+    }
+
+    struct Stream(Arc<Mutex<Between>>);
+
+    impl Drop for Stream {
+        fn drop(&mut self) {
+            let mut between = lock(&self.0);
+            between.is_gone = true;
+            wake(&mut between.carrier);
+        }
+    }
+
+    impl AsyncRead for Stream {
+        fn poll_read(
+            self: Pin<&mut Self>,
+            cx: &mut Context<'_>,
+            room: &mut ReadBuf<'_>,
+        ) -> Poll<io::Result<()>> {
+            let mut between = lock(&self.0);
+            if between.down.is_empty() {
+                return match &between.down_end {
+                    Some(end) => Poll::Ready(end.clone().map_err(Into::into)),
+                    None => {
+                        wait(&mut between.reader, cx);
+                        Poll::Pending
+                    }
+                };
+            }
+            let count = between.down.len().min(room.remaining());
+            room.put_slice(&between.down[..count]);
+            between.down.advance(count);
+            if between.down.is_empty() {
+                between.down = BytesMut::new();
+                wake(&mut between.carrier);
+            }
+            Poll::Ready(Ok(()))
+        }
+    }
+
+    impl AsyncWrite for Stream {
+        fn poll_write(
+            self: Pin<&mut Self>,
+            cx: &mut Context<'_>,
+            bytes: &[u8],
+        ) -> Poll<io::Result<usize>> {
+            let mut between = lock(&self.0);
+            if let Some(why) = &between.broken {
+                return Poll::Ready(Err(why.clone().into()));
+            }
+            if between.is_end_wanted {
+                return Poll::Ready(Err(ErrorKind::BrokenPipe.into()));
+            }
+            let count = bytes.len().min(ROOM - between.up.len());
+            if count == 0 && !bytes.is_empty() {
+                wait(&mut between.writer, cx);
+                return Poll::Pending;
+            }
+            between.up.extend_from_slice(&bytes[..count]);
+            between.is_unsent = true;
+            wake(&mut between.carrier);
+            Poll::Ready(Ok(count))
+        }
+
+        fn poll_flush(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+            let mut between = lock(&self.0);
+            if let Some(why) = &between.broken {
+                return Poll::Ready(Err(why.clone().into()));
+            }
+            if !between.is_unsent {
+                return Poll::Ready(Ok(()));
+            }
+            between.is_flush_wanted = true;
+            wait(&mut between.writer, cx);
+            wake(&mut between.carrier);
+            Poll::Pending
+        }
+
+        fn poll_shutdown(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+            let mut between = lock(&self.0);
+            if let Some(why) = &between.broken {
+                return Poll::Ready(Err(why.clone().into()));
+            }
+            if between.is_ended {
+                return Poll::Ready(Ok(()));
+            }
+            between.is_end_wanted = true;
+            wait(&mut between.writer, cx);
+            wake(&mut between.carrier);
+            Poll::Pending
+        }
+    }
+
+    /// The end of a stream that has it.
+    struct Carrier {
+        stream: BoxStream,
+        between: Arc<Mutex<Between>>,
+        /// What is on its way out.
+        out: BytesMut,
+    }
+
+    impl Carrier {
+        /// Writes what there is, and then what is wanted behind it. Ready once nothing more can be written.
+        fn poll_up(&mut self, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+            loop {
+                if !self.out.has_remaining() {
+                    let mut between = lock(&self.between);
+                    // The room that is free now is given back.
+                    self.out = std::mem::take(&mut between.up);
+                    if !self.out.is_empty() {
+                        wake(&mut between.writer);
+                    } else if between.is_ended {
+                        return Poll::Ready(Ok(()));
+                    } else {
+                        let is_end = between.is_end_wanted;
+                        let is_wanted = between.is_flush_wanted || between.is_gone;
+                        let has_any = is_end || is_wanted && between.is_unsent;
+                        drop(between);
+                        if !has_any {
+                            return Poll::Pending;
+                        }
+                        let mut stream = Pin::new(&mut self.stream);
+                        ready!(stream.as_mut().poll_flush(cx))?;
+                        if is_end {
+                            ready!(stream.poll_shutdown(cx))?;
+                        }
+                        let mut between = lock(&self.between);
+                        // Something may have been written meanwhile.
+                        if between.up.is_empty() {
+                            between.is_unsent = false;
+                            between.is_flush_wanted = false;
+                        }
+                        between.is_ended = is_end;
+                        wake(&mut between.writer);
+                        continue;
+                    }
+                }
+                let count = ready!(Pin::new(&mut self.stream).poll_write(cx, &self.out))?;
+                if count == 0 {
+                    return Poll::Ready(Err(ErrorKind::WriteZero.into()));
+                }
+                self.out.advance(count);
+            }
+        }
+
+        /// Reads as long as what was read is taken. Ready at the end.
+        fn poll_down(&mut self, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+            loop {
+                if !lock(&self.between).down.is_empty() {
+                    return Poll::Pending;
+                }
+                // None is held while there is nothing to read.
+                let mut part = BytesMut::with_capacity(PART);
+                let count = ready!(pin!(self.stream.read_buf(&mut part)).poll(cx))?;
+                if count == 0 {
+                    return Poll::Ready(Ok(()));
+                }
+                let mut between = lock(&self.between);
+                between.down = part;
+                wake(&mut between.reader);
+            }
+        }
+    }
+
+    async fn carry_stream(stream: BoxStream, between: Arc<Mutex<Between>>) {
+        let mut carrier = Carrier {
+            stream,
+            between,
+            out: BytesMut::new(),
+        };
+        let (mut is_written, mut is_read) = (false, false);
+        poll_fn(|cx| {
+            {
+                let mut between = lock(&carrier.between);
+                if between.is_gone {
+                    return Poll::Ready(());
+                }
+                wait(&mut between.carrier, cx);
+            }
+            if !is_written && let Poll::Ready(written) = carrier.poll_up(cx) {
+                is_written = true;
+                if let Err(why) = written {
+                    let mut between = lock(&carrier.between);
+                    between.broken = Some(why.into());
+                    between.up = BytesMut::new();
+                    wake(&mut between.writer);
+                }
+            }
+            if !is_read && let Poll::Ready(read) = carrier.poll_down(cx) {
+                is_read = true;
+                let mut between = lock(&carrier.between);
+                between.down_end = Some(read.map_err(Into::into));
+                wake(&mut between.reader);
+            }
+            Poll::Pending
+        })
+        .await;
+        if !is_written {
+            // What was taken goes out, as it would if nothing lay between.
+            let rest = poll_fn(|cx| match carrier.poll_up(cx) {
+                Poll::Pending if !carrier.is_done() => Poll::Pending,
+                _ => Poll::Ready(()),
+            });
+            let _ = timeout(LEAVING, rest).await;
+        }
+    }
+
+    impl Carrier {
+        /// Whether all that was written went out.
+        fn is_done(&self) -> bool {
+            !self.out.has_remaining() && !lock(&self.between).is_unsent
+        }
+    }
+
+    type Letter = (Vec<u8>, SocketAddr);
+
+    /// What lies between the two ends of a way for packets.
+    #[derive(Default)]
+    struct Mail {
+        up: VecDeque<Letter>,
+        down: VecDeque<Result<Letter, Said>>,
+        /// Why nothing will come any more.
+        end: Option<Said>,
+        is_gone: bool,
+        reader: Option<Waker>,
+        writer: Option<Waker>,
+        carrier: Option<Waker>,
+    }
+
+    struct Letters(Arc<Mutex<Mail>>);
+
+    impl Drop for Letters {
+        fn drop(&mut self) {
+            let mut mail = lock(&self.0);
+            mail.is_gone = true;
+            wake(&mut mail.carrier);
+        }
+    }
+
+    impl Packets for Letters {
+        fn poll_send(
+            &self,
+            cx: &mut Context<'_>,
+            packet: &[u8],
+            to: SocketAddr,
+        ) -> Poll<io::Result<()>> {
+            let mut mail = lock(&self.0);
+            if mail.up.len() >= PACKETS {
+                wait(&mut mail.writer, cx);
+                return Poll::Pending;
+            }
+            mail.up.push_back((packet.to_vec(), to));
+            wake(&mut mail.carrier);
+            Poll::Ready(Ok(()))
+        }
+
+        fn poll_receive(
+            &self,
+            cx: &mut Context<'_>,
+            room: &mut ReadBuf<'_>,
+        ) -> Poll<io::Result<SocketAddr>> {
+            let mut mail = lock(&self.0);
+            let Some(next) = mail.down.pop_front() else {
+                if let Some(end) = &mail.end {
+                    return Poll::Ready(Err(end.clone().into()));
+                }
+                wait(&mut mail.reader, cx);
+                return Poll::Pending;
+            };
+            wake(&mut mail.carrier);
+            let (packet, from) = next?;
+            let count = packet.len().min(room.remaining());
+            room.put_slice(&packet[..count]);
+            Poll::Ready(Ok(from))
+        }
+    }
+
+    async fn carry_packets(way: BoxPackets, mail: Arc<Mutex<Mail>>) {
+        let mut next: Option<Letter> = None;
+        let mut room = vec![0; usize::from(u16::MAX)];
+        poll_fn(|cx| {
+            {
+                let mut mail = lock(&mail);
+                if mail.is_gone {
+                    return Poll::Ready(());
+                }
+                wait(&mut mail.carrier, cx);
+            }
+            loop {
+                if next.is_none() {
+                    let mut mail = lock(&mail);
+                    next = mail.up.pop_front();
+                    wake(&mut mail.writer);
+                }
+                let Some((packet, to)) = &next else { break };
+                match way.poll_send(cx, packet, *to) {
+                    Poll::Pending => break,
+                    Poll::Ready(Ok(())) => {}
+                    Poll::Ready(Err(why)) => {
+                        // Errors about packets sent before come with those that are received.
+                        let mut mail = lock(&mail);
+                        if why.kind() != ErrorKind::UnexpectedEof && mail.down.len() < PACKETS {
+                            mail.down.push_back(Err(why.into()));
+                            wake(&mut mail.reader);
+                        }
+                    }
+                }
+                next = None;
+            }
+            loop {
+                {
+                    let mail = lock(&mail);
+                    if mail.end.is_some() || mail.down.len() >= PACKETS {
+                        return Poll::Pending;
+                    }
+                }
+                let mut packet = ReadBuf::new(&mut room);
+                let received = ready!(way.poll_receive(cx, &mut packet));
+                let mut mail = lock(&mail);
+                match received {
+                    Ok(from) => mail.down.push_back(Ok((packet.filled().to_vec(), from))),
+                    Err(why) if why.kind() == ErrorKind::UnexpectedEof => {
+                        mail.end = Some(why.into());
+                    }
+                    Err(why) => mail.down.push_back(Err(why.into())),
+                }
+                wake(&mut mail.reader);
+            }
+        })
+        .await;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::net::SocketAddr;
@@ -660,7 +1225,7 @@ mod tests {
     use tokio::net::UdpSocket;
     use tokio::time::Instant;
 
-    use super::{Failure, ToServer, Until, connect, is_spoken, lacked, takes_udp};
+    use super::{Failure, ToServer, Until, connect, lacked, takes_udp};
     use crate::config::raw::Profile;
     use crate::config::{Config, IpVersion, Outbound, Proxy, Surroundings};
     use crate::proxies::Way;
@@ -682,7 +1247,7 @@ mod tests {
         }
     }
 
-    fn soon() -> Until<'static> {
+    fn soon() -> Until {
         Until::from(Instant::now() + Duration::from_secs(5))
     }
 
@@ -802,14 +1367,7 @@ proxies: [{{name: a, server: server.example, port: 1, {VLESS}}}]",
         let tunnel = at_work(&format!(
             "proxies: [{{name: a, server: a, port: 1, {VLESS}}}]"
         ));
-        let way = ToServer::new(
-            &tunnel,
-            proxy(&tunnel, "a"),
-            Until {
-                end: tokio::time::Instant::now(),
-                above: None,
-            },
-        );
+        let way = ToServer::new(&tunnel, proxy(&tunnel, "a"), Until::from(Instant::now()));
         let way = way.unwrap();
         assert_eq!(way.file("own.pem").unwrap(), Path::new("/made/up/own.pem"));
         assert!(way.file("../own.pem").is_err());
@@ -846,7 +1404,8 @@ proxies: [{{name: a, server: server.example, port: 1, {VLESS}}}]",
                 "127.0.0.1:70000 connect error: dial tcp: address 70000: invalid port",
             ),
         ] {
-            let opened = connect(&tunnel, proxy(&tunnel, name), &session, soon()).await;
+            let station = tunnel.stations.get(name).unwrap();
+            let opened = connect(&tunnel, station, &session, soon()).await;
             let Err(why) = opened else {
                 panic!("{name} works")
             };
@@ -882,8 +1441,7 @@ proxies: [{{name: a, server: server.example, port: 1, {VLESS}}}]",
             let text = format!("proxies: [{{name: a, server: a, port: 1, {options}}}]");
             let tunnel = at_work(&text);
             let one = proxy(&tunnel, "a");
-            let what = lacked(one);
-            assert_eq!(is_spoken(one), what.is_none(), "{options}");
+            let what = lacked(one, &tunnel.config().outbounds);
             (what, takes_udp(one))
         };
         let lacks = |what: &str| Some(what.to_owned());
