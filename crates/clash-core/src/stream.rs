@@ -1,6 +1,8 @@
 //! Connections that bytes flow through.
 
+use std::future::poll_fn;
 use std::io;
+use std::mem::MaybeUninit;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -19,6 +21,7 @@ pub type BoxStream = Box<dyn Stream>;
 /// A stream whose next bytes can be looked at before they are taken.
 pub struct Peekable<S> {
     inner: S,
+    /// Takes no memory while it is empty and the stream has nothing either.
     held: Vec<u8>,
     /// How many of the held bytes were taken.
     taken: usize,
@@ -41,25 +44,44 @@ impl<S: AsyncRead + Unpin> Peekable<S> {
 
     /// Takes bytes that are held.
     pub fn take_held(&mut self, count: usize) -> Vec<u8> {
-        let end = self.taken.saturating_add(count).min(self.held.len());
-        let bytes = self.held[self.taken..end].to_vec();
-        self.taken = end;
+        let count = count.min(self.held().len());
+        if count == self.held.len() {
+            return std::mem::take(&mut self.held);
+        }
+        let bytes = self.held()[..count].to_vec();
+        self.pass_over(count);
+        bytes
+    }
+
+    fn pass_over(&mut self, count: usize) {
+        self.taken += count;
         if self.taken == self.held.len() {
             self.held.clear();
             self.taken = 0;
         }
-        bytes
     }
 
     /// Waits for more bytes and holds them. Gives how many came: 0 at the end.
     pub async fn more(&mut self) -> io::Result<usize> {
         self.held.drain(..self.taken);
         self.taken = 0;
-        let start = self.held.len();
-        self.held.reserve(2048);
-        let mut part = (&mut self.inner).take(2048);
-        part.read_buf(&mut self.held).await?;
-        Ok(self.held.len() - start)
+        poll_fn(|cx| {
+            let mut room = [const { MaybeUninit::uninit() }; 2048];
+            let mut room = ReadBuf::uninit(&mut room);
+            ready!(self.poll_inner(cx, &mut room))?;
+            self.held.extend_from_slice(room.filled());
+            Poll::Ready(Ok(room.filled().len()))
+        })
+        .await
+    }
+
+    /// Reads from the stream itself. Gives the memory back if there is nothing in it and nothing comes.
+    fn poll_inner(&mut self, cx: &mut Context<'_>, room: &mut ReadBuf<'_>) -> Poll<io::Result<()>> {
+        let read = Pin::new(&mut self.inner).poll_read(cx, room);
+        if read.is_pending() && self.held.is_empty() {
+            self.held = Vec::new();
+        }
+        read
     }
 
     /// Takes exactly so many bytes.
@@ -98,10 +120,11 @@ impl<S: AsyncRead + Unpin> AsyncRead for Peekable<S> {
         buf: &mut ReadBuf<'_>,
     ) -> Poll<io::Result<()>> {
         if self.held().is_empty() {
-            return Pin::new(&mut self.inner).poll_read(cx, buf);
+            return self.poll_inner(cx, buf);
         }
-        let bytes = self.take_held(buf.remaining());
-        buf.put_slice(&bytes);
+        let count = self.held().len().min(buf.remaining());
+        buf.put_slice(&self.held()[..count]);
+        self.pass_over(count);
         Poll::Ready(Ok(()))
     }
 }
@@ -269,5 +292,55 @@ impl AsyncWrite for Nothing {
 
     fn poll_shutdown(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<io::Result<()>> {
         Poll::Ready(Ok(()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Peekable;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt, duplex};
+
+    #[tokio::test]
+    async fn what_was_looked_at_is_read_first() {
+        let (near, mut far) = duplex(100);
+        let mut stream = Peekable::new(near);
+        far.write_all(b"one two ").await.unwrap();
+        assert_eq!(stream.more().await.unwrap(), 8);
+        assert_eq!(stream.take_held(4), b"one ");
+        far.write_all(b"three").await.unwrap();
+        assert_eq!(stream.more().await.unwrap(), 5);
+        assert_eq!(stream.held(), b"two three");
+        assert_eq!(stream.exactly().await.unwrap(), *b"tw");
+        // All that is left, and more than there is.
+        assert_eq!(stream.take_held(100), b"o three");
+        assert_eq!(stream.take_held(100), b"");
+        far.write_all(b"four").await.unwrap();
+        drop(far);
+        assert_eq!(stream.more().await.unwrap(), 4);
+        assert_eq!(stream.more().await.unwrap(), 0);
+        let mut rest = Vec::new();
+        stream.read_to_end(&mut rest).await.unwrap();
+        assert_eq!(rest, b"four");
+    }
+
+    #[tokio::test]
+    async fn it_holds_nothing_while_it_waits() {
+        for is_read in [true, false] {
+            let (near, mut far) = duplex(3000);
+            let mut stream = Peekable::new(near);
+            far.write_all(&[7; 3000]).await.unwrap();
+            assert_eq!(stream.more().await.unwrap(), 2048);
+            stream.read_exact(&mut [0; 3000]).await.unwrap();
+            let waits = async {
+                if is_read {
+                    stream.read_u8().await.map(usize::from)
+                } else {
+                    stream.more().await
+                }
+            };
+            let waited = tokio::time::timeout(std::time::Duration::ZERO, waits).await;
+            assert!(waited.is_err(), "nothing was sent");
+            assert_eq!(stream.held.capacity(), 0);
+        }
     }
 }
