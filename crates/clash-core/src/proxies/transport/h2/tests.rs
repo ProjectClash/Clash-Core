@@ -2,6 +2,7 @@ use std::collections::BTreeSet;
 use std::io;
 use std::pin::Pin;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::task::{Context, Poll};
 use std::time::Duration;
 
@@ -13,7 +14,7 @@ use tokio::io::{
     AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufWriter, DuplexStream, ReadBuf, duplex,
 };
 use tokio::sync::Notify;
-use tokio::time::timeout;
+use tokio::time::{sleep, timeout};
 
 use super::open;
 use crate::config::proxy_options::H2;
@@ -596,4 +597,251 @@ async fn the_stream_below_hears_of_the_end() {
         has_ended.notified().await;
     })
     .await;
+}
+
+/// In which way nothing goes out any more.
+#[derive(Clone, Copy, Debug)]
+enum Refusal {
+    Write,
+    /// As many streams do that are full for good.
+    TakesNothing,
+    /// What is written is kept, and cannot be sent on.
+    Flush,
+}
+
+/// What lies below when the other side leaves: from some point on nothing can be written, and what has arrived is known only
+/// piece by piece, each a while after somebody asked for it in vain, as a runtime learns of it.
+struct Leaving {
+    stream: DuplexStream,
+    /// Whether that point was reached.
+    has_left: Arc<AtomicBool>,
+    refusal: Refusal,
+    /// How long a piece is, and whether somebody has to ask for it first.
+    piece: usize,
+    is_late: bool,
+    is_known: Arc<AtomicBool>,
+}
+
+impl Leaving {
+    fn new(stream: DuplexStream, refusal: Refusal, piece: usize, is_late: bool) -> Self {
+        Self {
+            stream,
+            has_left: Arc::default(),
+            refusal,
+            piece,
+            is_late,
+            is_known: Arc::default(),
+        }
+    }
+}
+
+impl AsyncRead for Leaving {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        room: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        let is_paced = self.is_late && self.has_left.load(Ordering::Relaxed);
+        if is_paced && !self.is_known.swap(false, Ordering::Relaxed) {
+            let (is_known, waker) = (Arc::clone(&self.is_known), cx.waker().clone());
+            tokio::spawn(async move {
+                for _ in 0..3 {
+                    tokio::task::yield_now().await;
+                }
+                is_known.store(true, Ordering::Relaxed);
+                waker.wake();
+            });
+            return Poll::Pending;
+        }
+        let mut piece = vec![0; self.piece.min(room.remaining())];
+        let mut piece = ReadBuf::new(&mut piece);
+        let read = Pin::new(&mut self.stream).poll_read(cx, &mut piece);
+        room.put_slice(piece.filled());
+        read
+    }
+}
+
+impl AsyncWrite for Leaving {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        bytes: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        match self.refusal {
+            _ if !self.has_left.load(Ordering::Relaxed) => {}
+            Refusal::Write => return Poll::Ready(Err(io::ErrorKind::ConnectionReset.into())),
+            Refusal::TakesNothing => return Poll::Ready(Ok(0)),
+            Refusal::Flush => return Poll::Ready(Ok(bytes.len())),
+        }
+        Pin::new(&mut self.stream).poll_write(cx, bytes)
+    }
+
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        if matches!(self.refusal, Refusal::Flush) && self.has_left.load(Ordering::Relaxed) {
+            return Poll::Ready(Err(io::ErrorKind::ConnectionReset.into()));
+        }
+        Pin::new(&mut self.stream).poll_flush(cx)
+    }
+
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.stream).poll_shutdown(cx)
+    }
+}
+
+/// The settings of a server, that ours are known, a yes, and a piece.
+const BEGUN: &[u8] = SAID.split_at(41).0;
+
+/// Opens one to a server that says something once it was asked, when nothing goes to it any more.
+async fn left(
+    refusal: Refusal,
+    piece: usize,
+    is_late: bool,
+    said: &[u8],
+) -> (io::Result<BoxStream>, DuplexStream) {
+    let (client, mut server) = duplex(1 << 21);
+    let client = Leaving::new(client, refusal, piece, is_late);
+    let has_left = Arc::clone(&client.has_left);
+    let options = options(&["a.test"], "/");
+    let (stream, ()) = tokio::join!(open(Box::new(client), &options), async {
+        sleep(Duration::from_secs(1)).await;
+        has_left.store(true, Ordering::Relaxed);
+        server.write_all(said).await.unwrap();
+    });
+    (stream, server)
+}
+
+/// The acknowledgement of the settings is the first that cannot go. What came behind them is there all the same.
+#[tokio::test(start_paused = true)]
+async fn what_a_server_said_before_it_left_is_heard() {
+    let second = Duration::from_secs(1);
+    // The end, trailers, a reset with and without an error, and nothing more.
+    let words: [(&[u8], bool); 5] = [
+        (b"\0\0\0\0\x01\0\0\0\x01", true),
+        (b"\0\0\x05\x01\x05\0\0\0\x01\0\x01a\x01b", true),
+        (b"\0\0\x04\x03\0\0\0\0\x01\0\0\0\0", true),
+        (b"\0\0\x04\x03\0\0\0\0\x01\0\0\0\x08", false),
+        (b"", false),
+    ];
+    for (number, (word, is_end)) in words.into_iter().enumerate() {
+        for refusal in [Refusal::Write, Refusal::TakesNothing, Refusal::Flush] {
+            for (piece, is_late) in [(1, true), (20, true), (1 << 16, true), (20, false)] {
+                for (stays, more) in [(false, 0), (true, 0), (false, 5), (true, 5_000)] {
+                    let case = format!("{number} {refusal:?} {piece} {is_late} {stays} {more}");
+                    let said = [BEGUN, word].concat();
+                    let (stream, server) = left(refusal, piece, is_late, &said).await;
+                    let _server = stays.then_some(server);
+                    let mut stream = stream.expect(&case);
+                    // It may be an error here already.
+                    let _ = stream.write_all(&vec![7; more]).await;
+
+                    let mut read = Vec::new();
+                    let end = timeout(second, stream.read_to_end(&mut read)).await;
+                    let end = end.expect(&case);
+                    assert_eq!(read, b"back", "{case}");
+                    assert_eq!(end.is_ok(), is_end, "{case}");
+                    if word.is_empty() {
+                        // It had no last word, so that what is told is why nothing could be written.
+                        let kind = match refusal {
+                            Refusal::TakesNothing => io::ErrorKind::WriteZero,
+                            _ => io::ErrorKind::ConnectionReset,
+                        };
+                        assert_eq!(end.unwrap_err().kind(), kind, "{case}");
+                    }
+                    // Bytes are lost unless the server wants none, and our end is if the server waited for it.
+                    for _ in 0..2 {
+                        let sent = timeout(second, stream.shutdown()).await.expect(&case);
+                        let is_good = is_end && (more == 0 || number == 2);
+                        assert_eq!(sent.is_ok(), is_good, "{case}");
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A task may do only so much in one go, and is told then that there is nothing, which is not so.
+#[tokio::test(start_paused = true)]
+async fn however_much_a_server_said_is_heard() {
+    let mut said = BEGUN.to_vec();
+    for _ in 0..50 {
+        said.extend_from_slice(b"\0\x27\x10\0\0\0\0\0\x01");
+        said.extend_from_slice(&[7; 10_000]);
+    }
+    said.extend_from_slice(b"\0\0\0\0\x01\0\0\0\x01");
+    for stays in [false, true] {
+        let (stream, server) = left(Refusal::Write, 500, false, &said).await;
+        let _server = stays.then_some(server);
+        let mut read = Vec::new();
+        let mut stream = stream.unwrap();
+        let end = timeout(Duration::from_secs(1), stream.read_to_end(&mut read)).await;
+        end.expect("an end").unwrap();
+        assert!(read[4..] == vec![7; 500_000], "{}", read.len());
+    }
+}
+
+/// The other side only stopped to listen, and says nothing either.
+#[tokio::test(start_paused = true)]
+async fn nobody_waits_for_a_last_word_that_does_not_come() {
+    let second = Duration::from_secs(1);
+    for is_late in [false, true] {
+        for refusal in [Refusal::Write, Refusal::TakesNothing, Refusal::Flush] {
+            let opening = left(refusal, 20, is_late, &BEGUN[..18]);
+            let (stream, _server) = timeout(5 * second, opening).await.expect("an end");
+            stream.err().expect("an error");
+
+            for is_shutdown in [false, true] {
+                let (stream, _server) = left(refusal, 20, is_late, BEGUN).await;
+                let mut stream = stream.unwrap();
+                let _ = stream.write_all(b"hello").await;
+                let end = async {
+                    match is_shutdown {
+                        true => stream.shutdown().await,
+                        false => stream.flush().await,
+                    }
+                };
+                let end = timeout(second, end).await.expect("an end");
+                end.unwrap_err();
+            }
+
+            // Nor does the connection, if nobody holds the stream any more.
+            let (stream, mut server) = left(refusal, 20, is_late, BEGUN).await;
+            drop(stream.unwrap());
+            let mut rest = Vec::new();
+            let gone = timeout(second, server.read_to_end(&mut rest));
+            gone.await.expect("an end").unwrap();
+        }
+    }
+}
+
+/// The server has said all and is gone, and nobody asked for our end. Bytes that did not go are lost all the same, and it
+/// makes no difference whether the connection first hears that nothing comes or that nothing goes.
+#[tokio::test(start_paused = true)]
+async fn bytes_that_a_server_did_not_wait_for_are_lost() {
+    let second = Duration::from_secs(1);
+    for count in [0, 5, 5_000, 60_000] {
+        for is_refused in [false, true] {
+            let case = format!("{count} {is_refused}");
+            let (client, mut server) = duplex(1 << 16);
+            let client = Leaving::new(client, Refusal::Write, 1 << 16, false);
+            let has_left = Arc::clone(&client.has_left);
+            let options = options(&["a.test"], "/");
+            let (stream, ()) = tokio::join!(open(Box::new(client), &options), async {
+                sleep(second).await;
+                server.write_all(SAID).await.unwrap();
+            });
+            let mut stream = stream.unwrap();
+            let mut read = Vec::new();
+            stream.read_to_end(&mut read).await.unwrap();
+            assert_eq!(read, b"back!", "{case}");
+            sleep(second).await;
+
+            has_left.store(is_refused, Ordering::Relaxed);
+            drop(server);
+            stream.write_all(&vec![7; count]).await.unwrap();
+            for _ in 0..2 {
+                let sent = timeout(second, stream.shutdown()).await.expect(&case);
+                assert_eq!(sent.is_ok(), count == 0, "{case}");
+            }
+        }
+    }
 }

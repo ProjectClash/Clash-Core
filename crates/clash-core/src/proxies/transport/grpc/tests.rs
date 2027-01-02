@@ -1521,3 +1521,237 @@ async fn the_stream_below_hears_of_the_end() {
     let long = Duration::from_secs(60);
     timeout(long, has_ended.notified()).await.expect("an end");
 }
+
+/// In which way nothing goes out any more.
+#[derive(Clone, Copy, Debug)]
+enum Refusal {
+    Write,
+    /// As many streams do that are full for good.
+    TakesNothing,
+    /// What is written is kept, and cannot be sent on.
+    Flush,
+}
+
+/// What lies below when the other side leaves: from some point on nothing can be written, and what has arrived is known only
+/// piece by piece, each a while after somebody asked for it in vain, as a runtime learns of it.
+struct Leaving {
+    stream: DuplexStream,
+    /// Whether that point was reached.
+    has_left: Arc<AtomicBool>,
+    refusal: Refusal,
+    /// How long a piece is, and whether somebody has to ask for it first.
+    piece: usize,
+    is_late: bool,
+    is_known: Arc<AtomicBool>,
+}
+
+impl Leaving {
+    fn new(stream: DuplexStream, refusal: Refusal, piece: usize, is_late: bool) -> Self {
+        Self {
+            stream,
+            has_left: Arc::default(),
+            refusal,
+            piece,
+            is_late,
+            is_known: Arc::default(),
+        }
+    }
+}
+
+impl AsyncRead for Leaving {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        room: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        let is_paced = self.is_late && self.has_left.load(Ordering::Relaxed);
+        if is_paced && !self.is_known.swap(false, Ordering::Relaxed) {
+            let (is_known, waker) = (Arc::clone(&self.is_known), cx.waker().clone());
+            tokio::spawn(async move {
+                for _ in 0..3 {
+                    tokio::task::yield_now().await;
+                }
+                is_known.store(true, Ordering::Relaxed);
+                waker.wake();
+            });
+            return Poll::Pending;
+        }
+        let mut piece = vec![0; self.piece.min(room.remaining())];
+        let mut piece = ReadBuf::new(&mut piece);
+        let read = Pin::new(&mut self.stream).poll_read(cx, &mut piece);
+        room.put_slice(piece.filled());
+        read
+    }
+}
+
+impl AsyncWrite for Leaving {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        bytes: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        match self.refusal {
+            _ if !self.has_left.load(Ordering::Relaxed) => {}
+            Refusal::Write => return Poll::Ready(Err(io::ErrorKind::ConnectionReset.into())),
+            Refusal::TakesNothing => return Poll::Ready(Ok(0)),
+            Refusal::Flush => return Poll::Ready(Ok(bytes.len())),
+        }
+        Pin::new(&mut self.stream).poll_write(cx, bytes)
+    }
+
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        if matches!(self.refusal, Refusal::Flush) && self.has_left.load(Ordering::Relaxed) {
+            return Poll::Ready(Err(io::ErrorKind::ConnectionReset.into()));
+        }
+        Pin::new(&mut self.stream).poll_flush(cx)
+    }
+
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.stream).poll_shutdown(cx)
+    }
+}
+
+/// A stream whose first bytes went out. Then the server says something, and nothing goes to it any more.
+async fn left(
+    refusal: Refusal,
+    piece: usize,
+    is_late: bool,
+    said: &[u8],
+) -> (BoxStream, DuplexStream) {
+    let (near, mut far) = duplex(1 << 21);
+    let near = Leaving::new(near, refusal, piece, is_late);
+    let has_left = Arc::clone(&near.has_left);
+    let options = Grpc::default();
+    let mut stream = open(Box::new(near), "example.com", &options).await.unwrap();
+    stream.write_all(b"abcde").await.unwrap();
+    stream.flush().await.unwrap();
+    sleep(Duration::from_secs(1)).await;
+    has_left.store(true, Ordering::Relaxed);
+    far.write_all(said).await.unwrap();
+    (stream, far)
+}
+
+/// The acknowledgement of the settings is the first that cannot go. What came behind them is there all the same.
+#[tokio::test(start_paused = true)]
+async fn what_a_server_said_before_it_left_is_heard() {
+    let second = Duration::from_secs(1);
+    let trailers = "00000f010500000001000b677270632d73746174757301";
+    let words = [
+        ("000000000100000001".to_owned(), None),
+        (format!("{trailers}30"), None),
+        (format!("{trailers}39"), Some("status 9")),
+        (
+            "00000403000000000100000008".to_owned(),
+            Some("no longer needed"),
+        ),
+        (String::new(), Some("")),
+    ];
+    for (word, why) in &words {
+        for refusal in [Refusal::Write, Refusal::TakesNothing, Refusal::Flush] {
+            for (piece, is_late) in [(1, true), (20, true), (1 << 16, true), (20, false)] {
+                for (stays, more) in [(false, 0), (true, 0), (false, 5), (true, 5_000)] {
+                    let case = format!("{word} {refusal:?} {piece} {is_late} {stays} {more}");
+                    let said = [GREETING, "00000101040000000188", SAID[0], word].concat();
+                    let (mut stream, far) = left(refusal, piece, is_late, &bytes(&said)).await;
+                    let _far = stays.then_some(far);
+                    stream.write_all(&vec![7; more]).await.unwrap();
+
+                    let mut read = Vec::new();
+                    let end = timeout(second, stream.read_to_end(&mut read)).await;
+                    let end = end.expect(&case);
+                    assert_eq!(read, b"abcde", "{case}");
+                    match why {
+                        None => assert_eq!(end.expect(&case), 5),
+                        // It had no last word, so that what is told is why nothing could be written.
+                        Some("") => {
+                            let kind = match refusal {
+                                Refusal::TakesNothing => ErrorKind::WriteZero,
+                                _ => ErrorKind::ConnectionReset,
+                            };
+                            assert_eq!(end.unwrap_err().kind(), kind, "{case}");
+                        }
+                        Some(why) => {
+                            let end = end.unwrap_err().to_string();
+                            assert!(end.contains(why), "{case}: {end}");
+                        }
+                    }
+                    for _ in 0..2 {
+                        let sent = timeout(second, stream.flush()).await.expect(&case);
+                        assert_eq!(sent.is_ok(), more == 0, "{case}");
+                    }
+                    // Our end never went, which is a loss only if the server waited for it.
+                    for _ in 0..2 {
+                        let sent = timeout(second, stream.shutdown()).await.expect(&case);
+                        let is_good = more == 0 && !word.is_empty();
+                        assert_eq!(sent.is_ok(), is_good, "{case}");
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A task may do only so much in one go, and is told then that there is nothing, which is not so.
+#[tokio::test(start_paused = true)]
+async fn however_much_a_server_said_is_heard() {
+    let message = [&[0, 1, 0x86, 0xa4, 10, 0xa0, 0x8d, 6][..], &[7; 100_000]].concat();
+    let message = [&[0][..], &message].concat();
+    let mut said = bytes(&[GREETING, "00000101040000000188"].concat());
+    for part in message.repeat(9).chunks(16_000) {
+        said.extend_from_slice(&(part.len() as u32).to_be_bytes()[1..]);
+        said.extend_from_slice(&[0, 0, 0, 0, 0, 1]);
+        said.extend_from_slice(part);
+    }
+    said.extend(bytes("000000000100000001"));
+    for stays in [false, true] {
+        let (mut stream, far) = left(Refusal::Write, 500, false, &said).await;
+        let _far = stays.then_some(far);
+        let mut read = Vec::new();
+        let end = timeout(Duration::from_secs(1), stream.read_to_end(&mut read)).await;
+        end.expect("an end").unwrap();
+        assert!(read == vec![7; 900_000], "{}", read.len());
+    }
+}
+
+/// The other side only stopped to listen, and says nothing either.
+#[tokio::test(start_paused = true)]
+async fn nobody_waits_for_a_last_word_that_does_not_come() {
+    let second = Duration::from_secs(1);
+    for is_late in [false, true] {
+        for refusal in [Refusal::Write, Refusal::TakesNothing, Refusal::Flush] {
+            let (mut stream, _far) = left(refusal, 20, is_late, b"").await;
+            stream.write_all(b"fghij").await.unwrap();
+            for _ in 0..2 {
+                let sent = timeout(second, stream.flush()).await.expect("an end");
+                assert_eq!(sent.unwrap_err().kind(), ErrorKind::BrokenPipe);
+                let sent = timeout(second, stream.shutdown()).await.expect("an end");
+                assert_eq!(sent.unwrap_err().kind(), ErrorKind::BrokenPipe);
+                let read = timeout(second, stream.read_u8()).await.expect("an end");
+                read.unwrap_err();
+            }
+
+            // Nor does the connection, if nobody holds the stream any more.
+            let (mut stream, mut far) = left(refusal, 20, is_late, &bytes(GREETING)).await;
+            stream.write_all(b"fghij").await.unwrap();
+            drop(stream);
+            let mut rest = Vec::new();
+            let gone = timeout(second, far.read_to_end(&mut rest));
+            gone.await.expect("an end").unwrap();
+        }
+    }
+}
+
+/// Before a connection has begun there is no last word to wait for.
+#[tokio::test(start_paused = true)]
+async fn a_connection_that_cannot_begin_is_not_opened() {
+    for (refusal, kind) in [
+        (Refusal::Write, ErrorKind::ConnectionReset),
+        (Refusal::TakesNothing, ErrorKind::WriteZero),
+    ] {
+        let (near, _far) = duplex(1 << 16);
+        let near = Leaving::new(near, refusal, 20, false);
+        near.has_left.store(true, Ordering::Relaxed);
+        let opened = open(Box::new(near), "example.com", &Grpc::default()).await;
+        assert_eq!(opened.err().expect("an error").kind(), kind);
+    }
+}
