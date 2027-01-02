@@ -19,7 +19,7 @@ const STANDSTILL: Duration = Duration::from_secs(10);
 const FAREWELL: Duration = Duration::from_secs(5);
 /// How much is read at once. It lies on the stack, and only for as long as it is passed on.
 pub const ROOM: usize = 64 * 1024;
-/// How much is read before the receiver has taken all of it, if it was less at first.
+/// While bytes wait, their sender is listened to until it has filled up the piece of this size that the receiver is at.
 const AHEAD: usize = 16 * 1024;
 /// Memory for bytes that wait is changed for less once they fill only one part of so many.
 const SPARE: usize = 8;
@@ -191,8 +191,10 @@ impl Way {
                     // What comes next may have to wait as well, and is read to where it can stay.
                     self.fill(cx, from, waiting.empty(size), end)
                 } else {
-                    // A sender that is gone shows only here.
-                    let most = size.min(AHEAD).saturating_sub(waiting.passed);
+                    // A sender that is gone shows only here. Pieces that were taken do not count, or it would not be
+                    // noticed behind the rest of a large burst.
+                    let piece = size.min(AHEAD);
+                    let most = piece - waiting.passed % piece;
                     if left < most {
                         self.read_ahead(cx, from, &mut waiting, most - left, end);
                     }
@@ -383,6 +385,13 @@ impl<C: Stream, T: Stream> Joint<'_, C, T> {
         let _ = down.poll_pass(cx, target, client);
         let is_client_gone = up.reading == Reading::Broken || down.is_refused;
         let is_target_gone = down.reading == Reading::Broken || up.is_refused;
+        // Nobody can take it any more.
+        if is_client_gone {
+            down.waiting = None;
+        }
+        if is_target_gone {
+            up.waiting = None;
+        }
         if up.is_over && down.is_over || is_client_gone || is_target_gone {
             Poll::Ready((is_client_gone, is_target_gone))
         } else {
@@ -439,7 +448,7 @@ pub fn join(
 
 #[cfg(test)]
 mod tests {
-    use super::{FAREWELL, ROOM, Reading, STANDSTILL, Way, join};
+    use super::{FAREWELL, Joint, ROOM, Reading, STANDSTILL, Way, join};
     use std::io::{self, ErrorKind};
     use std::pin::Pin;
     use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
@@ -1147,6 +1156,69 @@ mod tests {
                 let ((), read) = tokio::join!(passes, rest(server));
                 assert!(read == bytes(count), "{count} bytes, {is_reset}");
             }
+        }
+    }
+
+    /// A burst, and how much of it the receiver takes before it stands still. With 16 KB read at a time, the last part of
+    /// each leaves room for more, so that its sender is listened to.
+    const STALLS: [(usize, usize); 6] = [
+        (62_000, 60_000),
+        (62_000, 50_000),
+        (40_000, 33_000),
+        (20_000, 16_384),
+        (17_000, 16_999),
+        (70_000, 69_000),
+    ];
+
+    /// However much of a burst was taken before.
+    #[tokio::test(start_paused = true)]
+    async fn a_sender_that_goes_while_the_rest_of_a_burst_waits_is_noticed() {
+        for (count, takes) in STALLS {
+            // It takes that at once, or bit by bit.
+            for room in [takes, 1000] {
+                let (client, mut user) = end(1 << 20, false, true);
+                let (target, mut server) = end(room, false, false);
+                let goes = async {
+                    user.write_all(&bytes(count)).await.unwrap();
+                    let mut read = vec![0; takes - room];
+                    server.read_exact(&mut read).await.unwrap();
+                    sleep(LONG / 2).await;
+                    drop(user);
+                };
+                let (time, ()) = tokio::join!(time_with(client, target, ROOM), goes);
+                assert_eq!(time, LONG / 2 + STANDSTILL, "{takes} of {count} bytes");
+            }
+        }
+    }
+
+    /// Nobody can take it any more, while the other direction may go on for long.
+    #[tokio::test]
+    async fn what_waits_for_an_end_that_is_gone_is_not_kept() {
+        for is_client_gone in [true, false] {
+            let (mut client, mut user) = end(1000, false, is_client_gone);
+            let (target, mut server) = end(1000, false, !is_client_gone);
+            let mut joint = Joint {
+                client: &mut client,
+                target,
+                up: Way::new(ROOM),
+                down: Way::new(ROOM),
+            };
+            let mut cx = Context::from_waker(std::task::Waker::noop());
+            let mut sends = 0;
+            while sends < 5 {
+                for end in [&mut user, &mut server] {
+                    let _ = Pin::new(end).poll_write(&mut cx, &[7; 1000]);
+                }
+                assert!(joint.poll(&mut cx).is_pending());
+                sends += 1;
+            }
+            assert!(joint.up.waiting.is_some() && joint.down.waiting.is_some());
+            // Only a read tells that it is reset.
+            let mut goes = if is_client_gone { user } else { server };
+            goes.shutdown().await.unwrap();
+            assert!(joint.poll(&mut cx).is_ready());
+            assert_eq!(joint.up.waiting.is_none(), !is_client_gone);
+            assert_eq!(joint.down.waiting.is_none(), is_client_gone);
         }
     }
 
