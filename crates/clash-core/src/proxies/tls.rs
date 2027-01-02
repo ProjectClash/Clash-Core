@@ -268,7 +268,7 @@ impl ServerCertVerifier for Verifier {
 }
 
 /// Says why this is no PEM, without what is in it: it may be a key.
-fn damaged(why: pem::Error) -> String {
+pub(crate) fn damaged(why: pem::Error) -> String {
     match why {
         pem::Error::NoItemsFound => "no items found".to_owned(),
         pem::Error::Io(why) => why.to_string(),

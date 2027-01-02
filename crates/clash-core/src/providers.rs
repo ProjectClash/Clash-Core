@@ -15,6 +15,7 @@ use crate::config::{Group, Map, ProxyProvider, RuleProvider, Source};
 use crate::rules::{Ranges, RuleSet};
 use crate::stations::{Station, join_all, patience};
 use crate::tunnel::Tunnel;
+use crate::url;
 
 /// How long a file may take.
 const FETCH_TIME: Duration = Duration::from_secs(20);
@@ -580,16 +581,18 @@ impl Provider {
             let room = &room;
             async move {
                 let _place = room.acquire().await;
-                let name = station.name();
+                let (name, shown) = (station.name(), url::shown(url));
                 tunnel
                     .log
-                    .debug(|| format!("Health Checking, proxy: {name}, url: {url}"));
+                    .debug(|| format!("Health Checking, proxy: {name}, url: {shown}"));
                 let result = station.test(tunnel, url, expected, self.patience).await;
                 tunnel.log.debug(|| match result {
                     Ok(delay) => {
-                        format!("Health Checked, proxy: {name}, url: {url}, delay: {delay} ms")
+                        format!("Health Checked, proxy: {name}, url: {shown}, delay: {delay} ms")
                     }
-                    Err(why) => format!("Health Checked, proxy: {name}, url: {url}, error: {why}"),
+                    Err(why) => {
+                        format!("Health Checked, proxy: {name}, url: {shown}, error: {why}")
+                    }
                 });
             }
         }))

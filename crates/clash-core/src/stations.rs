@@ -16,7 +16,7 @@ use crate::providers::Provider;
 use crate::rules::{Connection, Inbound, Ranges};
 use crate::tls::{Client, Trust};
 use crate::tunnel::{Session, Tunnel, fastrand};
-use crate::url::Url;
+use crate::url::{self, Url};
 use crate::uuid::Uuid;
 use crate::web::{Link, Request};
 
@@ -272,11 +272,11 @@ impl Station {
         url: &str,
     ) -> Result<(u16, u16), String> {
         let shown = |why: std::io::Error| why.to_string();
-        let page = Url::parse(url)?;
+        let page = Url::parse(url).map_err(|_| url::NO_URL)?;
         let is_plain = match &*page.scheme {
             "http" => true,
             "https" => false,
-            _ => return Err(format!("{url} scheme not Support")),
+            _ => return Err(format!("{} scheme not Support", url::shown(url))),
         };
         let port = match page.port() {
             "" if is_plain => 80,

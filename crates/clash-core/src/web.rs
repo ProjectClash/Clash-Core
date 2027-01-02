@@ -15,7 +15,7 @@ use crate::gzip;
 use crate::http1::{Head, Limited, read_body};
 use crate::stream::{BoxStream, Peekable};
 use crate::tls::{Client, Trust};
-use crate::url::Url;
+use crate::url::{self, Url};
 
 /// What is asked for.
 pub struct Request<'a> {
@@ -251,7 +251,8 @@ pub async fn get(
     mut fields: Vec<(String, Vec<u8>)>,
     room: usize,
 ) -> io::Result<Answer> {
-    let mut url = Url::parse(url).map_err(io::Error::other)?;
+    let no_url = |_: String| io::Error::other(url::NO_URL);
+    let mut url = Url::parse(url).map_err(no_url)?;
     if !fields
         .iter()
         .any(|(name, _)| name.eq_ignore_ascii_case("Accept-Encoding"))
@@ -295,7 +296,7 @@ pub async fn get(
         if !matches!(answer.status, 301 | 302 | 303 | 307 | 308) || place.is_empty() {
             return Ok(answer);
         }
-        let next = url.join(place).map_err(io::Error::other)?;
+        let next = url.join(place).map_err(no_url)?;
         if !may_know_login(&url, &next) {
             fields.retain(|(name, _)| !name.eq_ignore_ascii_case("Authorization"));
         }

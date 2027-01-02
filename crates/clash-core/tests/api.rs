@@ -297,6 +297,167 @@ async fn tls_has_a_certificate_and_may_want_one() {
     std::fs::remove_file(shown).expect("the file");
 }
 
+/// Makes a key that cannot be read: damaged at its start, in its middle or at its end.
+fn damaged(key: &str) -> Vec<(&'static str, String)> {
+    let middle = key.len() / 2;
+    let (first, second) = key.split_at(middle);
+    let lines: Vec<_> = key.lines().collect();
+    let count = lines.len();
+    vec![
+        ("no line of its own", key.replacen("-----\n", "-----", 1)),
+        ("a start that is cut", key[5..].to_owned()),
+        ("a start that is open", key.replacen("KEY-----", "KEY--", 1)),
+        ("no start", lines[1..].join("\n")),
+        ("all in one line", lines.join(" ")),
+        (
+            "another start inside",
+            format!("{first}\n-----BEGIN {second}"),
+        ),
+        ("an odd letter inside", format!("{first}!{second}")),
+        ("a part that is missing", format!("{first}{}", &second[7..])),
+        ("a rest like a path", format!("/{second}")),
+        ("a rest like a way up", format!("../../{second}")),
+        ("no end", lines[..count - 1].join("\n")),
+        (
+            "an end that is cut",
+            key.trim_end()[..key.len() - 6].to_owned(),
+        ),
+        (
+            "an end that is glued on",
+            key.replacen("\n-----END", "-----END", 1),
+        ),
+        ("less than its end", lines[..count - 2].join("\n")),
+    ]
+}
+
+/// Whether a text shows a part of a key, as it is or as the numbers of its bytes.
+fn shows(text: &str, key: &str) -> bool {
+    let lines = key.lines().filter(|line| !line.starts_with("-----"));
+    let mut parts = lines.flat_map(|line| line.as_bytes().windows(8));
+    parts.any(|part| {
+        let numbers = format!("{part:?}");
+        text.contains(std::str::from_utf8(part).expect("a text"))
+            || text.contains(numbers.trim_matches(['[', ']']))
+    })
+}
+
+/// Everyone who helps with an app gets to see its log.
+#[tokio::test]
+async fn a_key_that_cannot_be_read_is_not_in_the_log() {
+    let home = Home::new();
+    let own =
+        rcgen::generate_simple_self_signed(["api.example".to_owned()]).expect("a certificate");
+    let (certificate, key) = (own.cert.pem(), own.signing_key.serialize_pem());
+    std::fs::write(home.0.join("own.pem"), &certificate).expect("a file");
+    std::fs::write(home.0.join("key.pem"), &key).expect("a file");
+    let mut shown = Vec::new();
+    for (how, broken) in damaged(&key) {
+        std::fs::write(home.0.join("broken.pem"), &broken).expect("a file");
+        let both = format!("{certificate}{broken}");
+        std::fs::write(home.0.join("both.pem"), &both).expect("a file");
+        for (place, mut tls) in [
+            ("text", json!({"private-key": broken})),
+            ("file", json!({"private-key": "broken.pem"})),
+            // Who mixes them up has shown nothing yet.
+            ("text of a certificate", json!({"certificate": broken})),
+            (
+                "file of a certificate",
+                json!({"certificate": "broken.pem"}),
+            ),
+            ("text of a client", json!({"client-auth-cert": broken})),
+            (
+                "file of a client",
+                json!({"client-auth-cert": "broken.pem"}),
+            ),
+            (
+                "text of both",
+                json!({"certificate": both, "private-key": broken}),
+            ),
+            (
+                "file of both",
+                json!({"certificate": "both.pem", "private-key": "both.pem"}),
+            ),
+        ] {
+            for (name, usual) in [("certificate", "own.pem"), ("private-key", "key.pem")] {
+                let fields = tls.as_object_mut().expect("fields");
+                fields.entry(name).or_insert(usual.into());
+            }
+            let profile = format!("external-controller-tls: 127.0.0.1:0\ntls: {tls}");
+            let config = home.in_text(profile.as_bytes()).expect("a config");
+            let core = Core::with_profiles(config, Arc::clone(&home) as _).expect("a core");
+            let mut lines = core.hub.now().log.listen();
+            core.open().await;
+            let all = std::iter::from_fn(|| lines.try_recv().ok());
+            let all = all.map(|line| line.text).collect::<Vec<_>>().join("\n");
+            if shows(&all, &key) {
+                shown.push(format!("{how}, {place}: {all}"));
+            }
+            assert!(core.hub.api_ports().is_empty(), "{how}, {place}");
+            let wanted = "External controller tls listen error: parse certificate failed";
+            assert!(all.contains(wanted), "{how}, {place}: {all}");
+            core.close().await;
+        }
+    }
+    let (count, first) = (shown.len(), shown.first());
+    assert!(shown.is_empty(), "{count} show it, such as {first:?}");
+}
+
+/// Subscriptions have a password or a token in their address, and whoever has it can use them.
+#[tokio::test(flavor = "multi_thread")]
+async fn what_opens_an_address_is_not_in_the_log() {
+    const SECRET: &str = "s3cr3t";
+    let home = Home::new();
+    // They are put together here, as no file may hold what looks like a login.
+    let login = |password: &str, rest: &str| format!("http://me:{password}@127.0.0.1:1/{rest}");
+    for url in [
+        login(SECRET, "list"),
+        login("any", &format!("list?token={SECRET}#{SECRET}")),
+        // These are no addresses at all.
+        login(&format!("{SECRET}%zz"), "list"),
+        login(&format!("any/{SECRET}"), "list"),
+        login("any", &format!("%zz{SECRET}")),
+        format!("http://127.0.0.1:{SECRET}/"),
+    ] {
+        let profile = json!({
+            "external-controller": "127.0.0.1:0",
+            "external-ui": "ui",
+            "external-ui-url": url,
+            "log-level": "debug",
+            "proxies": [{"name": "a", "type": "direct"}],
+            "proxy-groups": [{"name": "g", "type": "url-test", "url": url, "interval": 100, "proxies": ["a"]}],
+            "proxy-providers": {"far": {"type": "http", "url": url, "path": "a.yaml"}},
+            "rule-providers": {"far": {"type": "http", "behavior": "domain", "url": url, "path": "b.yaml"}},
+        });
+        let config = home.in_text(profile.to_string().as_bytes());
+        let config = config.expect("a config");
+        let core = Core::with_profiles(config, Arc::clone(&home) as _).expect("a core");
+        let mut lines = core.hub.now().log.listen();
+        core.open().await;
+        let door = core.hub.api_ports()[0];
+        let mut all = String::new();
+        for asked in ["PUT /providers/proxies/far", "PUT /providers/rules/far"] {
+            let answer = ask(door, asked, "").await;
+            assert_eq!(answer.0, 503, "{url}");
+            all += &String::from_utf8_lossy(&answer.2);
+        }
+        let end = tokio::time::Instant::now() + LONG;
+        let wanted = [
+            "initial proxy provider far error: ",
+            "initial rule provider far error: ",
+            "Error downloading UI: ",
+            "Health Checked, proxy: a, ",
+        ];
+        while !wanted.iter().all(|wanted| all.contains(wanted)) {
+            let line = tokio::time::timeout_at(end, lines.recv()).await;
+            let line = line.unwrap_or_else(|_| panic!("{url}: {all}"));
+            all += &line.expect("a line").text;
+            all.push('\n');
+        }
+        assert!(!all.contains(SECRET), "{url}: {all}");
+        core.close().await;
+    }
+}
+
 /// Opens a feed as a WebSocket.
 async fn listen(door: SocketAddr, path: &str) -> BufReader<TcpStream> {
     let mut stream = BufReader::new(TcpStream::connect(door).await.expect("the API"));

@@ -30,7 +30,7 @@ use crate::socket::Setup;
 use crate::stations::{self, Station, Stations};
 use crate::store::Store;
 use crate::stream::{BoxStream, Counted, Holding, Traffic};
-use crate::url::Url;
+use crate::url::{self, Url};
 use crate::uuid::Uuid;
 use crate::web;
 
@@ -586,7 +586,7 @@ impl Tunnel {
             let name = self.config.profile.global_ua.clone().into_bytes();
             fields.push(("User-Agent".to_owned(), name));
         }
-        let parsed = Url::parse(url)?;
+        let parsed = Url::parse(url).map_err(|_| url::NO_URL)?;
         if parsed.user.is_some() {
             fields.push(web::login(
                 parsed.user_name(),
@@ -598,7 +598,7 @@ impl Tunnel {
             proxy,
         };
         let got = web::get(&way, url, fields, room).await;
-        got.map_err(|why| format!("Get {}: {why}", quote(&parsed.without_password())))
+        got.map_err(|why| format!("Get {}: {why}", quote(&parsed.without_secrets())))
     }
 
     /// Opens a connection through a station. Gives the stations it goes through, too.

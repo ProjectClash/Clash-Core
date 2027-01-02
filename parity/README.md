@@ -75,6 +75,7 @@ The API differs in this:
 - `/upgrade` answers with an error, as this core does not replace its own files, and `/debug` is not there. Both leave the
   rest of the API as it is.
 - `/connections` always tells the memory in use, also in its first answer.
+- An error names the address that was asked without what stands behind `?`, as that may be a token.
 - `null` as the body of `PATCH /configs` changes nothing. It makes the reference crash.
 - With TLS it speaks HTTP/1.1 alone, and needs a certificate of the profile; the reference makes one up if there is none.
   With `ech-key`, or with `require-any` as `client-auth-type`, the port for TLS is not opened, as neither is supported

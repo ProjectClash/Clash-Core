@@ -61,8 +61,16 @@ impl Part {
     }
 }
 
+/// A URL as the log may show it. Nothing of one that cannot be read, as nobody knows what is what in it.
+pub fn shown(text: &str) -> String {
+    Url::parse(text).map_or_else(|_| NO_URL.to_owned(), |url| url.without_secrets())
+}
+
+/// What is said of a URL that cannot be read.
+pub const NO_URL: &str = "the address is no URL";
+
 impl Url {
-    /// Reads a URL.
+    /// Reads a URL. The error quotes it.
     pub fn parse(text: &str) -> Result<Self, String> {
         let (url, fragment) = text.split_once('#').unwrap_or((text, ""));
         let mut read =
@@ -234,6 +242,18 @@ impl Url {
             Some(_) => shown.replacen(&self.login(), &format!("{name}:***"), 1),
             None => shown,
         }
+    }
+
+    /// The URL as the log may show it. Behind `?` may be a token, and a name without a password may be one.
+    pub fn without_secrets(&self) -> String {
+        let mut shown = self.clone();
+        if !shown.query.is_empty() {
+            "***".clone_into(&mut shown.query);
+        }
+        shown.fragment.clear();
+        shown.written.1.clear();
+        shown.user.take_if(|(_, password)| password.is_none());
+        shown.without_password()
     }
 
     /// The user as a URL has it: name, colon and password, with what means something escaped.
@@ -503,6 +523,16 @@ mod tests {
     }
 
     use super::Url;
+
+    #[test]
+    fn what_opens_a_url_is_not_shown() {
+        let of = |login: &str, rest: &str| super::shown(&format!("http://{login}a.example/{rest}"));
+        assert_eq!(of("", "b/c"), "http://a.example/b/c");
+        assert_eq!(of("", "b?token=c#d"), "http://a.example/b?***");
+        assert_eq!(of("me:pw@", "b"), of("me:***@", "b"));
+        assert_eq!(of("token@", "b"), "http://a.example/b");
+        assert_eq!(of("me:pw%zz@", "b"), super::NO_URL);
+    }
 
     /// Only made here, as no file may hold what looks like a login.
     #[test]

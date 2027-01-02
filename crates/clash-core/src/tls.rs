@@ -6,13 +6,14 @@ use std::{fs, io};
 
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::crypto::{CryptoProvider, verify_tls12_signature, verify_tls13_signature};
-use rustls::pki_types::pem::PemObject;
+use rustls::pki_types::pem::{self, PemObject};
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName, UnixTime};
 use rustls::server::WebPkiClientVerifier;
 use rustls::{ClientConfig, DigitallySignedStruct, RootCertStore, ServerConfig, SignatureScheme};
 use tokio_rustls::client::TlsStream;
 use tokio_rustls::{TlsAcceptor, TlsConnector};
 
+use crate::proxies::tls::damaged;
 use crate::stream::Stream;
 
 /// How the certificate of a server is looked at.
@@ -229,22 +230,35 @@ pub struct Files {
 #[derive(Clone)]
 pub struct Server(TlsAcceptor);
 
-/// Reads certificates from their text, or from a file.
-fn certificates(
-    text: &str,
+/// Reads what the profile has as text, or in a file. Errors are shown and logged, and what it has may be a key, so they say
+/// nothing of it, not even what was taken for a path.
+fn read<T>(
+    (name, text): (&str, &str),
     safe: &impl Fn(&str) -> Result<PathBuf, crate::Error>,
-) -> Result<Vec<CertificateDer<'static>>, String> {
-    let read = |text: &[u8]| CertificateDer::pem_slice_iter(text).collect::<Result<Vec<_>, _>>();
-    if let Ok(all @ [_, ..]) = read(text.as_bytes()).as_deref() {
-        return Ok(all.to_vec());
+    parse: impl Fn(&[u8]) -> Result<T, pem::Error>,
+) -> Result<T, String> {
+    parse(text.as_bytes()).or_else(|as_text| {
+        let as_path = || {
+            let path = safe(text).map_err(|_| "no file that may be read")?;
+            let text = fs::read(path).map_err(|why| why.to_string())?;
+            parse(&text).map_err(damaged)
+        };
+        let as_text = damaged(as_text);
+        as_path().map_err(|as_path| {
+            format!(
+                "parse certificate failed: {name}: maybe format error: {as_text}, or path error: {as_path}"
+            )
+        })
+    })
+}
+
+/// Reads certificates. There is at least one.
+fn certificates(text: &[u8]) -> Result<Vec<CertificateDer<'static>>, pem::Error> {
+    let all = CertificateDer::pem_slice_iter(text).collect::<Result<Vec<_>, _>>()?;
+    if all.is_empty() {
+        return Err(pem::Error::NoItemsFound);
     }
-    let path = safe(text).map_err(|why| why.0)?;
-    let text = fs::read(path).map_err(|why| why.to_string())?;
-    match read(&text) {
-        Ok(all) if !all.is_empty() => Ok(all),
-        Ok(_) => Err("there is no certificate in the file".to_owned()),
-        Err(why) => Err(why.to_string()),
-    }
+    Ok(all)
 }
 
 impl Server {
@@ -260,15 +274,12 @@ impl Server {
         if !files.ech_key.is_empty() {
             return Err("ech-key is not supported yet".to_owned());
         }
-        let own = certificates(&files.certificate, &safe).map_err(wrong)?;
-        let key = match PrivateKeyDer::from_pem_slice(files.private_key.as_bytes()) {
-            Ok(key) => key,
-            Err(_) => {
-                let path = safe(&files.private_key).map_err(|why| wrong(why.0))?;
-                let text = fs::read(path).map_err(|why| wrong(why.to_string()))?;
-                PrivateKeyDer::from_pem_slice(&text).map_err(|why| wrong(why.to_string()))?
-            }
-        };
+        let own = read(("certificate", &files.certificate), &safe, certificates)?;
+        let key = read(
+            ("private-key", &files.private_key),
+            &safe,
+            PrivateKeyDer::from_pem_slice,
+        )?;
         let builder = ServerConfig::builder_with_provider(Arc::clone(&CRYPTO))
             .with_safe_default_protocol_versions()
             .map_err(|why| why.to_string())?;
@@ -282,7 +293,7 @@ impl Server {
         };
         let builder = if is_asked {
             let mut roots = RootCertStore::empty();
-            for root in certificates(&files.clients_by, &safe).map_err(wrong)? {
+            for root in read(("client-auth-cert", &files.clients_by), &safe, certificates)? {
                 roots.add(root).map_err(|why| wrong(why.to_string()))?;
             }
             let provider = Arc::clone(&CRYPTO);
@@ -352,5 +363,34 @@ mod tests {
         assert!(is_good("server.example", &roots));
         assert!(!is_good("other.example", &roots));
         assert!(!is_good("server.example", &[]));
+    }
+}
+
+#[cfg(test)]
+mod server_tests {
+    use super::{Files, Server};
+    use crate::error::error;
+
+    /// An error may quote what it is about, and here that may be a key.
+    #[test]
+    fn what_is_taken_for_a_path_is_not_shown() {
+        let own = rcgen::generate_simple_self_signed(["a.example".to_owned()]).unwrap();
+        let (certificate, key) = (own.cert.pem(), own.signing_key.serialize_pem());
+        let refuse = |path: &str| error(format!("{path} is not here"));
+        let part = &key[key.len() / 2..];
+        for (certificate, private_key, clients_by) in [
+            (&*certificate, part, ""),
+            (part, &key, ""),
+            (&certificate, &key, part),
+        ] {
+            let files = Files {
+                certificate: certificate.to_owned(),
+                private_key: private_key.to_owned(),
+                clients_by: clients_by.to_owned(),
+                ..Files::default()
+            };
+            let why = Server::new(&files, refuse).err().unwrap();
+            assert!(!why.contains(&part[..8]), "{why}");
+        }
     }
 }
