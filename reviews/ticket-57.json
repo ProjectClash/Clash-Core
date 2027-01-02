@@ -1,0 +1,77 @@
+{
+  "rounds": [
+    {
+      "id": "87708716fdafcfa5",
+      "at": 1798852878,
+      "change": "c0929024bd886f3aef78e91ffcc15534e46434ba755786202ec2d47e368ba123",
+      "base": "6ff78811931e7425b43f36e5fb3f6e92e1fe8a46",
+      "reviewers": [
+        {
+          "name": "A",
+          "awake": true,
+          "planted": {
+            "file": "crates/clash/tests/program.rs",
+            "line": 315,
+            "tests_tried": 3,
+            "tests_noticed": 2
+          },
+          "found": {
+            "title": "The test waits for a second \"HTTP proxy listening\" line if the first was already read, and does not wait if it was not: the condition is the wrong way round",
+            "file": "crates/clash/tests/program.rs",
+            "line": 315,
+            "why": "After the second profile, a task for the log writes \"HTTP proxy listening at: \" and another one \"The profile was read again\", in either order. If the first line comes first, read_to has already taken it, yet the test waits for another one that never comes, and fails with Late after 60 seconds. This happened in the first plain run of the tests. If it comes last, the test does not wait for it, so an error that says that the port is taken is not seen and the test is not done again with other ports: it connects to whatever has the port and may pass. It should wait only if what was read does not contain the line."
+          },
+          "tried": [
+            "Ran the program, traffic and ways tests as they are: a_changed_profile_is_read_again failed after 60 s with Late(\"HTTP proxy listening at: \"), although the port was open; traffic and ways passed",
+            "Turned the condition on that line around in a copy: 40 runs of the program tests passed, except for the one that needs the web",
+            "Gave the program tests only 32 ports in a network of their own: a_changed_profile_is_read_again failed in 22 of 60 runs on the port of the first profile, all others passed",
+            "Ran the program tests (with the condition turned around) and the traffic tests next to 24 busy loops on 4 processors: all passed",
+            "Ran ways 12 times with 256 ports to give out: nobody_keeps_an_old_profile and a_connection_can_be_ended_from_outside always passed; a_server_that_is_not_there_is_not_waited_for, which the change leaves alone, failed once",
+            "Ran the traffic tests five times, one of them with few ports to give out, and compared open files before and after the change (3596 and 3599 at most): worlds that are thrown away cost nothing that matters"
+          ],
+          "failed": 0
+        },
+        {
+          "name": "B",
+          "awake": true,
+          "planted": {
+            "file": "crates/clash/tests/program.rs",
+            "line": 310,
+            "tests_tried": 4,
+            "tests_noticed": 4
+          },
+          "found": {
+            "title": "a_changed_profile_is_read_again always fails: the check for the empty profile became starts_with and contradicts the line above it",
+            "file": "crates/clash/tests/program.rs",
+            "line": 310,
+            "why": "After an empty config.yaml and a SIGHUP the program says msg=\"Parse config error: configuration file .../config.yaml is empty\". The test takes what is behind msg= and now demands that it starts with `config.yaml is empty`, where the check before demanded that it ends with it. The text starts with a quote and `Parse config error: `, which the assertion just above requires, so no output can be right. The test panics on every run, on an idle machine and with free ports, so the test suite is red, and the rest of the test (the old port stays open, the new one opens, the old one closes) is never reached. It should be ends_with, as before, which also catches anything said after the reason."
+          },
+          "tried": [
+            "Ran the whole workspace's tests on the change: a_changed_profile_is_read_again fails on every run; everything else passes. On the commit before, it passes.",
+            "Put the old ends_with check back in a scratch copy and ran the program tests 150 times, then 25 times with 24 busy loops on 4 cores: no failure.",
+            "Ran three copies of the ways tests and two of the traffic tests at once, and the traffic tests under busy loops: no failure.",
+            "Cut the retries to one, and separately dropped the detection of a taken port: the new tests notice both.",
+            "Changed the program's words for an empty profile and for an open port: the program tests notice both (with ends_with put back).",
+            "Made build() accept any world: servers_have_ports_that_fit notices. Made fits() skip the web lines: the three quick tests do not notice; I did not run the long parity test on that or look for a wrong result it lets through, so it is not reported as a finding.",
+            "Looked for removed tests, new dependencies, unsafe blocks, changed workflows and private text: none; only three test files differ. Clippy is clean."
+          ],
+          "failed": 0
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "1A1",
+      "round": "87708716fdafcfa5",
+      "title": "a_changed_profile_is_read_again still fails by the number of a port: both of its ports may be the same",
+      "file": "crates/clash/tests/program.rs",
+      "line": 293,
+      "why": "free_port() lets go of its port before it returns, so the second call may give the same number. The core then closes the SOCKS port and opens the HTTP port with that number, and the assertion that nothing listens on `first` fails. That is a panic and not Why::Taken, so with_free_ports does not try again. It is rare with the usual range of ports, and frequent with a small one. The two have to differ.",
+      "proof": "#!/usr/bin/env bash\n# In a network of its own with few ports to give out, two calls of free_port() soon give the same one.\nset -u\ncargo test --offline --locked -p clash --test program --no-run || exit 2\ndir=$(mktemp -d) || exit 2\ntrap 'rm -rf \"$dir\"' EXIT\ncat > \"$dir/up.py\" <<'P'\nimport fcntl, os, socket, struct, sys\ns = socket.socket()\nfcntl.ioctl(s, 0x8914, struct.pack(\"16sh14x\", b\"lo\", 0x49))\ns.close()\nwith open(\"/proc/sys/net/ipv4/ip_local_port_range\", \"w\") as f:\n    f.write(\"40000 40015\")\nos.execvp(sys.argv[1], sys.argv[1:])\nP\nin_net() { unshare $how python3 -I \"$dir/up.py\" \"$@\"; }\nhow=-rn; in_net true || { how=-n; in_net true; } || exit 3\nfor _ in $(seq 60); do\n  out=$(in_net timeout 150 cargo test --offline --locked -p clash --test program a_changed_profile_is_read_again -- --exact 2>&1)\n  code=$?\n  # Only what the same number for both leads to counts.\n  grep -Eq 'assertion failed: TcpStream::connect\\(\\(\"127.0.0.1\", first\\)\\).is_err\\(\\)' <<<\"$out\" && { tail -12 <<<\"$out\"; exit 10; }\n  [ \"$code\" = 0 ] && ! grep -q '1 passed' <<<\"$out\" && exit 4\ndone\nexit 0\n",
+      "status": "proven",
+      "answer": "Let through: true, and rare. It takes a system that gives the same number twice in a row, out of some 28,000, and the test then fails aloud though the core is right. It is in #64, where the tests of a reload are written anew.",
+      "answered_for": "c0929024bd886f3aef78e91ffcc15534e46434ba755786202ec2d47e368ba123"
+    }
+  ]
+}
