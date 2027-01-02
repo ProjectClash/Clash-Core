@@ -1,6 +1,6 @@
 //! Two ends are joined that fail, stop, go on and cut what they say as it is told here.
 
-use super::{FAREWELL, Joint, ROOM, Reading, STANDSTILL, Way, join};
+use super::{FAREWELL, Joint, ROOM, Reading, STANDSTILL, Waiting, Way, join};
 use std::collections::VecDeque;
 use std::io::{self, ErrorKind};
 use std::pin::Pin;
@@ -710,11 +710,20 @@ fn small_pieces_that_wait_share_their_memory() {
                 from.says.push_back(each);
                 to.takes.extend([takes, 0]);
                 assert!(way.poll_pass(&mut cx, &mut from, &mut to).is_pending());
-                most = most.max(way.waiting.as_ref().map_or(0, |it| it.pieces.len()));
+                if let Some(waiting) = &way.waiting {
+                    most = most.max(waiting.pieces.len());
+                    let (holds, left) = (holds(waiting), waiting.left());
+                    assert!(holds <= 2 * left + SPARE, "{holds} bytes for {left}");
+                }
             }
             assert!(0 < most && most <= 10, "{most} pieces, {each} and {takes}");
         }
     }
+}
+
+/// The memory for bytes that wait, as it is, and not as it is counted by who holds it.
+fn holds(waiting: &Waiting) -> usize {
+    waiting.pieces.iter().map(Vec::capacity).sum()
 }
 
 /// Memory goes with the bytes that were in it, also if the receiver takes none of the rest for long.
@@ -734,7 +743,7 @@ async fn a_direction_holds_memory_only_for_what_is_left() {
         tokio::task::yield_now().await;
         let _ = way.poll_pass(&mut cx, &mut source, &mut near);
         let (waits, holds) =
-            (way.waiting.as_ref()).map_or((0, 0), |waiting| (waiting.left(), waiting.held()));
+            (way.waiting.as_ref()).map_or((0, 0), |waiting| (waiting.left(), holds(waiting)));
         assert!(holds <= 2 * waits + SPARE, "{holds} bytes for {waits}");
         seen = seen.max(holds);
         passed += far.read(&mut [0; 1000]).await.unwrap();
@@ -828,9 +837,8 @@ fn stall(says: &[usize], takes: &[usize]) -> usize {
     // Each time it does something, or the receiver is a step further, or nothing will change any more.
     for _ in 0..takes.len() + says.len() + 3 {
         assert!(way.poll_pass(&mut cx, &mut from, &mut to).is_pending());
-        let holds;
-        (left, holds) =
-            (way.waiting.as_ref()).map_or((0, 0), |waiting| (waiting.left(), waiting.held()));
+        left = way.waiting.as_ref().map_or(0, |waiting| waiting.left());
+        let holds = way.waiting.as_ref().map_or(0, |waiting| holds(waiting));
         assert_eq!(left, from.said - to.taken.len(), "{what}");
         let most = 2 * left + SPARE;
         assert!(holds <= most, "{what}: {holds} bytes for {left}");
@@ -914,6 +922,27 @@ async fn a_sender_that_goes_while_its_bytes_wait_is_noticed() {
         };
         let (time, ()) = tokio::join!(time_with(client, target, ROOM), goes);
         assert_eq!(time, LONG / 2 + STANDSTILL, "{count} bytes");
+    }
+}
+
+/// It does not matter how much the receiver had taken when it had everything.
+#[test]
+fn a_sender_is_listened_to_behind_what_came_after_a_burst() {
+    for count in WAITS {
+        for burst in [1, 10_000, 16_383, 50_000] {
+            let (mut from, mut to) = (Script::new(&[burst], &[]), Script::new(&[], &[0, 0, burst]));
+            let mut way = Way::new(ROOM);
+            let mut cx = Context::from_waker(std::task::Waker::noop());
+            assert!(way.poll_pass(&mut cx, &mut from, &mut to).is_pending());
+            assert!(to.taken.is_empty(), "the burst has to wait");
+            // It comes before the receiver has the burst, and is read right after that.
+            from.says.push_back(count);
+            assert!(way.poll_pass(&mut cx, &mut from, &mut to).is_pending());
+            assert_eq!(way.waiting.as_ref().map(|it| it.left()), Some(count));
+            from.says.push_back(1);
+            assert!(way.poll_pass(&mut cx, &mut from, &mut to).is_pending());
+            assert!(from.says.is_empty(), "{count} bytes after {burst}");
+        }
     }
 }
 
