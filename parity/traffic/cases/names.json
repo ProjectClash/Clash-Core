@@ -1,0 +1,2437 @@
+{
+ "cases": {
+  "udp/which": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ]
+   ]
+  },
+  "udp/both": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "both.example.",
+     "A"
+    ]
+   ]
+  },
+  "udp/six": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "six.example.",
+     "A"
+    ]
+   ]
+  },
+  "udp/alias": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "alias.example.",
+     "A"
+    ]
+   ]
+  },
+  "udp/none": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "none.example.",
+     "A"
+    ]
+   ]
+  },
+  "udp/fails": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "fails.example.",
+     "A"
+    ]
+   ]
+  },
+  "udp/unwanted": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "unwanted.example.",
+     "A"
+    ]
+   ]
+  },
+  "udp/many": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "many.example.",
+     "A"
+    ]
+   ]
+  },
+  "udp/zero": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "zero.example.",
+     "A"
+    ]
+   ]
+  },
+  "udp/empty": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "empty.example.",
+     "A"
+    ]
+   ]
+  },
+  "udp/six-kind": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "both.example.",
+     "AAAA"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "six.example.",
+     "AAAA"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "alias.example.",
+     "AAAA"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "alias.example.",
+     "CNAME"
+    ]
+   ]
+  },
+  "udp/records": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "records.example.",
+     "TXT"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "records.example.",
+     "MX"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "records.example.",
+     "HTTPS"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "records.example.",
+     "A"
+    ]
+   ]
+  },
+  "udp/own": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "many.example.",
+     "A",
+     "own"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A",
+     "secure"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A",
+     "alone"
+    ]
+   ]
+  },
+  "udp/tcp-client": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "ask-tcp",
+     "$DNS",
+     "many.example.",
+     "A"
+    ],
+    [
+     "ask-tcp",
+     "$DNS",
+     "which.example.",
+     "A"
+    ]
+   ]
+  },
+  "udp/letters": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "Which.Example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ]
+   ]
+  },
+  "udp/root": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     ".",
+     "NS"
+    ]
+   ]
+  },
+  "udp/odd-name": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "a\\.b.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "\\195\\164.example.",
+     "A"
+    ]
+   ]
+  },
+  "udp/silent": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "silent.example.",
+     "A"
+    ]
+   ]
+  },
+  "cache/again": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ]
+   ]
+  },
+  "cache/none-again": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "none.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "none.example.",
+     "A"
+    ]
+   ]
+  },
+  "cache/zero-again": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "zero.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "zero.example.",
+     "A"
+    ]
+   ]
+  },
+  "cache/both-again": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "both.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "both.example.",
+     "A"
+    ]
+   ]
+  },
+  "cache/empty-again": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "empty.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "empty.example.",
+     "A"
+    ]
+   ]
+  },
+  "cache/old": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "short.example.",
+     "A"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "short.example.",
+     "A"
+    ],
+    [
+     "pause"
+    ]
+   ]
+  },
+  "cache/arc": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n  cache-algorithm: arc\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ]
+   ]
+  },
+  "ways/tcp": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"tcp://$names\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "many.example.",
+     "A",
+     "own"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "records.example.",
+     "TXT"
+    ]
+   ]
+  },
+  "ways/tls": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"tls://$tls#skip-cert-verify=true\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "many.example.",
+     "A",
+     "own"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "records.example.",
+     "TXT"
+    ]
+   ]
+  },
+  "ways/tls-new": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"tls://$tls#skip-cert-verify=true&disable-reuse=true\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "many.example.",
+     "A",
+     "own"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "records.example.",
+     "TXT"
+    ]
+   ]
+  },
+  "ways/https": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"https://$https/dns-query#skip-cert-verify=true\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "many.example.",
+     "A",
+     "own"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "records.example.",
+     "TXT"
+    ]
+   ]
+  },
+  "ways/plain": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"http://$plain/dns-query\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "many.example.",
+     "A",
+     "own"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "records.example.",
+     "TXT"
+    ]
+   ]
+  },
+  "ways/https-404": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"https://$https/other#skip-cert-verify=true\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "many.example.",
+     "A",
+     "own"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "records.example.",
+     "TXT"
+    ]
+   ]
+  },
+  "ways/tls-unknown": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"tls://$tls\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ]
+   ]
+  },
+  "ways/https-unknown": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"https://$https/dns-query\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ]
+   ]
+  },
+  "ways/silent-and-other": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$nobody\", \"$others\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ]
+   ]
+  },
+  "ways/nobody": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"tcp://$nobody\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ]
+   ]
+  },
+  "ways/success": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"rcode://success\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "TXT"
+    ]
+   ]
+  },
+  "ways/format_error": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"rcode://format_error\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "TXT"
+    ]
+   ]
+  },
+  "ways/server_failure": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"rcode://server_failure\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "TXT"
+    ]
+   ]
+  },
+  "ways/name_error": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"rcode://name_error\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "TXT"
+    ]
+   ]
+  },
+  "ways/not_implemented": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"rcode://not_implemented\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "TXT"
+    ]
+   ]
+  },
+  "ways/refused": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"rcode://refused\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "TXT"
+    ]
+   ]
+  },
+  "params/no-v4": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names#disable-ipv4=true\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "both.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "both.example.",
+     "AAAA"
+    ]
+   ]
+  },
+  "params/no-v6": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names#disable-ipv6=true\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "both.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "both.example.",
+     "AAAA"
+    ]
+   ]
+  },
+  "params/no-kind": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names#disable-qtype-16=true\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "records.example.",
+     "TXT"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "records.example.",
+     "MX"
+    ]
+   ]
+  },
+  "params/subnet": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names#ecs=192.0.2.7/20\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "both.example.",
+     "A",
+     "own"
+    ]
+   ]
+  },
+  "params/subnet-v6": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names#ecs=2001:db8::1&ecs-override=true\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ]
+   ]
+  },
+  "params/proxy": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names#DIRECT\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ]
+   ]
+  },
+  "params/proxy-tcp": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"tcp://$names#DIRECT\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ]
+   ]
+  },
+  "params/refused": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"tcp://$names#REJECT\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ]
+   ]
+  },
+  "params/rules": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names#RULES\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ]
+   ]
+  },
+  "params/rules-refuse": {
+   "profile": "mixed-port: $MIXED\nipv6: true\nrules: [\"DST-PORT,%names,REJECT\"]\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"tcp://$names#RULES\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ]
+   ]
+  },
+  "params/interface": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names#nothere0\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ]
+   ]
+  },
+  "server/by-name": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  default-nameserver: [\"$names\"]\n  nameserver: [\"local.example:%others\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ]
+   ]
+  },
+  "server/by-name-tcp": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  default-nameserver: [\"$names\"]\n  nameserver: [\"tcp://local.example:%others\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ]
+   ]
+  },
+  "server/by-hosts": {
+   "profile": "mixed-port: $MIXED\nipv6: true\nhosts: {home.example: 127.0.0.1}\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  default-nameserver: [\"$names\"]\n  nameserver: [\"home.example:%others\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ]
+   ]
+  },
+  "server/unknown": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  default-nameserver: [\"$names\"]\n  nameserver: [\"none.example:%others\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ]
+   ]
+  },
+  "fallback/used": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n  fallback: [\"$others\"]\n  fallback-filter: {geoip: false, ipcidr: [203.0.113.0/24]}\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "abroad.example.",
+     "A"
+    ]
+   ]
+  },
+  "fallback/lazy": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n  fallback: [\"$others\"]\n  fallback-filter: {geoip: false, ipcidr: [203.0.113.0/24]}\n  fallback-lazy-query: true\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "abroad.example.",
+     "A"
+    ]
+   ]
+  },
+  "fallback/domain": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n  fallback: [\"$others\"]\n  fallback-filter: {geoip: false, domain: [\"+.example\"]}\n  fallback-lazy-query: true\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "which.other.",
+     "A"
+    ]
+   ]
+  },
+  "fallback/fails": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n  fallback: [\"$others\"]\n  fallback-filter: {geoip: false, ipcidr: [203.0.113.0/24]}\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "fails.example.",
+     "A"
+    ]
+   ]
+  },
+  "fallback/empty": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n  fallback: [\"$others\"]\n  fallback-filter: {geoip: false, ipcidr: [203.0.113.0/24]}\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "six.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "six.example.",
+     "AAAA"
+    ]
+   ]
+  },
+  "fallback/other-kind": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n  fallback: [\"$others\"]\n  fallback-filter: {geoip: false, domain: [\"+.example\"]}\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "records.example.",
+     "TXT"
+    ]
+   ]
+  },
+  "fallback/both-wrong": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n  fallback: [\"$others\"]\n  fallback-filter: {geoip: false, ipcidr: [192.0.2.12/32]}\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "both.example.",
+     "A"
+    ]
+   ]
+  },
+  "policy/name": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n  nameserver-policy: {which.example: \"$others\"}\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "which.other.",
+     "A"
+    ]
+   ]
+  },
+  "policy/wild": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n  nameserver-policy: {\"+.example\": \"$others\"}\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "which.a.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "which.other.",
+     "A"
+    ]
+   ]
+  },
+  "policy/two": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n  nameserver-policy: {\"which.example,which.other\": [\"$others\"]}\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "which.other.",
+     "A"
+    ]
+   ]
+  },
+  "policy/best": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n  nameserver-policy: {\"+.example\": \"$names\", \"which.example\": \"$others\"}\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ]
+   ]
+  },
+  "policy/other-kind": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n  nameserver-policy: {\"+.example\": \"$others\"}\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "records.example.",
+     "TXT"
+    ]
+   ]
+  },
+  "policy/before-fallback": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n  nameserver-policy: {\"+.example\": \"$names\"}\n  fallback: [\"$others\"]\n  fallback-filter: {geoip: false, domain: [\"+.example\"]}\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ]
+   ]
+  },
+  "policy/code": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n  nameserver-policy: {\"+.example\": \"rcode://name_error\"}\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ]
+   ]
+  },
+  "policy/set": {
+   "profile": "mixed-port: $MIXED\nipv6: true\nrule-providers: {some: {type: inline, behavior: domain, payload: [\"+.example\"]}}\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n  nameserver-policy: {\"rule-set:some\": \"$others\"}\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "which.other.",
+     "A"
+    ]
+   ]
+  },
+  "hosts/ask": {
+   "profile": "mixed-port: $MIXED\nipv6: true\nhosts: {one.example: 192.0.2.51, two.example: [192.0.2.52, \"2001:db8::52\"], name.example: local.example, far.example: name.example, home.example: one.example, \"*.wild.example\": 192.0.2.53}\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "one.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "one.example.",
+     "AAAA"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "one.example.",
+     "TXT"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "one.example.",
+     "CNAME"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "two.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "two.example.",
+     "AAAA"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "a.wild.example.",
+     "A"
+    ]
+   ]
+  },
+  "hosts/names": {
+   "profile": "mixed-port: $MIXED\nipv6: true\nhosts: {one.example: 192.0.2.51, two.example: [192.0.2.52, \"2001:db8::52\"], name.example: local.example, far.example: name.example, home.example: one.example, \"*.wild.example\": 192.0.2.53}\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "name.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "name.example.",
+     "CNAME"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "name.example.",
+     "AAAA"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "far.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "far.example.",
+     "CNAME"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "home.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "home.example.",
+     "CNAME"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "home.example.",
+     "AAAA"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "name.example.",
+     "A",
+     "own"
+    ]
+   ]
+  },
+  "hosts/off": {
+   "profile": "mixed-port: $MIXED\nipv6: true\nhosts: {one.example: 192.0.2.51, two.example: [192.0.2.52, \"2001:db8::52\"], name.example: local.example, far.example: name.example, home.example: one.example, \"*.wild.example\": 192.0.2.53}\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n  use-hosts: false\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "one.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ]
+   ]
+  },
+  "hosts/localhost": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "localhost.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "localhost.",
+     "AAAA"
+    ]
+   ]
+  },
+  "v6/off": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  nameserver: [\"$names\"]\n  ipv6: false\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "both.example.",
+     "AAAA"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "both.example.",
+     "A"
+    ]
+   ]
+  },
+  "v6/off-everywhere": {
+   "profile": "mixed-port: $MIXED\nipv6: false\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "both.example.",
+     "AAAA"
+    ]
+   ]
+  },
+  "v6/hosts": {
+   "profile": "mixed-port: $MIXED\nipv6: true\nhosts: {one.example: 192.0.2.51, two.example: [192.0.2.52, \"2001:db8::52\"], name.example: local.example, far.example: name.example, home.example: one.example, \"*.wild.example\": 192.0.2.53}\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  nameserver: [\"$names\"]\n  ipv6: false\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "two.example.",
+     "AAAA"
+    ]
+   ]
+  },
+  "fake/ask": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n  enhanced-mode: fake-ip\n  fake-ip-range: 198.18.0.1/16\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "local.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "other.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "LOCAL.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "local.example.",
+     "AAAA"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "records.example.",
+     "HTTPS"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "records.example.",
+     "TXT"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "local.example.",
+     "CNAME"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "local.example.",
+     "A",
+     "own"
+    ]
+   ]
+  },
+  "fake/ttl": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n  enhanced-mode: fake-ip\n  fake-ip-range: 198.18.0.1/16\n  fake-ip-ttl: 7\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "local.example.",
+     "A"
+    ]
+   ]
+  },
+  "fake/filter": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n  enhanced-mode: fake-ip\n  fake-ip-range: 198.18.0.1/16\n  fake-ip-filter: [\"+.example\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "which.other.",
+     "A"
+    ]
+   ]
+  },
+  "fake/filter-white": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n  enhanced-mode: fake-ip\n  fake-ip-range: 198.18.0.1/16\n  fake-ip-filter-mode: whitelist\n  fake-ip-filter: [\"+.example\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "which.other.",
+     "A"
+    ]
+   ]
+  },
+  "fake/filter-rules": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n  enhanced-mode: fake-ip\n  fake-ip-range: 198.18.0.1/16\n  fake-ip-filter-mode: rule\n  fake-ip-filter: [\"DOMAIN-SUFFIX,example,real-ip\",\"MATCH,fake-ip\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "which.other.",
+     "A"
+    ]
+   ]
+  },
+  "fake/hosts": {
+   "profile": "mixed-port: $MIXED\nipv6: true\nhosts: {one.example: 192.0.2.51, two.example: [192.0.2.52, \"2001:db8::52\"], name.example: local.example, far.example: name.example, home.example: one.example, \"*.wild.example\": 192.0.2.53}\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n  enhanced-mode: fake-ip\n  fake-ip-range: 198.18.0.1/16\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "one.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "name.example.",
+     "A"
+    ]
+   ]
+  },
+  "fake/connect": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n  enhanced-mode: fake-ip\n  fake-ip-range: 198.18.0.1/16\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "local.example.",
+     "A"
+    ],
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "\u0005\u0001\u0000"
+    ],
+    [
+     "read",
+     "2"
+    ],
+    [
+     "send",
+     "\u0005\u0001\u0000\u0001\u00c6\u0012\u0000\u0004$web::"
+    ],
+    [
+     "read",
+     "10"
+    ],
+    [
+     "send",
+     "GET /last HTTP/1.1\r\nHost: x\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "fake/connect-rule": {
+   "profile": "mixed-port: $MIXED\nipv6: true\nrules: [\"DOMAIN,local.example,REJECT\"]\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n  enhanced-mode: fake-ip\n  fake-ip-range: 198.18.0.1/16\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "local.example.",
+     "A"
+    ],
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "\u0005\u0001\u0000"
+    ],
+    [
+     "read",
+     "2"
+    ],
+    [
+     "send",
+     "\u0005\u0001\u0000\u0001\u00c6\u0012\u0000\u0004$web::"
+    ],
+    [
+     "read",
+     "10"
+    ],
+    [
+     "send",
+     "GET /last HTTP/1.1\r\nHost: x\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "fake/missing": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n  enhanced-mode: fake-ip\n  fake-ip-range: 198.18.0.1/16\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "\u0005\u0001\u0000"
+    ],
+    [
+     "read",
+     "2"
+    ],
+    [
+     "send",
+     "\u0005\u0001\u0000\u0001\u00c6\u0012\u0000\t$web::"
+    ],
+    [
+     "read",
+     "10"
+    ],
+    [
+     "send",
+     "GET /last HTTP/1.1\r\nHost: x\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "mapped/connect": {
+   "profile": "mixed-port: $MIXED\nipv6: true\nrules: [\"DOMAIN,which.example,REJECT\",\"MATCH,DIRECT\"]\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n  enhanced-mode: redir-host\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ],
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "\u0005\u0001\u0000"
+    ],
+    [
+     "read",
+     "2"
+    ],
+    [
+     "send",
+     "\u0005\u0001\u0000\u0001\u00c0\u0000\u0002\u0001$web::"
+    ],
+    [
+     "read",
+     "10"
+    ],
+    [
+     "send",
+     "GET /last HTTP/1.1\r\nHost: x\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "mapped/not": {
+   "profile": "mixed-port: $MIXED\nipv6: true\nrules: [\"DOMAIN,local.example,REJECT\",\"MATCH,DIRECT\"]\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n  enhanced-mode: redir-host\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "local.example.",
+     "A"
+    ],
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "\u0005\u0001\u0000"
+    ],
+    [
+     "read",
+     "2"
+    ],
+    [
+     "send",
+     "\u0005\u0001\u0000\u0001\u007f\u0000\u0000\u0001$web::"
+    ],
+    [
+     "read",
+     "10"
+    ],
+    [
+     "send",
+     "GET /last HTTP/1.1\r\nHost: x\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "normal/not-mapped": {
+   "profile": "mixed-port: $MIXED\nipv6: true\nrules: [\"DOMAIN,which.example,REJECT\",\"MATCH,DIRECT\"]\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n  enhanced-mode: normal\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ],
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "\u0005\u0001\u0000"
+    ],
+    [
+     "read",
+     "2"
+    ],
+    [
+     "send",
+     "\u0005\u0001\u0000\u0001\u007f\u0000\u0000\u0001$web::"
+    ],
+    [
+     "read",
+     "10"
+    ],
+    [
+     "send",
+     "GET /last HTTP/1.1\r\nHost: x\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "connect/name": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://local.example:%web/ HTTP/1.1\r\nHost: local.example:%web\r\nUser-Agent: test\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "connect/alias": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://alias.example:%web/ HTTP/1.1\r\nHost: alias.example:%web\r\nUser-Agent: test\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "connect/none": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://none.example:%web/ HTTP/1.1\r\nHost: none.example:%web\r\nUser-Agent: test\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "connect/address-rule": {
+   "profile": "mixed-port: $MIXED\nipv6: true\nrules: [\"IP-CIDR,127.0.0.0/8,REJECT,no-resolve\",\"IP-CIDR,127.0.0.0/8,REJECT\"]\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://local.example:%web/ HTTP/1.1\r\nHost: local.example:%web\r\nUser-Agent: test\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "connect/no-v6": {
+   "profile": "mixed-port: $MIXED\nipv6: false\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://local.example:%web/ HTTP/1.1\r\nHost: local.example:%web\r\nUser-Agent: test\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "direct/own": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$others\"]\n  direct-nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://local.example:%web/ HTTP/1.1\r\nHost: local.example:%web\r\nUser-Agent: test\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "direct/own-and-rules": {
+   "profile": "mixed-port: $MIXED\nipv6: true\nrules: [\"IP-CIDR,192.0.2.0/24,REJECT\"]\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$others\"]\n  direct-nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://local.example:%web/ HTTP/1.1\r\nHost: local.example:%web\r\nUser-Agent: test\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "direct/policy": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$nobody\"]\n  direct-nameserver: [\"$nobody\"]\n  direct-nameserver-follow-policy: true\n  nameserver-policy: {\"+.example\": \"$names\"}\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://local.example:%web/ HTTP/1.1\r\nHost: local.example:%web\r\nUser-Agent: test\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "hijack/udp": {
+   "profile": "mixed-port: $MIXED\nipv6: true\nproxies: [{name: dns-out, type: dns}]\nrules: [\"DST-PORT,53,dns-out\"]\nhosts: {one.example: 192.0.2.51, two.example: [192.0.2.52, \"2001:db8::52\"], name.example: local.example, far.example: name.example, home.example: one.example, \"*.wild.example\": 192.0.2.53}\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "packet",
+     "$MIXED",
+     "\u0000\u0000\u0000\u0001\b\b\b\b\u00005\u0010\u0092\u0001\u0000\u0000\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0005which\u0007example\u0000\u0000\u0001\u0000\u0001"
+    ],
+    [
+     "answer"
+    ],
+    [
+     "packet",
+     "$MIXED",
+     "\u0000\u0000\u0000\u0001\b\b\b\b\u00005\u0010\u0092\u0001\u0000\u0000\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0003one\u0007example\u0000\u0000\u0001\u0000\u0001"
+    ],
+    [
+     "answer"
+    ]
+   ]
+  },
+  "hijack/tcp": {
+   "profile": "mixed-port: $MIXED\nipv6: true\nproxies: [{name: dns-out, type: dns}]\nrules: [\"DST-PORT,53,dns-out\"]\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "\u0005\u0001\u0000"
+    ],
+    [
+     "read",
+     "2"
+    ],
+    [
+     "send",
+     "\u0005\u0001\u0000\u0001\b\b\b\b\u00005"
+    ],
+    [
+     "read",
+     "10"
+    ],
+    [
+     "send",
+     "\u0000\u001f\u0010\u0092\u0001\u0000\u0000\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0005which\u0007example\u0000\u0000\u0001\u0000\u0001"
+    ],
+    [
+     "read",
+     "49"
+    ]
+   ]
+  },
+  "off/system-hosts": {
+   "profile": "mixed-port: $MIXED\nhosts: {a.example: 127.0.0.1}\n",
+   "script": [
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "GET http://a.example:%web/ HTTP/1.1\r\nHost: a.example:%web\r\nUser-Agent: test\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "off/hijack": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: dns-out, type: dns}]\nrules: [\"DST-PORT,53,dns-out\"]\n",
+   "script": [
+    [
+     "packet",
+     "$MIXED",
+     "\u0000\u0000\u0000\u0001\b\b\b\b\u00005\u0010\u0092\u0001\u0000\u0000\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0005which\u0007example\u0000\u0000\u0001\u0000\u0001"
+    ],
+    [
+     "answer"
+    ]
+   ]
+  },
+  "fake/packets": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n  enhanced-mode: fake-ip\n  fake-ip-range: 198.18.0.1/16\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "local.example.",
+     "A"
+    ],
+    [
+     "packet",
+     "$MIXED",
+     "\u0000\u0000\u0000\u0001\u00c6\u0012\u0000\u0004$packets::x"
+    ],
+    [
+     "answer"
+    ],
+    [
+     "packet",
+     "$MIXED",
+     "\u0000\u0000\u0000\u0001\u00c6\u0012\u0000\u0004$packets::x"
+    ],
+    [
+     "answer"
+    ]
+   ]
+  },
+  "fake/packets-two": {
+   "profile": "mixed-port: $MIXED\nipv6: true\nhosts: {home.example: 127.0.0.1}\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n  enhanced-mode: fake-ip\n  fake-ip-range: 198.18.0.1/16\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "local.example.",
+     "A"
+    ],
+    [
+     "ask",
+     "$DNS",
+     "home.example.",
+     "A"
+    ],
+    [
+     "packet",
+     "$MIXED",
+     "\u0000\u0000\u0000\u0001\u00c6\u0012\u0000\u0004$packets::x"
+    ],
+    [
+     "answer"
+    ],
+    [
+     "packet",
+     "$MIXED",
+     "\u0000\u0000\u0000\u0001\u00c6\u0012\u0000\u0005$packets::x"
+    ],
+    [
+     "answer"
+    ]
+   ]
+  },
+  "fake/alias": {
+   "profile": "mixed-port: $MIXED\nipv6: true\nhosts: {there.example: local.example}\nrules: [\"DOMAIN,there.example,REJECT\",\"MATCH,DIRECT\"]\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n  enhanced-mode: fake-ip\n  fake-ip-range: 198.18.0.1/16\n  use-hosts: false\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "there.example.",
+     "A"
+    ],
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "\u0005\u0001\u0000"
+    ],
+    [
+     "read",
+     "2"
+    ],
+    [
+     "send",
+     "\u0005\u0001\u0000\u0001\u00c6\u0012\u0000\u0004$web::"
+    ],
+    [
+     "read",
+     "10"
+    ],
+    [
+     "send",
+     "GET /last HTTP/1.1\r\nHost: x\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "mapped/alias": {
+   "profile": "mixed-port: $MIXED\nipv6: true\nhosts: {which.example: local.example, local.example: 127.0.0.1}\nrules: [\"DOMAIN,local.example,REJECT\",\"MATCH,DIRECT\"]\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n  use-hosts: false\n  enhanced-mode: redir-host\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ],
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "\u0005\u0001\u0000"
+    ],
+    [
+     "read",
+     "2"
+    ],
+    [
+     "send",
+     "\u0005\u0001\u0000\u0001\u00c0\u0000\u0002\u0001$web::"
+    ],
+    [
+     "read",
+     "10"
+    ],
+    [
+     "send",
+     "GET /last HTTP/1.1\r\nHost: x\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "mapped/chain": {
+   "profile": "mixed-port: $MIXED\nipv6: true\nhosts: {which.example: middle.example, middle.example: last.example}\nrules: [\"DOMAIN,last.example,REJECT\",\"MATCH,DIRECT\"]\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n  use-hosts: false\n  enhanced-mode: redir-host\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.example.",
+     "A"
+    ],
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "\u0005\u0001\u0000"
+    ],
+    [
+     "read",
+     "2"
+    ],
+    [
+     "send",
+     "\u0005\u0001\u0000\u0001\u00c0\u0000\u0002\u0001$web::"
+    ],
+    [
+     "read",
+     "10"
+    ],
+    [
+     "send",
+     "GET /last HTTP/1.1\r\nHost: x\r\n\r\n"
+    ],
+    [
+     "head"
+    ],
+    [
+     "rest"
+    ]
+   ]
+  },
+  "packets/version-4": {
+   "profile": "mixed-port: $MIXED\nipv6: true\nproxies: [{name: a, type: direct, ip-version: ipv4}]\nrules: [\"MATCH,a\"]\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "packet",
+     "$MIXED",
+     "\u0000\u0000\u0000\u0003\fboth.example$packets::x"
+    ],
+    [
+     "answer"
+    ]
+   ]
+  },
+  "packets/version-6": {
+   "profile": "mixed-port: $MIXED\nipv6: true\nproxies: [{name: a, type: direct, ip-version: ipv6}]\nrules: [\"MATCH,a\"]\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "packet",
+     "$MIXED",
+     "\u0000\u0000\u0000\u0003\rlocal.example$packets::x"
+    ],
+    [
+     "answer"
+    ]
+   ]
+  },
+  "packets/alias": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "packet",
+     "$MIXED",
+     "\u0000\u0000\u0000\u0003\ralias.example$packets::x"
+    ],
+    [
+     "answer"
+    ]
+   ]
+  },
+  "hijack/udp-none": {
+   "profile": "mixed-port: $MIXED\nipv6: true\nproxies: [{name: dns-out, type: dns}]\nrules: [\"DST-PORT,53,dns-out\"]\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "packet",
+     "$MIXED",
+     "\u0000\u0000\u0000\u0003\fnone.example\u00005\u0010\u0092\u0001\u0000\u0000\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0005which\u0007example\u0000\u0000\u0001\u0000\u0001"
+    ],
+    [
+     "answer"
+    ]
+   ]
+  },
+  "mapped/for-long": {
+   "profile": "mixed-port: $MIXED\nipv6: true\nproxies: [{name: dns-out, type: dns}]\nrules: [\"DOMAIN,short.example,dns-out\",\"MATCH,REJECT\"]\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n  enhanced-mode: redir-host\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "short.example.",
+     "A"
+    ],
+    [
+     "packet",
+     "$MIXED",
+     "\u0000\u0000\u0000\u0001\u00c0\u0000\u0002\u0015\u00005\u0010\u0092\u0001\u0000\u0000\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0005which\u0007example\u0000\u0000\u0001\u0000\u0001"
+    ],
+    [
+     "answer"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "pause"
+    ],
+    [
+     "open",
+     "$MIXED"
+    ],
+    [
+     "send",
+     "\u0005\u0001\u0000"
+    ],
+    [
+     "read",
+     "2"
+    ],
+    [
+     "send",
+     "\u0005\u0001\u0000\u0001\u00c0\u0000\u0002\u0015\u00005"
+    ],
+    [
+     "read",
+     "10"
+    ],
+    [
+     "send",
+     "\u0000\u001f\u0010\u0092\u0001\u0000\u0000\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0005local\u0007example\u0000\u0000\u0001\u0000\u0001"
+    ],
+    [
+     "read",
+     "49"
+    ]
+   ]
+  },
+  "mapped/packets": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n  enhanced-mode: redir-host\n  direct-nameserver: [\"$others\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "moved.example.",
+     "A"
+    ],
+    [
+     "packet",
+     "$MIXED",
+     "\u0000\u0000\u0000\u0001\u00c0\u0000\u00023$packets::x"
+    ],
+    [
+     "answer"
+    ]
+   ]
+  },
+  "mapped/packets-name": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n  enhanced-mode: redir-host\n  direct-nameserver: [\"$others\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "moved.example.",
+     "A"
+    ],
+    [
+     "packet",
+     "$MIXED",
+     "\u0000\u0000\u0000\u0003\rmoved.example$packets::x"
+    ],
+    [
+     "answer"
+    ]
+   ]
+  },
+  "counts/two-questions": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.other.",
+     "A"
+    ],
+    [
+     "packet",
+     "$DNS",
+     "\u0010\u0092\u0001\u0000\u0000\u0002\u0000\u0000\u0000\u0000\u0000\u0000\u0005which\u0007example\u0000\u0000\u0001\u0000\u0001\u0005which\u0007example\u0000\u0000\u0001\u0000\u0001"
+    ],
+    [
+     "answer"
+    ]
+   ]
+  },
+  "counts/no-question": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.other.",
+     "A"
+    ],
+    [
+     "packet",
+     "$DNS",
+     "\u0010\u0092\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000"
+    ],
+    [
+     "answer"
+    ]
+   ]
+  },
+  "counts/two-answers": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.other.",
+     "A"
+    ],
+    [
+     "packet",
+     "$DNS",
+     "\u0010\u0092\u0001\u0000\u0000\u0001\u0000\u0002\u0000\u0000\u0000\u0000\u0005which\u0007example\u0000\u0000\u0001\u0000\u0001\u0000\u0000\u0001\u0000\u0001\u0000\u0000\u0000\u0000\u0000\u0004\u00c0\u0000\u0002\u0001\u0000\u0000\u0001\u0000\u0001\u0000\u0000\u0000\u0000\u0000\u0004\u00c0\u0000\u0002\u0001"
+    ],
+    [
+     "answer"
+    ]
+   ]
+  },
+  "counts/two-authorities": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.other.",
+     "A"
+    ],
+    [
+     "packet",
+     "$DNS",
+     "\u0010\u0092\u0001\u0000\u0000\u0001\u0000\u0000\u0000\u0002\u0000\u0000\u0005which\u0007example\u0000\u0000\u0001\u0000\u0001\u0000\u0000\u0001\u0000\u0001\u0000\u0000\u0000\u0000\u0000\u0004\u00c0\u0000\u0002\u0001\u0000\u0000\u0001\u0000\u0001\u0000\u0000\u0000\u0000\u0000\u0004\u00c0\u0000\u0002\u0001"
+    ],
+    [
+     "answer"
+    ]
+   ]
+  },
+  "counts/three-extras": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.other.",
+     "A"
+    ],
+    [
+     "packet",
+     "$DNS",
+     "\u0010\u0092\u0001\u0000\u0000\u0001\u0000\u0000\u0000\u0000\u0000\u0003\u0005which\u0007example\u0000\u0000\u0001\u0000\u0001\u0000\u0000\u0001\u0000\u0001\u0000\u0000\u0000\u0000\u0000\u0004\u00c0\u0000\u0002\u0001\u0000\u0000\u0001\u0000\u0001\u0000\u0000\u0000\u0000\u0000\u0004\u00c0\u0000\u0002\u0001\u0000\u0000\u0001\u0000\u0001\u0000\u0000\u0000\u0000\u0000\u0004\u00c0\u0000\u0002\u0001"
+    ],
+    [
+     "answer"
+    ]
+   ]
+  },
+  "counts/two-extras": {
+   "profile": "mixed-port: $MIXED\nipv6: true\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  ipv6: true\n  nameserver: [\"$names\"]\n",
+   "script": [
+    [
+     "ask",
+     "$DNS",
+     "which.other.",
+     "A"
+    ],
+    [
+     "packet",
+     "$DNS",
+     "\u0010\u0092\u0001\u0000\u0000\u0001\u0000\u0000\u0000\u0000\u0000\u0002\u0005which\u0007example\u0000\u0000\u0001\u0000\u0001\u0000\u0000\u0001\u0000\u0001\u0000\u0000\u0000\u0000\u0000\u0004\u00c0\u0000\u0002\u0001\u0000\u0000\u0001\u0000\u0001\u0000\u0000\u0000\u0000\u0000\u0004\u00c0\u0000\u0002\u0001"
+    ],
+    [
+     "answer"
+    ]
+   ]
+  }
+ }
+}
