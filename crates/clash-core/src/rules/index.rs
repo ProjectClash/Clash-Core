@@ -425,7 +425,11 @@ impl Keywords {
         let words = &self.words[self.starts[place] as usize..self.starts[place + 1] as usize];
         for length in (size..=seen.min(WINDOW)).step_by(2) {
             let tag = tag(window, length, self.number);
-            let next = words.partition_point(|&word| word < tag | start as u32);
+            let next = words.partition_point(|&word| {
+                #[cfg(test)]
+                super::matcher::tests::TRIED.with(|tried| tried.set(tried.get() + 1));
+                word < tag | start as u32
+            });
             for &word in &words[next..] {
                 let number = (word & self.number) as usize;
                 if word & !self.number != tag || number >= end {
@@ -821,6 +825,149 @@ mod tests {
             let tries = tried() - before;
             assert_eq!(found.map(|found| found.map(|(at, _)| at)), Ok(Some(place)));
             assert!(tries <= most, "{host} from {from}: {tries} of {most}");
+        }
+    }
+
+    /// A name of so many letters, always the same for a seed.
+    fn letters(seed: u64, length: usize) -> String {
+        let mut state = seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1;
+        let mut letter = || {
+            state = state.wrapping_mul(0x5851_f42d_4c95_7f2d).wrapping_add(1);
+            char::from(b'a' + (state >> 33) as u8 % 26)
+        };
+        (0..length).map(|_| letter()).collect()
+    }
+
+    /// What a search of a list finds, and how much it looks at.
+    fn search(list: &RuleList, host: &str, from: usize) -> (Option<usize>, usize) {
+        let connection = Connection {
+            host: host.to_owned(),
+            ..Connection::default()
+        };
+        let (before, lists) = (tried(), Lists::default());
+        let found = list.find(from, &connection, Looked::default(), &lists);
+        let found = found.expect("nothing is asked for");
+        (found.map(|(at, _)| at), tried() - before)
+    }
+
+    /// A rule that stands first is found as soon as if it were the only one, however few or long the others are.
+    #[test]
+    fn a_keyword_that_comes_first_is_all_that_is_tried() {
+        for count in 1..=40 {
+            let words: Vec<_> = (0..count).map(|n| letters(n, 6)).collect();
+            let list = RuleList::new(words.iter().map(|word| keyword(word, "A")).collect());
+            for length in [0, 1, 10, 26, 27, 58, 59, 60, 100, 244] {
+                let host = letters(77, length) + &words[0];
+                // More than once, if places that may have it are looked at again.
+                let (found, tries) = search(&list, &host, 0);
+                assert!(found == Some(0) && tries <= 3, "{count} {host}: {tries}");
+            }
+        }
+    }
+
+    /// For few keywords, names of each length from none to more than the DNS allows, and matches in each place of both.
+    #[test]
+    fn few_keywords_give_what_trying_each_gives() {
+        for count in 1..=45 {
+            // From one byte on, and each third one is only in part in the names.
+            let words: Vec<_> = (0..count)
+                .map(|n| letters(n, 1 + n as usize * 7 % 29))
+                .collect();
+            let list = RuleList::new(words.iter().map(|word| keyword(word, "A")).collect());
+            for length in 0..300 {
+                let word = &words[length % words.len()];
+                let part = &word[..word.len() - usize::from(length % 3 == 0)];
+                let mut host = letters(length as u64 + count * 1000, length);
+                if part.len() <= length {
+                    let places = length + 1 - part.len();
+                    let at = length * 7 % places;
+                    host.replace_range(at..at + part.len(), part);
+                }
+                for from in [0, length % (words.len() + 1)] {
+                    let mut rules = words.iter().enumerate().skip(from);
+                    let first = rules.find(|(_, word)| host.contains(word.as_str()));
+                    let found = search(&list, &host, from).0;
+                    assert_eq!(found, first.map(|(at, _)| at), "{host} {from} {words:?}");
+                }
+            }
+        }
+    }
+
+    /// Where rules of another kind stand between those on keywords, none is tried before its turn.
+    #[test]
+    fn few_keywords_wait_for_the_rules_before_them() {
+        let other = |network| Rule::parse(network, &Geo::default()).expect("a rule");
+        for length in [10, 30, 100, 250] {
+            let word = |n: u64| keyword(&letters(n, 6), "A");
+            let mut rules = vec![other("NETWORK,udp,B"), word(0), other("NETWORK,tcp,C")];
+            rules.extend((1..30).map(word));
+            let list = RuleList::new(rules);
+            assert_eq!(search(&list, &letters(99, length), 0), (Some(2), 3));
+        }
+    }
+
+    /// A name may have what is looked for of a keyword and not the keyword, and that of thousands of rules.
+    #[test]
+    fn a_keyword_is_compared_once_however_many_rules_there_are_on_it() {
+        let words = ["abcdefgh-one", "two-abcdefgh"];
+        let list = RuleList::new((0..20_000).map(|n| keyword(words[n % 2], "A")).collect());
+        for (host, from, place) in [
+            ("www.abcdefgh.example", 0, None),
+            ("one-abcdefgh-two.example", 0, None),
+            ("one-abcdefgh-two.example", 9_999, None),
+            ("two-abcdefgh.example", 9_999, Some(9_999)),
+            ("two-abcdefgh.example", 10_000, Some(10_001)),
+            ("two-abcdefgh-one.example", 10_000, Some(10_000)),
+            ("two-abcdefgh.example", 19_999, Some(19_999)),
+            ("abcdefgh-one.example", 19_999, None),
+        ] {
+            let (found, tries) = search(&list, host, from);
+            assert_eq!(found, place, "{host} {from}");
+            let most = host.len() + 40;
+            assert!(tries <= most, "{host} {from}: {tries} of {most}");
+        }
+    }
+
+    /// Keywords that end alike belong in different places, and a name that ends like them has to have more in common with
+    /// one than that.
+    #[test]
+    fn keywords_with_a_common_end_do_not_crowd() {
+        let two = |n: u64| letters(n, 2);
+        let list = RuleList::new(
+            (0..1000)
+                .map(|n| keyword(&(two(n) + "common"), "A"))
+                .collect(),
+        );
+        let others = (1000..3000).map(|n| two(n) + "common");
+        let others = others.filter(|host| search(&list, host, 0).0.is_none());
+        let tries: Vec<_> = others.map(|host| search(&list, &host, 0).1).collect();
+        // One look for the only gram that such a name has, and a few more for one of some twenty names.
+        let (all, names) = (tries.iter().sum::<usize>(), tries.len());
+        assert!(names > 100 && all <= 2 * names, "{all} for {names} names");
+    }
+
+    /// The looks inside of places count, too: they get more when the marks of a place let all through, when grams are so short
+    /// that most names have them, or when more keywords belong in a place.
+    #[test]
+    fn most_of_a_name_ends_at_the_marks() {
+        let looks = |count: u64, shortest: u64, length: usize| {
+            let rules = (0..count).map(|n| keyword(&letters(n, (shortest + n % 9) as usize), "A"));
+            let list = RuleList::new(rules.collect());
+            let names = (0..500).map(|n| search(&list, &letters(1_000_000 + n, length), 0));
+            names.map(|(_, tries)| tries).sum::<usize>() / 5
+        };
+        for (count, shortest, length, most) in [
+            (40, 4, 50, 3_200),
+            (40, 4, 200, 14_450),
+            (41, 4, 50, 6_000),
+            (1000, 5, 50, 5_150),
+            (20_000, 6, 50, 5_350),
+        ] {
+            let looks = looks(count, shortest, length);
+            assert!(
+                looks <= most,
+                "{count}: {looks} looks for 100 names, of {most}"
+            );
         }
     }
 
