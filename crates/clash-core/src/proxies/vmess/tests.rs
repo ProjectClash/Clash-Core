@@ -1527,6 +1527,74 @@ async fn the_longest_packets_go_with_their_target() {
     .await;
 }
 
+/// Up to 63 bytes of padding go with a packet, and nobody knows how many before. One that has no room beside the most there
+/// can be is dropped each time, and not only when it gets many.
+#[tokio::test]
+async fn the_longest_packets_leave_room_for_padding() {
+    soon(async {
+        for cipher in ["aes-128-gcm", "chacha20-poly1305"] {
+            let options = Vmess {
+                cipher: cipher.to_owned(),
+                global_padding: true,
+                ..options()
+            };
+            let setup = Setup::new(&options, security(cipher).unwrap().unwrap());
+            let (near, mut server) = duplex(1 << 20);
+            let packets = setup.packets(Box::new(near), Encoding::Addressed).await;
+            let packets = packets.unwrap();
+            let to = "192.0.2.1:53".parse().unwrap();
+            packets.send(b"", to).await.unwrap();
+            let mut room = vec![0; 1 << 20];
+            assert!(server.read(&mut room).await.unwrap() > 0);
+            let mut paddings = HashSet::new();
+            for _ in 0..200 {
+                // Else the stream waits at some time to let others work, and a packet would go with the next one only.
+                tokio::task::yield_now().await;
+                for length in [65_450, 65_507, 65_449] {
+                    packets.send(&pattern(length), to).await.unwrap();
+                }
+                // All of the last one is there, and nothing of the others.
+                let read = timeout(LONG, server.read(&mut room)).await;
+                let count = read.expect("it was sent").unwrap();
+                let chunk = 2 + 1 + 4 + 2 + 65_449 + 16;
+                assert!((chunk..chunk + 64).contains(&count), "{cipher}: {count}");
+                paddings.insert(count - chunk);
+            }
+            assert!(paddings.len() > 20, "{paddings:?}");
+        }
+    })
+    .await;
+}
+
+/// Without a seal and a target, each chunk is a packet to the server, so that none may be cut.
+#[tokio::test]
+async fn long_packets_stay_whole_without_a_seal() {
+    soon(async {
+        for cipher in ["none", "zero"] {
+            let options = Vmess {
+                cipher: cipher.to_owned(),
+                ..options()
+            };
+            let setup = Setup::new(&options, security(cipher).unwrap().unwrap());
+            let (near, mut server) = duplex(1 << 20);
+            let packets = setup.packets(Box::new(near), Encoding::Plain).await;
+            let packets = packets.unwrap();
+            let to = "192.0.2.1:53".parse().unwrap();
+            packets.send(b"hello", to).await.unwrap();
+            let mut room = vec![0; 1 << 20];
+            assert!(server.read(&mut room).await.unwrap() > 0);
+            for length in [15_000, 15_001, 20_000, 65_507] {
+                packets.send(&pattern(length), to).await.unwrap();
+                let read = timeout(LONG, server.read(&mut room)).await;
+                let count = read.expect("it was sent").unwrap();
+                let chunk = [&(length as u16).to_be_bytes()[..], &pattern(length)].concat();
+                assert!(room[..count] == chunk, "{cipher}: {length}, {count}");
+            }
+        }
+    })
+    .await;
+}
+
 /// Opens a request with the key of its user, and gives the command and what stands behind it.
 fn opened(request: &[u8]) -> (u8, Vec<u8>) {
     let user = super::header::key(&crate::proxies::user::id(&options().uuid));
