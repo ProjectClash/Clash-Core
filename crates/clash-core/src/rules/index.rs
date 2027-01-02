@@ -2,7 +2,8 @@
 //!
 //! Rules that compare a whole domain, the end of one or a network are found through a table, and those with keywords
 //! in one pass over the name. All others are tried one by one, but only those that stand before the best match the
-//! tables gave. What comes out, and what is asked for on the way, is what trying every rule in order gives.
+//! tables gave. While there are few keywords, some are tried in their turn before that pass, as a rule that comes early
+//! should gain from it. What comes out, and what is asked for on the way, is what trying every rule in order gives.
 
 use std::collections::HashSet;
 use std::net::IpAddr;
@@ -19,16 +20,22 @@ pub struct RuleList {
     table: Table,
     /// Which kinds of networks there are, so that no other is looked for.
     networks: Box<[(Side, bool, u8)]>,
-    /// The rules in the table that ask for the address of the host, and after them those that are in no table.
+    /// The rules in the table that ask for the address of the host, after them those that are in no table, and at the end
+    /// the probes, in two words each.
     listed: Box<[u32]>,
     /// How many of them ask.
     asking: u32,
-    /// The rules on keywords, if there are more than a [`HANDFUL`].
+    /// How many probes there are: one for each rule on a keyword, up to a [`FEW`] of them.
+    probes: u32,
+    /// What finds keywords in one pass over the name, if there are more than a [`HANDFUL`].
     keywords: Option<Box<Keywords>>,
 }
 
-/// So many keywords are tried one by one, as tables for them would hold more than the rules themselves need.
+/// So many keywords are tried one by one: in names of most lengths that takes no longer than a pass over them.
 const HANDFUL: usize = 5;
+
+/// Up to so many keywords are found with [`Sets`]. About there [`Grams`] get quicker, which give fewer false hits.
+const FEW: usize = 40;
 
 impl RuleList {
     /// Prepares the rules for being searched.
@@ -63,20 +70,27 @@ impl RuleList {
                 table.insert(domain_hash(&rule.payload), at);
             }
         }
-        if keywords.len() <= HANDFUL {
-            others.append(&mut keywords);
-            others.sort_unstable();
-        }
         let asking = listed.len() as u32;
         listed.append(&mut others);
-        let keywords = (!keywords.is_empty()).then(|| Box::new(Keywords::new(&rules, &keywords)));
+        let mut probes = 0;
+        if keywords.len() <= FEW {
+            probes = keywords.len() as u32;
+            let keyword = |number: u32| rules[number as usize].payload.as_bytes();
+            listed.extend(keywords.iter().flat_map(|&at| probe(at, keyword(at))));
+        }
+        let keywords = match keywords.len() {
+            ..=HANDFUL => None,
+            count if count <= FEW => Some(Keywords::Few(Box::new(Sets::new(&rules, &keywords)))),
+            _ => Some(Keywords::Many(Grams::new(&rules, &keywords))),
+        };
         Self {
             rules,
             table,
             networks: networks.into_iter().collect(),
             listed: listed.into(),
             asking,
-            keywords,
+            probes,
+            keywords: keywords.map(Box::new),
         }
     }
 
@@ -109,6 +123,7 @@ impl RuleList {
         let mut best = self.rules.len();
         self.search_domains(from, query.host, &mut best);
         let (asking, others) = self.listed.split_at(self.asking as usize);
+        let (others, probes) = others.split_at(others.len() - 2 * self.probes as usize);
         let mut ask = self.rules.len();
         if !query.looked.address {
             let next = asking.partition_point(|&at| (at as usize) < from);
@@ -118,8 +133,22 @@ impl RuleList {
 
         let mut end = best.min(ask);
         let mut others = &others[others.partition_point(|&at| (at as usize) < from)..];
-        let mut keywords =
-            (self.keywords.as_ref()).filter(|keywords| keywords.may_be_in(from, end));
+        let keywords = self.keywords.as_deref();
+        if !probes.is_empty() {
+            let sets = match keywords {
+                Some(Keywords::Few(sets)) => Some(&**sets),
+                _ => None,
+            };
+            let (probes, _) = probes.as_chunks();
+            if let Some(found) = self.search_few(from, query, others, probes, sets, &mut end)? {
+                return Ok(Some(found));
+            }
+            others = &[];
+        }
+        let mut keywords = match keywords {
+            Some(Keywords::Many(grams)) if grams.may_be_in(from, end) => Some(grams),
+            _ => None,
+        };
         loop {
             // The name is only gone through once no rule before the first keyword matches.
             let before = keywords.map_or(others.len(), |keywords| {
@@ -144,6 +173,65 @@ impl RuleList {
             return Err(Need::Address);
         }
         Ok(self.rules.get(end).map(|rule| (end, rule.target())))
+    }
+
+    /// Tries the rules that are in no table and those on a few keywords in their order, up to the one numbered `end`.
+    /// Returns the one that matches, or lowers `end` to it if its keyword was found in the pass.
+    #[inline(never)]
+    fn search_few<'a>(
+        &'a self,
+        from: usize,
+        query: Query<'_, 'a>,
+        mut others: &[u32],
+        all: &[Probe],
+        sets: Option<&Sets>,
+        end: &mut usize,
+    ) -> Result<Option<(usize, &'a str)>, Need> {
+        let mut probes = all;
+        if from > 0 {
+            probes = &all[all.partition_point(|&[at, _]| (at as usize) < from)..];
+        }
+        let name = query.host;
+        // So many are tried before the name is gone through for all others.
+        let mut first = match sets {
+            Some(_) => tried_first(probes.len(), name.len()),
+            None => probes.len(),
+        };
+        loop {
+            let other = others.first().map_or(*end, |&at| (*end).min(at as usize));
+            let is_next =
+                |probes: &[Probe]| probes.first().is_some_and(|&[at, _]| (at as usize) < other);
+            if is_next(probes) && first > 0 {
+                let (tried, found) = first_in(&self.rules, &probes[..first], name, other);
+                if found {
+                    return Ok(Some(self.found(probes[tried])));
+                }
+                first -= tried;
+                probes = &probes[tried..];
+            }
+            if let Some(sets) = sets
+                && is_next(probes)
+            {
+                *end = if name.len() <= SHORT {
+                    sets.find(&self.rules, all, name, from, *end)
+                } else {
+                    let needed = &sets.pieces[all.len() - probes.len()..];
+                    Pieces::of(name).find(&self.rules, probes, needed, *end)
+                };
+                probes = &[];
+            }
+            if other >= *end {
+                return Ok(None);
+            }
+            if let Some(target) = self.rules[other].target_of(query)? {
+                return Ok(Some((other, target)));
+            }
+            others = &others[1..];
+        }
+    }
+
+    fn found(&self, [at, _]: Probe) -> (usize, &str) {
+        (at as usize, self.rules[at as usize].target())
     }
 
     fn search_domains(&self, from: usize, host: &str, best: &mut usize) {
@@ -276,8 +364,7 @@ impl Table {
                 return;
             }
             let number = number as usize - 1;
-            #[cfg(test)]
-            super::matcher::tests::TRIED.with(|tried| tried.set(tried.get() + 1));
+            count();
             if tag == hash as u32 && (from..*best).contains(&number) && is_it(number) {
                 // Another one like it only comes later.
                 *best = number;
@@ -287,21 +374,465 @@ impl Table {
     }
 }
 
-/// Finds all keywords in one pass over a name, however many there are.
+/// Counts a rule that is compared, or a place of a table that is looked at, for the tests.
+#[inline(always)]
+fn count() {
+    #[cfg(test)]
+    super::matcher::tests::TRIED.with(|tried| tried.set(tried.get() + 1));
+}
+
+/// What finds the keywords of a list in one pass over a name.
+#[derive(Debug)]
+enum Keywords {
+    Few(Box<Sets>),
+    Many(Grams),
+}
+
+/// How common a byte is in names, of a thousand. Only the order matters.
+fn commonness(byte: u8) -> u8 {
+    match byte {
+        b'e' => 95,
+        b'a' => 85,
+        b'o' => 75,
+        b'i' | b'.' => 70,
+        b'n' | b'r' | b's' | b't' => 65,
+        b'c' | b'l' => 48,
+        b'd' | b'm' => 36,
+        b'p' | b'u' => 30,
+        b'b' | b'g' | b'h' => 23,
+        b'w' => 20,
+        b'f' | b'k' | b'v' | b'y' => 13,
+        b'-' => 8,
+        b'0'..=b'9' => 7,
+        b'j' | b'q' | b'x' | b'z' => 5,
+        _ => 1,
+    }
+}
+
+/// So much of a keyword is looked at for its rarest bytes.
+const HEAD: usize = 128;
+
+/// Where the rarest byte of a keyword stands, or the first of them.
+fn rarest(keyword: &[u8]) -> usize {
+    let head = &keyword[..keyword.len().min(HEAD)];
+    let rarest = (0..head.len()).min_by_key(|&at| commonness(head[at]));
+    rarest.unwrap_or_default()
+}
+
+/// A rule on a keyword: its number, and then where two bytes of the keyword stand and which they are.
+///
+/// They are looked for in many places of a name at once, and the rule is only read where both are. Two rare ones are
+/// taken, which need not stand together: those that do often come together in other words, too.
+type Probe = [u32; 2];
+
+fn probe(number: u32, keyword: &[u8]) -> Probe {
+    let head = &keyword[..keyword.len().min(HEAD)];
+    let one = rarest(keyword);
+    let other = (0..head.len())
+        .filter(|&at| at != one)
+        .min_by_key(|&at| (head[at] == head[one], commonness(head[at])))
+        .unwrap_or(one);
+    let (one, other) = (one.min(other), one.max(other));
+    let bytes = [one as u8, other as u8, head[one], head[other]];
+    [number, u32::from_le_bytes(bytes)]
+}
+
+/// The most bytes of a name that is short: longer ones are gone through in another way.
+const SHORT: usize = 64;
+
+/// How many of so many probes are tried before a name of so many bytes is gone through for all others.
+///
+/// A probe costs less than trying its rule does, and going through the name as much as some rules. After so many probes
+/// what they spared pays for it, so a rule is found as soon as before wherever it stands. Where few probes would be left,
+/// all of them are tried. Measured.
+fn tried_first(probes: usize, length: usize) -> usize {
+    let (first, left) = match length {
+        ..=SHORT => ((length / 8).max(1), length / 16 + 3),
+        _ => (length / 16, 5),
+    };
+    if probes <= first + left {
+        probes
+    } else {
+        first
+    }
+}
+
+/// Tries probes in their order, up to the rule numbered `end`. Returns how many did not match, and the rule that did.
+fn first_in(rules: &[Rule], probes: &[Probe], name: &str, end: usize) -> (usize, bool) {
+    let plainly = |number: usize, _| name.contains(&*rules[number].payload);
+    match name.len() {
+        // Making a copy would cost more than it spares.
+        0..=7 if probes.len() == 1 => first(probes, end, plainly),
+        0..=16 => first_in_up_to::<16, 32>(rules, probes, name, end),
+        17..=32 => first_in_up_to::<32, 64>(rules, probes, name, end),
+        33..=64 => first_in_up_to::<64, 128>(rules, probes, name, end),
+        65..=224 => first_in_longer::<32>(rules, probes, name, end),
+        _ => first_in_longer::<64>(rules, probes, name, end),
+    }
+}
+
+/// See [`first_in`]. For names of up to `N` bytes, which is half of `TWICE`.
+#[inline(never)]
+fn first_in_up_to<const N: usize, const TWICE: usize>(
+    rules: &[Rule],
+    probes: &[Probe],
+    name: &str,
+    end: usize,
+) -> (usize, bool) {
+    // With zeros after it, all places of a name are looked at in one step without a branch, wherever the bytes stand.
+    let mut padded = [0; TWICE];
+    let bytes = name.as_bytes();
+    match bytes.len() {
+        0..=3 => (padded.iter_mut().zip(bytes)).for_each(|(to, &from)| *to = from),
+        4..=7 => copy_ends::<4>(bytes, &mut padded),
+        8..=15 => copy_ends::<8>(bytes, &mut padded),
+        16..=32 => copy_ends::<16>(bytes, &mut padded),
+        _ => copy_ends::<32>(bytes, &mut padded),
+    }
+    first(probes, end, |number, [one, other, x, y]| {
+        // A byte that stands further back belongs to a keyword that is longer than the name.
+        let part = |at: u8| padded[usize::from(at) % N..].first_chunk::<N>();
+        let (Some(ones), Some(others)) = (part(one), part(other)) else {
+            return false;
+        };
+        both(ones, others, x, y) && is_at(rules, number, name, 0, [ones, others], [x, y])
+    })
+}
+
+/// See [`first_in`]. For names that are longer than `2 * N` bytes, for which a copy would cost more than it spares.
+#[inline(never)]
+fn first_in_longer<const N: usize>(
+    rules: &[Rule],
+    probes: &[Probe],
+    name: &str,
+    end: usize,
+) -> (usize, bool) {
+    let bytes = name.as_bytes();
+    first(probes, end, |number, [one, other, x, y]| {
+        let (one, other) = (usize::from(one), usize::from(other));
+        let Some(last) = bytes.len().checked_sub(other + N) else {
+            return name.contains(&*rules[number].payload);
+        };
+        // As many steps for each probe, so that a processor foretells their end. The last ones overlap.
+        (0..bytes.len()).step_by(N).any(|from| {
+            let from = from.min(last);
+            let part = |at: usize| bytes.get(at..).and_then(<[u8]>::first_chunk::<N>);
+            let (Some(ones), Some(others)) = (part(from + one), part(from + other)) else {
+                return false;
+            };
+            both(ones, others, x, y) && is_at(rules, number, name, from, [ones, others], [x, y])
+        })
+    })
+}
+
+#[inline(always)]
+fn first(probes: &[Probe], end: usize, is_in: impl Fn(usize, [u8; 4]) -> bool) -> (usize, bool) {
+    for (tried, &[number, bytes]) in probes.iter().enumerate() {
+        let number = number as usize;
+        if number >= end {
+            return (tried, false);
+        }
+        count();
+        if is_in(number, bytes.to_le_bytes()) {
+            return (tried, true);
+        }
+    }
+    (probes.len(), false)
+}
+
+/// Copies the first and the last `N` bytes of a name, which are all of it. What copies any number of bytes is a call.
+#[inline(always)]
+fn copy_ends<const N: usize>(name: &[u8], to: &mut [u8]) {
+    let last = name.len().saturating_sub(N);
+    for (at, part) in [(0, name.first_chunk::<N>()), (last, name.last_chunk())] {
+        if let (Some(to), Some(part)) = (to[at..].first_chunk_mut(), part) {
+            *to = *part;
+        }
+    }
+}
+
+/// Whether there is a place where one part has `x` and the other `y`. Compilers make few steps on vectors of this.
+#[inline(always)]
+fn both<const N: usize>(ones: &[u8; N], others: &[u8; N], x: u8, y: u8) -> bool {
+    let places = ones.iter().zip(others);
+    places.fold(false, |any, (&one, &other)| any | (one == x) & (other == y))
+}
+
+/// Whether the keyword of a rule stands in the name where the two parts have `x` and `y`, the first place being `from`.
+#[inline(never)]
+fn is_at<const N: usize>(
+    rules: &[Rule],
+    number: usize,
+    name: &str,
+    from: usize,
+    [ones, others]: [&[u8; N]; 2],
+    [x, y]: [u8; 2],
+) -> bool {
+    count();
+    let keyword = rules[number].payload.as_bytes();
+    let ((ones, _), (others, _)) = (ones.as_chunks::<16>(), others.as_chunks::<16>());
+    for (from, (ones, others)) in (from..).step_by(16).zip(ones.iter().zip(others)) {
+        // A bit for each place.
+        let places = ones.iter().zip(others).enumerate();
+        let mut places = places.fold(0_u16, |places, (at, (&one, &other))| {
+            places | u16::from((one == x) & (other == y)) << at
+        });
+        while places != 0 {
+            let rest = name
+                .as_bytes()
+                .get(from + places.trailing_zeros() as usize..);
+            if rest.is_some_and(|rest| rest.starts_with(keyword)) {
+                return true;
+            }
+            places &= places - 1;
+        }
+    }
+    false
+}
+
+/// Which three bytes in a row a name has, from every second of its bytes on, by a hash.
+///
+/// Wherever a keyword stands in the name, every second of its own are among them, beginning with its first or its second
+/// byte. That tells most keywords from a long name without going through it for each.
+struct Pieces<'a> {
+    name: &'a str,
+    has: [bool; PIECES],
+}
+
+const PIECES: usize = 1024;
+
+/// The places of four pieces of a keyword. The first two are in a name that has it, or the last two are.
+type Needed = [u16; 4];
+
+impl<'a> Pieces<'a> {
+    #[inline(always)]
+    fn of(name: &'a str) -> Self {
+        let mut has = [false; PIECES];
+        // Here stands what a keyword needs that is too short to tell.
+        has[0] = true;
+        for piece in name.as_bytes().windows(3).step_by(2) {
+            if let &[a, b, c] = piece {
+                count();
+                has[usize::from(Self::place([a, b, c]))] = true;
+            }
+        }
+        Self { name, has }
+    }
+
+    fn place([a, b, c]: [u8; 3]) -> u16 {
+        let hash = u32::from_le_bytes([a, b, c, 0]).wrapping_mul(0x9e37_79b1);
+        (hash >> (u32::BITS - PIECES.ilog2())) as u16
+    }
+
+    /// What is needed for a keyword, by what stands from the byte numbered `at` on.
+    fn needed(keyword: &[u8], at: usize) -> Needed {
+        let at = at.min(keyword.len().saturating_sub(6));
+        let pieces: Vec<_> = (keyword[at..].array_windows().take(4))
+            .map(|&piece| Self::place(piece))
+            .collect();
+        match *pieces {
+            [a, b, c, d] => [a, c, b, d],
+            [a, b, c] => [a, c, b, b],
+            [a, b] => [a, a, b, b],
+            _ => [0; 4],
+        }
+    }
+
+    /// The first of the rules whose keyword is in the name, or `end` if none before that is.
+    fn find(&self, rules: &[Rule], probes: &[Probe], needed: &[Needed], end: usize) -> usize {
+        let has = |place: u16| self.has[usize::from(place) % PIECES];
+        for (&[number, _], &[a, b, c, d]) in probes.iter().zip(needed) {
+            let number = number as usize;
+            if number >= end {
+                break;
+            }
+            count();
+            if has(a) & has(b) | has(c) & has(d) {
+                count();
+                if self.name.contains(&*rules[number].payload) {
+                    return number;
+                }
+            }
+        }
+        end
+    }
+}
+
+/// Finds more than a [`HANDFUL`] and up to a [`FEW`] keywords in one pass over a name.
+///
+/// Of each keyword up to four bytes in a row are looked for, its gram. The keywords are in groups, and for each byte
+/// there is a word that tells which groups have it in which place of their grams. Putting the words of the last four
+/// bytes of a name together tells the groups that may have a keyword there, and only those are compared.
+#[derive(Debug)]
+struct Sets {
+    /// For each value of the lower six bits of a byte, which is enough to tell letters apart: a bit that is clear for
+    /// each group that has it in its grams, in the lower quarter for the first place of a gram and so on.
+    lacking: [u64; 64],
+    /// What stands before the first byte of a name: bytes that only the places before a shorter gram take.
+    before: u64,
+    /// The keywords of the first group and so on, by the place of their probes, each with where its gram ends. Those of a
+    /// group stand in their order, `GROUPS` apart, and where there are no more `NONE` does.
+    members: [(u8, u8); GROUPS * FEW.div_ceil(GROUPS)],
+    /// For each keyword what [`Pieces`] of a long name it needs.
+    pieces: [Needed; FEW],
+}
+
+const GROUPS: usize = 16;
+const GRAM: usize = 4;
+const NONE: u8 = u8::MAX;
+
+impl Sets {
+    fn new(rules: &[Rule], numbers: &[u32]) -> Self {
+        let mut grams: Vec<_> = (numbers.iter().zip(0_u8..))
+            .map(|(&number, place)| {
+                let keyword = rules[number as usize].payload.as_bytes();
+                // With the rarest byte in it, and one after that, as what follows a rare byte tells words apart.
+                let end = (rarest(keyword) + 2).max(GRAM).min(keyword.len());
+                let gram = &keyword[end.saturating_sub(GRAM)..end];
+                let mut backwards = [None; GRAM];
+                for (to, byte) in backwards.iter_mut().zip(gram.iter().rev()) {
+                    *to = Some(byte % 64);
+                }
+                (backwards, place, end as u8)
+            })
+            .collect();
+        // Like ones go together, so that a group has few different bytes in each place.
+        grams.sort_unstable();
+        let mut lacking = [u64::MAX; 64];
+        let mut outside = u64::MAX;
+        let mut members = [(NONE, 0); _];
+        for (group, grams) in grams.chunks_mut(numbers.len().div_ceil(GROUPS)).enumerate() {
+            grams.sort_unstable_by_key(|&(_, place, _)| place);
+            for (nth, &(backwards, place, end)) in grams.iter().enumerate() {
+                members[group + nth * GROUPS] = (place, end);
+                for (back, byte) in backwards.into_iter().enumerate() {
+                    let has = !(1 << (GROUPS * (GRAM - 1 - back) + group));
+                    match byte {
+                        Some(byte) => lacking[usize::from(byte)] &= has,
+                        // A shorter gram takes any byte before it.
+                        None => {
+                            lacking.iter_mut().for_each(|groups| *groups &= has);
+                            outside &= has;
+                        }
+                    }
+                }
+            }
+        }
+        let mut pieces = [[0; 4]; _];
+        for (needed, &number) in pieces.iter_mut().zip(numbers) {
+            let keyword = rules[number as usize].payload.as_bytes();
+            *needed = Pieces::needed(keyword, rarest(keyword));
+        }
+        let before = (0..GRAM).fold(0, |state, _| state << GROUPS | outside);
+        Self {
+            lacking,
+            before,
+            members,
+            pieces,
+        }
+    }
+
+    /// The first rule from `from` on whose keyword is in the name, or `end` if none before that is.
+    #[inline(never)]
+    fn find(
+        &self,
+        rules: &[Rule],
+        probes: &[Probe],
+        name: &str,
+        from: usize,
+        mut end: usize,
+    ) -> usize {
+        /// Where the groups stand that have all of the last four bytes in their places.
+        const WHOLE: u32 = (GROUPS * (GRAM - 1)) as u32;
+        let lacking = |byte: u8| self.lacking[usize::from(byte % 64)];
+        let mut state = self.before;
+        // Two bytes in a step, as one would have to wait for the one before.
+        let (pairs, rest) = name.as_bytes().as_chunks::<2>();
+        for (&[one, two], seen) in pairs.iter().zip((2..).step_by(2)) {
+            count();
+            let (one, two) = (lacking(one), lacking(two));
+            let first = state << GROUPS | one;
+            state = state << (2 * GROUPS) | one << GROUPS | two;
+            if first & state < u64::MAX << WHOLE {
+                // Those that end at the first byte in the lower half.
+                let groups = !(state >> WHOLE << GROUPS | first >> WHOLE) as u32;
+                end = self.compare(rules, probes, name, seen - 1, groups, from..end);
+            }
+        }
+        if let &[byte] = rest {
+            let groups = !(state << GROUPS | lacking(byte)) >> WHOLE;
+            if groups != 0 {
+                end = self.compare(rules, probes, name, name.len(), groups as u32, from..end);
+            }
+        }
+        end
+    }
+
+    /// Compares the keywords of some groups. Those in the lower half of `groups` may have a gram that ends after the bytes
+    /// `seen` of the name, and those in the upper half one that ends a byte later. Returns the first rule in the range that
+    /// matches, or its end.
+    #[inline(never)]
+    fn compare(
+        &self,
+        rules: &[Rule],
+        probes: &[Probe],
+        name: &str,
+        seen: usize,
+        mut groups: u32,
+        Range { start, mut end }: Range<usize>,
+    ) -> usize {
+        let name = name.as_bytes();
+        while groups != 0 {
+            let group = groups.trailing_zeros() as usize;
+            groups &= groups - 1;
+            let seen = seen + group / GROUPS;
+            for &(place, gram_end) in self.members[group % GROUPS..].iter().step_by(GROUPS) {
+                let Some(&[number, bytes]) = probes.get(usize::from(place)) else {
+                    break;
+                };
+                let number = number as usize;
+                if number >= end {
+                    break;
+                }
+                count();
+                let Some(part) = (seen.checked_sub(gram_end.into())).map(|begin| &name[begin..])
+                else {
+                    continue;
+                };
+                // The two bytes of its probe, so that the rule is hardly ever read for nothing.
+                let [one, other, x, y] = bytes.to_le_bytes();
+                let has = |at: u8, byte| part.get(usize::from(at)) == Some(&byte);
+                if has(one, x)
+                    && has(other, y)
+                    && number >= start
+                    && part.starts_with(rules[number].payload.as_bytes())
+                {
+                    end = number;
+                    break;
+                }
+            }
+        }
+        end
+    }
+}
+
+/// Finds all keywords in one pass over a name for each size of grams, however many there are.
 ///
 /// Of each keyword a few bytes in a row are looked for, its gram. There are as few sizes of grams as the keywords allow,
 /// so that the pass takes one look for each byte and size. Where a name has a gram, the words for it say which rules may
 /// match, and only those are compared. In a file each of these looks would be a page at most, as would the start of the
 /// words, the words, the rule and its keyword for a gram that is there.
 #[derive(Debug)]
-struct Keywords {
+struct Grams {
     /// For each place the grams that belong there, as two bits for each one. Most of a name ends here.
     filter: Box<[u64]>,
-    /// For each place where its words begin, and after the last one where they end.
-    starts: Box<[u32]>,
-    /// The number of a rule in the lower bits, as many as `number` has, and above it a part of the hash of the keyword.
-    /// Those of a place are sorted, so a rule from a number on is found without going through those before it.
+    /// For each place where its words begin in here, and after the last one where they end. Then the words: the number of
+    /// a rule in the lower bits, as many as `number` has, and above it a part of the hash of the keyword. Those of a place
+    /// are sorted, so a rule from a number on is found without going through those before it.
     words: Box<[u32]>,
+    /// The rules whose keyword an earlier one has, too: the number of the first of them, and their own. They have no words,
+    /// so a keyword is compared once however many rules there are on it. Sorted.
+    repeated: Box<[(u32, u32)]>,
     number: u32,
     /// The first and the last of the rules.
     first: u32,
@@ -312,26 +843,47 @@ struct Keywords {
 
 /// The most bytes of a keyword that are looked at without comparing it, and so the largest gram.
 const WINDOW: usize = 8;
+const HALF: usize = WINDOW / 2;
 
-impl Keywords {
+impl Grams {
     /// So many keywords there are for each place at most, and more than half as many.
     const CROWD: usize = 6;
 
     /// Takes the numbers of rules on keywords, none of which is empty.
     fn new(rules: &[Rule], numbers: &[u32]) -> Self {
         let keyword = |number: u32| rules[number as usize].payload.as_bytes();
-        let mut lengths = [0; WINDOW + 1];
+        let (mut firsts, mut repeated) = (Vec::new(), Vec::new());
+        let mut known = Table::with_room_for(numbers.len());
         for &number in numbers {
+            let (hash, mut first) = (
+                domain_hash(&rules[number as usize].payload),
+                number as usize,
+            );
+            known.find(hash, 0, &mut first, |at| {
+                keyword(at as u32) == keyword(number)
+            });
+            if first < number as usize {
+                repeated.push((first as u32, number));
+            } else {
+                known.insert(hash, first);
+                firsts.push(number);
+            }
+        }
+        drop(known);
+        repeated.sort_unstable();
+
+        let mut lengths = [0; WINDOW + 1];
+        for &number in &firsts {
             lengths[keyword(number).len().min(WINDOW)] += 1;
         }
         let sizes = gram_sizes(&lengths);
-        let places = numbers.len().div_ceil(Self::CROWD).next_power_of_two();
+        let places = firsts.len().div_ceil(Self::CROWD).next_power_of_two();
         let number_bits = u32::MAX >> (rules.len() as u32).leading_zeros();
 
         let mut filter = vec![0; places];
         let mut crowds = vec![0_u32; places];
-        let mut words = Vec::with_capacity(numbers.len());
-        for &number in numbers {
+        let mut words = Vec::with_capacity(firsts.len());
+        for &number in &firsts {
             let keyword = keyword(number);
             let most = keyword.len().min(WINDOW);
             // The largest size that is not longer than the keyword.
@@ -342,12 +894,12 @@ impl Keywords {
             let (mut fewest, mut chosen) = (u32::MAX, 0);
             for part in keyword.windows(length).rev() {
                 let window = part.iter().fold(0, push);
-                let crowd = crowds[place(gram_hash(window, size), places)];
+                let crowd = crowds[place(gram_hash::<true>(window, size), places)];
                 if crowd < fewest {
                     (fewest, chosen) = (crowd, window);
                 }
             }
-            let hash = gram_hash(chosen, size);
+            let hash = gram_hash::<true>(chosen, size);
             let at = place(hash, places);
             crowds[at] += 1;
             filter[at] |= 1 << first_bit(hash) | 1 << second_bit(hash);
@@ -356,15 +908,18 @@ impl Keywords {
         }
         words.sort_unstable();
 
-        let mut start = 0;
+        let mut start = places as u32 + 1;
         let start_of = |crowd: u32| {
             start += crowd;
             start - crowd
         };
         Self {
             filter: filter.into(),
-            starts: (crowds.into_iter().chain([0])).map(start_of).collect(),
-            words: words.into_iter().map(|word| word as u32).collect(),
+            words: (crowds.into_iter().chain([0]))
+                .map(start_of)
+                .chain(words.into_iter().map(|word| word as u32))
+                .collect(),
+            repeated: repeated.into(),
             number: number_bits,
             first: numbers.first().copied().unwrap_or_default(),
             last: numbers.last().copied().unwrap_or_default(),
@@ -379,32 +934,45 @@ impl Keywords {
 
     /// The first rule from `from` on whose keyword is in the name, or `end` if none before that is.
     fn find(&self, rules: &[Rule], host: &str, from: usize, mut end: usize) -> usize {
-        let bytes = host.as_bytes();
-        let begin = match bytes.first_chunk::<WINDOW>() {
-            Some(bytes) => u64::from_be_bytes(*bytes),
-            None => (0..WINDOW).fold(0, |window, at| push(window, bytes.get(at).unwrap_or(&0))),
-        };
-        let filter = &*self.filter;
         let mut sizes = self.sizes;
         while sizes != 0 {
             let size = sizes.trailing_zeros() as usize + 1;
             sizes &= sizes - 1;
-            let Some(rest) = bytes.get(size - 1..) else {
-                break;
+            // Two loops, as the larger grams take a step more for each byte.
+            end = if size > HALF {
+                self.pass::<true>(rules, host, size, from..end)
+            } else {
+                self.pass::<false>(rules, host, size, from..end)
             };
-            // All but the last byte of the first gram, in two steps, as for one byte nothing is left.
-            let mut window = begin >> 8 >> (64 - 8 * size);
-            for (at, byte) in rest.iter().enumerate() {
-                window = push(window, byte);
-                let hash = gram_hash(window, size);
-                let place = place(hash, filter.len());
-                let grams = filter[place];
-                #[cfg(test)]
-                super::matcher::tests::TRIED.with(|tried| tried.set(tried.get() + 1));
-                if (grams & 1 << first_bit(hash) != 0) & (grams & 1 << second_bit(hash) != 0) {
-                    let name = (host, size + at);
-                    end = self.compare(rules, name, window, size, place, from..end);
-                }
+        }
+        end
+    }
+
+    /// Goes through the name for the grams of one size, which are `LARGE` if they take more than half a window.
+    #[inline(always)]
+    fn pass<const LARGE: bool>(
+        &self,
+        rules: &[Rule],
+        host: &str,
+        size: usize,
+        Range { start, mut end }: Range<usize>,
+    ) -> usize {
+        let bytes = host.as_bytes();
+        let Some(rest) = bytes.get(size - 1..) else {
+            return end;
+        };
+        // All but the last byte of the first gram.
+        let mut window = bytes[..size - 1].iter().fold(0, push);
+        let filter = &*self.filter;
+        for (at, byte) in rest.iter().enumerate() {
+            window = push(window, byte);
+            let hash = gram_hash::<LARGE>(window, size);
+            let place = place(hash, filter.len());
+            let grams = filter[place];
+            count();
+            if (grams & 1 << first_bit(hash) != 0) & (grams & 1 << second_bit(hash) != 0) {
+                let name = (host, size + at);
+                end = self.compare(rules, name, window, size, place, start..end);
             }
         }
         end
@@ -422,31 +990,50 @@ impl Keywords {
         place: usize,
         Range { start, mut end }: Range<usize>,
     ) -> usize {
-        let words = &self.words[self.starts[place] as usize..self.starts[place + 1] as usize];
+        let words = &self.words[self.words[place] as usize..self.words[place + 1] as usize];
+        // A rule that stands earlier may have a keyword that comes again.
+        let least = if self.repeated.is_empty() {
+            start as u32
+        } else {
+            0
+        };
         for length in (size..=seen.min(WINDOW)).step_by(2) {
             let tag = tag(window, length, self.number);
             let next = words.partition_point(|&word| {
-                #[cfg(test)]
-                super::matcher::tests::TRIED.with(|tried| tried.set(tried.get() + 1));
-                word < tag | start as u32
+                count();
+                word < tag | least
             });
             for &word in &words[next..] {
-                let number = (word & self.number) as usize;
-                if word & !self.number != tag || number >= end {
+                let first = word & self.number;
+                if word & !self.number != tag || first as usize >= end {
                     break;
                 }
-                #[cfg(test)]
-                super::matcher::tests::TRIED.with(|tried| tried.set(tried.get() + 1));
+                let Some(number) = self.next(first, start).filter(|&number| number < end) else {
+                    continue;
+                };
+                count();
                 let keyword = &*rules[number].payload;
                 if host.as_bytes()[..seen].ends_with(keyword.as_bytes())
                     || keyword.len() > length && host.contains(keyword)
                 {
                     end = number;
-                    break;
                 }
             }
         }
         end
+    }
+
+    /// The first rule from `start` on that has the keyword of the rule `first`, which is the first of all that have it.
+    fn next(&self, first: u32, start: usize) -> Option<usize> {
+        if first as usize >= start {
+            return Some(first as usize);
+        }
+        let next = (self.repeated).partition_point(|&it| {
+            count();
+            it < (first, start as u32)
+        });
+        let &(of, number) = self.repeated.get(next)?;
+        (of == first).then_some(number as usize)
     }
 }
 
@@ -480,22 +1067,27 @@ fn last_bytes(window: u64, count: usize) -> u64 {
     window & u64::MAX >> (64 - 8 * count)
 }
 
-/// The upper bits depend on all bytes of the gram, so they say where it belongs, and those below them mark it there.
-fn gram_hash(window: u64, size: usize) -> u64 {
-    last_bytes(window, size).wrapping_mul(0x9e37_79b9_7f4a_7c15)
+/// Says where a gram belongs, and how it is marked there. A bit of a product depends on those below it alone, so only the
+/// upper half is used, and into the lower half of a `LARGE` gram its upper one is mixed first.
+fn gram_hash<const LARGE: bool>(window: u64, size: usize) -> u64 {
+    let mut gram = last_bytes(window, size);
+    if LARGE {
+        gram ^= gram >> 32;
+    }
+    gram.wrapping_mul(0x9e37_79b9_7f4a_7c15)
 }
 
 /// Where a gram belongs among so many places, which are a power of two.
 fn place(hash: u64, places: usize) -> usize {
-    (hash >> 40) as usize & (places - 1)
+    (hash >> 44) as usize & (places - 1)
 }
 
 fn first_bit(hash: u64) -> u64 {
-    hash >> 28 & 63
+    hash >> 32 & 63
 }
 
 fn second_bit(hash: u64) -> u64 {
-    hash >> 34 & 63
+    hash >> 38 & 63
 }
 
 /// The hash of so many bytes of a keyword, where the bits for the number of its rule are left free.
@@ -971,25 +1563,38 @@ mod tests {
         }
     }
 
-    /// Each keyword takes the number of its rule, and 2 to 4 bytes that find it. A handful takes its numbers alone.
+    /// Up to a handful there are no tables, and up to a few they are of one size. Beyond that each keyword takes the number of
+    /// its rule, and 2 to 4 bytes that find it, or 8 in all if an earlier rule has the same.
     #[test]
     fn keywords_hold_little_more_than_their_numbers() {
-        for count in [0, 1, 5, 6, 7, 100, 1000, 1537, 60_000] {
-            let rules = (0..count).map(|n| keyword(&format!("{n}word{n}"), "A"));
-            let list = RuleList::new(rules.collect());
-            let listed = size_of_val(&*list.listed);
-            let Some(keywords) = list.keywords else {
-                assert!(count <= 5 && listed == 4 * count, "{count}: {listed}");
-                continue;
-            };
-            let head = size_of::<Keywords>();
-            let held = size_of_val(&*keywords.filter)
-                + size_of_val(&*keywords.starts)
-                + size_of_val(&*keywords.words);
-            let most = 8 * count + 16;
-            assert!(listed == 0 && head <= 72, "{count}: {listed} {head}");
-            assert!(held <= most, "{count}: {held} of {most}");
+        for count in (0..=42).chain([100, 1000, 1537, 60_000]) {
+            for different in [count, 1, count / 2 + 1] {
+                let rules = (0..count).map(|n| n % different.max(1));
+                let rules = rules.map(|n| keyword(&format!("{n}word{n}"), "A"));
+                let list = RuleList::new(rules.collect());
+                let listed = size_of_val(&*list.listed);
+                let (probes, most) = match list.keywords.as_deref() {
+                    None => (count, 0),
+                    Some(Keywords::Few(_)) => (count, 1000),
+                    Some(Keywords::Many(_)) => (0, 8 * count + 16),
+                };
+                let held = match list.keywords.as_deref() {
+                    None => 0,
+                    Some(Keywords::Few(sets)) => size_of_val(&**sets),
+                    Some(Keywords::Many(grams)) => {
+                        size_of_val(&*grams.filter)
+                            + size_of_val(&*grams.words)
+                            + size_of_val(&*grams.repeated)
+                    }
+                };
+                assert_eq!(list.keywords.is_none(), count <= 5, "{count}");
+                assert_eq!(probes > 0, (1..=40).contains(&count), "{count}");
+                assert_eq!(listed, 8 * probes, "{count}");
+                assert!(held <= most, "{count}, {different}: {held} of {most}");
+            }
         }
+        let head = size_of::<Keywords>();
+        assert!(head <= 72, "{head}");
     }
 
     #[test]
