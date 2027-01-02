@@ -1,7 +1,8 @@
 //! The files of `rule-providers`.
 
-use std::io::Read;
+use std::io::{BufRead, Read};
 use std::net::{IpAddr, Ipv6Addr};
+use std::sync::{PoisonError, RwLock};
 
 use ruzstd::decoding::StreamingDecoder;
 
@@ -78,8 +79,19 @@ impl Format {
 }
 
 /// One rule set, ready to be asked.
+///
+/// Rules, filters of names and policies of DNS hold it for as long as a profile is at work. What its file brings later is
+/// [put](Self::put) in it, so that none of them has to be made anew.
 #[derive(Debug)]
 pub struct RuleSet {
+    /// What it was made with. It counts until there is something else.
+    first: Content,
+    /// What came later. Whoever asks holds on to it, and whoever puts something else there only swaps it.
+    later: RwLock<Option<Box<Content>>>,
+}
+
+#[derive(Debug)]
+struct Content {
     count: i64,
     entries: Entries,
 }
@@ -103,18 +115,31 @@ impl RuleSet {
         geo: &Geo,
         warn: &mut dyn FnMut(String),
     ) -> Result<Self, Error> {
+        Self::read_from(file, behavior, format, geo, warn)
+    }
+
+    /// The same for a file that is read as it goes, and never held as a whole.
+    ///
+    /// # Errors
+    /// Returns why the file as a whole cannot be used.
+    pub fn read_from(
+        file: impl BufRead,
+        behavior: Behavior,
+        format: Format,
+        geo: &Geo,
+        warn: &mut dyn FnMut(String),
+    ) -> Result<Self, Error> {
         let mut entries = Collector::new(behavior, geo, warn);
         match format {
             Format::Mrs => return binary(file, behavior),
-            Format::Text => {
-                for line in lines(file) {
-                    let line = String::from_utf8_lossy(line);
-                    let line = line.trim();
-                    if !line.is_empty() && !line.starts_with('#') && !line.starts_with("//") {
-                        entries.insert(line);
-                    }
+            Format::Text => each_line(file, |line| {
+                let line = String::from_utf8_lossy(line);
+                let line = line.trim();
+                if !line.is_empty() && !line.starts_with('#') && !line.starts_with("//") {
+                    entries.insert(line);
                 }
-            }
+                Ok(())
+            })?,
             Format::Yaml => from_yaml(file, &mut entries)?,
         }
         Ok(entries.finish())
@@ -141,27 +166,52 @@ impl RuleSet {
         Self::from_entries([], behavior, &Geo::default(), &mut |_| {})
     }
 
+    fn new(count: i64, entries: Entries) -> Self {
+        Self {
+            first: Content { count, entries },
+            later: RwLock::default(),
+        }
+    }
+
+    /// Puts the entries of another one in the place of its own, for all that hold it.
+    pub fn put(&self, other: Self) {
+        let later = other.later.into_inner();
+        let later = later.unwrap_or_else(PoisonError::into_inner);
+        let new = later.unwrap_or_else(|| Box::new(other.first));
+        let mut place = self.later.write().unwrap_or_else(PoisonError::into_inner);
+        let old = place.replace(new);
+        // A large one takes a while to take apart. Nobody waits for that.
+        drop(place);
+        drop(old);
+    }
+
+    /// Does something with the entries that count now.
+    fn with<T>(&self, act: impl FnOnce(&Content) -> T) -> T {
+        let later = self.later.read().unwrap_or_else(PoisonError::into_inner);
+        act(later.as_deref().unwrap_or(&self.first))
+    }
+
     /// How many entries it says it has.
     #[must_use]
     pub fn count(&self) -> i64 {
-        self.count
+        self.with(|content| content.count)
     }
 
-    /// Its entries, if they are rules.
+    /// The entries it was made with, if they are rules.
     pub(crate) fn rules(&self) -> &[Rule] {
-        match &self.entries {
+        match &self.first.entries {
             Entries::Rules(rules) => rules.rules(),
             Entries::Domains(_) | Entries::Addresses(_) => &[],
         }
     }
 
     pub(super) fn matches(&self, query: Query<'_, '_>) -> Result<bool, Need> {
-        match &self.entries {
+        self.with(|content| match &content.entries {
             Entries::Domains(set) => Ok(set.contains(query.host)),
             Entries::Addresses(set) => Ok((query.address(Side::Destination { resolve: true })?)
                 .is_some_and(|ip| set.contains(ip))),
             Entries::Rules(rules) => Ok(rules.search(0, query)?.is_some()),
-        }
+        })
     }
 }
 
@@ -221,14 +271,12 @@ impl<'a> Collector<'a> {
     }
 
     fn finish(self) -> RuleSet {
-        RuleSet {
-            count: self.count,
-            entries: match self.list {
-                List::Domains(set) => Entries::Domains(set.build()),
-                List::Addresses(set) => Entries::Addresses(set.finish()),
-                List::Rules(rules) => Entries::Rules(RuleList::new(rules)),
-            },
-        }
+        let entries = match self.list {
+            List::Domains(set) => Entries::Domains(set.build()),
+            List::Addresses(set) => Entries::Addresses(set.finish()),
+            List::Rules(rules) => Entries::Rules(RuleList::new(rules)),
+        };
+        RuleSet::new(self.count, entries)
     }
 }
 
@@ -243,23 +291,38 @@ fn rule(line: &str, geo: &Geo) -> Result<Rule, String> {
     parse::parse(fields, geo, 0).map_err(|why| why.0)
 }
 
-/// The lines of a file, each with its line break.
-fn lines(file: &[u8]) -> impl Iterator<Item = &[u8]> {
-    file.split_inclusive(|&byte| byte == b'\n')
+/// How long a line may be. No entry is that long, and a file without an end of a line is not to be held as a whole.
+const LONGEST_LINE: u64 = 1 << 24;
+
+/// Goes through the lines of a file, each with its line break.
+fn each_line(
+    mut file: impl BufRead,
+    mut take: impl FnMut(&[u8]) -> Result<(), Error>,
+) -> Result<(), Error> {
+    let mut line = Vec::new();
+    loop {
+        line.clear();
+        match (&mut file).take(LONGEST_LINE).read_until(b'\n', &mut line) {
+            Ok(0) => return Ok(()),
+            Ok(count) if count as u64 == LONGEST_LINE => return error("a line is too long"),
+            Ok(_) => take(&line)?,
+            Err(why) => return error(why.to_string()),
+        }
+    }
 }
 
 /// Reads a YAML file line by line, each as if it was the only one below the key. So a broken line costs no more than
 /// itself, and a large file no more memory than its entries.
-fn from_yaml(file: &[u8], entries: &mut Collector<'_>) -> Result<(), Error> {
+fn from_yaml(file: impl BufRead, entries: &mut Collector<'_>) -> Result<(), Error> {
     let mut document: Vec<u8> = Vec::new();
     let mut head = 0;
     let mut found = Payload::default();
-    for line in lines(file) {
+    each_line(file, |line| {
         if head == 0 && !line.ends_with(b"\n") {
             return error("file must have a `payload` field");
         }
         if line.trim_ascii().first().is_none_or(|&byte| byte == b'#') {
-            continue;
+            return Ok(());
         }
         if head == 0 {
             document.clear();
@@ -268,21 +331,21 @@ fn from_yaml(file: &[u8], entries: &mut Collector<'_>) -> Result<(), Error> {
             if read_into(&document, &mut found).is_ok() && found.has_any() {
                 head = line.len();
             }
-            continue;
+            return Ok(());
         }
         document.truncate(head);
         if matches!(document.as_slice(), b"payload:\n" | b"payload:\r\n")
             && let Some(entry) = simple_item(line)
         {
             entries.insert(entry);
-            continue;
+            return Ok(());
         }
         document.extend_from_slice(line);
         if read_into(&document, &mut found).is_ok() {
             entries.insert(found.first());
         }
-    }
-    Ok(())
+        Ok(())
+    })
 }
 
 /// Reads `- entry` and `- 'entry'` where nothing in them asks for the YAML parser, which takes several times as long.
@@ -322,21 +385,22 @@ impl Payload {
     }
 }
 
-fn binary(file: &[u8], behavior: Behavior) -> Result<RuleSet, Error> {
+fn binary(mut file: impl BufRead, behavior: Behavior) -> Result<RuleSet, Error> {
     /// More than this no window of the reference's writer is, and its reader takes no more either.
     const MAX_WINDOW: u64 = 64 << 20;
     if behavior == Behavior::Classical {
         return error("invalid format");
     }
-    if file.is_empty() {
+    let start = file.fill_buf().map_err(|why| Error(why.to_string()))?;
+    if start.is_empty() {
         return error("EOF");
     }
-    if !file.starts_with(b"\x28\xb5\x2f\xfd") {
+    if !start.starts_with(b"\x28\xb5\x2f\xfd") {
         return error("invalid input: magic number mismatch");
     }
     let content = StreamingDecoder::new_with_max_window_size(file, MAX_WINDOW)
         .map_err(|why| Error(why.to_string()))?;
-    let mut content = Content(content);
+    let mut content = Binary(content);
 
     if content.array()? != *b"MRS\x01" {
         return error("invalid MrsMagic bytes");
@@ -372,13 +436,13 @@ fn binary(file: &[u8], behavior: Behavior) -> Result<RuleSet, Error> {
         }
         Entries::Addresses(set.finish())
     };
-    Ok(RuleSet { count, entries })
+    Ok(RuleSet::new(count, entries))
 }
 
 /// Reads what a binary rule set holds. Ending early is told apart as Go does it: `EOF` before a value.
-struct Content<R>(R);
+struct Binary<R>(R);
 
-impl<R: Read> Content<R> {
+impl<R: Read> Binary<R> {
     fn array<const N: usize>(&mut self) -> Result<[u8; N], Error> {
         let mut bytes = [0; N];
         let mut filled = 0;
