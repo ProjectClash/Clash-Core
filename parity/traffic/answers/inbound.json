@@ -580,6 +580,16 @@
         "<ends>"
       ]
     },
+    "get/big-port": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\nContent-Length: 0\r\n\r\n<ends>"
+      ]
+    },
+    "get/big-port-in-address": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\nContent-Length: 0\r\n\r\n<ends>"
+      ]
+    },
     "get/blank-before": {
       "read": [
         "<ends>"
@@ -662,6 +672,21 @@
       ],
       "web": [
         "#1 GET /empty HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get/empty-port": {
+      "read": [
+        "<waits>"
+      ]
+    },
+    "get/empty-port-in-address": {
+      "read": [
+        "<waits>"
+      ]
+    },
+    "get/empty-port-v6": {
+      "read": [
+        "<waits>"
       ]
     },
     "get/empty-query": {
@@ -822,6 +847,11 @@
         "#1 GET /nothing HTTP/1.1 | host: $web | user-agent: test <>"
       ]
     },
+    "get/odd-port": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\nContent-Length: 0\r\n\r\n<ends>"
+      ]
+    },
     "get/old": {
       "read": [
         "HTTP/1.0 200 OK | connection: close | content-length: 3",
@@ -915,6 +945,11 @@
       ],
       "web": [
         "#1 GET /short HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "get/signed-port": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\nContent-Length: 0\r\n\r\n<ends>"
       ]
     },
     "get/space-in-name": {
@@ -1586,6 +1621,16 @@
         "x"
       ]
     },
+    "upgrade/big-port": {
+      "read": [
+        "<ends>"
+      ]
+    },
+    "upgrade/empty-port": {
+      "read": [
+        "<ends>"
+      ]
+    },
     "upgrade/login": {
       "read": [
         "HTTP/1.1 101 Switching Protocols | connection: Upgrade | upgrade: echo",
@@ -1614,6 +1659,11 @@
         "<ends>"
       ]
     },
+    "upgrade/odd-port": {
+      "read": [
+        "<ends>"
+      ]
+    },
     "upgrade/path": {
       "read": [
         "HTTP/1.1 101 Switching Protocols | connection: Upgrade | upgrade: echo",
@@ -1621,6 +1671,11 @@
       ],
       "web": [
         "#1 GET /switch HTTP/1.1 | connection: Upgrade | host: $web | upgrade: echo | user-agent: test <>"
+      ]
+    },
+    "upgrade/signed-port": {
+      "read": [
+        "<ends>"
       ]
     },
     "upgrade/ws": {
