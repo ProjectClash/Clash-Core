@@ -4,9 +4,12 @@ set -eu
 command -v gitleaks >/dev/null || { echo "pre-push: gitleaks is not installed" >&2; exit 1; }
 remote=$1
 zero=$(git hash-object --stdin </dev/null | tr '0-9a-f' '0')
-while read -r _ local_sha _ _; do
+while read -r _ local_sha remote_ref remote_sha; do
     [ "$local_sha" = "$zero" ] && continue
     # Everything the remote does not have yet, whatever its own idea of the branch is.
     python3 scripts/leak_gate.py --own --require-words --range "$local_sha" --not "--remotes=$remote" </dev/null
     gitleaks git --no-banner --redact --log-opts="$local_sha --not --remotes=$remote" </dev/null
+    case "$remote_ref:$remote_sha" in
+    refs/heads/ticket/*:"$zero") scripts/take.sh --check "$local_sha" </dev/null ;;
+    esac
 done
