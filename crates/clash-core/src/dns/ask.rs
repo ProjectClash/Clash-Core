@@ -402,11 +402,9 @@ impl Connector {
             let other = &one.connector;
             let is_direct = other.server.proxy.is_empty();
             let has_address = other.host().is_some_and(|host| own_ip(host).is_some());
-            // One with a fixed answer is not asked at all.
-            matches!(other.way, Way::Code(_))
-                || can_answer(one)
-                    && (self.finder.is_some() || is_direct && has_address)
-                    && (is_direct || !is_for_proxies)
+            can_answer(one)
+                && (self.finder.is_some() || is_direct && has_address)
+                && (is_direct || !is_for_proxies)
         };
         for group in groups.into_iter().flatten() {
             let mut others = group.clone();

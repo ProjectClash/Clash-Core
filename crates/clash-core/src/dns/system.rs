@@ -1402,6 +1402,10 @@ mod tests {
         });
         let mut network = Network::new(Box::new(seen.clone()));
         assert_eq!(network.servers(), NONE);
+        // To look again would find the same.
+        seen.looks();
+        network.servers();
+        assert_eq!(seen.looks(), 0);
         network.hand_over("en0", &texts(&["192.0.2.3"]));
         assert_eq!(network.servers(), ["192.0.2.3"]);
         // It may be another VPN, which leaves names to the network. Then the server is next to us.
@@ -1409,6 +1413,14 @@ mod tests {
         assert_eq!(network.servers(), ["192.0.2.3"], "the app knows better");
         let mut network = Network::new(Box::new(seen.clone()));
         assert_eq!(network.servers(), ["192.0.2.1"]);
+        // This machine and the link are as near. An interface of which the network is not known holds nothing.
+        seen.change(|world| {
+            world.places.push(place("en7", "192.0.2.77", 0));
+            world.servers = vec!["127.0.0.1", "fe80::1", "203.0.113.200"];
+            world.ways.insert(0, ("127.0.0.1", "127.0.0.1"));
+        });
+        let mut network = Network::new(Box::new(seen.clone()));
+        assert_eq!(network.servers(), ["127.0.0.1", "fe80::1%en0"]);
         // What a phone talks to its Mac through has such an address, and no names.
         seen.change(|world| {
             world.places = wifi();
@@ -1432,6 +1444,11 @@ mod tests {
         // The app may know of another interface than the one that our own sockets take.
         network.hand_over("en0", &texts(&["192.0.2.4"]));
         assert_eq!(network.servers(), ["192.0.2.4"]);
+        // A way through the tunnel says nothing of the network.
+        seen.change(|world| world.ways = vec![("*", "203.0.113.1")]);
+        network.hand_over("en0", &texts(&["192.0.2.3"]));
+        seen.change(|world| world.ways = vec![("*", "192.0.2.5")]);
+        assert_eq!(network.servers(), ["192.0.2.3"]);
     }
 
     #[test]
