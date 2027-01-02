@@ -60,6 +60,8 @@ pub struct Options<'a> {
     pub name: &'a str,
     /// The protocols that are offered, the best first.
     pub protocols: &'a [&'a str],
+    /// The one that the server has to choose, if nothing can be said to it in another.
+    pub needed: &'a str,
     pub skip_cert_verify: bool,
     pub name_cert_verify: &'a str,
     pub fingerprint: &'a str,
@@ -368,13 +370,15 @@ fn fitting(
 }
 
 impl Options<'_> {
-    /// Refuses what is wrong in every case. Whether there are files for our own certificate is not known here.
-    pub fn check(&self) -> Result<(), Error> {
+    /// Refuses what mihomo refuses before there is a connection: a fingerprint that is none, and a certificate of our own
+    /// that cannot be read or has another key.
+    pub fn check(&self, find: Find<'_>) -> Result<(), Error> {
         if !self.fingerprint.is_empty() {
             pin(self.fingerprint)?;
         }
-        if self.certificate.is_empty() != self.private_key.is_empty() {
-            own(self, &|_| error("there is no file")).map_err(Error)?;
+        if !self.certificate.is_empty() || !self.private_key.is_empty() {
+            let (chain, key) = own(self, find).map_err(Error)?;
+            fitting(chain, key).map_err(|why| Error(why.to_string()))?;
         }
         Ok(())
     }
@@ -401,7 +405,15 @@ impl Options<'_> {
         let name = name_of(self.name).map_err(|why| io::Error::other(why.0))?;
         let connector = TlsConnector::from(Arc::new(self.config(find).map_err(plain)?));
         let greeted = connector.connect(name, Records::new(stream)).await;
-        Ok(Box::new(Greeted(greeted.map_err(plain)?)))
+        let greeted = greeted.map_err(plain)?;
+        let chosen = greeted.get_ref().1.alpn_protocol().unwrap_or_default();
+        if !self.needed.is_empty() && chosen != self.needed.as_bytes() {
+            // In the words of the reference, which has none for a server that chose nothing.
+            let (chosen, needed) = (String::from_utf8_lossy(chosen), self.needed);
+            let why = format!("http2: unexpected ALPN protocol {chosen}, want {needed}");
+            return Err(io::Error::other(why));
+        }
+        Ok(Box::new(Greeted(greeted)))
     }
 
     fn config(&self, find: Find<'_>) -> io::Result<ClientConfig> {
@@ -1045,14 +1057,16 @@ mod tests {
             };
             let why = greet(&shown, None, wrong).await.unwrap_err();
             assert!(why.contains("parse certificate failed"), "{why}");
-            // A profile is refused for it, if no file can mend it.
-            let why = wrong.check().err().map(|why| why.0);
-            let is_half = certificate.is_empty() || private_key.is_empty();
-            assert_eq!(why.is_some(), is_half, "{why:?}");
-            assert!(why.is_none_or(|why| why.starts_with("parse certificate failed")));
+            // A profile may be refused for it as well.
+            let why = wrong
+                .check(&|_| Err(Error("no file".to_owned())))
+                .err()
+                .map(|why| why.0);
+            let why = why.expect("an error");
+            assert!(why.starts_with("parse certificate failed"), "{why}");
         }
-        assert_eq!(with.check(), Ok(()));
-        assert_eq!(options.check(), Ok(()));
+        assert_eq!(with.check(&|_| unreachable!("no file")), Ok(()));
+        assert_eq!(options.check(&|_| unreachable!("no file")), Ok(()));
     }
 
     /// Go tries all three ways to write a key, whatever the label says.
@@ -1142,6 +1156,11 @@ mod tests {
                 &two,
                 "failed to find PEM block with type ending in \"PRIVATE KEY\" in key input",
             ),
+            (
+                &own,
+                &key.replace("PRIVATE", "XPRIVATE"),
+                "failed to find PEM block with type ending in \"PRIVATE KEY\" in key input",
+            ),
             (&own, &empty.join("\n"), "failed to parse private key"),
         ] {
             let options = Options {
@@ -1164,6 +1183,7 @@ mod tests {
         let own = CertificateParams::new(Vec::new()).unwrap();
         let own = own.signed_by(&key, &root).unwrap().pem();
         let key = key.serialize_pem();
+        let other = KeyPair::generate().unwrap();
         let noted = |text: &str| text.replacen("-----\n", "-----\nComment: x\n\n", 1);
         let broken = own.replacen("MII", "M!I", 1);
         for (certificate, private_key) in [
@@ -1172,6 +1192,8 @@ mod tests {
             (format!("{own}{}", &own[..90]), key.clone()),
             (format!("{key}{own}"), format!("{own}{key}")),
             (noted(&own), noted(&key)),
+            // The first of two keys counts.
+            (own.clone(), format!("{key}{}", other.serialize_pem())),
         ] {
             let options = Options {
                 name: "a.test",
@@ -1424,6 +1446,44 @@ mod tests {
         }
     }
 
+    #[tokio::test]
+    async fn a_server_has_to_choose_what_is_needed() {
+        let shown = shown(&[&issuer(None, |_| ())]);
+        for (needed, chosen, is_good) in [
+            ("h2", "h2", true),
+            ("h2", "http/1.1", false),
+            ("h2", "", false),
+            ("", "h2", true),
+            ("", "", true),
+        ] {
+            let mut setup = ServerConfig::builder_with_provider(Arc::clone(&CRYPTO))
+                .with_safe_default_protocol_versions()
+                .unwrap()
+                .with_no_client_auth()
+                .with_single_cert(shown.0.clone(), shown.1.clone_key())
+                .unwrap();
+            if !chosen.is_empty() {
+                setup.alpn_protocols = vec![chosen.into()];
+            }
+            let (near, server) = Near::new().await;
+            let options = Options {
+                name: "a.test",
+                protocols: &["http/1.1", "h2"],
+                needed,
+                skip_cert_verify: true,
+                ..Options::default()
+            };
+            let greeter = TlsAcceptor::from(Arc::new(setup));
+            let (opened, _) =
+                tokio::join!(open(&near, Some(options)), greeter.accept(server.stream));
+            let why = opened.err().map(|why| why.to_string());
+            let expected = format!(
+                "Clash Core: near:1 connect error: http2: unexpected ALPN protocol {chosen}, want h2"
+            );
+            assert_eq!(why, (!is_good).then_some(expected), "{needed} {chosen}");
+        }
+    }
+
     /// There is a byte for the length of each, and two for that of all.
     #[tokio::test]
     async fn protocols_that_do_not_fit_are_refused() {
@@ -1469,7 +1529,9 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("clash-own-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let (one, other) = (folder.join("certificate"), folder.join("key"));
-        std::fs::write(&one, certificate.pem()).unwrap();
+        // Words in front of it may be in any letters.
+        let words = [b"caf\xe9\n", certificate.pem().as_bytes()].concat();
+        std::fs::write(&one, words).unwrap();
         std::fs::write(&other, key.serialize_pem()).unwrap();
 
         let find = |path: &str| match path {
@@ -1485,11 +1547,29 @@ mod tests {
             own(&options, &find).map(|(chain, _)| chain)
         };
         let found = read("certificate", "key");
+        // A profile is refused for it, and not only a connection.
+        let wrong = CertificateParams::new(Vec::new()).unwrap();
+        let wrong = (wrong.self_signed(&KeyPair::generate().unwrap()).unwrap()).pem();
+        let checked = [
+            ("certificate", "key"),
+            ("certificate", "other"),
+            ("", "key"),
+            (&*wrong, "key"),
+        ]
+        .map(|(certificate, private_key)| {
+            let options = Options {
+                certificate,
+                private_key,
+                ..Options::default()
+            };
+            options.check(&find).is_ok()
+        });
         // They are there, but are not to be read.
         let (one, other) = (one.to_str().unwrap(), other.to_str().unwrap());
         let refused = [read(one, "key"), read("certificate", other)];
         std::fs::remove_dir_all(&folder).unwrap();
         assert_eq!(found, Ok(vec![certificate.der().clone()]));
+        assert_eq!(checked, [true, false, false, false]);
         for refused in refused {
             let why = refused.unwrap_err();
             assert!(
@@ -1662,7 +1742,7 @@ mod tests {
                 fingerprint,
                 ..Options::default()
             };
-            options.check()
+            options.check(&|_| unreachable!("no file"))
         };
         assert_eq!(checked(""), Ok(()));
         let why = |text: &str| {

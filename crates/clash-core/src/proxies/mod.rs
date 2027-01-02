@@ -76,11 +76,12 @@ pub trait Protocol: Send + Sync {
         false
     }
 
-    /// Refuses options that mihomo refuses when it reads a profile.
+    /// Refuses options that mihomo refuses when it reads a profile. `find` is for the files that they name.
     ///
     /// # Errors
     /// Returns what is wrong with them.
-    fn check(&self) -> Result<(), Error> {
+    fn check(&self, find: tls::Find<'_>) -> Result<(), Error> {
+        let _ = find;
         Ok(())
     }
 
@@ -90,9 +91,13 @@ pub trait Protocol: Send + Sync {
         Box::pin(async { Err(unspoken()) })
     }
 
-    /// Opens a way out for packets, to any target.
-    fn packets<'a>(&'a self, way: &'a dyn Way) -> Opening<'a, BoxPackets> {
-        let _ = way;
+    /// Opens a way out for packets, to any target. `client` is where they come from, if that is known.
+    fn packets<'a>(
+        &'a self,
+        way: &'a dyn Way,
+        client: Option<SocketAddr>,
+    ) -> Opening<'a, BoxPackets> {
+        let _ = (way, client);
         Box::pin(async { Err(unspoken()) })
     }
 }
@@ -129,11 +134,17 @@ mod tests {
     use super::testing::Near;
     use super::{Address, Opening, Protocol, Way, listed, of};
     use crate::config::ProxyOptions;
+    use crate::config::proxy_options::{Trojan, Vless, Vmess};
     use crate::packets::BoxPackets;
     use crate::stream::BoxStream;
+    use rustls::ServerConfig;
+    use rustls::pki_types::PrivateKeyDer;
+    use std::net::SocketAddr;
+    use std::sync::Arc;
     use std::time::Duration;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::time::timeout;
+    use tokio_rustls::TlsAcceptor;
 
     /// Says the target in front of everything, and sends packets as they are.
     struct Plain;
@@ -151,7 +162,11 @@ mod tests {
             })
         }
 
-        fn packets<'a>(&'a self, way: &'a dyn Way) -> Opening<'a, BoxPackets> {
+        fn packets<'a>(
+            &'a self,
+            way: &'a dyn Way,
+            _: Option<SocketAddr>,
+        ) -> Opening<'a, BoxPackets> {
             Box::pin(async move { way.packets(way.address(None).await?).await })
         }
     }
@@ -166,7 +181,7 @@ mod tests {
         server.stream.read_to_string(&mut said).await.unwrap();
         assert_eq!(said, "a.test:80!");
 
-        let packets = Plain.packets(&near).await.unwrap();
+        let packets = Plain.packets(&near, None).await.unwrap();
         let at = server.packets.local_addr().unwrap();
         packets.send(b"ping", at).await.unwrap();
         let mut room = [0; 8];
@@ -184,12 +199,12 @@ mod tests {
         // Nobody has to say that something is not done yet.
         assert!(!Unspoken.is_spoken());
         assert!(!Unspoken.takes_udp());
-        assert_eq!(Unspoken.check(), Ok(()));
+        assert_eq!(Unspoken.check(&|_| unreachable!("no file")), Ok(()));
         let (near, mut server) = Near::new().await;
         let to = Address::Name("a.test", 80);
         let refused = Unspoken.connect(&near, to).await.err().unwrap();
         assert_eq!(refused.to_string(), "not supported yet");
-        assert!(Unspoken.packets(&near).await.is_err());
+        assert!(Unspoken.packets(&near, None).await.is_err());
         drop(near);
         assert_eq!(server.stream.read(&mut [0; 1]).await.unwrap(), 0);
         assert!(of(&ProxyOptions::None).is_none());
@@ -221,8 +236,85 @@ mod tests {
             assert_eq!(protocol.is_spoken(), !is_stub);
             if is_stub {
                 assert!(!protocol.takes_udp());
-                assert_eq!(protocol.check(), Ok(()));
-                assert!(protocol.packets(&near).await.is_err());
+                assert_eq!(protocol.check(&|_| unreachable!("no file")), Ok(()));
+                assert!(protocol.packets(&near, None).await.is_err());
+            }
+        }
+    }
+
+    /// Who asks would be told to a server that takes it for something else, and may write it down.
+    #[tokio::test]
+    async fn a_server_of_grpc_has_to_choose_its_protocol() {
+        let key = rcgen::KeyPair::generate().unwrap();
+        let own = rcgen::CertificateParams::new(vec!["a.test".to_owned()]).unwrap();
+        let own = own.self_signed(&key).unwrap();
+        let grpc = || "grpc".to_owned();
+        let trojan = Trojan {
+            network: grpc(),
+            server: "a.test".to_owned(),
+            skip_cert_verify: true,
+            ..Trojan::default()
+        };
+        let vless = Vless {
+            network: grpc(),
+            server: "a.test".to_owned(),
+            tls: true,
+            skip_cert_verify: true,
+            ..Vless::default()
+        };
+        let vmess = Vmess {
+            network: grpc(),
+            server: "a.test".to_owned(),
+            cipher: "auto".to_owned(),
+            tls: true,
+            skip_cert_verify: true,
+            ..Vmess::default()
+        };
+        for options in [
+            ProxyOptions::Trojan(Box::new(trojan)),
+            ProxyOptions::Vless(Box::new(vless)),
+            ProxyOptions::Vmess(Box::new(vmess)),
+        ] {
+            for chosen in ["h2", ""] {
+                let setup = ServerConfig::builder_with_provider(Arc::clone(&crate::tls::CRYPTO))
+                    .with_safe_default_protocol_versions()
+                    .unwrap()
+                    .with_no_client_auth();
+                let secret = PrivateKeyDer::Pkcs8(key.serialize_der().into());
+                let mut setup = setup
+                    .with_single_cert(vec![own.der().clone()], secret)
+                    .unwrap();
+                if !chosen.is_empty() {
+                    setup.alpn_protocols = vec![chosen.into()];
+                }
+                let greeter = TlsAcceptor::from(Arc::new(setup));
+                let (near, server) = Near::new().await;
+                let to = Address::Name("b.test", 80);
+                let protocol = of(&options).unwrap();
+                let client = async {
+                    let opened = timeout(Duration::from_secs(1), protocol.connect(&near, to)).await;
+                    let why = opened.ok().and_then(Result::err).map(|why| why.to_string());
+                    // A server that says nothing more is no reason here.
+                    why.filter(|why| why.contains("ALPN"))
+                };
+                let heard = async {
+                    // The client may leave before the server has said all.
+                    let Ok(mut stream) = greeter.accept(server.stream).await else {
+                        return false;
+                    };
+                    let mut heard = [0; 1];
+                    let read = timeout(Duration::from_secs(1), stream.read(&mut heard)).await;
+                    read.is_ok_and(|read| read.is_ok_and(|count| count > 0))
+                };
+                let (why, is_heard) = tokio::join!(client, heard);
+                // One that chose it hears more or less at once, whatever the protocol does first.
+                if !chosen.is_empty() {
+                    assert_eq!(why, None);
+                    continue;
+                }
+                let refused = "near:1 connect error: http2: unexpected ALPN protocol , want h2";
+                assert_eq!(why, Some(format!("Clash Core: {refused}")));
+                assert!(!is_heard);
             }
         }
     }

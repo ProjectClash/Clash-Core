@@ -17,8 +17,6 @@
 //!   `jls-opts`, `reality-opts`, `tlsmirror-opts` and a `client-fingerprint` are refused when a connection wants them, before
 //!   anything is sent. What mihomo finds wrong inside of them when it reads a profile, such as a key that is none, is not
 //!   looked at until then.
-//! - Frames do not hold a number for the client, by which a server may know it again on another connection. A protocol does
-//!   not hear who the client is.
 
 mod chunks;
 mod header;
@@ -254,12 +252,15 @@ async fn open(options: &Vmess, way: &dyn Way) -> io::Result<BoxStream> {
         "ws" => &["http/1.1"],
         _ => &own,
     };
+    // The reference does not look at it for `h2`.
+    let needed = if options.network == "grpc" { "h2" } else { "" };
     if options.tls {
         offer(protocols).map_err(|why| failed(way, why))?;
     }
     let greeting = options.tls.then_some(tls::Options {
         name,
         protocols,
+        needed,
         skip_cert_verify: options.skip_cert_verify,
         name_cert_verify: &options.name_cert_verify,
         fingerprint: &options.fingerprint,
@@ -366,10 +367,15 @@ impl Setup {
         Ok(Connection::new(core))
     }
 
-    async fn packets(mut self, stream: BoxStream, encoding: Encoding) -> io::Result<BoxPackets> {
+    async fn packets(
+        mut self,
+        stream: BoxStream,
+        encoding: Encoding,
+        client: Option<user::Client>,
+    ) -> io::Result<BoxPackets> {
         if encoding == Encoding::Framed {
             let connection = self.connect(stream, Command::Frames, None).await?;
-            return Ok(Box::new(Packed::frames(connection)));
+            return Ok(Box::new(Packed::frames(connection, client)));
         }
         // A packet is a chunk, whatever it is sealed with.
         self.shape.has_chunks = true;
@@ -392,7 +398,8 @@ impl Protocol for Vmess {
         self.udp
     }
 
-    fn check(&self) -> Result<(), Error> {
+    /// Our own certificate is looked at only when a connection needs it, as in the reference.
+    fn check(&self, _: tls::Find<'_>) -> Result<(), Error> {
         security(&self.cipher)?;
         let modes = modes(self);
         let used: Vec<_> = (modes.iter().filter(|(_, _, is_used)| *is_used))
@@ -428,11 +435,16 @@ impl Protocol for Vmess {
         })
     }
 
-    fn packets<'a>(&'a self, way: &'a dyn Way) -> Opening<'a, BoxPackets> {
+    fn packets<'a>(
+        &'a self,
+        way: &'a dyn Way,
+        client: Option<SocketAddr>,
+    ) -> Opening<'a, BoxPackets> {
         Box::pin(async move {
             let setup = Setup::new(self, refuse(self)?);
             let stream = open(self, way).await?;
-            let packets = setup.packets(stream, encoding(self)).await;
+            let packets = setup.packets(stream, encoding(self), user::client(client));
+            let packets = packets.await;
             packets.map_err(|why| failed(way, why))
         })
     }

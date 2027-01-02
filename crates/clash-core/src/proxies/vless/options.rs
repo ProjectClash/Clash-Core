@@ -199,9 +199,11 @@ impl Vless {
             "" => host.unwrap_or(&self.server),
             name => name,
         };
+        let needed = if self.network == "grpc" { "h2" } else { "" };
         self.tls.then_some(tls::Options {
             name,
             protocols,
+            needed,
             skip_cert_verify: self.skip_cert_verify,
             name_cert_verify: &self.name_cert_verify,
             fingerprint: &self.fingerprint,
