@@ -18,8 +18,9 @@ Clash Core 是为 Clash 打造的代理内核：独立研发，用 Rust 从零�
 | 配置 | 字段、默认值和报错与 mihomo v1.19.36 一致，包括所有类型的代理和监听器。策略组、代理集合、规则、`hosts`、`dns` 和 `sniffer` 已解析成可用的内容。配置和订阅文件可用 age 加密 |
 | 入站：HTTP、SOCKS4、SOCKS4a、SOCKS5（含 UDP），可共用一个端口，支持登录和 `lan-allowed-ips` | 客户端和服务器收发的内容与 mihomo v1.19.36 一致。以普通请求访问 `https:` 地址会被拒绝。UDP 不需要登录，但同样受 `lan-allowed-ips` 限制，这一点比 mihomo 严格 |
 | DNS：UDP、TCP、TLS、HTTPS，支持 `fallback`、分流策略、`hosts`、`fake-ip` 和独立端口 | 查询和应答与 mihomo v1.19.36 一致。HTTP/3、QUIC、DHCP、Tailscale、EasyTier 会被拒绝 |
-| 出站：`DIRECT`、`REJECT`、`REJECT-DROP` | 与 mihomo v1.19.36 一致；策略组固定用第一个成员 |
-| 代理协议、切换策略组、代理集合更新、API、`listeners`、域名嗅探、TUN | 尚未支持。配置里用到时，日志会提示 |
+| 出站：`DIRECT`、`REJECT`、`REJECT-DROP` | 与 mihomo v1.19.36 一致 |
+| 策略组：`select`、`url-test`、`fallback`、`load-balance` | 选哪个成员、怎样测延迟，与 mihomo v1.19.36 一致。`select` 目前无法切换，固定用 `default-selected` 或第一个成员。如果因为协议尚未支持，或代理集合的文件未读取，而无法确定该用哪个成员，策略组会拒绝连接，规则见 [parity/](parity/README.md) |
+| 代理协议、切换策略组、代理集合的文件、API、`listeners`、域名嗅探、TUN | 尚未支持。配置里用到时，日志会提示 |
 | `PROCESS-NAME`、`PROCESS-PATH`、`UID` | 支持 Linux，其他系统尚未支持 |
 
 ## 兼容性
