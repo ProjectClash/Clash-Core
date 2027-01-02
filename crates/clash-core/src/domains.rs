@@ -599,6 +599,7 @@ impl Sorter<'_> {
         depth: usize,
         mut before: usize,
     ) {
+        parted(run.len());
         let (keys, entry) = (self.keys, self.entry);
         // Small for what comes before the pivot, large for what comes behind, and in the middle for what is the same.
         let (same, all) = (entry.most(), u64::MAX >> entry.bits);
@@ -843,6 +844,13 @@ fn looked(_bytes: usize) {
     tests::LOOKED.set(tests::LOOKED.get() + _bytes);
 }
 
+/// Counts keys that [`Sorter::part`] takes apart, in tests only.
+#[inline(always)]
+fn parted(_keys: usize) {
+    #[cfg(test)]
+    tests::PARTED.set(tests::PARTED.get() + _keys);
+}
+
 #[cfg(test)]
 mod tests {
     use std::cell::Cell;
@@ -852,6 +860,7 @@ mod tests {
 
     thread_local! {
         pub static LOOKED: Cell<usize> = const { Cell::new(0) };
+        pub static PARTED: Cell<usize> = const { Cell::new(0) };
     }
 
     fn builder(patterns: &[impl AsRef<str>]) -> Builder {
@@ -1068,6 +1077,31 @@ mod tests {
         for (shape, names) in endings_of_many_lengths(400) {
             let looked = looks(&names);
             assert!(looked < 6.0, "{shape}: {looked} times at each byte");
+        }
+    }
+
+    /// To take a group apart costs one more way through its names, which pays where they leave it in many small steps. In
+    /// real lists most names of a zone may be below one name in it, and that is a single step.
+    #[test]
+    fn what_holds_most_of_a_group_is_no_reason_to_take_it_apart() {
+        let parted = |names: &[String]| {
+            PARTED.set(0);
+            builder(names).build();
+            PARTED.get()
+        };
+        for below in [&["downloads."][..], &["images.", "downloads."]] {
+            let names: Vec<_> = (0..4000)
+                .map(|n| {
+                    let own = n * 7919 % 4000;
+                    let zone = n / 100;
+                    let depth = below.len().min(n % 10);
+                    format!("n{own}.{}zone-{zone}.example", below[..depth].concat())
+                })
+                .collect();
+            assert_eq!(parted(&names), 0, "{below:?}");
+        }
+        for (shape, names) in &endings_of_many_lengths(400)[..3] {
+            assert!(parted(names) > 0, "{shape}");
         }
     }
 
