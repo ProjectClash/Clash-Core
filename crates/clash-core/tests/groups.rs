@@ -1,0 +1,463 @@
+//! Groups at work: which member a connection goes through, and when members are tested.
+
+use std::collections::BTreeSet;
+use std::io;
+use std::net::{Ipv4Addr, SocketAddr};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
+use std::time::Duration;
+
+use clash_core::config::raw::Profile;
+use clash_core::config::{Config, Surroundings};
+use clash_core::{Core, Speaks};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::{TcpListener, TcpStream, UdpSocket};
+use tokio::time::{sleep, timeout};
+
+fn config(profile: &str) -> Result<Config, clash_core::Error> {
+    let profile = Profile::read(profile.as_bytes()).expect("a profile");
+    Config::new(profile, &Surroundings::default())
+}
+
+async fn start(more: &str) -> (Core, SocketAddr) {
+    loop {
+        let any = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+            .await
+            .expect("a port");
+        let port = any.local_addr().expect("an address").port();
+        drop(any);
+        let config = config(&format!("mixed-port: {port}\n{more}")).expect("a config");
+        let core = Core::new(config).expect("a core");
+        core.open().await;
+        // Someone else may have been quicker.
+        if let [(Speaks::Mixed, address)] = core.hub.ports()[..] {
+            return (core, address);
+        }
+    }
+}
+
+/// A server that keeps everyone waiting.
+async fn silent() -> u16 {
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+        .await
+        .expect("a port");
+    let port = listener.local_addr().expect("an address").port();
+    tokio::spawn(wait_on(listener));
+    port
+}
+
+async fn wait_on(listener: TcpListener) {
+    let mut clients = Vec::new();
+    while let Ok(client) = listener.accept().await {
+        clients.push(client);
+    }
+}
+
+async fn ask(address: SocketAddr, host: &str, port: u16) -> TcpStream {
+    let mut stream = TcpStream::connect(address).await.expect("the core");
+    let asked = format!("CONNECT {host}:{port} HTTP/1.1\r\n\r\n");
+    stream.write_all(asked.as_bytes()).await.expect("the core");
+    let mut answer = [0; 39];
+    stream.read_exact(&mut answer).await.expect("an answer");
+    stream
+}
+
+/// Connects to a name, and gives what the connection goes through, with the last first.
+async fn chain_for(core: &Core, address: SocketAddr, host: &str) -> Vec<String> {
+    // Each has a target of its own. Here all have the same address, and a client that gets the port that the core has for
+    // the same target is taken for the core itself.
+    let port = silent().await;
+    let stream = ask(address, host, port).await;
+    let own = stream.local_addr().expect("an address").port();
+    for _ in 0..500 {
+        let all = core.hub.now().connections.all();
+        let found = all
+            .iter()
+            .find(|open| open.session.connection.src_port == own);
+        if let Some(open) = found {
+            return open.chain.clone();
+        }
+        sleep(Duration::from_millis(10)).await;
+    }
+    panic!("no connection to {host}");
+}
+
+/// Connects to a name, and gives the member that the connection goes through.
+async fn member_for(core: &Core, address: SocketAddr, host: &str) -> String {
+    chain_for(core, address, host).await.swap_remove(0)
+}
+
+/// Whether the core ends a connection, as there is no way for it.
+async fn is_refused(address: SocketAddr, host: &str, port: u16) -> bool {
+    let mut stream = ask(address, host, port).await;
+    let mut answer = Vec::new();
+    let all = stream.read_to_end(&mut answer);
+    timeout(Duration::from_secs(8), all).await.is_ok()
+}
+
+/// Waits until something is so.
+async fn until(what: &str, mut is_so: impl AsyncFnMut() -> bool) {
+    for _ in 0..600 {
+        if is_so().await {
+            return;
+        }
+        sleep(Duration::from_millis(50)).await;
+    }
+    panic!("never: {what}");
+}
+
+const HOSTS: &str = "hosts: {'+.example': 127.0.0.1}
+proxies:
+- {name: a, type: direct}
+- {name: b, type: direct}
+- {name: c, type: direct}
+";
+
+/// The pages that proxies are tested with.
+#[derive(Default)]
+struct Pages {
+    port: u16,
+    /// Answers that no name has an address.
+    names: u16,
+    all: Page,
+    first: Page,
+    second: Page,
+}
+
+#[derive(Default)]
+struct Page {
+    is_down: AtomicBool,
+    asked: AtomicUsize,
+}
+
+impl Page {
+    fn set_down(&self, is_down: bool) {
+        self.is_down.store(is_down, Relaxed);
+    }
+
+    fn asked(&self) -> usize {
+        self.asked.load(Relaxed)
+    }
+
+    /// Waits for so many more tests, and until what came of them is noted.
+    async fn until_asked(&self, more: usize) {
+        let before = self.asked();
+        until("the page is asked", async || self.asked() >= before + more).await;
+        sleep(Duration::from_millis(300)).await;
+    }
+}
+
+/// Says that no name has an address.
+async fn no_names(socket: UdpSocket) -> io::Result<()> {
+    let mut buffer = [0; 1000];
+    loop {
+        let (_, from) = socket.recv_from(&mut buffer).await?;
+        let labels = buffer[12..].iter().position(|byte| *byte == 0);
+        let end = 12 + labels.expect("a name") + 5;
+        let head = [0x81, 0x80, 0, 1, 0, 0, 0, 0, 0, 0];
+        let answer = [&buffer[..2], &head, &buffer[12..end]].concat();
+        socket.send_to(&answer, from).await?;
+    }
+}
+
+impl Pages {
+    async fn open() -> Arc<Self> {
+        let any = (Ipv4Addr::LOCALHOST, 0);
+        let listener = TcpListener::bind(any).await.expect("a port");
+        let names = UdpSocket::bind(any).await.expect("a socket");
+        let pages = Arc::new(Self {
+            port: listener.local_addr().expect("an address").port(),
+            names: names.local_addr().expect("an address").port(),
+            ..Self::default()
+        });
+        tokio::spawn(no_names(names));
+        let own = Arc::clone(&pages);
+        tokio::spawn(async move {
+            while let Ok((mut client, _)) = listener.accept().await {
+                let pages = Arc::clone(&own);
+                tokio::spawn(async move {
+                    let mut buffer = [0; 1000];
+                    let count = client.read(&mut buffer).await?;
+                    let asked = String::from_utf8_lossy(&buffer[..count]);
+                    let page = match asked.split(' ').nth(1) {
+                        Some("/all") => &pages.all,
+                        Some("/first") => &pages.first,
+                        Some("/second") => &pages.second,
+                        _ => return Ok(()),
+                    };
+                    // Any answer shows that there is a way, but the profile wants a certain one.
+                    let status = if page.is_down.load(Relaxed) { 200 } else { 204 };
+                    let answer = format!("HTTP/1.1 {status} x\r\nContent-Length: 0\r\n\r\n");
+                    client.write_all(answer.as_bytes()).await?;
+                    page.asked.fetch_add(1, Relaxed);
+                    io::Result::Ok(())
+                });
+            }
+        });
+        pages
+    }
+
+    /// A profile with a group named `all`. The groups `first` and `second` work for as long as the page of each does:
+    /// without it, all of their members are dead, and then they refuse what goes through them.
+    fn profile(&self, group: &str) -> String {
+        let (page, names) = (self.port, self.names);
+        let inner = |name: &str, member: &str| {
+            format!(
+                "{{name: {name}, type: fallback, proxies: [REJECT, {member}], url: 'http://127.0.0.1:{page}/{name}', expected-status: 204, interval: 1, lazy: false}}"
+            )
+        };
+        let (first, second) = (inner("first", "a"), inner("second", "b"));
+        format!(
+            "{HOSTS}dns: {{enable: true, use-system-hosts: false, nameserver: ['127.0.0.1:{names}']}}
+proxy-groups:
+- {first}
+- {second}
+- {{name: all, url: 'http://127.0.0.1:{page}/all', {group}}}
+rules: ['MATCH,all']
+"
+        )
+    }
+
+    /// Waits until `first` and `second` are as their pages say.
+    async fn settle(&self) {
+        tokio::join!(self.first.until_asked(2), self.second.until_asked(2));
+    }
+
+    /// Gives what a connection goes through.
+    async fn way(&self, core: &Core, address: SocketAddr) -> String {
+        let chain = chain_for(core, address, "x.example").await;
+        chain.join(" ")
+    }
+
+    async fn until_way(&self, core: &Core, address: SocketAddr, wanted: &str) {
+        until(wanted, async || self.way(core, address).await == wanted).await;
+    }
+}
+
+#[tokio::test]
+async fn members_take_turns() {
+    let pages = Pages::open().await;
+    let group = "type: load-balance, strategy: round-robin, proxies: [a, b, c]";
+    let (core, address) = start(&pages.profile(group)).await;
+    let mut members = Vec::new();
+    for _ in 0..6 {
+        members.push(member_for(&core, address, "one.example").await);
+    }
+    assert_eq!(members[..3], members[3..]);
+    assert_eq!(members[..3].iter().collect::<BTreeSet<_>>().len(), 3);
+}
+
+#[tokio::test]
+async fn the_profile_picks_a_member() {
+    let of = |groups: &str| format!("{HOSTS}proxy-groups: [{groups}]\nrules: ['MATCH,g']\n");
+    let inner = "{name: h, type: select, proxies: [a, b], default-selected: b}";
+    for (groups, wanted) in [
+        ("{name: g, type: select, proxies: [a, b]}".to_owned(), "a g"),
+        (
+            "{name: g, type: select, proxies: [a, b], default-selected: b}".to_owned(),
+            "b g",
+        ),
+        (
+            format!("{{name: g, type: select, proxies: [a, h], default-selected: h}}, {inner}"),
+            "b h g",
+        ),
+        (
+            format!("{{name: g, type: fallback, proxies: [h, a]}}, {inner}"),
+            "b h g",
+        ),
+    ] {
+        let (core, address) = start(&of(&groups)).await;
+        let chain = chain_for(&core, address, "x.example").await;
+        assert_eq!(chain.join(" "), wanted, "{groups}");
+    }
+}
+
+/// These two names have a meaning for providers, and none for groups.
+#[tokio::test]
+async fn a_group_has_its_own_members_whatever_its_name_is() {
+    let profile = format!(
+        "{HOSTS}proxy-providers: {{GLOBAL: {{type: inline, payload: [{{name: d, type: direct}}]}}}}
+proxy-groups: [{{name: default, type: select, proxies: [b]}}, {{name: of, type: select, use: [GLOBAL]}}]
+rules: ['DOMAIN,d.example,of', 'MATCH,default']
+"
+    );
+    let (core, address) = start(&profile).await;
+    let chain = chain_for(&core, address, "x.example").await;
+    assert_eq!(chain, ["b", "default"]);
+    let chain = chain_for(&core, address, "d.example").await;
+    assert_eq!(chain, ["d", "of"]);
+}
+
+#[test]
+fn groups_in_a_ring_are_refused() {
+    let why = config(
+        "proxy-groups:
+- {name: a, type: select, proxies: [b]}
+- {name: b, type: fallback, proxies: [c]}
+- {name: c, type: url-test, proxies: [a]}",
+    );
+    let why = why.expect_err("a ring").to_string();
+    assert!(why.contains("loop is detected"), "{why}");
+}
+
+/// The profile picks a proxy of a list that nobody fetches yet. It did not ask for another one.
+#[tokio::test]
+async fn a_pick_that_is_not_there_yet_lets_nothing_out() {
+    let port = silent().await;
+    let profile = format!(
+        "{HOSTS}proxy-providers: {{far: {{type: http, url: 'http://192.0.2.1/list', path: far.yaml}}}}
+proxy-groups:
+- {{name: picked, type: select, proxies: [a], use: [far], default-selected: one}}
+- {{name: any, type: select, proxies: [a], use: [far]}}
+rules: ['DOMAIN,picked.example,picked', 'MATCH,any']
+"
+    );
+    let (core, address) = start(&profile).await;
+    let chain = chain_for(&core, address, "x.example").await;
+    assert_eq!(chain, ["a", "any"]);
+    let mut lines = core.hub.now().log.listen();
+    assert!(
+        is_refused(address, "picked.example", port).await,
+        "it went out directly"
+    );
+    let all = std::iter::from_fn(|| lines.try_recv().ok());
+    let told = all.filter(|line| line.text.contains("picked has no member"));
+    assert_eq!(told.count(), 1);
+}
+
+#[tokio::test]
+async fn a_member_that_dies_is_left_until_it_comes_back() {
+    for kind in ["fallback", "url-test, tolerance: 60000"] {
+        let pages = Pages::open().await;
+        pages.second.set_down(true);
+        let group = format!("type: {kind}, proxies: [first, second], interval: 1, lazy: false");
+        let (core, address) = start(&pages.profile(&group)).await;
+        pages.until_way(&core, address, "a first all").await;
+        pages.first.set_down(true);
+        pages.second.set_down(false);
+        pages.until_way(&core, address, "b second all").await;
+        pages.first.set_down(false);
+        pages.settle().await;
+        if kind == "fallback" {
+            pages.until_way(&core, address, "a first all").await;
+        } else {
+            // It would have to be faster by a minute.
+            assert_eq!(pages.way(&core, address).await, "b second all");
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_dead_member_has_no_turn() {
+    let pages = Pages::open().await;
+    pages.first.set_down(true);
+    let group = "type: load-balance, strategy: round-robin, proxies: [first, second], interval: 1, lazy: false";
+    let (core, address) = start(&pages.profile(group)).await;
+    pages.settle().await;
+    pages.all.until_asked(2).await;
+    for _ in 0..4 {
+        assert_eq!(pages.way(&core, address).await, "b second all");
+    }
+    pages.first.set_down(false);
+    pages.until_way(&core, address, "a first all").await;
+    assert_eq!(pages.way(&core, address).await, "b second all");
+}
+
+/// There is an hour until the next test. A connection that is refused does not wait for that.
+#[tokio::test]
+async fn members_are_tested_once_a_connection_is_refused() {
+    let pages = Pages::open().await;
+    let group = "type: fallback, proxies: [first, second], interval: 3600";
+    let (_core, address) = start(&pages.profile(group)).await;
+    pages.settle().await;
+    let asked = pages.all.asked();
+    assert!(is_refused(address, "x.example", 1).await);
+    until("the members are tested", async || pages.all.asked() > asked).await;
+}
+
+#[tokio::test]
+async fn members_are_tested_after_so_many_failures() {
+    let pages = Pages::open().await;
+    let group = "type: fallback, proxies: [first, second], interval: 3600, max-failed-times: 3, timeout: 60000";
+    let (_core, address) = start(&pages.profile(group)).await;
+    pages.settle().await;
+    let asked = pages.all.asked();
+    for _ in 0..2 {
+        // Nothing is tried again if a name has no address.
+        assert!(is_refused(address, "a.test", 1).await);
+    }
+    sleep(Duration::from_millis(500)).await;
+    assert_eq!(pages.all.asked(), asked);
+    assert!(is_refused(address, "a.test", 1).await);
+    until("the members are tested", async || pages.all.asked() > asked).await;
+}
+
+#[tokio::test]
+async fn a_lazy_group_is_tested_only_while_it_is_used() {
+    let pages = Pages::open().await;
+    let group = "type: fallback, proxies: [a, b], interval: 1";
+    let (core, address) = start(&pages.profile(group)).await;
+    sleep(Duration::from_millis(2500)).await;
+    assert_eq!(pages.all.asked(), 2);
+    until("it is tested", async || {
+        pages.way(&core, address).await;
+        pages.all.asked() >= 6
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn tests_go_on_until_the_profile_ends() {
+    let pages = Pages::open().await;
+    let profile = pages.profile("type: url-test, proxies: [a, b], interval: 1, lazy: false");
+    let all_asked = || [&pages.all, &pages.first, &pages.second].map(Page::asked);
+    let (core, _) = start(&profile).await;
+    pages.all.until_asked(6).await;
+    let change = core.change(config("{}").expect("a config")).await;
+    change.expect("a change");
+    sleep(Duration::from_millis(300)).await;
+    let asked = all_asked();
+    sleep(Duration::from_millis(2500)).await;
+    assert_eq!(all_asked(), asked);
+
+    // The next one has its own, and they end with the core.
+    let change = core.change(config(&profile).expect("a config")).await;
+    change.expect("a change");
+    pages.all.until_asked(4).await;
+    core.close().await;
+    sleep(Duration::from_millis(300)).await;
+    let asked = all_asked();
+    sleep(Duration::from_millis(2500)).await;
+    assert_eq!(all_asked(), asked);
+}
+
+/// Packets go through what the group uses, and not through the member that comes first.
+#[tokio::test]
+async fn packets_take_the_member_that_works() {
+    let pages = Pages::open().await;
+    pages.first.set_down(true);
+    let group = "type: fallback, proxies: [first, second], interval: 1, lazy: false";
+    let (core, address) = start(&pages.profile(group)).await;
+    pages.until_way(&core, address, "b second all").await;
+    let any = (Ipv4Addr::LOCALHOST, 0);
+    let target = UdpSocket::bind(any).await.expect("a socket");
+    let client = UdpSocket::bind(any).await.expect("a socket");
+    let port = target.local_addr().expect("an address").port();
+    let packet = [
+        &b"\0\0\0\x03\x09x.example"[..],
+        &port.to_be_bytes(),
+        b"hello",
+    ]
+    .concat();
+    client.send_to(&packet, address).await.expect("the core");
+    let mut buffer = [0; 100];
+    let came = timeout(Duration::from_secs(8), target.recv_from(&mut buffer)).await;
+    let (count, _) = came.expect("soon").expect("a packet");
+    assert_eq!(&buffer[..count], b"hello");
+    let own = client.local_addr().expect("an address").port();
+    let all = core.hub.now().connections.all();
+    let open = (all.iter())
+        .find(|open| open.session.connection.src_port == own)
+        .expect("the packet");
+    assert_eq!(open.chain.join(" "), "b second all");
+}
