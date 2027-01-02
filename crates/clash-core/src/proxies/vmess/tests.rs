@@ -295,7 +295,9 @@ async fn a_changed_byte_is_noticed() {
             for at in 0..response.len() {
                 let mut changed = response.clone();
                 changed[at] ^= 1 << (at % 8);
-                let (heard, _) = outcome(&talk, &changed).await;
+                let (heard, is_over) = outcome(&talk, &changed).await;
+                // Whoever changes something on the way cannot make it look like the end.
+                assert!(!is_over || !talk.is_checked(), "{name}: {at}");
                 assert!(expected.starts_with(&heard), "{name}: {at}");
                 let is_less = heard.len() < expected.len();
                 assert!(is_less || !talk.is_checked(), "{name}: {at}");
@@ -1637,6 +1639,56 @@ async fn nobody_in_between_is_taken_for_the_server() {
             };
             let (opened, ()) = tokio::join!(connecting, serving);
             assert_eq!(opened.is_ok(), is_trusted, "{skips} {fingerprint} {name}");
+        }
+    })
+    .await;
+}
+
+/// The reference leaves out what makes no sense without a seal, and the server counts on that.
+#[tokio::test]
+async fn nothing_is_padded_that_is_not_sealed() {
+    soon(async {
+        for cipher in ["none", "zero"] {
+            let bare = Setup::new(&options(), Security::None).shape.numbers();
+            let options = Vmess {
+                cipher: cipher.to_owned(),
+                global_padding: true,
+                authenticated_length: true,
+                ..options()
+            };
+            let setup = Setup::new(&options, security(cipher).unwrap().unwrap());
+            assert_eq!(setup.shape.numbers(), bare);
+            let (near, mut server) = duplex(1 << 16);
+            let packets = setup.packets(Box::new(near), Encoding::Addressed).await;
+            let packets = packets.unwrap();
+            let to = "192.0.2.1:53".parse().unwrap();
+            packets.send(b"", to).await.unwrap();
+            let mut room = [0; 1000];
+            assert!(server.read(&mut room).await.unwrap() > 0);
+            for _ in 0..20 {
+                packets.send(b"hello", to).await.unwrap();
+                assert_eq!(server.read(&mut room).await.unwrap(), 2 + 7 + 5);
+            }
+        }
+    })
+    .await;
+}
+
+/// What does not fit is lost, as it is with UDP.
+#[tokio::test]
+async fn a_packet_is_cut_to_the_room_there_is() {
+    soon(async {
+        for (name, talk) in talks().into_iter().filter(|(_, talk)| !talk.is_stream()) {
+            let (near, mut server) = duplex(1 << 16);
+            let packets = talk.packets(near).await;
+            talk.say(&packets).await;
+            server.write_all(&from_hex(&talk.response)).await.unwrap();
+            for count in &talk.hears {
+                let mut room = [0; 3];
+                let (length, _) = packets.receive(&mut room).await.expect(&name);
+                assert_eq!(length, (*count).min(3), "{name}");
+                assert_eq!(room[..length], pattern(*count)[..length]);
+            }
         }
     })
     .await;
