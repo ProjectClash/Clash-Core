@@ -15,10 +15,17 @@ const LABEL: u8 = b'*';
 
 /// Stands behind a key. No letter holds this byte, and none the next.
 const END: u8 = 0xff;
-/// Stands in a key where another one ends already: `+.example.com` is `example.com`, too.
+/// Stands behind a key that means the name two bytes before its end as well: `+.example.com` is `example.com`, too.
 const ALSO: u8 = 0xfe;
 /// How many bytes of keys stand in one piece of memory.
 const PIECE: usize = 1 << 14;
+/// How many levels of the tree are written at a time. Hardly a name is longer, and those that are go on in the next turn.
+const LEVELS: usize = 256;
+/// How far keys are compared at a time once they were sorted by their first bytes. All names of DNS are shorter. Without an
+/// end to it, two long keys would be compared as a whole again each time that a short one leaves them.
+const STRETCH: usize = 256;
+/// How many keys are fetched from memory at a time.
+const AHEAD: usize = 32;
 
 /// Checks a pattern and splits it into labels, or says in mihomo's words what is wrong with it.
 pub fn split(pattern: &str) -> Result<Vec<String>, String> {
@@ -133,9 +140,7 @@ impl<T: Clone> Tree<T> {
 /// Collects patterns for a [`DomainSet`]: `example.com`, `*.example.com`, `.example.com` and `+.example.com`.
 #[derive(Default)]
 pub struct Builder {
-    /// The patterns back to front, one behind the other. All pieces but the last are full, so that what is there need not
-    /// move, and take twice its room, when more comes.
-    pieces: Vec<Vec<u8>>,
+    keys: Keys,
     count: usize,
 }
 
@@ -147,14 +152,93 @@ impl Builder {
     pub fn insert(&mut self, pattern: &str) -> Result<(), String> {
         let pattern = lower(pattern)?;
         let (name, end) = match pattern.split_once('.') {
-            Some(("+", name)) => (name, &[ALSO, b'.', REST, END][..]),
+            Some(("+", name)) => (name, &[b'.', REST, ALSO][..]),
             Some(("", name)) => (name, &[b'.', REST, END][..]),
             _ => (&*pattern, &[END][..]),
         };
-        self.write(&backwards(name));
-        self.write(end);
+        self.keys.write(&backwards(name));
+        self.keys.write(end);
         self.count += 1;
         Ok(())
+    }
+
+    pub fn build(self) -> DomainSet {
+        let bits = usize::BITS - self.keys.len().leading_zeros();
+        self.build_with(Entry { bits })
+    }
+
+    /// Sorts the keys, which says how much each shares with the one before it, and writes down what is new in each.
+    fn build_with(self, entry: Entry) -> DomainSet {
+        if self.is_empty() {
+            return DomainSet::default();
+        }
+        let mut entries = vec![0; self.count];
+        let (edges, steps) = self.keys.sort(&mut entries, entry);
+        let (leaves, shape, edges) = self.keys.tree(entries, entry, edges, steps);
+        drop(self);
+        DomainSet::new(leaves, shape, edges)
+    }
+}
+
+/// By how much each level has more edges than the one above it, wrapping around where it has fewer. The last one stands for
+/// all below, and is not used.
+type Steps = [usize; LEVELS + 1];
+
+/// What is known of a key, in one number. Its low bits say where the key stands. While keys are sorted, the bytes that
+/// come next in it stand above, and the numbers are in the order of the keys. After that it is how many bytes the key
+/// shares with the one before it, and whether that may be more.
+#[derive(Clone, Copy)]
+struct Entry {
+    /// How many bits say where a key stands.
+    bits: u32,
+}
+
+impl Entry {
+    /// How many whole bytes of a key have room above its place.
+    fn bytes(self) -> u32 {
+        (u64::BITS - self.bits) / 8
+    }
+
+    /// All bits above the place. Those that are left hold the beginning of one more byte.
+    fn mask(self) -> u64 {
+        u64::MAX << self.bits
+    }
+
+    fn place(self, entry: u64) -> usize {
+        (entry & ((1 << self.bits) - 1)) as usize
+    }
+
+    /// The most that can be said of how much is shared. It stands for all that is more, too.
+    fn most(self) -> usize {
+        (u64::MAX >> (self.bits + 1)) as usize
+    }
+
+    fn with(self, place: usize, shared: usize, is_open: bool) -> u64 {
+        let shared = shared.min(self.most()) as u64;
+        (shared << 1 | u64::from(is_open)) << self.bits | place as u64
+    }
+
+    fn shared(self, entry: u64) -> usize {
+        (entry >> self.bits >> 1) as usize
+    }
+
+    /// Whether this key and the one before it have yet to be told apart.
+    fn is_open(self, entry: u64) -> bool {
+        entry >> self.bits & 1 == 1
+    }
+}
+
+/// The patterns back to front, one behind the other. All pieces but the last are full, so that what is there need not
+/// move, and take twice its room, when more comes.
+#[derive(Default)]
+struct Keys {
+    pieces: Vec<Vec<u8>>,
+}
+
+impl Keys {
+    fn len(&self) -> usize {
+        let last = self.pieces.last().map_or(0, Vec::len);
+        self.pieces.len().saturating_sub(1) * PIECE + last
     }
 
     fn write(&mut self, mut bytes: &[u8]) {
@@ -169,85 +253,290 @@ impl Builder {
         }
     }
 
-    pub fn build(self) -> DomainSet {
-        let byte = |at: usize| self.pieces[at / PIECE][at % PIECE];
-        // Where each key goes on below the nodes of one level, and whether it is the first one of its node.
-        let (mut keys, mut is_first) = (Vec::new(), vec![false; self.count]);
-        keys.reserve_exact(self.count);
-        let mut start = 0;
-        for (at, byte) in self.pieces.iter().flatten().enumerate() {
-            if *byte == END {
-                keys.push(start);
-                start = at + 1;
-            }
-        }
-        if let Some(first) = is_first.first_mut() {
-            *first = true;
-        }
-        let (mut leaves, mut shape, mut edges) = (Bits::default(), Bits::default(), Vec::new());
-        while !keys.is_empty() {
-            let (mut start, mut kept) = (0, 0);
-            while start < keys.len() {
-                let others = is_first[start + 1..].iter();
-                let end = start + 1 + others.take_while(|is_first| !**is_first).count();
-                let mut is_leaf = false;
-                for key in &mut keys[start..end] {
-                    if byte(*key) == ALSO {
-                        is_leaf = true;
-                        *key += 1;
-                    }
-                }
-                keys[start..end].sort_unstable_by_key(|key| byte(*key));
-                let mut last = END;
-                for at in start..end {
-                    let edge = byte(keys[at]);
-                    if edge == END {
-                        // So do all that are left.
-                        is_leaf = true;
-                        break;
-                    }
-                    if edge != last {
-                        edges.push(edge);
-                        shape.push(false);
-                    }
-                    // What is written over was looked at.
-                    (keys[kept], is_first[kept]) = (keys[at] + 1, edge != last);
-                    kept += 1;
-                    last = edge;
-                }
-                leaves.push(is_leaf);
-                shape.push(true);
-                start = end;
-            }
-            keys.truncate(kept);
-            is_first.truncate(kept);
-        }
-        drop((self, keys, is_first));
-        DomainSet::new(leaves.words, shape.words, edges)
+    /// What stands at a place and behind it in the same piece.
+    #[inline(always)]
+    fn rest(&self, at: usize) -> &[u8] {
+        &self.pieces[at / PIECE][at % PIECE..]
     }
+
+    /// The bytes at a place and behind it. Behind the last key there is nothing but ends.
+    #[inline(always)]
+    fn bytes<const N: usize>(&self, at: usize) -> [u8; N] {
+        looked(N);
+        match self.rest(at).first_chunk() {
+            Some(bytes) => *bytes,
+            None => self.bytes_of_two(at),
+        }
+    }
+
+    /// The same where a piece ends in between.
+    #[cold]
+    fn bytes_of_two<const N: usize>(&self, at: usize) -> [u8; N] {
+        let next = self.pieces.get(at / PIECE + 1).into_iter().flatten();
+        let mut bytes = [END; N];
+        for (byte, from) in bytes.iter_mut().zip(self.rest(at).iter().chain(next)) {
+            *byte = *from;
+        }
+        bytes
+    }
+
+    /// Sixteen bytes, the first one lowest.
+    #[inline(always)]
+    fn sixteen(&self, at: usize) -> u128 {
+        u128::from_le_bytes(self.bytes(at))
+    }
+
+    /// The bytes of a key from a place on, the first one highest, and nothing but ones behind its end.
+    #[inline(always)]
+    fn head(&self, at: usize) -> u64 {
+        let bytes = u64::from_le_bytes(self.bytes(at));
+        let end = ends(bytes);
+        // All bits up to the lowest one in `end`, or all there are.
+        (bytes | !(end ^ end.wrapping_sub(1))).swap_bytes()
+    }
+
+    /// How many bytes two keys share from these places on, if that is less than `most`.
+    #[inline(always)]
+    fn shared(&self, a: usize, b: usize, most: usize) -> usize {
+        let mut shared = 0;
+        while shared < most {
+            let (one, other) = (self.sixteen(a + shared), self.sixteen(b + shared));
+            let stop = (one ^ other) | ends_of_sixteen(one);
+            if stop != 0 {
+                shared += stop.trailing_zeros() as usize / 8;
+                break;
+            }
+            shared += 16;
+            // Where that much is the same, much more may be.
+            if shared < most {
+                shared += self.shared_chunks(a + shared, b + shared, most - shared);
+            }
+        }
+        shared.min(most)
+    }
+
+    /// The same in whole steps of 32 bytes, as far as these lie in one piece.
+    #[inline(always)]
+    fn shared_chunks(&self, a: usize, b: usize, most: usize) -> usize {
+        let (one, other) = (self.rest(a).as_chunks::<32>().0, self.rest(b).as_chunks().0);
+        let same = |(one, other): &(&[u8; 32], &[u8; 32])| {
+            looked(64);
+            let differs = one.iter().zip(*other).fold(0, |differs, (one, other)| {
+                differs | (one ^ other) | u8::from(*one >= ALSO)
+            });
+            differs == 0
+        };
+        let steps = one.iter().zip(other).take(most / 32);
+        32 * steps.take_while(same).count()
+    }
+
+    /// How many bytes come before the end of a key, if that is less than `most`.
+    #[inline(always)]
+    fn end(&self, at: usize, most: usize) -> usize {
+        let mut len = 0;
+        while len < most {
+            let new = ends_of_sixteen(self.sixteen(at + len)).trailing_zeros() as usize / 8;
+            len += new;
+            if new < 16 {
+                break;
+            }
+        }
+        len.min(most)
+    }
+
+    /// Finds all keys and sorts them. Gives the number of edges in their tree, and how it changes from level to level.
+    fn sort(&self, entries: &mut [u64], entry: Entry) -> (usize, Steps) {
+        let (mut edges, mut steps) = (0, [0_usize; LEVELS + 1]);
+        steps[0] = 1;
+        let (mut common, mut stale) = (0, 0);
+        let mut place = 0;
+        for (at, slot) in entries.iter_mut().enumerate() {
+            let mut shared = 0;
+            if at > 0 {
+                shared = self.shared(0, place, common);
+                if shared < common {
+                    (common, stale) = (shared, at);
+                }
+            }
+            // What is the same as in the first key need not be read again to find the end.
+            let len = shared + self.end(place + shared, usize::MAX);
+            if at == 0 {
+                common = len;
+            }
+            *slot = self.head(place + common) & entry.mask() | place as u64;
+            edges += len;
+            let level = &mut steps[len.min(LEVELS)];
+            *level = level.wrapping_sub(1);
+            place += len + 1;
+        }
+        let mut split = |run: &mut [u64], stale: usize, depth: usize, before: usize| {
+            // These were looked at when more seemed to be the same in all of them.
+            for slot in &mut run[..stale] {
+                let place = entry.place(*slot);
+                *slot = self.head(place + depth) & entry.mask() | place as u64;
+            }
+            run.sort_unstable();
+            let mut last = run[0];
+            run[0] = entry.with(entry.place(last), before, false);
+            for slot in &mut run[1..] {
+                let this = *slot;
+                let differs = (this ^ last) & entry.mask();
+                let same = match differs {
+                    // Nothing comes behind the end.
+                    0 => ends(this.swap_bytes()).trailing_zeros() / 8,
+                    _ => differs.leading_zeros() / 8,
+                };
+                let is_open = differs == 0 && same >= entry.bytes();
+                let shared = depth + same.min(entry.bytes()) as usize;
+                *slot = entry.with(entry.place(this), shared, is_open);
+                if !is_open {
+                    edges -= shared;
+                    let level = &mut steps[shared.min(LEVELS)];
+                    *level = level.wrapping_add(1);
+                }
+                last = this;
+            }
+        };
+        split(entries, stale, common, 0);
+        let mut start = 0;
+        while start < entries.len() {
+            let others = entries[start + 1..].iter();
+            let open = others.take_while(|other| entry.is_open(**other)).count();
+            if open == 0 {
+                start += 1;
+                continue;
+            }
+            let run = &mut entries[start..=start + open];
+            let (before, depth) = (entry.shared(run[0]), entry.shared(run[1]));
+            let last = entry.place(run[open]);
+            // At the most that can be said they would be back with no more known of them, so there all is compared.
+            let is_known = depth < entry.most();
+            let (mut common, mut stale) = (if is_known { STRETCH } else { usize::MAX }, 0);
+            for (at, slot) in run[..open].iter_mut().enumerate() {
+                let place = entry.place(*slot);
+                let shared = self.shared(last + depth, place + depth, common);
+                if shared < common {
+                    (common, stale) = (shared, at);
+                }
+                *slot = self.head(place + depth + common) & entry.mask() | place as u64;
+            }
+            run[open] = self.head(last + depth + common) & entry.mask() | last as u64;
+            split(run, stale, depth + common, before);
+        }
+        (edges, steps)
+    }
+
+    /// Writes down the tree: its leaves, its shape and its edges. The keys are gone through in order, and each byte that is
+    /// new in one goes to the end of its level.
+    fn tree(
+        &self,
+        mut entries: Vec<u64>,
+        entry: Entry,
+        edges: usize,
+        mut steps: Steps,
+    ) -> (Vec<u64>, Vec<u64>, Vec<u8>) {
+        let mut edges = vec![0; edges];
+        // One bit for each node, and one more for each edge. The last node comes last.
+        let mut leaves = vec![0; edges.len() / 64 + 1];
+        let mut shape = vec![0; edges.len() / 32 + 1];
+        set(&mut shape, 2 * edges.len());
+        // Where the next edge of each level goes. The one before it leads to the node with that number.
+        let (mut next, mut begin) = ([0; LEVELS + 1], 0);
+        while !entries.is_empty() {
+            next[0] = begin;
+            let mut width = 0_usize;
+            for level in 0..LEVELS {
+                width = width.wrapping_add(steps[level]);
+                next[level + 1] = next[level] + width;
+            }
+            begin = next[LEVELS];
+            steps = [0; LEVELS + 1];
+            let (mut kept, mut last) = (0, 0);
+            let mut ahead = [0; AHEAD];
+            for at in 0..entries.len() {
+                if at % AHEAD == 0 {
+                    // Each is somewhere else in memory. Asked for at once, they come at the same time.
+                    for (bytes, next) in ahead.iter_mut().zip(&entries[at..]) {
+                        let new = entry.shared(*next).min(LEVELS);
+                        *bytes = self.sixteen(entry.place(*next) + new);
+                    }
+                }
+                let (place, mut shared) = (entry.place(entries[at]), entry.shared(entries[at]));
+                let mut bytes = ahead[at % AHEAD];
+                if shared == entry.most() {
+                    shared += self.shared(last + shared, place + shared, usize::MAX);
+                    bytes = self.sixteen(place + shared.min(LEVELS));
+                }
+                last = place;
+                let mut level = shared.min(LEVELS);
+                let end = loop {
+                    let new = ends_of_sixteen(bytes).trailing_zeros() as usize / 8;
+                    let new = new.min(LEVELS - level);
+                    let next = &mut next[level..=level + new];
+                    let mut edge = next[0];
+                    for at in 0..new {
+                        edges[edge] = bytes as u8;
+                        bytes >>= 8;
+                        next[at] = edge + 1;
+                        // A new node begins, so the one before it has all its edges.
+                        let below = next[at + 1];
+                        set(&mut shape, below + edge);
+                        edge = below;
+                    }
+                    level += new;
+                    if new < 16 {
+                        break bytes as u8;
+                    }
+                    bytes = self.sixteen(place + level);
+                };
+                if end >= ALSO {
+                    set(&mut leaves, next[level - 1]);
+                    if end == ALSO && level > 2 {
+                        set(&mut leaves, next[level - 3]);
+                    }
+                    continue;
+                }
+                // It goes on below these levels.
+                if shared <= LEVELS {
+                    next[LEVELS] += 1;
+                }
+                let (shared, more) = (
+                    shared.saturating_sub(LEVELS),
+                    self.end(place + LEVELS, LEVELS),
+                );
+                steps[shared.min(LEVELS)] = steps[shared.min(LEVELS)].wrapping_add(1);
+                steps[more] = steps[more].wrapping_sub(1);
+                if more <= 2 && self.rest(place + LEVELS + more)[0] == ALSO {
+                    set(&mut leaves, next[LEVELS + more - 3]);
+                }
+                entries[kept] = entry.with(place + LEVELS, shared, false);
+                kept += 1;
+            }
+            entries.truncate(kept);
+        }
+        (leaves, shape, edges)
+    }
+}
+
+/// Marks the ends of keys among eight bytes. The lowest mark is right; those above it may be wrong.
+fn ends(bytes: u64) -> u64 {
+    const LOW: u64 = u64::MAX / 0xff;
+    // Zero where there is an end.
+    let other = !bytes & (0xfe * LOW);
+    other.wrapping_sub(LOW) & !other & (0x80 * LOW)
+}
+
+fn ends_of_sixteen(bytes: u128) -> u128 {
+    u128::from(ends((bytes >> 64) as u64)) << 64 | u128::from(ends(bytes as u64))
+}
+
+fn set(bits: &mut [u64], at: usize) {
+    bits[at / 64] |= 1 << (at % 64);
 }
 
 /// Turns a text around letter by letter, as mihomo does, so that the bytes of one letter keep their order.
 fn backwards(text: &str) -> Vec<u8> {
     text.chars().rev().collect::<String>().into_bytes()
-}
-
-#[derive(Default)]
-struct Bits {
-    words: Vec<u64>,
-    len: usize,
-}
-
-impl Bits {
-    fn push(&mut self, bit: bool) {
-        if self.len.is_multiple_of(64) {
-            self.words.push(0);
-        }
-        if let Some(word) = self.words.last_mut() {
-            *word |= u64::from(bit) << (self.len % 64);
-        }
-        self.len += 1;
-    }
 }
 
 /// See the module. A set without patterns has no nodes at all.
@@ -410,16 +699,35 @@ fn nth_one(mut word: u64, number: u32) -> usize {
     word.trailing_zeros() as usize
 }
 
+/// Counts bytes of keys that [`Builder::build`] looks at, in tests only.
+#[inline(always)]
+fn looked(_bytes: usize) {
+    #[cfg(test)]
+    tests::LOOKED.set(tests::LOOKED.get() + _bytes);
+}
+
 #[cfg(test)]
 mod tests {
+    use std::cell::Cell;
+    use std::collections::BTreeSet;
+
     use super::*;
 
-    fn set(patterns: &[&str]) -> DomainSet {
+    thread_local! {
+        pub static LOOKED: Cell<usize> = const { Cell::new(0) };
+    }
+
+    fn builder(patterns: &[impl AsRef<str>]) -> Builder {
         let mut builder = Builder::default();
         for pattern in patterns {
+            let pattern = pattern.as_ref();
             builder.insert(pattern).expect(pattern);
         }
-        builder.build()
+        builder
+    }
+
+    fn set(patterns: &[&str]) -> DomainSet {
+        builder(patterns).build()
     }
 
     /// What a pattern means, without the tree.
@@ -488,6 +796,90 @@ mod tests {
         }
     }
 
+    /// The leaves, the shape and the edges of a tree that is made node by node.
+    fn plain(patterns: &[String]) -> (Vec<u64>, Vec<u64>, Vec<u8>) {
+        let (mut nodes, mut ends) = (BTreeSet::new(), BTreeSet::new());
+        for pattern in patterns {
+            let pattern = lower(pattern).expect(pattern);
+            let (key, also) = match pattern.strip_prefix('+') {
+                Some(rest) => (backwards(rest), true),
+                None => (backwards(&pattern), false),
+            };
+            let mut key = key;
+            if also {
+                ends.insert(key[..key.len() - 1].to_vec());
+            }
+            if pattern.starts_with(['+', '.']) {
+                key.push(REST);
+            }
+            nodes.extend((0..=key.len()).map(|len| (len, key[..len].to_vec())));
+            ends.insert(key);
+        }
+        let pack = |bits: Vec<bool>| -> Vec<u64> {
+            let word = |bits: &[bool]| {
+                (bits.iter().rev()).fold(0, |word, bit| word << 1 | u64::from(*bit))
+            };
+            bits.chunks(64).map(word).collect()
+        };
+        let (mut shape, mut edges) = (vec![], vec![]);
+        // By length and then by their bytes, which is how the nodes are numbered.
+        for (len, node) in &nodes {
+            edges.extend(node.last());
+            let below = nodes.range((len + 1, node.clone())..);
+            let children = below.take_while(|(l, key)| *l == len + 1 && key.starts_with(node));
+            shape.extend(children.map(|_| false));
+            shape.push(true);
+        }
+        let leaves = nodes.iter().map(|(_, node)| ends.contains(node));
+        (pack(leaves.collect()), pack(shape), edges)
+    }
+
+    /// Byte for byte, also where less is known of each key at a time, as if there were far more of them.
+    #[test]
+    fn the_tree_is_the_same_as_one_made_node_by_node() {
+        let mut state = 11_u32;
+        let mut random = |below: usize| {
+            state = state.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            (state >> 16) as usize % below
+        };
+        let long = ["a".repeat(LEVELS - 3), "ab".repeat(90), "é".repeat(200)];
+        for turn in 0..200 {
+            let mut patterns = vec![];
+            for _ in 0..1 + random(if turn % 8 == 0 { 8 } else { 30 }) {
+                let start = ["", "", "*.", ".", "+."][random(5)];
+                let mut name = String::new();
+                for _ in 0..1 + random(4) {
+                    name += ["a", "b", "aa", "é", "a.", "ab.", "c-1.", "b.b"][random(8)];
+                }
+                if turn % 8 == 0 {
+                    name += &long[random(3)];
+                    name += ["", "a", "ab", "aba", "b.example"][random(5)];
+                    if random(4) == 0 {
+                        name += &long[random(3)];
+                    }
+                }
+                let name = format!("{start}{}", name.trim_end_matches('.'));
+                patterns.push(name);
+            }
+            if turn % 16 == 0 {
+                // What comes behind a key may be the same as well.
+                patterns.extend_from_within(..);
+            }
+            let want = plain(&patterns);
+            let bits = [
+                usize::BITS - builder(&patterns).keys.len().leading_zeros(),
+                32,
+                41,
+                56,
+            ];
+            for bits in bits {
+                let set = builder(&patterns).build_with(Entry { bits });
+                let parts = (set.leaves, set.shape.words, set.edges);
+                assert_eq!(parts, want, "{bits} bits for {patterns:?}");
+            }
+        }
+    }
+
     #[test]
     fn a_name_may_be_longer_than_a_piece() {
         for length in [PIECE - 2, PIECE - 1, PIECE, PIECE + 1, 3 * PIECE] {
@@ -506,6 +898,36 @@ mod tests {
         assert!(names.iter().all(|name| set.contains(name)));
         assert!(!set.contains("n20000.example"));
         assert!(!set.contains("example"));
+    }
+
+    /// Each byte has to be looked at once to find where the keys end. To tell that two keys share one, it is looked at in
+    /// both, and that is all that what they share may cost, however long it is.
+    #[test]
+    fn what_names_share_is_looked_at_once() {
+        let looks = |names: &[String]| {
+            let builder = builder(names);
+            let bytes = builder.keys.len();
+            LOOKED.set(0);
+            let set = builder.build();
+            let looked = LOOKED.get();
+            assert!(names.iter().all(|name| set.contains(name)));
+            looked as f64 / bytes as f64
+        };
+        let one = "shared-by-all.".repeat(15) + "example";
+        let below_one: Vec<_> = (0..2000).map(|n| format!("n{n}.{one}")).collect();
+        // Four endings, each of which goes on from the one before.
+        let within: Vec<_> = (0..2000)
+            .map(|n| format!("n{n}.{}example", "shared-by-some.".repeat(1 + 5 * (n % 4))))
+            .collect();
+        // Each goes on from the one before, and the first and the last from all of them.
+        let long = "x".repeat(1_000_000);
+        let mut chain: Vec<_> = (1..400).rev().map(|n| "x".repeat(n)).collect();
+        chain.insert(0, long.clone());
+        chain.push(long);
+        for (names, most) in [(below_one, 2.5), (within, 4.0), (chain, 10.0)] {
+            let looked = looks(&names);
+            assert!(looked < most, "{looked} times at each byte, and not {most}");
+        }
     }
 
     #[test]
