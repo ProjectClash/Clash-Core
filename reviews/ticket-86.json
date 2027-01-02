@@ -1,0 +1,136 @@
+{
+  "rounds": [
+    {
+      "id": "3001f63a8ec2605f",
+      "at": 1798885757,
+      "change": "19be389fe894e3bac33b4717531dedac9342356564fd97462cd33acbfb0c4c68",
+      "base": "1debbfa6326e323f4ee26a141590eee2c1c604ee",
+      "reviewers": [
+        {
+          "name": "A",
+          "awake": true,
+          "planted": {
+            "file": "crates/clash-core/src/rules/index.rs",
+            "line": 41,
+            "tests_tried": 4,
+            "tests_noticed": 4
+          },
+          "found": {
+            "title": "IP-CIDR rules ask for the address exactly when they say no-resolve, and are skipped when they should ask",
+            "file": "crates/clash-core/src/rules/index.rs",
+            "line": 41,
+            "why": "RuleList::new puts the networks with resolve: false on the `asking` list; it was and has to be resolve: true. For a connection known by name only, `IP-CIDR,192.0.2.0/24,REJECT` followed by `MATCH,DIRECT` gives MATCH at once, without a lookup: the rule is silently passed over and traffic that should be rejected or proxied goes out another way. The other way round, `IP-CIDR,...,no-resolve` now asks for the address, so a DNS query is sent that the profile forbids. Expected: Need::Address for the first, and no question for the second, as Rule::apply still does."
+          },
+          "tried": [
+            "Ran the whole clash-core test suite on the change: the random index test, rule_parity and traffic (direct/own-and-rules) fail. With the one condition in RuleList::new turned back, all of them pass.",
+            "Differential run of 300,000 random rule lines (every type, odd case, non-ASCII, missing fields, logic rules) against the version before: kind, payload, target, error text, apply() and find() are the same once finding 1 is mended.",
+            "Differential run of 40,000 random domain sets (duplicates, +. . *. starts, non-ASCII, bad patterns): warnings and the finished tree, bit for bit, are the same as before.",
+            "Timed release builds of both versions: ordinary sets of 100k to 1M names, rules on domains, IPv4, IPv6, ports and AND, and 20,000 tiny sets are as fast as before or faster; names with a long common ending are about twice as slow.",
+            "Ran the new memory test on both versions: it fails before and passes after. Also counted what a whole profile holds: 14.8 MB before, 14.2 MB after."
+          ],
+          "failed": 0
+        },
+        {
+          "name": "B",
+          "awake": true,
+          "planted": {
+            "file": "crates/clash-core/src/domains.rs",
+            "line": 44,
+            "tests_tried": 4,
+            "tests_noticed": 4
+          },
+          "found": {
+            "title": "The crate does not compile: `&& lower.split('.')` is a reference, not a closure",
+            "file": "crates/clash-core/src/domains.rs",
+            "line": 44,
+            "why": "`let labels = && lower.split('.')` makes `&&Split`, and `labels()` two lines on is then E0618. No crate of the workspace builds and no test runs. It has to be the closure `|| lower.split('.')`."
+          },
+          "tried": [
+            "Built the change as it is: clash-core does not compile (E0618 in domains.rs). Everything below was run with `&&` replaced by `||` on that line.",
+            "With that fixed, the 422 unit tests, config_parity, rule_parity, rules_memory and clippy pass.",
+            "Ran the new memory test on the code before the change: all four limits are exceeded, so it does tell the two apart.",
+            "Made 23 edits that compile to shrinking, reserving, lower-casing, target sharing, piece size and Matcher::kind; rules_memory or rule_parity noticed 20. Unnoticed: a larger PIECE, a missing early drop in build, and PROCESS-NAME-WILDCARD no longer lower-casing its pattern (that last gap is not new).",
+            "Measured building of domain sets before and after: short random names are faster, names with long shared endings are up to twice as slow.",
+            "Measured RuleList::find before and after: indexed domains and networks are about the same; 50,000 AND, IN-NAME or DST-PORT rules are 15 to 44 % slower.",
+            "Measured what Config holds for a profile of 100,000 names and 20,000 rules against its rule set and rule list alone: 12.6 MB against 2.2 MB."
+          ],
+          "failed": 0
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "1A1",
+      "round": "3001f63a8ec2605f",
+      "title": "A profile that is read still holds several times what its rules, names and networks need",
+      "file": "crates/clash-core/tests/rules_memory.rs",
+      "line": 137,
+      "why": "Config keeps the raw profile with every line of `rules` and every inline payload as strings of their own, after the rules and sets were made of them. In the change's own large profile that is about 12.1 of 14.2 MB, against 2.1 MB for what was made of them, so what was asked for (a read profile holds little more than the bytes its rules, names and networks need) is not reached: the total falls only from 14.8 to 14.2 MB. The new test writes the 12.1 MB into its limit (14,250,000) instead of failing on it. It was so before the change as well, but it is what the change was asked to end. The proof reads 100,000 inline names and 20,000 rules: the Config holds 12.6 MB for a file of 3.7 MB; it accepts anything up to the size of the file.",
+      "proof": "#!/usr/bin/env bash\nset -u\nt=crates/clash-core/tests/zz_held.rs\ntrap 'rm -f \"$t\"' EXIT\ncat > \"$t\" <<'E'\n//! Proof.\n#![allow(unsafe_code)]\nuse std::alloc::{GlobalAlloc, Layout, System};\nuse std::fmt::Write;\nuse std::sync::atomic::{AtomicUsize, Ordering::Relaxed};\nuse clash_core::config::raw::Profile;\nuse clash_core::config::{Config, Surroundings};\nstruct Counting;\nstatic HELD: AtomicUsize = AtomicUsize::new(0);\n// SAFETY: the system does the work.\nunsafe impl GlobalAlloc for Counting {\n    unsafe fn alloc(&self, l: Layout) -> *mut u8 { HELD.fetch_add(l.size(), Relaxed); unsafe { System.alloc(l) } }\n    unsafe fn dealloc(&self, p: *mut u8, l: Layout) { HELD.fetch_sub(l.size(), Relaxed); unsafe { System.dealloc(p, l) } }\n}\n#[global_allocator]\nstatic C: Counting = Counting;\n#[test]\nfn held() {\n    let mut text = \"rule-providers:\\n  names:\\n    type: inline\\n    behavior: domain\\n    payload:\\n\".to_owned();\n    for n in 0..100_000 { writeln!(text, \"    - '+.n{n}.example.net'\").unwrap(); }\n    text += \"rules:\\n- RULE-SET,names,REJECT\\n\";\n    for n in 0..20_000 { writeln!(text, \"- DOMAIN-SUFFIX,s{n}.example.org,REJECT\").unwrap(); }\n    text += \"- MATCH,DIRECT\\n\";\n    let before = HELD.load(Relaxed);\n    let config = Config::new(Profile::read(text.as_bytes()).unwrap(), &Surroundings::default()).unwrap();\n    let held = HELD.load(Relaxed) - before;\n    assert_eq!(config.rules.rules().len(), 20_002);\n    // The prepared rules and names are about 2 MB, the text of the whole file is about 4 MB.\n    println!(\"held {held} bytes, the file has {}\", text.len());\n    println!(\"{}\", if held > text.len() { \"VERDICT bad\" } else { \"VERDICT good\" });\n}\nE\nout=$(cargo test --offline -p clash-core --test zz_held -- --nocapture 2>&1)\necho \"$out\" | tail -8\ncase \"$out\" in *\"VERDICT bad\"*) exit 10;; *\"VERDICT good\"*) exit 0;; *) exit 3;; esac\n",
+      "status": "proven",
+      "answer": "True. What is kept are the fields as they were written, and they are no part of this change: they belong to what makes the core's form of them, in config/mod.rs. #97 lets go of them and of the text, is taken (#99), and has the limits for a whole profile. The test says what the rest is, so that its number for the whole does not hide it.",
+      "answered_for": "19be389fe894e3bac33b4717531dedac9342356564fd97462cd33acbfb0c4c68"
+    },
+    {
+      "id": "1A2",
+      "round": "3001f63a8ec2605f",
+      "title": "Reading a domain set whose names share a long ending takes twice as long as before",
+      "file": "crates/clash-core/src/domains.rs",
+      "line": 200,
+      "why": "Builder::build sorts and rewrites all keys of a node again for each byte of depth, reading each byte through the pieces, where the older way sorted once and then only scanned. With 50,000 names below one common ending of 209 bytes, reading goes from about 120 ms to 255 ms in a release build; with 100,000 names and an ending of 103 bytes from 181 to 240 ms, and with 63 bytes from 117 to 137 ms. Below about 40 common bytes it is as fast or faster. Asked for was that reading gets no slower. The proof times it in a release build against the older algorithm, which it brings along, and fails above 1.5 times.",
+      "proof": "#!/usr/bin/env bash\nset -u\nt=crates/clash-core/tests/zz_slow.rs\ntrap 'rm -f \"$t\"' EXIT\ncat > \"$t\" <<'E'\n//! Proof: compares with sorting whole keys once and then scanning each level, all work of the older way included.\nuse std::hint::black_box;\nuse std::time::Instant;\nuse clash_core::geo::Geo;\nuse clash_core::rules::{Behavior, RuleSet};\nfn push(bits: &mut (Vec<u64>, usize), bit: bool) {\n    if bits.1 % 64 == 0 { bits.0.push(0); }\n    *bits.0.last_mut().unwrap() |= u64::from(bit) << (bits.1 % 64);\n    bits.1 += 1;\n}\nfn whole_keys(names: &[String]) {\n    let mut keys: Vec<Vec<u8>> = names.iter().map(|name| {\n        let labels: Vec<String> = name.to_ascii_lowercase().split('.').map(str::to_owned).collect();\n        for l in &labels { assert!(!l.is_empty() && !l.contains('+') && !l.contains('*')); }\n        labels.join(\".\").chars().rev().collect::<String>().into_bytes()\n    }).collect();\n    keys.sort_unstable();\n    keys.dedup();\n    let (mut leaves, mut shape, mut edges) = ((Vec::new(), 0), (Vec::new(), 0), Vec::new());\n    let (mut level, mut depth) = (vec![0..keys.len()], 0);\n    while !level.is_empty() {\n        let mut next = Vec::new();\n        for mut below in level {\n            let ends = keys[below.start].len() == depth;\n            push(&mut leaves, ends);\n            below.start += usize::from(ends);\n            while below.start < below.end {\n                let start = below.start;\n                let edge = keys[start][depth];\n                below.start += keys[below.clone()].iter().take_while(|k| k[depth] == edge).count();\n                next.push(start..below.start);\n                edges.push(edge);\n                push(&mut shape, false);\n            }\n            push(&mut shape, true);\n        }\n        level = next;\n        depth += 1;\n    }\n    black_box((leaves, shape, edges));\n}\nfn best(mut run: impl FnMut()) -> f64 {\n    (0..9).map(|_| { let t = Instant::now(); run(); t.elapsed().as_secs_f64() * 1e3 }).fold(f64::MAX, f64::min)\n}\n#[test]\nfn slow() {\n    let end = [\"a234567890b234567890\"; 10].join(\".\");\n    let names: Vec<_> = (0..50_000).map(|n| format!(\"n{n}.{end}\")).collect();\n    let now = best(|| { black_box(RuleSet::from_entries(names.iter().map(String::as_str), Behavior::Domain, &Geo::default(), &mut |_| {})); });\n    let was = best(|| whole_keys(&names));\n    println!(\"reading the set {now:.1} ms, the older way {was:.1} ms\");\n    println!(\"{}\", if now > 1.5 * was { \"VERDICT bad\" } else { \"VERDICT good\" });\n}\nE\nout=$(CARGO_PROFILE_RELEASE_LTO=off cargo test --offline --release -p clash-core --test zz_slow -- --nocapture 2>&1)\necho \"$out\" | tail -8\ncase \"$out\" in *\"VERDICT bad\"*) exit 10;; *\"VERDICT good\"*) exit 0;; *) exit 3;; esac\n",
+      "status": "proven",
+      "answer": "True for names that share a long ending, which lists of names do not have as a rule: below some 40 bytes in common it is as fast or faster. It is to be as fast for all, and #100 is for that, with a test that counts how often a byte is looked at.",
+      "answered_for": "19be389fe894e3bac33b4717531dedac9342356564fd97462cd33acbfb0c4c68"
+    },
+    {
+      "id": "1B1",
+      "round": "3001f63a8ec2605f",
+      "title": "A profile that was read still holds about six times what its rules and names need, and the test's limits allow it",
+      "file": "crates/clash-core/src/config/mod.rs",
+      "line": 55,
+      "why": "Asked for was that a profile that is read holds little more than its rules, names and networks need. Config keeps the whole raw profile, with every line of `rules` and every entry of an inline `payload` as a String, after the compact forms are made. With 100,000 names and 20,000 rules it holds 12.6 MB where the set and the list take 2.2 MB. The new test shows the same (14.2 MB held, 27.6 MB at the peak, about 2.1 MB made of the fields), yet sets its limits for the whole profile to 14.25 MB and 28 MB and explains the 12.1 MB away in a comment. Its name, `a_large_profile_holds_little_more_than_its_rules_need`, claims what the code does not do. Before the change it was 14.8 MB, so what is held of a whole profile fell by 4 %.",
+      "proof": "#!/usr/bin/env bash\n# 10: a profile that was read holds more than three times what its rules and names take by themselves.\nset -u\nfile=crates/clash-core/tests/zz_proof_held.rs\ntrap 'rm -f \"$file\"' EXIT\ncat > \"$file\" <<'RS'\n#![allow(unsafe_code, missing_docs, clippy::all)]\nuse clash_core::config::{raw::Profile, Config, Surroundings};\nuse clash_core::geo::Geo;\nuse clash_core::rules::{Behavior, Rule, RuleList, RuleSet};\nuse std::alloc::{GlobalAlloc, Layout, System};\nuse std::sync::atomic::{AtomicUsize, Ordering::Relaxed};\nstruct C;\nstatic HELD: AtomicUsize = AtomicUsize::new(0);\nunsafe impl GlobalAlloc for C {\n    unsafe fn alloc(&self, l: Layout) -> *mut u8 { HELD.fetch_add(l.size(), Relaxed); unsafe { System.alloc(l) } }\n    unsafe fn dealloc(&self, p: *mut u8, l: Layout) { HELD.fetch_sub(l.size(), Relaxed); unsafe { System.dealloc(p, l) } }\n}\n#[global_allocator]\nstatic A: C = C;\n#[test]\nfn held() {\n    let names: Vec<String> = (0..100_000).map(|n| format!(\"+.n{n}.example.net\")).collect();\n    let lines: Vec<String> = (0..20_000).map(|n| format!(\"DOMAIN-SUFFIX,s{n}.example.org,REJECT\")).collect();\n    let mut text = \"rule-providers:\\n  n:\\n    type: inline\\n    behavior: domain\\n    payload:\\n\".to_owned();\n    for n in &names { text += &format!(\"    - '{n}'\\n\"); }\n    text += \"rules:\\n- RULE-SET,n,REJECT\\n\";\n    for l in &lines { text += &format!(\"- {l}\\n\"); }\n    let before = HELD.load(Relaxed);\n    let set = RuleSet::from_entries(names.iter().map(String::as_str), Behavior::Domain, &Geo::default(), &mut |w| panic!(\"{w}\"));\n    let list = RuleList::new(lines.iter().map(|l| Rule::parse(l, &Geo::default()).unwrap()).collect());\n    let need = HELD.load(Relaxed) - before;\n    drop((set, list));\n    let before = HELD.load(Relaxed);\n    let config = Config::new(Profile::read(text.as_bytes()).unwrap(), &Surroundings::default()).unwrap();\n    let held = HELD.load(Relaxed) - before;\n    drop(config);\n    println!(\"PROOF need={need} held={held} verdict={}\", if held > 3 * need { \"BAD\" } else { \"GOOD\" });\n}\nRS\nout=$(cargo test -p clash-core --offline --locked --test zz_proof_held -- --nocapture 2>&1)\ngrep PROOF <<<\"$out\"\ngrep -q 'verdict=BAD' <<<\"$out\" && exit 10\ngrep -q 'verdict=GOOD' <<<\"$out\" && exit 0\nprintf '%s\\n' \"$out\" | tail -20 >&2\nexit 2\n",
+      "status": "proven",
+      "answer": "The same as 1A1: #97 (#99) lets go of the fields as they were written. Here the names and rules themselves are what is counted.",
+      "answered_for": "19be389fe894e3bac33b4717531dedac9342356564fd97462cd33acbfb0c4c68"
+    },
+    {
+      "id": "1B2",
+      "round": "3001f63a8ec2605f",
+      "title": "Building a domain set takes up to twice as long when names share a long ending, and no test measures time",
+      "file": "crates/clash-core/src/domains.rs",
+      "line": 200,
+      "why": "Reading was not to get slower. build() now goes through all keys at every depth via a division into pieces, several times per byte (ALSO check, sort, edge), and moves them. 100,000 names with a shared ending of about 200 bytes take 535 ms instead of 275 ms; a million names below a shared ending of 68 bytes take 4.0 s instead of 2.7 s. Short endings are as fast as before or faster. The proof holds the former algorithm and compares both in one process.",
+      "proof": "#!/usr/bin/env bash\n# 10: making a set of 100,000 long names takes over 1.4 times as long as the sort-then-split way from before the change,\n# which is written out here in full, so both are measured by the same compiler in the same process.\nset -u\nmkdir -p crates/clash-core/examples\nfile=crates/clash-core/examples/zz_proof_slow.rs\ntrap 'rm -f \"$file\"; rmdir crates/clash-core/examples 2>/dev/null' EXIT\ncat > \"$file\" <<'RS'\n#![allow(missing_docs, clippy::all)]\nuse clash_core::geo::Geo;\nuse clash_core::rules::{Behavior, RuleSet};\nuse std::{hint::black_box, time::Instant};\n#[derive(Default)]\nstruct Bits { words: Vec<u64>, len: usize }\nimpl Bits {\n    fn push(&mut self, bit: bool) {\n        if self.len % 64 == 0 { self.words.push(0); }\n        if bit { self.words[self.len / 64] |= 1 << (self.len % 64); }\n        self.len += 1;\n    }\n}\nfn split(p: &str) -> Vec<String> {\n    let labels: Vec<String> = p.to_ascii_lowercase().split('.').map(str::to_owned).collect();\n    assert!(!labels.iter().skip(1).any(String::is_empty));\n    for l in &labels { assert!(!l.contains('+') && !l.contains('*')); }\n    labels\n}\nfn old(names: &[String]) -> (Vec<u64>, Vec<u64>, Vec<u8>) {\n    let mut keys: Vec<Vec<u8>> = names.iter().map(|n| split(n).join(\".\").bytes().rev().collect()).collect();\n    keys.sort_unstable();\n    keys.dedup();\n    let (mut leaves, mut shape, mut edges) = (Bits::default(), Bits::default(), Vec::new());\n    let (mut level, mut depth) = (vec![0..keys.len()], 0);\n    while !level.is_empty() {\n        let mut next = Vec::new();\n        for mut below in level {\n            let ends = keys[below.start].len() == depth;\n            leaves.push(ends);\n            below.start += usize::from(ends);\n            while below.start < below.end {\n                let start = below.start;\n                let edge = keys[start][depth];\n                below.start += keys[below.clone()].iter().take_while(|k| k[depth] == edge).count();\n                next.push(start..below.start);\n                edges.push(edge);\n                shape.push(false);\n            }\n            shape.push(true);\n        }\n        level = next;\n        depth += 1;\n    }\n    (leaves.words, shape.words, edges)\n}\nfn time<T>(f: impl Fn() -> T) -> f64 {\n    let t = Instant::now();\n    let made = black_box(f());\n    let took = t.elapsed().as_secs_f64();\n    drop(made);\n    took\n}\nfn main() {\n    let end = \"abcdefghij.\".repeat(18) + \"example\";\n    let names: Vec<String> = (0..100_000).map(|n| format!(\"{n}.{end}\")).collect();\n    let (mut a, mut b) = (f64::MAX, f64::MAX);\n    for _ in 0..8 {\n        a = a.min(time(|| old(&names)));\n        b = b.min(time(|| RuleSet::from_entries(names.iter().map(String::as_str), Behavior::Domain, &Geo::default(), &mut |w| panic!(\"{w}\"))));\n    }\n    println!(\"PROOF before={:.0}ms now={:.0}ms verdict={}\", a * 1e3, b * 1e3, if b > 1.4 * a { \"BAD\" } else { \"GOOD\" });\n}\nRS\nout=$(cargo run --release -p clash-core --offline --locked --example zz_proof_slow 2>&1)\ngrep PROOF <<<\"$out\"\ngrep -q 'verdict=BAD' <<<\"$out\" && exit 10\ngrep -q 'verdict=GOOD' <<<\"$out\" && exit 0\nprintf '%s\\n' \"$out\" | tail -20 >&2\nexit 2\n",
+      "status": "proven",
+      "answer": "The same as 1A2: #100.",
+      "answered_for": "19be389fe894e3bac33b4717531dedac9342356564fd97462cd33acbfb0c4c68"
+    },
+    {
+      "id": "1B3",
+      "round": "3001f63a8ec2605f",
+      "title": "Searching long lists of AND, IN-NAME or DST-PORT rules is slower through the additional indirection",
+      "file": "crates/clash-core/src/rules/matcher.rs",
+      "line": 150,
+      "why": "Finding a rule was not to get slower. Lists and ranges are now a Box of a boxed slice, so each such rule that is tried costs one more load from elsewhere. Best of four alternating release runs, going through 50,000 rules that do not match: AND 3.58 to 5.16 ms per 300,000 rules tried (+44 %), IN-NAME 1.97 to 2.36 (+20 %), DST-PORT 1.61 to 1.86 (+15 %). With 3,000 rules it is 2 to 7 %, near the noise. No test or benchmark in the change covers it. The same loop over RuleList::find, built from both commits on a quiet machine, would settle it.",
+      "proof": null,
+      "status": "unproven",
+      "answer": "Not settled by a quiet machine, and it is about tens of thousands of such rules that are tried one by one. That they are tried one by one at all is what costs, and #98 ends it. It measures these kinds as well.",
+      "answered_for": "19be389fe894e3bac33b4717531dedac9342356564fd97462cd33acbfb0c4c68"
+    },
+    {
+      "id": "1B4",
+      "round": "3001f63a8ec2605f",
+      "title": "The test refers to a `bench/` that is not in the repository",
+      "file": "crates/clash-core/tests/rules_memory.rs",
+      "line": 63,
+      "why": "The comment says these are the names, networks and rules of the large profile of `bench/`. No such directory or file is tracked, and nothing else mentions one, so the claim that the limits are for that profile cannot be checked. `git ls-files | grep bench` settles it.",
+      "proof": null,
+      "status": "unproven",
+      "answer": "bench/ comes with #67, which is open. The profile is made in the test itself and depends on nothing there.",
+      "answered_for": "19be389fe894e3bac33b4717531dedac9342356564fd97462cd33acbfb0c4c68"
+    }
+  ]
+}
