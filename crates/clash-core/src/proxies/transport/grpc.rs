@@ -22,6 +22,7 @@
 //!   enough for any that is taken.
 //! - It never looks at how the server says that it ended. Here an error in the trailers is one for whoever reads, and so is an
 //!   end within the first bytes of a message.
+//! - It sends an address of IPv6 without a port as the profile has it. Here it goes in brackets, as HTTP/2 wants it.
 //! - It can share connections. This cannot yet, and refuses the options for it.
 
 use std::future::poll_fn;
