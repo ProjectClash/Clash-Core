@@ -309,6 +309,27 @@ impl Station {
             .max(1);
         Ok((delay, answer.status))
     }
+
+    /// Takes from it what it holds of others.
+    fn give_up(&mut self) -> Vec<Arc<Self>> {
+        let mut held = self.members.take().map_or_else(Vec::new, |all| all.known);
+        let memory = self.memory.get_mut();
+        held.extend(memory.unwrap_or_else(PoisonError::into_inner).fast.take());
+        held
+    }
+}
+
+/// Groups hold groups, however deep. If each let go of the next from within, that would take more stack the deeper they are.
+impl Drop for Station {
+    fn drop(&mut self) {
+        let mut held = self.give_up();
+        while let Some(one) = held.pop() {
+            // Whoever holds it last takes it apart, also if others let go at the same time.
+            if let Some(mut last) = Arc::into_inner(one) {
+                held.append(&mut last.give_up());
+            }
+        }
+    }
 }
 
 /// All proxies and groups of a profile, at work.
