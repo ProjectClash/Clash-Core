@@ -1,0 +1,21 @@
+[package]
+name = "limits"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+# The second one is for an app.
+crate-type = ["rlib", "staticlib"]
+
+[dependencies]
+# The one that the core encrypts with.
+ring = "=0.17.14"
+# Another one, to compare with.
+aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys"] }
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+
+[workspace]
