@@ -1354,6 +1354,7 @@ async fn no_group_goes_around_a_name_that_this_core_cannot_ask_for() {
         }
     }
     // The server of DNS has a name itself, which nobody can be asked for, and a proxy on the way to it has one.
+    let port = server(b"", false).await;
     for (dns, by) in [
         (
             "default-nameserver: [QUIC], nameserver: ['tcp://dns.example:1']",
@@ -1371,16 +1372,43 @@ async fn no_group_goes_around_a_name_that_this_core_cannot_ask_for() {
             "default-nameserver: [192.0.2.1], nameserver: [USUAL], nameserver-policy: {server.example: 'udp://127.0.0.1:1#by', by.example: [QUIC, FAILS]}",
             "{name: by, type: trojan, server: by.example, port: 1, password: a, udp: true}",
         ),
+        (
+            "default-nameserver: [SILENT, QUIC], nameserver: ['tcp://dns.example:1']",
+            "",
+        ),
+        // Only TLS here does not know such a name.
+        (
+            "default-nameserver: [HERE], nameserver: ['tls://-a.example:PORT']",
+            "",
+        ),
+        (
+            "default-nameserver: [HERE], nameserver: ['https://-a.example:PORT/a', SILENT]",
+            "",
+        ),
     ] {
         cases.push(Box::pin(async move {
             let asked = Asked::open().await;
             let text = with_servers(dns, "'quic://192.0.2.1'", &asked);
+            let text = text.replace("PORT", &port.to_string());
             let mut proxies = named(free_port());
             if !by.is_empty() {
                 proxies = format!("{proxies}, {by}");
             }
             go_by_groups(dns, &text, &proxies, true).await;
             assert!(!asked.all().contains("usual"), "{dns}");
+        }));
+    }
+    // It is the server of its dialer that has such a name.
+    for dns in ["nameserver: [QUIC]", "nameserver: [SILENT, QUIC]"] {
+        cases.push(Box::pin(async move {
+            let asked = Asked::open().await;
+            let text = with_servers(dns, "'quic://192.0.2.1'", &asked);
+            let text = format!("default-nameserver: [192.0.2.1], {text}");
+            let gone = free_port();
+            let proxies = format!(
+                "{{name: way, type: vless, server: 127.0.0.1, port: {gone}, uuid: a, udp: true, dialer-proxy: by}}, {{name: by, type: trojan, server: server.example, port: {gone}, password: a, udp: true}}"
+            );
+            go_by_groups(&format!("{dns}, for its dialer"), &text, &proxies, true).await;
         }));
     }
     all_of(cases).await;

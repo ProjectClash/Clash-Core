@@ -216,7 +216,11 @@ impl Client {
         } else {
             io::ErrorKind::Unsupported
         };
-        let name = ServerName::try_from(name).map_err(|why| io::Error::new(kind, why))?;
+        let name = ServerName::try_from(&*name).map_err(|_| {
+            let why = format!("tls: {name} is not the name of a server");
+            io::Error::new(kind, why)
+        });
+        let name = name?.to_owned();
         self.0.connect(name, stream).await.map_err(beyond::told)
     }
 }

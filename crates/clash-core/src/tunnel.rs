@@ -531,8 +531,6 @@ impl Tunnel {
             Err(why) => {
                 // Only this one knows that what was lacking was on its way.
                 let why = why.of_station(&chain[0]);
-                let is_own = why.lacks().is_some_and(|one| Arc::ptr_eq(one, &chain[0]));
-                self.stations.note_undone(&why, is_own);
                 let network = to.map_or(Network::Tcp, |_| Network::Udp);
                 Stations::note_failure(self, &chain, network, &why);
                 Err(why)

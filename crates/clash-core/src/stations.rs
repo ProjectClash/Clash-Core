@@ -247,7 +247,7 @@ impl Station {
         };
         let measured = doubt.within(patience, measured).await;
         if let Err(why) = &measured {
-            tunnel.stations.note_undone(why, false);
+            tunnel.stations.note_undone(why);
         }
         let delay = measured.as_ref().map_or(0, |(delay, _)| *delay);
         let is_expected = measured
@@ -483,19 +483,15 @@ impl Stations {
     }
 
     /// Notes that this core cannot do what a proxy needs, if that is what failed and came out only with a connection. What its
-    /// groups see of that are the tests that come to it. What `is_own` is said in its own words, without those of whom it was for.
-    pub(crate) fn note_undone(&self, failed: &Failure, is_own: bool) {
+    /// groups see of that are the tests that come to it.
+    fn note_undone(&self, failed: &Failure) {
         let Some(station) = failed.lacks() else {
             return;
         };
         if station.unspoken().is_some() || station.group().is_some() {
             return;
         }
-        let mut health = lock(&station.health);
-        if is_own || health.undone.is_empty() {
-            failed.why.clone_into(&mut health.undone);
-        }
-        drop(health);
+        failed.why.clone_into(&mut lock(&station.health).undone);
         if Self::is_whole(station) {
             self.mark_above(vec![station]);
         }
@@ -1891,7 +1887,7 @@ proxy-groups:
         let member = find(&tunnel, "way");
         assert_eq!(way(&tunnel, "g"), "way g");
         let failed = Failure::undone("a made-up cipher is not supported yet");
-        (tunnel.stations).note_undone(&failed.of_station(&member), true);
+        (tunnel.stations).note_undone(&failed.of_station(&member));
         // It may still work. Only a test that came to that counts.
         assert_eq!(way(&tunnel, "g"), "way g");
         let state = State {

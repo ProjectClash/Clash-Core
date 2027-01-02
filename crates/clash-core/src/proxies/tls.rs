@@ -1501,7 +1501,7 @@ mod tests {
         key: &PrivateKeyDer<'_>,
         version: &'static SupportedProtocolVersion,
         options: Options<'_>,
-    ) -> Option<String> {
+    ) -> Option<io::Error> {
         let key = CRYPTO.key_provider.load_private_key(key.clone_key());
         let shown = CertifiedKey::new(chain.to_vec(), key.unwrap());
         let setup = ServerConfig::builder_with_provider(Arc::clone(&CRYPTO))
@@ -1512,26 +1512,17 @@ mod tests {
         let (near, server) = Near::new().await;
         let greeter = TlsAcceptor::from(Arc::new(setup));
         let (opened, _) = tokio::join!(open(&near, Some(options)), greeter.accept(server.stream));
-        opened.err().map(|why| why.to_string())
+        opened.err()
     }
 
-    /// The same, with all that the error says.
+    /// The same, with the newest version, for a server that is not trusted.
     async fn refused(
         chain: &[CertificateDer<'static>],
         key: &PrivateKeyDer<'_>,
         options: Options<'_>,
     ) -> io::Error {
-        let key = CRYPTO.key_provider.load_private_key(key.clone_key());
-        let shown = CertifiedKey::new(chain.to_vec(), key.unwrap());
-        let setup = ServerConfig::builder_with_provider(Arc::clone(&CRYPTO))
-            .with_safe_default_protocol_versions()
-            .unwrap()
-            .with_no_client_auth()
-            .with_cert_resolver(Arc::new(SingleCertAndKey::from(shown)));
-        let (near, server) = Near::new().await;
-        let greeter = TlsAcceptor::from(Arc::new(setup));
-        let (opened, _) = tokio::join!(open(&near, Some(options)), greeter.accept(server.stream));
-        opened.err().expect("an error")
+        let met = met(chain, key, &TLS13, options).await;
+        met.expect("an error")
     }
 
     /// Changes one of the fields of a certificate, by its place behind the version. Its signature is wrong then.
@@ -1702,6 +1693,13 @@ mod tests {
         };
         for (bits, is_beyond) in [(512, false), (1024, true), (2040, true), (2048, false)] {
             let shown = changed(0, with_field(&good.0[0], KEY, &key_of_rsa(bits)));
+            // TLS 1.2 is checked in another way.
+            let old = met(&shown.0, &shown.1, &TLS12, anyone).await.unwrap();
+            assert_eq!(
+                old.kind() == ErrorKind::Unsupported,
+                is_beyond,
+                "{bits}: {old}"
+            );
             let why = refused(&shown.0, &shown.1, anyone).await;
             assert_eq!(
                 why.kind() == ErrorKind::Unsupported,
@@ -1854,6 +1852,51 @@ mod tests {
             );
             assert_eq!(count.load(Ordering::SeqCst), tried, "{what}");
         }
+    }
+
+    /// Who got as far as the certificate was not refused for what it offered, but for what came then, such as no certificate of its
+    /// own. Nothing is tried again for that.
+    #[tokio::test]
+    async fn a_server_that_refuses_what_comes_behind_its_certificate_is_no_good() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let (own, key) = shown(&[&issuer(None, |_| ())]);
+        let count = Arc::new(AtomicUsize::new(0));
+        let counter = Arc::clone(&count);
+        let way = Often(Box::new(move || {
+            counter.fetch_add(1, Ordering::SeqCst);
+            let setup = ServerConfig::builder_with_provider(Arc::clone(&CRYPTO))
+                .with_protocol_versions(&[&TLS12])
+                .unwrap()
+                .with_no_client_auth()
+                .with_single_cert(own.clone(), key.clone_key());
+            let (near, mut far) = duplex(1 << 16);
+            tokio::spawn(async move {
+                let mut server = rustls::ServerConnection::new(Arc::new(setup.unwrap())).unwrap();
+                let greeting = greeting_on(&mut far).await;
+                server.read_tls(&mut &*greeting).unwrap();
+                server.process_new_packets().unwrap();
+                // Its greeting and its certificate. What the client says then does not matter.
+                let mut answer = Vec::new();
+                while server.wants_write() {
+                    server.write_tls(&mut answer).unwrap();
+                }
+                far.write_all(&answer).await.unwrap();
+                greeting_on(&mut far).await;
+                far.write_all(&[21, 3, 3, 0, 2, 2, 40]).await.unwrap();
+                // Else the client may hear of the end first.
+                let _ = far.read_to_end(&mut Vec::new()).await;
+            });
+            Some(Box::new(near))
+        }));
+        let options = Options {
+            name: "a.test",
+            skip_cert_verify: true,
+            ..Options::default()
+        };
+        let why = open(&way, Some(options)).await.err().unwrap();
+        assert!(why.to_string().contains("HandshakeFailure"), "{why}");
+        assert_ne!(why.kind(), ErrorKind::Unsupported, "{why}");
+        assert_eq!(count.load(Ordering::SeqCst), 1);
     }
 
     /// The reference can show a server some keys that are of no use here.
@@ -2054,7 +2097,8 @@ mod tests {
                     let why = met(&shown.0, key, version, options).await;
                     let case = format!("{version:?} {pinned} {why:?}");
                     assert_eq!(why.is_none(), is_trusted, "{case}");
-                    let is_signature = why.is_none_or(|why| why.contains("BadSignature"));
+                    let said = why.map(|why| why.to_string());
+                    let is_signature = said.is_none_or(|said| said.contains("BadSignature"));
                     assert!(is_signature, "{case}");
                 }
             }
@@ -2080,7 +2124,7 @@ mod tests {
                     ..Options::default()
                 };
                 let why = met(&[own.der().clone()], &key, version, options).await;
-                assert_eq!(why, None, "{kind:?} {version:?}");
+                assert!(why.is_none(), "{kind:?} {version:?}: {why:?}");
             }
         }
     }

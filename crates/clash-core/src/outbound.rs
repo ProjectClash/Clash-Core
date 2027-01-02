@@ -1463,6 +1463,71 @@ proxies:
         }
     }
 
+    /// What a failure is comes from where it arose, whatever a protocol makes of its words.
+    #[tokio::test]
+    async fn a_failure_is_what_it_was_where_it_arose() {
+        use crate::failure::Cause;
+        use std::io::{Error, ErrorKind};
+
+        let any = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = any.local_addr().unwrap().port();
+        drop(any);
+        let tunnel = at_work(&format!(
+            "dns: {{enable: true, nameserver: ['quic://192.0.2.1'], default-nameserver: [192.0.2.1]}}
+proxies:
+- {{name: a, server: 127.0.0.1, port: {port}, {VLESS}}}
+- {{name: b, server: 127.0.0.1, port: 1, {VLESS}, dialer-proxy: a}}
+- {{name: c, server: server.example, port: 1, {VLESS}}}
+- {{name: d, server: 127.0.0.1, port: 1, {VLESS}, dialer-proxy: c}}"
+        ));
+        // Who is asked says at once that nobody is there, and the one behind it as well.
+        for name in ["a", "b", "DIRECT"] {
+            let station = tunnel.stations.get(name).unwrap();
+            let session = Session::inner("127.0.0.1", port);
+            let opened = tunnel.connect_until(station, &session, soon()).await;
+            let why = opened.err().unwrap();
+            assert!(matches!(why.cause, Cause::Refused), "{name}: {why:?}");
+        }
+        let doubt = Doubt::default();
+        let opened = tunnel.open_for_dns("127.0.0.1", port, "", None, &doubt);
+        let why = opened.await.err().unwrap();
+        assert!(matches!(why.cause, Cause::Refused), "{why:?}");
+        // Whoever has no address for its server lacks something, and nobody else does.
+        let session = Session::inner("127.0.0.1", port);
+        for name in ["c", "d"] {
+            let station = tunnel.stations.get(name).unwrap();
+            let opened = tunnel.connect_until(station, &session, soon()).await;
+            let why = opened.err().unwrap();
+            assert_eq!(
+                why.lacks().map(|one| one.name()),
+                Some("c"),
+                "{name}: {why:?}"
+            );
+        }
+        // Another way that failed before does not hide that a protocol cannot do something.
+        for (kind, is_undone) in [
+            (ErrorKind::Unsupported, true),
+            (ErrorKind::InvalidData, false),
+        ] {
+            let way = ToServer::new(&tunnel, proxy(&tunnel, "a"), soon()).unwrap();
+            assert!(way.keep(Err::<(), _>("down".into())).is_err());
+            let why = way.failure(&Error::new(kind, "why"));
+            assert_eq!((&*why.why, why.is_undone()), ("why", is_undone));
+        }
+        let way = ToServer::new(&tunnel, proxy(&tunnel, "a"), soon()).unwrap();
+        assert!(way.keep(Err::<(), _>(Failure::undone("quic"))).is_err());
+        assert!(way.failure(&Error::other("why")).is_undone());
+        // A profile says already that this one is not spoken. Nobody gets here then, and it would be known here, too.
+        let other = at_work(
+            "proxies: [{name: a, server: a, port: 1, type: ssh, username: a}, {name: b, server: a, port: 1, type: trojan, password: a, smux: {enabled: true}}]",
+        );
+        for name in ["a", "b"] {
+            let station = other.stations.get(name).unwrap();
+            let opened = connect(&other, station, &session, soon()).await;
+            assert!(opened.err().unwrap().is_undone(), "{name}");
+        }
+    }
+
     #[tokio::test]
     async fn a_way_does_not_lead_back() {
         let tunnel = at_work(&format!(

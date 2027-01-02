@@ -2,6 +2,7 @@
 
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::tcp::OwnedReadHalf;
@@ -102,9 +103,26 @@ async fn serve_one(notes: Notes, stream: TcpStream) -> io::Result<()> {
     served
 }
 
+/// Listens on a port below those that a system gives out, whose bytes are no text. Some systems give them out one after the other,
+/// and of eight in a row one is no good for `traffic.rs`, which has as many servers with this one.
+async fn listen() -> TcpListener {
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+    // Another run of tests at the same time starts elsewhere.
+    let start = std::process::id().wrapping_mul(1009);
+    loop {
+        let port = start.wrapping_add(NEXT.fetch_add(1, Relaxed)) % 6000;
+        let port = 20_000 + u16::try_from(port).expect("less than 6000");
+        if port & 0x80 != 0
+            && let Ok(listener) = TcpListener::bind((LOCAL, port)).await
+        {
+            return listener;
+        }
+    }
+}
+
 /// Starts it, and gives its port.
 pub async fn serve(notes: &Notes) -> io::Result<u16> {
-    let listener = TcpListener::bind((LOCAL, 0)).await?;
+    let listener = listen().await;
     let port = listener.local_addr()?.port();
     let notes = Notes::clone(notes);
     tokio::spawn(async move {
