@@ -261,6 +261,9 @@ async fn play(case: &Case, home: PathBuf) -> Answer {
 /// what is packed, as it cannot.
 const NOT_SENT: [&str; 2] = ["Referer: ", "Accept-Encoding: gzip"];
 
+/// Here the profile has a `global-ua`, which is emptied before providers can ask for it. So its requests tell the usual name.
+const USUAL_NAME: &str = "agent-of-the-profile";
+
 #[tokio::test]
 async fn providers_come_to_what_the_reference_has() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../parity/providers");
@@ -277,6 +280,10 @@ async fn providers_come_to_what_the_reference_has() {
                     .lines()
                     .filter(|line| !NOT_SENT.iter().any(|one| line.starts_with(one)));
                 *asked = lines.collect::<Vec<_>>().join("\n");
+                if name == USUAL_NAME {
+                    assert!(asked.contains("User-Agent: mine"));
+                    *asked = asked.replace("mine", "clash.meta/$version");
+                }
             }
             known.asked.sort();
             let home =

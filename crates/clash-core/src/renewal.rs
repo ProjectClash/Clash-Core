@@ -17,7 +17,7 @@ use sha2::{Digest, Sha256};
 use tokio::sync::{Notify, Semaphore, mpsc};
 use tokio::time::{Instant, sleep, timeout_at};
 
-use crate::config::raw::LogLevel;
+use crate::config::raw::{COMPATIBLE_WITH, LogLevel};
 use crate::config::{Config, Outbound, Source};
 use crate::providers::{BESIDE, Incoming, NotBuilt, Note, Place, Stamp, Which, hex};
 use crate::rules::{Format, RuleSet};
@@ -257,6 +257,11 @@ impl Files {
     fn new(config: &Config, home: Option<&Path>) -> Self {
         let mut origins: Vec<Origin> = Vec::new();
         let path_of = |place: &Option<Place>| place.as_ref().map(|place| place.path.clone());
+        // `config` empties the field once it has given it to the geodata. Until it stays, `global-ua` does not reach this place.
+        let agent = match &*config.profile.global_ua {
+            "" => format!("clash.meta/{COMPATIBLE_WITH}"),
+            own => own.to_owned(),
+        };
         for one in wanted(config) {
             let (from, path, limit) = match one.source {
                 Source::Inline => continue,
@@ -273,7 +278,7 @@ impl Files {
                     let from = Where::Web {
                         url: url.clone(),
                         proxy: proxy.clone(),
-                        fields: fields_of(one.source, &config.profile.global_ua),
+                        fields: fields_of(one.source, &agent),
                     };
                     let limit = u64::try_from(*size_limit).unwrap_or(0);
                     (from, path.clone().or_else(usual), limit)

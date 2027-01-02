@@ -828,6 +828,35 @@ async fn two_profiles_follow_each_other_while_something_comes() {
 }
 
 #[tokio::test]
+async fn what_is_still_read_for_an_earlier_profile_is_dropped() {
+    let home = Folder::new("what_is_still_read_for_an_earlier_profile");
+    let large: String = (0..200_000).map(|n| format!("n{n}.example\n")).collect();
+    let server = Server::of(&[("/large", &large)]);
+    let profile = format!(
+        "rule-providers:\n{}",
+        rules("large", server.port, "/large", "")
+    );
+    let core = Running::start(&profile, &home).await;
+    let is_read = || home.all().iter().any(|name| name.ends_with(".building"));
+    for _ in 0..20_000 {
+        if is_read() {
+            break;
+        }
+        sleep(Duration::from_millis(1)).await;
+    }
+    assert!(is_read(), "it was too quick");
+    let first = core.core.hub.now();
+    core.core
+        .change(config("mixed-port: 0", &home))
+        .await
+        .unwrap();
+    // The thread that reads it holds the earlier profile until it is done.
+    until("it is done", || Arc::strong_count(&first) == 1).await;
+    assert!(home.all().is_empty(), "{:?}", home.all());
+    assert_eq!(first.config().lists.rule_sets["large"].count(), 0);
+}
+
+#[tokio::test]
 async fn files_that_nobody_names_are_taken_away() {
     let home = Folder::new("files_that_nobody_names");
     let server = Server::of(&[("/a", DOMAINS), ("/b", DOMAINS)]);
