@@ -458,7 +458,7 @@ mod tests {
     use tokio::io::{
         AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, DuplexStream, ReadBuf, duplex,
     };
-    use tokio::time::{Instant, sleep, timeout};
+    use tokio::time::{Instant, advance, sleep, timeout};
 
     const SIZE: usize = 16;
     const LONG: Duration = Duration::from_secs(3600);
@@ -645,6 +645,33 @@ mod tests {
         };
         let (time, ()) = tokio::join!(time(client, target), sends);
         assert_eq!(time, FAREWELL);
+    }
+
+    /// What it takes counts as well, once there is nothing more to read.
+    #[tokio::test(start_paused = true)]
+    async fn a_receiver_that_is_slow_but_steady_gets_all_that_is_left() {
+        const ALL: usize = 60_000;
+        for is_client_gone in [true, false] {
+            let (sender, mut goes) = end(ALL, false, true);
+            let (receiver, mut slow) = end(1000, false, false);
+            goes.write_all(&bytes(ALL)).await.unwrap();
+            drop(goes);
+            let (client, target) = if is_client_gone {
+                (sender, receiver)
+            } else {
+                (receiver, sender)
+            };
+            let takes = async {
+                let mut read = Vec::new();
+                // Each pause alone is shorter than what may stand still, and all of them are far longer.
+                while (&mut slow).take(1000).read_to_end(&mut read).await.unwrap() > 0 {
+                    sleep(Duration::from_secs(9)).await;
+                }
+                read
+            };
+            let (_, read) = tokio::join!(time_with(client, target, ROOM), takes);
+            assert!(read == bytes(ALL), "{is_client_gone}: {} bytes", read.len());
+        }
     }
 
     /// Only a broken end is a reason to hurry.
@@ -952,6 +979,8 @@ mod tests {
         reads: AtomicUsize,
         /// Bytes that were somewhere else when they were offered before.
         moved: AtomicUsize,
+        /// Bytes of room that were set to something before anything was read to them.
+        cleared: AtomicUsize,
     }
 
     /// Gives `each` bytes at a time until `left` are gone, and then ends.
@@ -967,6 +996,8 @@ mod tests {
             _: &mut Context<'_>,
             buf: &mut ReadBuf<'_>,
         ) -> Poll<io::Result<()>> {
+            let cleared = buf.initialized().len() - buf.filled().len();
+            self.cost.cleared.fetch_add(cleared, Relaxed);
             let count = self.each.min(self.left).min(buf.remaining());
             buf.put_slice(&bytes(count));
             self.left -= count;
@@ -1051,6 +1082,7 @@ mod tests {
         };
         join(&mut client, target, ROOM).await;
         assert_eq!(taken.load(Relaxed), all);
+        assert_eq!(cost.cleared.load(Relaxed), 0, "room is cleared first");
         (cost.reads.load(Relaxed), cost.moved.load(Relaxed))
     }
 
@@ -1123,6 +1155,46 @@ mod tests {
             };
             let (time, ()) = tokio::join!(time_with(client, target, ROOM), goes);
             assert_eq!(time, LONG / 2 + STANDSTILL, "{count} bytes");
+        }
+    }
+
+    /// Gives at most [`SIZE`] bytes each time, and is reset at its end.
+    struct Pieces(DuplexStream);
+
+    impl AsyncRead for Pieces {
+        fn poll_read(
+            mut self: Pin<&mut Self>,
+            cx: &mut Context<'_>,
+            buf: &mut ReadBuf<'_>,
+        ) -> Poll<io::Result<()>> {
+            let mut piece = [0; SIZE];
+            let mut piece = ReadBuf::new(&mut piece[..buf.remaining().min(SIZE)]);
+            ready!(Pin::new(&mut self.0).poll_read(cx, &mut piece))?;
+            if piece.filled().is_empty() {
+                return Poll::Ready(Err(ErrorKind::ConnectionReset.into()));
+            }
+            buf.put_slice(piece.filled());
+            Poll::Ready(Ok(()))
+        }
+    }
+
+    /// A turn may end at any of its reads, and then the sender was not asked to wake anybody.
+    #[tokio::test(start_paused = true)]
+    async fn a_sender_of_many_pieces_that_goes_while_they_wait_is_noticed() {
+        for pieces in 1..=200 {
+            let (from, mut user) = duplex(1 << 20);
+            let mut client = tokio::io::join(Pieces(from), tokio::io::sink());
+            let (target, _server) = end(1, false, false);
+            let goes = async {
+                user.write_all(&bytes(pieces * SIZE)).await.unwrap();
+                sleep(LONG / 2).await;
+                drop(user);
+            };
+            let start = Instant::now();
+            let joined = timeout(LONG, join(&mut client, target, ROOM));
+            let (joined, ()) = tokio::join!(joined, goes);
+            assert!(joined.is_ok(), "{pieces} pieces: it stays for ever");
+            assert_eq!(start.elapsed(), LONG / 2 + STANDSTILL, "{pieces} pieces");
         }
     }
 
@@ -1285,6 +1357,113 @@ mod tests {
         drop(server);
         join(&mut client, target, SIZE).await;
         assert_eq!(*heard.lock().unwrap(), b"answer");
+    }
+
+    /// What an end of [`Eager`] does with bytes.
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum Takes {
+        All,
+        /// It does not listen, and does not say so.
+        Nothing,
+        /// It is gone.
+        Fails,
+    }
+
+    /// Always has more to be read, without ever waiting. It does not stand for it if others never get their turn.
+    struct Eager {
+        takes: Takes,
+        /// How many reads there were since others had their turn.
+        reads: Arc<AtomicUsize>,
+    }
+
+    impl AsyncRead for Eager {
+        fn poll_read(
+            self: Pin<&mut Self>,
+            _: &mut Context<'_>,
+            buf: &mut ReadBuf<'_>,
+        ) -> Poll<io::Result<()>> {
+            // A turn is 32. Both directions may have theirs, and right after them what is left and what is wasted.
+            let reads = self.reads.fetch_add(1, Relaxed);
+            assert!(reads < 4 * 32, "others do not get their turn");
+            buf.put_slice(b"m");
+            Poll::Ready(Ok(()))
+        }
+    }
+
+    impl AsyncWrite for Eager {
+        fn poll_write(
+            self: Pin<&mut Self>,
+            _: &mut Context<'_>,
+            buf: &[u8],
+        ) -> Poll<io::Result<usize>> {
+            match self.takes {
+                Takes::All => Poll::Ready(Ok(buf.len())),
+                Takes::Nothing => Poll::Pending,
+                Takes::Fails => Poll::Ready(Err(ErrorKind::BrokenPipe.into())),
+            }
+        }
+
+        fn poll_flush(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<io::Result<()>> {
+            Poll::Ready(Ok(()))
+        }
+
+        fn poll_shutdown(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<io::Result<()>> {
+            Poll::Ready(Ok(()))
+        }
+    }
+
+    /// Others get their turn again and again, and time goes on by this much at each.
+    async fn others(reads: &AtomicUsize, each: Duration, turns: usize) {
+        for _ in 0..turns {
+            reads.store(0, Relaxed);
+            advance(each).await;
+        }
+    }
+
+    /// Nothing that it says is wanted, and nothing but time can end it.
+    #[tokio::test(start_paused = true)]
+    async fn a_client_that_always_has_more_has_to_go() {
+        const EACH: Duration = Duration::from_millis(100);
+        for (takes, wanted) in [
+            (Takes::All, FAREWELL),
+            (Takes::Nothing, STANDSTILL + FAREWELL),
+        ] {
+            let reads = Arc::<AtomicUsize>::default();
+            let mut client = Eager {
+                takes,
+                reads: Arc::clone(&reads),
+            };
+            let (target, mut server) = end(100, true, true);
+            server.write_all(b"answer").await.unwrap();
+            drop(server);
+            let start = Instant::now();
+            tokio::select! {
+                biased;
+                () = join(&mut client, target, ROOM) => {}
+                () = others(&reads, EACH, 1000) => panic!("no time ends it"),
+            }
+            let time = start.elapsed();
+            // Each limit shows at the turn after it.
+            assert!(wanted <= time && time <= wanted + 4 * EACH, "{time:?}");
+        }
+    }
+
+    /// One end takes no more, and the other one still gets what it says, which has no end.
+    #[tokio::test(start_paused = true)]
+    async fn what_is_left_without_an_end_lets_others_have_their_turn() {
+        for is_client_gone in [true, false] {
+            let reads = Arc::<AtomicUsize>::default();
+            let eager = |is_gone: bool| Eager {
+                takes: if is_gone { Takes::Fails } else { Takes::All },
+                reads: Arc::clone(&reads),
+            };
+            let (mut client, target) = (eager(is_client_gone), eager(!is_client_gone));
+            tokio::select! {
+                biased;
+                () = join(&mut client, target, ROOM) => panic!("it has no end"),
+                () = others(&reads, Duration::ZERO, 100) => {}
+            }
+        }
     }
 
     /// As a stream of TLS does, one may gather what is written to it.

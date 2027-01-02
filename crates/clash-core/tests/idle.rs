@@ -1,4 +1,4 @@
-//! Counts what a connection holds in the heap while nothing goes through it.
+//! Counts what a connection holds in the heap while nothing goes through it, and what it asks for while something does.
 //!
 //! It is one test in a program of its own, as everything that takes memory at the same time would count as well. It gets by
 //! with 256 open files, which is all that a process may have on some systems, and whatever it waits for may fail to come.
@@ -18,6 +18,8 @@ use clash_core::config::{Config, Surroundings};
 struct Counting;
 
 static HELD: AtomicUsize = AtomicUsize::new(0);
+/// All that was ever asked for.
+static ASKED: AtomicUsize = AtomicUsize::new(0);
 /// What of it is for the output of the test, which grows with each line.
 static NOTES: AtomicUsize = AtomicUsize::new(0);
 /// How many pieces of memory there are of each size. The last one is for all that are larger.
@@ -31,6 +33,7 @@ fn pieces(size: usize) -> &'static AtomicUsize {
 unsafe impl GlobalAlloc for Counting {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         HELD.fetch_add(layout.size(), Relaxed);
+        ASKED.fetch_add(layout.size(), Relaxed);
         pieces(layout.size()).fetch_add(1, Relaxed);
         // SAFETY: the caller keeps the promises of this function, which are the same.
         unsafe { System.alloc(layout) }
@@ -66,6 +69,9 @@ const LOCKS: usize = if cfg!(target_vendor = "apple") {
 /// What a client and a server that wait for the next request may hold. As the greeting is not over, all of it is there as well:
 /// 5,700 bytes.
 const KEPT: usize = 7_700 + LOCKS;
+/// What may be asked for while at least 50 messages go through one connection: nothing for a message, and not even a byte
+/// for each of them.
+const PASSED: usize = 49;
 /// What one direction may hold while its receiver is slow.
 const WAITING: usize = 64 * 1024;
 
@@ -132,7 +138,15 @@ fn speaker(way: Way, (client, target): &mut Ends) -> (&mut TcpStream, &mut TcpSt
 /// Waits for so many bytes.
 #[track_caller]
 fn hear(from: &mut TcpStream, count: usize, what: &str) -> Vec<u8> {
-    let (mut read, mut at) = (vec![0; count], 0);
+    let mut read = vec![0; count];
+    hear_all(from, &mut read, what);
+    read
+}
+
+/// Waits until all of it is filled, and takes no memory for that.
+#[track_caller]
+fn hear_all(from: &mut TcpStream, read: &mut [u8], what: &str) {
+    let (count, mut at) = (read.len(), 0);
     while at < count {
         match from.read(&mut read[at..]) {
             Ok(0) => panic!("{what}: the end came after {at} of {count} bytes"),
@@ -140,7 +154,6 @@ fn hear(from: &mut TcpStream, count: usize, what: &str) -> Vec<u8> {
             Err(why) => panic!("{what}: {at} of {count} bytes came: {why}"),
         }
     }
-    read
 }
 
 /// Reads up to the end of a head.
@@ -271,11 +284,14 @@ fn open(
 
 const UPGRADE: &str = "Connection: Upgrade\r\nUpgrade: websocket\r\n\r\n";
 
+/// Sends one message after the other. It takes no memory of its own, as what is asked for meanwhile is counted.
 fn pass(from: &mut TcpStream, to: &mut TcpStream, count: usize) {
     let sent = [7; 1000];
     for _ in 0..count {
         say(from, &sent, "a message");
-        assert_eq!(hear(to, sent.len(), "a message"), sent);
+        let mut read = [0; 1000];
+        hear_all(to, &mut read, "a message");
+        assert_eq!(read, sent);
     }
 }
 
@@ -394,6 +410,7 @@ fn an_idle_connection_holds_next_to_nothing() {
             continue;
         }
         check(greeting, "after the greeting", for_each(held()), IDLE);
+        let asked = ASKED.load(Relaxed);
         for ends in &mut open_ends {
             let (speaks, hears) = speaker(way, ends);
             pass(hears, speaks, 50);
@@ -402,6 +419,8 @@ fn an_idle_connection_holds_next_to_nothing() {
             }
         }
         let idle = held();
+        let asks = (ASKED.load(Relaxed) - asked) / COUNT;
+        check(greeting, "asked for by all messages", asks, PASSED);
         check(greeting, "after bytes went", for_each(idle), IDLE);
 
         // Every receiver is slow, in both directions at once.
