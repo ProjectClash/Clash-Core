@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 /// Both libraries have the same way to be asked.
 macro_rules! measure {
-    ($name:literal, $library:ident, $cipher:ident, $key:literal, $size:expr) => {{
+    ($out:ident, $name:literal, $library:ident, $cipher:ident, $key:literal, $size:expr) => {{
         use $library::aead::{Aad, LessSafeKey, Nonce, UnboundKey, $cipher};
         let key = LessSafeKey::new(UnboundKey::new(&$cipher, &[7; $key]).expect("a key"));
         let nonce = || Nonce::assume_unique_for_key([1; 12]);
@@ -28,8 +28,8 @@ macro_rules! measure {
             );
         });
         let opened = 1.0 / (1.0 / opened - 1.0 / copied);
-        println!(
-            "{:<10} {:<18} {:>6} | {sealed:6.2} | {opened:6.2}",
+        $out += &format!(
+            "{:<10} {:<18} {:>6} | {sealed:6.2} | {opened:6.2}\n",
             $name,
             stringify!($cipher),
             $size
@@ -53,14 +53,16 @@ fn speed(size: usize, mut once: impl FnMut()) -> f64 {
     found[5]
 }
 
-pub fn all() {
-    println!("library    cipher              bytes | sealed, GB/s | opened, GB/s");
-    for size in [1_400, 4_000, 16_000, 32_000, 65_000] {
-        measure!("ring", ring, AES_128_GCM, 16, size);
-        measure!("aws-lc-rs", aws_lc_rs, AES_128_GCM, 16, size);
-        measure!("ring", ring, AES_256_GCM, 32, size);
-        measure!("aws-lc-rs", aws_lc_rs, AES_256_GCM, 32, size);
-        measure!("ring", ring, CHACHA20_POLY1305, 32, size);
-        measure!("aws-lc-rs", aws_lc_rs, CHACHA20_POLY1305, 32, size);
+/// Measures all of them with chunks of these lengths, and gives a table.
+pub fn all(sizes: &[usize]) -> String {
+    let mut out = "library    cipher              bytes | sealed, GB/s | opened, GB/s\n".to_owned();
+    for &size in sizes {
+        measure!(out, "ring", ring, AES_128_GCM, 16, size);
+        measure!(out, "aws-lc-rs", aws_lc_rs, AES_128_GCM, 16, size);
+        measure!(out, "ring", ring, AES_256_GCM, 32, size);
+        measure!(out, "aws-lc-rs", aws_lc_rs, AES_256_GCM, 32, size);
+        measure!(out, "ring", ring, CHACHA20_POLY1305, 32, size);
+        measure!(out, "aws-lc-rs", aws_lc_rs, CHACHA20_POLY1305, 32, size);
     }
+    out
 }

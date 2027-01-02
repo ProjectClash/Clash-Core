@@ -4,6 +4,10 @@ version = "0.0.0"
 edition = "2024"
 publish = false
 
+[lib]
+# The second one is for an app.
+crate-type = ["rlib", "staticlib"]
+
 [dependencies]
 # The one that the core encrypts with.
 ring = "=0.17.14"
