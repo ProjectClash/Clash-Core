@@ -7,7 +7,9 @@
 //! packet is encrypted with AES-128-GCM before that, too (`sealed`), which takes as long as to decrypt it.
 //!
 //! `sudo limits [SIZES [PACKETS IN A CALL [SECONDS [ROUNDS]]]]` measures them in turn, such as `sudo limits 1500,4064 1,32
-//! 3 5`. Only for macOS. Nothing else should run.
+//! 3 5`, and `limits ciphers` only what encrypts. Only for macOS. Nothing else should run.
+
+mod ciphers;
 
 use std::ffi::{c_char, c_int, c_ulong, c_void};
 use std::io::{Error, Read, Write};
@@ -533,6 +535,9 @@ fn look_at_memory() {
 
 fn main() {
     let words: Vec<String> = std::env::args().skip(1).collect();
+    if words.first().is_some_and(|word| word == "ciphers") {
+        return ciphers::all();
+    }
     if words.len() == 5 {
         return one(&words);
     }

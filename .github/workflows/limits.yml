@@ -24,6 +24,7 @@ jobs:
           persist-credentials: false
       - run: cargo build --release --locked --manifest-path limits/Cargo.toml
       - run: sysctl machdep.cpu.brand_string hw.ncpu hw.memsize kern.osproductversion
+      - run: limits/target/release/limits ciphers
       - run: sudo limits/target/release/limits 1500,4064,16000 1,32 1 3
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
