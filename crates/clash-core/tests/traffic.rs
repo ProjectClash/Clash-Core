@@ -751,6 +751,22 @@ async fn nobody_else_gets_the_ports_of_a_world() {
     }
 }
 
+/// The system looks at the ports that it gives out by itself as it does at one that is asked for without `SO_REUSEADDR`.
+#[tokio::test]
+async fn the_system_gives_nobody_a_port_that_the_core_will_open() {
+    let place = build(&Answer::default()).await.expect("servers");
+    for name in ["%nobody", "$MIXED", "$HTTP", "$SOCKS", "$OTHER", "$DNS"] {
+        for host in [Ipv4Addr::LOCALHOST, Ipv4Addr::UNSPECIFIED] {
+            let address = SocketAddr::from((host, place.fill(name).parse().expect("a port")));
+            let streams = tokio::net::TcpSocket::new_v4().expect("a socket");
+            let error = streams.bind(address).expect_err("streams");
+            assert_eq!(error.kind(), io::ErrorKind::AddrInUse, "{name} {host}");
+            let error = std::net::UdpSocket::bind(address).expect_err("packets");
+            assert_eq!(error.kind(), io::ErrorKind::AddrInUse, "{name} {host}");
+        }
+    }
+}
+
 /// `freePort` of the oracle gives out these, and may run at the same time.
 #[test]
 fn the_ports_are_not_those_of_the_oracle() {
@@ -808,6 +824,38 @@ async fn servers_have_the_few_ports_that_an_answer_leaves() {
     assert_eq!(ports.len(), 18, "{ports:?}");
 }
 
+/// Comes back as soon as somebody waits for one of the ports.
+async fn somebody_waits(claims: &[std::net::TcpListener]) {
+    let mut waits = tokio::task::JoinSet::new();
+    for claim in claims {
+        let claim = claim.try_clone().expect("a claim");
+        claim.set_nonblocking(true).expect("a claim");
+        let claim = TcpListener::from_std(claim).expect("a claim");
+        waits.spawn(async move { claim.accept().await.map(|_| ()) });
+    }
+    let first = waits.join_next().await.expect("claims");
+    first.expect("no panic").expect("somebody");
+}
+
+/// Other runs have all ports that fit, and let them go once somebody waits for one.
+#[tokio::test]
+async fn whoever_needs_a_port_gets_it_when_others_let_it_go() {
+    let want = answer_that_leaves_few();
+    let standing = standing_in(&want);
+    let fit = PORTS.filter(|port| !standing.contains(port));
+    let others: Vec<_> = fit.filter_map(|port| claim(port).ok()).collect();
+    let world = build(&want);
+    tokio::pin!(world);
+    let world = tokio::select! {
+        world = &mut world => world,
+        () = somebody_waits(&others) => {
+            drop(others);
+            world.await
+        }
+    };
+    assert!(world.expect("servers").fits(&want));
+}
+
 /// A digit in front of a port and the first four of its own may be the number of another one.
 #[test]
 fn a_port_fits_beside_what_stands_around_it() {
@@ -823,6 +871,15 @@ fn a_port_fits_beside_what_stands_around_it() {
     }
 }
 
+/// Leaves the port as a server of an earlier run does that ended a connection first: its side waits for a while.
+fn leave_waiting(port: u16) {
+    let address = (Ipv4Addr::LOCALHOST, port);
+    let server = std::net::TcpListener::bind(address).expect("a server");
+    let mut client = std::net::TcpStream::connect(address).expect("a client");
+    drop(server.accept().expect("a connection"));
+    io::copy(&mut client, &mut io::sink()).expect("the end");
+}
+
 #[test]
 fn a_port_in_use_is_passed_over() {
     let want = Answer::default();
@@ -830,6 +887,7 @@ fn a_port_in_use_is_passed_over() {
     let port = site.take("MIXED", |port| unused(port).map(|()| port));
     let port = port.expect("a port");
     assert!(PORTS.contains(&port));
+    leave_waiting(port);
     // The claim keeps others away while this goes on.
     let is_in_use = || unused(port).is_err_and(|error| error.kind() == io::ErrorKind::AddrInUse);
     assert!(!is_in_use());
