@@ -2,6 +2,7 @@
 
 use std::collections::HashSet;
 use std::io::{BufRead, Read, Seek, SeekFrom};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -17,6 +18,7 @@ use super::{Map, Source, Surroundings, Value};
 use crate::Error;
 use crate::age::{self, Keys};
 use crate::error::error;
+use crate::providers::Arrivals;
 use crate::rules::pattern::{self, Replacer};
 use crate::rules::{Ranges, ranges, text};
 
@@ -102,6 +104,12 @@ pub struct ProxyProvider {
     pub test_interval: isize,
     /// The proxies of an `inline` provider, or those of `payload`, which stand in until the file is there.
     pub proxies: Vec<Arc<Outbound>>,
+    /// Whether `proxies` are those of the file, as it was there when the profile was put to work.
+    pub(crate) is_loaded: bool,
+    /// What the file brought since then.
+    pub(crate) arrivals: Arc<Arrivals>,
+    /// The folder of the core. A file on the web is kept there if the profile names no place for it.
+    pub(crate) home: PathBuf,
     /// What to change in each proxy.
     pub overrides: Overrides,
     renames: Vec<Replacer>,
@@ -156,6 +164,9 @@ impl ProxyProvider {
             health_check,
             expected_status,
             proxies: Vec::new(),
+            is_loaded: false,
+            arrivals: Arc::default(),
+            home: surroundings.home.clone(),
             renames: fields.overrides.renames().map_err(Error)?,
             overrides: fields.overrides,
             filters,
