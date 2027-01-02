@@ -574,6 +574,14 @@ async fn a_server_may_say_that_nothing_changed() {
     core.core.renew_rules("names").await.unwrap();
     assert!(server.asked()[4].contains("If-None-Match: W/\"b\""));
     drop(core);
+    // Another address knows nothing of that tag, even if its file has the same place.
+    let other = Server::of(&[("/other", DOMAINS)]);
+    let rules = rules("names", other.port, "/other", ", path: n.txt");
+    let core = Running::start(&format!("rule-providers:\n{rules}"), &home).await;
+    assert_eq!(core.rules("names"), 1);
+    assert!(core.core.renew_rules("names").await.unwrap());
+    assert!(!other.asked()[0].contains("If-None-Match"));
+    drop(core);
     let core = Running::start(&profile("etag-support: false\n"), &home).await;
     core.core.renew_rules("names").await.unwrap();
     assert!(!server.asked()[5].contains("If-None-Match"));
@@ -1065,6 +1073,21 @@ async fn files_of_this_machine_are_read_again_once_they_change() {
     core.hear("a's content update").await;
     core.hear("late's content update").await;
     assert_eq!((core.rules("a"), core.rules("late")), (2, 2));
+
+    // One that someone is still writing is left alone until it is done.
+    let (mut text, mut longest) = (String::new(), Duration::ZERO);
+    for number in 0..12 {
+        text += &format!("n{number}.example\n");
+        let begun = Instant::now();
+        home.write("sub/late.txt", &text);
+        sleep(Duration::from_millis(300)).await;
+        longest = longest.max(begun.elapsed());
+    }
+    until("it is read", || core.rules("late") == 12).await;
+    // If this machine stood still for a while, it looked as if it was done.
+    if longest < Duration::from_millis(900) {
+        assert_eq!(core.heard("late's content update"), 2);
+    }
     fs::remove_file(home.0.join("a.txt")).unwrap();
     sleep(Duration::from_millis(2500)).await;
     assert_eq!(core.rules("a"), 2, "what was there stays in use");
