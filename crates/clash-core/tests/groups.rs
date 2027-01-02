@@ -301,29 +301,75 @@ fn groups_in_a_ring_are_refused() {
     assert!(why.contains("loop is detected"), "{why}");
 }
 
-/// The profile picks a proxy of a list that nobody fetches yet. It did not ask for another one.
+/// The profile picks a proxy of a list that nobody fetches yet. It did not ask for another one, and not for what stands in
+/// for the list either.
 #[tokio::test]
 async fn a_pick_that_is_not_there_yet_lets_nothing_out() {
-    let port = silent().await;
-    let profile = format!(
-        "{HOSTS}proxy-providers: {{far: {{type: http, url: 'http://192.0.2.1/list', path: far.yaml}}}}
+    for payload in ["", ", payload: [{name: one, type: direct}]"] {
+        let port = silent().await;
+        let profile = format!(
+            "{HOSTS}proxy-providers: {{far: {{type: http, url: 'http://192.0.2.1/list', path: far.yaml{payload}}}}}
 proxy-groups:
 - {{name: picked, type: select, proxies: [a], use: [far], default-selected: one}}
 - {{name: any, type: select, proxies: [a], use: [far]}}
 rules: ['DOMAIN,picked.example,picked', 'MATCH,any']
 "
-    );
-    let (core, address) = start(&profile).await;
-    let chain = chain_for(&core, address, "x.example").await;
-    assert_eq!(chain, ["a", "any"]);
-    let mut lines = core.hub.now().log.listen();
-    assert!(
-        is_refused(address, "picked.example", port).await,
-        "it went out directly"
-    );
-    let all = std::iter::from_fn(|| lines.try_recv().ok());
-    let told = all.filter(|line| line.text.contains("picked has no member"));
-    assert_eq!(told.count(), 1);
+        );
+        let (core, address) = start(&profile).await;
+        let chain = chain_for(&core, address, "x.example").await;
+        assert_eq!(chain, ["a", "any"]);
+        let mut lines = core.hub.now().log.listen();
+        assert!(
+            is_refused(address, "picked.example", port).await,
+            "it went out directly"
+        );
+        let all = std::iter::from_fn(|| lines.try_recv().ok());
+        let why = "picked cannot pick a member: the file of its provider far is not read yet";
+        let told = all.filter(|line| line.text.contains(why));
+        // Trying again would be of no use.
+        assert_eq!(told.count(), 1);
+    }
+}
+
+/// The proxies of a provider are tested as those that a group names, with its own page or that of the group.
+#[tokio::test]
+async fn a_member_from_an_inline_provider_is_left_when_it_dies() {
+    for (check, group) in [
+        (
+            "",
+            "url: 'PAGE', interval: 1, expected-status: 204, lazy: false",
+        ),
+        (
+            "health-check: {enable: true, url: 'PAGE', interval: 1, expected-status: 204, lazy: false}",
+            "interval: 3600",
+        ),
+    ] {
+        let pages = Pages::open().await;
+        let page = format!("http://127.0.0.1:{}/all", pages.port);
+        let profile = format!(
+            "{HOSTS}proxy-providers: {{own: {{type: inline, payload: [{{name: dead, type: reject}}, {{name: d, type: direct}}], {check}}}}}
+proxy-groups: [{{name: all, type: fallback, use: [own], {group}}}]
+rules: ['MATCH,all']
+"
+        );
+        let (core, address) = start(&profile.replace("PAGE", &page)).await;
+        pages.until_way(&core, address, "d all").await;
+        // No member works now, and then it is the first.
+        pages.all.set_down(true);
+        let (port, asked) = (silent().await, pages.all.asked());
+        until("it is tested", async || {
+            // A provider is not tested while nobody uses it.
+            drop(ask(address, "x.example", port).await);
+            pages.all.asked() > asked + 1
+        })
+        .await;
+        until("the first is used", async || {
+            is_refused(address, "x.example", port).await
+        })
+        .await;
+        pages.all.set_down(false);
+        pages.until_way(&core, address, "d all").await;
+    }
 }
 
 #[tokio::test]
@@ -467,56 +513,78 @@ async fn packets_take_the_member_that_works() {
     assert_eq!(open.chain.join(" "), "b second all");
 }
 
-/// A proxy of a protocol that this core does not know. Another has to be taken once it learns this one.
+/// What this core cannot use yet: a proxy of a protocol that it does not know, and a group with the file of a provider.
+/// Another proxy has to be taken once it learns this one. Gives the profile, and what the log says of each connection that
+/// would have to go through it.
+fn lacked() -> [(String, &'static str); 3] {
+    let list = "type: http, url: 'http://192.0.2.1/list', path: list.yaml";
+    let of_list = |more: &str| {
+        let list = format!("  list: {{{list}{more}}}\n");
+        (format!("proxy-providers:\n{list}"), "list is not read yet")
+    };
+    [
+        (
+            format!("{FAR}proxy-providers:\n"),
+            "Ssh is not supported yet",
+        ),
+        of_list(""),
+        of_list(", payload: [{name: one, type: direct}]"),
+    ]
+}
+
 const FAR: &str = "- {name: far, type: ssh, server: 192.0.2.1, port: 1, username: a}\n";
-/// What the log says of each connection that has to go through it.
-const NOT_YET: &str = "Ssh is not supported yet";
 
 /// Profiles with a group named `all` that would go out directly once it leaves `far`, or before it ever comes to it. Each
-/// is there without tests, and with tests that are over soon.
-fn around_far(pages: &Pages) -> Vec<String> {
+/// is there without tests, and with tests that are over soon. Gives what the log has to say, too.
+fn around_far(pages: &Pages) -> Vec<(String, &'static str)> {
     let page = format!("url: 'http://127.0.0.1:{}/all'", pages.port);
     let mut profiles = Vec::new();
-    for often in ["", ", interval: 1, lazy: false"] {
-        let tested = format!("{page}{often}");
-        let mut add = |kind: &str, members: &str, more: &str| {
-            profiles.push(format!(
-                "{HOSTS}{FAR}proxy-providers: {{empty: {{type: inline, payload: [{{name: d, type: direct}}]}}}}
-proxy-groups: [{{name: all, type: {kind}, proxies: [{members}], {tested}}}{more}]
+    for (top, why) in lacked() {
+        let far = if top.contains(FAR) {
+            ""
+        } else {
+            ", {name: far, type: select, use: [list]}"
+        };
+        for often in ["", ", interval: 1, lazy: false"] {
+            let tested = format!("{page}{often}");
+            let mut add = |kind: &str, members: &str, more: &str| {
+                let profile = format!(
+                    "{HOSTS}{top}  empty: {{type: inline, payload: [{{name: d, type: direct}}]}}
+proxy-groups: [{{name: all, type: {kind}, proxies: [{members}], {tested}}}{far}{more}]
 rules: ['MATCH,all', 'MATCH,DIRECT']
 "
-            ));
-        };
-        for kind in [
-            "fallback",
-            "url-test",
-            "load-balance, strategy: round-robin",
-            "load-balance, strategy: consistent-hashing",
-            "load-balance, strategy: sticky-sessions",
-        ] {
-            add(kind, "far, DIRECT", "");
-            add(kind, "DIRECT, far", "");
-            add(kind, "far, a", "");
-            // A group that ends at the target, and one that has nothing but what stands in for no member.
-            let near = ", {name: near, type: select, proxies: [DIRECT, far]}";
-            add(kind, "far, near", near);
-            let none = ", {name: none, type: select, use: [empty], filter: nobody}";
-            add(kind, "far, none", none);
-            // Groups that end at the proxy.
-            let picked = ", {name: picked, type: select, proxies: [a, far], default-selected: far}";
-            add(kind, "picked, DIRECT", picked);
-            let deep = ", {name: deep, type: fallback, proxies: [deeper]}, {name: deeper, type: select, proxies: [far]}";
-            add(kind, "deep, DIRECT", deep);
-            // It is the inner one that leaves the proxy.
-            let inner =
-                format!(", {{name: inner, type: {kind}, proxies: [far, DIRECT], {tested}}}");
-            add(kind, "inner", &inner);
-            add("select", "inner", &inner);
+                );
+                profiles.push((profile, why));
+            };
+            for kind in [
+                "fallback",
+                "url-test",
+                "load-balance, strategy: round-robin",
+                "load-balance, strategy: consistent-hashing",
+                "load-balance, strategy: sticky-sessions",
+            ] {
+                add(kind, "far, DIRECT", "");
+                if kind != "fallback" {
+                    add(kind, "DIRECT, far", "");
+                }
+                // A group that ends at the target, and one that has nothing but what stands in for no member.
+                let near = ", {name: near, type: select, proxies: [DIRECT, far]}";
+                add(kind, "far, near", near);
+                let none = ", {name: none, type: select, use: [empty], filter: nobody}";
+                add(kind, "far, none", none);
+                // Groups that end at the proxy.
+                let picked =
+                    ", {name: picked, type: select, proxies: [a, far], default-selected: far}";
+                add(kind, "picked, DIRECT", picked);
+                let deep = ", {name: deep, type: fallback, proxies: [deeper]}, {name: deeper, type: select, proxies: [far]}";
+                add(kind, "deep, DIRECT", deep);
+                // It is the inner one that leaves the proxy.
+                let inner =
+                    format!(", {{name: inner, type: {kind}, proxies: [far, DIRECT], {tested}}}");
+                add(kind, "inner", &inner);
+                add("select", "inner", &inner);
+            }
         }
-        // This one may come to the proxy, whatever it uses now.
-        let some = ", {name: some, type: fallback, proxies: [REJECT, far]}";
-        add("fallback", "DIRECT, some", some);
-        add("url-test", "DIRECT, some", some);
     }
     profiles
 }
@@ -537,18 +605,18 @@ async fn start_tested(pages: &Pages, profile: &str) -> (Core, SocketAddr) {
 /// Tries all profiles at the same time. Gives what is wrong with any.
 async fn try_all<F>(
     pages: &Arc<Pages>,
-    profiles: Vec<String>,
-    what_is_wrong: impl Fn(Core, SocketAddr) -> F + Copy + 'static,
+    profiles: Vec<(String, &'static str)>,
+    what_is_wrong: impl Fn(Core, SocketAddr, &'static str) -> F + Copy + 'static,
 ) -> String
 where
     F: Future<Output = Option<String>>,
 {
     let mut tasks = JoinSet::new();
-    for profile in profiles {
+    for (profile, why) in profiles {
         let pages = Arc::clone(pages);
         tasks.spawn_local(async move {
             let (core, address) = start_tested(&pages, &profile).await;
-            let wrong = what_is_wrong(core, address).await?;
+            let wrong = what_is_wrong(core, address, why).await?;
             Some(format!("{wrong} with {profile}"))
         });
     }
@@ -556,15 +624,15 @@ where
     wrong.into_iter().flatten().collect::<Vec<_>>().join("\n")
 }
 
-/// That a test fails says nothing about a proxy that this core cannot speak to. So nothing may leave it for the target.
+/// That a test fails says nothing about what this core cannot use. So nothing may leave it for the target.
 #[tokio::test]
-async fn no_group_goes_around_a_proxy_that_cannot_be_spoken() {
+async fn no_group_goes_around_what_cannot_be_used() {
     let pages = Pages::open().await;
     let port = silent().await;
     let wrong = try_all(
         &pages,
         around_far(&pages),
-        move |core, address| async move {
+        move |core, address, why| async move {
             let mut lines = core.hub.now().log.listen();
             // Members may take turns, and each name may have another one.
             for host in ["a.example", "b.example", "c.example"] {
@@ -573,7 +641,7 @@ async fn no_group_goes_around_a_proxy_that_cannot_be_spoken() {
                 }
                 let told = std::iter::from_fn(|| lines.try_recv().ok());
                 let told: Vec<_> = told.map(|line| line.text).collect();
-                if !told.iter().any(|line| line.contains(NOT_YET)) {
+                if !told.iter().any(|line| line.contains(why)) {
                     return Some(format!("{host} was refused for {told:?}"));
                 }
             }
@@ -613,10 +681,11 @@ async fn packet_arrives(core: &Core, address: SocketAddr) -> (bool, Vec<String>)
 }
 
 #[tokio::test]
-async fn no_packet_goes_around_a_proxy_that_cannot_be_spoken() {
+async fn no_packet_goes_around_what_cannot_be_used() {
     let pages = Pages::open().await;
     let mut profiles = around_far(&pages);
     // These leave a packet to the next rule, and that one goes to the target.
+    let why = "Ssh is not supported yet";
     for (members, more) in [
         ("far, PASS", ""),
         (
@@ -632,21 +701,26 @@ async fn no_packet_goes_around_a_proxy_that_cannot_be_spoken() {
             let (one, other) = members.split_once(", ").expect("two");
             let turned = format!("{other}, {one}");
             for members in [members, &turned] {
-                profiles.push(format!(
+                if first == "fallback" && members == turned {
+                    // It has no need of the other one.
+                    continue;
+                }
+                let profile = format!(
                     "{HOSTS}{FAR}proxy-groups: [{{name: all, type: {first}, proxies: [{members}]}}{more}]
 rules: ['MATCH,all', 'MATCH,DIRECT']
 "
-                ));
+                );
+                profiles.push((profile, why));
             }
         }
     }
-    let wrong = try_all(&pages, profiles, |core, address| async move {
+    let wrong = try_all(&pages, profiles, |core, address, why| async move {
         for _ in 0..2 {
             let (arrives, told) = packet_arrives(&core, address).await;
             if arrives {
                 return Some("a packet went out".to_owned());
             }
-            if !told.iter().any(|line| line.contains(NOT_YET)) {
+            if !told.iter().any(|line| line.contains(why)) {
                 return Some(format!("a packet was refused for {told:?}"));
             }
         }
@@ -658,7 +732,7 @@ rules: ['MATCH,all', 'MATCH,DIRECT']
 
 /// What the profile itself sends to the target goes there, and what has another way takes it.
 #[tokio::test]
-async fn a_proxy_that_cannot_be_spoken_holds_up_nothing_else() {
+async fn what_cannot_be_used_holds_up_nothing_else() {
     for (groups, wanted) in [
         (
             "{name: all, type: select, proxies: [DIRECT, far]}",
@@ -676,14 +750,14 @@ async fn a_proxy_that_cannot_be_spoken_holds_up_nothing_else() {
             "{name: all, type: select, proxies: [near, far]}, {name: near, type: url-test, proxies: [a, b]}",
             "a near all",
         ),
+        // The first one works, and then nobody asks for the others.
+        ("{name: all, type: fallback, proxies: [a, far]}", "a all"),
         (
-            "{name: all, type: load-balance, strategy: round-robin, proxies: [out, far]}",
-            "out all",
+            "{name: all, type: fallback, proxies: [near, far]}, {name: near, type: fallback, proxies: [a, far]}",
+            "a near all",
         ),
     ] {
-        let profile = format!(
-            "{HOSTS}{FAR}- {{name: out, type: dns}}\nproxy-groups: [{groups}]\nrules: ['MATCH,all']\n"
-        );
+        let profile = format!("{HOSTS}{FAR}proxy-groups: [{groups}]\nrules: ['MATCH,all']\n");
         let (core, address) = start(&profile).await;
         let chain = chain_for(&core, address, "x.example").await;
         assert_eq!(chain.join(" "), wanted, "{groups}");

@@ -38,7 +38,7 @@ pub use hosts::{HostValue, Hosts};
 pub use listeners::Listener;
 pub use outbounds::{Outbound, Outbounds, Proxy, ProxyKind};
 pub use proxy_options::ProxyOptions;
-pub use proxy_providers::{HealthCheck, ProxyProvider};
+pub use proxy_providers::{HealthCheck, Page, ProxyProvider};
 pub use sniffer::{Protocol, Sniff, Sniffer};
 pub use sources::{RuleProvider, Source, Surroundings};
 pub use value::{Map, Value};

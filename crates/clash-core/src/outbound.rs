@@ -8,11 +8,12 @@ use std::time::Duration;
 use tokio::io::ReadBuf;
 use tokio::sync::mpsc;
 
-use crate::config::{Outbound, Proxy, ProxyKind};
+use crate::config::{Proxy, ProxyKind};
 use crate::dns::{Whose, serve};
 use crate::packets::{BoxPackets, Direct, Packets};
 use crate::rules::Network;
 use crate::socket::Setup;
+use crate::stations::Station;
 use crate::stream::{BoxStream, Holding, Nothing, Silent};
 use crate::tunnel::{Latest, Session, Tunnel};
 
@@ -20,13 +21,14 @@ use crate::tunnel::{Latest, Session, Tunnel};
 const DROP_TIME: Duration = Duration::from_secs(60);
 
 /// Why there is no way to a target.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Failure {
     pub why: String,
     /// Whether trying again is of no use.
     pub is_final: bool,
-    /// Whether the way out cannot do what it is asked for, which says nothing about whether it works.
-    pub is_unsupported: bool,
+    /// What this core cannot use yet, if that is why: a proxy, or a group with the file of a provider. Then this says nothing
+    /// about whether the way works.
+    pub lacks: Option<Arc<Station>>,
 }
 
 impl<T: Into<String>> From<T> for Failure {
@@ -34,7 +36,7 @@ impl<T: Into<String>> From<T> for Failure {
         Self {
             why: why.into(),
             is_final: false,
-            is_unsupported: false,
+            lacks: None,
         }
     }
 }
@@ -68,21 +70,22 @@ enum Exit {
     Dns,
 }
 
-/// Finds the way out of a proxy. This is the one place that knows which proxies can be spoken: whatever has no way here is
-/// refused, and no group goes around it.
-fn exit(proxy: &Proxy) -> Result<Exit, Failure> {
+/// Finds the way out of a proxy, or says why there is none. This is the one place that knows which proxies can be spoken:
+/// whatever has no way here is refused, and no group goes around it.
+fn exit(proxy: &Proxy) -> Result<Exit, String> {
     use ProxyKind as K;
     match proxy.kind {
         K::Direct | K::Compatible => Ok(Exit::Direct),
         K::Reject | K::PassRule | K::Pass => Ok(Exit::Nothing),
         K::RejectDrop => Ok(Exit::Drop),
         K::Dns => Ok(Exit::Dns),
-        kind => Err(Failure {
-            why: format!("{} is not supported yet", kind.name()),
-            is_final: true,
-            is_unsupported: true,
-        }),
+        kind => Err(format!("{} is not supported yet", kind.name())),
     }
+}
+
+/// Why this core cannot speak to a proxy, if it cannot.
+pub fn unspoken(proxy: &Proxy) -> Option<String> {
+    exit(proxy).err()
 }
 
 /// Whether this core can speak to a proxy.
@@ -155,7 +158,7 @@ impl Own {
             return Err(Failure {
                 why: format!("reject loopback connection to: {}", session.target()),
                 is_final: true,
-                is_unsupported: false,
+                lacks: None,
             });
         }
         Ok(())
@@ -171,18 +174,6 @@ impl Drop for Own {
 fn setup(tunnel: &Tunnel, proxy: &Proxy) -> Setup {
     let own = proxy.options.common().map(|(_, common)| common);
     Setup::new(&tunnel.config().profile, own)
-}
-
-/// What is wrong with a group that nothing can go through.
-pub fn no_member(group: &Outbound) -> Failure {
-    Failure {
-        why: format!(
-            "{} has no member, as its providers are not supported yet",
-            group.name()
-        ),
-        is_final: true,
-        is_unsupported: false,
-    }
 }
 
 /// Opens a connection through an outbound.

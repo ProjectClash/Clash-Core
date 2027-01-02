@@ -196,9 +196,7 @@ impl Group {
                 in_order_of_filters(&own, &self.filters)
             });
         }
-        // The members it names count as those of one more provider.
-        let sources = self.providers.len() + usize::from(!self.proxies.is_empty());
-        if sources > 1 && self.filters.len() > 1 {
+        if self.sorts_all() {
             let mut sorted = in_order_of_filters(&members, &self.filters);
             let mut seen: HashSet<_> = sorted
                 .iter()
@@ -219,6 +217,24 @@ impl Group {
         });
         members
     }
+
+    /// Whether members are sorted by the filters, and not only those of each provider.
+    fn sorts_all(&self) -> bool {
+        // The members it names count as those of one more provider.
+        let sources = self.providers.len() + usize::from(!self.proxies.is_empty());
+        sources > 1 && self.filters.len() > 1
+    }
+
+    /// How many members stay the first ones whatever a provider has, if these are picked from what comes before it.
+    pub(crate) fn sure<T: Member>(&self, before: &[T]) -> usize {
+        match &*self.filters {
+            [first, ..] if self.sorts_all() => {
+                let is_first = |one: &&T| matches(first, one.outbound().name());
+                before.iter().take_while(is_first).count()
+            }
+            _ => before.len(),
+        }
+    }
 }
 
 impl Outbounds {
@@ -238,7 +254,11 @@ impl Outbounds {
     }
 
     /// Reads one of `proxy-groups`. All that it names has to be there already.
-    pub(super) fn read_group(&self, map: &Map<Value>, proxies: &[String]) -> Result<Group, Error> {
+    pub(super) fn read_group(
+        &mut self,
+        map: &Map<Value>,
+        proxies: &[String],
+    ) -> Result<Group, Error> {
         let mut fields = GroupFields::default();
         if fields::read(map, Names::AnyCase, &mut fields).is_err()
             || fields.kind.is_empty()
@@ -284,6 +304,8 @@ impl Outbounds {
         }
         let expected_status = ranges(&fields.expected_status).map_err(|why| wrong(why.0))?;
 
+        // Members of a provider are tested with the page that the profile has for the group, and not with the usual one.
+        let own_page = (fields.url.clone(), fields.interval);
         let mut test_url = "";
         for name in &fields.providers {
             match self.providers.get(name) {
@@ -350,6 +372,12 @@ impl Outbounds {
         let exclude_filters =
             filters(&fields.exclude_filter, "excludeFilter").map_err(|why| wrong(why.0))?;
         let or_usual = |number: isize, usual| if number == 0 { usual } else { number };
+        let (url, interval) = own_page;
+        for name in &fields.providers {
+            if let Some(provider) = self.providers.get_mut(name) {
+                provider.add_page(&url, &expected_status, &fields.filter, interval);
+            }
+        }
         Ok(Group {
             kind,
             proxies: fields.proxies,

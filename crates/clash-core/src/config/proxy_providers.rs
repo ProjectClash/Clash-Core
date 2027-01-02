@@ -54,6 +54,33 @@ fields! {
     }
 }
 
+/// A page that proxies are tested with.
+#[derive(Clone, Debug, Default)]
+pub struct Page {
+    /// Where it is.
+    pub url: String,
+    /// The answers that count as working.
+    pub expected: Ranges<u16>,
+    /// The names of the proxies it is for. Empty for all.
+    filters: Vec<Regex>,
+}
+
+impl Page {
+    /// A page for all proxies.
+    pub(crate) fn new(url: &str, expected: &Ranges<u16>) -> Self {
+        Self {
+            url: url.trim().to_owned(),
+            expected: expected.clone(),
+            filters: Vec::new(),
+        }
+    }
+
+    /// Whether a proxy is tested with it.
+    pub(crate) fn is_for(&self, name: &str) -> bool {
+        self.filters.is_empty() || self.filters.iter().any(|filter| matches(filter, name))
+    }
+}
+
 /// One of `proxy-providers`: a file that lists proxies.
 #[derive(Debug)]
 pub struct ProxyProvider {
@@ -67,6 +94,10 @@ pub struct ProxyProvider {
     pub health_check: HealthCheck,
     /// The answers that count as working.
     pub expected_status: Ranges<u16>,
+    /// The pages of the groups that use it.
+    pub pages: Vec<Page>,
+    /// How often its proxies are tested, in seconds. 0 for not at all. If it does not say so itself, a group does.
+    pub test_interval: isize,
     /// The proxies of an `inline` provider, or those of `payload`, which stand in until the file is there.
     pub proxies: Vec<Arc<Outbound>>,
     /// What to change in each proxy.
@@ -114,6 +145,12 @@ impl ProxyProvider {
             name: name.to_owned(),
             source,
             interval: fields.interval,
+            pages: Vec::new(),
+            test_interval: if health_check.url.is_empty() {
+                0
+            } else {
+                health_check.interval
+            },
             health_check,
             expected_status,
             proxies: Vec::new(),
@@ -129,6 +166,35 @@ impl ProxyProvider {
             provider.proxies = provider.take(&fields.payload)?;
         }
         Ok(provider)
+    }
+
+    /// Notes that a group uses it, and has a page of its own. Where two groups have the same one, that of the first counts,
+    /// and it is for all proxies that either has a filter for.
+    pub(super) fn add_page(
+        &mut self,
+        url: &str,
+        expected: &Ranges<u16>,
+        filter: &str,
+        interval: isize,
+    ) {
+        let page = Page::new(url, expected);
+        if page.url.is_empty() || page.url == self.health_check.url {
+            return;
+        }
+        if self.test_interval == 0 {
+            self.test_interval = interval;
+        }
+        let parts = filter.trim().split('`').map(str::trim);
+        // One that is broken is an error of the group.
+        let own = parts
+            .filter(|part| !part.is_empty())
+            .filter_map(|part| pattern::compile(part, false).ok());
+        let at = self.pages.iter().position(|known| known.url == page.url);
+        let at = at.unwrap_or_else(|| {
+            self.pages.push(page);
+            self.pages.len() - 1
+        });
+        self.pages[at].filters.extend(own);
     }
 
     /// Reads the file of the provider: a list under the key `proxies`, or share links. It may be encrypted with age.

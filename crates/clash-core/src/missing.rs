@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use crate::config::{Config, NameServer, Outbound, Source, Transport};
+use crate::config::{Config, GroupKind, NameServer, Outbound, Source, Transport};
 use crate::outbound;
 use crate::process;
 use crate::rules::{Rule, RuleList};
@@ -34,6 +34,18 @@ fn parts_on(config: &Config, knows_process: bool) -> Vec<String> {
     ]
     .iter()
     .any(|address| !address.is_empty());
+    let has_choice = |outbound: &Arc<Outbound>| match &**outbound {
+        // That one is there without being asked for.
+        Outbound::Group(group) if group.name == "GLOBAL" => false,
+        Outbound::Group(group) => {
+            group.kind == GroupKind::Select && config.outbounds.members(group).len() > 1
+        }
+        Outbound::Proxy(_) => false,
+    };
+    let has_proxies = |is_from: fn(&Source) -> bool| {
+        let mut providers = config.outbounds.providers.values();
+        providers.any(|one| is_from(&one.source))
+    };
     let dns = &config.dns;
     let policies = dns.policy.iter().chain(&dns.proxy_policy);
     let mut servers = [
@@ -71,10 +83,21 @@ fn parts_on(config: &Config, knows_process: bool) -> Vec<String> {
     let parts = [
         ("external-controller", has_api),
         (
+            "switching the members of select groups",
+            config.outbounds.by_name.values().any(has_choice),
+        ),
+        (
             "name servers over HTTP/3, QUIC, DHCP, Tailscale or EasyTier",
             profile.dns.enable && servers.any(is_unknown),
         ),
-        ("proxy-providers", !config.outbounds.providers.is_empty()),
+        (
+            "proxy-providers of type http",
+            has_proxies(|source| matches!(source, Source::Http { .. })),
+        ),
+        (
+            "proxy-providers of type file",
+            has_proxies(|source| matches!(source, Source::File(_))),
+        ),
         (
             "rule-providers of type http",
             has_rule_sets(|source| matches!(source, Source::Http { .. })),
@@ -187,8 +210,8 @@ proxies: [{name: a, type: http, server: a, port: 1}, {name: b, type: http, serve
 proxy-providers: {d: {type: inline, payload: [{name: d, type: direct}]}}";
         let wanted = [
             "external-controller",
+            "switching the members of select groups",
             "name servers over HTTP/3, QUIC, DHCP, Tailscale or EasyTier",
-            "proxy-providers",
             "store-fake-ip",
             "proxies of type Http",
         ];
@@ -234,8 +257,16 @@ proxy-providers: {d: {type: inline, payload: [{name: d, type: direct}]}}";
                 servers,
             ),
             (
-                "proxy-providers: {a: {type: inline, payload: [{name: a, type: direct}]}}",
-                "proxy-providers",
+                "proxy-providers: {a: {type: http, url: 'https://example.com/a', path: a}}",
+                "proxy-providers of type http",
+            ),
+            (
+                "proxy-providers: {a: {type: file, path: a}}",
+                "proxy-providers of type file",
+            ),
+            (
+                "proxy-groups: [{name: g, type: select, proxies: [DIRECT, REJECT]}]",
+                "switching the members of select groups",
             ),
             (
                 "rule-providers: {a: {type: http, behavior: domain, url: 'https://example.com/a'}}",
@@ -281,6 +312,11 @@ proxy-providers: {d: {type: inline, payload: [{name: d, type: direct}]}}";
         }
         let groups = "proxy-groups: [{name: g, type: url-test, proxies: [DIRECT, REJECT]}]";
         assert!(parts(&config(groups)).is_empty());
+        // There is nothing to switch.
+        let one = "proxy-groups: [{name: g, type: select, proxies: [DIRECT]}]";
+        assert!(parts(&config(one)).is_empty());
+        let inline = "proxy-providers: {a: {type: inline, payload: [{name: a, type: direct}]}}";
+        assert!(parts(&config(inline)).is_empty());
         let inline = "rule-providers: {a: {type: inline, behavior: domain, payload: [a.example]}}";
         assert!(parts(&config(inline)).is_empty());
     }

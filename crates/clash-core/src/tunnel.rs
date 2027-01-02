@@ -11,10 +11,11 @@ use std::time::{Duration, SystemTime};
 use tokio::io::ReadBuf;
 use tokio::sync::Notify;
 use tokio::task::JoinSet;
+use tokio::time::error::Elapsed;
 use tokio::time::{Instant, sleep, timeout_at};
 
 use crate::config::raw::{FindProcessMode, Mode};
-use crate::config::{Config, HostValue, IpVersion, Outbound, ProxyKind};
+use crate::config::{Config, HostValue, IpVersion, Outbound, Proxy, ProxyKind};
 use crate::dns::{self, Names, Resolver, Whose};
 use crate::log::Log;
 use crate::outbound::{self, Failure};
@@ -23,7 +24,7 @@ use crate::ports::Port;
 use crate::process;
 use crate::rules::{Connection, Inbound, Looked, Need, Network, Rule, RuleList, RuleType};
 use crate::socket::Setup;
-use crate::stations::{Station, Stations};
+use crate::stations::{Chain, Station, Stations};
 use crate::stream::{BoxStream, Counted, Holding, Traffic};
 
 /// How long it may take to get to a target.
@@ -385,9 +386,10 @@ impl Tunnel {
                     let chain = self
                         .stations
                         .chain(station, Some(&session.connection), false);
-                    if chain[0].kind() == Some(ProxyKind::Pass) {
+                    let last = &chain.stations[0];
+                    if last.kind() == Some(ProxyKind::Pass) {
                         self.log
-                            .debug(|| format!("{} match Pass rule", chain[0].name()));
+                            .debug(|| format!("{} match Pass rule", last.name()));
                         continue;
                     }
                     let is_udp = session.connection.network == Network::Udp;
@@ -434,7 +436,8 @@ impl Tunnel {
             .await
     }
 
-    async fn connect_until(
+    /// The same, with a time of its own for it.
+    pub(crate) async fn connect_until(
         self: &Arc<Self>,
         station: &Arc<Station>,
         session: &Session,
@@ -443,38 +446,47 @@ impl Tunnel {
         let chain = self
             .stations
             .chain(station, Some(&session.connection), true);
-        let Outbound::Proxy(proxy) = &*chain[0].outbound else {
-            return Err(outbound::no_member(&chain[0].outbound));
-        };
+        let proxy = self.last_of(&chain)?;
         let opened = timeout_at(end, outbound::connect(self, proxy, session)).await;
-        match opened.unwrap_or_else(|_| Err("context deadline exceeded".into())) {
-            Ok(stream) => {
-                Stations::note_success(&chain);
-                Ok((stream, Way { chain }))
-            }
-            Err(why) => {
-                Stations::note_failure(self, &chain, &why);
-                Err(why)
-            }
-        }
+        self.opened(chain.stations, Network::Tcp, opened)
     }
 
     /// Opens a way for packets through the last of some stations. The first packet goes to `to`.
     pub(crate) async fn open_packets(
         self: &Arc<Self>,
-        chain: Vec<Arc<Station>>,
+        chain: Chain,
         session: &Session,
         to: IpAddr,
         end: Instant,
     ) -> Result<(BoxPackets, Way), Failure> {
-        let Outbound::Proxy(proxy) = &*chain[0].outbound else {
-            return Err(outbound::no_member(&chain[0].outbound));
-        };
+        let proxy = self.last_of(&chain)?;
         let opened = timeout_at(end, outbound::packets(self, proxy, session, to)).await;
+        self.opened(chain.stations, Network::Udp, opened)
+    }
+
+    /// The proxy at the end of a way, unless nothing may go there.
+    pub(crate) fn last_of<'a>(self: &Arc<Self>, chain: &'a Chain) -> Result<&'a Proxy, Failure> {
+        let last = &chain.stations[0];
+        match (&chain.refusal, &*last.outbound) {
+            (None, Outbound::Proxy(proxy)) => Ok(proxy),
+            (refusal, _) => {
+                Stations::note_refusal(self, last);
+                Err(refusal.clone().unwrap_or_else(|| "no way out".into()))
+            }
+        }
+    }
+
+    /// Notes whether a way came about.
+    fn opened<T>(
+        self: &Arc<Self>,
+        chain: Vec<Arc<Station>>,
+        network: Network,
+        opened: Result<Result<T, Failure>, Elapsed>,
+    ) -> Result<(T, Way), Failure> {
         match opened.unwrap_or_else(|_| Err("context deadline exceeded".into())) {
-            Ok(packets) => Ok((packets, Way { chain })),
+            Ok(way) => Ok((way, Way { chain })),
             Err(why) => {
-                Stations::note_failure(self, &chain, &why);
+                Stations::note_failure(self, &chain, network, &why);
                 Err(why)
             }
         }

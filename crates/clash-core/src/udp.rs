@@ -205,7 +205,9 @@ async fn serve(
     let open = || async {
         let end = Instant::now() + DIAL_TIMEOUT;
         let chain = (tunnel.stations).chain(&route.station, Some(&session.connection), true);
-        let how = Lookup::of(&chain[0]);
+        // Nobody is asked for an address that nothing may go to.
+        tunnel.last_of(&chain)?;
+        let how = Lookup::of(&chain.stations[0]);
         let ip = if is_told {
             session.connection.dst_ip
         } else {
