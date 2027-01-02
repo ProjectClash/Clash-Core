@@ -7,8 +7,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU16, AtomicUsize, Ordering::SeqCst};
-use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use clash_core::config::raw::Profile;
@@ -18,7 +18,7 @@ use clash_core::{Core, Speaks};
 use common::{names, read, said};
 use serde::Deserialize;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::{TcpListener, TcpSocket, TcpStream, UdpSocket};
+use tokio::net::{TcpListener, TcpStream, UdpSocket};
 use tokio::time::{sleep, timeout};
 
 const LOCAL: (Ipv4Addr, u16) = (Ipv4Addr::LOCALHOST, 0);
@@ -278,7 +278,7 @@ async fn hear(core: SocketAddr, to: SocketAddr, said: &[u8]) -> Vec<u8> {
 
 /// Goes by each kind of group, whose first member is a server that is not there where the kind finds the one that is.
 async fn check_groups(name: &str, case: &Case, target: &Target) {
-    let gone = nobody().await;
+    let gone = free_port();
     for kind in ["select", "url-test", "fallback", "load-balance"] {
         let all = if kind == "select" { "way" } else { "gone, way" };
         let profile = format!(
@@ -467,17 +467,7 @@ async fn it_speaks_to_servers_of_the_reference() {
     assert_eq!(failed, 0, "cases failed");
 }
 
-/// A port that nobody listens on, and that nobody else gets while these tests run.
-async fn nobody() -> u16 {
-    static HELD: Mutex<Vec<TcpSocket>> = Mutex::new(Vec::new());
-    let socket = TcpSocket::new_v4().expect("a socket");
-    socket.bind(LOCAL.into()).expect("a port");
-    let port = socket.local_addr().expect("an address").port();
-    HELD.lock().expect("no panic").push(socket);
-    port
-}
-
-/// A free port for the core to open, below those that the system gives out.
+/// A port that nobody listens on and nobody else gets, below those that the system gives out.
 fn free_port() -> u16 {
     static NEXT: AtomicU16 = AtomicU16::new(0);
     // Another run of these tests at the same time starts elsewhere.
@@ -564,9 +554,17 @@ async fn all_failing(own: u16) -> Vec<Failing> {
     const VLESS: &str = "type: vless, uuid: a, udp: true";
     const TROJAN: &str = "type: trojan, password: a, udp: true";
     const BOTH: &[&str] = &["A", "AAAA"];
-    let gone = nobody().await;
+    let gone = free_port();
     let silent = server(b"", false).await;
     let rude = server(b"", true).await;
+    let tls = names::serve(&names::Notes::default())
+        .await
+        .expect("servers");
+    let tls = tls
+        .iter()
+        .find(|(name, _)| *name == "tls")
+        .expect("one with TLS")
+        .1;
     let odd = server(b"HTTP/1.1 400 Bad Request\r\n\r\n", false).await;
     let way = |options: &str| format!("proxies: [{{name: way, {options}}}]");
     let at = |port: u16| format!("server: 127.0.0.1, port: {port}");
@@ -607,6 +605,14 @@ async fn all_failing(own: u16) -> Vec<Failing> {
         way(&format!("{}, {TROJAN}", at(own))),
         &[],
     );
+    add(
+        "nobody signed its certificate",
+        way(&format!("{}, {TROJAN}", at(tls))),
+        &[],
+    );
+    let pinned = format!("{}, {TROJAN}, fingerprint: {}", at(tls), "00".repeat(32));
+    add("its certificate is another", way(&pinned), &[]);
+    add("its port is 0", way(&format!("{}, {VLESS}", at(0))), &[]);
     add(
         "its port is none",
         way(&format!("server: 127.0.0.1, port: 70000, {VLESS}")),
@@ -661,6 +667,8 @@ proxy-groups: [{{name: way, type: select, use: [p]}}]",
     add("its dialer leads back to it by another", around, &[]);
     let dead = format!(", {{name: b, {}, {VLESS}}}", at(gone));
     add("nobody is there for its dialer", by("b", &dead), &[]);
+    let none = format!(", {{name: b, server: 127.0.0.1, port: 70000, {VLESS}}}");
+    add("the port of its dialer is none", by("b", &none), &[]);
     let unspoken = format!(", {{name: b, {}, type: ssh, username: a}}", at(own));
     add("its dialer is not spoken", by("b", &unspoken), &[]);
     add("its dialer refuses", by("REJECT", ""), &[]);
@@ -742,7 +750,32 @@ rules: ['MATCH,{target}']",
         done.expect("a case");
         count += 1;
     }
-    assert!(count > 50, "only {count}");
+    assert_eq!(count, 2 * 32);
+}
+
+/// The servers of DNS are only reached through a proxy whose own name they would have to tell. Nobody else is asked for it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_name_that_only_the_proxy_could_tell_is_not_found() {
+    let (looked, aim) = (
+        names::Notes::default(),
+        Target::open().await.expect("a target"),
+    );
+    let ports: BTreeMap<_, _> = names::serve(&looked)
+        .await
+        .expect("servers")
+        .into_iter()
+        .collect();
+    let (names, server) = (ports["names"], ports["vless"]);
+    let profile = format!(
+        "dns: {{enable: true, use-system-hosts: false, nameserver: ['udp://127.0.0.1:{names}#way', 'tcp://127.0.0.1:{names}#way'],
+  default-nameserver: ['127.0.0.1:{names}']}}
+proxies: [{{name: way, type: vless, server: {NAME}, port: {server}, uuid: a, udp: true}}]
+rules: ['MATCH,way']"
+    );
+    let (_core, core) = start_with(&profile).await;
+    try_out("only it knows its name", core, &aim).await;
+    assert_eq!(aim.count(), 0);
+    assert!(looked.lock().expect("no panic").is_empty());
 }
 
 /// A group that finds the member that works cannot tell whether one does that needs what is not done yet. It has to stop
@@ -767,7 +800,7 @@ async fn no_group_goes_around_an_option_that_is_not_spoken() {
         for kind in ["fallback", "url-test", "load-balance"] {
             let (streams, packets) = (aim.streams, aim.packets);
             tasks.spawn(async move {
-                let gone = nobody().await;
+                let gone = free_port();
                 let profile = format!(
                     "proxies: [{{name: way, server: 127.0.0.1, port: {gone}, udp: true, {proxy}}}]
 proxy-groups: [{{name: g, type: {kind}, proxies: [way, DIRECT], url: 'http://127.0.0.1:{gone}/', interval: 300}}]
@@ -849,7 +882,7 @@ impl World {
         ports.push(("web", web.local_addr()?.port()));
         ports.push(("packets", packets.local_addr()?.port()));
         ports.extend([
-            ("nobody", nobody().await),
+            ("nobody", free_port()),
             ("MIXED", free_port()),
             ("DNS", free_port()),
         ]);
@@ -1052,6 +1085,11 @@ async fn the_core_tells_what_the_reference_tells() {
     assert!(tells && cases.len() > 50);
     let mut tasks = tokio::task::JoinSet::new();
     for (name, script) in cases {
+        // Only Linux says of port 0 that nobody is there.
+        if !cfg!(target_os = "linux") && ["fails/port-0", "fails/dialer/no-port"].contains(&&*name)
+        {
+            continue;
+        }
         let want = answers.cases.remove(&name).expect("an answer");
         tasks.spawn(async move { (tell(&script).await.expect("a core"), want, name) });
     }
