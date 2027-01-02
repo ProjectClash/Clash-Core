@@ -1,5 +1,6 @@
 //! Joins a client with its target.
 
+use std::collections::VecDeque;
 use std::future::poll_fn;
 use std::io::{self, ErrorKind};
 use std::mem::MaybeUninit;
@@ -21,8 +22,8 @@ const FAREWELL: Duration = Duration::from_secs(5);
 pub const ROOM: usize = 64 * 1024;
 /// While bytes wait, their sender is listened to until it has filled up the piece of this size that the receiver is at.
 const AHEAD: usize = 16 * 1024;
-/// Memory for bytes that wait is changed for less once they fill only one part of so many.
-const SPARE: usize = 8;
+/// What a direction that has to wait may hold beyond twice what waits. Less is not worth a move.
+const SPARE: usize = 256;
 /// How many times a direction reads and writes before others get their turn.
 const TURN: u64 = 32;
 
@@ -80,8 +81,9 @@ impl Room for Vec<u8> {
 
 /// What was read and the receiver did not take yet.
 struct Waiting {
-    bytes: Vec<u8>,
-    /// How much of it was written since.
+    /// In the order in which they go, and never none. Only the last one may have room for more.
+    pieces: VecDeque<Vec<u8>>,
+    /// How much of the first piece was written since.
     written: usize,
     /// How much the receiver took since it last had everything.
     passed: usize,
@@ -89,43 +91,77 @@ struct Waiting {
 
 impl Waiting {
     fn left(&self) -> usize {
-        self.bytes.len() - self.written
+        self.pieces.iter().map(Vec::len).sum::<usize>() - self.written
     }
 
-    /// Takes bytes in behind what is left of earlier.
-    fn add(&mut self, bytes: &[u8]) {
-        if self.bytes.capacity() - self.bytes.len() < bytes.len() {
-            // Twice as much each time, or many small pieces would be moved again and again.
-            self.resize((self.left() + bytes.len()).max(2 * self.left()));
-        }
-        self.bytes.extend_from_slice(bytes);
+    fn held(&self) -> usize {
+        self.pieces.iter().map(Vec::capacity).sum()
     }
 
-    /// Moves what is left to memory for so many bytes.
-    fn resize(&mut self, capacity: usize) {
-        let mut bytes = Vec::with_capacity(capacity);
-        bytes.extend_from_slice(&self.bytes[self.written..]);
-        (self.bytes, self.written) = (bytes, 0);
+    /// What goes next: nothing only if nothing is left.
+    fn first(&self) -> &[u8] {
+        &self.pieces[0][self.written..]
     }
 
-    /// Notes what the receiver took. Memory that what is left does not need any more goes.
+    /// Notes what the receiver took of the first piece. Its memory goes with the last byte, if there is another one.
     fn take(&mut self, count: usize) {
         self.written += count;
         self.passed += count;
-        if 0 < self.left() && self.left() < self.bytes.capacity() / SPARE {
-            self.resize(self.left());
+        if self.written == self.pieces[0].len() && self.pieces.len() > 1 {
+            self.pieces.pop_front();
+            self.written = 0;
+        }
+    }
+
+    /// Takes bytes in behind what is left of earlier, which stays where it is.
+    fn add(&mut self, bytes: &[u8]) {
+        let last = self.pieces.len() - 1;
+        let last = &mut self.pieces[last];
+        let (here, more) = bytes.split_at(bytes.len().min(last.capacity() - last.len()));
+        last.extend_from_slice(here);
+        if !more.is_empty() {
+            // With room for what comes later, as much as may be held. So few pieces take many small reads.
+            let most = most_for(self.left() + more.len());
+            let size = most.saturating_sub(self.held()).max(more.len());
+            let mut piece = Vec::with_capacity(size);
+            piece.extend_from_slice(more);
+            self.pieces.push_back(piece);
+        }
+    }
+
+    /// Gives back memory that is not needed for what is left, before that has to wait.
+    fn fit(&mut self) {
+        let most = most_for(self.left());
+        if self.held() <= most {
+            return;
+        }
+        // Room at the end goes first, as the bytes can stay where they are.
+        if let Some(last) = self.pieces.back_mut() {
+            last.shrink_to_fit();
+        }
+        // Now more was written of the first piece than all that is left. So fewer bytes are moved than were written since
+        // the last move, and each byte that passes pays for one at most.
+        if self.held() > most {
+            self.pieces[0] = self.first().to_vec();
+            self.written = 0;
         }
     }
 
     /// Gives empty memory for `size` bytes, once nothing is left.
     fn empty(&mut self, size: usize) -> &mut Vec<u8> {
-        self.bytes.clear();
         (self.written, self.passed) = (0, 0);
-        if self.bytes.capacity() < size {
-            self.bytes = Vec::with_capacity(size);
+        let piece = &mut self.pieces[0];
+        piece.clear();
+        if piece.capacity() < size {
+            *piece = Vec::with_capacity(size);
         }
-        &mut self.bytes
+        piece
     }
+}
+
+/// How much may be held while so many bytes wait.
+fn most_for(left: usize) -> usize {
+    2 * left + SPARE
 }
 
 /// One direction of a connection.
@@ -184,8 +220,7 @@ impl Way {
         let (size, end) = (self.size as usize, self.moves + TURN);
         while self.moves < end {
             let is_all = if let Some(mut waiting) = self.waiting.take() {
-                let count = self.write(cx, to, &waiting.bytes[waiting.written..])?;
-                waiting.take(count);
+                self.write_waiting(cx, to, &mut waiting)?;
                 let left = waiting.left();
                 let is_all = if left == 0 {
                     // What comes next may have to wait as well, and is read to where it can stay.
@@ -201,6 +236,10 @@ impl Way {
                     false
                 };
                 if waiting.left() > 0 {
+                    // However it came to this: nobody knows when the receiver goes on.
+                    if left > 0 || self.moves >= end {
+                        waiting.fit();
+                    }
                     self.waiting = Some(waiting);
                 }
                 if left > 0 && self.moves < end {
@@ -244,7 +283,7 @@ impl Way {
         let count = self.write(cx, to, bytes)?;
         if count < bytes.len() {
             self.waiting = Some(Box::new(Waiting {
-                bytes: bytes[count..].to_vec(),
+                pieces: [bytes[count..].to_vec()].into(),
                 written: 0,
                 passed: count,
             }));
@@ -288,6 +327,23 @@ impl Way {
             self.moves += 1;
         }
         Ok(count)
+    }
+
+    /// Writes what waits until the receiver takes no more for now.
+    fn write_waiting(
+        &mut self,
+        cx: &mut Context<'_>,
+        to: &mut (impl AsyncWrite + Unpin),
+        waiting: &mut Waiting,
+    ) -> io::Result<()> {
+        loop {
+            let size = waiting.first().len();
+            let count = self.write(cx, to, waiting.first())?;
+            waiting.take(count);
+            if count < size || waiting.first().is_empty() {
+                return Ok(());
+            }
+        }
     }
 
     /// Reads until there is no more for now, or no room, or others have to get their turn. Tells whether it was the first:
@@ -1121,8 +1177,8 @@ mod tests {
                 reads <= ALL / 16_384 + 1,
                 "{reads} reads, {takes} at a time"
             );
-            // Once out of the room on the stack. After that only what is left of memory that was mostly given back.
-            let most = 65_536 + ALL / 7;
+            // Once out of the room on the stack. After that only what is left of memory of which more than half is given back.
+            let most = 65_536 + ALL;
             assert!(moved <= most, "{moved} bytes moved, {takes} at a time");
         }
     }
@@ -1131,10 +1187,37 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn small_pieces_that_wait_are_not_moved_again_and_again() {
         const ALL: usize = 1 << 18;
-        for takes in [1, 16, 1000] {
-            let (reads, moved) = cost(ALL, 16, takes).await;
-            assert!(reads <= ALL / 16 + 1, "{reads} reads, {takes} at a time");
-            assert!(moved <= 3 * ALL, "{moved} bytes moved, {takes} at a time");
+        for each in [16, 100, 1000, 1460, 8300] {
+            for takes in [1, 16, 1000, 8192] {
+                let what = format!("{each} come and {takes} go at a time");
+                let (reads, moved) = cost(ALL, each, takes).await;
+                // The turn of a direction ends with some of them.
+                assert!(reads <= ALL / each + 17, "{reads} reads, {what}");
+                // As above, and not once more for what comes behind.
+                let most = 65_536 + ALL;
+                assert!(moved <= most, "{moved} bytes moved, {what}");
+            }
+        }
+    }
+
+    /// Each piece of memory costs a write of its own.
+    #[test]
+    fn small_pieces_that_wait_share_their_memory() {
+        // Each time only so many come, and the receiver takes none, or as many, or half.
+        for each in [1, 16, 100, 1000] {
+            for takes in [0, each, each / 2] {
+                let (mut from, mut to) = (Script::new(&[], &[]), Script::new(&[], &[]));
+                let mut way = Way::new(ROOM);
+                let mut cx = Context::from_waker(std::task::Waker::noop());
+                let mut most = 0;
+                for _ in 0..(20_000 / each) {
+                    from.says.push_back(each);
+                    to.takes.extend([takes, 0]);
+                    assert!(way.poll_pass(&mut cx, &mut from, &mut to).is_pending());
+                    most = most.max(way.waiting.as_ref().map_or(0, |it| it.pieces.len()));
+                }
+                assert!(0 < most && most <= 10, "{most} pieces, {each} and {takes}");
+            }
         }
     }
 
@@ -1154,8 +1237,8 @@ mod tests {
             // Or what tokio lets a task do before others get their turn would be used up.
             tokio::task::yield_now().await;
             let _ = way.poll_pass(&mut cx, &mut source, &mut near);
-            let (waits, holds) = (way.waiting.as_ref())
-                .map_or((0, 0), |waiting| (waiting.left(), waiting.bytes.capacity()));
+            let (waits, holds) =
+                (way.waiting.as_ref()).map_or((0, 0), |waiting| (waiting.left(), waiting.held()));
             assert!(holds <= 2 * waits + SPARE, "{holds} bytes for {waits}");
             seen = seen.max(holds);
             passed += far.read(&mut [0; 1000]).await.unwrap();
@@ -1251,8 +1334,8 @@ mod tests {
         for _ in 0..takes.len() + says.len() + 3 {
             assert!(way.poll_pass(&mut cx, &mut from, &mut to).is_pending());
             let holds;
-            (left, holds) = (way.waiting.as_ref())
-                .map_or((0, 0), |waiting| (waiting.left(), waiting.bytes.capacity()));
+            (left, holds) =
+                (way.waiting.as_ref()).map_or((0, 0), |waiting| (waiting.left(), waiting.held()));
             assert_eq!(left, from.said - to.taken.len(), "{what}");
             let most = 2 * left + SPARE;
             assert!(holds <= most, "{what}: {holds} bytes for {left}");
