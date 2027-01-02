@@ -1,23 +1,23 @@
 //! Lets clients talk to the core as `parity/traffic` has it, and compares what they read with the answers of the reference.
 
 use std::collections::{BTreeMap, HashSet};
-use std::io;
 use std::net::{Ipv4Addr, SocketAddr};
-use std::ops::{Deref, Range};
+use std::ops::{Deref, Range, RangeInclusive};
 use std::path::Path;
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
+use std::{fmt, io};
 
 use clash_core::Core;
 use clash_core::config::raw::Profile;
 use clash_core::config::{Config, Surroundings};
 use serde::Deserialize;
-use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
-use tokio::net::{TcpListener, TcpStream, UdpSocket};
+use tokio::net::{TcpListener, TcpSocket, TcpStream, UdpSocket};
 use tokio::runtime::Runtime;
-use tokio::task::JoinHandle;
+use tokio::task::{JoinHandle, JoinSet};
 use tokio::time::timeout;
 
 mod common;
@@ -306,34 +306,269 @@ async fn web(world: Arc<World>, stream: TcpStream) -> io::Result<()> {
     }
 }
 
-/// The ports of these tests. Linux gives out those from 32768 on by itself, macOS those from 49152 on, so no connection
-/// gets one of these. The oracle takes its own from 20000 to 25999, which the claims stay below, too.
-const PORTS: Range<u16> = 10_000..15_000;
+/// The ports of these tests. Runs at the same time are kept apart by claims. Everybody else is kept away by what `unused`
+/// holds, and by where these lie: a system gives out ports from 32768 (Linux) or 49152 (macOS) on by itself, if nobody has
+/// set it up in another way. The oracle takes its own from 20000 to 25999, which the claims stay below, too.
+const PORTS: Range<u16> = 10_000..14_999;
 /// As long as a port is in use, someone listens on the one that lies this far above it.
-const CLAIMS: u16 = PORTS.end - PORTS.start;
+const CLAIMS: u16 = 5_000;
+/// Nobody's port. Who has claimed it has the turn.
+#[cfg(not(target_os = "linux"))]
+const TURN: u16 = PORTS.end;
 
 /// Ports that are taken from `PORTS`, each by nobody else, in this run of the tests and in any other. A claim ends with
 /// the process at the latest, however that ends.
 #[derive(Default)]
 struct Claims(Vec<std::net::TcpListener>);
 
-/// Fails with `AddrInUse` if somebody has the port, for streams or packets.
-fn unused(port: u16) -> io::Result<()> {
-    let address = (Ipv4Addr::LOCALHOST, port);
-    std::net::TcpListener::bind(address)?;
-    std::net::UdpSocket::bind(address)?;
-    // On macOS it can be opened although somebody listens on it at all addresses.
-    match std::net::TcpStream::connect(address) {
-        Ok(_) => Err(io::ErrorKind::AddrInUse.into()),
-        Err(error) if error.kind() == io::ErrorKind::ConnectionRefused => Ok(()),
-        Err(error) => Err(error),
+/// A port that nobody gets, by choice or from the system, until the core opens it.
+struct Hold {
+    /// Bound as the core will do it, and never listening. On Linux the core can open the port beside it, while the system
+    /// gives a port at which anybody is bound to nobody, neither for a connection nor for a server.
+    streams: Option<TcpSocket>,
+    /// For packets. At 127.0.0.1 nothing can be open beside it, not even the core.
+    packets: Option<std::net::UdpSocket>,
+}
+
+impl Hold {
+    /// Lets the core open the port, and keeps what can be kept beside that.
+    ///
+    /// On Linux the port is then held for packets at 127.0.0.2. The system gives it to no socket for all addresses while
+    /// that is there, only to one that asks for a port of 127.0.0.1 itself, and nothing here does that for packets.
+    ///
+    /// macOS has no such address, and does not refuse a connection to a port that is only bound. It needs neither, as none
+    /// of the ports that the system gives out is used there.
+    fn let_go(self) -> io::Result<Self> {
+        let (mut streams, mut packets) = (None, None);
+        if let (true, Some(own)) = (cfg!(target_os = "linux"), &self.packets) {
+            let port = own.local_addr()?.port();
+            streams = self.streams;
+            packets = match std::net::UdpSocket::bind((Ipv4Addr::new(127, 0, 0, 2), port)) {
+                // Whoever has it there keeps the others away, too.
+                Err(error) if error.kind() == io::ErrorKind::AddrInUse => None,
+                beside => Some(beside?),
+            };
+        }
+        Ok(Self { streams, packets })
     }
+}
+
+/// Fails with `AddrInUse` if somebody has the port, for streams or packets. Until the end of what it gives nobody else can
+/// have it. What the core can open is free here, too: a connection of an earlier run that still waits is no obstacle.
+fn unused(port: u16) -> io::Result<Hold> {
+    let (own, all) = ((Ipv4Addr::LOCALHOST, port), (Ipv4Addr::UNSPECIFIED, port));
+    let streams = TcpSocket::new_v4()?;
+    streams.set_reuseaddr(true)?;
+    streams.bind(all.into())?;
+    // macOS does not see at all addresses who listens at one of them.
+    std::net::TcpListener::bind(own)?;
+    let packets = std::net::UdpSocket::bind(own)?;
+    Ok(Hold {
+        streams: Some(streams),
+        packets: Some(packets),
+    })
 }
 
 /// Fails with `AddrInUse` if somebody works with the port, whether it is open already or not.
 fn claim(port: u16) -> io::Result<std::net::TcpListener> {
     std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, port + CLAIMS))
 }
+
+/// What the system gives out by itself, if that cannot be held against it.
+#[cfg(target_os = "linux")]
+static GIVEN_OUT: RangeInclusive<u16> = RangeInclusive::new(1, 0);
+#[cfg(not(target_os = "linux"))]
+static GIVEN_OUT: LazyLock<RangeInclusive<u16>> = LazyLock::new(|| {
+    let names = ["first", "last"].map(|name| format!("net.inet.ip.portrange.{name}"));
+    let said = std::process::Command::new("sysctl")
+        .arg("-n")
+        .args(names)
+        .output();
+    let said = String::from_utf8(said.expect("sysctl").stdout).expect("text");
+    let mut ends: Vec<u16> = (said.split_whitespace())
+        .map(|end| end.parse().expect("a port"))
+        .collect();
+    ends.sort_unstable();
+    ends[0]..=ends[1]
+});
+
+/// Reads until the other side is gone, in whatever way.
+async fn end_of(mut stream: impl AsyncRead + Unpin) {
+    let _ = tokio::io::copy(&mut stream, &mut tokio::io::sink()).await;
+}
+
+/// The turn among all runs on this machine. Its name is not one of a port, so that the system cannot give it to anybody, and
+/// it ends with the process at the latest.
+#[cfg(target_os = "linux")]
+mod turn {
+    use std::io;
+    use std::os::linux::net::SocketAddrExt;
+    use std::os::unix::net::{SocketAddr, UnixListener, UnixStream};
+
+    pub type Turn = UnixListener;
+
+    fn name() -> io::Result<SocketAddr> {
+        SocketAddr::from_abstract_name("clash-core/tests/traffic")
+    }
+
+    pub fn take() -> io::Result<Turn> {
+        UnixListener::bind_addr(&name()?)
+    }
+
+    pub async fn wait() -> io::Result<()> {
+        let stream = UnixStream::connect_addr(&name()?)?;
+        stream.set_nonblocking(true)?;
+        super::end_of(tokio::net::UnixStream::from_std(stream)?).await;
+        Ok(())
+    }
+}
+#[cfg(not(target_os = "linux"))]
+mod turn {
+    use std::{io, net};
+
+    pub type Turn = net::TcpListener;
+
+    pub fn take() -> io::Result<Turn> {
+        super::claim(super::TURN)
+    }
+
+    pub async fn wait() -> io::Result<()> {
+        let there = (net::Ipv4Addr::LOCALHOST, super::TURN + super::CLAIMS);
+        super::end_of(tokio::net::TcpStream::connect(there).await?).await;
+        Ok(())
+    }
+}
+
+/// Only who has the turn waits for ports that others have while it has some itself.
+///
+/// So no two wait for each other for good. What it waits for are ports of a world that is complete, which needs no other one
+/// and ends, or of a world that is made without the turn. That one gets all its ports at once, or lets go of them and only
+/// then waits for the turn. It does so once, so nobody with the turn is passed over for ever either.
+struct Turn {
+    /// What it got so far. To wait for one of these would be to wait for itself.
+    taken: HashSet<u16>,
+    _among_runs: turn::Turn,
+    _in_this_run: tokio::sync::MutexGuard<'static, ()>,
+}
+
+impl Turn {
+    async fn come() -> io::Result<Self> {
+        static TURNS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+        let in_this_run = TURNS.lock().await;
+        let among_runs = loop {
+            match turn::take() {
+                Err(error) if error.kind() == io::ErrorKind::AddrInUse => {}
+                taken => break taken?,
+            }
+            match turn::wait().await {
+                Err(error) if is_gone(&error) => {}
+                ended => ended?,
+            }
+        };
+        Ok(Self {
+            taken: HashSet::new(),
+            _among_runs: among_runs,
+            _in_this_run: in_this_run,
+        })
+    }
+
+    /// Comes back when one of these ports may be free. Gives the reason back if nobody is there to wait for.
+    async fn wait(&self, missed: Missed) -> io::Result<()> {
+        let others = |port: &&u16| !self.taken.contains(port);
+        if one_ends(missed.claimed.iter().filter(others)).await? {
+            return Ok(());
+        }
+        Err(io::Error::other(missed))
+    }
+}
+
+/// Takes a port as `Site::take` does. With the turn it waits if others of these tests have all that fit.
+async fn take<T>(
+    turn: &mut Option<Turn>,
+    site: &mut Site<'_>,
+    name: &str,
+    open: impl Fn(u16) -> io::Result<T>,
+) -> io::Result<T> {
+    loop {
+        match (site.take(name, &open), &mut *turn) {
+            (Ok(opened), Some(turn)) => {
+                turn.taken.extend(site.claims.ports());
+                return Ok(opened);
+            }
+            (Err(error), Some(turn)) => turn.wait(error.downcast()?).await?,
+            (result, None) => return result,
+        }
+    }
+}
+
+/// Whether an error means that whoever listened there has just ended.
+fn is_gone(error: &io::Error) -> bool {
+    use io::ErrorKind::{ConnectionAborted, ConnectionRefused, ConnectionReset, NotConnected};
+    matches!(
+        error.kind(),
+        ConnectionAborted | ConnectionRefused | ConnectionReset | NotConnected
+    )
+}
+
+/// Connects to whoever has claimed a port. If nobody listens there, the system may connect a socket with itself.
+async fn reach(port: u16) -> io::Result<Option<TcpStream>> {
+    let stream = TcpStream::connect((Ipv4Addr::LOCALHOST, port + CLAIMS)).await?;
+    let is_own = stream.local_addr()? == stream.peer_addr()?;
+    Ok((!is_own).then_some(stream))
+}
+
+/// Waits until one of these claims ends. Gives `false` if there is none, but only a connection of somebody else at its place.
+async fn one_ends(claimed: impl Iterator<Item = &u16>) -> io::Result<bool> {
+    /// Each costs an open file, and any one will do.
+    const ENOUGH: usize = 32;
+    let mut ends = JoinSet::new();
+    for &port in claimed {
+        match reach(port).await {
+            Ok(Some(stream)) => {
+                ends.spawn(end_of(stream));
+            }
+            Err(error) if !is_gone(&error) => return Err(error),
+            _ if claim(port).is_ok() => return Ok(true),
+            _ => {}
+        }
+        if ends.len() == ENOUGH {
+            break;
+        }
+    }
+    Ok(ends.join_next().await.is_some())
+}
+
+/// Why there is no port for a server.
+#[derive(Debug)]
+struct Missed {
+    name: String,
+    /// Those that fit, and that somebody has claimed.
+    claimed: Vec<u16>,
+    /// Those that fit, and that somebody has who knows nothing of claims.
+    in_use: Vec<u16>,
+    /// How many were not looked at, as the system may give them to anybody.
+    given_out: usize,
+}
+
+impl fmt::Display for Missed {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self {
+            name,
+            claimed,
+            in_use,
+            given_out,
+        } = self;
+        let fit = claimed.len() + in_use.len();
+        write!(f, "no port for {name}: {fit} of {PORTS:?} fit the answer, ")?;
+        let count = claimed.len();
+        write!(f, "{count} are claimed {claimed:?}, ")?;
+        let count = in_use.len();
+        write!(f, "{count} are in use by others {in_use:?}, ")?;
+        write!(f, "and {given_out} more are for the system to give out")
+    }
+}
+
+impl std::error::Error for Missed {}
 
 /// Whether the bytes of a port may be a part of an address as text. Such a port would be seen in the address of every other
 /// server, and none that is taken after it would fit.
@@ -355,6 +590,13 @@ fn standing_in(want: &Answer) -> HashSet<u16> {
     ports
 }
 
+impl Claims {
+    fn ports(&self) -> impl Iterator<Item = u16> {
+        let addresses = self.0.iter().map(|claim| claim.local_addr());
+        addresses.map(|address| address.expect("an address").port() - CLAIMS)
+    }
+}
+
 /// What a world is built with.
 struct Site<'a> {
     world: World,
@@ -362,6 +604,8 @@ struct Site<'a> {
     want: &'a Answer,
     /// None of these fits. Without them that would show as well, but each would cost a search of the whole answer.
     standing: HashSet<u16>,
+    /// None of these is out of reach for others, nor is one whose claim would be among them.
+    given_out: RangeInclusive<u16>,
 }
 
 impl<'a> Site<'a> {
@@ -371,38 +615,55 @@ impl<'a> Site<'a> {
             claims: Claims::default(),
             want,
             standing: standing_in(want),
+            given_out: GIVEN_OUT.clone(),
         }
     }
 
-    /// Takes a port that fits the answer, and opens it. One that somebody else has is passed over.
+    /// Takes a port that fits the answer, and opens it. One that somebody else has is passed over. Fails with `Missed` if
+    /// there is none.
     fn take<T>(&mut self, name: &str, open: impl Fn(u16) -> io::Result<T>) -> io::Result<T> {
         /// Where the next one is looked for. Runs at the same time start at different places.
         static NEXT: LazyLock<AtomicU32> =
             LazyLock::new(|| AtomicU32::new(std::process::id().wrapping_mul(1009)));
-        let count = u32::from(CLAIMS);
+        let count = u32::try_from(PORTS.len()).expect("a count of ports");
+        let mut missed = Missed {
+            name: name.to_owned(),
+            claimed: Vec::new(),
+            in_use: Vec::new(),
+            given_out: 0,
+        };
         let start = NEXT.load(Relaxed) % count;
         for at in start..start + count {
-            let port = PORTS.start + u16::try_from(at % count).expect("less than CLAIMS");
+            let port = PORTS.start + u16::try_from(at % count).expect("a port");
             if self.standing.contains(&port) || is_like_an_address(port) {
+                continue;
+            }
+            if [port, port + CLAIMS]
+                .iter()
+                .any(|port| self.given_out.contains(port))
+            {
+                missed.given_out += 1;
                 continue;
             }
             let known = self.world.names.len();
             self.world.name(name, port);
             // Beside what stands around it, or beside another port, it may look like something else.
             if self.world.fits(self.want) {
-                match claim(port).and_then(|claim| Ok((open(port)?, claim))) {
-                    Ok((opened, claim)) => {
+                let is_in_use = |error: &io::Error| error.kind() == io::ErrorKind::AddrInUse;
+                match claim(port).map(|claim| (open(port), claim)) {
+                    Ok((Ok(opened), claim)) => {
                         self.claims.0.push(claim);
                         NEXT.store(at + 1, Relaxed);
                         return Ok(opened);
                     }
-                    Err(error) if error.kind() == io::ErrorKind::AddrInUse => {}
-                    Err(error) => return Err(error),
+                    Err(error) if is_in_use(&error) => missed.claimed.push(port),
+                    Ok((Err(error), _)) if is_in_use(&error) => missed.in_use.push(port),
+                    Err(error) | Ok((Err(error), _)) => return Err(error),
                 }
             }
             self.world.names.truncate(known);
         }
-        Err(io::Error::other(format!("no port fits for {name}")))
+        Err(io::Error::other(missed))
     }
 }
 
@@ -435,8 +696,34 @@ impl Drop for Servers {
 /// A world with its servers. After it others may have its ports.
 struct Place {
     world: Arc<World>,
+    /// The ports that the core may open, and the one that nobody does.
+    holds: Vec<(&'static str, Hold)>,
     _servers: Servers,
     _claims: Claims,
+}
+
+impl Place {
+    fn let_go(&mut self) -> io::Result<()> {
+        for (name, hold) in std::mem::take(&mut self.holds) {
+            self.holds.push((name, hold.let_go()?));
+        }
+        Ok(())
+    }
+
+    /// Lets the core open its ports, and looks whether it got all that it wanted.
+    async fn open(&mut self, core: &Core) -> io::Result<()> {
+        self.let_go()?;
+        let mut lines = core.hub.now().log.listen();
+        core.open().await;
+        while let Ok(line) = lines.try_recv() {
+            if line.text.contains(" error: listen ") {
+                return Err(io::Error::other(line.text));
+            }
+        }
+        // The others are open now, or nobody uses them.
+        self.holds.retain(|(name, _)| *name == "nobody");
+        Ok(())
+    }
 }
 
 impl Deref for Place {
@@ -461,12 +748,23 @@ fn receive(port: u16) -> io::Result<std::net::UdpSocket> {
 
 /// Makes a world whose ports fit the answer.
 async fn build(want: &Answer) -> io::Result<Place> {
+    match build_in(&mut None, want).await {
+        Err(error) if error.get_ref().is_some_and(|why| why.is::<Missed>()) => {
+            build_in(&mut Some(Turn::come().await?), want).await
+        }
+        built => built,
+    }
+}
+
+/// Who wants several worlds at once makes them in one turn. To wait for a turn with a world at hand could be for good.
+async fn build_in(turn: &mut Option<Turn>, want: &Answer) -> io::Result<Place> {
     let mut site = Site::new(want);
-    let echo = site.take("echo", listen)?;
-    let web_server = site.take("web", listen)?;
-    let packets = site.take("packets", receive)?;
+    let echo = take(turn, &mut site, "echo", listen).await?;
+    let web_server = take(turn, &mut site, "web", listen).await?;
+    let packets = take(turn, &mut site, "packets", receive).await?;
+    let mut holds = Vec::new();
     for name in ["nobody", "MIXED", "HTTP", "SOCKS", "OTHER", "DNS"] {
-        site.take(name, unused)?;
+        holds.push((name, take(turn, &mut site, name, unused).await?));
     }
     let Site {
         mut world, claims, ..
@@ -504,6 +802,7 @@ async fn build(want: &Answer) -> io::Result<Place> {
     });
     Ok(Place {
         world,
+        holds,
         _servers: servers,
         _claims: claims,
     })
@@ -518,9 +817,15 @@ fn ended(text: String, result: Result<io::Result<()>, tokio::time::error::Elapse
     }
 }
 
+/// A client for packets. It asks for a port of all addresses, as the system could give it one that a core is about to open if
+/// it asked for one of 127.0.0.1. `Hold` has more on that.
+async fn packet_client() -> io::Result<UdpSocket> {
+    UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).await
+}
+
 async fn play(world: &World, script: &[Vec<String>]) -> io::Result<Vec<String>> {
     let mut client: Option<(Reader, OwnedWriteHalf)> = None;
-    let packets = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).await?;
+    let packets = packet_client().await?;
     let mut read = Vec::new();
     for step in script {
         let argument = world.fill(step.get(1).map_or("", String::as_str));
@@ -578,7 +883,7 @@ async fn play(world: &World, script: &[Vec<String>]) -> io::Result<Vec<String>> 
                 read.push(world.hide(&ended(from_bytes(&bytes), result)));
             }
             "ask" => {
-                let socket = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).await?;
+                let socket = packet_client().await?;
                 let to = SocketAddr::from((Ipv4Addr::LOCALHOST, port(&argument)?));
                 socket.send_to(&names::question(&step[2..]), to).await?;
                 let mut answer = vec![0; 65535];
@@ -622,11 +927,11 @@ async fn play(world: &World, script: &[Vec<String>]) -> io::Result<Vec<String>> 
 }
 
 async fn answer(case: Case, want: &Answer) -> io::Result<Answer> {
-    let world = build(want).await?;
+    let mut world = build(want).await?;
     let profile = Profile::read(world.fill(&case.profile).as_bytes()).map_err(io::Error::other)?;
     let config = Config::new(profile, &Surroundings::default()).map_err(io::Error::other)?;
     let core = Core::new(config).map_err(io::Error::other)?;
-    core.open().await;
+    world.open(&core).await?;
     let read = play(&world, &case.script).await?;
     tokio::time::sleep(SETTLING).await;
     let web = world.asked.lock().expect("no panic").clone();
@@ -678,11 +983,11 @@ async fn servers_have_ports_that_fit() {
     }
 }
 
-/// An answer in which the number of nearly every port stands, as bytes or as text. It leaves one in 32.
-fn answer_that_leaves_few() -> Answer {
+/// An answer in which the number of each of `PORTS` stands, as bytes or as text, but for those that it leaves.
+fn answer_that_leaves(is_left: impl Fn(u16) -> bool) -> Answer {
     let mut text = String::new();
-    for port in (1024..=u16::MAX).filter(|port| port % 32 != 1) {
-        if port % 2 == 0 || port < 10_000 {
+    for port in PORTS.filter(|port| !is_left(*port)) {
+        if port % 2 == 0 {
             text.push_str(&from_bytes(&port.to_be_bytes()));
         } else {
             text.push_str(&port.to_string());
@@ -693,6 +998,118 @@ fn answer_that_leaves_few() -> Answer {
         read: vec![text],
         ..Answer::default()
     }
+}
+
+/// It leaves one in 32.
+fn answer_that_leaves_few() -> Answer {
+    answer_that_leaves(|port| port % 32 == 1)
+}
+
+/// The fifth server gets the last one. The next would wait for ever if it waited for those of its own world.
+#[tokio::test]
+async fn an_error_tells_who_wanted_a_port_and_why_there_is_none() {
+    let left = [12_001, 12_033, 12_065, 12_097, 12_129];
+    let want = answer_that_leaves(|port| left.contains(&port));
+    let error = build(&want).await.err().expect("no ports").to_string();
+    assert!(error.starts_with("no port for "), "{error}");
+    assert!(error.contains(": 5 of 10000..14999 fit"), "{error}");
+
+    let none = answer_that_leaves(|_| false);
+    let error = build(&none).await.err().expect("no ports").to_string();
+    assert!(error.starts_with("no port for echo: 0 of "), "{error}");
+}
+
+/// Linux keeps them from others if they are held, so there it gives out none in this sense.
+#[tokio::test]
+async fn no_port_is_used_that_the_system_gives_out() {
+    let want = Answer::default();
+    for given_out in [1024..=14_000, 19_000..=u16::MAX] {
+        let mut site = Site::new(&want);
+        site.given_out = given_out.clone();
+        let offered = Mutex::new(Vec::new());
+        let none = site.take("echo", |port| {
+            offered.lock().expect("no panic").push(port);
+            Err::<(), _>(io::ErrorKind::AddrInUse.into())
+        });
+        let error = none.expect_err("none").to_string();
+        assert!(!offered.lock().expect("no panic").is_empty());
+        for port in offered.into_inner().expect("no panic") {
+            assert!(!given_out.contains(&port), "{port}");
+            assert!(!given_out.contains(&(port + CLAIMS)), "{port}");
+        }
+        assert!(!error.contains("and 0 more are"), "{error}");
+    }
+    if cfg!(not(target_os = "linux")) {
+        let streams = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await;
+        let packets = packet_client().await;
+        for address in [
+            streams.expect("streams").local_addr(),
+            packets.expect("packets").local_addr(),
+        ] {
+            let port = address.expect("an address").port();
+            assert!(GIVEN_OUT.contains(&port), "{port}");
+        }
+    }
+}
+
+/// A connection of somebody else can be at the place of a claim. Nobody can wait for its end there.
+#[tokio::test]
+async fn nobody_waits_where_nobody_has_claimed() {
+    let (port, somebody) = PORTS
+        .filter_map(|port| {
+            let somebody = TcpSocket::new_v4().expect("a socket");
+            let address = SocketAddr::from((Ipv4Addr::LOCALHOST, port + CLAIMS));
+            somebody.bind(address).ok().map(|()| (port, somebody))
+        })
+        .next()
+        .expect("a port");
+    assert!(!one_ends([port].iter()).await.expect("an answer"));
+    drop(somebody);
+    assert!(one_ends([port].iter()).await.expect("an answer"));
+}
+
+/// The port is the core's from then on, so somebody can have taken it only on purpose.
+#[tokio::test]
+async fn a_core_that_does_not_get_its_port_says_so() {
+    let mut place = build(&Answer::default()).await.expect("servers");
+    let port: u16 = place.fill("$MIXED").parse().expect("a port");
+    let profile = Profile::read(format!("mixed-port: {port}").as_bytes()).expect("a profile");
+    let config = Config::new(profile, &Surroundings::default()).expect("a config");
+    place.holds.retain(|(name, _)| *name != "MIXED");
+    let somebody = std::net::UdpSocket::bind((Ipv4Addr::LOCALHOST, port)).expect("packets");
+    let core = Core::new(config).expect("a core");
+    let error = place.open(&core).await.expect_err("in use").to_string();
+    assert!(error.contains(&format!("127.0.0.1:{port}: ")), "{error}");
+    drop(somebody);
+}
+
+/// What is held for the core is open to it, and for a server that is not there a connection is refused at once.
+#[tokio::test]
+async fn the_core_can_open_what_is_held_for_it() {
+    let mut place = build(&Answer::default()).await.expect("servers");
+    // Somebody may be beside one already.
+    let other = place.fill("$OTHER").parse().expect("a port");
+    let _beside = std::net::UdpSocket::bind((Ipv4Addr::new(127, 0, 0, 2), other));
+    place.let_go().expect("the ports");
+    for name in ["$MIXED", "$HTTP", "$SOCKS", "$OTHER", "$DNS"] {
+        let port: u16 = place.fill(name).parse().expect("a port");
+        let (own, all) = ((Ipv4Addr::LOCALHOST, port), (Ipv4Addr::UNSPECIFIED, port));
+        if cfg!(target_os = "linux") {
+            let streams = TcpSocket::new_v4().expect("a socket");
+            let error = streams.bind(own.into()).expect_err("streams");
+            assert_eq!(error.kind(), io::ErrorKind::AddrInUse, "{name}");
+            let error = std::net::UdpSocket::bind(all).expect_err("packets");
+            assert_eq!(error.kind(), io::ErrorKind::AddrInUse, "{name}");
+        }
+        let streams = TcpListener::bind(own).await;
+        assert!(streams.is_ok(), "{name}: {streams:?}");
+        let packets = UdpSocket::bind(own).await;
+        assert!(packets.is_ok(), "{name}: {packets:?}");
+    }
+    let nobody = place.fill("%nobody").parse().expect("a port");
+    let error = TcpStream::connect((Ipv4Addr::LOCALHOST, nobody)).await;
+    let error = error.expect_err("nobody");
+    assert_eq!(error.kind(), io::ErrorKind::ConnectionRefused);
 }
 
 #[test]
@@ -722,8 +1139,12 @@ fn no_port_looks_like_a_part_of_an_address() {
         offered.lock().expect("no panic").push(port);
         Err::<(), _>(io::ErrorKind::AddrInUse.into())
     });
-    assert!(none.is_err());
+    let error = none.expect_err("none").to_string();
     let offered = offered.into_inner().expect("no panic");
+    assert!(
+        error.contains(&format!("{} are in use by others", offered.len())),
+        "{error}"
+    );
     assert!(offered.len() > 1000, "only {}", offered.len());
     for port in offered {
         let mut world = World::default();
@@ -758,7 +1179,7 @@ async fn the_system_gives_nobody_a_port_that_the_core_will_open() {
     for name in ["%nobody", "$MIXED", "$HTTP", "$SOCKS", "$OTHER", "$DNS"] {
         for host in [Ipv4Addr::LOCALHOST, Ipv4Addr::UNSPECIFIED] {
             let address = SocketAddr::from((host, place.fill(name).parse().expect("a port")));
-            let streams = tokio::net::TcpSocket::new_v4().expect("a socket");
+            let streams = TcpSocket::new_v4().expect("a socket");
             let error = streams.bind(address).expect_err("streams");
             assert_eq!(error.kind(), io::ErrorKind::AddrInUse, "{name} {host}");
             let error = std::net::UdpSocket::bind(address).expect_err("packets");
@@ -771,7 +1192,7 @@ async fn the_system_gives_nobody_a_port_that_the_core_will_open() {
 #[test]
 fn the_ports_are_not_those_of_the_oracle() {
     let oracle = 20_000..26_000;
-    for port in PORTS {
+    for port in PORTS.chain([PORTS.end]) {
         assert!(
             !oracle.contains(&port) && !oracle.contains(&(port + CLAIMS)),
             "{port}"
@@ -817,23 +1238,27 @@ async fn servers_end_with_their_world() {
 #[tokio::test]
 async fn servers_have_the_few_ports_that_an_answer_leaves() {
     let want = answer_that_leaves_few();
-    let (one, other) = (build(&want).await, build(&want).await);
+    let mut turn = Some(Turn::come().await.expect("a turn"));
+    let one = build_in(&mut turn, &want).await;
+    let other = build_in(&mut turn, &want).await;
     let (one, other) = (one.expect("servers"), other.expect("servers"));
     assert!(one.fits(&want) && other.fits(&want));
     let ports: HashSet<u16> = ports_of(&one).into_iter().chain(ports_of(&other)).collect();
     assert_eq!(ports.len(), 18, "{ports:?}");
 }
 
-/// Comes back as soon as somebody waits for one of the ports.
+/// Comes back as soon as somebody waits for one of the ports. For none nobody ever does.
 async fn somebody_waits(claims: &[std::net::TcpListener]) {
-    let mut waits = tokio::task::JoinSet::new();
+    let mut waits = JoinSet::new();
     for claim in claims {
         let claim = claim.try_clone().expect("a claim");
         claim.set_nonblocking(true).expect("a claim");
         let claim = TcpListener::from_std(claim).expect("a claim");
         waits.spawn(async move { claim.accept().await.map(|_| ()) });
     }
-    let first = waits.join_next().await.expect("claims");
+    let Some(first) = waits.join_next().await else {
+        return std::future::pending().await;
+    };
     first.expect("no panic").expect("somebody");
 }
 
@@ -884,7 +1309,7 @@ fn leave_waiting(port: u16) {
 fn a_port_in_use_is_passed_over() {
     let want = Answer::default();
     let mut site = Site::new(&want);
-    let port = site.take("MIXED", |port| unused(port).map(|()| port));
+    let port = site.take("MIXED", |port| unused(port).map(|_| port));
     let port = port.expect("a port");
     assert!(PORTS.contains(&port));
     leave_waiting(port);
@@ -899,10 +1324,13 @@ fn a_port_in_use_is_passed_over() {
         assert!(is_in_use(), "{host}");
         drop(packets);
     }
-    // Nobody listens there yet, but nobody else can either.
-    let bound = tokio::net::TcpSocket::new_v4().expect("a socket");
+    // Nobody listens there yet, but nobody else can either. The option counts for what waits there as it is bound, and after
+    // that for others.
+    let bound = TcpSocket::new_v4().expect("a socket");
+    bound.set_reuseaddr(true).expect("an option");
     let address = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
     bound.bind(address).expect("streams");
+    bound.set_reuseaddr(false).expect("an option");
     assert!(is_in_use());
     drop(bound);
     assert!(!is_in_use());
