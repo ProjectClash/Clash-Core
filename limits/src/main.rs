@@ -74,6 +74,7 @@ fn one(words: &[String]) {
         is_urgent: false,
         work,
         helpers,
+        scale: 4,
     };
     let seconds: f64 = words[4].parse().unwrap();
     let (device, name) = open();

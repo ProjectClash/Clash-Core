@@ -27,12 +27,12 @@ final class Tunnel: NEPacketTunnelProvider {
         let reply = { (text: String) in completionHandler?(Data(text.utf8)) ?? () }
         let words = String(decoding: message, as: UTF8.self).split(separator: " ").map(String.init)
         switch words.first {
-        case "plan" where words.count == 8:
+        case "plan" where words.count == 9:
             let numbers = words.dropFirst().compactMap { UInt32($0) }
-            guard numbers.count == 7 else { return reply("not a plan") }
+            guard numbers.count == 8 else { return reply("not a plan") }
             let why = limits_answer(
                 device, numbers[0], numbers[1], numbers[2], numbers[3] == 1, numbers[4] == 1, numbers[5],
-                numbers[6])
+                numbers[6], UInt8(numbers[7]))
             reply("ready \(why)")
         case "begin":
             before = Self.counted()

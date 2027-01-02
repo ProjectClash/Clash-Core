@@ -22,8 +22,8 @@ const KIND: usize = 4;
 /// still.
 pub const GATE: usize = 256;
 const HEADS: usize = KIND + 20 + 20;
-/// How much the program may send before it hears from us, as its window is written, and the bits that are left out.
-const WINDOW: (u16, u8) = (u16::MAX, 7);
+/// How much the program may send before it hears from us, as its window is written. `Plan::scale` are the bits left out.
+const WINDOW: u16 = u16::MAX;
 
 #[repr(C)]
 struct Part {
@@ -193,7 +193,7 @@ fn head(packet: &mut [u8], to: u16, place: u32, heard: u32, flags: u8, more: u8,
     tcp[4..8].copy_from_slice(&place.to_be_bytes());
     tcp[8..12].copy_from_slice(&heard.to_be_bytes());
     tcp[12..14].copy_from_slice(&[(20 + more) << 2, flags]);
-    tcp[14..16].copy_from_slice(&WINDOW.0.to_be_bytes());
+    tcp[14..16].copy_from_slice(&WINDOW.to_be_bytes());
     tcp[16..20].fill(0);
     let around = sum(&[PROGRAM, OTHER].concat()) + u64::from(u16::to_be(6)) + u64::from((tcp.len() as u16).to_be());
     let all = fold(around + sum(&tcp[..20 + usize::from(more)]) + bytes);
@@ -294,6 +294,8 @@ pub struct Plan {
     /// Whether the system is told that somebody waits for this thread.
     pub is_urgent: bool,
     pub work: Work,
+    /// How many bits the window is moved by: with 4 it is 1 MiB. What is more than the device has room for gets lost.
+    pub scale: u8,
     /// How many other threads do that work. Without one it is done between the calls.
     pub helpers: usize,
 }
@@ -460,7 +462,7 @@ pub fn answer(device: c_int, plan: Plan) {
     };
     let mut first = Packets::new(device, HEADS + 8, 1);
     let most = ((mtu - 40) as u16).to_be_bytes();
-    first.at(0)[HEADS..].copy_from_slice(&[2, 4, most[0], most[1], 3, 3, WINDOW.1, 0]);
+    first.at(0)[HEADS..].copy_from_slice(&[2, 4, most[0], most[1], 3, 3, plan.scale, 0]);
     head(first.at(0), program, 0, next, 0x12, 8, 0);
     first.send(0, 1);
 
@@ -711,6 +713,7 @@ pub extern "C" fn limits_answer(
     is_urgent: bool,
     work: u32,
     helpers: u32,
+    scale: u8,
 ) -> c_int {
     limits_stage(2);
     let mut ends = ENDS.lock().expect("no thread broke");
@@ -732,6 +735,7 @@ pub extern "C" fn limits_answer(
         is_urgent,
         work: [Work::Nothing, Work::Sums, Work::Ring, Work::AwsLc][work.min(3) as usize],
         helpers: helpers as usize,
+        scale,
     };
     ends.0 = Some(spawn(move || answer(device, plan)));
     why.unwrap_or(0)

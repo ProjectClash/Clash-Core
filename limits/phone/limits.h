@@ -5,7 +5,7 @@
 
 int limits_device(void);
 int limits_answer(int device, uint32_t mtu, uint32_t batch, uint32_t acks, bool is_down, bool is_urgent, uint32_t work,
-                  uint32_t helpers);
+                  uint32_t helpers, uint8_t scale);
 void limits_stage(uint8_t stage);
 uint64_t limits_number(uint32_t which);
 int limits_carry(bool is_down, int room);

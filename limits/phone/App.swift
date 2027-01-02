@@ -47,23 +47,24 @@ struct Plan: CustomStringConvertible {
     var isUrgent = false
     var work = 0
     var helpers = 0
+    var scale = 4
     var room = 0
 
     var description: String {
-        "\(isDown ? "down" : "up") \(batch) \(acks) \(isUrgent ? 1 : 0) \(work) \(helpers) \(room)"
+        "\(isDown ? "down" : "up") \(batch) \(acks) \(isUrgent ? 1 : 0) \(work) \(helpers) \(scale) \(room)"
     }
 
     /// One thing after the other is changed, to see what it is that helps.
     static let all = [
-        Plan(isDown: true),
-        Plan(isDown: true, work: 1),
-        Plan(isDown: true, work: 2),
         Plan(isDown: true, work: 2, helpers: 1),
-        Plan(isDown: true, work: 2, helpers: 2),
-        Plan(isDown: false, acks: 8),
-        Plan(isDown: false, acks: 8, work: 2),
-        Plan(isDown: false, acks: 8, work: 2, helpers: 1),
-        Plan(isDown: false, acks: 8, work: 2, helpers: 2),
+        Plan(isDown: false, acks: 8, scale: 2),
+        Plan(isDown: false, acks: 8, scale: 3),
+        Plan(isDown: false, acks: 8, scale: 4),
+        Plan(isDown: false, acks: 8, scale: 5),
+        Plan(isDown: false, acks: 8, work: 2, helpers: 1, scale: 2),
+        Plan(isDown: false, acks: 8, work: 2, helpers: 1, scale: 3),
+        Plan(isDown: false, acks: 8, work: 2, helpers: 1, scale: 4),
+        Plan(isDown: false, acks: 8, work: 2, helpers: 2, scale: 3),
     ]
 }
 
@@ -90,7 +91,7 @@ final class Runner {
         }
         do {
             say("iOS \(UIDevice.current.systemVersion), \(ProcessInfo.processInfo.activeProcessorCount) cores")
-            say("way mtu batch acks urgent work helpers room | Gbit/s | s/GB | cores | a read | a packet | again | failed why | "
+            say("way mtu batch acks urgent work helpers scale room | Gbit/s | s/GB | cores | a read | a packet | again | failed why | "
                 + "mtu room waiting | MB | speed, fast cores, cycles/byte | warm")
             for round in 1...2 {
                 for mtu in [4064] {
@@ -111,7 +112,7 @@ final class Runner {
             }
             for mtu in [4096, 4500, 5000, 6000, 8000] {
                 let session = try await connect(mtu: mtu)
-                _ = try await ask(session, "plan \(mtu) 32 32 1 0 0 0")
+                _ = try await ask(session, "plan \(mtu) 32 32 1 0 0 0 4")
                 say("\(mtu) asked for, \(try await ask(session, "mtu")) is what there is")
                 try await stop(session)
             }
@@ -135,7 +136,7 @@ final class Runner {
 
     private func one(_ session: NETunnelProviderSession, _ mtu: Int, _ plan: Plan) async throws -> String {
         let (isDown, room) = (plan.isDown, Int32(plan.room))
-        let words = [mtu, plan.batch, plan.acks, isDown ? 1 : 0, plan.isUrgent ? 1 : 0, plan.work, plan.helpers]
+        let words = [mtu, plan.batch, plan.acks, isDown ? 1 : 0, plan.isUrgent ? 1 : 0, plan.work, plan.helpers, plan.scale]
         let ready = try await ask(session, "plan " + words.map(String.init).joined(separator: " "))
         guard ready.hasPrefix("ready") else { throw Failure(ready) }
         let why = await Task.detached { limits_carry(isDown, room) }.value
