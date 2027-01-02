@@ -80,8 +80,8 @@ a file, and whether or not such a proxy works.** If that cannot be told, it refu
 - A group within a group counts as what it leads to now. If its last test came to something that is lacked, that test says
   nothing either, and the group is tested again once it leads elsewhere.
 
-The same holds for an option of a proxy that is not there yet, such as `flow`: each protocol is asked about it when the
-profile is read.
+The same holds for an option of a proxy that is not there yet, such as `flow`, and for what its `dialer-proxy` leads to. Each
+protocol is asked about its options when the profile is read.
 
 Nothing ever goes around a proxy. Whatever goes wrong on the way to its server ends the connection, and so it does in the
 reference. In this it differs:

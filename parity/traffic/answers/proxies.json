@@ -787,7 +787,6 @@
         "vless/tcp 127.0.0.1"
       ],
       "connections": [
-        "HTTPS tcp /$nobody by s rule Match() up 5 down 0",
         "total up 5 down 0"
       ]
     },

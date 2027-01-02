@@ -26,7 +26,7 @@ mod process;
 mod providers;
 #[allow(
     dead_code,
-    reason = "nobody asks for the address of a server and a way for packets to it before #92"
+    reason = "#92 and #52 need the rest: the address of a server, ways for packets to it, and a look at our certificate"
 )]
 mod proxies;
 pub mod rules;

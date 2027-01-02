@@ -901,7 +901,8 @@ fn root() -> PathBuf {
 struct World(Vec<(String, String)>);
 
 impl World {
-    async fn open() -> io::Result<Self> {
+    /// Gives none if two servers have the same number, as one of streams and one of packets may. Nobody could tell them apart.
+    async fn open() -> io::Result<Option<Self>> {
         let (echo, web) = (
             TcpListener::bind(LOCAL).await?,
             TcpListener::bind(LOCAL).await?,
@@ -916,6 +917,10 @@ impl World {
             ("MIXED", free_port()),
             ("DNS", free_port()),
         ]);
+        let numbers: BTreeSet<_> = ports.iter().map(|(_, port)| *port).collect();
+        if numbers.len() < ports.len() {
+            return Ok(None);
+        }
         let mut all = Vec::new();
         for (name, port) in ports {
             let bytes: String = port.to_be_bytes().map(char::from).into_iter().collect();
@@ -959,7 +964,7 @@ impl World {
                 let _ = packets.send_to(&answer, from).await;
             }
         });
-        Ok(Self(all))
+        Ok(Some(Self(all)))
     }
 
     fn fill(&self, text: &str) -> String {
@@ -995,6 +1000,7 @@ async fn play(world: &World, script: &[Vec<String>]) -> io::Result<Vec<TcpStream
             "open" => streams.push(TcpStream::connect((Ipv4Addr::LOCALHOST, port())).await?),
             // The core may have ended the connection.
             "send" => drop(stream?.write_all(&bytes(&words[1])).await),
+            "shut" => stream?.shutdown().await?,
             "read" => {
                 let count = words[1].parse::<usize>().expect("a number");
                 let _ = timeout(soon, stream?.read_exact(&mut buffer[..count])).await;
@@ -1082,7 +1088,11 @@ fn list(core: &Core) -> Vec<String> {
 
 /// Plays a script, and gives what the core says at its end.
 async fn tell(script: &Script) -> io::Result<Told> {
-    let world = World::open().await?;
+    let world = loop {
+        if let Some(world) = World::open().await? {
+            break world;
+        }
+    };
     let profile =
         Profile::read(world.fill(&script.profile).as_bytes()).map_err(io::Error::other)?;
     let config = Config::new(profile, &Surroundings::default()).map_err(io::Error::other)?;
