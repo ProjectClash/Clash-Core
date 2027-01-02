@@ -27,6 +27,13 @@ be the same.
   servers of echo, web pages, packets and DNS behind them. The answers tell what the client read, whether the connection
   then ended or waited, and what the servers were asked, by which way and how often. Ports differ each time, so `$MIXED`, `$web` and others stand for
   addresses; `$web:` for the six bytes of one.
+- `traffic/cases/proxies.json` is played in the same way, and sends clients through proxies: which server is asked for what, by
+  which name or address, and with which lookups. Its answers also tell what the core has on its list at the end, and why it
+  did not get to a target. The server of these scripts speaks VLESS with nothing around it.
+- `proxies/` has a file for each protocol: servers of the reference, how a proxy of this core speaks to each, and what each
+  must not take; and options that are refused when a profile is read, with the words for it. `go test .` in `oracle/` opens
+  the servers, and sends clients through the whole of this core to all of them: straight, by way of another one of them, and
+  through each kind of group. Nothing is recorded, as it is enough that they understand each other.
 - `oracle/` asks the reference. Its `go.mod` says which version that is.
 
 CI asks again on every change and fails when an answer here is not the reference's. The run then shows the
@@ -39,7 +46,7 @@ one.
 
 An error of this core starts with its name, `Clash Core: `. What follows is compared word for word.
 
-`rule_parity.rs`, `config_parity.rs` and `traffic.rs` in `crates/clash-core/tests/`, and `crates/clash-core/src/config/tests.rs`, hold
+`rule_parity.rs`, `config_parity.rs`, `traffic.rs` and `proxies.rs` in `crates/clash-core/tests/`, and `crates/clash-core/src/config/tests.rs`, hold
 the Rust code to the answers. What the tests of rules and profiles know to come out differently is listed there, with the
 reason; anything else that differs fails. A profile that makes the reference crash has to be refused here, in words of our own.
 
@@ -73,6 +80,18 @@ a file, and whether or not such a proxy works.** If that cannot be told, it refu
 - A group within a group counts as what it leads to now. If its last test came to something that is lacked, that test says
   nothing either, and the group is tested again once it leads elsewhere.
 
+The same holds for an option of a proxy that is not there yet, such as `flow`: each protocol is asked about it when the
+profile is read.
+
+Nothing ever goes around a proxy. Whatever goes wrong on the way to its server ends the connection, and so it does in the
+reference. In this it differs:
+
+- A `dialer-proxy` may name a group that leads back to the proxy. That is refused; the reference goes round until it crashes.
+- The name of a server that has no address is asked for once for each connection, whatever the protocol. The reference does so
+  with Trojan, and asks up to ten times with VLESS and VMess.
+- If `dialer-proxy` leads to `REJECT`, a connection with VLESS begins and ends at once. The reference tries that ten times.
+- What comes about through VLESS does not end the count of failures of a group, as it does not with the other protocols.
+
 The proxies that the `payload` of a provider of type `http` or `file` has, and `empty-fallback`, only stand in until the file is
 there. The reference uses them for that time. Here they would be used for ever, so they are no members while the file was not
 read. Packets that are refused end there and are not left to the next rule.
@@ -84,7 +103,7 @@ pattern may only take so much memory.
 
 ## Not compared yet
 
-- What a protocol itself refuses, such as a cipher that is none. That comes with each protocol.
+- What the protocols refuse that are not spoken yet, such as a cipher that is none. That comes with each protocol.
 - DNS over IPv6 and made-up addresses of IPv6: the reference goes by whether the machine it runs on has such an address.
 - Timing: how long a dead server is tried, and how the bytes of one answer are cut into pieces.
 - The text of the log.

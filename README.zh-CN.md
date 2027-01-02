@@ -8,7 +8,7 @@ Clash Core 是为 Clash 打造的代理内核：独立研发，用 Rust 从零�
 
 **配置格式与 mihomo 相同：[mihomo 的 `config.yaml`](https://github.com/MetaCubeX/mihomo/blob/Meta/docs/config.yaml) 里列出的字段，本内核都能读取。** 哪些功能已经可用，见下表。
 
-**状态：早期开发。能按规则直连或拒绝连接，还不会任何代理协议。**
+**状态：早期开发。代理协议目前支持 Trojan、VLESS 和 VMess。**
 
 | 部分 | 状态 |
 | --- | --- |
@@ -19,8 +19,9 @@ Clash Core 是为 Clash 打造的代理内核：独立研发，用 Rust 从零�
 | 入站：HTTP、SOCKS4、SOCKS4a、SOCKS5（含 UDP），可共用一个端口，支持登录和 `lan-allowed-ips` | 客户端和服务器收发的内容与 mihomo v1.19.36 一致。以普通请求访问 `https:` 地址会被拒绝。UDP 不需要登录，但同样受 `lan-allowed-ips` 限制，这一点比 mihomo 严格 |
 | DNS：UDP、TCP、TLS、HTTPS，支持 `fallback`、分流策略、`hosts`、`fake-ip` 和独立端口 | 查询和应答与 mihomo v1.19.36 一致。HTTP/3、QUIC、DHCP、Tailscale、EasyTier 会被拒绝 |
 | 出站：`DIRECT`、`REJECT`、`REJECT-DROP` | 与 mihomo v1.19.36 一致 |
+| Trojan、VLESS、VMess，含 TCP 和 UDP，可走 TLS、WebSocket 和 gRPC，支持 `dialer-proxy`，也可作为策略组成员 | 与 mihomo v1.19.36 的服务端互通过。尚未支持的选项，如 `flow`、`reality-opts`、`client-fingerprint`、`smux`，会拒绝连接，不会改走别的路，日志会写明 |
 | 策略组：`select`、`url-test`、`fallback`、`load-balance` | 选哪个成员、怎样测延迟，与 mihomo v1.19.36 一致。`select` 目前无法切换，固定用 `default-selected` 或第一个成员。如果因为协议尚未支持，或代理集合的文件未读取，而无法确定该用哪个成员，策略组会拒绝连接，规则见 [parity/](parity/README.md) |
-| 代理协议、切换策略组、代理集合的文件、API、`listeners`、域名嗅探、TUN | 尚未支持。配置里用到时，日志会提示 |
+| 其他代理协议、切换策略组、代理集合的文件、API、`listeners`、域名嗅探、TUN | 尚未支持。配置里用到时，日志会提示 |
 | `PROCESS-NAME`、`PROCESS-PATH`、`UID` | 支持 Linux，其他系统尚未支持 |
 
 ## 兼容性

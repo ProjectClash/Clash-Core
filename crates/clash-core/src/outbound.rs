@@ -649,3 +649,202 @@ impl Packets for ToDns {
         std::task::Poll::Ready(Ok(from))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::net::SocketAddr;
+    use std::path::Path;
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    use tokio::net::UdpSocket;
+    use tokio::time::Instant;
+
+    use super::{Failure, ToServer, Until, is_spoken, lacked, takes_udp};
+    use crate::config::raw::Profile;
+    use crate::config::{Config, IpVersion, Outbound, Proxy, Surroundings};
+    use crate::proxies::Way;
+    use crate::tunnel::{Hub, Tunnel};
+
+    fn at_work(text: &str) -> Arc<Tunnel> {
+        let surroundings = Surroundings {
+            home: "/made/up".into(),
+            ..Surroundings::default()
+        };
+        let config = Config::new(Profile::read(text.as_bytes()).unwrap(), &surroundings);
+        Hub::new(config.unwrap()).unwrap().now()
+    }
+
+    fn proxy<'a>(tunnel: &'a Tunnel, name: &str) -> &'a Proxy {
+        match &*tunnel.config().outbounds.by_name[name] {
+            Outbound::Proxy(proxy) => proxy,
+            Outbound::Group(_) => panic!("{name} is a group"),
+        }
+    }
+
+    fn soon() -> Until<'static> {
+        Until::from(Instant::now() + Duration::from_secs(5))
+    }
+
+    const VLESS: &str = "type: vless, uuid: a";
+
+    /// No protocol that is spoken needs these parts of the way yet.
+    #[tokio::test]
+    async fn packets_go_to_a_server_as_the_profile_says() {
+        let server = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let port = server.local_addr().unwrap().port();
+        let tunnel = at_work(&format!(
+            "ipv6: true
+hosts: {{server.example: [127.0.0.1, '::1']}}
+proxies:
+- {{name: a, server: server.example, port: {port}, {VLESS}}}
+- {{name: b, server: server.example, port: {port}, {VLESS}, dialer-proxy: DIRECT}}
+- {{name: c, server: server.example, port: {port}, {VLESS}, dialer-proxy: REJECT}}
+- {{name: d, server: server.example, port: -1, {VLESS}}}
+- {{name: e, server: 'fe80::1%lo', port: 1, {VLESS}}}"
+        ));
+        let at = SocketAddr::from(([127, 0, 0, 1], port));
+        for (name, listed) in [("a", 0), ("b", 1)] {
+            let way = ToServer::new(&tunnel, proxy(&tunnel, name), soon()).unwrap();
+            assert_eq!(way.name(), format!("server.example:{port}"));
+            assert_eq!(way.address(None).await.unwrap(), at);
+            let v6 = way.address(Some(IpVersion::V6Only)).await.unwrap();
+            assert_eq!(v6, SocketAddr::from(([0, 0, 0, 0, 0, 0, 0, 1], port)));
+            let packets = way.packets(at).await.unwrap();
+            packets.send(b"ping", at).await.unwrap();
+            let mut room = [0; 8];
+            let (count, from) = server.recv_from(&mut room).await.unwrap();
+            assert_eq!(&room[..count], b"ping");
+            server.send_to(b"pong!", from).await.unwrap();
+            assert_eq!(packets.receive(&mut room).await.unwrap(), (5, at));
+            // One that leads through another proxy is a connection of its own, and not in the totals.
+            let all = tunnel.connections.all();
+            assert_eq!(all.len(), listed);
+            for one in all {
+                let (chain, to) = (&one.chain, &one.session.connection);
+                assert_eq!(
+                    (&*chain[0], to.dst_ip, to.dst_port),
+                    ("DIRECT", Some(at.ip()), port)
+                );
+                assert_eq!(one.traffic.up.load(std::sync::atomic::Ordering::Relaxed), 4);
+                assert_eq!(
+                    one.traffic.down.load(std::sync::atomic::Ordering::Relaxed),
+                    5
+                );
+            }
+            let total = &tunnel.connections.total;
+            assert_eq!(total.up.load(std::sync::atomic::Ordering::Relaxed), 0);
+            drop(packets);
+            assert!(tunnel.connections.all().is_empty());
+        }
+        // What `dialer-proxy` names ends them, and nothing goes out by itself.
+        let way = ToServer::new(&tunnel, proxy(&tunnel, "c"), soon()).unwrap();
+        let packets = way.packets(at).await.unwrap();
+        packets.send(b"lost", at).await.unwrap();
+        let mut room = [0; 8];
+        let heard = tokio::time::timeout(Duration::from_millis(100), server.recv_from(&mut room));
+        assert!(heard.await.is_err());
+
+        let way = ToServer::new(&tunnel, proxy(&tunnel, "d"), soon()).unwrap();
+        let why = way.address(None).await.unwrap_err();
+        assert_eq!(why.to_string(), "address -1: invalid port");
+        // Behind which interface an address counts is not lost.
+        #[cfg(target_os = "linux")]
+        {
+            let way = ToServer::new(&tunnel, proxy(&tunnel, "e"), soon()).unwrap();
+            let at = way.address(None).await.unwrap();
+            assert!(at.to_string().starts_with("[fe80::1%"), "{at}");
+        }
+    }
+
+    #[test]
+    fn files_are_found_where_the_profile_may_name_them() {
+        let tunnel = at_work(&format!(
+            "proxies: [{{name: a, server: a, port: 1, {VLESS}}}]"
+        ));
+        let way = ToServer::new(
+            &tunnel,
+            proxy(&tunnel, "a"),
+            Until {
+                end: tokio::time::Instant::now(),
+                above: None,
+            },
+        );
+        let way = way.unwrap();
+        assert_eq!(way.file("own.pem").unwrap(), Path::new("/made/up/own.pem"));
+        assert!(way.file("../own.pem").is_err());
+    }
+
+    #[tokio::test]
+    async fn a_way_does_not_lead_back() {
+        let tunnel = at_work(&format!(
+            "proxies: [{{name: a, server: a, port: 1, {VLESS}}}, {{name: b, server: a, port: 1, {VLESS}}}]"
+        ));
+        let (a, b) = (proxy(&tunnel, "a"), proxy(&tunnel, "b"));
+        let first = ToServer::new(&tunnel, a, soon()).unwrap();
+        let second = ToServer::new(&tunnel, b, first.until()).unwrap();
+        for again in [a, b] {
+            let Err(Failure { why, is_final, .. }) = ToServer::new(&tunnel, again, second.until())
+            else {
+                panic!("it goes round");
+            };
+            assert_eq!(
+                why,
+                format!("dialer-proxy of {} leads back to it", again.name)
+            );
+            assert!(is_final);
+        }
+    }
+
+    #[test]
+    fn a_proxy_is_known_by_its_protocol_and_options() {
+        let own = |options: &str| {
+            let text = format!("proxies: [{{name: a, server: a, port: 1, {options}}}]");
+            let tunnel = at_work(&text);
+            let one = proxy(&tunnel, "a");
+            let what = lacked(one);
+            assert_eq!(is_spoken(one), what.is_none(), "{options}");
+            (what, takes_udp(one))
+        };
+        let lacks = |what: &str| Some(what.to_owned());
+        for (options, what, packets) in [
+            (VLESS.to_owned(), None, false),
+            (format!("{VLESS}, udp: true"), None, true),
+            (
+                format!("{VLESS}, flow: xtls-rprx-vision"),
+                lacks("flow of proxies of type Vless"),
+                false,
+            ),
+            (
+                format!("{VLESS}, smux: {{enabled: true}}"),
+                lacks("smux of proxies of type Vless"),
+                true,
+            ),
+            (
+                format!("{VLESS}, smux: {{enabled: true, only-tcp: true}}"),
+                lacks("smux of proxies of type Vless"),
+                false,
+            ),
+            (format!("{VLESS}, smux: {{enabled: false}}"), None, false),
+            (
+                "type: trojan, password: a, ss-opts: {enabled: true, password: b}".to_owned(),
+                lacks("ss-opts of proxies of type Trojan"),
+                false,
+            ),
+            (
+                "type: vmess, uuid: a, alterId: 1, cipher: auto".to_owned(),
+                lacks("alterId other than 0 of proxies of type Vmess"),
+                false,
+            ),
+            // Another rule could lead around it.
+            (
+                "type: ssh, username: a".to_owned(),
+                lacks("proxies of type Ssh"),
+                true,
+            ),
+            ("type: direct".to_owned(), None, true),
+        ] {
+            assert_eq!(own(&options), (what, packets), "{options}");
+        }
+    }
+}

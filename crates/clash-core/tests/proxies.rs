@@ -7,8 +7,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+use std::sync::atomic::{AtomicU16, AtomicUsize, Ordering::SeqCst};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use clash_core::config::raw::Profile;
@@ -18,7 +18,7 @@ use clash_core::{Core, Speaks};
 use common::{names, read, said};
 use serde::Deserialize;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::{TcpListener, TcpStream, UdpSocket};
+use tokio::net::{TcpListener, TcpSocket, TcpStream, UdpSocket};
 use tokio::time::{sleep, timeout};
 
 const LOCAL: (Ipv4Addr, u16) = (Ipv4Addr::LOCALHOST, 0);
@@ -196,11 +196,16 @@ async fn start(proxy: &str, port: u16, more: &str) -> (Core, SocketAddr) {
 
 /// Asks the core for a connection, by a name or by an address.
 async fn connect(core: SocketAddr, to: SocketAddr, by_name: bool) -> io::Result<TcpStream> {
+    connect_to(core, by_name.then_some("localhost"), to).await
+}
+
+async fn connect_to(core: SocketAddr, name: Option<&str>, to: SocketAddr) -> io::Result<TcpStream> {
     let mut stream = TcpStream::connect(core).await?;
     stream.write_all(&[5, 1, 0]).await?;
     let mut asked = vec![5, 1, 0];
-    if by_name {
-        asked.extend(b"\x03\x09localhost");
+    if let Some(name) = name {
+        asked.extend([3, name.len() as u8]);
+        asked.extend(name.as_bytes());
     } else {
         asked.extend([1, 127, 0, 0, 1]);
     }
@@ -462,10 +467,330 @@ async fn it_speaks_to_servers_of_the_reference() {
     assert_eq!(failed, 0, "cases failed");
 }
 
-/// A port that nobody listens on. Whoever gets it next has left it, too, by the time it is used.
+/// A port that nobody listens on, and that nobody else gets while these tests run.
 async fn nobody() -> u16 {
-    let any = TcpListener::bind(LOCAL).await.expect("a port");
-    any.local_addr().expect("an address").port()
+    static HELD: Mutex<Vec<TcpSocket>> = Mutex::new(Vec::new());
+    let socket = TcpSocket::new_v4().expect("a socket");
+    socket.bind(LOCAL.into()).expect("a port");
+    let port = socket.local_addr().expect("an address").port();
+    HELD.lock().expect("no panic").push(socket);
+    port
+}
+
+/// A free port for the core to open, below those that the system gives out.
+fn free_port() -> u16 {
+    static NEXT: AtomicU16 = AtomicU16::new(0);
+    // Another run of these tests at the same time starts elsewhere.
+    let start = (std::process::id().wrapping_mul(1009) % 6000) as u16;
+    loop {
+        let port = 14_000 + (start + NEXT.fetch_add(1, SeqCst) % 6000) % 6000;
+        if std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, port)).is_ok() {
+            return port;
+        }
+    }
+}
+
+/// A server that takes connections and says something, or nothing at all.
+async fn server(says: &'static [u8], hangs_up: bool) -> u16 {
+    let listener = TcpListener::bind(LOCAL).await.expect("a port");
+    let port = listener.local_addr().expect("an address").port();
+    tokio::spawn(async move {
+        let mut clients = Vec::new();
+        while let Ok((mut client, _)) = listener.accept().await {
+            let _ = client.write_all(says).await;
+            if !hangs_up {
+                clients.push(client);
+            }
+        }
+    });
+    port
+}
+
+/// The name of a target on this machine, for those who ask the servers of DNS that are for targets.
+const NAME: &str = "local.example";
+
+/// Tries everything that a client can do to get to a target, and sees that nothing comes back.
+async fn try_out(what: &str, core: SocketAddr, target: &Target) {
+    let stream = async |name: Option<&str>| {
+        let hearing = async {
+            let Ok(mut stream) = connect_to(core, name, target.streams).await else {
+                return 0;
+            };
+            let _ = stream.write_all(b"hello").await;
+            let mut heard = [0; 64];
+            stream.read(&mut heard).await.unwrap_or(0)
+        };
+        // A server that keeps quiet may be waited for.
+        timeout(Duration::from_secs(8), hearing).await.unwrap_or(0)
+    };
+    let packet = async |name: Option<&str>| {
+        let socket = UdpSocket::bind(LOCAL).await.expect("a port");
+        let mut packet = vec![0, 0, 0];
+        match name {
+            Some(name) => {
+                packet.extend([3, name.len() as u8]);
+                packet.extend(name.as_bytes());
+            }
+            None => packet.extend([1, 127, 0, 0, 1]),
+        }
+        packet.extend(target.packets.port().to_be_bytes());
+        packet.extend(b"hello");
+        socket.send_to(&packet, core).await.expect("the core");
+        let mut heard = [0; 64];
+        let hearing = timeout(Duration::from_secs(6), socket.recv_from(&mut heard));
+        hearing
+            .await
+            .map_or(0, |heard| heard.map_or(0, |(count, _)| count))
+    };
+    let heard = tokio::join!(
+        stream(None),
+        stream(Some(NAME)),
+        packet(None),
+        packet(Some(NAME))
+    );
+    assert_eq!(heard, (0, 0, 0, 0), "{what}");
+}
+
+/// What to add to a profile, and the proxy `way` of it, which fails.
+struct Failing {
+    what: &'static str,
+    more: String,
+    /// What the servers of DNS that are for servers of proxies are asked.
+    asked: &'static [&'static str],
+}
+
+/// Each way in which a proxy can fail. `own` is a server that works, which nobody gets to.
+async fn all_failing(own: u16) -> Vec<Failing> {
+    const VLESS: &str = "type: vless, uuid: a, udp: true";
+    const TROJAN: &str = "type: trojan, password: a, udp: true";
+    const BOTH: &[&str] = &["A", "AAAA"];
+    let gone = nobody().await;
+    let silent = server(b"", false).await;
+    let rude = server(b"", true).await;
+    let odd = server(b"HTTP/1.1 400 Bad Request\r\n\r\n", false).await;
+    let way = |options: &str| format!("proxies: [{{name: way, {options}}}]");
+    let at = |port: u16| format!("server: 127.0.0.1, port: {port}");
+    let by = |dialer: &str, more: &str| {
+        let own = at(own);
+        format!("proxies: [{{name: way, {own}, {VLESS}, dialer-proxy: {dialer}}}{more}]")
+    };
+    let mut all = Vec::new();
+    let mut add = |what, more: String, asked| all.push(Failing { what, more, asked });
+    add(
+        "nobody is there",
+        way(&format!("{}, {VLESS}", at(gone))),
+        &[][..],
+    );
+    add(
+        "it says nothing",
+        way(&format!("{}, {TROJAN}", at(silent))),
+        &[],
+    );
+    add(
+        "it says nothing in plain",
+        way(&format!("{}, {VLESS}", at(silent))),
+        &[],
+    );
+    add("it hangs up", way(&format!("{}, {VLESS}", at(rude))), &[]);
+    add(
+        "it hangs up on TLS",
+        way(&format!("{}, {TROJAN}", at(rude))),
+        &[],
+    );
+    add(
+        "it speaks something else",
+        way(&format!("{}, {VLESS}", at(odd))),
+        &[],
+    );
+    add(
+        "it knows no TLS",
+        way(&format!("{}, {TROJAN}", at(own))),
+        &[],
+    );
+    add(
+        "its port is none",
+        way(&format!("server: 127.0.0.1, port: 70000, {VLESS}")),
+        &[],
+    );
+    let named =
+        |name: &str, more: &str| way(&format!("server: {name}, port: {own}, {VLESS}{more}"));
+    add("it has no address", named("empty.example", ""), BOTH);
+    add("its name cannot be found", named("fails.example", ""), BOTH);
+    add(
+        "nobody answers for its name",
+        named("silent.example", ""),
+        BOTH,
+    );
+    let has_none = named("local.example", ", ip-version: ipv6");
+    add("it has no address of IPv6", has_none, &["AAAA"]);
+    let far = format!("server: 192.0.2.1, port: 1, {VLESS}, interface-name: nothere0");
+    add("its interface is not there", way(&far), &[]);
+    add(
+        "its type is not spoken",
+        way(&format!("{}, type: ssh, username: a", at(own))),
+        &[],
+    );
+    for (what, option) in [
+        ("its flow is not spoken", "flow: xtls-rprx-vision"),
+        ("its network is not spoken", "network: xhttp"),
+        ("it shares connections", "smux: {enabled: true}"),
+    ] {
+        add(what, way(&format!("{}, {VLESS}, {option}", at(own))), &[]);
+    }
+    let unseen = format!(
+        "{}, {TROJAN}, skip-cert-verify: true, client-fingerprint: chrome",
+        at(own)
+    );
+    add("it is to look like a browser", way(&unseen), &[]);
+    let no_file = format!(
+        "{}, {TROJAN}, skip-cert-verify: true, certificate: a, private-key: b",
+        at(own)
+    );
+    add("our certificate is not there", way(&no_file), &[]);
+    let provided = format!(
+        "proxy-providers: {{p: {{type: inline, payload: [{{name: one, {}, {VLESS}, dialer-proxy: nowhere}}]}}}}
+proxy-groups: [{{name: way, type: select, use: [p]}}]",
+        at(own)
+    );
+    add("its dialer is missing", provided, &[]);
+    let around = by("g", "") + "\nproxy-groups: [{name: g, type: select, proxies: [way, DIRECT]}]";
+    add("its dialer leads back to it", around, &[]);
+    let further = format!(", {{name: b, {}, {VLESS}, dialer-proxy: g}}", at(own));
+    let around =
+        by("b", &further) + "\nproxy-groups: [{name: g, type: select, proxies: [way, DIRECT]}]";
+    add("its dialer leads back to it by another", around, &[]);
+    let dead = format!(", {{name: b, {}, {VLESS}}}", at(gone));
+    add("nobody is there for its dialer", by("b", &dead), &[]);
+    let unspoken = format!(", {{name: b, {}, type: ssh, username: a}}", at(own));
+    add("its dialer is not spoken", by("b", &unspoken), &[]);
+    add("its dialer refuses", by("REJECT", ""), &[]);
+    add("its dialer drops", by("REJECT-DROP", ""), &[]);
+    add(
+        "its dialer answers questions",
+        by("b", ", {name: b, type: dns}"),
+        &[],
+    );
+    let unknown = format!(", {{name: b, server: empty.example, port: 1, {VLESS}}}");
+    add("its dialer has no address", by("b", &unknown), BOTH);
+    all
+}
+
+/// Whatever goes wrong, a connection ends there: nothing gets to its target, and only those are asked for names that the
+/// profile names for it.
+#[tokio::test(flavor = "multi_thread")]
+async fn nothing_goes_around_a_proxy_that_fails() {
+    let mut tasks = tokio::task::JoinSet::new();
+    let notes = names::Notes::default();
+    // It would take anyone to a target.
+    let own = common::vless::serve(&notes).await.expect("a server");
+    for failing in all_failing(own).await {
+        // A group that uses it goes nowhere else, either.
+        for target in ["way", "picks"] {
+            let Failing { what, more, asked } = &failing;
+            let (what, asked) = (format!("{what}, by {target}"), *asked);
+            let group = "{name: picks, type: select, proxies: [way, DIRECT]}";
+            let more = match more.split_once("proxy-groups: [") {
+                Some((before, groups)) => format!("{before}proxy-groups: [{group}, {groups}"),
+                None => format!("{more}\nproxy-groups: [{group}]"),
+            };
+            let notes = Arc::clone(&notes);
+            tasks.spawn(async move {
+                let looked = names::Notes::default();
+                let ports: BTreeMap<_, _> = names::serve(&looked)
+                    .await
+                    .expect("servers")
+                    .into_iter()
+                    .collect();
+                let aim = Target::open().await.expect("a target");
+                let profile = format!(
+                    "ipv6: true
+dns: {{enable: true, ipv6: true, use-system-hosts: false, nameserver: ['127.0.0.1:{}'],
+  default-nameserver: ['127.0.0.1:{}'], proxy-server-nameserver: ['127.0.0.1:{}']}}
+{more}
+rules: ['MATCH,{target}']",
+                    ports["names"], ports["names"], ports["others"]
+                );
+                let (_core, core) = start_with(&profile).await;
+                try_out(&what, core, &aim).await;
+                assert_eq!(aim.count(), 0, "{what}: something got to the target");
+                let looked: BTreeSet<_> = looked.lock().expect("no panic").drain(..).collect();
+                let mut for_servers = BTreeSet::new();
+                for line in looked {
+                    // The reference asks for the target of a packet, too, as the server gets its address.
+                    if line != format!("names/udp: A {NAME}.")
+                        && line != format!("names/udp: AAAA {NAME}.")
+                    {
+                        let line = line.strip_prefix("others/udp: ");
+                        let line =
+                            line.unwrap_or_else(|| panic!("{what}: the wrong server was asked"));
+                        for_servers.insert(line.split(' ').next().expect("a kind").to_owned());
+                    }
+                }
+                assert!(
+                    for_servers.iter().eq(asked),
+                    "{what}: asked {for_servers:?}"
+                );
+                assert!(
+                    notes.lock().expect("no panic").is_empty(),
+                    "{what}: the server was told a target"
+                );
+            });
+        }
+    }
+    let mut count = 0;
+    while let Some(done) = tasks.join_next().await {
+        done.expect("a case");
+        count += 1;
+    }
+    assert!(count > 50, "only {count}");
+}
+
+/// A group that finds the member that works cannot tell whether one does that needs what is not done yet. It has to stop
+/// there, as the next one may be the direct way.
+#[tokio::test(flavor = "multi_thread")]
+async fn no_group_goes_around_an_option_that_is_not_spoken() {
+    let aim = Target::open().await.expect("a target");
+    let mut tasks = tokio::task::JoinSet::new();
+    for (proxy, why) in [
+        ("type: vless, uuid: a, flow: xtls-rprx-vision", "flow"),
+        (
+            "type: vless, uuid: a, tls: true, client-fingerprint: chrome",
+            "client-fingerprint",
+        ),
+        ("type: vmess, uuid: a, alterId: 1, cipher: auto", "alterId"),
+        (
+            "type: trojan, password: a, client-fingerprint: chrome",
+            "client-fingerprint",
+        ),
+        ("type: trojan, password: a, smux: {enabled: true}", "smux"),
+    ] {
+        for kind in ["fallback", "url-test", "load-balance"] {
+            let (streams, packets) = (aim.streams, aim.packets);
+            tasks.spawn(async move {
+                let gone = nobody().await;
+                let profile = format!(
+                    "proxies: [{{name: way, server: 127.0.0.1, port: {gone}, udp: true, {proxy}}}]
+proxy-groups: [{{name: g, type: {kind}, proxies: [way, DIRECT], url: 'http://127.0.0.1:{gone}/', interval: 300}}]
+rules: ['MATCH,g']"
+                );
+                let (core, address) = start_with(&profile).await;
+                let mut lines = core.hub.now().log.listen();
+                for _ in 0..4 {
+                    assert!(hear(address, streams, b"!").await.is_empty(), "{proxy} in {kind}");
+                    let sent = send(address, packets, &[5], Duration::from_millis(100)).await;
+                    sent.expect_err("no answer");
+                }
+                let all = std::iter::from_fn(|| lines.try_recv().ok());
+                let all: Vec<_> = all.map(|line| line.text).collect();
+                let is_told = |line: &String| line.contains(why) && line.contains("not supported yet");
+                assert!(all.iter().any(is_told), "{proxy} in {kind}: {all:?}");
+            });
+        }
+    }
+    while let Some(done) = tasks.join_next().await {
+        done.expect("a case");
+    }
+    assert_eq!(aim.count(), 0);
 }
 
 #[derive(Deserialize)]
@@ -506,4 +831,236 @@ fn wrong_options_are_refused() {
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../parity")
+}
+
+/// What is around a core while a script is played: servers, and names for their addresses. `traffic.rs` plays all scripts and
+/// compares what clients read and servers are asked. Here it is about what the core itself says.
+struct World(Vec<(String, String)>);
+
+impl World {
+    async fn open() -> io::Result<Self> {
+        let (echo, web) = (
+            TcpListener::bind(LOCAL).await?,
+            TcpListener::bind(LOCAL).await?,
+        );
+        let packets = UdpSocket::bind(LOCAL).await?;
+        let mut ports = names::serve(&names::Notes::default()).await?;
+        ports.push(("echo", echo.local_addr()?.port()));
+        ports.push(("web", web.local_addr()?.port()));
+        ports.push(("packets", packets.local_addr()?.port()));
+        ports.extend([
+            ("nobody", nobody().await),
+            ("MIXED", free_port()),
+            ("DNS", free_port()),
+        ]);
+        let mut all = Vec::new();
+        for (name, port) in ports {
+            let bytes: String = port.to_be_bytes().map(char::from).into_iter().collect();
+            let address = format!("127.0.0.1:{port}");
+            all.extend([
+                (format!("${name}::"), bytes.clone()),
+                (format!("${name}:"), format!("\u{7f}\0\0\u{1}{bytes}")),
+                (format!("%{name}"), port.to_string()),
+            ]);
+            let is_own = name == "MIXED" || name == "DNS";
+            all.push((
+                format!("${name}"),
+                if is_own { port.to_string() } else { address },
+            ));
+        }
+        tokio::spawn(async move {
+            while let Ok((mut stream, _)) = echo.accept().await {
+                tokio::spawn(async move {
+                    let (mut reader, mut writer) = stream.split();
+                    tokio::io::copy(&mut reader, &mut writer).await
+                });
+            }
+        });
+        tokio::spawn(async move {
+            while let Ok((mut stream, _)) = web.accept().await {
+                tokio::spawn(async move {
+                    let mut asked = Vec::new();
+                    while !asked.ends_with(b"\r\n\r\n") {
+                        asked.push(stream.read_u8().await?);
+                    }
+                    let answer =
+                        b"HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\nlast";
+                    stream.write_all(answer).await
+                });
+            }
+        });
+        tokio::spawn(async move {
+            let mut buffer = vec![0; 65535];
+            while let Ok((count, from)) = packets.recv_from(&mut buffer).await {
+                let answer = [b"re: ", &buffer[..count]].concat();
+                let _ = packets.send_to(&answer, from).await;
+            }
+        });
+        Ok(Self(all))
+    }
+
+    fn fill(&self, text: &str) -> String {
+        (self.0.iter()).fold(text.to_owned(), |text, (name, value)| {
+            text.replace(name, value)
+        })
+    }
+
+    /// Puts the names of addresses and ports back.
+    fn hide(&self, text: &str) -> String {
+        let shown = self.0.iter().filter(|(name, _)| !name.ends_with(':'));
+        let (ports, addresses): (Vec<_>, Vec<_>) =
+            shown.partition(|(_, value)| !value.contains('.'));
+        // A port is a part of an address, and not the other way round.
+        let all = addresses.into_iter().chain(ports);
+        all.fold(text.to_owned(), |text, (name, value)| {
+            text.replace(value, name)
+        })
+    }
+}
+
+/// Does what a script says, and waits as it does. What is read does not matter here.
+async fn play(world: &World, script: &[Vec<String>]) -> io::Result<Vec<TcpStream>> {
+    let soon = Duration::from_secs(7);
+    let (mut streams, mut buffer) = (Vec::new(), vec![0; 65535]);
+    let packets = UdpSocket::bind(LOCAL).await?;
+    for step in script {
+        let words: Vec<_> = step.iter().map(|word| world.fill(word)).collect();
+        let bytes = |text: &str| -> Vec<u8> { text.chars().map(|c| c as u8).collect() };
+        let port = || -> u16 { words[1].parse().expect("a port") };
+        let stream = streams.last_mut().ok_or(io::ErrorKind::NotConnected);
+        match &*words[0] {
+            "open" => streams.push(TcpStream::connect((Ipv4Addr::LOCALHOST, port())).await?),
+            // The core may have ended the connection.
+            "send" => drop(stream?.write_all(&bytes(&words[1])).await),
+            "read" => {
+                let count = words[1].parse::<usize>().expect("a number");
+                let _ = timeout(soon, stream?.read_exact(&mut buffer[..count])).await;
+            }
+            "head" => {
+                let (stream, mut head) = (stream?, Vec::new());
+                let reading = async {
+                    while !head.ends_with(b"\r\n\r\n") {
+                        head.push(stream.read_u8().await?);
+                    }
+                    Ok::<_, io::Error>(())
+                };
+                let _ = timeout(soon, reading).await;
+            }
+            "rest" => drop(timeout(soon, stream?.read_to_end(&mut Vec::new())).await),
+            "packet" => {
+                let to = (Ipv4Addr::LOCALHOST, port());
+                packets.send_to(&bytes(&words[2]), to).await?;
+            }
+            "answer" => drop(timeout(soon / 7, packets.recv_from(&mut buffer)).await),
+            "ask" => {
+                let asked = names::question(&step[2..]);
+                let socket = UdpSocket::bind(LOCAL).await?;
+                socket
+                    .send_to(&asked, (Ipv4Addr::LOCALHOST, port()))
+                    .await?;
+                let _ = timeout(soon, socket.recv(&mut buffer)).await;
+            }
+            other => panic!("no such step: {other}"),
+        }
+    }
+    Ok(streams)
+}
+
+#[derive(Deserialize)]
+struct Scripts {
+    tells: bool,
+    cases: BTreeMap<String, Script>,
+}
+
+#[derive(Deserialize)]
+struct Script {
+    profile: String,
+    script: Vec<Vec<String>>,
+}
+
+#[derive(Deserialize)]
+struct Answers {
+    cases: BTreeMap<String, Told>,
+}
+
+/// What a core says: what is on its list, and why it did not get to targets.
+#[derive(Debug, Default, Deserialize, PartialEq)]
+struct Told {
+    #[serde(default)]
+    connections: Vec<String>,
+    #[serde(default)]
+    errors: Vec<String>,
+}
+
+fn list(core: &Core) -> Vec<String> {
+    let tunnel = core.hub.now();
+    let line = |one: &Arc<Open>| {
+        let to = &one.session.connection;
+        let rule = one.rule.as_ref();
+        let rule = rule.map_or_else(|| "()".to_owned(), |(kind, what)| format!("{kind}({what})"));
+        format!(
+            "{} {} {}/{}:{} by {} rule {rule} up {} down {}",
+            format!("{:?}", to.inbound).to_uppercase(),
+            format!("{:?}", to.network).to_lowercase(),
+            to.host,
+            to.dst_ip.map_or_else(String::new, |ip| ip.to_string()),
+            to.dst_port,
+            one.chain.join(" < "),
+            one.traffic.up.load(SeqCst),
+            one.traffic.down.load(SeqCst),
+        )
+    };
+    let mut lines: Vec<_> = tunnel.connections.all().iter().map(line).collect();
+    let total = &tunnel.connections.total;
+    let (up, down) = (total.up.load(SeqCst), total.down.load(SeqCst));
+    lines.push(format!("total up {up} down {down}"));
+    lines
+}
+
+/// Plays a script, and gives what the core says at its end.
+async fn tell(script: &Script) -> io::Result<Told> {
+    let world = World::open().await?;
+    let profile =
+        Profile::read(world.fill(&script.profile).as_bytes()).map_err(io::Error::other)?;
+    let config = Config::new(profile, &Surroundings::default()).map_err(io::Error::other)?;
+    let core = Core::new(config).map_err(io::Error::other)?;
+    let mut lines = core.hub.now().log.listen();
+    core.open().await;
+    let _clients = play(&world, &script.script).await?;
+    sleep(Duration::from_millis(500)).await;
+    let mut errors = BTreeSet::new();
+    while let Ok(line) = lines.try_recv() {
+        if let Some((_, what)) = line.text.split_once("] dial ") {
+            let (start, to) = what.split_once(" --> ").expect("where it goes");
+            let (start, _) = start.rsplit_once("127.0.0.1:").expect("the client");
+            errors.insert(world.hide(&format!("{start}$client --> {to}")));
+        }
+    }
+    let mut connections: Vec<_> = list(&core).iter().map(|line| world.hide(line)).collect();
+    connections.sort_unstable();
+    Ok(Told {
+        connections,
+        errors: errors.into_iter().collect(),
+    })
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_core_tells_what_the_reference_tells() {
+    let root = root().join("traffic");
+    let Scripts { tells, cases } = read(&root.join("cases/proxies.json"));
+    let mut answers: Answers = read(&root.join("answers/proxies.json"));
+    assert!(tells && cases.len() > 50);
+    let mut tasks = tokio::task::JoinSet::new();
+    for (name, script) in cases {
+        let want = answers.cases.remove(&name).expect("an answer");
+        tasks.spawn(async move { (tell(&script).await.expect("a core"), want, name) });
+    }
+    let mut wrong = Vec::new();
+    while let Some(played) = tasks.join_next().await {
+        let (got, want, name) = played.expect("no panic");
+        if got != want {
+            wrong.push(format!("{name}\n  got  {got:?}\n  want {want:?}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{}:\n{}", wrong.len(), wrong.join("\n"));
 }

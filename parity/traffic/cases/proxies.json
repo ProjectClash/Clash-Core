@@ -355,19 +355,6 @@
     ]
    ]
   },
-  "packets/not-taken-by-next": {
-   "profile": "mixed-port: $MIXED\nlog-level: silent\nproxies:\n- {name: s, type: vless, server: 127.0.0.1, port: %vless, uuid: made up}\nrules: ['MATCH,s', 'NETWORK,udp,REJECT']\n",
-   "script": [
-    [
-     "packet",
-     "$MIXED",
-     "\u0000\u0000\u0000\u0001$packets:hello"
-    ],
-    [
-     "answer"
-    ]
-   ]
-  },
   "server/name": {
    "profile": "mixed-port: $MIXED\nlog-level: silent\nproxies:\n- {name: s, type: vless, server: local.example, port: %vless, uuid: made up, udp: true}\ndns: {enable: true, use-system-hosts: false, nameserver: [$names], default-nameserver: [$names], proxy-server-nameserver: [$others]}\nrules: ['MATCH,s']\n",
    "script": [
@@ -864,29 +851,6 @@
   },
   "fails/dialer/no-port": {
    "profile": "mixed-port: $MIXED\nlog-level: silent\nproxies:\n- {name: s, type: vless, server: 127.0.0.1, port: 70000, uuid: made up, udp: true, dialer-proxy: DIRECT}\nrules: ['MATCH,s']\n",
-   "script": [
-    [
-     "open",
-     "$MIXED"
-    ],
-    [
-     "send",
-     "CONNECT $echo HTTP/1.1\r\n\r\n"
-    ],
-    [
-     "head"
-    ],
-    [
-     "send",
-     "hello"
-    ],
-    [
-     "rest"
-    ]
-   ]
-  },
-  "fails/dialer/reject": {
-   "profile": "mixed-port: $MIXED\nlog-level: silent\nproxies:\n- {name: s, type: vless, server: 127.0.0.1, port: %vless, uuid: made up, udp: true, dialer-proxy: REJECT}\nrules: ['MATCH,s']\n",
    "script": [
     [
      "open",

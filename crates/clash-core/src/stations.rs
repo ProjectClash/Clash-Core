@@ -628,8 +628,8 @@ impl Stations {
     /// Notes that a connection failed, or a way for packets. If that happens again and again, the members of the groups on its
     /// way are tested.
     ///
-    /// One that comes about does not end the count: the reference only takes note of those that have yet to greet the server
-    /// of a proxy, and there are none here.
+    /// One that comes about does not end the count. In the reference it does for some protocols, those that greet their server
+    /// with the first bytes of the client. Here nobody but the protocol knows when it does.
     pub(crate) fn note_failure(
         tunnel: &Arc<Tunnel>,
         chain: &[Arc<Station>],

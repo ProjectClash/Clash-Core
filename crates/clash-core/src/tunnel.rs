@@ -150,10 +150,11 @@ impl Connections {
 
     fn add(
         self: &Arc<Self>,
-        session: Session,
+        mut session: Session,
         rule: Option<(RuleType, String)>,
         way: &Way,
     ) -> Guard {
+        session.connection.dst_ip = session.connection.dst_ip.or(way.to);
         let open = Arc::new(Open {
             id: self.next.fetch_add(1, Ordering::Relaxed),
             session,
@@ -170,7 +171,7 @@ impl Connections {
         Guard {
             all: Arc::clone(self),
             open,
-            is_within: false,
+            is_in_total: true,
         }
     }
 }
@@ -180,14 +181,15 @@ pub struct Guard {
     all: Arc<Connections>,
     /// The connection.
     pub open: Arc<Open>,
-    /// Whether it leads to the server of a proxy. Its bytes are those of another connection, which has them in the total.
-    is_within: bool,
+    /// Whether its bytes are in the total. Those on the way to the server of a proxy are there already, with the connection that
+    /// they are for, and those of the core itself are nobody's.
+    is_in_total: bool,
 }
 
 impl Guard {
     /// What the bytes of the connection are counted in.
     fn counters(&self) -> impl Iterator<Item = &Arc<Traffic>> {
-        let total = (!self.is_within).then_some(&self.all.total);
+        let total = (self.is_in_total).then_some(&self.all.total);
         std::iter::once(&self.open.traffic).chain(total)
     }
 
@@ -234,6 +236,8 @@ pub struct Route {
 pub struct Way {
     /// The stations, with the last first.
     pub(crate) chain: Vec<Arc<Station>>,
+    /// The address that stands for the target, if one had to be found.
+    to: Option<IpAddr>,
 }
 
 /// A profile at work.
@@ -464,7 +468,7 @@ impl Tunnel {
         let proxy = self.last_of(&chain)?;
         let opened = outbound::connect(self, proxy, session, until);
         let opened = timeout_at(until.end, opened).await;
-        self.opened(chain.stations, Network::Tcp, opened)
+        self.opened(chain.stations, None, opened)
     }
 
     /// Opens a way for packets through the last of some stations. The first packet goes to `to`.
@@ -479,7 +483,7 @@ impl Tunnel {
         let proxy = self.last_of(&chain)?;
         let opened = outbound::packets(self, proxy, session, to, until);
         let opened = timeout_at(until.end, opened).await;
-        self.opened(chain.stations, Network::Udp, opened)
+        self.opened(chain.stations, Some(to), opened)
     }
 
     /// The proxy at the end of a way, unless nothing may go there.
@@ -494,16 +498,17 @@ impl Tunnel {
         }
     }
 
-    /// Notes whether a way came about.
+    /// Notes whether a way came about. `to` is where the first packet goes, if it is one for packets.
     fn opened<T>(
         self: &Arc<Self>,
         chain: Vec<Arc<Station>>,
-        network: Network,
+        to: Option<IpAddr>,
         opened: Result<Result<T, Failure>, Elapsed>,
     ) -> Result<(T, Way), Failure> {
         match opened.unwrap_or_else(|_| Err("context deadline exceeded".into())) {
-            Ok(way) => Ok((way, Way { chain })),
+            Ok(way) => Ok((way, Way { chain, to })),
             Err(why) => {
+                let network = to.map_or(Network::Tcp, |_| Network::Udp);
                 Stations::note_failure(self, &chain, network, &why);
                 Err(why)
             }
@@ -613,7 +618,7 @@ impl Tunnel {
         let opened = self.connect(&route.station, &to).await;
         let (stream, way) = opened.inspect_err(|why| self.tell_failure(&session, &route, why))?;
         self.tell(&session, &route, &way.chain);
-        let guard = self.add(session, &route, &way);
+        let guard = self.add_own(session, route.rule, &way);
         Ok(Box::new(Holding(guard.count(stream), guard)))
     }
 
@@ -647,7 +652,7 @@ impl Tunnel {
         let opened = self.open_packets(chain, &session, ip, end).await;
         let (packets, way) = opened.inspect_err(|why| self.tell_failure(&session, &route, why))?;
         self.tell(&session, &route, &way.chain);
-        let guard = self.add(session, &route, &way);
+        let guard = self.add_own(session, route.rule, &way);
         Ok((Box::new(Tracked { packets, guard }), to))
     }
 
@@ -657,10 +662,10 @@ impl Tunnel {
         station.ok_or_else(|| format!("proxyName[{name}] not found").into())
     }
 
-    /// Puts what leads to the server of a proxy on the list, as a connection of its own.
-    fn add_within(&self, session: Session, way: &Way) -> Guard {
-        let mut guard = self.connections.add(session, None, way);
-        guard.is_within = true;
+    /// Puts a connection on the list that nobody but the core asked for.
+    fn add_own(&self, session: Session, rule: Option<(RuleType, String)>, way: &Way) -> Guard {
+        let mut guard = self.connections.add(session, rule, way);
+        guard.is_in_total = false;
         guard
     }
 
@@ -674,7 +679,7 @@ impl Tunnel {
     ) -> Result<BoxStream, Failure> {
         let (station, session) = (self.dialer(name)?, Session::inner(host, port));
         let (stream, way) = self.connect_until(station, &session, until).await?;
-        let guard = self.add_within(session, &way);
+        let guard = self.add_own(session, None, &way);
         Ok(Box::new(Holding(guard.count(stream), guard)))
     }
 
@@ -691,7 +696,7 @@ impl Tunnel {
         session.connection.dst_ip = Some(to.ip());
         let chain = (self.stations).chain(station, Some(&session.connection), true);
         let (packets, way) = self.open_packets(chain, &session, to.ip(), until).await?;
-        let guard = self.add_within(session, &way);
+        let guard = self.add_own(session, None, &way);
         Ok(Box::new(Tracked { packets, guard }))
     }
 

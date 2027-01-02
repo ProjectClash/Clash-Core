@@ -154,7 +154,7 @@ func listConnections() []string {
 		if to.DstIP.IsValid() {
 			address = to.DstIP.String()
 		}
-		lines = append(lines, fmt.Sprintf("%s %s %s/%s:%d by %s rule %s(%s) up %d down %d", to.Type, to.NetWork, to.Host, address, to.DstPort,
+		lines = append(lines, fmt.Sprintf("%s %s %s/%s:%d by %s rule %s(%s) up %d down %d", strings.ToUpper(to.Type.String()), to.NetWork, to.Host, address, to.DstPort,
 			strings.Join(one.Chain, " < "), one.Rule, one.RulePayload, one.UploadTotal.Load(), one.DownloadTotal.Load()))
 	}
 	up, down = list.UploadTotal, list.DownloadTotal

@@ -305,9 +305,15 @@ proxy-providers: {d: {type: inline, payload: [{name: d, type: direct}]}}";
                 "proxies: [{name: a, type: rematch}]",
                 "proxies of type Rematch",
             ),
+            (
+                "proxies: [{name: a, type: vless, server: a, port: 1, uuid: a, flow: xtls-rprx-vision}]",
+                "flow of proxies of type Vless",
+            ),
         ] {
             assert_eq!(parts(&config(text)), [wanted], "{text}");
         }
+        let spoken = "proxies: [{name: a, type: vless, server: a, port: 1, uuid: a}]";
+        assert!(parts(&config(spoken)).is_empty());
         let groups = "proxy-groups: [{name: g, type: url-test, proxies: [DIRECT, REJECT]}]";
         assert!(parts(&config(groups)).is_empty());
         // There is nothing to switch.
