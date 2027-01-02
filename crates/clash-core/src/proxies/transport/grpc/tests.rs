@@ -1543,6 +1543,8 @@ struct Leaving {
     piece: usize,
     is_late: bool,
     is_known: Arc<AtomicBool>,
+    /// How long a piece takes, if it is not known at once.
+    pause: Duration,
 }
 
 impl Leaving {
@@ -1554,6 +1556,7 @@ impl Leaving {
             piece,
             is_late,
             is_known: Arc::default(),
+            pause: Duration::ZERO,
         }
     }
 }
@@ -1567,8 +1570,11 @@ impl AsyncRead for Leaving {
         let is_paced = self.is_late && self.has_left.load(Ordering::Relaxed);
         if is_paced && !self.is_known.swap(false, Ordering::Relaxed) {
             let (is_known, waker) = (Arc::clone(&self.is_known), cx.waker().clone());
+            // One that takes its time is known at the next turn, so that no timer can come first.
+            let turns = if self.pause.is_zero() { 3 } else { 0 };
+            std::thread::sleep(self.pause);
             tokio::spawn(async move {
-                for _ in 0..3 {
+                for _ in 0..turns {
                     tokio::task::yield_now().await;
                 }
                 is_known.store(true, Ordering::Relaxed);
@@ -1754,4 +1760,207 @@ async fn a_connection_that_cannot_begin_is_not_opened() {
         let opened = open(Box::new(near), "example.com", &Grpc::default()).await;
         assert_eq!(opened.err().expect("an error").kind(), kind);
     }
+}
+
+/// A server that wants to hear no more and has no error: it resets the stream, or leaves having done nothing for it.
+const NO_MORE: [&[u8]; 2] = [
+    b"\0\0\x04\x03\0\0\0\0\x01\0\0\0\0",
+    b"\0\0\x08\x07\0\0\0\0\0\0\0\0\0\0\0\0\0",
+];
+
+/// What happens around bytes that never go out.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Event {
+    /// They are written.
+    Written,
+    /// From here on nothing can be written below.
+    Refused,
+    /// The server says that it wants no more.
+    Said,
+    /// The server is gone.
+    Gone,
+    /// Somebody begins to wait until they are sent.
+    Awaited,
+}
+
+/// How much time there is between two of them.
+#[derive(Clone, Copy, Debug)]
+enum Pause {
+    No,
+    /// Enough for the connection to work, and too little for a timer.
+    Turns,
+    Long,
+}
+
+/// Opens one to a server that says yes and takes nothing but the request, over a way with so much room.
+async fn unheard(room: usize) -> (BoxStream, DuplexStream, Arc<AtomicBool>) {
+    let (near, mut far) = duplex(room);
+    let near = Leaving::new(near, Refusal::Write, 1 << 16, false);
+    let has_left = Arc::clone(&near.has_left);
+    let options = Grpc::default();
+    let stream = open(Box::new(near), "example.com", &options).await.unwrap();
+    sleep(Duration::from_secs(1)).await;
+    let said = [GREETING, "00000101040000000188"].concat();
+    far.write_all(&bytes(&said)).await.unwrap();
+    sleep(Duration::from_secs(1)).await;
+    (stream, far, has_left)
+}
+
+/// Waits until all was sent, in one of both ways.
+async fn finished(stream: &mut BoxStream, is_shutdown: bool) -> io::Result<()> {
+    match is_shutdown {
+        true => stream.shutdown().await,
+        false => stream.flush().await,
+    }
+}
+
+/// Bytes that did not go out are not sent, whatever the server wanted, and whichever of it is known first.
+#[tokio::test(start_paused = true)]
+async fn bytes_that_never_went_are_lost_though_the_server_wants_no_more() {
+    use Event::{Awaited, Gone, Refused, Said, Written};
+    use Pause::{Long, No, Turns};
+    let second = Duration::from_secs(1);
+    // On a way with room only what is refused stays behind. The server has not been heard yet when they are written.
+    let free: [(&[Event], &[Pause]); 5] = [
+        (&[Refused, Written, Said, Awaited], &[No, Turns]),
+        (&[Refused, Written, Awaited, Said], &[No, Turns]),
+        (&[Written, Refused, Said, Awaited], &[No]),
+        (&[Said, Refused, Written, Awaited], &[No]),
+        (&[Refused, Said, Written, Awaited], &[No]),
+    ];
+    // On a full one all of it does.
+    let full: [(&[Event], &[Pause]); 6] = [
+        (&[Written, Said, Awaited, Refused, Gone], &[No, Turns, Long]),
+        (&[Written, Awaited, Said, Refused, Gone], &[No, Turns, Long]),
+        (&[Written, Refused, Said, Gone, Awaited], &[No, Turns, Long]),
+        (&[Written, Said, Refused, Gone, Awaited], &[No, Turns, Long]),
+        (&[Written, Said, Awaited, Gone], &[No, Turns, Long]),
+        (&[Written, Awaited, Said, Gone], &[No, Turns, Long]),
+    ];
+    let orders = (free.iter().map(|order| (1 << 16, order)))
+        .chain(full.iter().map(|order| (400, order)))
+        .flat_map(|(room, (events, pauses))| {
+            pauses.iter().map(move |pause| (room, *events, *pause))
+        });
+    for (room, events, pause) in orders {
+        for (number, word) in NO_MORE.into_iter().enumerate() {
+            // Short parts are copied by what speaks HTTP/2, long ones are not, and many wait in front of it.
+            for (count, length) in [(1, 500), (20, 100), (1, 5_000), (4, 15_000)] {
+                for is_shutdown in [false, true] {
+                    let case = format!(
+                        "{room} {events:?} {pause:?} {number} {count} {length} {is_shutdown}"
+                    );
+                    let (stream, server, has_left) = unheard(room).await;
+                    let (mut stream, mut server) = (Some(stream), Some(server));
+                    let mut waiting = None;
+                    for event in events {
+                        match event {
+                            Written => {
+                                for _ in 0..count {
+                                    let stream = stream.as_mut().expect(&case);
+                                    stream.write_all(&vec![7; length]).await.expect(&case);
+                                }
+                            }
+                            Refused => has_left.store(true, Ordering::Relaxed),
+                            Said => {
+                                (server.as_mut().expect(&case).write_all(word).await).expect(&case)
+                            }
+                            Gone => server = None,
+                            Awaited => {
+                                let mut stream = stream.take().expect(&case);
+                                waiting = Some(tokio::spawn(async move {
+                                    let sent = finished(&mut stream, is_shutdown).await;
+                                    (stream, sent)
+                                }));
+                            }
+                        }
+                        match pause {
+                            No => {}
+                            Turns => {
+                                for _ in 0..20 {
+                                    tokio::task::yield_now().await;
+                                }
+                            }
+                            Long => sleep(second).await,
+                        }
+                    }
+                    let waiting = timeout(second, waiting.expect(&case)).await;
+                    let (mut stream, sent) = waiting.expect(&case).expect(&case);
+                    assert!(sent.is_err(), "{case}");
+                    for is_shutdown in [false, true, false, true] {
+                        let sent = timeout(second, finished(&mut stream, is_shutdown)).await;
+                        assert!(sent.expect(&case).is_err(), "{case}");
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// What is on its way when the server wants no more may still get there. It counts once it did, and not before.
+#[tokio::test(start_paused = true)]
+async fn what_is_on_its_way_counts_once_it_went_though_the_server_wants_no_more() {
+    let second = Duration::from_secs(1);
+    for (number, word) in NO_MORE.into_iter().enumerate() {
+        for (count, length) in [(1, 500), (20, 100), (1, 5_000)] {
+            // Whether that is known before somebody waits, whether the server says nothing more at all, and how one waits.
+            for way in 0..8 {
+                let [is_known, is_over, is_shutdown] = [1, 2, 4].map(|bit| way & bit != 0);
+                let case = format!("{number} {count} {length} {is_known} {is_over} {is_shutdown}");
+                let (mut stream, mut server, _) = unheard(400).await;
+                for _ in 0..count {
+                    stream.write_all(&vec![7; length]).await.unwrap();
+                }
+                sleep(second).await;
+                server.write_all(word).await.unwrap();
+                if is_over {
+                    server.shutdown().await.unwrap();
+                }
+                if is_known {
+                    sleep(second).await;
+                }
+                let early = timeout(second, finished(&mut stream, is_shutdown)).await;
+                assert!(early.is_err(), "{case}: {early:?}");
+                let listening = tokio::spawn(async move {
+                    let (mut all, mut room) = (0, [0; 1000]);
+                    while let Ok(read @ 1..) = server.read(&mut room).await {
+                        all += room[..read].iter().filter(|byte| **byte == 7).count();
+                    }
+                    all
+                });
+                for is_shutdown in [is_shutdown, false, true] {
+                    let sent = timeout(second, finished(&mut stream, is_shutdown)).await;
+                    sent.expect(&case).expect(&case);
+                }
+                drop(stream);
+                assert!(listening.await.unwrap() >= count * length, "{case}");
+            }
+        }
+    }
+}
+
+/// Each piece takes longer than the shortest timer, and is known only after somebody asked for it in vain. What has arrived
+/// is no less there for that. The clock is a real one, as a paused one stands still between the pieces.
+#[tokio::test]
+async fn an_answer_that_is_read_slowly_is_heard_whole() {
+    let (near, mut far) = duplex(1 << 16);
+    let mut near = Leaving::new(near, Refusal::Write, 20, true);
+    near.pause = Duration::from_millis(2);
+    let has_left = Arc::clone(&near.has_left);
+    let options = Grpc::default();
+    let mut stream = open(Box::new(near), "example.com", &options).await.unwrap();
+    stream.write_all(b"abcde").await.unwrap();
+    stream.flush().await.unwrap();
+    has_left.store(true, Ordering::Relaxed);
+    let mut said = bytes(&[GREETING, "00000101040000000188"].concat());
+    for _ in 0..250 {
+        said.extend(bytes(SAID[0]));
+    }
+    said.extend(bytes("000000000100000001"));
+    far.write_all(&said).await.unwrap();
+    drop(far);
+    let mut read = Vec::new();
+    let end = timeout(Duration::from_secs(20), stream.read_to_end(&mut read)).await;
+    end.expect("an end").unwrap();
+    assert!(read == b"abcde".repeat(250), "{}", read.len());
 }

@@ -3,20 +3,20 @@ use std::io;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::task::{Context, Poll};
+use std::task::{Context, Poll, Wake};
 use std::time::Duration;
 
 use ::h2::server::{self, SendResponse};
 use ::h2::{Reason, RecvStream};
 use ::http::{Request, Response};
-use bytes::Bytes;
+use bytes::{Buf, Bytes};
 use tokio::io::{
     AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufWriter, DuplexStream, ReadBuf, duplex,
 };
 use tokio::sync::Notify;
 use tokio::time::{sleep, timeout};
 
-use super::open;
+use super::{Part, Unsent, open};
 use crate::config::proxy_options::H2;
 use crate::stream::BoxStream;
 
@@ -873,6 +873,15 @@ enum Event {
     Awaited,
 }
 
+/// How much time there is between two of them.
+#[derive(Clone, Copy, Debug)]
+enum Pause {
+    No,
+    /// Enough for the connection to work, and too little for a timer.
+    Turns,
+    Long,
+}
+
 /// Opens one to a server that says yes and takes nothing but the request, over a way with so much room.
 async fn unheard(room: usize) -> (BoxStream, DuplexStream, Arc<AtomicBool>) {
     let (client, mut server) = duplex(room);
@@ -899,36 +908,37 @@ async fn finished(stream: &mut BoxStream, is_shutdown: bool) -> io::Result<()> {
 #[tokio::test(start_paused = true)]
 async fn bytes_that_never_went_are_lost_though_the_server_wants_no_more() {
     use Event::{Awaited, Gone, Refused, Said, Written};
+    use Pause::{Long, No, Turns};
     let second = Duration::from_secs(1);
     // On a way with room only what is refused stays behind. The server has not been heard yet when they are written.
-    let free: [(&[Event], &[bool]); 5] = [
-        (&[Refused, Written, Said, Awaited], &[false, true]),
-        (&[Refused, Written, Awaited, Said], &[false, true]),
-        (&[Written, Refused, Said, Awaited], &[false]),
-        (&[Said, Refused, Written, Awaited], &[false]),
-        (&[Refused, Said, Written, Awaited], &[false]),
+    let free: [(&[Event], &[Pause]); 5] = [
+        (&[Refused, Written, Said, Awaited], &[No, Turns]),
+        (&[Refused, Written, Awaited, Said], &[No, Turns]),
+        (&[Written, Refused, Said, Awaited], &[No]),
+        (&[Said, Refused, Written, Awaited], &[No]),
+        (&[Refused, Said, Written, Awaited], &[No]),
     ];
     // On a full one all of it does.
-    let full: [(&[Event], &[bool]); 6] = [
-        (&[Written, Said, Awaited, Refused, Gone], &[false, true]),
-        (&[Written, Awaited, Said, Refused, Gone], &[false, true]),
-        (&[Written, Refused, Said, Gone, Awaited], &[false, true]),
-        (&[Written, Said, Refused, Gone, Awaited], &[false, true]),
-        (&[Written, Said, Awaited, Gone], &[false, true]),
-        (&[Written, Awaited, Said, Gone], &[false, true]),
+    let full: [(&[Event], &[Pause]); 6] = [
+        (&[Written, Said, Awaited, Refused, Gone], &[No, Turns, Long]),
+        (&[Written, Awaited, Said, Refused, Gone], &[No, Turns, Long]),
+        (&[Written, Refused, Said, Gone, Awaited], &[No, Turns, Long]),
+        (&[Written, Said, Refused, Gone, Awaited], &[No, Turns, Long]),
+        (&[Written, Said, Awaited, Gone], &[No, Turns, Long]),
+        (&[Written, Awaited, Said, Gone], &[No, Turns, Long]),
     ];
     let orders = (free.iter().map(|order| (1 << 16, order)))
         .chain(full.iter().map(|order| (400, order)))
         .flat_map(|(room, (events, pauses))| {
             pauses.iter().map(move |pause| (room, *events, *pause))
         });
-    for (room, events, is_slow) in orders {
+    for (room, events, pause) in orders {
         for (number, word) in NO_MORE.into_iter().enumerate() {
             // Short parts are copied by what speaks HTTP/2, long ones are not, and many wait in front of it.
             for (count, length) in [(1, 500), (20, 100), (1, 5_000), (4, 15_000)] {
                 for is_shutdown in [false, true] {
                     let case = format!(
-                        "{room} {events:?} {is_slow} {number} {count} {length} {is_shutdown}"
+                        "{room} {events:?} {pause:?} {number} {count} {length} {is_shutdown}"
                     );
                     let (stream, server, has_left) = unheard(room).await;
                     let (mut stream, mut server) = (Some(stream), Some(server));
@@ -954,8 +964,14 @@ async fn bytes_that_never_went_are_lost_though_the_server_wants_no_more() {
                                 }));
                             }
                         }
-                        if is_slow {
-                            sleep(second).await;
+                        match pause {
+                            No => {}
+                            Turns => {
+                                for _ in 0..20 {
+                                    tokio::task::yield_now().await;
+                                }
+                            }
+                            Long => sleep(second).await,
                         }
                     }
                     let waiting = timeout(second, waiting.expect(&case)).await;
@@ -977,14 +993,22 @@ async fn what_is_on_its_way_counts_once_it_went_though_the_server_wants_no_more(
     let second = Duration::from_secs(1);
     for (number, word) in NO_MORE.into_iter().enumerate() {
         for (count, length) in [(1, 500), (20, 100), (1, 5_000)] {
-            for is_shutdown in [false, true] {
-                let case = format!("{number} {count} {length} {is_shutdown}");
+            // Whether that is known before somebody waits, whether the server says nothing more at all, and how one waits.
+            for way in 0..8 {
+                let [is_known, is_over, is_shutdown] = [1, 2, 4].map(|bit| way & bit != 0);
+                let case = format!("{number} {count} {length} {is_known} {is_over} {is_shutdown}");
                 let (mut stream, mut server, _) = unheard(400).await;
                 for _ in 0..count {
                     stream.write_all(&vec![7; length]).await.unwrap();
                 }
                 sleep(second).await;
                 server.write_all(word).await.unwrap();
+                if is_over {
+                    server.shutdown().await.unwrap();
+                }
+                if is_known {
+                    sleep(second).await;
+                }
                 let early = timeout(second, finished(&mut stream, is_shutdown)).await;
                 assert!(early.is_err(), "{case}: {early:?}");
                 let listening = tokio::spawn(async move {
@@ -1059,4 +1083,24 @@ async fn an_answer_that_is_read_slowly_is_heard_whole() {
         assert!(read[4..] == [7; 4_000], "{}", read.len());
     })
     .await;
+}
+
+/// Whoever waits hears of a loss at once, even if the connection does nothing more after it.
+#[test]
+fn who_waits_is_told_that_bytes_were_dropped() {
+    struct Told(AtomicBool);
+    impl Wake for Told {
+        fn wake(self: Arc<Self>) {
+            self.0.store(true, Ordering::Relaxed);
+        }
+    }
+    let unsent = Arc::new(Unsent::default());
+    let told = Arc::new(Told(AtomicBool::new(false)));
+    let mut part = Part::of(b"hello", &unsent);
+    part.advance(4);
+    unsent.lock().waker = Some(Arc::clone(&told).into());
+    drop(part);
+    assert!(told.0.load(Ordering::Relaxed));
+    let unsent = unsent.lock();
+    assert_eq!((unsent.parts, unsent.is_lost), (0, true));
 }

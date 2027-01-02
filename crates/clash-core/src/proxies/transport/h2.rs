@@ -201,12 +201,6 @@ struct Waiting {
 #[derive(Default)]
 struct Unsent(Mutex<Waiting>);
 
-impl Waiting {
-    fn is_held(&self) -> bool {
-        self.parts > 0 || self.is_end_held
-    }
-}
-
 impl Unsent {
     fn lock(&self) -> MutexGuard<'_, Waiting> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
@@ -277,7 +271,7 @@ impl AsyncWrite for Below {
         }
         let mut unsent = self.unsent.lock();
         (unsent.is_copied, unsent.is_end_copied) = (false, false);
-        let waker = (!unsent.is_held()).then(|| unsent.waker.take()).flatten();
+        let waker = (unsent.parts == 0).then(|| unsent.waker.take()).flatten();
         drop(unsent);
         if let Some(waker) = waker {
             waker.wake();
@@ -325,21 +319,32 @@ impl Buf for Part {
         self.bytes.chunk()
     }
 
+    /// If nothing is left, it was sent, or copied to be. What comes next is that the stream below is told to send everything.
+    /// The connection may keep the empty part for longer, even until it is over.
     fn advance(&mut self, count: usize) {
         self.bytes.advance(count);
+        if count > 0 && self.bytes.is_empty() {
+            let mut unsent = self.unsent.lock();
+            unsent.parts -= 1;
+            unsent.is_copied = true;
+        }
     }
 }
 
 impl Drop for Part {
     fn drop(&mut self) {
         let mut unsent = self.unsent.lock();
-        // If nothing is left, it was sent, or copied to be. What comes next is that the stream below is told to send everything.
         if self.is_end {
             (unsent.is_end_held, unsent.is_end_copied) = (false, true);
-        } else {
+        } else if !self.bytes.is_empty() {
             unsent.parts -= 1;
-            unsent.is_copied = true;
-            unsent.is_lost |= !self.bytes.is_empty();
+            unsent.is_lost = true;
+            // Nothing may go out for long after this.
+            let waker = unsent.waker.take();
+            drop(unsent);
+            if let Some(waker) = waker {
+                waker.wake();
+            }
         }
     }
 }
@@ -359,26 +364,29 @@ struct Tube {
 }
 
 impl Tube {
-    /// Waits until everything was sent, or it is known that it never will be. If the connection is over, bytes are lost if they
-    /// did not go out. Our end is no loss if the server had ended the stream before, as it did not wait for it.
+    /// Waits until everything was sent, or it is known that it never will be. Bytes that did not go out are lost, whatever the
+    /// server wanted. Our end is no loss if the server had ended the stream before, as it did not wait for it.
     fn poll_sent(&mut self, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
-        let (is_sent, is_lost) = {
+        let (are_bytes_sent, is_sent, is_lost) = {
             let mut unsent = self.unsent.lock();
-            let is_sent = !(unsent.is_held() || unsent.is_copied || unsent.is_end_copied);
-            let is_lost =
-                unsent.is_lost || unsent.is_over && (unsent.parts > 0 || unsent.is_copied);
+            let are_bytes_sent = unsent.parts == 0 && !unsent.is_copied;
+            let is_sent = are_bytes_sent && !unsent.is_end_held && !unsent.is_end_copied;
+            let is_lost = unsent.is_lost || unsent.is_over && !are_bytes_sent;
             if !is_sent {
                 unsent.waker = Some(cx.waker().clone());
             }
-            (is_sent || unsent.is_over, is_lost)
+            (are_bytes_sent, is_sent || unsent.is_over, is_lost)
         };
         // A connection that breaks keeps what waits in it, or drops it. Neither is sent.
         match self.to.poll_reset(cx) {
             Poll::Ready(Err(why)) => Poll::Ready(Err(failed(why))),
-            // It wants to hear no more, and had no trouble with what it heard.
-            Poll::Ready(Ok(Reason::NO_ERROR)) => Poll::Ready(Ok(())),
-            Poll::Ready(Ok(_)) => Poll::Ready(Err(io::ErrorKind::BrokenPipe.into())),
-            Poll::Pending if is_lost => Poll::Ready(Err(io::ErrorKind::BrokenPipe.into())),
+            Poll::Ready(Ok(why)) if why != Reason::NO_ERROR => {
+                Poll::Ready(Err(io::ErrorKind::BrokenPipe.into()))
+            }
+            _ if is_lost => Poll::Ready(Err(io::ErrorKind::BrokenPipe.into())),
+            // It wants to hear no more, not even our end, and had no trouble with what it heard. What is on its way goes on.
+            Poll::Ready(Ok(_)) if are_bytes_sent => Poll::Ready(Ok(())),
+            Poll::Ready(Ok(_)) => Poll::Pending,
             // A stream that is still open breaks with its connection, which is told above.
             Poll::Pending if is_sent => Poll::Ready(Ok(())),
             Poll::Pending => Poll::Pending,
@@ -457,9 +465,9 @@ impl AsyncWrite for Tube {
             let end = Part::of(&[], &self.unsent);
             if let Err(why) = self.to.send_data(end, true) {
                 // The server may have heard enough, which is no error.
-                return match self.poll_sent(cx) {
-                    Poll::Ready(Ok(())) => Poll::Ready(Ok(())),
-                    _ => Poll::Ready(Err(failed(why))),
+                return match ready!(self.poll_sent(cx)) {
+                    Ok(()) => Poll::Ready(Ok(())),
+                    Err(_) => Poll::Ready(Err(failed(why))),
                 };
             }
         }
