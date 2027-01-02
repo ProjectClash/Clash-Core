@@ -1085,8 +1085,7 @@ async fn nobody_waits_where_nobody_has_claimed() {
     assert!(!one_ends(all).await.expect("an answer"));
 
     let place = build(&Answer::default()).await.expect("servers");
-    let port = place.fill("$MIXED").parse().expect("a port");
-    ports.push(port);
+    ports.push(place.fill("$MIXED").parse().expect("a port"));
     {
         let ended = one_ends(ports.into_iter());
         tokio::pin!(ended);
@@ -1099,8 +1098,8 @@ async fn nobody_waits_where_nobody_has_claimed() {
         drop((place, waits));
         assert!(ended.await.expect("an answer"));
     }
-    // It ended already.
-    assert!(one_ends([port].into_iter()).await.expect("an answer"));
+    // Each of these is free, or somebody has it who ends.
+    assert!(one_ends(PORTS).await.expect("an answer"));
 }
 
 /// Two that have some ports and wait for more could wait for each other.
