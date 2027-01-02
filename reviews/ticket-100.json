@@ -1,0 +1,74 @@
+{
+  "rounds": [
+    {
+      "id": "a8de0a4c414cff69",
+      "at": 1798895763,
+      "change": "0c8574a49197744fc652e20d16a073b21c32ac83ed536d1cc2bfc0a724475c0e",
+      "base": "bc455ec60f3e1696a14e807dc7cfac1f9c1faa11",
+      "reviewers": [
+        {
+          "name": "A",
+          "awake": true,
+          "planted": {
+            "file": "crates/clash-core/src/domains.rs",
+            "line": 389,
+            "tests_tried": 4,
+            "tests_noticed": 4
+          },
+          "found": {
+            "title": "Whether two keys may share more is decided the wrong way round: duplicate names hang the build, and names with a longer common ending are silently lost",
+            "file": "crates/clash-core/src/domains.rs",
+            "line": 389,
+            "why": "`is_open = differs == 0 && same < entry.bytes()` is true when the end of both keys was seen, so they are equal, and false when all known bytes are the same and no end was seen, so more has to be compared. It has to be `same >= entry.bytes()`. (1) The same name twice, such as example.com and example.com in a rule set, stays open for ever: build() never returns and keeps a core busy. (2) abcdefghijk.example.com, 1bcdefghijk.example.com and x.example.org: the first two share more than the bytes held in the entry, the shared length is written down too short, the tree gets several edges with the same byte from one node, and contains(\"1bcdefghijk.example.com\") is false although it was inserted. Nothing is reported, and such traffic goes by another rule. Before the change both lists gave a correct set. The change's own tests hang on this as well."
+          },
+          "tried": [
+            "Ran the change's own tests for domains.rs: at least two never finish (stopped after minutes at full CPU, in debug and in release).",
+            "Built sets of a few names before and after the change: duplicates hang, and names that share a longer ending give a wrong tree in which a name that was inserted is not found.",
+            "With the one comparison in line 389 turned around, compared the whole set (leaves, shape, edges) with the one from before on about 4800 random lists in release and debug builds: wildcards, duplicates, letters of 2 to 4 bytes, names of 250 to 262 and over 16384 bytes, lists of 20000. All the same.",
+            "With that correction, measured time and peak of memory on 1 to 1000000 random names, 200000 names with one long ending, duplicates, chains of names within names, one name of 30 MB: peak never above the old one, time 0.03 to 0.63 of the old one except for a single name (1 microsecond either way).",
+            "With that correction, counted the looks at each byte for chains of 1000 names within names, steps of 1 to 300 bytes, ascending, descending and shuffled: 4 to 12.3 per byte, not growing with the length of what is shared. Not reported.",
+            "Read the places where a read could pass the end of the last piece or a level could be 0 (key lengths at multiples of 256 and of a piece): no panic found in the random runs either."
+          ],
+          "failed": 0
+        },
+        {
+          "name": "B",
+          "awake": true,
+          "planted": {
+            "file": "crates/clash-core/src/domains.rs",
+            "line": 509,
+            "tests_tried": 4,
+            "tests_noticed": 4
+          },
+          "found": {
+            "title": "The leaf for the bare name is set for the wrong patterns when a key ends one or two bytes below a multiple of 256 levels",
+            "file": "crates/clash-core/src/domains.rs",
+            "line": 509,
+            "why": "In Keys::tree the branch for keys that go on below these levels tests `!= ALSO` where it has to test `== ALSO`. The leaf two bytes before the end belongs only to `+.` patterns. So `+.NAME` with a NAME of 255 or 256 bytes (also 511, 512 and so on) no longer matches NAME itself, `.NAME` of that length wrongly does, and a plain name of 257 or 258 bytes also matches the name without its first two bytes. The set has to be the same as before the change, where all of these are right. Names in DNS are shorter, but patterns of such length are accepted. Two tests of the module fail on it."
+          },
+          "tried": [
+            "Ran the tests of the domains module on the change as it is: 2 of 10 fail (a_name_may_be_longer_than_a_piece, the_tree_is_the_same_as_one_made_node_by_node), so CI would be red. Cause is the first finding.",
+            "With that one comparison turned around, compared leaves, shape and edges of old and new build on about 125,000 random sets (all prefixes, duplicates, endings of each other, letters of 2 to 4 bytes, lengths around 8, 16, 32, 128, 256, 512 and 16384, entries of 32, 41, 48 and 56 bits) with overflow checks on: no difference.",
+            "Counted looked-at bytes: 2.2 per byte for one long common ending and about 4 for random names, but 30 to 86 where names share endings of many lengths. Second finding.",
+            "Timed old against new and measured the peak of allocation in 50 shapes of sets, from 1 to 3 million names: new took 0.04 to 1.01 of the old time and its peak was never above the old one.",
+            "Broke the corrected code in 16 ways: wrong leaf and level conditions, a missing stale refresh, no piece crossing and no STRETCH limit are all noticed. Not noticed: STRETCH at 4096, and a full second copy of all keys held during the build, so no test guards the peak of memory, though it holds today by measurement.",
+            "Looked for removed or loosened tests, new dependencies, unsafe blocks, ignored errors and private data: none; only one file changed, and clippy and fmt are clean."
+          ],
+          "failed": 0
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "1B1",
+      "round": "a8de0a4c414cff69",
+      "title": "Shared bytes are looked at 30 to 86 times, not about once, when names share endings of many lengths",
+      "file": "crates/clash-core/src/domains.rs",
+      "line": 417,
+      "why": "After each sort by the next few bytes, an open run is compared with its last key again, up to STRETCH bytes for each key, but only the shortest shared length of the run is kept. What was learned of the longer ones is thrown away and read again in the next round, about 7 bytes further on. For the names x, xx, xxx up to 253 bytes each byte is looked at 30 times, up to 4000 bytes 86 times. Asked for was about once, however long the common ending is. STRETCH only bounds the repetition. The test what_names_share_is_looked_at_once has this very chain (line 927), but adds two names of 1,000,000 bytes to some 80,000 bytes of chain and divides by the total, so its limit of 10 cannot see it; its comment that this is all that shared bytes may cost is not true. In time the new build was still not slower than the old one (0.5 to 1.0 of it for such chains). The proof uses the counter and the limit of that test without the two long names.",
+      "proof": "#!/usr/bin/env bash\n# 10: names that share endings of many lengths have their bytes looked at more than ten times each, by the counter and the\n# limit of the change's own test. 0: they do not, or there is no such counter.\nset -u\nsrc=\"$PWD/crates/clash-core/src\"\ngrep -q 'static LOOKED' \"$src/domains.rs\" || exit 0\ndir=$(mktemp -d) || exit 2\ntrap 'rm -rf \"$dir\"' EXIT\nmkdir -p \"$dir/rules\"\ncp \"$src/domains.rs\" \"$dir/domains.rs\" && cp \"$src/rules/text.rs\" \"$dir/rules/text.rs\" || exit 2\ncat > \"$dir/main.rs\" <<'RS'\n#![allow(dead_code)]\nmod domains;\nmod rules { pub mod text; }\nRS\ncat >> \"$dir/domains.rs\" <<'RS'\n#[cfg(test)]\nmod proof_of_looks {\n    #[test]\n    fn looks() {\n        let mut worst = 0.0_f64;\n        // At most 253 bytes, as in DNS, and then longer.\n        for most in [253, 4000] {\n            let mut builder = super::Builder::default();\n            let mut bytes = 0;\n            for len in (1..most).rev().chain([most]) {\n                builder.insert(&\"x\".repeat(len)).unwrap();\n                bytes += len + 1;\n            }\n            super::tests::LOOKED.set(0);\n            let set = builder.build();\n            let looked = super::tests::LOOKED.get() as f64 / bytes as f64;\n            assert!(set.contains(\"x\"));\n            println!(\"RESULT names up to {most} bytes: {looked:.1} times at each byte\");\n            worst = worst.max(looked);\n        }\n        println!(\"VERDICT {}\", if worst > 10.0 { \"bad\" } else { \"good\" });\n    }\n}\nRS\nrustc --edition 2024 -O --test -A warnings -o \"$dir/proof\" \"$dir/main.rs\" || exit 2\nout=$(\"$dir/proof\" --nocapture looks) || { echo \"$out\"; exit 2; }\necho \"$out\" | grep -E 'RESULT|VERDICT'\ncase \"$out\" in *\"VERDICT bad\"*) exit 10 ;; *\"VERDICT good\"*) exit 0 ;; *) exit 2 ;; esac\n",
+      "status": "proven"
+    }
+  ]
+}
