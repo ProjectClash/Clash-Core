@@ -15,6 +15,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 use std::hash::{BuildHasher, RandomState};
 use std::net::IpAddr;
+use std::pin::pin;
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
@@ -240,11 +241,11 @@ impl Station {
         patience: Duration,
     ) -> Result<u16, String> {
         let doubt = Doubt::default();
-        let measured = async {
+        let measured = pin!(async {
             // Without this, one that may take no time at all would still go out.
             tokio::time::sleep(Duration::ZERO).await;
             self.measure(tunnel, url, patience, doubt.clone()).await
-        };
+        });
         let measured = doubt.within(patience, measured).await;
         if let Err(why) = &measured {
             tunnel.stations.note_undone(why);

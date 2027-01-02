@@ -290,22 +290,26 @@ impl Drop for Above {
 /// proxy.
 pub struct Until {
     pub end: Instant,
-    pub doubt: Doubt,
+    /// Nothing if nobody waits for more than this.
+    pub doubt: Option<Doubt>,
     above: Option<Arc<Above>>,
 }
 
 impl From<Instant> for Until {
     fn from(end: Instant) -> Self {
-        Self::new(end, Doubt::default())
+        Self {
+            end,
+            doubt: None,
+            above: None,
+        }
     }
 }
 
 impl Until {
     pub fn new(end: Instant, doubt: Doubt) -> Self {
         Self {
-            end,
-            doubt,
-            above: None,
+            doubt: Some(doubt),
+            ..end.into()
         }
     }
 
@@ -353,7 +357,7 @@ impl<'a> ToServer<'a> {
             tunnel,
             proxy,
             end: until.end,
-            doubt: until.doubt,
+            doubt: until.doubt.unwrap_or_default(),
             own: Arc::new(Above {
                 proxy: number,
                 count: 1 + until.above.as_ref().map_or(0, |above| above.count),
@@ -367,7 +371,7 @@ impl<'a> ToServer<'a> {
     fn until(&self) -> Until {
         Until {
             end: self.end,
-            doubt: self.doubt.clone(),
+            doubt: Some(self.doubt.clone()),
             above: Some(Arc::clone(&self.own)),
         }
     }
@@ -498,7 +502,8 @@ pub async fn connect(
         }
         Exit::Direct => {
             Own::check(session)?;
-            direct(tunnel, session, &setup(tunnel, proxy), &until.doubt).await
+            let doubt = until.doubt.unwrap_or_default();
+            direct(tunnel, session, &setup(tunnel, proxy), &doubt).await
         }
         Exit::Nothing => Ok(Box::new(Nothing)),
         Exit::Drop => {
@@ -1643,7 +1648,7 @@ proxies:
         for count in [1, LAYERS, LAYERS + 1, 2 * LAYERS] {
             let until = Until {
                 end: soon().end,
-                doubt: Doubt::default(),
+                doubt: None,
                 above: Some(Arc::new(Above {
                     proxy: 0,
                     above: None,
@@ -1677,7 +1682,7 @@ proxies:
         // A failure comes back as it is.
         let until = Until {
             end: soon().end,
-            doubt: Doubt::default(),
+            doubt: None,
             above: Some(Arc::new(Above {
                 proxy: 0,
                 above: None,

@@ -3,6 +3,7 @@
 use std::collections::VecDeque;
 use std::fmt;
 use std::net::IpAddr;
+use std::pin::pin;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -281,7 +282,7 @@ impl Connector {
             }
         };
         // To find a server may take another one, so that this comes back here.
-        Box::pin(async move { self.doubt.within(PATIENCE, asked).await })
+        Box::pin(async move { self.doubt.within(PATIENCE, pin!(asked)).await })
     }
 
     async fn stream(&self, tunnel: &Arc<Tunnel>, address: &str) -> Result<BoxStream, Failure> {

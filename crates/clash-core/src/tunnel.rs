@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::io;
 use std::net::{IpAddr, SocketAddr};
-use std::pin::Pin;
+use std::pin::{Pin, pin};
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, RwLock, Weak};
 use std::task::{Context, Poll, Waker, ready};
@@ -476,13 +476,18 @@ impl Tunnel {
             .chain(station, Some(&session.connection), true);
         let proxy = self.last_of(&chain)?;
         let (end, above) = (until.end, until.doubt);
-        let doubt = above.part_of(proxy);
-        until.doubt = doubt.clone();
-        let opened = outbound::connect(self, proxy, session, until);
-        let opened = doubt.until(end, opened).await;
+        let doubt = Doubt::of(proxy, above.as_ref());
+        until.doubt = Some(doubt.clone());
+        let opened = {
+            let opened = pin!(outbound::connect(self, proxy, session, until));
+            doubt.until(end, opened).await
+        };
         let opened = self.opened(chain.stations, None, opened);
         // Whoever asked may hear of it later than the time is over.
-        opened.inspect_err(|why| above.note(why))
+        if let (Err(why), Some(above)) = (&opened, &above) {
+            above.note(why);
+        }
+        opened
     }
 
     /// Opens a way for packets through the last of some stations. The first packet goes to `to`.
@@ -496,12 +501,17 @@ impl Tunnel {
         let mut until = until.into();
         let proxy = self.last_of(&chain)?;
         let (end, above) = (until.end, until.doubt);
-        let doubt = above.part_of(proxy);
-        until.doubt = doubt.clone();
-        let opened = outbound::packets(self, proxy, session, to, until);
-        let opened = doubt.until(end, opened).await;
+        let doubt = Doubt::of(proxy, above.as_ref());
+        until.doubt = Some(doubt.clone());
+        let opened = {
+            let opened = pin!(outbound::packets(self, proxy, session, to, until));
+            doubt.until(end, opened).await
+        };
         let opened = self.opened(chain.stations, Some(to), opened);
-        opened.inspect_err(|why| above.note(why))
+        if let (Err(why), Some(above)) = (&opened, &above) {
+            above.note(why);
+        }
+        opened
     }
 
     /// The proxy at the end of a way, unless nothing may go there.

@@ -10,7 +10,7 @@ mod system;
 use std::collections::HashMap;
 use std::future::Future;
 use std::net::IpAddr;
-use std::pin::Pin;
+use std::pin::{Pin, pin};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
@@ -369,7 +369,7 @@ impl Resolver {
         }
         let question = Message::question(host, kind);
         let own = doubt.part();
-        let asked = self.look_up(tunnel, &question, &own);
+        let asked = pin!(self.look_up(tunnel, &question, &own));
         let answer = own.within(PATIENCE, asked).await;
         let all: Vec<_> = answer?.addresses().collect();
         if all.is_empty() {
@@ -819,6 +819,7 @@ mod tests {
     use crate::failure::Doubt;
     use crate::tunnel::Hub;
     use std::net::IpAddr;
+    use std::pin::pin;
     use std::time::Duration;
     use tokio::net::UdpSocket;
 
@@ -917,7 +918,7 @@ mod tests {
             let found =
                 (tunnel.names).find(&tunnel, Whose::Proxy, "a.example", IpVersion::Dual, &doubt);
             // One who waits for less than a server may take knows the same.
-            let found = doubt.within(Duration::from_secs(1), found).await;
+            let found = doubt.within(Duration::from_secs(1), pin!(found)).await;
             let case = format!("{v4:?} {v6:?} {quic} {wait}: {found:?}");
             assert_eq!(found.as_ref().ok().map(Vec::len), count, "{case}");
             assert_eq!(found.is_err_and(|why| why.is_undone()), is_undone, "{case}");

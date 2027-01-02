@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 use std::io::ErrorKind;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::pin::pin;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -172,7 +173,7 @@ async fn find(
     }
     let whose = if is_direct { Whose::Direct } else { Whose::Any };
     let (doubt, host) = (Doubt::default(), &connection.host);
-    let found = (tunnel.names).find_one(tunnel, whose, host, how.version, &doubt);
+    let found = pin!((tunnel.names).find_one(tunnel, whose, host, how.version, &doubt));
     let found = doubt.within(DIAL_TIMEOUT, found).await;
     let ip = found.map_err(|why| why.of("can't resolve ip"))?;
     known.insert(connection.host.clone(), ip);

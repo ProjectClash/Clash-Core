@@ -6,6 +6,7 @@
 
 use std::collections::HashSet;
 use std::io;
+use std::pin::Pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::Duration;
 
@@ -180,11 +181,15 @@ impl Doubt {
         part
     }
 
-    /// One for a part of this, which is the way of a station.
-    pub fn part_of(&self, station: &Arc<Station>) -> Self {
-        let part = Self::default();
-        lock(&part.0).whose = Some(Arc::clone(station));
-        self.follow(&part);
+    /// One for the way of a station, which is a part of what someone else may wait for.
+    pub fn of(station: &Arc<Station>, above: Option<&Self>) -> Self {
+        let part = Self(Arc::new(Mutex::new(Known {
+            whose: Some(Arc::clone(station)),
+            ..Known::default()
+        })));
+        if let Some(above) = above {
+            above.follow(&part);
+        }
         part
     }
 
@@ -218,14 +223,13 @@ impl Doubt {
         "context deadline exceeded".into()
     }
 
-    /// Waits until it is there, but no longer than `end`.
+    /// Waits until it is there, but no longer than `end`. Whoever waits holds it, as what it knows is gone with it. Each that held
+    /// it once more would make the whole larger by that.
     pub async fn until<T>(
         &self,
         end: Instant,
-        what: impl Future<Output = Result<T, Failure>>,
+        mut what: Pin<&mut impl Future<Output = Result<T, Failure>>>,
     ) -> Result<T, Failure> {
-        let mut what = std::pin::pin!(what);
-        // What it knows is there for as long as it is.
         match timeout_at(end, what.as_mut()).await {
             Ok(done) => done,
             Err(_) => Err(self.late()),
@@ -236,7 +240,7 @@ impl Doubt {
     pub async fn within<T>(
         &self,
         patience: Duration,
-        what: impl Future<Output = Result<T, Failure>>,
+        what: Pin<&mut impl Future<Output = Result<T, Failure>>>,
     ) -> Result<T, Failure> {
         self.until(Instant::now() + patience, what).await
     }
@@ -246,6 +250,7 @@ impl Doubt {
 mod tests {
     use std::future::pending;
     use std::io::ErrorKind;
+    use std::pin::pin;
     use std::sync::Arc;
     use std::time::Duration;
 
@@ -271,7 +276,7 @@ mod tests {
 
     /// Why nothing came, and who lacks something.
     async fn end(doubt: &Doubt) -> (String, bool, Option<String>) {
-        let why = doubt.within(SOON, never()).await.unwrap_err();
+        let why = doubt.within(SOON, pin!(never())).await.unwrap_err();
         let lacks = why.lacks().map(|one| one.name().to_owned());
         (why.why.clone(), why.is_undone(), lacks)
     }
@@ -335,8 +340,8 @@ mod tests {
         assert_eq!(end(&doubt).await, known(None));
         // Whoever is on the way of another one is not the one that lacks something to who asked for that.
         let (near, far) = (station("near"), station("far"));
-        let of_near = doubt.part_of(&near);
-        let of_far = of_near.part_of(&far);
+        let of_near = Doubt::of(&near, Some(&doubt));
+        let of_far = Doubt::of(&far, Some(&of_near));
         drop((part, between));
         assert_eq!(end(&doubt).await, silent, "nobody waits for it any more");
         of_far.note(&Failure::undone("quic"));
@@ -367,10 +372,12 @@ mod tests {
     async fn what_comes_in_time_is_there() {
         let doubt = Doubt::default();
         doubt.note(&Failure::undone("quic"));
-        let came = doubt.within(SOON, async { Ok::<_, Failure>(1) }).await;
+        let came = doubt
+            .within(SOON, pin!(async { Ok::<_, Failure>(1) }))
+            .await;
         assert_eq!(came.ok(), Some(1));
         let failed = async { Err::<(), _>("down".into()) };
-        let failed = doubt.within(SOON, failed).await.unwrap_err();
+        let failed = doubt.within(SOON, pin!(failed)).await.unwrap_err();
         assert_eq!(failed.why, "down");
     }
 }
