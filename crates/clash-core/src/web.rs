@@ -3,14 +3,14 @@
 use std::io::{self, Write};
 use std::time::Duration;
 
-use bytes::Bytes;
+use bytes::{Bytes, BytesMut};
 use h2::client::SendRequest;
-use tokio::io::AsyncWriteExt;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 use tokio::time::timeout;
 
 use crate::geo::{self, FetchError, Host};
-use crate::http1::{Head, Limited, read_body};
+use crate::http1::{Body, Head, Limited, read_body};
 use crate::stream::{BoxStream, Peekable};
 use crate::tls::{Client, Trust};
 use crate::url::Url;
@@ -73,11 +73,8 @@ impl Link {
     }
 }
 
-async fn ask_one(
-    stream: &mut Peekable<BoxStream>,
-    request: &Request<'_>,
-    room: usize,
-) -> io::Result<(Answer, bool)> {
+/// Sends a request, and reads the head of the answer.
+async fn ask_for_head(stream: &mut Peekable<BoxStream>, request: &Request<'_>) -> io::Result<Head> {
     let mut head = Head {
         line: [
             request.method.to_owned(),
@@ -89,12 +86,20 @@ async fn ask_one(
     head.fields.extend(request.fields.iter().cloned());
     stream.write_all(&head.write()).await?;
     stream.flush().await?;
-    let head = loop {
+    loop {
         let head = Head::read_answer(stream).await?;
         if !(head.line[1].starts_with('1') && head.line[1] != "101") {
-            break head;
+            return Ok(head);
         }
-    };
+    }
+}
+
+async fn ask_one(
+    stream: &mut Peekable<BoxStream>,
+    request: &Request<'_>,
+    room: usize,
+) -> io::Result<(Answer, bool)> {
+    let head = ask_for_head(stream, request).await?;
     let kind = head.answer_body(request.method)?;
     let ends_by_itself = !matches!(kind, crate::http1::Body::UntilClose);
     let body = read_body(stream, kind, room).await?;
@@ -241,6 +246,216 @@ async fn fetch(request: &geo::Request) -> io::Result<Vec<u8>> {
         url = next;
     }
     Err(io::Error::other(format!("stopped after {HOPS} redirects")))
+}
+
+/// A file that comes piece by piece, over a connection of its own.
+pub struct Coming {
+    /// The status, as in `404`.
+    pub status: String,
+    head: Head,
+    stream: Peekable<BoxStream>,
+    body: Left,
+}
+
+/// What is left of a body.
+enum Left {
+    /// So many bytes, and then there is nothing more.
+    Bytes(u64),
+    /// So many bytes of a chunk, and then other chunks.
+    Chunk(u64),
+    /// Chunks, of which the first was not seen yet.
+    Chunks,
+    UntilClose,
+}
+
+/// How much of a file is read at once.
+const PIECE: usize = 64 << 10;
+/// How long a line between chunks may be, and how many may stand behind the last one.
+const LINE: usize = 4096;
+const LINES_BEHIND: usize = 100;
+
+fn broken(why: &str) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, why)
+}
+
+/// Asks for a file, and follows where servers point. `open` connects to a server, and is asked for each of them, so that none is
+/// reached another way. HTTP/1.1 is all that is spoken, as in the reference, which offers nothing else here. No error says where
+/// the file is, as its address may hold a key.
+pub async fn fetch_by<F>(
+    mut open: impl FnMut(String, u16) -> F,
+    url: &str,
+    mut fields: Vec<(String, Vec<u8>)>,
+) -> io::Result<Coming>
+where
+    F: Future<Output = io::Result<BoxStream>>,
+{
+    let no_url = |_| io::Error::other(crate::url::NO_URL);
+    let mut url = Url::parse(url).map_err(no_url)?;
+    if url.user.is_some() {
+        // It stays for other pages of the same server.
+        fields.retain(|(name, _)| !name.eq_ignore_ascii_case("Authorization"));
+        let password = url.password().unwrap_or_default();
+        fields.push(login_field(url.user_name(), password));
+    }
+    for _ in 0..HOPS {
+        let is_plain = url.scheme == "http";
+        if !is_plain && url.scheme != "https" {
+            return Err(io::Error::other("unsupported protocol scheme"));
+        }
+        if url.host.is_empty() {
+            return Err(io::Error::other("no Host in request URL"));
+        }
+        let port = match url.port() {
+            "" if is_plain => 80,
+            "" => 443,
+            port => port.parse().map_err(|_| broken("invalid port"))?,
+        };
+        let stream = open(url.name().to_owned(), port).await?;
+        let stream: BoxStream = if is_plain {
+            stream
+        } else {
+            let client = Client::new(Trust::default(), &[]).map_err(io::Error::other)?;
+            Box::new(client.connect(url.name(), stream).await?)
+        };
+        let mut stream = Peekable::new(stream);
+        let mut asked = fields.clone();
+        let is_login = |(name, _): &(String, Vec<u8>)| name.eq_ignore_ascii_case("Authorization");
+        if url.user.is_some() && !asked.iter().any(is_login) {
+            let password = url.password().unwrap_or_default();
+            asked.push(login_field(url.user_name(), password));
+        }
+        // What stands for the port may be missing behind the colon.
+        let mut shown = url.clone();
+        shown.host = url.host.trim_end_matches(':').to_owned();
+        let request = Request {
+            method: "GET",
+            url: &shown,
+            fields: asked,
+        };
+        let head = ask_for_head(&mut stream, &request).await?;
+        let place = head.get("Location");
+        if !matches!(&*head.line[1], "301" | "302" | "303" | "307" | "308") || place.is_empty() {
+            let body = match head.answer_body("GET")? {
+                Body::None => Left::Bytes(0),
+                Body::Length(length) => Left::Bytes(length),
+                Body::Chunked { .. } => Left::Chunks,
+                Body::UntilClose => Left::UntilClose,
+            };
+            return Ok(Coming {
+                status: head.line[1].clone(),
+                head,
+                stream,
+                body,
+            });
+        }
+        let next = url.join(place).map_err(no_url)?;
+        if !may_know_login(&url, &next) {
+            fields.retain(|(name, _)| !is_secret(name));
+        }
+        url = next;
+    }
+    Err(io::Error::other(format!("stopped after {HOPS} redirects")))
+}
+
+/// Whether a field tells who asks, by its name.
+fn is_secret(name: &str) -> bool {
+    let secret = [
+        "Authorization",
+        "Cookie",
+        "Cookie2",
+        "Proxy-Authorization",
+        "Www-Authenticate",
+    ];
+    secret.iter().any(|one| name.eq_ignore_ascii_case(one))
+}
+
+impl Coming {
+    /// The first value of a field, or nothing.
+    pub fn get(&self, name: &str) -> &str {
+        self.head.get(name)
+    }
+
+    /// How long the file is, if the server says so.
+    pub fn length(&self) -> Option<u64> {
+        match self.body {
+            Left::Bytes(length) => Some(length),
+            _ => None,
+        }
+    }
+
+    /// Waits for the next piece. Gives none at the end, and an error if that is not the end that was announced.
+    pub async fn next(&mut self) -> io::Result<Option<Bytes>> {
+        loop {
+            let (most, is_whole) = match self.body {
+                Left::Bytes(0) => return Ok(None),
+                Left::Bytes(left) | Left::Chunk(left) if left > 0 => (left, false),
+                Left::Bytes(_) | Left::UntilClose => (u64::MAX, true),
+                Left::Chunk(_) | Left::Chunks => {
+                    if matches!(self.body, Left::Chunk(_)) && !self.line().await?.is_empty() {
+                        return Err(broken("malformed chunk"));
+                    }
+                    let line = self.line().await?;
+                    let size = line.split(|byte| *byte == b';').next();
+                    let size = size.unwrap_or_default().trim_ascii();
+                    let is_size =
+                        (1..=15).contains(&size.len()) && size.iter().all(u8::is_ascii_hexdigit);
+                    let size = std::str::from_utf8(size).ok().filter(|_| is_size);
+                    let size = size.and_then(|size| u64::from_str_radix(size, 16).ok());
+                    match size.ok_or_else(|| broken("malformed chunk"))? {
+                        0 => {
+                            self.read_behind().await?;
+                            self.body = Left::Bytes(0);
+                        }
+                        size => self.body = Left::Chunk(size),
+                    }
+                    continue;
+                }
+            };
+            let most = usize::try_from(most).unwrap_or(PIECE).min(PIECE);
+            let mut piece = BytesMut::with_capacity(most);
+            let mut limited = (&mut self.stream).take(most as u64);
+            let count = limited.read_buf(&mut piece).await?;
+            if count == 0 {
+                return if is_whole {
+                    Ok(None)
+                } else {
+                    Err(io::ErrorKind::UnexpectedEof.into())
+                };
+            }
+            if let Left::Bytes(left) | Left::Chunk(left) = &mut self.body {
+                *left -= count as u64;
+            }
+            return Ok(Some(piece.freeze()));
+        }
+    }
+
+    /// Reads what may stand behind the last chunk.
+    async fn read_behind(&mut self) -> io::Result<()> {
+        for _ in 0..LINES_BEHIND {
+            if self.line().await?.is_empty() {
+                return Ok(());
+            }
+        }
+        Err(broken("malformed chunk"))
+    }
+
+    /// Reads a line, without its end.
+    async fn line(&mut self) -> io::Result<Vec<u8>> {
+        loop {
+            if let Some(at) = self.stream.held().iter().position(|byte| *byte == b'\n') {
+                let mut line = self.stream.take_held(at + 1);
+                line.pop();
+                line.pop_if(|last| *last == b'\r');
+                return Ok(line);
+            }
+            if self.stream.held().len() > LINE {
+                return Err(broken("the line is too long"));
+            }
+            if self.stream.more().await? == 0 {
+                return Err(io::ErrorKind::UnexpectedEof.into());
+            }
+        }
+    }
 }
 
 /// Whether the login goes on to where a server points. It is for that server alone, and never for everyone to read.
