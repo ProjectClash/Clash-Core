@@ -432,7 +432,6 @@ impl Parts {
                 match self.edge {
                     None if is_item => self.edge = Some(edge),
                     None => self.head = None,
-                    Some(own) if edge < own => return None,
                     Some(own) if edge == own && is_item && self.held.len() >= most => {
                         let next = self.held[..head].to_vec();
                         done = std::mem::replace(&mut self.held, next);
