@@ -532,6 +532,30 @@ async fn servers_have_ports_that_fit() {
     }
 }
 
+/// An answer in which the number of nearly every port stands, as bytes or as text. It leaves one in 32.
+fn answer_that_leaves_few() -> Answer {
+    let mut text = String::new();
+    for port in (1024..=u16::MAX).filter(|port| port % 32 != 1) {
+        if port % 2 == 0 || port < 10_000 {
+            text.push_str(&from_bytes(&port.to_be_bytes()));
+        } else {
+            text.push_str(&port.to_string());
+        }
+        text.push('\0');
+    }
+    Answer {
+        read: vec![text],
+        ..Answer::default()
+    }
+}
+
+/// Nobody draws so many of these by luck.
+#[tokio::test]
+async fn servers_have_the_few_ports_that_an_answer_leaves() {
+    let want = answer_that_leaves_few();
+    assert!(build(&want).await.expect("servers").fits(&want));
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn clients_read_what_the_reference_answers() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../parity/traffic");
