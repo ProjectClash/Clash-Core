@@ -1457,6 +1457,43 @@ mod tests {
         }
     }
 
+    /// With a handful of keywords the first one is compared as it is, without anything made ready for the others.
+    #[test]
+    fn the_first_of_a_handful_is_tried_without_ado() {
+        for count in 1..=5 {
+            let words = ["google", "twitter", "github", "youtube", "facebook"];
+            let list = RuleList::new(
+                words[..count]
+                    .iter()
+                    .map(|word| keyword(word, "A"))
+                    .collect(),
+            );
+            for host in ["google.cn", "www.google.com", "accounts.google.com.example"] {
+                assert_eq!(search(&list, host, 0), (Some(0), 1), "{count} {host}");
+            }
+        }
+    }
+
+    /// A name that nearly has a keyword many times over is not compared with it at each of these places, and once it was
+    /// taken for one that has a keyword, the others are tried as they are.
+    #[test]
+    fn a_name_that_nearly_has_keywords_is_looked_at_once_more() {
+        let near = "keywor.".repeat(4000);
+        for count in [1, 2, 5, 10] {
+            let list = RuleList::new((0..count).map(|_| keyword("keyword", "A")).collect());
+            for length in [20, 60, 100, 200, 250, 28_000] {
+                let first = count <= 5 || count <= length / 16;
+                let (found, tries) = search(&list, &near[..length], 0);
+                let most = count + 1;
+                assert_eq!(found, None);
+                assert!(
+                    !first || tries <= most,
+                    "{count}, {length}: {tries} of {most}"
+                );
+            }
+        }
+    }
+
     /// For few keywords, names of each length from none to more than the DNS allows, and matches in each place of both.
     #[test]
     fn few_keywords_give_what_trying_each_gives() {
