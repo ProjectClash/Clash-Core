@@ -69,7 +69,9 @@
       "line": 271,
       "why": "Frames::follow puts heads together by hand across writes, and whether an end counts as sent hangs on it alone. A socket may take any part of a write, but the tests use pipes that take each write whole. With `self.known = count` in place of `+=`, every gRPC test still passes (once the hang in settle is mended), while over a pipe of a few bytes shutdown then never finishes. Passing all the bytes to follow rather than those that were written goes unnoticed, too. The code itself is right today. A test over a pipe of a few bytes, with flush and shutdown, would hold it.",
       "proof": "#!/usr/bin/env bash\n# Breaks how the head of a frame is put together if a write cuts it, and asks the tests of gRPC.\n# 10: none of them notices. 0: one does.\nset -u\nexport CARGO_TARGET_DIR=\"${CARGO_TARGET_DIR:-$PWD/target}\" CARGO_NET_OFFLINE=true\ncopy=$(mktemp -d) || exit 2\ntrap 'rm -rf \"$copy\"' EXIT\ntar --exclude=./target --exclude=./.git -cf - . | tar -xf - -C \"$copy\" || exit 2\ncd \"$copy\" || exit 2\nfile=crates/clash-core/src/proxies/transport/grpc.rs\n# Without the follower of frames there is nothing to test.\ngrep -q 'fn follow(' \"$file\" || exit 0\n# The other defect would hide this one, as nearly every test hangs with it.\nsed -i 's/(self.is_held, self.is_end_held) = (false, true);/(self.is_held, self.is_end_held) = (false, false);/' \"$file\"\nrun() {\n    cargo test --locked -p clash-core --lib --no-run || exit 2\n    timeout -k 5 200 cargo test --locked -p clash-core --lib -- transport::grpc\n}\nrun || exit 2\nsed -i 's/self\\.known += count;/self.known = count;/' \"$file\"\ngrep -q 'self\\.known = count;' \"$file\" || exit 2\nrun && exit 10\nexit 0\n",
-      "status": "proven"
+      "status": "proven",
+      "answer": "The code is right; only a test is missing. Left for #55.",
+      "answered_for": "890edb3a2112d2ebc71d42b8167ea122c73a62b96d4527408740894de99aca5d"
     }
   ]
 }
