@@ -4,6 +4,7 @@ mod core;
 mod files;
 mod load;
 mod profile;
+mod relay;
 mod report;
 
 use std::path::PathBuf;
@@ -13,9 +14,11 @@ use std::{env, thread};
 
 use crate::core::{Binaries, Running};
 use crate::load::{Servers, Target};
-use crate::report::{Better, Report};
+use crate::relay::Way;
+use crate::report::{NO_CORE, Report};
 
-type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
+type Error = Box<dyn std::error::Error + Send + Sync>;
+type Result<T> = std::result::Result<T, Error>;
 
 const USAGE: &str = "\
 Usage: cargo run --release --manifest-path bench/Cargo.toml -- [OPTION]...
@@ -45,19 +48,29 @@ struct Options {
 }
 
 fn main() -> ExitCode {
-    let options = match options(env::args().skip(1)) {
-        Ok(Some(options)) => options,
+    // How this program starts itself once more.
+    let mut words = env::args().skip(1);
+    if words.next().as_deref() == Some("--relay") {
+        let ended = relay::serve(&words.next().unwrap_or_default());
+        return status(&ended.map(|()| false), false);
+    }
+    match options(env::args().skip(1)) {
+        Ok(Some(options)) => status(&run(&options), options.is_strict),
         Ok(None) => {
             print!("{USAGE}");
-            return ExitCode::SUCCESS;
+            ExitCode::SUCCESS
         }
         Err(why) => {
             eprint!("{why}\n{USAGE}");
-            return ExitCode::from(2);
+            ExitCode::from(2)
         }
-    };
-    match run(&options) {
-        Ok(is_worse) if is_worse && options.is_strict => ExitCode::from(3),
+    }
+}
+
+/// What this ends with, if this core is worse in anything or not.
+fn status(is_worse: &Result<bool>, is_strict: bool) -> ExitCode {
+    match is_worse {
+        Ok(true) if is_strict => ExitCode::from(3),
         Ok(_) => ExitCode::SUCCESS,
         Err(why) => {
             eprintln!("{why}");
@@ -110,9 +123,7 @@ fn run(options: &Options) -> Result<bool> {
                 options.runs,
                 binaries.name(side)
             );
-            let mut add = |what: &str, unit, better, value| {
-                report.add(side, what, unit, better, value);
-            };
+            let mut add = |what: &str, unit, value| report.add(side, what, unit, value);
             let in_step = |step| move |why| format!("{step}: {why}");
             reading(&binaries, side, &servers, &mut add).map_err(in_step("reading"))?;
             let core = binaries.start(side, &profile::small(servers.address), &servers.echo)?;
@@ -121,7 +132,18 @@ fn run(options: &Options) -> Result<bool> {
             quiet(&binaries, side, &servers, &mut add).map_err(in_step("quiet"))?;
             matching(&binaries, side, &servers, &mut add).map_err(in_step("matching"))?;
         }
-        let mut add = |what: &str, unit, better, value| report.add(2, what, unit, better, value);
+        for (at, way) in Way::ALL.into_iter().enumerate() {
+            eprintln!(
+                "run {} of {}: bare relay, {}",
+                run + 1,
+                options.runs,
+                way.name()
+            );
+            let mut add = |what: &str, unit, value| report.add(2 + at, what, unit, value);
+            let relay = binaries.relay(way, &servers.echo)?;
+            traffic(Some(&relay), &servers, options.time, &mut add)?;
+        }
+        let mut add = |what: &str, unit, value| report.add(NO_CORE, what, unit, value);
         traffic(None, &servers, options.time, &mut add)?;
     }
     print!("{}", report::machine());
@@ -131,7 +153,8 @@ fn run(options: &Options) -> Result<bool> {
     Ok(report.is_worse())
 }
 
-type Add<'a> = &'a mut dyn FnMut(&str, &'static str, Better, f64);
+/// Takes what was measured, its unit, and how much it was.
+type Add<'a> = &'a mut dyn FnMut(&str, &'static str, f64);
 
 /// How long it takes to read a profile, with the start and the end of the program.
 fn reading(binaries: &Binaries, side: usize, servers: &Servers, add: Add) -> Result<()> {
@@ -140,7 +163,7 @@ fn reading(binaries: &Binaries, side: usize, servers: &Servers, add: Add) -> Res
         ("read a large profile", profile::large(servers.address)),
     ] {
         let time = binaries.only_read(side, &text)?;
-        add(what, "ms", Better::Less, time.as_secs_f64() * 1e3);
+        add(what, "ms", time.as_secs_f64() * 1e3);
     }
     Ok(())
 }
@@ -163,10 +186,10 @@ fn traffic(core: Option<&Running>, servers: &Servers, time: Duration, add: Add) 
             let cpu = cpu()?.zip(before).map(|(after, before)| after - before);
             let gb = bytes as f64 / 1e9;
             let what = format!("{way}, {how}");
-            add(&what, "GB/s", Better::More, gb / took.as_secs_f64());
+            add(&what, "GB/s", gb / took.as_secs_f64());
             if let Some(cpu) = cpu {
                 let what = format!("{what}: CPU");
-                add(&what, "s/GB", Better::Less, cpu.as_secs_f64() / gb);
+                add(&what, "s/GB", cpu.as_secs_f64() / gb);
             }
         }
     }
@@ -180,13 +203,12 @@ fn traffic(core: Option<&Running>, servers: &Servers, time: Duration, add: Add) 
             ALONE * 99 / 100,
         ),
     ] {
-        add(what, "µs", Better::Less, times[at].as_secs_f64() * 1e6);
+        add(what, "µs", times[at].as_secs_f64() * 1e6);
     }
     let took = load::crowd(port, Target::address(&servers.echo), CROWD)?;
     add(
         "new connections",
         "per s",
-        Better::More,
         CROWD as f64 / took.as_secs_f64(),
     );
     Ok(())
@@ -197,13 +219,8 @@ fn quiet(binaries: &Binaries, side: usize, servers: &Servers, add: Add) -> Resul
     let core = binaries.start(side, &profile::small(servers.address), &servers.echo)?;
     let mut look = |core: &Running, what: &str| -> Result<()> {
         let (own, all) = core.memory()?;
-        add(&format!("memory, {what}"), "MB", Better::Less, own);
-        add(
-            &format!("memory with shared, {what}"),
-            "MB",
-            Better::Less,
-            all,
-        );
+        add(&format!("memory, {what}"), "MB", own);
+        add(&format!("memory with shared, {what}"), "MB", all);
         Ok(())
     };
     thread::sleep(Duration::from_secs(3));
@@ -225,12 +242,7 @@ fn quiet(binaries: &Binaries, side: usize, servers: &Servers, add: Add) -> Resul
     servers.let_go();
     thread::sleep(Duration::from_secs(10));
     look(&core, "10 s after they are closed")?;
-    add(
-        "files open for each connection",
-        "files",
-        Better::Less,
-        files,
-    );
+    add("files open for each connection", "files", files);
     Ok(())
 }
 
@@ -249,19 +261,17 @@ fn matching(binaries: &Binaries, side: usize, servers: &Servers, add: Add) -> Re
         add(
             &format!("CPU for a new connection, {what} profile"),
             "µs",
-            Better::Less,
             each,
         );
         cost.push(each);
         if what == "large" {
             let (own, _) = core.memory()?;
-            add("memory, large profile", "MB", Better::Less, own);
+            add("memory, large profile", "MB", own);
         }
     }
     add(
         "of it for the rules of the large profile",
         "µs",
-        Better::Less,
         (cost[1] - cost[0]).max(0.0),
     );
     Ok(())
@@ -294,20 +304,25 @@ mod tests {
         assert!(read("--runs").is_err() && read("--runs x").is_err() && read("x").is_err());
     }
 
-    /// Only of what there is for each second more is better.
     #[test]
-    fn every_line_knows_what_is_better() {
+    fn only_a_core_that_is_worse_ends_with_three() {
+        let shown = |is_worse, is_strict| format!("{:?}", status(&is_worse, is_strict));
+        let is = |code: u8| format!("{:?}", ExitCode::from(code));
+        assert_eq!(shown(Ok(true), true), is(3));
+        assert_eq!(shown(Ok(true), false), is(0));
+        assert_eq!(shown(Ok(false), true), is(0));
+        assert_eq!(shown(Err("no".into()), true), is(1));
+    }
+
+    #[test]
+    fn every_line_has_a_number() {
         let servers = Servers::start().unwrap();
         let mut all = Vec::new();
-        let mut add = |what: &str, unit, better, value: f64| {
+        let mut add = |what: &str, unit, value: f64| {
             assert!(value > 0.0 && value.is_finite(), "{what}: {value}");
-            all.push((what.to_owned(), unit, better));
+            all.push(unit);
         };
-        traffic(None, &servers, Duration::from_millis(50), &mut add).unwrap();
-        assert_eq!(all.len(), 7);
-        for (what, unit, better) in all {
-            let is_more = ["GB/s", "per s"].contains(&unit);
-            assert_eq!(better == Better::More, is_more, "{what}");
-        }
+        traffic(None, &servers, Duration::from_millis(500), &mut add).unwrap();
+        assert_eq!(all, ["GB/s", "GB/s", "GB/s", "GB/s", "µs", "µs", "per s"]);
     }
 }

@@ -10,17 +10,21 @@ const RULES: usize = 20_000;
 const NAMES: usize = 100_000;
 const NETS: usize = 20_000;
 
-/// Clients come to more than one address, but only from here. The names of the targets are this machine, so that no server for names is asked. Lines of the log for each connection
-/// would measure the log.
+/// Clients come to more than one address, but only from here: mihomo does not ask `lan-allowed-ips` about packets, so that there
+/// is a rule as well. The names of the targets are this machine, so that no server for names is asked. Lines of the log for
+/// each connection would measure the log.
 fn head(targets: Ipv4Addr) -> String {
     format!(
         "mixed-port: {PORT}\nallow-lan: true\nlan-allowed-ips: [127.0.0.0/8]\nlog-level: silent\nhosts: {{'+.example.com': {targets}}}\n"
     )
 }
 
+/// What comes from elsewhere is for nobody.
+const NEAR: &str = "NOT,((SRC-IP-CIDR,127.0.0.0/8)),REJECT";
+
 /// Everything goes out directly.
 pub fn small(targets: Ipv4Addr) -> String {
-    head(targets) + "rules: ['MATCH,DIRECT']\n"
+    head(targets) + &format!("rules:\n- {NEAR}\n- MATCH,DIRECT\n")
 }
 
 /// None of the rules before the last one fits, and each of them would refuse.
@@ -43,7 +47,7 @@ pub fn large(targets: Ipv4Addr) -> String {
         line(format_args!("    - '2001:db8:{number:x}::/48'"));
     }
     line(format_args!(
-        "rules:\n- RULE-SET,names,REJECT\n- RULE-SET,nets,REJECT"
+        "rules:\n- {NEAR}\n- RULE-SET,names,REJECT\n- RULE-SET,nets,REJECT"
     ));
     for number in 0..RULES {
         let [high, low] = [number / 256, number % 256];
@@ -65,7 +69,7 @@ mod tests {
     #[test]
     fn the_large_profile_is_as_large_as_it_says() {
         let text = large(Ipv4Addr::LOCALHOST);
-        assert_eq!(text.matches(",REJECT").count(), RULES + 2);
+        assert_eq!(text.matches(",REJECT").count(), RULES + 3);
         assert_eq!(text.matches(".example.net'").count(), NAMES);
         assert_eq!(text.matches("/48'").count(), NETS);
         assert!(text.ends_with("- MATCH,DIRECT\n"));

@@ -17,7 +17,7 @@ const CLIENTS: usize = 16;
 /// How many addresses the core has for its clients, and the servers for the core. A system has some 28,000 ports to come from,
 /// and keeps each for a minute after use. Once half of them went to one address it looks through all for every new
 /// connection, which takes 400 µs in place of 16: that would be measured, and not a core. Real targets are many as well.
-const SPREAD: usize = 16;
+pub const SPREAD: usize = 16;
 /// How much is read and written at once. It is more than either core takes, so that it does not hold them up.
 const PIECE: usize = 256 * 1024;
 /// Nothing here takes that long. A core that does not answer should be noticed.
@@ -113,7 +113,8 @@ fn own_address() -> Result<Ipv4Addr> {
     match found.map(|address| address.ip()) {
         Ok(IpAddr::V4(address)) if !address.is_loopback() => Ok(address),
         _ => Err(
-            "this needs an address of IPv4 in some network, even if nobody else is there".into(),
+            "this needs an address of IPv4 and a way to other networks, even if nobody is there"
+                .into(),
         ),
     }
 }
@@ -141,13 +142,18 @@ fn serve(
         thread::spawn(move || {
             for stream in listener.incoming().flatten() {
                 // The network can reach this, and is not meant.
-                if stream.peer_addr().is_ok_and(|peer| peer.ip() == address) {
+                if stream.peer_addr().is_ok_and(|peer| is_near(peer, address)) {
                     answer(stream);
                 }
             }
         });
     }
     Ok(target)
+}
+
+/// Whether a client is on this machine: it comes from the address that it asked for.
+fn is_near(peer: SocketAddr, address: Ipv4Addr) -> bool {
+    peer.ip() == address
 }
 
 /// What a client asks a core for.
@@ -369,6 +375,7 @@ fn together(count: usize, work: impl Fn(usize) -> Result<()> + Sync) -> Result<(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::relay::{Way, answer};
 
     /// What a core may do to what goes through it.
     #[derive(Clone, Copy, PartialEq)]
@@ -394,7 +401,18 @@ mod tests {
         let _ = to.shutdown(std::net::Shutdown::Write);
     }
 
-    /// A core that is as simple as can be.
+    fn relay(way: Way) -> u16 {
+        let listener = TcpListener::bind((Ipv4Addr::UNSPECIFIED, 0)).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        thread::spawn(move || {
+            for client in listener.incoming().flatten() {
+                thread::spawn(move || answer(client, way));
+            }
+        });
+        port
+    }
+
+    /// A core that breaks what it is given.
     fn stand_in(up: Does, down: Does) -> u16 {
         let listener = TcpListener::bind((Ipv4Addr::UNSPECIFIED, 0)).unwrap();
         let port = listener.local_addr().unwrap().port();
@@ -422,7 +440,7 @@ mod tests {
     fn what_arrives_counts() {
         let servers = Servers::start_at(Ipv4Addr::LOCALHOST).unwrap();
         let time = Duration::from_millis(200);
-        for core in [None, Some(stand_in(Does::PassOn, Does::PassOn))] {
+        for core in [None, Some(relay(Way::Copy)), Some(relay(Way::Splice))] {
             for count in [1, 4] {
                 for flow in [down, up] {
                     let (bytes, took) = flow(core, &servers, count, time).unwrap();
@@ -457,6 +475,13 @@ mod tests {
         let why = down(changed, &servers, 1, time).unwrap_err();
         assert_eq!(why.to_string(), "the core changed what went through it");
         assert!(alone(changed, Target::address(&servers.echo), 1).is_err());
+    }
+
+    #[test]
+    fn the_servers_are_for_this_machine() {
+        let address = Ipv4Addr::new(192, 0, 2, 1);
+        assert!(is_near("192.0.2.1:5000".parse().unwrap(), address));
+        assert!(!is_near("192.0.2.2:5000".parse().unwrap(), address));
     }
 
     #[test]

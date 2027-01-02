@@ -4,19 +4,15 @@ use std::cmp::Ordering;
 use std::fmt::Write;
 use std::{env, fs, thread};
 
-/// Which way is better.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Better {
-    Less,
-    More,
-}
+/// What was measured: both cores, the two relays, and the load without any of them.
+const SIDES: usize = 5;
+pub const NO_CORE: usize = 4;
 
 struct Row {
     what: String,
     unit: &'static str,
-    better: Better,
-    /// What each core had in each run, and what there was without one.
-    values: [Vec<f64>; 3],
+    /// What each of them had in each run.
+    values: [Vec<f64>; SIDES],
 }
 
 /// How sure a verdict is: this is how often two cores that are the same would be told apart for the worse.
@@ -31,14 +27,13 @@ pub const STRICT: usize = 6;
 pub struct Report(Vec<Row>);
 
 impl Report {
-    pub fn add(&mut self, side: usize, what: &str, unit: &'static str, better: Better, value: f64) {
+    pub fn add(&mut self, side: usize, what: &str, unit: &'static str, value: f64) {
         let at = self.0.iter().position(|row| row.what == what);
         let at = at.unwrap_or_else(|| {
             self.0.push(Row {
                 what: what.to_owned(),
                 unit,
-                better,
-                values: [vec![], vec![], vec![]],
+                values: [const { Vec::new() }; SIDES],
             });
             self.0.len() - 1
         });
@@ -56,15 +51,16 @@ impl Report {
     pub fn table(&self, names: &[String; 2]) -> String {
         let [ours, theirs] = names;
         let mut text = format!(
-            "- **ours**: {ours}\n- **theirs**: {theirs}\n\n| | ours | theirs | no core | ours is |\n| --- | --- | --- | --- | --- |\n"
+            "- **ours**: {ours}\n- **theirs**: {theirs}\n\n| | ours | theirs | ours is | bare copy | bare splice | no relay |\n| --- | --- | --- | --- | --- | --- | --- |\n"
         );
         for row in &self.0 {
             let Row { what, unit, .. } = row;
-            let [ours, theirs, none] = [0, 1, 2].map(|side| shown(&row.values[side]));
+            let all: [_; SIDES] = std::array::from_fn(|side| shown(&row.values[side]));
+            let [ours, theirs, copy, splice, none] = all;
+            let verdict = row.verdict();
             let _ = writeln!(
                 text,
-                "| {what}, {unit} | {ours} | {theirs} | {none} | {} |",
-                row.verdict()
+                "| {what}, {unit} | {ours} | {theirs} | {verdict} | {copy} | {splice} | {none} |",
             );
         }
         text
@@ -74,12 +70,18 @@ impl Report {
 impl Row {
     /// How likely it is by chance that ours looks that much better, and that much worse.
     fn chances(&self) -> (f64, f64) {
-        let [ours, theirs, _] = &self.values;
+        let [ours, theirs, ..] = &self.values;
         let (less, more) = (chance(ours, theirs), chance(theirs, ours));
-        match self.better {
-            Better::Less => (less, more),
-            Better::More => (more, less),
+        if self.is_more_better() {
+            (more, less)
+        } else {
+            (less, more)
         }
+    }
+
+    /// Of what there is for each second more is better. All else is a cost.
+    fn is_more_better(&self) -> bool {
+        matches!(self.unit, "GB/s" | "per s")
     }
 
     fn verdict(&self) -> String {
@@ -209,42 +211,39 @@ pub fn machine() -> String {
 mod tests {
     use super::*;
 
-    fn verdict(better: Better, ours: &[f64], theirs: &[f64]) -> String {
-        let row = Row {
-            what: String::new(),
-            unit: "",
-            better,
-            values: [ours.to_vec(), theirs.to_vec(), vec![]],
-        };
-        row.verdict()
+    fn verdict(unit: &'static str, ours: &[f64], theirs: &[f64]) -> String {
+        let mut report = Report::default();
+        ours.iter()
+            .for_each(|value| report.add(0, "", unit, *value));
+        theirs
+            .iter()
+            .for_each(|value| report.add(1, "", unit, *value));
+        report.0[0].verdict()
     }
 
     #[test]
     fn a_verdict_is_no_chance() {
-        use Better::{Less, More};
+        const LESS: &str = "s/GB";
+        const MORE: &str = "GB/s";
         let low = [1.0, 2.0, 2.0, 2.0, 3.0];
         let high = [4.0, 5.0, 5.0, 5.0, 6.0];
-        for (better, ours, theirs, expected) in [
-            (Less, &low[..], &high[..], "better, 2.50 times"),
-            (More, &low, &high, "**worse**, 2.50 times"),
-            (Less, &high, &low, "**worse**, 2.50 times"),
-            (More, &high, &low, "better, 2.50 times"),
-            (Less, &low, &low, "the same"),
-            (More, &low, &[2.0, 2.0, 2.0, 5.0, 6.0], "the same"),
-            (Less, &[0.0; 5], &low, "better"),
-            (Less, &low[1..], &high[1..], "unknown, too few runs"),
-            (Less, &[], &high, "not measured"),
+        for (unit, ours, theirs, expected) in [
+            (LESS, &low[..], &high[..], "better, 2.50 times"),
+            (MORE, &low, &high, "**worse**, 2.50 times"),
+            (LESS, &high, &low, "**worse**, 2.50 times"),
+            (MORE, &high, &low, "better, 2.50 times"),
+            (LESS, &low, &low, "the same"),
+            (MORE, &low, &[2.0, 2.0, 2.0, 5.0, 6.0], "the same"),
+            (LESS, &[0.0; 5], &low, "better"),
+            (LESS, &low[1..], &high[1..], "unknown, too few runs"),
+            (LESS, &[], &high, "not measured"),
         ] {
-            assert_eq!(
-                verdict(better, ours, theirs),
-                expected,
-                "{ours:?} {theirs:?}"
-            );
+            assert_eq!(verdict(unit, ours, theirs), expected, "{ours:?} {theirs:?}");
         }
         // One that is far off hides nothing if there are more runs.
         let (mut ours, mut theirs) = (low.repeat(3), high.repeat(3));
         (ours[0], theirs[0]) = (9.0, 0.0);
-        assert_eq!(verdict(Less, &ours, &theirs), "better, 2.50 times");
+        assert_eq!(verdict(LESS, &ours, &theirs), "better, 2.50 times");
     }
 
     /// From the tables for this test.
@@ -265,22 +264,22 @@ mod tests {
     fn one_line_that_is_worse_is_enough() {
         let mut report = Report::default();
         for _ in 0..STRICT {
-            report.add(0, "a", "ms", Better::Less, 1.0);
-            report.add(1, "a", "ms", Better::Less, 2.0);
+            report.add(0, "a", "ms", 1.0);
+            report.add(1, "a", "ms", 2.0);
         }
         assert!(!report.is_worse());
         // As many lines as there are in the table. Those without a core do not count.
         for line in 0..24 {
             for side in [0, 1].repeat(STRICT) {
-                report.add(side, &line.to_string(), "ms", Better::Less, 1.0);
+                report.add(side, &line.to_string(), "ms", 1.0);
             }
         }
-        report.add(2, "none", "ms", Better::Less, 1.0);
+        report.add(NO_CORE, "none", "ms", 1.0);
         assert!(!report.is_worse());
         for run in 1..=STRICT {
             assert!(!report.is_worse());
-            report.add(0, "b", "GB/s", Better::More, 1.0);
-            report.add(1, "b", "GB/s", Better::More, 2.0);
+            report.add(0, "b", "GB/s", 1.0);
+            report.add(1, "b", "GB/s", 2.0);
             assert_eq!(report.is_worse(), run == STRICT);
         }
     }
@@ -296,12 +295,12 @@ mod tests {
     fn a_value_goes_to_its_core_and_its_line() {
         let mut report = Report::default();
         for (side, value) in [(1, 8.0), (0, 2.0)].repeat(5) {
-            report.add(side, "a", "ms", Better::Less, value);
-            report.add(side, "b", "MB", Better::More, value);
+            report.add(side, "a", "ms", value);
+            report.add(side, "b", "MB", value);
         }
         let table = report.table(&["x".to_owned(), "y".to_owned()]);
         assert!(table.contains(
-            "| a, ms | 2.00 (2.00–2.00) | 8.00 (8.00–8.00) |  | better, 4.00 times |\n| b, MB |"
+            "| a, ms | 2.00 (2.00–2.00) | 8.00 (8.00–8.00) | better, 4.00 times |  |  |  |\n| b, MB |"
         ));
     }
 }

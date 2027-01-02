@@ -3,12 +3,14 @@
 use std::ffi::OsStr;
 use std::io::{BufRead, BufReader};
 use std::net::{SocketAddr, TcpStream};
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 use std::{env, fs};
 
 use crate::load::{self, Target};
+use crate::relay::Way;
 use crate::{Result, wait_for};
 
 /// Where both cores listen, one after the other. The profiles name it.
@@ -17,40 +19,58 @@ pub const PORT: u16 = 17_890;
 /// Starts a core and says which process it is. It ends with the program that holds the other end of the input, however that
 /// ends, so that none is left behind on the port. What a terminal sends to all at once is not for this one.
 const WATCHED: &str = r#"trap '' HUP INT QUIT TERM; "$0" "$@" >"$LOG" 2>&1 & exec 2>/dev/null; echo $!; read -r _; kill -9 $!; wait $!"#;
+/// What the folders of both are called.
+const SIDES: [&str; 2] = ["ours", "theirs"];
 /// How much of what a core said is shown if it fails.
 const LAST_LINES: usize = 10;
 
 pub struct Binaries {
     files: [PathBuf; 2],
     pub names: [String; 2],
+    /// Only this run has it, so that another one changes nothing here.
     folder: PathBuf,
 }
 
 impl Binaries {
     /// Builds what is not given: this core as it is here, and mihomo in the version that `parity/` compares with.
     pub fn find(ours: Option<PathBuf>, theirs: Option<PathBuf>) -> Result<Self> {
-        let here = Path::new(env!("CARGO_MANIFEST_DIR"));
+        // What is given may be where the other one is built, so that it is read first.
+        let read = |file: Option<PathBuf>| {
+            let read =
+                |file: PathBuf| fs::read(&file).map_err(|why| format!("{}: {why}", file.display()));
+            file.map(read).transpose()
+        };
+        let (ours, theirs) = (read(ours)?, read(theirs)?);
+        // `cargo run` says where it was started. What was compiled in may be another copy of the repository.
+        let here = env::var_os("CARGO_MANIFEST_DIR");
+        let here = here.map_or(env!("CARGO_MANIFEST_DIR").into(), PathBuf::from);
         let root = here.parent().ok_or("bench/ is in no folder")?;
-        let folder = here.join("target/work");
-        fs::create_dir_all(&folder)?;
-        let files = [
-            ours.map_or_else(|| build_ours(root), Ok)?,
-            theirs.map_or_else(|| build_mihomo(root, &folder), Ok)?,
+        let target = here.join("target");
+        fs::create_dir_all(&target)?;
+        let both = [
+            ours.map_or_else(|| Ok(fs::read(build_ours(root)?)?), Ok::<_, crate::Error>)?,
+            theirs.map_or_else(
+                || Ok(fs::read(build_mihomo(root, &target)?)?),
+                Ok::<_, crate::Error>,
+            )?,
         ];
-        // How many pages of its file a program has depends on how the system came to keep that file. So both are written anew,
-        // in the same way: one program in two files differed by 1 MB, always.
-        let copies = ["ours", "theirs"].map(|side| folder.join(side).join("core"));
-        for (file, copy) in files.iter().zip(&copies) {
-            fs::create_dir_all(copy.parent().ok_or("no folder")?)?;
-            let _ = fs::remove_file(copy);
-            fs::copy(file, copy).map_err(|why| format!("{}: {why}", file.display()))?;
+        Self::keep(&target.join(format!("run-{}", std::process::id())), &both)
+    }
+
+    /// Writes both programs into a folder. How many pages of its file a program has depends on how the system came to keep that
+    /// file, so that both come there in the same way: one program in two files differed by 1 MB, always.
+    fn keep(folder: &Path, both: &[Vec<u8>; 2]) -> Result<Self> {
+        let files = SIDES.map(|side| folder.join(side).join("core"));
+        for (file, bytes) in files.iter().zip(both) {
+            fs::create_dir_all(file.parent().ok_or("no folder")?)?;
+            fs::write(file, bytes)?;
+            fs::set_permissions(file, fs::Permissions::from_mode(0o755))?;
         }
-        let files = copies;
         let names = [version(&files[0])?, version(&files[1])?];
         Ok(Self {
             files,
             names,
-            folder,
+            folder: folder.to_owned(),
         })
     }
 
@@ -60,15 +80,15 @@ impl Binaries {
 
     /// The folder of a core, with this profile in it.
     fn home(&self, side: usize, profile: &str) -> Result<PathBuf> {
-        let home = self.folder.join(["ours", "theirs"][side]);
+        let home = self.folder.join(SIDES[side]);
         fs::create_dir_all(&home)?;
         fs::write(home.join("config.yaml"), profile)?;
         Ok(home)
     }
 
     /// Says what went wrong with a core, and what it said last.
-    fn failed(&self, side: usize, what: &str) -> Box<dyn std::error::Error + Send + Sync> {
-        let log = self.folder.join(["ours", "theirs"][side]).join("log");
+    fn failed(&self, side: usize, what: &str) -> crate::Error {
+        let log = self.folder.join(SIDES[side]).join("log");
         let log = fs::read(log).unwrap_or_default();
         let log = String::from_utf8_lossy(&log);
         let lines: Vec<_> = log.lines().collect();
@@ -95,24 +115,47 @@ impl Binaries {
         }
     }
 
+    /// Starts a relay that is no more than that, as a program of its own, so that its time is its own as well.
+    pub fn relay(&self, way: Way, echo: &[SocketAddr]) -> Result<Running> {
+        let mut command = alone("sh");
+        command.args(["-c", WATCHED]).arg(env::current_exe()?);
+        command.args(["--relay", way.name()]);
+        command.env("LOG", self.folder.join("relay.log"));
+        Self::ready(&mut command, echo, || "the relay ended".into())
+    }
+
     /// Starts a core, and waits until a connection to `echo` goes all the way. That it listens says less: mihomo closes what
     /// comes before all of it has started.
     pub fn start(&self, side: usize, profile: &str, echo: &[SocketAddr]) -> Result<Running> {
-        if TcpStream::connect(("127.0.0.1", PORT)).is_ok() {
-            return Err(format!("something listens on port {PORT} already").into());
-        }
         let home = self.home(side, profile)?;
         let mut command = alone("sh");
         command.args(["-c", WATCHED]).arg(&self.files[side]);
         command.arg("-d").arg(&home).env("LOG", home.join("log"));
-        let core = Running::watched(&mut command)?;
+        Self::ready(&mut command, echo, || self.failed(side, "ended"))
+    }
+
+    fn ready(
+        command: &mut Command,
+        echo: &[SocketAddr],
+        ended: impl Fn() -> crate::Error,
+    ) -> Result<Running> {
+        if TcpStream::connect(("127.0.0.1", PORT)).is_ok() {
+            return Err(format!("something listens on port {PORT} already").into());
+        }
+        let core = Running::watched(command)?;
         wait_for("a core to pass something on", || {
             if core.is_over() {
-                return Err(self.failed(side, "ended"));
+                return Err(ended());
             }
             Ok(load::alone(Some(PORT), Target::address(echo), 1).is_ok())
         })?;
         Ok(core)
+    }
+}
+
+impl Drop for Binaries {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.folder);
     }
 }
 
@@ -348,6 +391,21 @@ mod tests {
         wait_for("its end", || Ok(short.is_over())).unwrap();
         assert_eq!(fs::read_to_string(&log).unwrap(), "no\n");
         fs::remove_file(&log).unwrap();
+    }
+
+    #[test]
+    fn a_run_has_programs_of_its_own() {
+        let folder = env::temp_dir().join(format!("bench-run-{}", std::process::id()));
+        let program = |name: &str| format!("#!/bin/sh\necho {name}\necho more\n").into_bytes();
+        let both = Binaries::keep(&folder, &[program("one"), program("two")]).unwrap();
+        assert_eq!(both.names, ["one", "two"]);
+        assert!(folder.exists());
+        drop(both);
+        assert!(!folder.exists());
+        let why = Binaries::find(Some("/no/such/file".into()), None)
+            .err()
+            .unwrap();
+        assert!(why.to_string().starts_with("/no/such/file: "), "{why}");
     }
 
     #[test]
