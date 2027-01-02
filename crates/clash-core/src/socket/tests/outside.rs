@@ -174,6 +174,11 @@ fn packets_are_held_back_if_the_network_lost_their_kind() {
         *system.from.lock().unwrap() = Some(ip("192.0.2.7"));
         assert!(setup.check(private.parse().unwrap()).is_ok());
     }
+    // A core without a tunnel does not send what has no way, either.
+    let outside = Arc::new(Outside::new(false, &[]));
+    outside.change(way("one0", true, false));
+    let why = inside(&outside).check("[2001:db8::1]:53".parse().unwrap());
+    assert!(failure(&why.unwrap_err()).is_final);
 }
 
 /// The route is that of the connection, which is bound to an interface or not.

@@ -269,7 +269,7 @@ impl Setup {
         if to.ip().to_canonical().is_loopback() {
             return Ok(());
         }
-        let from = if kind == Type::DGRAM || self.is_bound(to.ip(), kind, is_apple) {
+        let from = if self.is_bound(to.ip(), kind, is_apple) {
             outside.system.route(self, to)
         } else {
             // The route is asked for with a socket for packets, which would be bound where the connection is not.
