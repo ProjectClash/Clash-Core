@@ -439,7 +439,7 @@ pub fn join(
 
 #[cfg(test)]
 mod tests {
-    use super::{FAREWELL, ROOM, STANDSTILL, Way, join};
+    use super::{FAREWELL, ROOM, Reading, STANDSTILL, Way, join};
     use std::io::{self, ErrorKind};
     use std::pin::Pin;
     use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
@@ -1097,18 +1097,57 @@ mod tests {
         assert!(passed == 2 * ROOM && seen > 0, "{passed} {seen}");
     }
 
+    /// How many bytes may wait while their sender is still listened to: everything below 16 KB. The numbers stand for
+    /// themselves, as they have to hold whatever the constants are.
+    const WAITS: [usize; 6] = [2, 5, 1_100, 5_000, 12_000, 16_383];
+
     /// It shows only when more is read than the receiver has taken.
     #[tokio::test(start_paused = true)]
     async fn a_sender_that_goes_while_its_bytes_wait_is_noticed() {
-        let (client, mut user) = end(100, false, true);
-        let (target, _server) = end(1, false, false);
-        let goes = async {
-            user.write_all(b"hello").await.unwrap();
-            sleep(LONG / 2).await;
-            drop(user);
-        };
-        let (time, ()) = tokio::join!(time(client, target), goes);
-        assert_eq!(time, LONG / 2 + STANDSTILL);
+        for count in WAITS {
+            let (client, mut user) = end(1 << 20, false, true);
+            let (target, _server) = end(1, false, false);
+            let goes = async {
+                user.write_all(&bytes(count)).await.unwrap();
+                sleep(LONG / 2).await;
+                drop(user);
+            };
+            let (time, ()) = tokio::join!(time_with(client, target, ROOM), goes);
+            assert_eq!(time, LONG / 2 + STANDSTILL, "{count} bytes");
+        }
+    }
+
+    /// At once, and not when the receiver goes on. That gets everything all the same, and the end as well.
+    #[tokio::test]
+    async fn an_end_behind_bytes_that_wait_is_seen() {
+        for count in WAITS {
+            for is_reset in [false, true] {
+                let (mut from, mut user) = end(1 << 20, false, is_reset);
+                let (mut to, server) = end(1, false, false);
+                let mut way = Way::new(ROOM);
+                let mut cx = Context::from_waker(std::task::Waker::noop());
+                user.write_all(&bytes(count)).await.unwrap();
+                for _ in 0..3 {
+                    assert!(way.poll_pass(&mut cx, &mut from, &mut to).is_pending());
+                    assert!(way.reading == Reading::Open, "{count} bytes, {is_reset}");
+                }
+                drop(user);
+                assert!(way.poll_pass(&mut cx, &mut from, &mut to).is_pending());
+                let wanted = if is_reset {
+                    Reading::Broken
+                } else {
+                    Reading::Ended
+                };
+                assert!(way.reading == wanted, "{count} bytes, {is_reset}");
+                let passes = async {
+                    std::future::poll_fn(|cx| way.poll_pass(cx, &mut from, &mut to)).await;
+                    assert!(!way.is_refused && way.waiting.is_none());
+                    drop(to);
+                };
+                let ((), read) = tokio::join!(passes, rest(server));
+                assert!(read == bytes(count), "{count} bytes, {is_reset}");
+            }
+        }
     }
 
     /// Has very much ready to be read, and listens only after that.
