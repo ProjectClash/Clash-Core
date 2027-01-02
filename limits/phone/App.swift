@@ -40,6 +40,33 @@ struct Failure: LocalizedError {
     init(_ text: String) { errorDescription = text }
 }
 
+struct Plan: CustomStringConvertible {
+    let isDown: Bool
+    var batch = 32
+    var acks = 32
+    var isUrgent = false
+    var work = 0
+    var room = 0
+
+    var description: String {
+        "\(isDown ? "down" : "up") \(batch) \(acks) \(isUrgent ? 1 : 0) \(work) \(room)"
+    }
+
+    /// One thing after the other is changed, to see what it is that helps.
+    static let all = [
+        Plan(isDown: true),
+        Plan(isDown: true, work: 2),
+        Plan(isDown: true, work: 3),
+        Plan(isDown: true, isUrgent: true, work: 3),
+        Plan(isDown: false),
+        Plan(isDown: false, acks: 8),
+        Plan(isDown: false, acks: 2),
+        Plan(isDown: false, acks: 8, isUrgent: true),
+        Plan(isDown: false, acks: 8, room: 4 << 20),
+        Plan(isDown: false, acks: 8, isUrgent: true, work: 3, room: 4 << 20),
+    ]
+}
+
 @MainActor @Observable
 final class Runner {
     var text = ""
@@ -62,31 +89,31 @@ final class Runner {
             isBusy = false
         }
         do {
-            state = "waits for the tunnel"
-            let session = try await connect()
-            defer { session.stopTunnel() }
             say("iOS \(UIDevice.current.systemVersion), \(ProcessInfo.processInfo.activeProcessorCount) cores")
-            say("way mtu batch work | Gbit/s | s/GB | cores | a read | again | failed why | MB | warm")
-            let kinds: [(Int, Int)] = [(1, 0), (32, 0), (32, 1), (32, 2)]
-            for round in 1...3 {
-                for way in ["down", "up"] {
-                    for mtu in [1500, 4064, 16000, 65535] {
-                        for (batch, work) in kinds {
-                            state = "round \(round): \(way) \(mtu) \(batch) \(work)"
-                            do {
-                                say(try await one(session, way, mtu, batch, work))
-                            } catch {
-                                say("\(way) \(mtu) \(batch) \(work) | \(error.localizedDescription)")
-                                // Without a tunnel nothing that follows would be a result.
-                                guard session.status == .connected else { throw Failure("the tunnel broke off") }
-                            }
+            say("way mtu batch acks urgent work room | Gbit/s | s/GB | cores | a read | a packet | again | failed why | "
+                + "mtu room waiting | MB | warm")
+            for round in 1...2 {
+                for mtu in [1500, 4064, 9000, 16000] {
+                    state = "waits for the tunnel"
+                    let session = try await connect(mtu: mtu)
+                    for plan in Plan.all {
+                        state = "round \(round): \(mtu) \(plan)"
+                        do {
+                            say(try await one(session, mtu, plan))
+                        } catch {
+                            say("\(mtu) \(plan) | \(error.localizedDescription)")
+                            // Without a tunnel nothing that follows would be a result.
+                            guard session.status == .connected else { throw Failure("the tunnel broke off") }
                         }
                     }
+                    try await stop(session)
                 }
             }
+            let session = try await connect(mtu: 1500)
             state = "ciphers"
             say("in the tunnel:\n" + (try await ask(session, "ciphers")))
             say("in the app:\n" + (await Self.ciphers()))
+            try await stop(session)
             say("done")
             state = "done"
         } catch {
@@ -95,11 +122,12 @@ final class Runner {
         }
     }
 
-    private func one(_ session: NETunnelProviderSession, _ way: String, _ mtu: Int, _ batch: Int, _ work: Int) async throws -> String {
-        let ready = try await ask(session, "plan \(mtu) \(batch) \(way) \(work)")
+    private func one(_ session: NETunnelProviderSession, _ mtu: Int, _ plan: Plan) async throws -> String {
+        let (isDown, room) = (plan.isDown, Int32(plan.room))
+        let words = [mtu, plan.batch, plan.acks, isDown ? 1 : 0, plan.isUrgent ? 1 : 0, plan.work]
+        let ready = try await ask(session, "plan " + words.map(String.init).joined(separator: " "))
         guard ready.hasPrefix("ready") else { throw Failure(ready) }
-        let isDown = way == "down"
-        let why = await Task.detached { limits_carry(isDown) }.value
+        let why = await Task.detached { limits_carry(isDown, room) }.value
         guard why == 0 else { throw Failure("no connection: \(why), \(ready)") }
         defer { limits_carry_stop() }
         try await Task.sleep(for: .seconds(1))
@@ -108,14 +136,19 @@ final class Runner {
         try await Task.sleep(for: .seconds(3))
         let (carried, took) = (limits_carried() - before, ContinuousClock.now - clock)
         let numbers = try await ask(session, "end").split(separator: " ").compactMap { Double($0) }
-        guard numbers.count == 8 else { throw Failure("no numbers") }
+        guard numbers.count == 13 else { throw Failure("no numbers") }
         let seconds = Double(took.components.seconds) + Double(took.components.attoseconds) / 1e18
         let gigabytes = Double(carried) / 1e9
         let warm = ["cool", "fair", "serious", "critical"][ProcessInfo.processInfo.thermalState.rawValue]
-        return String(
-            format: "%@ %d %d %d | %.2f | %.3f | %.2f | %.1f | %.0f | %.0f %.0f | %.1f | %@",
-            way, mtu, batch, work, gigabytes * 8 / seconds, numbers[0] / 1e9 / gigabytes, numbers[1] / 1e9 / seconds,
-            numbers[2] / max(numbers[3], 1), numbers[4], numbers[5], numbers[6], numbers[7] / 1e6, warm)
+        let size = isDown ? numbers[8] : numbers[7] / max(numbers[2], 1)
+        let shown = [
+            String(format: "%.2f | %.3f", gigabytes * 8 / seconds, numbers[0] / 1e9 / gigabytes),
+            String(format: "%.2f | %.1f", numbers[1] / 1e9 / seconds, numbers[2] / max(numbers[3], 1)),
+            String(format: "%.0f | %.0f | %.0f %.0f", size, numbers[4], numbers[5], numbers[6]),
+            String(format: "%.0f %.0f %.0f", numbers[9], numbers[10], numbers[11]),
+            String(format: "%.1f", numbers[12] / 1e6),
+        ]
+        return (["\(mtu) \(plan)"] + shown + [warm]).joined(separator: " | ")
     }
 
     nonisolated private static func ciphers() async -> String {
@@ -138,7 +171,7 @@ final class Runner {
         }
     }
 
-    private func connect() async throws -> NETunnelProviderSession {
+    private func connect(mtu: Int) async throws -> NETunnelProviderSession {
         let manager = try await NETunnelProviderManager.loadAllFromPreferences().first ?? NETunnelProviderManager()
         let configuration = NETunnelProviderProtocol()
         configuration.providerBundleIdentifier = (Bundle.main.bundleIdentifier ?? "") + ".tunnel"
@@ -149,12 +182,17 @@ final class Runner {
         try await manager.saveToPreferences()
         try await manager.loadFromPreferences()
         guard let session = manager.connection as? NETunnelProviderSession else { throw Failure("no session") }
-        try session.startTunnel()
+        try session.startTunnel(options: ["mtu": NSNumber(value: mtu)])
         for _ in 0..<100 {
             if session.status == .connected { return session }
             try await Task.sleep(for: .milliseconds(100))
         }
         throw Failure("the tunnel did not start")
+    }
+
+    private func stop(_ session: NETunnelProviderSession) async throws {
+        session.stopTunnel()
+        for _ in 0..<100 where session.status != .disconnected { try await Task.sleep(for: .milliseconds(100)) }
     }
 
     /// Takes the tunnel out of the settings of the phone.

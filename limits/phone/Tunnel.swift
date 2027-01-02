@@ -6,7 +6,7 @@ final class Tunnel: NEPacketTunnelProvider {
     private var worked: UInt64 = 0
 
     override func startTunnel(options: [String: NSObject]?, completionHandler: @escaping (Error?) -> Void) {
-        open(mtu: 4064, then: completionHandler)
+        open(mtu: options?["mtu"] as? Int ?? 1500, then: completionHandler)
     }
 
     /// Only addresses that are kept for examples go through it, so nothing else on the phone notices.
@@ -27,15 +27,12 @@ final class Tunnel: NEPacketTunnelProvider {
         let reply = { (text: String) in completionHandler?(Data(text.utf8)) ?? () }
         let words = String(decoding: message, as: UTF8.self).split(separator: " ").map(String.init)
         switch words.first {
-        case "plan" where words.count == 5:
-            guard let mtu = UInt32(words[1]), let batch = UInt32(words[2]), let work = UInt32(words[4]) else {
-                return reply("not a plan")
-            }
-            open(mtu: Int(mtu)) { error in
-                if let error { return reply("\(error)") }
-                let why = limits_answer(self.device, mtu, batch, words[3] == "down", work)
-                reply("ready \(why)")
-            }
+        case "plan" where words.count == 7:
+            let numbers = words.dropFirst().compactMap { UInt32($0) }
+            guard numbers.count == 6 else { return reply("not a plan") }
+            let why = limits_answer(
+                device, numbers[0], numbers[1], numbers[2], numbers[3] == 1, numbers[4] == 1, numbers[5])
+            reply("ready \(why)")
         case "begin":
             worked = limits_number(1)
             limits_stage(1)
@@ -45,7 +42,7 @@ final class Tunnel: NEPacketTunnelProvider {
             let worked = limits_number(1) - worked
             // The thread notes what it did as soon as it sees that.
             DispatchQueue.global().asyncAfter(deadline: .now() + 0.2) {
-                let numbers = [limits_number(0), worked] + (2...6).map { limits_number($0) } + [Self.memory()]
+                let numbers = [limits_number(0), worked] + (2...11).map { limits_number($0) } + [Self.memory()]
                 reply(numbers.map(String.init).joined(separator: " "))
             }
         case "ciphers":

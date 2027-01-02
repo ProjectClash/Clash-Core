@@ -5,12 +5,11 @@ pub mod ciphers;
 use std::ffi::{c_char, c_int, c_ulong, c_void};
 use std::io::{Error, Read, Write};
 use std::net::{Shutdown, TcpStream};
+use std::os::fd::AsRawFd;
 use std::ptr::null_mut;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicI32, AtomicU8, AtomicU64, Ordering::Relaxed};
 use std::thread::{JoinHandle, spawn};
-
-use ring::aead::{AES_128_GCM, Aad, LessSafeKey, Nonce, UnboundKey};
 
 pub const PROGRAM: [u8; 4] = [192, 0, 2, 1];
 pub const OTHER: [u8; 4] = [192, 0, 2, 2];
@@ -53,10 +52,12 @@ unsafe extern "C" {
     fn getpeername(device: c_int, to: *mut c_void, length: *mut u32) -> c_int;
     pub fn socket(domain: c_int, kind: c_int, protocol: c_int) -> c_int;
     pub fn ioctl(device: c_int, request: c_ulong, ...) -> c_int;
+    fn close(device: c_int) -> c_int;
     pub fn fcntl(device: c_int, command: c_int, ...) -> c_int;
     pub fn connect(device: c_int, address: *const c_void, length: u32) -> c_int;
     pub fn getsockopt(device: c_int, level: c_int, name: c_int, to: *mut c_void, length: *mut u32) -> c_int;
     pub fn setsockopt(device: c_int, level: c_int, name: c_int, from: *const c_void, length: u32) -> c_int;
+    fn pthread_set_qos_class_self_np(class: u32, less: c_int) -> c_int;
     fn poll(waiting: *mut Waiting, count: u32, milliseconds: c_int) -> c_int;
     fn read(device: c_int, to: *mut c_void, length: usize) -> isize;
     fn write(device: c_int, from: *const c_void, length: usize) -> isize;
@@ -240,6 +241,9 @@ pub static FAILED: AtomicU64 = AtomicU64::new(0);
 pub static AGAIN: AtomicU64 = AtomicU64::new(0);
 pub static CAME: AtomicU64 = AtomicU64::new(0);
 pub static CALLS: AtomicU64 = AtomicU64::new(0);
+/// How many bytes came in packets, and how many go into one.
+pub static BYTES: AtomicU64 = AtomicU64::new(0);
+pub static PAYLOAD: AtomicU64 = AtomicU64::new(0);
 
 /// Why something did not go out the last time.
 pub static WHY: AtomicI32 = AtomicI32::new(0);
@@ -269,34 +273,73 @@ fn wait(device: c_int, milliseconds: c_int) -> bool {
     unsafe { poll(&raw mut waiting, 1, milliseconds) > 0 }
 }
 
-struct Sealing {
-    key: LessSafeKey,
-    count: u64,
+/// What is done with the bytes of each packet.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Work {
+    Nothing,
+    Sums,
+    /// Sums and AES-128-GCM of `ring`.
+    Ring,
+    /// Sums and AES-128-GCM of `aws-lc-rs`.
+    AwsLc,
 }
 
-impl Sealing {
-    fn new() -> Self {
-        let key = UnboundKey::new(&AES_128_GCM, &[7; 16]).expect("a key");
-        Self {
-            key: LessSafeKey::new(key),
-            count: 0,
-        }
-    }
+/// How the other end goes about it.
+#[derive(Clone, Copy)]
+pub struct Plan {
+    pub mtu: usize,
+    /// How many packets go in one call.
+    pub batch: usize,
+    /// How many packets are confirmed at once.
+    pub acks: usize,
+    pub is_down: bool,
+    /// Whether the system is told that somebody waits for this thread.
+    pub is_urgent: bool,
+    pub work: Work,
+}
 
-    fn seal(&mut self, bytes: &mut [u8]) {
-        self.count += 1;
-        let mut nonce = [0; 12];
-        nonce[..8].copy_from_slice(&self.count.to_le_bytes());
-        let nonce = Nonce::assume_unique_for_key(nonce);
-        let tag = self.key.seal_in_place_separate_tag(nonce, Aad::empty(), bytes);
-        std::hint::black_box(tag.expect("a tag").as_ref());
+type Seal = Box<dyn FnMut(&mut [u8])>;
+
+/// Both libraries have the same way to be asked.
+macro_rules! sealing {
+    ($library:ident) => {{
+        use $library::aead::{AES_128_GCM, Aad, LessSafeKey, Nonce, UnboundKey};
+        let key = LessSafeKey::new(UnboundKey::new(&AES_128_GCM, &[7; 16]).expect("a key"));
+        let mut count = 0_u64;
+        Box::new(move |bytes: &mut [u8]| {
+            count += 1;
+            let mut nonce = [0; 12];
+            nonce[..8].copy_from_slice(&count.to_le_bytes());
+            let tag = key.seal_in_place_separate_tag(Nonce::assume_unique_for_key(nonce), Aad::empty(), bytes);
+            std::hint::black_box(tag.expect("a tag").as_ref());
+        })
+    }};
+}
+
+fn sealing(work: Work) -> Option<Seal> {
+    match work {
+        Work::Nothing | Work::Sums => None,
+        Work::Ring => Some(sealing!(ring)),
+        Work::AwsLc => Some(sealing!(aws_lc_rs)),
     }
 }
 
 /// The other end of the connection.
-pub fn answer(device: c_int, mtu: usize, batch: usize, is_down: bool, work: &str) {
-    let is_walked = work != "bare";
-    let mut sealing = (work == "sealed").then(Sealing::new);
+pub fn answer(device: c_int, plan: Plan) {
+    let Plan {
+        mtu,
+        batch,
+        acks,
+        is_down,
+        is_urgent,
+        work,
+    } = plan;
+    if is_urgent {
+        // SAFETY: it takes two numbers, and this thread has no other class.
+        unsafe { pthread_set_qos_class_self_np(0x21, 0) };
+    }
+    let is_walked = work != Work::Nothing;
+    let mut sealing = sealing(work);
     let mut came = Packets::new(device, KIND + mtu, batch);
     let (program, mut next, scale, largest) = loop {
         if STAGE.load(Relaxed) == 2 {
@@ -331,6 +374,7 @@ pub fn answer(device: c_int, mtu: usize, batch: usize, is_down: bool, work: &str
 
     let mut bare = Packets::new(device, HEADS, 1);
     let payload = largest.min(mtu - 40);
+    PAYLOAD.store(payload as u64, Relaxed);
     let mut going = Packets::new(device, HEADS + payload, batch);
     // What is confirmed, what went out, and how much may be away.
     let (mut known, mut at, mut window, mut repeats) = (1_u32, 1_u32, 0_u32, 0);
@@ -340,7 +384,8 @@ pub fn answer(device: c_int, mtu: usize, batch: usize, is_down: bool, work: &str
         let count = came.take();
         CALLS.fetch_add(1, Relaxed);
         CAME.fetch_add(count as u64, Relaxed);
-        let mut is_owed = false;
+        BYTES.fetch_add(came.lengths[..count].iter().sum::<usize>() as u64, Relaxed);
+        let mut owed = 0;
         for place in 0..count {
             let length = came.lengths[place];
             let Some(said) = hear(&came.at(place)[..length], is_walked && !is_down) else {
@@ -355,13 +400,18 @@ pub fn answer(device: c_int, mtu: usize, batch: usize, is_down: bool, work: &str
                 continue;
             }
             if said.bytes > 0 {
-                is_owed = true;
+                owed += 1;
                 if let Some(sealing) = &mut sealing {
-                    sealing.seal(&mut came.at(place)[HEADS..length]);
+                    sealing(&mut came.at(place)[HEADS..length]);
                 }
                 // What is sent again may be cut in another way, and start before what is missing.
                 if next.wrapping_sub(said.place) < said.bytes {
                     next = said.place.wrapping_add(said.bytes);
+                }
+                if owed == acks {
+                    owed = 0;
+                    head(bare.at(0), program, 1, next, 0x10, 0, false);
+                    bare.send(1);
                 }
             }
             let (more, room) = (said.heard.wrapping_sub(known), u32::from(said.window) << scale);
@@ -379,7 +429,7 @@ pub fn answer(device: c_int, mtu: usize, batch: usize, is_down: bool, work: &str
             }
             window = room;
         }
-        if is_owed {
+        if owed > 0 {
             head(bare.at(0), program, 1, next, 0x10, 0, false);
             bare.send(1);
         }
@@ -390,7 +440,7 @@ pub fn answer(device: c_int, mtu: usize, batch: usize, is_down: bool, work: &str
             for place in 0..count {
                 let from = at.wrapping_add((place * payload) as u32);
                 if let Some(sealing) = &mut sealing {
-                    sealing.seal(&mut going.at(place)[HEADS..]);
+                    sealing(&mut going.at(place)[HEADS..]);
                 }
                 head(going.at(place), program, from, next, 0x10, 0, is_walked);
             }
@@ -416,9 +466,14 @@ pub fn answer(device: c_int, mtu: usize, batch: usize, is_down: bool, work: &str
 }
 
 /// The program that uses the device and knows nothing of it. It ends with its connection.
-pub fn carry(is_down: bool) -> Result<(TcpStream, JoinHandle<()>), Error> {
+///
+/// `room` is how many bytes may wait to go out, or 0 for what the system thinks.
+pub fn carry(is_down: bool, room: c_int) -> Result<(TcpStream, JoinHandle<()>), Error> {
     let to = (std::net::Ipv4Addr::from(OTHER), PORT).into();
     let stream = TcpStream::connect_timeout(&to, std::time::Duration::from_secs(5))?;
+    if room > 0 {
+        set_room(stream.as_raw_fd(), SEND_ROOM, room)?;
+    }
     let mut same = stream.try_clone()?;
     let thread = spawn(move || {
         let mut bytes = vec![0; 1 << 20];
@@ -437,7 +492,25 @@ pub fn carry(is_down: bool) -> Result<(TcpStream, JoinHandle<()>), Error> {
     Ok((stream, thread))
 }
 
-/// Makes a device ready: it takes no part in waiting, and may have many packets ready.
+const SEND_ROOM: c_int = 0x1001;
+const READ_ROOM: c_int = 0x1002;
+
+fn set_room(device: c_int, which: c_int, room: c_int) -> Result<(), Error> {
+    // SAFETY: the pointer is to a value that lives here, with its length.
+    let is_set = unsafe { setsockopt(device, 0xffff, which, (&raw const room).cast(), 4) } == 0;
+    if is_set { Ok(()) } else { Err(Error::last_os_error()) }
+}
+
+/// Reads an option that is a number, or gives -1.
+fn option(device: c_int, level: c_int, name: c_int) -> c_int {
+    let (mut value, mut length): (c_int, u32) = (0, 4);
+    // SAFETY: the pointers are to values that live here, with their length.
+    let is_read = unsafe { getsockopt(device, level, name, (&raw mut value).cast(), &raw mut length) } == 0;
+    if is_read { value } else { -1 }
+}
+
+/// Makes a device ready: it takes no part in waiting, and may have many packets ready, with room for all of them. What
+/// finds no room is lost.
 pub fn prepare(device: c_int) -> Result<(), Error> {
     let waiting = GATE as c_int;
     // SAFETY: the pointer is to a value that lives here, with its length. The others take and give numbers.
@@ -447,11 +520,26 @@ pub fn prepare(device: c_int) -> Result<(), Error> {
             return Err(Error::last_os_error());
         }
     }
-    Ok(())
+    set_room(device, SEND_ROOM, 4 << 20)?;
+    set_room(device, READ_ROOM, 4 << 20)
+}
+
+/// The size of packets that the system goes by, which need not be the one that was asked for. -1 if it does not say.
+pub fn mtu(device: c_int) -> c_int {
+    let (mut asked, mut length) = (([0_u8; 16], [0 as c_int; 4]), 16_u32);
+    // SAFETY: the pointers are to values that live here, with their lengths. The socket is closed again.
+    unsafe {
+        let other = socket(2, 2, 0);
+        let is_read = getsockopt(device, 2, 2, (&raw mut asked.0).cast(), &raw mut length) == 0
+            && ioctl(other, 0xc020_6933, &raw mut asked) == 0;
+        close(other);
+        if is_read { asked.1[0] } else { -1 }
+    }
 }
 
 // What an app calls. Its tunnel and its screen are two programs, and each of them has all of this for itself.
 
+static DEVICE: AtomicI32 = AtomicI32::new(-1);
 static ENDS: Mutex<(Option<JoinHandle<()>>, Option<TcpStream>)> = Mutex::new((None, None));
 
 /// Finds the device that the system opened for this program, or gives -1.
@@ -474,25 +562,38 @@ pub extern "C" fn limits_device() -> c_int {
         .unwrap_or(-1)
 }
 
-/// Starts to answer on a device. `work` is 0 for nothing, 1 for sums, and 2 for encryption as well. Gives 0, or why the
-/// device holds only one packet at a time.
+/// Starts to answer on a device, as `Plan` says. `work` counts from 0. Gives 0, or why the device was not made ready.
 #[unsafe(no_mangle)]
-pub extern "C" fn limits_answer(device: c_int, mtu: u32, batch: u32, is_down: bool, work: u32) -> c_int {
+pub extern "C" fn limits_answer(
+    device: c_int,
+    mtu: u32,
+    batch: u32,
+    acks: u32,
+    is_down: bool,
+    is_urgent: bool,
+    work: u32,
+) -> c_int {
     limits_stage(2);
     let mut ends = ENDS.lock().expect("no thread broke");
     if let Some(thread) = ends.0.take() {
         let _ = thread.join();
     }
-    for number in [&BUSY, &FAILED, &AGAIN, &CAME, &CALLS] {
+    for number in [&BUSY, &FAILED, &AGAIN, &CAME, &CALLS, &BYTES, &PAYLOAD] {
         number.store(0, Relaxed);
     }
     WHY.store(0, Relaxed);
+    DEVICE.store(device, Relaxed);
     limits_stage(0);
     let why = prepare(device).err().and_then(|why| why.raw_os_error());
-    let work = ["bare", "walked", "sealed"][work.min(2) as usize];
-    ends.0 = Some(spawn(move || {
-        answer(device, mtu as usize, batch as usize, is_down, work)
-    }));
+    let plan = Plan {
+        mtu: mtu as usize,
+        batch: batch as usize,
+        acks: acks as usize,
+        is_down,
+        is_urgent,
+        work: [Work::Nothing, Work::Sums, Work::Ring, Work::AwsLc][work.min(3) as usize],
+    };
+    ends.0 = Some(spawn(move || answer(device, plan)));
     why.unwrap_or(0)
 }
 
@@ -503,7 +604,8 @@ pub extern "C" fn limits_stage(stage: u8) {
 }
 
 /// One of the numbers: nanoseconds that the answering thread worked, those of the whole program, packets that came, calls
-/// for them, losses, failed calls, and the last reason for one.
+/// for them, losses, failed calls, and the last reason for one; the bytes that came, and those that go into a packet; and of
+/// the device the size of packets, the room for what waits to be read, and how many packets may wait.
 #[unsafe(no_mangle)]
 pub extern "C" fn limits_number(which: u32) -> u64 {
     match which {
@@ -514,15 +616,20 @@ pub extern "C" fn limits_number(which: u32) -> u64 {
         3 => CALLS.load(Relaxed),
         4 => AGAIN.load(Relaxed),
         5 => FAILED.load(Relaxed),
-        _ => WHY.load(Relaxed) as u64,
+        6 => WHY.load(Relaxed) as u64,
+        7 => BYTES.load(Relaxed),
+        8 => PAYLOAD.load(Relaxed),
+        9 => mtu(DEVICE.load(Relaxed)) as u64,
+        10 => option(DEVICE.load(Relaxed), 0xffff, READ_ROOM) as u64,
+        _ => option(DEVICE.load(Relaxed), 2, 16) as u64,
     }
 }
 
 /// Connects through the device and carries bytes until it is told to stop. Gives 0, or why there is no connection.
 #[unsafe(no_mangle)]
-pub extern "C" fn limits_carry(is_down: bool) -> c_int {
+pub extern "C" fn limits_carry(is_down: bool, room: c_int) -> c_int {
     limits_carry_stop();
-    match carry(is_down) {
+    match carry(is_down, room) {
         Ok((stream, _)) => {
             ENDS.lock().expect("no thread broke").1 = Some(stream);
             0

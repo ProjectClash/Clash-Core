@@ -4,7 +4,8 @@
 //! be: it keeps no bytes, and looks at no more than it has to. So whatever a real one does comes on top of this.
 //!
 //! Of the bytes, nothing is done with them (`bare`), or the sum of each packet is added up as well (`walked`), or each
-//! packet is encrypted with AES-128-GCM before that, too (`sealed`), which takes as long as to decrypt it.
+//! packet is encrypted with AES-128-GCM before that, too (`sealed`), which takes as long as to decrypt it,
+//! or that with another library (`quick`).
 //!
 //! `sudo limits [SIZES [PACKETS IN A CALL [SECONDS [ROUNDS]]]]` measures them in turn, such as `sudo limits 1500,4064 1,32
 //! 3 5`, and `limits ciphers` only what encrypts. Only for macOS. Nothing else should run.
@@ -44,14 +45,8 @@ fn open() -> (c_int, String) {
         if getsockopt(device, 2, 2, (&raw mut name).cast(), &raw mut length) != 0 {
             fail("no name");
         }
-        for option in [0x1001, 0x1002] {
-            let room: c_int = 4 << 20;
-            if setsockopt(device, 0xffff, option, (&raw const room).cast(), 4) != 0 {
-                eprintln!("no more room for {option:x}: {}", Error::last_os_error());
-            }
-        }
         if let Err(why) = prepare(device) {
-            eprintln!("no more packets may wait: {why}");
+            eprintln!("not made ready: {why}");
         }
         let name = std::ffi::CStr::from_ptr(name.as_ptr().cast::<c_char>());
         (device, name.to_string_lossy().into_owned())
@@ -60,7 +55,21 @@ fn open() -> (c_int, String) {
 
 fn one(words: &[String]) {
     let (mtu, batch): (usize, usize) = (words[0].parse().unwrap(), words[1].parse().unwrap());
-    let (is_down, work) = (words[2] == "down", words[3].clone());
+    let is_down = words[2] == "down";
+    let work = match &*words[3] {
+        "bare" => Work::Nothing,
+        "walked" => Work::Sums,
+        "sealed" => Work::Ring,
+        _ => Work::AwsLc,
+    };
+    let plan = Plan {
+        mtu,
+        batch,
+        acks: batch,
+        is_down,
+        is_urgent: false,
+        work,
+    };
     let seconds: f64 = words[4].parse().unwrap();
     let (device, name) = open();
     let text = |ip: [u8; 4]| std::net::Ipv4Addr::from(ip).to_string();
@@ -69,8 +78,8 @@ fn one(words: &[String]) {
         .args([&name, &text(PROGRAM), &text(OTHER), "mtu", &size, "up"])
         .status();
     assert!(set.expect("ifconfig").success(), "the device does not take {mtu}");
-    spawn(move || answer(device, mtu, batch, is_down, &work));
-    let _ends = carry(is_down).expect("a connection");
+    spawn(move || answer(device, plan));
+    let _ends = carry(is_down, 0).expect("a connection");
     sleep(Duration::from_secs(1));
     // SAFETY: it takes a number and gives one.
     let all = || unsafe { clock_gettime_nsec_np(WHOLE_PROGRAM) };
@@ -133,7 +142,7 @@ fn main() {
             for batch in &batches {
                 all.push([size, batch, way, "bare", &seconds]);
             }
-            for work in ["walked", "sealed"] {
+            for work in ["walked", "sealed", "quick"] {
                 all.push([size, &batches[batches.len() - 1], way, work, &seconds]);
             }
         }
