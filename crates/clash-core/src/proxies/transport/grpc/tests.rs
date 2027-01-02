@@ -1521,3 +1521,63 @@ async fn the_stream_below_hears_of_the_end() {
     let long = Duration::from_secs(60);
     timeout(long, has_ended.notified()).await.expect("an end");
 }
+
+/// A socket that takes a few bytes at a time, as any may.
+struct Narrow(DuplexStream, usize);
+
+impl AsyncRead for Narrow {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        room: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.0).poll_read(cx, room)
+    }
+}
+
+impl AsyncWrite for Narrow {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        bytes: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        let most = self.1.min(bytes.len());
+        Pin::new(&mut self.0).poll_write(cx, &bytes[..most])
+    }
+
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.0).poll_flush(cx)
+    }
+
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.0).poll_shutdown(cx)
+    }
+}
+
+/// The head of a frame may be cut anywhere.
+#[tokio::test(start_paused = true)]
+async fn an_end_is_seen_through_a_socket_that_takes_a_few_bytes() {
+    for most in 1..=20 {
+        let (near, far) = duplex(1 << 16);
+        let options = Grpc::default();
+        let talk = async {
+            let near = Box::new(Narrow(near, most));
+            let mut stream = open(near, "example.com", &options).await.unwrap();
+            stream.write_all(b"abcde").await.unwrap();
+            stream.flush().await.unwrap();
+            stream.write_all(&alphabet()).await.unwrap();
+            stream.write_all(b"bye").await.unwrap();
+            stream.shutdown().await.unwrap();
+            stream
+        };
+        let heard = async {
+            // It says nothing and does not go, as its end would be enough for ours.
+            let (request, answer) = asked(far).await;
+            (whole(&mut request.into_body()).await, answer)
+        };
+        let both = async { tokio::join!(talk, heard) };
+        let both = timeout(Duration::from_secs(60), both).await;
+        let (_stream, (heard, _answer)) = both.unwrap_or_else(|_| panic!("no end with {most}"));
+        assert_eq!(heard, messages(), "{most}");
+    }
+}
