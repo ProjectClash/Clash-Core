@@ -1,0 +1,105 @@
+{
+  "rounds": [
+    {
+      "id": "b5112321d334e307",
+      "at": 1798893196,
+      "change": "3d6b56ffca489f6e1e3d8196fc6deff6608324734821e23953c9da4f538dcc9c",
+      "base": "bc455ec60f3e1696a14e807dc7cfac1f9c1faa11",
+      "reviewers": [
+        {
+          "name": "A",
+          "awake": true,
+          "planted": {
+            "file": "crates/clash-core/src/proxies/transport/h2.rs",
+            "line": 367,
+            "tests_tried": 4,
+            "tests_noticed": 4
+          },
+          "found": {
+            "title": "HTTP/2 flush and shutdown say that all was sent while bytes still wait in the connection",
+            "file": "crates/clash-core/src/proxies/transport/h2.rs",
+            "line": 367,
+            "why": "is_sent is !(is_held() && is_copied || is_end_copied). Parts that the connection still holds count only if some were copied as well, and copied bytes only if parts are held. So right after a write, or when the window or the way to the server is full, flush gives Ok at once, and shutdown can do so with the end still held. Whoever drops the stream after that loses the bytes, and a connection that breaks later is never told. Before the change any part that was held or copied made it wait. It should wait if anything is held or copied: !(is_held() || is_copied || is_end_copied). Six tests of h2 fail because of it."
+          },
+          "tried": [
+            "Ran the tests of the transports at HEAD: 6 of 121 fail, all in h2 (what_waits_anywhere_was_not_sent, who_waits_for_the_end_of_writing_hears_that_the_server_is_gone and four more). With the condition in poll_sent mended all 121 pass, three times over.",
+            "HTTP/2, flush with 50000 bytes written into a way that holds 1000 and that nobody reads: it says at once that all was sent. Before the change it waited.",
+            "HTTP/2, a write fails first and then GOAWAY, RST_STREAM or END_STREAM is read, with 0, 5 and 5000 bytes written, flush and shutdown, before and after the change: behind GOAWAY(0, NO_ERROR) lost bytes count as sent, which they did not before. RST_STREAM(NO_ERROR) now does so too, which a test of the change wants. END_STREAM and GOAWAY(1) are right.",
+            "HTTP/2 over real TCP with the condition mended, 60 rounds, a server that answers with 10 to 60 KB and resets while the client is held up: every byte and the end are read. Before the change all of it was lost.",
+            "HTTP/2 and gRPC over TLS over TCP with the condition mended, 400 rounds on several threads, resets in the middle of writes: no byte of the answers is missing and nothing hangs.",
+            "gRPC, the end of writing waits behind a way that is full (11 sizes), and the server goes or answers no ping: always an answer, never a wait for good, the same as before the change.",
+            "Read how h2 drops and takes back frames once the stream below takes everything and throws it away, and how the relay handles a refused write while an answer is still there: found nothing more."
+          ],
+          "failed": 0
+        },
+        {
+          "name": "B",
+          "awake": true,
+          "planted": {
+            "file": "crates/clash-core/src/proxies/transport/h2.rs",
+            "line": 275,
+            "tests_tried": 4,
+            "tests_noticed": 4
+          },
+          "found": {
+            "title": "Flush and shutdown over a healthy HTTP/2 connection never return, and bytes lost on a broken one count as sent: the condition in Below::poll_flush is the wrong way round",
+            "file": "crates/clash-core/src/proxies/transport/h2.rs",
+            "line": 275,
+            "why": "After a flush that worked poll_flush returns at once if the stream is NOT broken, so is_copied and is_end_copied are never cleared and nobody is woken: every flush() or shutdown() after a write waits for ever. If the stream IS broken it goes on and clears them, so that what was swallowed counts as sent. It should return early when broken, and clear when not. Seven of the repository's own tests fail because of it."
+          },
+          "tried": [
+            "Ran the transport tests on the change as it is: 7 tests of HTTP/2 fail, old ones such as both_ways_are_a_stream among them. All of them pass once the condition in Below::poll_flush is turned round.",
+            "Wrote 5 bytes over a healthy HTTP/2 connection and flushed: the flush never returns. Before the change it does.",
+            "Broke the stream below, let the server reset with NO_ERROR, wrote 5 bytes and flushed: HTTP/2 says they were sent.",
+            "With the flush mended, took single lines of the new code out (19 mutations over h2.rs and grpc.rs) and ran the transport tests. Zero writes, lost bytes, the wake on failure, is_over and the start of a gRPC connection are all watched; the end that waits and the reset of the turn in HTTP/2 are not.",
+            "Checked both gaps with tests of my own: they pass on the mended code and fail on the mutated one, so that the mutations are real defects. A like one in gRPC (has_end after a failed flush) made no difference to a shutdown, and is not reported.",
+            "Looked for dependencies, unsafe, loosened checks, removed tests and private data in the diff: none."
+          ],
+          "failed": 0
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "1A1",
+      "round": "b5112321d334e307",
+      "title": "HTTP/2 bytes whose write failed count as sent if GOAWAY with NO_ERROR is read afterwards",
+      "file": "crates/clash-core/src/proxies/transport/h2.rs",
+      "line": 379,
+      "why": "A write of 5000 bytes fails, none go out, and then GOAWAY(last stream 0, NO_ERROR) is read, which now happens as reading goes on after the failure. poll_reset gives NO_ERROR for that as well, and this arm answers Ok before is_lost is looked at, so that flush and shutdown both succeed. The server said that it did nothing for this stream, and reading from it is an error. Before the change the same order of events gave a broken pipe. Bytes that were not written must never count as sent, so is_lost has to come first here, at least where the reason is that of a GOAWAY and not of a reset of the stream.",
+      "proof": "#!/usr/bin/env bash\n# Exits 10 if the defect is there, 0 if not, anything else if this could not tell.\nset -u\ndir=crates/clash-core/src/proxies/transport\n[ -f \"$dir/h2.rs\" ] || exit 2\nkeep=$(mktemp) && log=$(mktemp) || exit 2\ncp \"$dir/h2.rs\" \"$keep\"\ntrap 'cp \"$keep\" \"$dir/h2.rs\"; rm -f \"$dir/h2/zz_proof.rs\" \"$keep\" \"$log\"' EXIT\nprintf '\\n#[cfg(test)]\\nmod zz_proof;\\n' >> \"$dir/h2.rs\"\ncat > \"$dir/h2/zz_proof.rs\" <<'RUST'\nuse std::io;\nuse std::pin::Pin;\nuse std::sync::Arc;\nuse std::sync::atomic::{AtomicUsize, Ordering};\nuse std::task::{Context, Poll};\nuse std::time::Duration;\n\nuse tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt, DuplexStream, ReadBuf, duplex};\nuse tokio::time::{sleep, timeout};\n\nuse super::open;\nuse crate::config::proxy_options::H2;\n\n/// Settings, the acknowledgement of ours, and a yes.\nconst YES: &[u8] = b\"\\0\\0\\0\\x04\\0\\0\\0\\0\\0\\0\\0\\0\\x04\\x01\\0\\0\\0\\0\\0\\0\\x01\\x01\\x04\\0\\0\\0\\x01\\x88\";\n/// GOAWAY without an error, whose last stream is 0: nothing was done for ours.\nconst GONE: &[u8] = b\"\\0\\0\\x08\\x07\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\";\n\n/// From 1 on every write fails, and what has arrived is known a moment after somebody asked. 2 once a write failed.\nstruct Leaving(DuplexStream, Arc<AtomicUsize>, bool);\n\nimpl AsyncRead for Leaving {\n    fn poll_read(\n        mut self: Pin<&mut Self>,\n        cx: &mut Context<'_>,\n        room: &mut ReadBuf<'_>,\n    ) -> Poll<io::Result<()>> {\n        if self.1.load(Ordering::SeqCst) > 0 && !self.2 {\n            self.2 = true;\n            let waker = cx.waker().clone();\n            tokio::spawn(async move {\n                tokio::task::yield_now().await;\n                waker.wake();\n            });\n            return Poll::Pending;\n        }\n        Pin::new(&mut self.0).poll_read(cx, room)\n    }\n}\n\nimpl AsyncWrite for Leaving {\n    fn poll_write(\n        mut self: Pin<&mut Self>,\n        cx: &mut Context<'_>,\n        bytes: &[u8],\n    ) -> Poll<io::Result<usize>> {\n        if self.1.load(Ordering::SeqCst) > 0 {\n            self.1.store(2, Ordering::SeqCst);\n            return Poll::Ready(Err(io::ErrorKind::ConnectionReset.into()));\n        }\n        Pin::new(&mut self.0).poll_write(cx, bytes)\n    }\n\n    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {\n        Pin::new(&mut self.0).poll_flush(cx)\n    }\n\n    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {\n        Pin::new(&mut self.0).poll_shutdown(cx)\n    }\n}\n\n#[tokio::test(start_paused = true)]\nasync fn zz_proof() {\n    let second = Duration::from_secs(1);\n    let (client, mut server) = duplex(1 << 16);\n    let state = Arc::new(AtomicUsize::new(0));\n    let client = Leaving(client, Arc::clone(&state), false);\n    let options = H2 { host: vec![\"a.test\".to_owned()], path: \"/\".to_owned() };\n    let (stream, ()) = tokio::join!(open(Box::new(client), &options), async {\n        sleep(second).await;\n        server.write_all(YES).await.unwrap();\n    });\n    let mut stream = stream.unwrap();\n    sleep(second).await;\n    state.store(1, Ordering::SeqCst);\n    stream.write_all(&[7; 5000]).await.unwrap();\n    server.write_all(GONE).await.unwrap();\n    drop(server);\n    sleep(second).await;\n    assert_eq!(state.load(Ordering::SeqCst), 2, \"a write has to fail first\");\n    // Not one of the 5000 bytes went out.\n    let flushed = timeout(60 * second, stream.flush()).await;\n    let shut = timeout(60 * second, stream.shutdown()).await;\n    let is_wrong = matches!(flushed, Ok(Ok(()))) || matches!(shut, Ok(Ok(())));\n    println!(\"PROOF: {} {flushed:?} {shut:?}\", if is_wrong { \"DEFECT\" } else { \"FINE\" });\n}\nRUST\ntouch crates/clash-core/src/lib.rs\ncargo test --offline -p clash-core --lib zz_proof -- --nocapture > \"$log\" 2>&1\ngrep -q 'PROOF: DEFECT' \"$log\" && exit 10\ngrep -q 'PROOF: FINE' \"$log\" && exit 0\ntail -40 \"$log\" >&2\nexit 3\n",
+      "status": "proven"
+    },
+    {
+      "id": "1B1",
+      "round": "b5112321d334e307",
+      "title": "HTTP/2 tells that bytes were sent which never left, if the server's last word is a reset with NO_ERROR",
+      "file": "crates/clash-core/src/proxies/transport/h2.rs",
+      "line": 379,
+      "why": "Writes to the stream below fail, the server's RST_STREAM(NO_ERROR) is read, and 5 bytes written in between are swallowed by Below. poll_sent knows is_lost, yet looks at the reset first and gives Ok for flush and shutdown. What was asked for is that bytes that were not written never count as sent, and the comment on Broken says so too. The gRPC side says of itself that bytes are lost whatever the server wanted. The arm is older than the change, but the change leaves it, and its new test (number == 2) fixes the wrong answer in place. An error is due when is_lost; without lost bytes Ok stays right.",
+      "proof": "#!/usr/bin/env bash\n# Works on a copy, so that the tree stays as it is.\nset -uo pipefail\nwork=$(mktemp -d) || exit 2\ntrap 'rm -rf \"$work\"' EXIT\nexport CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$PWD/target}\ntar --exclude=./target --exclude=./.git -cf - . | tar -xf - -C \"$work\" || exit 2\ncd \"$work\" || exit 2\n# A shared target directory may hold the build of another copy.\nfind crates -type f -exec touch {} +\ncat >> crates/clash-core/src/proxies/transport/h2.rs <<'RS'\n\n#[cfg(test)]\nmod proof_of_review {\n    use std::io;\n    use std::pin::Pin;\n    use std::sync::Arc;\n    use std::sync::atomic::{AtomicBool, Ordering};\n    use std::task::{Context, Poll};\n    use std::time::Duration;\n    use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt, DuplexStream, ReadBuf, duplex};\n    use tokio::time::{sleep, timeout};\n\n    /// Nothing can be written any more once this is set.\n    struct Cut(DuplexStream, Arc<AtomicBool>);\n    impl AsyncRead for Cut {\n        fn poll_read(mut self: Pin<&mut Self>, cx: &mut Context<'_>, room: &mut ReadBuf<'_>) -> Poll<io::Result<()>> {\n            Pin::new(&mut self.0).poll_read(cx, room)\n        }\n    }\n    impl AsyncWrite for Cut {\n        fn poll_write(mut self: Pin<&mut Self>, cx: &mut Context<'_>, bytes: &[u8]) -> Poll<io::Result<usize>> {\n            if self.1.load(Ordering::SeqCst) {\n                return Poll::Ready(Err(io::ErrorKind::ConnectionReset.into()));\n            }\n            Pin::new(&mut self.0).poll_write(cx, bytes)\n        }\n        fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {\n            Pin::new(&mut self.0).poll_flush(cx)\n        }\n        fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {\n            Pin::new(&mut self.0).poll_shutdown(cx)\n        }\n    }\n\n    /// Settings, an acknowledgement and a yes.\n    const YES: &[u8] = b\"\\0\\0\\0\\x04\\0\\0\\0\\0\\0\\0\\0\\0\\x04\\x01\\0\\0\\0\\0\\0\\0\\x01\\x01\\x04\\0\\0\\0\\x01\\x88\";\n\n    #[tokio::test(start_paused = true)]\n    async fn holds() {\n        let second = Duration::from_secs(1);\n        let (near, mut far) = duplex(1 << 20);\n        let cut = Arc::new(AtomicBool::new(false));\n        let near = Cut(near, Arc::clone(&cut));\n        let options = crate::config::proxy_options::H2 { host: vec![\"a.test\".into()], path: \"/\".into() };\n        let (stream, ()) = tokio::join!(super::open(Box::new(near), &options), async {\n            sleep(second).await;\n            far.write_all(YES).await.unwrap();\n        });\n        let mut stream = stream.unwrap();\n        sleep(second).await;\n        // The first thing that cannot be written are these bytes. Then the server says that it wants no more.\n        cut.store(true, Ordering::SeqCst);\n        far.write_all(b\"\\0\\0\\x04\\x03\\0\\0\\0\\0\\x01\\0\\0\\0\\0\").await.unwrap();\n        stream.write_all(b\"hello\").await.unwrap();\n        let sent = timeout(10 * second, stream.flush()).await.expect(\"DEFECT: it waits for ever\");\n        assert!(sent.is_err(), \"DEFECT: bytes that were never written count as sent\");\n    }\n}\nRS\nout=$(cargo test --offline --locked -p clash-core --lib transport::h2::proof_of_review 2>&1)\necho \"$out\" | tail -n 30\nif grep -q 'DEFECT' <<<\"$out\"; then exit 10; fi\nif grep -q 'proof_of_review::holds ... ok' <<<\"$out\"; then exit 0; fi\nexit 3\n",
+      "status": "proven"
+    },
+    {
+      "id": "1B2",
+      "round": "b5112321d334e307",
+      "title": "No test notices if an HTTP/2 end that was never written counts as sent",
+      "file": "crates/clash-core/src/proxies/transport/h2.rs",
+      "line": 309,
+      "why": "Take out what notes our end (is_end_held, is_end_copied): shutdown() then returns Ok at once although the write of the end fails while the server still waits for it. No transport test fails that did not fail before. In the new tests shutdown comes only after a read has already met the error, or after bytes that are lost anyway. Missing is: server said yes, writes start to fail, shutdown() alone has to be an error. Such a test passes on mended code and fails on the mutated one. The proof takes the lines out and compares which tests fail.",
+      "proof": "#!/usr/bin/env bash\n# Works on a copy, so that the tree stays as it is.\nset -uo pipefail\nwork=$(mktemp -d) || exit 2\ntrap 'rm -rf \"$work\"' EXIT\nexport CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$PWD/target}\ntar --exclude=./target --exclude=./.git -cf - . | tar -xf - -C \"$work\" || exit 2\ncd \"$work\" || exit 2\n# A shared target directory may hold the build of another copy.\nfind crates -type f -exec touch {} +\nrun() {\n    local out\n    out=$(cargo test --offline --locked -p clash-core --lib transport:: 2>&1)\n    grep -q '^test result' <<<\"$out\" || { echo \"$out\" | tail -n 30 >&2; return 1; }\n    grep -E '^test .* FAILED$' <<<\"$out\" | sort\n    return 0\n}\nbefore=$(run) || exit 3\npython3 - <<'PY' || exit 4\nimport re\nname = \"crates/clash-core/src/proxies/transport/h2.rs\"\ntext = open(name).read()\ntext, count = re.subn(r\"\"\"waiting\\.is_end_held \\|= is_end;\"\"\", r\"\"\"let _ = is_end;\"\"\", text)\nassert count == 1, count\nopen(name, \"w\").write(text)\nname = \"crates/clash-core/src/proxies/transport/h2.rs\"\ntext = open(name).read()\ntext, count = re.subn(r\"\"\"\\(unsent\\.is_end_held, unsent\\.is_end_copied\\) = \\(false, true\\);\"\"\", r\"\"\"\"\"\", text)\nassert count == 1, count\nopen(name, \"w\").write(text)\nPY\nafter=$(run) || exit 5\necho \"failed before: $before\"; echo \"failed after: $after\"\n# Nothing fails that did not fail already: nobody noticed.\nif [ \"$before\" = \"$after\" ]; then exit 10; fi\nexit 0\n",
+      "status": "proven"
+    },
+    {
+      "id": "1B3",
+      "round": "b5112321d334e307",
+      "title": "No test notices if the wait for what has arrived is not begun anew after each piece, which cuts off what the server said",
+      "file": "crates/clash-core/src/proxies/transport/h2.rs",
+      "line": 166,
+      "why": "Without self.turn = None in Broken::poll_read the first timer stays expired, and the next Pending more than 1 ms later ends the stream with the rest unread, which is what the change is there to prevent. The transport tests do not notice: the clock is paused and the pieces come after a few yields, so that the timer never goes off between them. With a real clock, a reader that takes 3 ms a piece and pieces of 20 bytes, the answer is cut off on the mutated code and whole on the mended one. The proof takes the line out and compares which tests fail.",
+      "proof": "#!/usr/bin/env bash\n# Works on a copy, so that the tree stays as it is.\nset -uo pipefail\nwork=$(mktemp -d) || exit 2\ntrap 'rm -rf \"$work\"' EXIT\nexport CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$PWD/target}\ntar --exclude=./target --exclude=./.git -cf - . | tar -xf - -C \"$work\" || exit 2\ncd \"$work\" || exit 2\n# A shared target directory may hold the build of another copy.\nfind crates -type f -exec touch {} +\nrun() {\n    local out\n    out=$(cargo test --offline --locked -p clash-core --lib transport:: 2>&1)\n    grep -q '^test result' <<<\"$out\" || { echo \"$out\" | tail -n 30 >&2; return 1; }\n    grep -E '^test .* FAILED$' <<<\"$out\" | sort\n    return 0\n}\nbefore=$(run) || exit 3\npython3 - <<'PY' || exit 4\nimport re\nname = \"crates/clash-core/src/proxies/transport/h2.rs\"\ntext = open(name).read()\ntext, count = re.subn(r\"\"\"(room\\.filled\\(\\)\\.len\\(\\) > before => \\{\\s*)self\\.turn = None;\"\"\", r\"\"\"\\1\"\"\", text)\nassert count == 1, count\nopen(name, \"w\").write(text)\nPY\nafter=$(run) || exit 5\necho \"failed before: $before\"; echo \"failed after: $after\"\n# Nothing fails that did not fail already: nobody noticed.\nif [ \"$before\" = \"$after\" ]; then exit 10; fi\nexit 0\n",
+      "status": "proven"
+    }
+  ]
+}
