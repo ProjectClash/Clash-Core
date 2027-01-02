@@ -145,7 +145,7 @@ impl Reader {
                 if database.v4_start >= nodes {
                     break;
                 }
-                database.v4_start = database.child(database.v4_start, false);
+                database.v4_start = database.child(bytes, database.v4_start, false);
             }
         }
         Ok(database)
@@ -185,8 +185,11 @@ impl Reader {
         let bytes = (*self.file).as_ref();
         let is_in_place =
             |to: usize| to <= self.nodes || (GAP..GAP + end - start).contains(&(to - self.nodes));
-        let node =
-            |node| is_in_place(self.child(node, false)) && is_in_place(self.child(node, true));
+        let node = |node| {
+            [false, true]
+                .into_iter()
+                .all(|right| is_in_place(self.child(bytes, node, right)))
+        };
         (bytes[start - GAP..start].iter()).all(|&byte| byte == 0)
             && (0..self.nodes).all(node)
             && self.section().is_whole()
@@ -197,20 +200,23 @@ impl Reader {
         Section(&(*self.file).as_ref()[self.data.0..self.data.1])
     }
 
-    fn child(&self, node: usize, right: bool) -> usize {
-        let size = self.record_size / 4;
-        let node = &(*self.file).as_ref()[node * size..][..size];
-        let number = |bytes: &[u8]| {
-            bytes
-                .iter()
-                .fold(0, |all, &byte| all << 8 | usize::from(byte))
+    /// Where a node leads to. Both halves are read four bytes at a time, and behind the last node is the gap.
+    fn child(&self, file: &[u8], node: usize, right: bool) -> usize {
+        let at = node * (self.record_size / 4);
+        let number = |at: usize| match file.get(at..at + 4) {
+            Some(&[a, b, c, d]) => u32::from_be_bytes([a, b, c, d]),
+            _ => 0,
         };
-        match (self.record_size, right) {
-            (28, false) => number(&node[..3]) | usize::from(node[3] >> 4) << 24,
-            (28, true) => number(&node[4..]) | usize::from(node[3] & 15) << 24,
-            (_, false) => number(&node[..size / 2]),
-            (_, true) => number(&node[size / 2..]),
-        }
+        let number = match (self.record_size, right) {
+            (24, _) => number(at + usize::from(right) * 3) >> 8,
+            (28, false) => {
+                let number = number(at);
+                number >> 8 | (number & 0xf0) << 20
+            }
+            (28, true) => number(at + 3) & 0x0fff_ffff,
+            _ => number(at + usize::from(right) * 4),
+        };
+        number as usize
     }
 
     /// Finds the record of an address.
@@ -220,15 +226,16 @@ impl Reader {
             IpAddr::V6(_) if self.only_v4 => return None,
             IpAddr::V6(ip) => (ip.to_bits(), 128, 0),
         };
+        let file = (*self.file).as_ref();
         for _ in 0..width {
             if node >= self.nodes {
                 break;
             }
-            node = self.child(node, bits >> 127 == 1);
+            node = self.child(file, node, bits >> 127 == 1);
             bits <<= 1;
         }
         let at = node.checked_sub(self.nodes)?.checked_sub(GAP)?;
-        Some((self.section(), at))
+        Some((Section(&file[self.data.0..self.data.1]), at))
     }
 
     /// Tells whether an address belongs to a country, given in lower case.
@@ -246,7 +253,7 @@ impl Reader {
                 .field(at, "country")
                 .and_then(|at| data.field(at, "iso_code"))
                 .and_then(|at| data.text(at))
-                .is_some_and(|code| crate::rules::text::lower(code) == country),
+                .is_some_and(|code| is_lower_of(country, code)),
         }
     }
 
@@ -262,7 +269,7 @@ impl Reader {
                 let number = field("autonomous_system_number")
                     .and_then(|(data, at)| data.number(at))
                     .and_then(|number| u32::try_from(number).ok());
-                number.unwrap_or(0).to_string() == asn
+                is_number(asn, number.unwrap_or(0))
             }
             Records::IpInfoAsn => {
                 let number = field("asn").and_then(|(data, at)| data.text(at)?.get(2..));
@@ -271,6 +278,21 @@ impl Reader {
             _ => false,
         }
     }
+}
+
+/// Whether a text is another one in lower case.
+fn is_lower_of(lower: &str, text: &str) -> bool {
+    if text.is_ascii() {
+        let text = text.bytes().map(|byte| byte.to_ascii_lowercase());
+        return text.eq(lower.bytes());
+    }
+    crate::rules::text::lower(text) == lower
+}
+
+/// Whether a text is a number as it is usually written.
+fn is_number(text: &str, number: u32) -> bool {
+    let is_usual = text == "0" || !text.starts_with(['0', '+']);
+    is_usual && text.parse() == Ok(number)
 }
 
 /// A part of the file that holds values. A place outside of it, or a value of another kind, gives `None`.
@@ -422,12 +444,54 @@ mod tests {
 
     use super::*;
 
+    #[test]
+    fn a_number_is_compared_as_it_is_written() {
+        let numbers = [0, 1, 10, 64_496, u32::MAX];
+        let texts = [
+            "",
+            "0",
+            "00",
+            "+0",
+            "-0",
+            "1",
+            "01",
+            "+1",
+            " 1",
+            "1 ",
+            "10",
+            "64496",
+            "064496",
+            "4294967295",
+            "4294967296",
+        ];
+        for (number, text) in numbers.iter().flat_map(|n| texts.map(|text| (*n, text))) {
+            assert_eq!(
+                is_number(text, number),
+                number.to_string() == text,
+                "{text}"
+            );
+        }
+        for (lower, text) in [
+            ("cn", "CN"),
+            ("cn", "cn"),
+            ("cn", "CNN"),
+            ("cn", "C"),
+            ("CN", "CN"),
+            ("\u{e4}", "\u{c4}"),
+        ] {
+            assert_eq!(
+                is_lower_of(lower, text),
+                crate::rules::text::lower(text) == lower
+            );
+        }
+    }
+
     /// Only a database of hundreds of megabytes makes use of the upper bits.
     #[test]
     fn a_node_keeps_all_bits_of_its_halves() {
         let halves = |record_size, node: &[u8]| {
             let database = Reader {
-                file: Arc::new(node.to_vec()),
+                file: Arc::new([]),
                 records: Records::Sing,
                 data: (0, 0),
                 nodes: 1,
@@ -435,7 +499,12 @@ mod tests {
                 only_v4: false,
                 v4_start: 0,
             };
-            (database.child(0, false), database.child(0, true))
+            // What follows is not to matter.
+            let file = [node, &[0xff; GAP]].concat();
+            (
+                database.child(&file, 0, false),
+                database.child(&file, 0, true),
+            )
         };
         assert_eq!(halves(24, &[1, 2, 3, 4, 5, 6]), (0x01_0203, 0x04_0506));
         let node = [1, 2, 3, 0xab, 4, 5, 6];

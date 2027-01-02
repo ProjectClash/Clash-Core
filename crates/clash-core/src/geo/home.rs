@@ -55,12 +55,109 @@ pub trait Host: Send + Sync {
     /// Returns why there is none, or not all of it.
     fn fetch(&self, request: &Request, out: &mut dyn Write) -> Result<(), FetchError>;
 
-    /// Opens a file. A mapped one does not count as memory of this process on every system.
+    /// Opens a file. As long as nobody says otherwise it is mapped, if the system can do that and the folder can be written
+    /// to. The system can drop the pages of a mapped file at any time, and a phone does not count them as memory of the
+    /// process. Whatever happens to the file later does not change what was opened.
     ///
     /// # Errors
     /// Returns what the system says.
     fn open(&self, path: &Path) -> io::Result<Data> {
+        #[cfg(all(unix, target_pointer_width = "64"))]
+        if let Ok(file) = map(path) {
+            return Ok(file);
+        }
         Ok(Arc::new(fs::read(path)?))
+    }
+}
+
+/// Maps a copy of a file that nobody else can reach, as it has no name any more. If somebody cut the file itself short, the
+/// next look behind its new end would end this process.
+///
+/// Where the file system can share the content between two files, the copy takes no room and no time.
+#[cfg(all(unix, target_pointer_width = "64"))]
+fn map(path: &Path) -> io::Result<Data> {
+    let copy = Part::beside(path);
+    fs::copy(path, &copy.0)?;
+    let file = File::open(&copy.0)?;
+    fs::remove_file(&copy.0)?;
+    Ok(Arc::new(mapped::Mapped::new(&file)?))
+}
+
+#[cfg(all(unix, target_pointer_width = "64"))]
+mod mapped {
+    #![allow(unsafe_code, reason = "the standard library maps no files")]
+
+    use std::ffi::{c_int, c_void};
+    use std::fs::File;
+    use std::io;
+    use std::os::fd::AsRawFd;
+    use std::ptr::{self, NonNull};
+
+    // SAFETY: these are the functions of POSIX. Places within a file have 64 bits on every system with pointers of 64 bits.
+    unsafe extern "C" {
+        fn mmap(
+            at: *mut c_void,
+            length: usize,
+            protection: c_int,
+            flags: c_int,
+            file: c_int,
+            offset: i64,
+        ) -> *mut c_void;
+        fn munmap(at: *mut c_void, length: usize) -> c_int;
+    }
+
+    /// The same on Linux, the systems of Apple and the BSDs.
+    const PROT_READ: c_int = 1;
+    const MAP_PRIVATE: c_int = 2;
+
+    /// A file in the address space of this process, to be read only.
+    pub struct Mapped {
+        at: NonNull<u8>,
+        length: usize,
+    }
+
+    // SAFETY: nobody writes to the bytes, so all threads may read them, and any may give them back.
+    unsafe impl Send for Mapped {}
+    // SAFETY: as above.
+    unsafe impl Sync for Mapped {}
+
+    impl Mapped {
+        /// Maps a whole file, which nobody else may have a way to: it must not change or get shorter.
+        pub fn new(file: &File) -> io::Result<Self> {
+            let length = usize::try_from(file.metadata()?.len()).map_err(io::Error::other)?;
+            if length == 0 {
+                // There is nothing to map, and the system would refuse it.
+                let at = NonNull::dangling();
+                return Ok(Self { at, length });
+            }
+            // SAFETY: the system picks a place that is free, and the file is open.
+            let at = unsafe {
+                let file = file.as_raw_fd();
+                mmap(ptr::null_mut(), length, PROT_READ, MAP_PRIVATE, file, 0)
+            };
+            // It says -1 if it fails.
+            match NonNull::new(at.cast::<u8>()) {
+                Some(at) if at.as_ptr().addr() != usize::MAX => Ok(Self { at, length }),
+                _ => Err(io::Error::last_os_error()),
+            }
+        }
+    }
+
+    impl AsRef<[u8]> for Mapped {
+        fn as_ref(&self) -> &[u8] {
+            // SAFETY: so many bytes are mapped there until this is dropped, or there are none. They are those of a file that
+            // has no name, and that only this process had open, to read it. So nobody changes them.
+            unsafe { std::slice::from_raw_parts(self.at.as_ptr(), self.length) }
+        }
+    }
+
+    impl Drop for Mapped {
+        fn drop(&mut self) {
+            if self.length > 0 {
+                // SAFETY: this is what was mapped, and nobody borrows it any more.
+                unsafe { munmap(self.at.as_ptr().cast(), self.length) };
+            }
+        }
     }
 }
 
