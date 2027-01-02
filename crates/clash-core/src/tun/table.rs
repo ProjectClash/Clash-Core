@@ -116,6 +116,7 @@ impl Hash for Ends {
 pub(super) struct Quick {
     start: u64,
     factor: u64,
+    last: u64,
 }
 
 impl Quick {
@@ -124,6 +125,7 @@ impl Quick {
         Self {
             start: secret.hash_one(0),
             factor: secret.hash_one(1) | 1,
+            last: secret.hash_one(2) | 1,
         }
     }
 }
@@ -137,8 +139,10 @@ impl BuildHasher for Quick {
 }
 
 impl Hasher for Quick {
+    /// Once more, as the ports come last and differ little. With one secret in a hundred what comes of them would
+    /// not reach the highest bits, by which the map tells its places apart.
     fn finish(&self) -> u64 {
-        self.start
+        fold(self.start, self.last)
     }
 
     fn write(&mut self, bytes: &[u8]) {
@@ -147,17 +151,22 @@ impl Hasher for Quick {
         }
     }
 
-    /// Each bit of the number has a part in each bit of both halves of the product together.
     fn write_u64(&mut self, number: u64) {
-        let product = u128::from(self.start ^ number) * u128::from(self.factor);
-        self.start = product as u64 ^ (product >> 64) as u64;
+        self.start = fold(self.start ^ number, self.factor);
     }
+}
+
+/// Mixes the bits of both: each has a part in the lower or the upper half of the product, which are put together.
+fn fold(one: u64, other: u64) -> u64 {
+    let product = u128::from(one) * u128::from(other);
+    product as u64 ^ (product >> 64) as u64
 }
 
 #[cfg(test)]
 mod tests {
     use std::collections::HashSet;
     use std::hash::BuildHasher;
+    use std::net::{IpAddr, SocketAddr};
 
     use super::{Ends, Quick, Table};
 
@@ -180,36 +189,39 @@ mod tests {
         assert_eq!(table.len(), 2);
     }
 
+    /// Programs take one port after the other, for a few servers.
     #[test]
     fn ends_that_are_alike_lie_apart() {
-        // Programs take one port after the other, for a few servers.
-        let quick = Quick::new();
-        for (from, to) in [
-            ("192.0.2.1", "198.51.100."),
-            ("[2001:db8::1]", "[2001:db8::2:"),
-        ] {
-            let (mut low, mut high) = (vec![0; 1 << 12], [0; 1 << 7]);
-            let mut all = HashSet::new();
-            for port in 0..1 << 14 {
-                for server in 1..5 {
-                    let close = if to.starts_with('[') { "]" } else { "" };
-                    let ends = Ends::new(
-                        format!("{from}:{}", 49152 + port).parse().unwrap(),
-                        format!("{to}{server}{close}:443").parse().unwrap(),
-                    );
-                    let number = quick.hash_one(ends);
-                    low[number as usize % (1 << 12)] += 1;
-                    high[(number >> 57) as usize] += 1;
-                    all.insert(number);
+        // One of the secrets with which the ports alone would leave many places empty.
+        let bad = Quick {
+            start: 0x2d4d_e979_b560_315c,
+            factor: 0xbcf3_5b6d_b5f3_ba41,
+            last: 0x9e37_79b9_7f4a_7c15,
+        };
+        for quick in (0..8).map(|_| Quick::new()).chain([bad]) {
+            for (from, to) in [
+                ("192.0.2.1", "198.51.100."),
+                ("2001:db8::1", "2001:db8::2:"),
+            ] {
+                let from: IpAddr = from.parse().unwrap();
+                let to = [1, 2, 3, 4].map(|last| format!("{to}{last}").parse::<IpAddr>().unwrap());
+                let (mut low, mut high) = (vec![0; 1 << 12], [0; 1 << 7]);
+                let mut all = HashSet::new();
+                for port in 49152..=u16::MAX {
+                    for to in to {
+                        let from = SocketAddr::new(from, port);
+                        let number = quick.hash_one(Ends::new(from, SocketAddr::new(to, 443)));
+                        low[number as usize % (1 << 12)] += 1;
+                        high[(number >> 57) as usize] += 1;
+                        all.insert(number);
+                    }
                 }
+                // By chance there are 16 and 512 in each.
+                assert_eq!(all.len(), 1 << 16);
+                assert!(low.iter().all(|count| *count < 55), "{low:?}");
+                let wanted = 340..720;
+                assert!(high.iter().all(|count| wanted.contains(count)), "{high:?}");
             }
-            // By chance there are 16 and 512 in each.
-            assert_eq!(all.len(), 1 << 16);
-            assert!(*low.iter().max().unwrap() < 50, "{:?}", low.iter().max());
-            assert!(
-                high.iter().all(|count| (350..700).contains(count)),
-                "{high:?}"
-            );
         }
     }
 }

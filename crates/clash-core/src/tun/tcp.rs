@@ -29,6 +29,8 @@ pub struct Limits {
     pub packet: u16,
     /// How many bytes that nobody has read yet are kept.
     pub received: u32,
+    /// How many of them a program is told that it may send when it opens the connection.
+    pub at_first: u32,
     /// How many bytes that have not arrived yet are kept.
     pub sending: usize,
 }
@@ -142,7 +144,7 @@ impl Connection {
             received: Queue::new(1),
             early: Vec::new(),
             next,
-            edge: next.wrapping_add(limits.received.min(0xffff)),
+            edge: next.wrapping_add(limits.received.min(limits.at_first).min(0xffff)),
             end: None,
             has_ended: false,
             // Only if both ends know of it.
@@ -445,9 +447,27 @@ impl Connection {
     /// How much memory it holds besides itself.
     #[must_use]
     pub fn held(&self) -> usize {
+        self.came() + self.sending.held()
+    }
+
+    /// How much of that is for what came from the program.
+    #[must_use]
+    pub fn came(&self) -> usize {
         let early: usize = self.early.iter().map(|(_, bytes)| bytes.capacity()).sum();
         let places = self.early.capacity() * size_of::<(u32, Vec<u8>)>();
-        self.received.held() + self.sending.held() + early + places
+        self.received.held() + early + places
+    }
+
+    /// Whether a segment carries the byte that has to come next.
+    #[must_use]
+    pub fn waits_for(&self, segment: &Segment<'_>) -> bool {
+        let end = segment.sequence.wrapping_add(segment.payload.len() as u32);
+        !is_before(self.next, segment.sequence) && is_before(self.next, end)
+    }
+
+    /// Gives back what came too early. The program sends it again, as nobody has confirmed it.
+    pub fn forget_early(&mut self) {
+        self.early = Vec::new();
     }
 
     /// How many bytes came in order and wait for someone to read them.

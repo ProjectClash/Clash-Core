@@ -352,6 +352,7 @@ fn others_than_programs_are_not_listened_to() {
     for (from, to) in [
         ("192.0.2.1:1", "224.0.0.1:1"),
         ("192.0.2.1:1", "0.0.0.0:1"),
+        ("192.0.2.1:1", "255.255.255.255:1"),
         ("224.0.0.1:1", "192.0.2.1:1"),
         ("[2001:db8::1]:1", "[ff02::1]:1"),
     ] {
@@ -785,6 +786,78 @@ fn programs_share_what_the_device_has_room_for() {
     test.now += Duration::from_secs(1);
     (0..30).for_each(|_| _ = carry(&mut test, &mut open[..1], 4));
     assert!(carry(&mut test, &mut open[..1], 4)[0] > 60_000);
+}
+
+/// Nobody knows yet whether a new program will send much, and there may be many of them at once.
+#[test]
+fn windows_grow_with_what_comes() {
+    let mut test = Test::new(OPTIONS);
+    let id = test.ask(1).1.expect("a connection");
+    assert!(test.stack.accept(id, test.now));
+    assert_eq!(test.sent()[0].window, 1 << 14);
+    // One that is quiet keeps what it has.
+    let (mut program, id) = test.open(3);
+    test.events();
+    assert_eq!(test.read(id), b"");
+    assert!(test.sent().iter().all(|sent| sent.window <= 1 << 14));
+    let mut windows = vec![1 << 14];
+    for _ in 0..60 {
+        test.say(program, SAYS, &[7; 1460]);
+        program.sequence += 1460;
+        test.events();
+        assert_eq!(test.read(id).len(), 1460);
+        windows.extend(test.sent().iter().map(|sent| sent.window));
+    }
+    assert!(
+        windows.iter().take(4).all(|window| *window < 25_000),
+        "{windows:?}"
+    );
+    assert!(windows.last() > Some(&60_000), "{windows:?}");
+}
+
+/// What came too early may fill all there is. Then the part that is missing has to get in, or nobody ever goes on.
+#[test]
+fn a_missing_part_gets_in_when_nothing_else_does() {
+    let all = 1 << 18;
+    let mut test = Test::new(Options { all, ..OPTIONS });
+    let open: Vec<_> = (1..=40).map(|port| test.open(port)).collect();
+    // All but the first segment of each.
+    for at in 1..40 {
+        for (program, _) in &open {
+            let sequence = program.sequence + at * 1460;
+            test.say(
+                Program {
+                    sequence,
+                    ..*program
+                },
+                SAYS,
+                &[7; 1460],
+            );
+        }
+        test.events();
+        test.sent();
+    }
+    assert!(test.stack.size().1 >= all, "{:?}", test.stack.size());
+    for (program, id) in &open {
+        test.say(*program, SAYS, &[7; 1460]);
+        test.events();
+        assert!(test.read(*id).len() >= 1460, "{program:?}");
+    }
+}
+
+/// A program may take nothing before it has said all. So what waits for it must not keep that out.
+#[test]
+fn what_waits_for_a_program_does_not_shut_it_up() {
+    let mut test = Test::new(Options {
+        all: 1 << 16,
+        ..OPTIONS
+    });
+    let (program, id) = test.open(1);
+    while let Some(1..) = test.stack.write(id, &[7; 1000], test.now) {}
+    assert!(test.stack.size().1 >= 1 << 16);
+    test.say(program, SAYS, b"more");
+    test.events();
+    assert_eq!(test.read(id), b"more");
 }
 
 /// As long as nobody else needs it, one connection may use all that is meant for one.

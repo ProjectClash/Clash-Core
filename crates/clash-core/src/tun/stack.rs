@@ -7,7 +7,7 @@ use std::collections::hash_map::{Entry, HashMap, RandomState};
 use std::collections::{BTreeSet, VecDeque};
 use std::hash::BuildHasher;
 use std::io;
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::time::{Duration, Instant};
 
 use super::packet::{Body, Datagram, Flags, Packet, Segment};
@@ -27,7 +27,7 @@ const ANSWERS: usize = 64;
 const TURN: usize = 16;
 /// For how long a program counts as one that sends, at least, and at most twice as long.
 const BUSY: Duration = Duration::from_millis(100);
-/// What a connection may hold whatever the others do, so that none waits for another one.
+/// What a connection may hold in each direction whatever the others do, so that none waits for another one.
 const LEAST: usize = 1 << 14;
 
 /// What a stack may use.
@@ -44,8 +44,8 @@ pub struct Options {
     pub each: usize,
     /// How many bytes all of them keep together, besides a little for each.
     pub all: usize,
-    /// How many bytes programs are told that they may send, all together. The device has to have room for as many, as what
-    /// is more gets lost in there.
+    /// How many bytes the programs that send are told that they may send, all together. The device has to have room for as
+    /// many, as what is more gets lost in there. Who is quiet is not counted, as programs start slowly again after that.
     pub announced: usize,
     /// Whether sums are looked at. The packets of a system on the same machine are as it made them.
     pub is_checked: bool,
@@ -106,6 +106,8 @@ struct Flow {
     state: State,
     /// When something last came in or went out.
     used: Instant,
+    /// How many bytes the program has sent, or about that.
+    came: usize,
     /// The turn in which it was counted among those that send.
     counted: u64,
     /// When it is in the list of those that have something to do.
@@ -239,7 +241,13 @@ impl Stack {
     fn take(&mut self, input: &[u8], now: Instant) -> Option<Found> {
         let packet = Packet::read(input, self.options.is_checked).ok()?;
         let (from, to) = (packet.from(), packet.to());
-        if to.ip().is_multicast() || to.ip().is_unspecified() || from.ip().is_multicast() {
+        // What is for everyone near is no traffic for a tunnel.
+        let is_for_all = |ip| matches!(ip, IpAddr::V4(ip) if ip.is_broadcast());
+        if to.ip().is_multicast()
+            || to.ip().is_unspecified()
+            || is_for_all(to.ip())
+            || from.ip().is_multicast()
+        {
             return None;
         }
         match packet.body {
@@ -273,31 +281,33 @@ impl Stack {
             return None;
         };
         let flow = self.flows.get_mut(id)?;
-        let State::Open(connection) = &mut flow.state else {
+        let State::Open(_) = flow.state else {
             return self.take_while_waiting(id, from, to, segment, now);
         };
         flow.used = now;
         if !segment.payload.is_empty() {
             self.senders.count(&mut flow.counted, now);
+            flow.came = flow.came.saturating_add(segment.payload.len());
         }
-        let has_room = self.held < self.options.all || connection.held() < LEAST;
-        let bare;
-        // Without room it is as if the bytes had been lost on the way. They come again.
-        let segment = if has_room || segment.payload.is_empty() {
-            segment
-        } else {
-            let mut flags = segment.flags;
-            flags.fin = false;
-            bare = Segment {
-                payload: &[],
-                flags,
-                ..*segment
-            };
-            &bare
-        };
-        let is_abandoned = flow.abandoned.is_some();
-        self.change(id, |connection, _| {
-            connection.receive(segment, now);
+        let has_room = self.held < self.options.all || segment.payload.is_empty();
+        self.change(id, |connection, is_abandoned| {
+            // What is missing has to get in, or what came behind it would stay for good and keep everyone out.
+            if !has_room && connection.unread() < LEAST && connection.waits_for(segment) {
+                connection.forget_early();
+            }
+            if has_room || connection.came() < LEAST {
+                connection.receive(segment, now);
+            } else {
+                // It is as if the bytes had been lost on the way. They come again.
+                let mut flags = segment.flags;
+                flags.fin = false;
+                let bare = Segment {
+                    payload: &[],
+                    flags,
+                    ..*segment
+                };
+                connection.receive(&bare, now);
+            }
             if is_abandoned && connection.unread() > 0 {
                 connection.reset();
             }
@@ -336,6 +346,7 @@ impl Stack {
             to,
             state: State::Waiting(request),
             used: now,
+            came: 0,
             counted: 0,
             due: None,
             is_ready: false,
@@ -432,8 +443,10 @@ impl Stack {
         // What nobody uses is there for everyone.
         let most = before + self.options.all.saturating_sub(self.held);
         let most = most.max(LEAST).min(self.options.each);
-        // What was not read yet has arrived, so that only the rest can get lost.
-        let received = most.min(connection.unread().saturating_add(self.senders.each));
+        // Who has not sent much is not told of much, so that many who never do hold no share of it. What was not read
+        // yet has arrived, so that only the rest can get lost.
+        let share = self.senders.each.min(LEAST.saturating_add(flow.came));
+        let received = most.min(connection.unread().saturating_add(share));
         connection.limit(u32::try_from(received).unwrap_or(u32::MAX), most);
         let changed = change(connection, flow.abandoned.is_some());
         self.held = self.held + connection.held() - before;
@@ -455,6 +468,7 @@ impl Stack {
         let limits = Limits {
             packet: self.options.packet,
             received: u32::try_from(self.options.each).unwrap_or(u32::MAX),
+            at_first: LEAST as u32,
             sending: self.options.each,
         };
         // It goes on with the time, so that a later one from the same port does not fall into this one.
