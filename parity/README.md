@@ -16,6 +16,9 @@ be the same.
   parted at `://`, as the leak gate lets no link into this repository, not even one that is made up.
 - `expressions/` holds what `override-expr` can say. Each is tried on the same proxy, and the answers tell which fields
   changed. Its `patterns.json` is about regular expressions, which geodata uses as well.
+- `sites/` holds targets of connections. The answers tell what `load-balance` takes each for: those that are the same get the
+  same member. That goes by the public suffix list, here that of the same day as in the oracle. A mihomo that others built may
+  have an older one.
 - `age/` holds files encrypted with [age](https://age-encryption.org/v1), whole and broken ones, and the keys to open them.
   The keys are made up and parted, as links are.
 - `downloads/` holds profiles whose geodata is missing or broken. The oracle runs a small web server and reads each in a
@@ -58,14 +61,20 @@ server has. The same goes for an upgrade to `wss:`. A port in `Host` that is no 
 it for a part of the name and goes to port 80. A request that does not say what program it comes from is not given the
 name of a library, as the reference does. `lan-allowed-ips` and `lan-disallowed-ips` count for packets here as well.
 
-A group whose members would come from the file of a provider has none, as this core does not read these files yet. What
-goes through it is refused, also if `default-selected` names a proxy that may be in such a file. The reference sends it
-through `empty-fallback`, which is a direct way if the profile names none, or through the first member, until it has the file.
+This core cannot speak to every proxy yet, and does not read the files of providers. The reference does both. So that nothing
+goes another way for that, one rule decides for all groups: **a group only uses a member that it would use whatever is in such
+a file, and whether or not such a proxy works.** If that cannot be told, it refuses, and the error names what is lacked.
 
-A `url-test`, `fallback` or `load-balance` group with a proxy that this core cannot speak to yet, in itself or in a group
-within it, refuses what it would send straight to the target or leave to the next rule, as the proxy itself does: its tests
-fail only because of this core. The reference speaks to all of them, and goes by the tests. A `select` group goes out
-directly if that is what the profile picks.
+- `select` uses the member that is picked, or the first one if none is, as long as the profile itself has it. If the pick is
+  not there and a file was not read, it refuses, as the pick may be in the file.
+- `fallback` uses the first member that works, as long as it knows of all before it whether they do.
+- `url-test` and `load-balance` have to know all members, as each of them counts.
+- A group within a group counts as what it leads to now. If its last test came to something that is lacked, that test says
+  nothing either, and the group is tested again once it leads elsewhere.
+
+The proxies that the `payload` of a provider of type `http` or `file` has, and `empty-fallback`, only stand in until the file is
+there. The reference uses them for that time. Here they would be used for ever, so they are no members while the file was not
+read. Packets that are refused end there and are not left to the next rule.
 
 Three things of `override-expr` are not taken over either. An assignment such as `.servers[] = .` gives every place the
 value from before it, not what has become of it halfway through. An operator without a value, as in
@@ -78,8 +87,11 @@ pattern may only take so much memory.
 - DNS over IPv6 and made-up addresses of IPv6: the reference goes by whether the machine it runs on has such an address.
 - Timing: how long a dead server is tried, and how the bytes of one answer are cut into pieces.
 - The text of the log.
+- How long a test may take. Here only `timeout` says so. The reference also gives up a greeting over TLS after 10 seconds and a
+  page after 30, if `timeout` is longer.
 - Which member `load-balance` gives to whom where it goes by a hash, as the reference picks another key each time it starts.
-- When members are tested again: after `interval`, and after failures. `groups.rs` in `crates/clash-core/tests/` holds that.
+- When members are tested again: after `interval`, and after failures. `groups.rs` in `crates/clash-core/tests/` and
+  `stations.rs` in `crates/clash-core/src/` hold that.
 - What is fetched while the core runs: the files of providers, and newer data files.
 - Rule sets of type `file` and `http` in a profile at work. This core does not read their files yet, and the log says so. What
   `rules/` compares is the sets themselves.
