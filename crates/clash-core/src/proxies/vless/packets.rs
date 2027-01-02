@@ -13,6 +13,7 @@ use super::stream::write_address;
 use crate::Error;
 use crate::packets::Packets;
 use crate::proxies::address::{Address, Broken};
+use crate::proxies::user::Client;
 use crate::proxies::wire::{Wire, broken};
 use crate::stream::BoxStream;
 
@@ -22,9 +23,7 @@ pub const MAGIC: Address<'static> = Address::Name("sp.packet-addr.v2fly.arpa", 4
 /// How frames look.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Encoding {
-    /// Those of Xray's multiplexing, all in one session. An id of the client in the first frame, with which a server finds
-    /// the session of a connection before this one, is left out: it is made from the address of the client, which is not
-    /// known here. Mihomo leaves it out as well if it does not know that.
+    /// Those of Xray's multiplexing, all in one session. The first one has the number of the client, if it is known.
     Xudp,
     /// The address in front of the packet, and the length of both in front of that.
     PacketAddr,
@@ -80,10 +79,11 @@ fn length(bytes: &[u8]) -> Option<usize> {
 }
 
 impl Encoding {
-    /// Writes a packet behind what is there, or nothing if it is too long.
+    /// Writes a packet behind what is there, or nothing if it is too long. `client` is for the first one.
     fn write(
         self,
         is_first: bool,
+        client: Option<Client>,
         packet: &[u8],
         to: SocketAddr,
         out: &mut Vec<u8>,
@@ -97,6 +97,7 @@ impl Encoding {
                 // The session, whether the frame begins it, that a packet follows, and that it is one of UDP.
                 let mut head = vec![0, 0, if is_first { 1 } else { 2 }, 1, 2];
                 write_address(Address::Ip(to), &mut head).map_err(wrong)?;
+                head.extend(client.filter(|_| is_first).into_iter().flatten());
                 out.extend((head.len() as u16).to_be_bytes());
                 out.extend(head);
                 out.extend(length.to_be_bytes());
@@ -257,11 +258,13 @@ impl State {
 /// are gone. What of it does not go at once goes before the next one, or while someone listens, as the core always does.
 pub struct Framed {
     encoding: Encoding,
+    /// By what the server knows the client again.
+    client: Option<Client>,
     state: Mutex<State>,
 }
 
 impl Framed {
-    pub fn new(stream: BoxStream, encoding: Encoding) -> Self {
+    pub fn new(stream: BoxStream, encoding: Encoding, client: Option<Client>) -> Self {
         let state = State {
             wire: Wire::new(stream),
             first: None,
@@ -271,6 +274,7 @@ impl Framed {
         };
         Self {
             encoding,
+            client,
             state: Mutex::new(state),
         }
     }
@@ -292,7 +296,7 @@ impl Packets for Framed {
         let is_first = state.first.is_none();
         let written = self
             .encoding
-            .write(is_first, packet, to, &mut state.wire.out);
+            .write(is_first, self.client, packet, to, &mut state.wire.out);
         written.map_err(|why| broken(why.0))?;
         if is_first {
             state.first = Some(SocketAddr::new(to.ip().to_canonical(), to.port()));

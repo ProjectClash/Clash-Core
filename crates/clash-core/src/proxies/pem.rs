@@ -1,4 +1,5 @@
-//! The blocks of a PEM, as Go reads them: what is damaged is passed over, and so is all that is between them.
+//! The blocks of a PEM, as Go reads them: what is damaged is passed over, and so is all that is between them. Only if there is
+//! a colon in a label, or in the line of an end, does Go take that line for a field, and may find nothing behind it.
 
 use std::ops::Range;
 

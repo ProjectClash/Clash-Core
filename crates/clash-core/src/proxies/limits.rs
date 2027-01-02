@@ -343,6 +343,7 @@ mod tests {
             (&["no@a.test"], false),
             // It stands for one that is refused.
             (&["me@*.b.test"], false),
+            (&["me@*.B.test"], false),
             (&["me@*.a.test"], true),
             (&[], true),
         ] {
@@ -482,6 +483,7 @@ mod tests {
         let limit = |net: &[u8]| tagged(SEQUENCE, &tagged(ADDRESS, net));
         let four = limit(&[192, 0, 2, 5, 0xff, 0xff, 0xff, 0xfe]);
         let six = limit(&[&[0x20, 1, 0xd, 0xb8][..], &[0; 12], &[0xff; 4], &[0; 12]].concat());
+        let any = limit(&[0; 8]);
         let [is_4, is_5, is_6] = [4, 5, 6].map(|last| vec![192, 0, 2, last]);
         let is_six = [&[0x20, 1, 0xd, 0xb8][..], &[7; 12]].concat();
         let other = [&[0x20, 1, 0xd, 0xb9][..], &[7; 12]].concat();
@@ -493,6 +495,8 @@ mod tests {
             (&six, &is_six, true),
             (&six, &other, false),
             (&six, &is_4, false),
+            (&any, &is_4, true),
+            (&any, &is_six, false),
         ] {
             let certificate = made_of(&tagged(ADDRESS, address), false);
             for (part, expected) in [(ALLOWED, is_in), (REFUSED, !is_in)] {

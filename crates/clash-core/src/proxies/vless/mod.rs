@@ -10,6 +10,7 @@ mod stream;
 mod tests;
 
 use std::io;
+use std::net::SocketAddr;
 
 use crate::Error;
 use crate::config::proxy_options::Vless;
@@ -56,7 +57,8 @@ impl Protocol for Vless {
         self.udp
     }
 
-    fn check(&self) -> Result<(), Error> {
+    /// Our own certificate is looked at only when a connection needs it, as in the reference.
+    fn check(&self, _: tls::Find<'_>) -> Result<(), Error> {
         self.refuse_wrong()
     }
 
@@ -64,7 +66,11 @@ impl Protocol for Vless {
         Box::pin(self.ask(way, Asked::Stream(to)))
     }
 
-    fn packets<'a>(&'a self, way: &'a dyn Way) -> Opening<'a, BoxPackets> {
+    fn packets<'a>(
+        &'a self,
+        way: &'a dyn Way,
+        client: Option<SocketAddr>,
+    ) -> Opening<'a, BoxPackets> {
         Box::pin(async move {
             let encoding = self.encoding();
             let what = match encoding {
@@ -72,7 +78,7 @@ impl Protocol for Vless {
                 Encoding::PacketAddr => Asked::Packets(packets::MAGIC),
             };
             let stream = self.ask(way, what).await?;
-            Ok(Box::new(Framed::new(stream, encoding)) as BoxPackets)
+            Ok(Box::new(Framed::new(stream, encoding, user::client(client))) as BoxPackets)
         })
     }
 }

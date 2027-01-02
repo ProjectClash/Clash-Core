@@ -33,7 +33,7 @@ use crate::config::proxy_options::{Grpc, H2, HttpTransport, Vmess, Ws};
 use crate::packets::BoxPackets;
 use crate::proxies::address::Address;
 use crate::proxies::testing::Near;
-use crate::proxies::{Opening, Protocol, Way};
+use crate::proxies::{Opening, Protocol, Way, user};
 use crate::stream::{BoxStream, Stream};
 use crate::tls::CRYPTO;
 
@@ -165,7 +165,7 @@ impl Talk {
 
     async fn packets(&self, stream: impl Stream + 'static) -> BoxPackets {
         let encoding = encoding(&self.options());
-        let opened = self.setup().packets(Box::new(stream), encoding).await;
+        let opened = self.setup().packets(Box::new(stream), encoding, None).await;
         opened.expect("a server")
     }
 
@@ -253,6 +253,37 @@ async fn packets_are_as_in_the_reference() {
             count += 1;
         }
         assert_eq!(count, 13);
+    })
+    .await;
+}
+
+/// The first frame has the number of the client, as from the reference, and no other one has.
+#[tokio::test]
+async fn a_server_may_know_a_client_again() {
+    soon(async {
+        let client = Some("192.0.2.9:5000".parse().unwrap());
+        let number = user::client(client).unwrap();
+        let options = Vmess {
+            cipher: "none".to_owned(),
+            packet_encoding: "xudp".to_owned(),
+            ..options()
+        };
+        let (near, mut server) = Near::new().await;
+        let packets = options.packets(&near, client).await.unwrap();
+        let (start, rest) = ("00140000010102003501c0000201", "00027030");
+        let first = [from_hex(start), number.to_vec(), from_hex(rest)].concat();
+        let second = from_hex("0018000002010201bb0320010db800000000000000000000000100027031");
+        for (packet, to, expected) in [
+            (b"p0", "192.0.2.1:53", first),
+            (b"p1", "[2001:db8::1]:443", second),
+        ] {
+            packets.send(packet, to.parse().unwrap()).await.unwrap();
+            // Somebody always listens, which gets out what could not go at once.
+            tokio::select! {
+                () = hear_up_to(&mut server.stream, &expected) => {}
+                _ = packets.receive(&mut []) => panic!("nobody answers"),
+            }
+        }
     })
     .await;
 }
@@ -908,7 +939,7 @@ async fn an_error_names_the_server() {
                 let opened = options.connect(&way, Address::Name("a.test", 1)).await;
                 opened.err()
             } else {
-                options.packets(&way).await.err()
+                options.packets(&way, None).await.err()
             };
             let why = why.expect("it is broken").to_string();
             assert_eq!(why, "Clash Core: near:1 connect error: broken pipe");
@@ -948,7 +979,7 @@ async fn a_server_that_refuses_is_named_once() {
         for said in ["refused", "Clash Core: near:1 connect error: refused"] {
             let (way, options) = (Refused(said), options());
             let connected = options.connect(&way, Address::Name("a.test", 1)).await;
-            let packets = options.packets(&way).await;
+            let packets = options.packets(&way, None).await;
             for why in [connected.err(), packets.err()] {
                 let why = why.expect("an error");
                 assert_eq!(why.kind(), io::ErrorKind::ConnectionRefused);
@@ -1195,7 +1226,10 @@ fn ciphers_are_those_of_mihomo() {
             ..options()
         };
         let expected = format!("vmess: unsupported security type: {name}");
-        assert_eq!(options.check().unwrap_err().0, expected);
+        assert_eq!(
+            options.check(&|_| unreachable!("no file")).unwrap_err().0,
+            expected
+        );
     }
 }
 
@@ -1356,10 +1390,14 @@ fn unsupported() -> Vec<(Vmess, String)> {
 async fn what_is_not_done_yet_is_refused_and_nothing_is_sent() {
     soon(async {
         for (options, name) in unsupported() {
-            assert_eq!(options.check(), Ok(()), "the rest of the profile works");
+            assert_eq!(
+                options.check(&|_| unreachable!("no file")),
+                Ok(()),
+                "the rest of the profile works"
+            );
             let (near, mut server) = Near::new().await;
             let connected = options.connect(&near, Address::Name("a.test", 1)).await;
-            let packets = options.packets(&near).await;
+            let packets = options.packets(&near, None).await;
             for why in [connected.err(), packets.err()] {
                 let why = why.expect("an error");
                 assert_eq!(why.kind(), io::ErrorKind::Unsupported);
@@ -1393,7 +1431,7 @@ async fn what_is_there_but_not_in_use_is_no_reason_to_refuse() {
             options.client_fingerprint = "chrome".to_owned();
         });
         for options in [all, plain] {
-            assert_eq!(options.check(), Ok(()));
+            assert_eq!(options.check(&|_| unreachable!("no file")), Ok(()));
             assert!(super::refuse(&options).is_ok());
         }
     })
@@ -1402,7 +1440,12 @@ async fn what_is_there_but_not_in_use_is_no_reason_to_refuse() {
 
 #[test]
 fn wrong_options_are_refused_in_the_words_of_mihomo() {
-    let why = |options: &Vmess| options.check().expect_err("an error").0;
+    let why = |options: &Vmess| {
+        options
+            .check(&|_| unreachable!("no file"))
+            .expect_err("an error")
+            .0
+    };
     let shadow_tls = with(|options| {
         options.shadow_tls_opts.insert(Box::default()).version = 3;
     });
@@ -1477,7 +1520,10 @@ async fn the_time_is_that_of_the_request_and_not_of_the_way() {
         for opened in [1_800_000_500, 1_800_000_000] {
             CLOCK.set(opened);
             let (near, mut server) = duplex(1 << 16);
-            let packets = talk.setup().packets(Box::new(near), Encoding::Plain).await;
+            let packets = talk
+                .setup()
+                .packets(Box::new(near), Encoding::Plain, None)
+                .await;
             let packets = packets.unwrap();
             NEXT.set(0);
             CLOCK.set(1_800_000_500);
@@ -1505,7 +1551,9 @@ async fn the_longest_packets_go_with_their_target() {
             };
             let setup = Setup::new(&options, security(cipher).unwrap().unwrap());
             let (near, mut server) = duplex(1 << 20);
-            let packets = setup.packets(Box::new(near), Encoding::Addressed).await;
+            let packets = setup
+                .packets(Box::new(near), Encoding::Addressed, None)
+                .await;
             let packets = packets.unwrap();
             let to = "192.0.2.1:53".parse().unwrap();
             packets.send(b"", to).await.unwrap();
@@ -1540,7 +1588,9 @@ async fn the_longest_packets_leave_room_for_padding() {
             };
             let setup = Setup::new(&options, security(cipher).unwrap().unwrap());
             let (near, mut server) = duplex(1 << 20);
-            let packets = setup.packets(Box::new(near), Encoding::Addressed).await;
+            let packets = setup
+                .packets(Box::new(near), Encoding::Addressed, None)
+                .await;
             let packets = packets.unwrap();
             let to = "192.0.2.1:53".parse().unwrap();
             packets.send(b"", to).await.unwrap();
@@ -1577,7 +1627,7 @@ async fn long_packets_stay_whole_without_a_seal() {
             };
             let setup = Setup::new(&options, security(cipher).unwrap().unwrap());
             let (near, mut server) = duplex(1 << 20);
-            let packets = setup.packets(Box::new(near), Encoding::Plain).await;
+            let packets = setup.packets(Box::new(near), Encoding::Plain, None).await;
             let packets = packets.unwrap();
             let to = "192.0.2.1:53".parse().unwrap();
             packets.send(b"hello", to).await.unwrap();
@@ -1803,7 +1853,9 @@ async fn nothing_is_padded_that_is_not_sealed() {
             let setup = Setup::new(&options, security(cipher).unwrap().unwrap());
             assert_eq!(setup.shape.numbers(), bare);
             let (near, mut server) = duplex(1 << 16);
-            let packets = setup.packets(Box::new(near), Encoding::Addressed).await;
+            let packets = setup
+                .packets(Box::new(near), Encoding::Addressed, None)
+                .await;
             let packets = packets.unwrap();
             let to = "192.0.2.1:53".parse().unwrap();
             packets.send(b"", to).await.unwrap();
