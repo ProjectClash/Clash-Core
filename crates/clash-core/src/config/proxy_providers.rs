@@ -245,12 +245,16 @@ impl ProxyProvider {
         }
         // It is something else, or something is wrong with it. Only a look at all of it can tell what.
         let end = file.seek(SeekFrom::End(0)).map_err(broken)?;
+        let too_large = || error("the file is too large to be read as a whole");
         if end - start > LARGEST_WHOLE {
-            return error("the file is too large to be read as a whole");
+            return too_large();
         }
         file.seek(SeekFrom::Start(start)).map_err(broken)?;
         let mut text = Vec::with_capacity(usize::try_from(end - start).unwrap_or(0));
         file.read_to_end(&mut text).map_err(broken)?;
+        if has_too_many(&text) {
+            return too_large();
+        }
         self.read_file(&text)
     }
 
@@ -310,6 +314,9 @@ impl ProxyProvider {
 
     /// Reads one part. Gives nothing if it is broken, and no proxies if it is not about any.
     fn read_part(&self, text: &[u8]) -> Option<Option<Vec<One>>> {
+        if has_too_many(text) {
+            return None;
+        }
         let mut held = ProviderFile::default();
         read_into(text, &mut held).ok()?;
         match (held.proxies, text.starts_with(b"proxies:")) {
@@ -343,6 +350,15 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 
 /// How long a file may be that has to be held as a whole, with all that it says.
 const LARGEST_WHOLE: u64 = 32 << 20;
+/// How many values may be held at once. Each takes some hundred bytes, and as few as two in the file.
+const MOST_VALUES: usize = 2_000_000;
+
+/// Whether a text may have more values than that: no more than one goes before each of these, and one behind the last.
+fn has_too_many(text: &[u8]) -> bool {
+    let ends = |byte: &&u8| matches!(byte, b',' | b'\n' | b'\r' | b':' | b'[' | b'{');
+    text.len() > MOST_VALUES && text.iter().filter(ends).count() > MOST_VALUES
+}
+
 /// How long a part is that is read at once.
 const PART: usize = 32 << 10;
 
@@ -727,6 +743,25 @@ mod tests {
             &plain,
             b"proxies:\n- {name: \xff, type: direct}\n"
         ));
+    }
+
+    #[test]
+    fn a_file_of_commas_is_not_held_as_values() {
+        let plain = provider("{}");
+        let many = "a,".repeat(super::MOST_VALUES + 1);
+        for text in [
+            format!("proxies: [{many}]\n"),
+            format!("[{many}]"),
+            format!("rules: [{many}]\n"),
+        ] {
+            let refused = plain.read_from(Cursor::new(text)).unwrap_err();
+            assert_eq!(refused.0, "the file is too large to be read as a whole");
+        }
+        let long = format!(
+            "proxies:\n  - {{name: {}, type: direct}}\n",
+            "a".repeat(3_000_000)
+        );
+        assert_eq!(plain.read_from(Cursor::new(long)).unwrap().len(), 1);
     }
 
     #[test]

@@ -151,7 +151,7 @@ impl RuleSet {
     ) -> Result<Self, Error> {
         let mut entries = Collector::new(behavior, geo, warn);
         match format {
-            Format::Mrs => return binary(file, behavior),
+            Format::Mrs => return binary(file, behavior, LARGEST_CONTENT),
             Format::Text => each_line(file, |line| {
                 let line = String::from_utf8_lossy(line);
                 let line = line.trim();
@@ -421,7 +421,10 @@ impl Payload {
     }
 }
 
-fn binary(mut file: impl BufRead, behavior: Behavior) -> Result<RuleSet, Error> {
+/// How much a binary rule set may hold once it is unpacked: that of ten million names. A few bytes can say far more.
+const LARGEST_CONTENT: u64 = 256 << 20;
+
+fn binary(mut file: impl BufRead, behavior: Behavior, most: u64) -> Result<RuleSet, Error> {
     /// More than this no window of the reference's writer is, and its reader takes no more either.
     const MAX_WINDOW: u64 = 64 << 20;
     if behavior == Behavior::Classical {
@@ -436,7 +439,7 @@ fn binary(mut file: impl BufRead, behavior: Behavior) -> Result<RuleSet, Error> 
     }
     let content = StreamingDecoder::new_with_max_window_size(file, MAX_WINDOW)
         .map_err(|why| Error(why.to_string()))?;
-    let mut content = Binary(content);
+    let mut content = Binary(content.take(most));
 
     if content.array()? != *b"MRS\x01" {
         return error("invalid MrsMagic bytes");
@@ -552,6 +555,34 @@ mod tests {
             assert_eq!(held.count(), 2);
         }
         assert!(!has("b.example"));
+    }
+
+    /// Writes a binary rule set that says it has `length` zeros before its version. They take four bytes for 128 KB.
+    fn packed(length: usize) -> Vec<u8> {
+        const BLOCK: usize = 128 << 10;
+        let mut file = b"\x28\xb5\x2f\xfd\x00\x38".to_vec();
+        let mut block = |kind: usize, length: usize, bytes: &[u8], is_last: usize| {
+            let head = is_last | kind << 1 | length << 3;
+            file.extend(&head.to_le_bytes()[..3]);
+            file.extend(bytes);
+        };
+        let mut head = b"MRS\x01\x00".to_vec();
+        head.extend(0_i64.to_be_bytes());
+        head.extend(i64::try_from(length).unwrap().to_be_bytes());
+        block(0, head.len(), &head, 0);
+        assert!(length.is_multiple_of(BLOCK));
+        (0..length / BLOCK).for_each(|_| block(1, BLOCK, &[0], 0));
+        block(0, 1, &[9], 1);
+        file
+    }
+
+    #[test]
+    fn a_small_file_cannot_become_a_large_one() {
+        let file = packed(1 << 20);
+        assert!(file.len() < 100);
+        let read = |most| binary(&*file, Behavior::Domain, most).unwrap_err().0;
+        assert_eq!(read(2 << 20), "version is invalid");
+        assert_eq!(read(1 << 20), "unexpected EOF");
     }
 
     /// The short way has to give what the long one gives, or leave the line to it.
