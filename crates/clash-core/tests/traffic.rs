@@ -1066,6 +1066,8 @@ async fn no_port_is_used_that_the_system_gives_out() {
 #[tokio::test]
 async fn nobody_waits_where_nobody_has_claimed() {
     let count = if cfg!(target_os = "linux") { 40 } else { 0 };
+    // In other runs only who has the turn puts something else than a claim there.
+    let mut turn = Some(Turn::come().await.expect("a turn"));
     let server = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await;
     let server = server.expect("a server");
     let (mut ports, mut strangers) = (Vec::new(), Vec::new());
@@ -1084,8 +1086,10 @@ async fn nobody_waits_where_nobody_has_claimed() {
     let all = ports.iter().copied();
     assert!(!one_ends(all).await.expect("an answer"));
 
-    let place = build(&Answer::default()).await.expect("servers");
-    ports.push(place.fill("$MIXED").parse().expect("a port"));
+    let place = build_in(&mut turn, &Answer::default()).await;
+    let place = place.expect("servers");
+    let ended_ports: Vec<_> = place._claims.ports().collect();
+    ports.push(ended_ports[0]);
     {
         let ended = one_ends(ports.into_iter());
         tokio::pin!(ended);
@@ -1098,8 +1102,8 @@ async fn nobody_waits_where_nobody_has_claimed() {
         drop((place, waits));
         assert!(ended.await.expect("an answer"));
     }
-    // Each of these is free, or somebody has it who ends.
-    assert!(one_ends(PORTS).await.expect("an answer"));
+    // All of them ended. Whoever takes one again ends as well, so there is always one to come back for.
+    assert!(one_ends(ended_ports.into_iter()).await.expect("an answer"));
 }
 
 /// Two that have some ports and wait for more could wait for each other.
