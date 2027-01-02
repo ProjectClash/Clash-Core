@@ -30,22 +30,38 @@ ticket=$(gh issue view "$1" --json title,state,labels,body)
 # Text that was written in a browser has other line ends.
 field() { python3 -Ic 'import json, sys; print(json.load(sys.stdin)[sys.argv[1]])' "$1" <<<"$ticket" | tr -d '\r'; }
 [[ $(field state) == OPEN && $(field labels) == *"'name': 'ready'"* ]] || fail "#$1 is not ready"
+title=$(field title) body=$(field body)
+# All from **Files** to the next heading, line or paragraph in bold.
+files=$(awk '/^#+ / || !text && /^(\*\*|---)/{on = 0} /^\*\*Files\*\*/{on = 1} on{print NF ? $0 : ""} {text = NF}' <<<"$body")
+[[ $files == *\`* ]] || fail "#$1 names no files: it needs a paragraph that begins with **Files** and has them in backticks"
 git fetch -q origin
 words=$(held_to "origin/$base")
+# The hook takes ticket/7-tests for a branch of ticket 7 as well.
+claimed() { git ls-remote origin "refs/heads/$branch" "refs/heads/${branch}[!0-9]*"; }
+there=$(claimed)
+[ -z "$there" ] || fail "#$1 is taken"
 # Two that come in the same second would make the same commit, and both be told that it is there.
 claim=$(python3 -Ic 'import secrets; print(secrets.token_hex(8))')
 commit=$(git commit-tree "origin/$base^{tree}" -p "origin/$base" -m "Take ticket $1" -m "$words" -m "Claim: $claim")
+# First what may fail here, as with a file that is in the way. From then on, whatever fails gives the ticket back.
+git switch -q --no-track -c "$branch" "$commit"
+give_back() {
+    # A push may come through and fail all the same.
+    if [[ $(git ls-remote origin "refs/heads/$branch" || echo "$commit") == "$commit"* ]]; then
+        git push -q --force-with-lease="refs/heads/$branch:$commit" origin ":refs/heads/$branch" ||
+            echo "take: $branch may still be on the remote; delete it there" >&2
+    fi
+    git checkout -q - && git branch -q -D "$branch"
+}
+trap give_back EXIT
 # Only if there is no such branch: whoever comes first has it.
 if ! git push -q --force-with-lease="refs/heads/$branch:" origin "$commit:refs/heads/$branch"; then
-    [ -z "$(git ls-remote origin "refs/heads/$branch")" ] || fail "#$1 is taken"
+    there=$(claimed)
+    [[ -z $there || $there == "$commit"* ]] || fail "#$1 is taken"
     fail "#$1 could not be pushed"
 fi
-body=$(field body)
-files=$(awk '/^\*\*Files\*\*/{on = 1} on && !NF{exit} on' <<<"$body")
-if ! gh pr create --draft --base "$base" --head "$branch" --title "$(field title)" \
-    --body "$(printf 'Closes #%s\n\n%s\n\n## What this is held to\n\n%s' "$1" "$files" "$words")"; then
-    git push -q --force-with-lease="refs/heads/$branch:$commit" origin ":refs/heads/$branch"
-    fail "#$1 has no draft, so it was given back"
-fi
-git switch -q --no-track -c "$branch" "$commit"
+gh pr create --draft --base "$base" --head "$branch" --title "$title" \
+    --body "$(printf 'Closes #%s\n\n%s\n\n## What this is held to\n\n%s' "$1" "$files" "$words")" ||
+    fail "#$1 has no draft, so it is given back"
+trap - EXIT
 printf '\n%s\n\n%s\n\nRead AGENTS.md. The title of the draft becomes the commit on main: give it the form that git log shows.\n' "$words" "$body"
