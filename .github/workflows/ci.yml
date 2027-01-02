@@ -156,7 +156,7 @@ jobs:
         run: |
           if [ "$GITHUB_REF" = refs/heads/main ]; then echo "reviewed before it was merged"; exit 0; fi
           BASE=${BASE:-origin/main} # Started by hand on a branch.
-          git show "$BASE:scripts/review.py" >"$RUNNER_TEMP/review.py" || cp scripts/review.py "$RUNNER_TEMP/review.py"
+          git show "$BASE:scripts/review.py" >"$RUNNER_TEMP/review.py"
           python3 "$RUNNER_TEMP/review.py" verify --base "$BASE"
 
   # The one check `main` requires, so a job added above needs no change in the repository's settings.
