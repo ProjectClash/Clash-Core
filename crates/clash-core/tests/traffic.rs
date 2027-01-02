@@ -115,9 +115,10 @@ impl World {
         out
     }
 
-    /// Whether what is to be read stays as it is. If the bytes of a port are in it by chance, they would get its name.
+    /// Whether each name in what is to be read comes back, and no other. The bytes of a port may be in it by chance, and two
+    /// servers may have the same number.
     fn fits(&self, want: &Answer) -> bool {
-        (want.read.iter().chain(&want.web)).all(|text| self.hide(text) == *text)
+        (want.read.iter().chain(&want.web)).all(|text| self.hide(&self.fill(text)) == *text)
     }
 }
 
@@ -499,6 +500,21 @@ fn a_port_is_not_seen_where_there_is_none() {
             read: vec!["$web::".to_owned(), refused.clone()],
             ..Answer::default()
         };
+        assert_eq!(world.fits(&want), wanted, "{port}");
+    }
+}
+
+/// The system may give one number to a server of streams and to one of packets.
+#[test]
+fn servers_do_not_share_a_number() {
+    let want = Answer {
+        read: vec!["$packets:re: x".to_owned()],
+        ..Answer::default()
+    };
+    for (port, wanted) in [(40_000, true), (40_001, false)] {
+        let mut world = World::default();
+        world.name("echo", 40_001);
+        world.name("packets", port);
         assert_eq!(world.fits(&want), wanted, "{port}");
     }
 }
