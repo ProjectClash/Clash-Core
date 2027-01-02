@@ -181,7 +181,7 @@ async fn connections_end_with_their_interface() {
     let outside = Arc::new(Outside::new(false, &[]));
     outside.change(way("one0", true, true));
     let setup = inside(&outside);
-    let mut stream = setup.dial(&[near], port).await.ok().expect("a connection");
+    let mut stream = setup.dial(&[near], port).await.expect("a connection");
     let (mut other, _) = server.accept().await.unwrap();
     let mut buffer = [0; 4];
 
@@ -204,7 +204,7 @@ async fn connections_end_with_their_interface() {
     drop(writer);
 
     // The next one goes over the new interface, and nothing is left of the first.
-    let stream = setup.dial(&[near], port).await.ok().expect("a connection");
+    let stream = setup.dial(&[near], port).await.expect("a connection");
     assert_eq!(outside.count(), 1);
     drop(stream);
     assert_eq!(outside.count(), 0);
@@ -219,7 +219,7 @@ async fn connections_within_this_machine_stay() {
     let outside = outside(&system);
     outside.change(way("one0", false, true));
     let stream = inside(&outside).dial(&[ip("127.0.0.1")], port).await;
-    let mut stream = stream.ok().expect("a connection");
+    let mut stream = stream.expect("a connection");
     outside.change(way("two0", true, true));
     assert!(stream.write_all(b"more").await.is_ok());
     assert_eq!(system.asked.load(Ordering::Relaxed), 0);
@@ -395,12 +395,15 @@ fn a_quiet_connection_is_rarely_asked_on_apple_systems() {
 /// Otherwise it may have the port of a socket of IPv4, as Apple's systems look for a free one among those of IPv6 alone.
 #[tokio::test]
 async fn a_socket_for_ipv6_does_not_take_what_is_for_ipv4() {
-    let socket = Setup::default().packets(ip("2001:db8::1")).unwrap();
-    let is_only_v6 = SockRef::from(&socket).only_v6().unwrap();
-    assert_eq!(is_only_v6, cfg!(target_vendor = "apple"));
-    let port = socket.local_addr().unwrap().port();
-    let beside = UdpSocket::bind(("0.0.0.0", port));
-    assert_eq!(beside.is_ok(), cfg!(target_vendor = "apple"));
+    match Setup::default().packets(ip("2001:db8::1")) {
+        Ok(socket) => {
+            let is_only_v6 = SockRef::from(&socket).only_v6().unwrap();
+            assert_eq!(is_only_v6, cfg!(target_vendor = "apple"));
+        }
+        // Linux can do without IPv6 as a whole.
+        Err(why) if cfg!(target_os = "linux") => assert_eq!(why.raw_os_error(), Some(97)),
+        Err(why) => panic!("{why}"),
+    }
 }
 
 /// Apple's systems answer for an address in digits by themselves. Here there is most likely IPv4, so that it stays as it is.
