@@ -207,7 +207,9 @@
       "line": 66,
       "why": "A profile with `dhcp://en0` on an Apple system is now answered by the servers of the network, but `parts_on` in missing.rs still counts Dhcp as unknown on every system. The user is warned: `name servers over HTTP/3, QUIC, DHCP, ...: not supported yet, and has no effect`, which is wrong there. README.md line 22 and README.zh-CN.md line 20 also say that DHCP is refused. No test holds the message to what the connector does.",
       "proof": "#!/usr/bin/env bash\nset -uo pipefail\nfile=crates/clash-core/src/dns/ask.rs\ncp \"$file\" \"$file.kept\" || exit 2\ntrap 'mv \"$file.kept\" \"$file\"; touch \"$file\"' EXIT\npython3 - \"$file\" <<'PY' || exit 2\nimport sys\npath = sys.argv[1]\ntext = open(path).read()\nat = text.index(\"mod tests {\") + len(\"mod tests {\")\ntest = r'''\n    #[tokio::test]\n    async fn proof_dhcp_is_not_missing() {\n        let pretended = Pretended::start(false);\n        let (port, _usual) = server([192, 0, 2, 1]).await;\n        hand_over_in(&pretended, \"pdp_ip0\", \"127.0.0.9\");\n        let hub = hub(&format!(\"nameserver: ['127.0.0.1:{port}'], direct-nameserver: ['dhcp://en0']\"));\n        let why = find(&hub, Whose::Direct, \"a.example\").await.unwrap_err();\n        assert!(!why.contains(\"not supported\"), \"it is refused: {why}\");\n        let mut log = hub.now().log.listen();\n        hub.tell_missing();\n        let lines: Vec<_> = std::iter::from_fn(|| log.try_recv().ok()).map(|line| line.text).collect();\n        assert!(!lines.iter().any(|text| text.contains(\"DHCP\")), \"DEFECT {lines:?}\");\n    }\n'''\nopen(path, \"w\").write(text[:at] + test + text[at:])\nPY\nout=$(cargo test --offline -p clash-core --lib proof_dhcp_is_not_missing 2>&1)\necho \"$out\" | tail -25\necho \"$out\" | grep -q \"proof_dhcp_is_not_missing ... ok\" && exit 0\necho \"$out\" | grep -q \"DEFECT\" && exit 10\nexit 2\n",
-      "status": "proven"
+      "status": "proven",
+      "answer": "Right. The list of missing parts and both READMEs are open in another change, so they follow in #149. Until then a profile with dhcp:// is warned on Apple systems although it is answered; nothing else is wrong with it.",
+      "answered_for": "d8199b2a02e217dc4f550f77cf4aa515f739c1bb013b9bc11585df2389e0e326"
     },
     {
       "id": "1B3",
@@ -217,7 +219,9 @@
       "line": 623,
       "why": "`hand_over` leaves out a loopback address when nobody else can listen on the device. Removing that condition leaves all tests of dns green; only the same condition in `read` is tested. If it broke, a phone would ask itself as the server of the network instead of giving way. A test that hands over 127.0.0.1 with is_alone is missing.",
       "proof": "#!/usr/bin/env bash\n# Breaks the line in question, and looks whether any unit test notices.\nset -uo pipefail\nfile=crates/clash-core/src/dns/system.rs\ncp \"$file\" \"$file.kept\" || exit 2\ntrap 'mv \"$file.kept\" \"$file\"; touch \"$file\"' EXIT\npython3 - \"$file\" <<'PY' || exit 2\nimport re, sys\npath = sys.argv[1]\ntext = open(path).read()\nat = text.index(\"pub fn hand_over(&mut self\")\nhead, tail = text[:at], text[at:]\ntail, count = re.subn(r\"\\|\\| ip\\.is_loopback\\(\\) && super::is_alone\\(\\)\\s*\", \"\", tail, count=1)\nassert count == 1\ntext = head + tail\nopen(path, \"w\").write(text)\nPY\ncargo test --offline -p clash-core --lib --no-run || exit 2\nout=$(cargo test --offline -p clash-core --lib dns:: 2>&1)\necho \"$out\" | tail -15\necho \"$out\" | grep -q \"test result: ok\" && exit 10\necho \"$out\" | grep -q \"test result: FAILED\" && exit 0\nexit 2\n",
-      "status": "proven"
+      "status": "proven",
+      "answer": "Right: the code does what it should, and a test that holds it is missing. It is in the list of #149.",
+      "answered_for": "d8199b2a02e217dc4f550f77cf4aa515f739c1bb013b9bc11585df2389e0e326"
     },
     {
       "id": "1B4",
@@ -227,7 +231,9 @@
       "line": 226,
       "why": "`is_left_out` spares a server asked by way of the rules (`127.0.0.1:53#RULES`), as they may lead to another machine. Without the `RULES` condition such a server is refused on a phone with `nobody can listen there`, and all tests of dns stay green: only `#GLOBAL` is tested.",
       "proof": "#!/usr/bin/env bash\n# Breaks the line in question, and looks whether any unit test notices.\nset -uo pipefail\nfile=crates/clash-core/src/dns/ask.rs\ncp \"$file\" \"$file.kept\" || exit 2\ntrap 'mv \"$file.kept\" \"$file\"; touch \"$file\"' EXIT\npython3 - \"$file\" <<'PY' || exit 2\nimport re, sys\npath = sys.argv[1]\ntext = open(path).read()\ntext, count = re.subn(r'via != \"RULES\" && tunnel\\.stations', \"tunnel.stations\", text, count=1)\nassert count == 1\nopen(path, \"w\").write(text)\nPY\ncargo test --offline -p clash-core --lib --no-run || exit 2\nout=$(cargo test --offline -p clash-core --lib dns:: 2>&1)\necho \"$out\" | tail -15\necho \"$out\" | grep -q \"test result: ok\" && exit 10\necho \"$out\" | grep -q \"test result: FAILED\" && exit 0\nexit 2\n",
-      "status": "proven"
+      "status": "proven",
+      "answer": "Right: the code does what it should, and a test that holds it is missing. It is in the list of #149.",
+      "answered_for": "d8199b2a02e217dc4f550f77cf4aa515f739c1bb013b9bc11585df2389e0e326"
     },
     {
       "id": "1B5",
@@ -237,7 +243,9 @@
       "line": 4,
       "why": "The head of the module says that after a change of the network the app says the servers by `hand_over`. `dns` and `dns::system` are private modules, `Hub` does not pass it on, the C interface does not have it, and both places silence the compiler with `allow(unused_imports)` and `allow(dead_code)`. So in any build, when the network changes while the tunnel is up, the servers never become those of the new network: `system` always gives way to others until the tunnel is down, which is not what was asked for (they change when the network does). Either it is made reachable or the text says that this part is not there yet. Calling it from a crate outside of clash-core would settle it; the name that will have is not known, so there is no proof.",
       "proof": null,
-      "status": "unproven"
+      "status": "unproven",
+      "answer": "Right. Hub and the C interface are open in other changes, so it is passed on in #149. Until then system gives way to the other servers of the profile after a change of the network behind the tunnel; no server of the tunnel is asked, and no name gets a wrong answer.",
+      "answered_for": "d8199b2a02e217dc4f550f77cf4aa515f739c1bb013b9bc11585df2389e0e326"
     },
     {
       "id": "2A1",
@@ -247,7 +255,9 @@
       "line": 403,
       "why": "others() takes a server as direct only if its proxy is empty, while is_left_out in the same file counts DIRECT as direct too. With nameserver ['192.0.2.53#DIRECT'], default-nameserver [system], proxy-server-nameserver [system] and no known servers of the network, names of proxies fail with 'nobody knows the servers of this network' and the server that could answer gets no question. Without #DIRECT the same profile works. If default-nameserver has other servers, those are asked in place of the one in nameserver.",
       "proof": "#!/usr/bin/env bash\nset -u\nd=$(mktemp -d) || exit 2\ntrap 'rm -rf \"$d\"' EXIT\nmkdir \"$d/c\" && tar -c --exclude=./target --exclude=./.git . | tar -x -C \"$d/c\" || exit 2\nexport CARGO_TARGET_DIR=\"${CARGO_TARGET_DIR:-$d/t}\"\ncd \"$d/c\" || exit 2\ncat >> crates/clash-core/src/dns/ask.rs <<'RS'\n\n#[cfg(test)]\nmod rv_direct {\n    use std::sync::{Arc, atomic::{AtomicUsize, Ordering}};\n    use crate::config::raw::Profile;\n    use crate::config::{Config, IpVersion, Surroundings};\n    use crate::dns::{Whose, message::Message, system::Pretended};\n    use crate::tunnel::Hub;\n\n    fn hub(text: &str) -> Hub {\n        let text = format!(\"ipv6: false\\ndns: {{enable: true, use-system-hosts: false, {text}}}\");\n        let profile = Profile::read(text.as_bytes()).unwrap();\n        Hub::new(Config::new(profile, &Surroundings::default()).unwrap()).unwrap()\n    }\n\n    #[allow(dead_code)]\n    async fn server() -> (u16, Arc<AtomicUsize>) {\n        let socket = tokio::net::UdpSocket::bind((\"127.0.0.1\", 0)).await.unwrap();\n        let (port, count) = (socket.local_addr().unwrap().port(), Arc::new(AtomicUsize::new(0)));\n        let seen = Arc::clone(&count);\n        tokio::spawn(async move {\n            let mut room = [0; 4096];\n            loop {\n                let (length, from) = socket.recv_from(&mut room).await.unwrap();\n                seen.fetch_add(1, Ordering::SeqCst);\n                let question = Message::read(&room[..length]).unwrap();\n                let mut answer = Message::nothing_for(&question);\n                let name = &question.questions[0].name;\n                answer.answers.push(super::Record::address(name, [192, 0, 2, 1].into(), 60));\n                socket.send_to(&answer.write().unwrap(), from).await.unwrap();\n            }\n        });\n        (port, count)\n    }\n\n    #[allow(dead_code)]\n    async fn answers(hub: &Hub, whose: Whose) -> bool {\n        let tunnel = hub.now();\n        tunnel.names.find(&tunnel, whose, \"a.example\", IpVersion::Dual).await.is_ok()\n    }\n\n    #[tokio::test]\n    async fn probe() {\n        let _pretended = Pretended::start(false);\n        let (port, asked) = server().await;\n        let text = |via: &str| format!(\"nameserver: ['127.0.0.1:{port}{via}'], default-nameserver: [system], proxy-server-nameserver: [system]\");\n        assert!(answers(&hub(&text(\"\")), Whose::Proxy).await);\n        asked.store(0, Ordering::SeqCst);\n        let is_found = answers(&hub(&text(\"#DIRECT\")), Whose::Proxy).await;\n        println!(\"{}\", if is_found { \"PROBE-GOOD\" } else { \"PROBE-BAD\" });\n    }\n}\nRS\ncargo test --offline -p clash-core --lib dns::ask::rv_direct::probe -- --nocapture > \"$d/out\" 2>&1\ntail -n 20 \"$d/out\"\ngrep -q \"PROBE-BAD\" \"$d/out\" && exit 10\ngrep -q \"PROBE-GOOD\" \"$d/out\" && exit 0\nexit 3\n",
-      "status": "proven"
+      "status": "proven",
+      "answer": "Right, and left for #149. It takes a profile whose names of proxies go to system alone, with its one other server marked #DIRECT, while nobody knows the servers of the network. The names then fail with an error that says so; none goes to the wrong server.",
+      "answered_for": "d8199b2a02e217dc4f550f77cf4aa515f739c1bb013b9bc11585df2389e0e326"
     },
     {
       "id": "2A2",
@@ -257,7 +267,9 @@
       "line": 395,
       "why": "others() tries only nameserver, fallback and default-nameserver. With nameserver [system], default-nameserver [system] and a working server in direct-nameserver (or proxy-server-nameserver), every ordinary name fails while nobody knows the servers of the network, although the profile has another server. Asked for was that system gives way to the other servers of the profile.",
       "proof": "#!/usr/bin/env bash\nset -u\nd=$(mktemp -d) || exit 2\ntrap 'rm -rf \"$d\"' EXIT\nmkdir \"$d/c\" && tar -c --exclude=./target --exclude=./.git . | tar -x -C \"$d/c\" || exit 2\nexport CARGO_TARGET_DIR=\"${CARGO_TARGET_DIR:-$d/t}\"\ncd \"$d/c\" || exit 2\ncat >> crates/clash-core/src/dns/ask.rs <<'RS'\n\n#[cfg(test)]\nmod rv_groups {\n    use std::sync::{Arc, atomic::{AtomicUsize, Ordering}};\n    use crate::config::raw::Profile;\n    use crate::config::{Config, IpVersion, Surroundings};\n    use crate::dns::{Whose, message::Message, system::Pretended};\n    use crate::tunnel::Hub;\n\n    fn hub(text: &str) -> Hub {\n        let text = format!(\"ipv6: false\\ndns: {{enable: true, use-system-hosts: false, {text}}}\");\n        let profile = Profile::read(text.as_bytes()).unwrap();\n        Hub::new(Config::new(profile, &Surroundings::default()).unwrap()).unwrap()\n    }\n\n    #[allow(dead_code)]\n    async fn server() -> (u16, Arc<AtomicUsize>) {\n        let socket = tokio::net::UdpSocket::bind((\"127.0.0.1\", 0)).await.unwrap();\n        let (port, count) = (socket.local_addr().unwrap().port(), Arc::new(AtomicUsize::new(0)));\n        let seen = Arc::clone(&count);\n        tokio::spawn(async move {\n            let mut room = [0; 4096];\n            loop {\n                let (length, from) = socket.recv_from(&mut room).await.unwrap();\n                seen.fetch_add(1, Ordering::SeqCst);\n                let question = Message::read(&room[..length]).unwrap();\n                let mut answer = Message::nothing_for(&question);\n                let name = &question.questions[0].name;\n                answer.answers.push(super::Record::address(name, [192, 0, 2, 1].into(), 60));\n                socket.send_to(&answer.write().unwrap(), from).await.unwrap();\n            }\n        });\n        (port, count)\n    }\n\n    #[allow(dead_code)]\n    async fn answers(hub: &Hub, whose: Whose) -> bool {\n        let tunnel = hub.now();\n        tunnel.names.find(&tunnel, whose, \"a.example\", IpVersion::Dual).await.is_ok()\n    }\n\n    #[tokio::test]\n    async fn probe() {\n        let _pretended = Pretended::start(false);\n        let (port, _asked) = server().await;\n        let mut is_good = true;\n        for key in [\"direct-nameserver\", \"proxy-server-nameserver\"] {\n            let hub = hub(&format!(\"nameserver: [system], default-nameserver: [system], {key}: ['127.0.0.1:{port}']\"));\n            is_good &= answers(&hub, Whose::Any).await;\n        }\n        println!(\"{}\", if is_good { \"PROBE-GOOD\" } else { \"PROBE-BAD\" });\n    }\n}\nRS\ncargo test --offline -p clash-core --lib dns::ask::rv_groups::probe -- --nocapture > \"$d/out\" 2>&1\ntail -n 20 \"$d/out\"\ngrep -q \"PROBE-BAD\" \"$d/out\" && exit 10\ngrep -q \"PROBE-GOOD\" \"$d/out\" && exit 0\nexit 3\n",
-      "status": "proven"
+      "status": "proven",
+      "answer": "Right, and left for #149. It takes a profile that has system as the only server of ordinary names, and another one only for the names of proxies or of direct targets, while nobody knows the servers of the network. The names then fail with an error that says so; none goes to the wrong server.",
+      "answered_for": "d8199b2a02e217dc4f550f77cf4aa515f739c1bb013b9bc11585df2389e0e326"
     },
     {
       "id": "2A3",
@@ -267,7 +279,9 @@
       "line": 66,
       "why": "Connector::new makes dhcp:// work where system::knows_network() is true, but the list of missing parts was not told: a profile with nameserver ['dhcp://en0'] is still reported on Apple systems as asking for something without effect. The warning should be left out there and stay elsewhere.",
       "proof": "#!/usr/bin/env bash\nset -u\nd=$(mktemp -d) || exit 2\ntrap 'rm -rf \"$d\"' EXIT\nmkdir \"$d/c\" && tar -c --exclude=./target --exclude=./.git . | tar -x -C \"$d/c\" || exit 2\nexport CARGO_TARGET_DIR=\"${CARGO_TARGET_DIR:-$d/t}\"\ncd \"$d/c\" || exit 2\ncat >> crates/clash-core/src/dns/ask.rs <<'RS'\n\n#[cfg(test)]\nmod rv_missing {\n    use std::sync::{Arc, atomic::{AtomicUsize, Ordering}};\n    use crate::config::raw::Profile;\n    use crate::config::{Config, IpVersion, Surroundings};\n    use crate::dns::{Whose, message::Message, system::Pretended};\n    use crate::tunnel::Hub;\n\n    fn hub(text: &str) -> Hub {\n        let text = format!(\"ipv6: false\\ndns: {{enable: true, use-system-hosts: false, {text}}}\");\n        let profile = Profile::read(text.as_bytes()).unwrap();\n        Hub::new(Config::new(profile, &Surroundings::default()).unwrap()).unwrap()\n    }\n\n    #[allow(dead_code)]\n    async fn server() -> (u16, Arc<AtomicUsize>) {\n        let socket = tokio::net::UdpSocket::bind((\"127.0.0.1\", 0)).await.unwrap();\n        let (port, count) = (socket.local_addr().unwrap().port(), Arc::new(AtomicUsize::new(0)));\n        let seen = Arc::clone(&count);\n        tokio::spawn(async move {\n            let mut room = [0; 4096];\n            loop {\n                let (length, from) = socket.recv_from(&mut room).await.unwrap();\n                seen.fetch_add(1, Ordering::SeqCst);\n                let question = Message::read(&room[..length]).unwrap();\n                let mut answer = Message::nothing_for(&question);\n                let name = &question.questions[0].name;\n                answer.answers.push(super::Record::address(name, [192, 0, 2, 1].into(), 60));\n                socket.send_to(&answer.write().unwrap(), from).await.unwrap();\n            }\n        });\n        (port, count)\n    }\n\n    #[allow(dead_code)]\n    async fn answers(hub: &Hub, whose: Whose) -> bool {\n        let tunnel = hub.now();\n        tunnel.names.find(&tunnel, whose, \"a.example\", IpVersion::Dual).await.is_ok()\n    }\n\n    #[tokio::test]\n    async fn probe() {\n        let _pretended = Pretended::start(false);\n        let hub = hub(\"nameserver: ['dhcp://en0']\");\n        let mut log = hub.now().log.listen();\n        hub.tell_missing();\n        let mut is_bad = false;\n        while let Ok(line) = log.try_recv() {\n            println!(\"{}\", line.text);\n            is_bad |= line.text.contains(\"DHCP\");\n        }\n        println!(\"{}\", if is_bad { \"PROBE-BAD\" } else { \"PROBE-GOOD\" });\n    }\n}\nRS\ncargo test --offline -p clash-core --lib dns::ask::rv_missing::probe -- --nocapture > \"$d/out\" 2>&1\ntail -n 20 \"$d/out\"\ngrep -q \"PROBE-BAD\" \"$d/out\" && exit 10\ngrep -q \"PROBE-GOOD\" \"$d/out\" && exit 0\nexit 3\n",
-      "status": "proven"
+      "status": "proven",
+      "answer": "Right. The list of missing parts and both READMEs are open in another change, so they follow in #149. Until then a profile with dhcp:// is warned on Apple systems although it is answered; nothing else is wrong with it.",
+      "answered_for": "d8199b2a02e217dc4f550f77cf4aa515f739c1bb013b9bc11585df2389e0e326"
     },
     {
       "id": "2A4",
@@ -277,7 +291,9 @@
       "line": 697,
       "why": "With a tunnel up the system is not believed, and hand_over is the only source after a change of the network. It is public only inside the private module dns::system, and neither Hub nor the C interface passes it on, as its own allow(dead_code) admits. After going from Wi-Fi to cellular with the tunnel up, system therefore has no servers and always gives way to others, where the servers of the network in use were asked for. A call through the public interface of the core that reaches Network::hand_over would settle it.",
       "proof": null,
-      "status": "unproven"
+      "status": "unproven",
+      "answer": "Right. Hub and the C interface are open in other changes, so it is passed on in #149. Until then system gives way to the other servers of the profile after a change of the network behind the tunnel; no server of the tunnel is asked, and no name gets a wrong answer.",
+      "answered_for": "d8199b2a02e217dc4f550f77cf4aa515f739c1bb013b9bc11585df2389e0e326"
     },
     {
       "id": "2B1",
@@ -287,7 +303,9 @@
       "line": 697,
       "why": "The head of the file says that after a change of the network \"the app says them by `hand_over`\". But `dns` and `dns::system` are private, and neither `Hub`, `Core` nor the C interface passes it on; two `allow`s (unused_imports, dead_code) silence the compiler saying so. With the tunnel up, Wi-Fi to cellular therefore leaves `system` without servers for as long as the tunnel stays, and it gives way each time, where the servers were asked to change with the network. The tests call the private method and so do not show it. Either pass it on, or say in the documents that it is not there yet.",
       "proof": "#!/usr/bin/env bash\nset -u\nexport CARGO_TERM_COLOR=never\nS=crates/clash-core/src/dns/system.rs\nA=crates/clash-core/src/dns/ask.rs\nkeep=$(mktemp -d) || exit 2\ncp \"$S\" \"$keep/system.rs\" && cp \"$A\" \"$keep/ask.rs\" || exit 2\ntrap 'cp \"$keep/system.rs\" \"$S\"; cp \"$keep/ask.rs\" \"$A\"; rm -rf \"$keep\"' EXIT\nrustup target list --installed | grep -qx aarch64-apple-darwin || exit 3\n# Only types are checked, so C need not be compiled.\ncat > \"$keep/cc\" <<'SH'\n#!/usr/bin/env bash\nwhile [ $# -gt 0 ]; do [ \"$1\" = -o ] && : > \"$2\"; shift; done\nexit 0\nSH\ncat > \"$keep/ar\" <<'SH'\n#!/usr/bin/env bash\nfor one; do case $one in *.a) : > \"$one\" ;; esac; done\nexit 0\nSH\nchmod +x \"$keep/cc\" \"$keep/ar\"\nexport CC_aarch64_apple_darwin=\"$keep/cc\" AR_aarch64_apple_darwin=\"$keep/ar\"\n# Have the compiler say whether anybody can reach the function.\nsed -i -E '/#\\[allow\\((dead_code|unused_imports), reason = \"the app reaches it once/d' \"$S\"\ncargo check --offline -p clash-core --target aarch64-apple-darwin > \"$keep/log\" 2>&1 || { tail -30 \"$keep/log\"; exit 2; }\ngrep -Eq 'function `hand_over` is never used|unused import: `network::hand_over`' \"$keep/log\" && exit 10\nexit 0\n",
-      "status": "proven"
+      "status": "proven",
+      "answer": "Right. Hub and the C interface are open in other changes, so it is passed on in #149. Until then system gives way to the other servers of the profile after a change of the network behind the tunnel; no server of the tunnel is asked, and no name gets a wrong answer.",
+      "answered_for": "d8199b2a02e217dc4f550f77cf4aa515f739c1bb013b9bc11585df2389e0e326"
     },
     {
       "id": "2B2",
@@ -297,7 +315,9 @@
       "line": 203,
       "why": "`is_absent` is for loopback only. With `.is_some_and(|ip| ip.is_loopback())` changed to `.is_some()`, every server given by an IP address is refused on iOS as \"nobody can listen there\", so nearly all profiles lose DNS there, and the whole library suite still passes: each test with `Pretended::start(true)` uses 127.0.0.1 only. A case with an address that is not loopback is missing.",
       "proof": "#!/usr/bin/env bash\nset -u\nexport CARGO_TERM_COLOR=never\nS=crates/clash-core/src/dns/system.rs\nA=crates/clash-core/src/dns/ask.rs\nkeep=$(mktemp -d) || exit 2\ncp \"$S\" \"$keep/system.rs\" && cp \"$A\" \"$keep/ask.rs\" || exit 2\ntrap 'cp \"$keep/system.rs\" \"$S\"; cp \"$keep/ask.rs\" \"$A\"; rm -rf \"$keep\"' EXIT\ncargo test --offline -p clash-core --lib dns:: > \"$keep/log\" 2>&1 || { tail -30 \"$keep/log\"; exit 2; }\n# Break the code, and see whether a test of the library notices.\npython3 - \"$A\" <<'PY' || exit 2\nimport sys\npath = sys.argv[1]\ntext = open(path).read()\nold = '.is_some_and(|ip| ip.is_loopback()),'\nnew = '.is_some(),'\nassert text.count(old) == 1\nopen(path, \"w\").write(text.replace(old, new))\nPY\ncargo test --offline -p clash-core --lib > \"$keep/log\" 2>&1 && exit 10\ngrep -q \"^test result: FAILED\" \"$keep/log\" && exit 0\ntail -30 \"$keep/log\"; exit 2\n",
-      "status": "proven"
+      "status": "proven",
+      "answer": "Right: the code does what it should, and a test that holds it is missing. It is in the list of #149.",
+      "answered_for": "d8199b2a02e217dc4f550f77cf4aa515f739c1bb013b9bc11585df2389e0e326"
     },
     {
       "id": "2B3",
@@ -307,7 +327,9 @@
       "line": 186,
       "why": "With `system::knows_network()` a `dhcp://` server stands for the system and answers, but `missing.rs` still counts `Transport::Dhcp` as unknown on every system. Each profile with such a server is warned of \"name servers over ... DHCP ...: not supported yet, and has no effect\", which is false there. README.md also still says that DHCP is refused. `missing.rs` has to ask the same question as the connector.",
       "proof": "#!/usr/bin/env bash\nset -u\nexport CARGO_TERM_COLOR=never\nS=crates/clash-core/src/dns/system.rs\nA=crates/clash-core/src/dns/ask.rs\nkeep=$(mktemp -d) || exit 2\ncp \"$S\" \"$keep/system.rs\" && cp \"$A\" \"$keep/ask.rs\" || exit 2\ntrap 'cp \"$keep/system.rs\" \"$S\"; cp \"$keep/ask.rs\" \"$A\"; rm -rf \"$keep\"' EXIT\ncat > \"$keep/new\" <<'RUST'\n\n    #[tokio::test]\n    async fn proof_dhcp_that_works_is_not_called_missing() {\n        let pretended = Pretended::start(false);\n        let (port, usual) = server([192, 0, 2, 1]).await;\n        let hub = hub(&format!(\n            \"nameserver: ['127.0.0.1:{port}'], direct-nameserver: ['dhcp://en0']\"\n        ));\n        drop(pretended);\n        // It has an effect here: it stands for the system, which gives way.\n        assert!(find(&hub, Whose::Direct, \"a.example\").await.is_ok());\n        assert_eq!(asked(&usual), [\"a.example\"]);\n        let mut log = hub.now().log.listen();\n        hub.tell_missing();\n        let lines = std::iter::from_fn(|| log.try_recv().ok());\n        let told: Vec<_> = lines.map(|line| line.text).collect();\n        assert!(!told.iter().any(|text| text.contains(\"DHCP\")), \"{told:?}\");\n    }\nRUST\npython3 - \"$A\" \"$keep/new\" <<'PY' || exit 2\nimport sys\npath, new = sys.argv[1:]\ntext = open(path).read().rstrip()\nassert text.endswith(\"}\")\nopen(path, \"w\").write(text[:-1] + open(new).read() + \"}\\n\")\nPY\ncargo test --offline -p clash-core --lib proof_dhcp_that_works_is_not_called_missing > \"$keep/log\" 2>&1\ngrep -q \"proof_dhcp_that_works_is_not_called_missing ... ok\" \"$keep/log\" && exit 0\ngrep -q \"proof_dhcp_that_works_is_not_called_missing ... FAILED\" \"$keep/log\" && exit 10\ntail -30 \"$keep/log\"; exit 2\n",
-      "status": "proven"
+      "status": "proven",
+      "answer": "Right. The list of missing parts and both READMEs are open in another change, so they follow in #149. Until then a profile with dhcp:// is warned on Apple systems although it is answered; nothing else is wrong with it.",
+      "answered_for": "d8199b2a02e217dc4f550f77cf4aa515f739c1bb013b9bc11585df2389e0e326"
     },
     {
       "id": "2B4",
@@ -317,7 +339,9 @@
       "line": 224,
       "why": "Reducing `is_here` to `via.is_empty()` has the core ask `127.0.0.1:5353#DIRECT` or `127.0.0.1:5353#en0` on a phone, where nobody can listen, and count them as able to stand in for the system. All tests pass, as only an empty way and `GLOBAL` are tried.",
       "proof": "#!/usr/bin/env bash\nset -u\nexport CARGO_TERM_COLOR=never\nS=crates/clash-core/src/dns/system.rs\nA=crates/clash-core/src/dns/ask.rs\nkeep=$(mktemp -d) || exit 2\ncp \"$S\" \"$keep/system.rs\" && cp \"$A\" \"$keep/ask.rs\" || exit 2\ntrap 'cp \"$keep/system.rs\" \"$S\"; cp \"$keep/ask.rs\" \"$A\"; rm -rf \"$keep\"' EXIT\ncargo test --offline -p clash-core --lib dns:: > \"$keep/log\" 2>&1 || { tail -30 \"$keep/log\"; exit 2; }\n# Break the code, and see whether a test of the library notices.\npython3 - \"$A\" <<'PY' || exit 2\nimport sys\npath = sys.argv[1]\ntext = open(path).read()\nold = '        let is_here = via.is_empty()\\n            || via == \"DIRECT\"\\n            || via != \"RULES\" && tunnel.stations.get(via).is_none();'\nnew = '        let is_here = via.is_empty();'\nassert text.count(old) == 1\nopen(path, \"w\").write(text.replace(old, new))\nPY\ncargo test --offline -p clash-core --lib > \"$keep/log\" 2>&1 && exit 10\ngrep -q \"^test result: FAILED\" \"$keep/log\" && exit 0\ntail -30 \"$keep/log\"; exit 2\n",
-      "status": "proven"
+      "status": "proven",
+      "answer": "Right: the code does what it should, and a test that holds it is missing. It is in the list of #149.",
+      "answered_for": "d8199b2a02e217dc4f550f77cf4aa515f739c1bb013b9bc11585df2389e0e326"
     },
     {
       "id": "2B5",
@@ -327,7 +351,9 @@
       "line": 143,
       "why": "`Servers::forget` is the only link between `network_changed` and `Network::look_again`. With that call removed all tests pass, as they call `look_again` on `Network` directly. Where the system posts no notice, a change told by the app would then be lost.",
       "proof": "#!/usr/bin/env bash\nset -u\nexport CARGO_TERM_COLOR=never\nS=crates/clash-core/src/dns/system.rs\nA=crates/clash-core/src/dns/ask.rs\nkeep=$(mktemp -d) || exit 2\ncp \"$S\" \"$keep/system.rs\" && cp \"$A\" \"$keep/ask.rs\" || exit 2\ntrap 'cp \"$keep/system.rs\" \"$S\"; cp \"$keep/ask.rs\" \"$A\"; rm -rf \"$keep\"' EXIT\ncargo test --offline -p clash-core --lib dns:: > \"$keep/log\" 2>&1 || { tail -30 \"$keep/log\"; exit 2; }\n# Break the code, and see whether a test of the library notices.\npython3 - \"$S\" <<'PY' || exit 2\nimport sys\npath = sys.argv[1]\ntext = open(path).read()\nold = '                network.look_again();'\nnew = '                let _ = &mut network;'\nassert text.count(old) == 1\nopen(path, \"w\").write(text.replace(old, new))\nPY\ncargo test --offline -p clash-core --lib > \"$keep/log\" 2>&1 && exit 10\ngrep -q \"^test result: FAILED\" \"$keep/log\" && exit 0\ntail -30 \"$keep/log\"; exit 2\n",
-      "status": "proven"
+      "status": "proven",
+      "answer": "Right: the code does what it should, and a test that holds it is missing. It is in the list of #149.",
+      "answered_for": "d8199b2a02e217dc4f550f77cf4aa515f739c1bb013b9bc11585df2389e0e326"
     },
     {
       "id": "2B6",
@@ -337,7 +363,9 @@
       "line": 317,
       "why": "With the list cut down to `utun` and `ipsec` all tests pass. The servers of an L2TP/PPP or tap VPN would then be taken for those of the network in use, which is what was asked never to happen. Only utun and ipsec names occur in the tests.",
       "proof": "#!/usr/bin/env bash\nset -u\nexport CARGO_TERM_COLOR=never\nS=crates/clash-core/src/dns/system.rs\nA=crates/clash-core/src/dns/ask.rs\nkeep=$(mktemp -d) || exit 2\ncp \"$S\" \"$keep/system.rs\" && cp \"$A\" \"$keep/ask.rs\" || exit 2\ntrap 'cp \"$keep/system.rs\" \"$S\"; cp \"$keep/ask.rs\" \"$A\"; rm -rf \"$keep\"' EXIT\ncargo test --offline -p clash-core --lib dns:: > \"$keep/log\" 2>&1 || { tail -30 \"$keep/log\"; exit 2; }\n# Break the code, and see whether a test of the library notices.\npython3 - \"$S\" <<'PY' || exit 2\nimport sys\npath = sys.argv[1]\ntext = open(path).read()\nold = '[\"utun\", \"ipsec\", \"ppp\", \"tun\", \"tap\"]'\nnew = '[\"utun\", \"ipsec\"]'\nassert text.count(old) == 1\nopen(path, \"w\").write(text.replace(old, new))\nPY\ncargo test --offline -p clash-core --lib > \"$keep/log\" 2>&1 && exit 10\ngrep -q \"^test result: FAILED\" \"$keep/log\" && exit 0\ntail -30 \"$keep/log\"; exit 2\n",
-      "status": "proven"
+      "status": "proven",
+      "answer": "Right: the code does what it should, and a test that holds it is missing. It is in the list of #149.",
+      "answered_for": "d8199b2a02e217dc4f550f77cf4aa515f739c1bb013b9bc11585df2389e0e326"
     }
   ]
 }
