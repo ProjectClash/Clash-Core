@@ -46,10 +46,11 @@ struct Plan: CustomStringConvertible {
     var acks = 32
     var isUrgent = false
     var work = 0
+    var helpers = 0
     var room = 0
 
     var description: String {
-        "\(isDown ? "down" : "up") \(batch) \(acks) \(isUrgent ? 1 : 0) \(work) \(room)"
+        "\(isDown ? "down" : "up") \(batch) \(acks) \(isUrgent ? 1 : 0) \(work) \(helpers) \(room)"
     }
 
     /// One thing after the other is changed, to see what it is that helps.
@@ -57,10 +58,12 @@ struct Plan: CustomStringConvertible {
         Plan(isDown: true),
         Plan(isDown: true, work: 1),
         Plan(isDown: true, work: 2),
-        Plan(isDown: true, isUrgent: true, work: 2),
-        Plan(isDown: false),
-        Plan(isDown: false, isUrgent: true, room: 4 << 20),
-        Plan(isDown: false, work: 2),
+        Plan(isDown: true, work: 2, helpers: 1),
+        Plan(isDown: true, work: 2, helpers: 2),
+        Plan(isDown: false, acks: 8),
+        Plan(isDown: false, acks: 8, work: 2),
+        Plan(isDown: false, acks: 8, work: 2, helpers: 1),
+        Plan(isDown: false, acks: 8, work: 2, helpers: 2),
     ]
 }
 
@@ -87,10 +90,10 @@ final class Runner {
         }
         do {
             say("iOS \(UIDevice.current.systemVersion), \(ProcessInfo.processInfo.activeProcessorCount) cores")
-            say("way mtu batch acks urgent work room | Gbit/s | s/GB | cores | a read | a packet | again | failed why | "
-                + "mtu room waiting | MB | speed, fast cores, cycles/byte | s/GB of AES | warm")
+            say("way mtu batch acks urgent work helpers room | Gbit/s | s/GB | cores | a read | a packet | again | failed why | "
+                + "mtu room waiting | MB | speed, fast cores, cycles/byte | warm")
             for round in 1...2 {
-                for mtu in [4064, 16000] {
+                for mtu in [4064] {
                     state = "waits for the tunnel"
                     let session = try await connect(mtu: mtu)
                     for plan in Plan.all {
@@ -106,10 +109,21 @@ final class Runner {
                     try await stop(session)
                 }
             }
-            let session = try await connect(mtu: 1500)
+            for mtu in [4096, 4500, 5000, 6000, 8000] {
+                let session = try await connect(mtu: mtu)
+                _ = try await ask(session, "plan \(mtu) 32 32 1 0 0 0")
+                say("\(mtu) asked for, \(try await ask(session, "mtu")) is what there is")
+                try await stop(session)
+            }
             state = "ciphers"
-            say("in the tunnel:\n" + (try await ask(session, "ciphers")))
-            say("in the app:\n" + (await Self.ciphers()))
+            let session = try await connect(mtu: 1500)
+            _ = try await ask(session, "ciphers")
+            limits_ciphers(6)
+            try await Task.sleep(for: .seconds(12))
+            say("in the tunnel:\n" + (try await ask(session, "table")))
+            var bytes = [CChar](repeating: 0, count: 4096)
+            limits_table(&bytes, bytes.count)
+            say("in the app:\n" + String(cString: bytes))
             try await stop(session)
             say("done")
             state = "done"
@@ -121,7 +135,7 @@ final class Runner {
 
     private func one(_ session: NETunnelProviderSession, _ mtu: Int, _ plan: Plan) async throws -> String {
         let (isDown, room) = (plan.isDown, Int32(plan.room))
-        let words = [mtu, plan.batch, plan.acks, isDown ? 1 : 0, plan.isUrgent ? 1 : 0, plan.work]
+        let words = [mtu, plan.batch, plan.acks, isDown ? 1 : 0, plan.isUrgent ? 1 : 0, plan.work, plan.helpers]
         let ready = try await ask(session, "plan " + words.map(String.init).joined(separator: " "))
         guard ready.hasPrefix("ready") else { throw Failure(ready) }
         let why = await Task.detached { limits_carry(isDown, room) }.value
@@ -133,7 +147,7 @@ final class Runner {
         try await Task.sleep(for: .seconds(3))
         let (carried, took) = (limits_carried() - before, ContinuousClock.now - clock)
         let numbers = try await ask(session, "end").split(separator: " ").compactMap { Double($0) }
-        guard numbers.count == 18 else { throw Failure("no numbers") }
+        guard numbers.count == 17 else { throw Failure("no numbers") }
         let seconds = Double(took.components.seconds) + Double(took.components.attoseconds) / 1e18
         let gigabytes = Double(carried) / 1e9
         let warm = ["cool", "fair", "serious", "critical"][ProcessInfo.processInfo.thermalState.rawValue]
@@ -147,17 +161,8 @@ final class Runner {
             // Cycles in a second of work, the part of them on fast cores, and how many it takes for a byte.
             String(format: "%.2f GHz %.0f%% %.2f", numbers[14] / max(numbers[1], 1), numbers[16] / max(numbers[14], 1) * 100,
                    numbers[14] / max(Double(carried), 1)),
-            String(format: "%.3f", numbers[17] / 1e9 / gigabytes),
         ]
         return (["\(mtu) \(plan)"] + shown + [warm]).joined(separator: " | ")
-    }
-
-    nonisolated private static func ciphers() async -> String {
-        await Task.detached {
-            var bytes = [CChar](repeating: 0, count: 8192)
-            limits_ciphers(&bytes, bytes.count)
-            return String(cString: bytes)
-        }.value
     }
 
     private func ask(_ session: NETunnelProviderSession, _ text: String) async throws -> String {

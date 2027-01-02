@@ -9,8 +9,9 @@ use std::os::fd::AsRawFd;
 use std::ptr::null_mut;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicI32, AtomicU8, AtomicU64, Ordering::Relaxed};
-use std::thread::{JoinHandle, spawn};
-use std::time::Instant;
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::thread::{JoinHandle, sleep, spawn};
+use std::time::Duration;
 
 pub const PROGRAM: [u8; 4] = [192, 0, 2, 1];
 pub const OTHER: [u8; 4] = [192, 0, 2, 2];
@@ -81,6 +82,9 @@ struct Packets {
     _parts: Vec<Part>,
 }
 
+// SAFETY: what its pointers point to is its own, and goes with it.
+unsafe impl Send for Packets {}
+
 impl Packets {
     fn new(device: c_int, size: usize, count: usize) -> Self {
         let mut bytes = vec![0; size * count];
@@ -137,15 +141,15 @@ impl Packets {
         came
     }
 
-    /// Sends the first ones. Gives how many went.
-    fn send(&mut self, count: usize) -> usize {
+    /// Sends so many, from this one on. Gives how many went.
+    fn send(&mut self, from: usize, count: usize) -> usize {
         let sent = if count == 1 {
             // SAFETY: the bytes are ours, and as many as is said.
-            let sent = unsafe { write(self.device, self.bytes.as_ptr().cast(), self.size) };
+            let sent = unsafe { write(self.device, self.bytes[from * self.size..].as_ptr().cast(), self.size) };
             if sent < 0 { -1 } else { 1 }
         } else {
             // SAFETY: as above.
-            unsafe { sendmsg_x(self.device, self.messages.as_ptr(), count as u32, 0) }
+            unsafe { sendmsg_x(self.device, self.messages[from..].as_ptr(), count as u32, 0) }
         };
         if sent < 0 {
             FAILED.fetch_add(1, Relaxed);
@@ -157,17 +161,13 @@ impl Packets {
     }
 }
 
-/// Adds bytes as the sum of a packet does.
+/// Adds bytes as the sum of a packet does. The bytes of it are the wrong way round on both sides, so it fits.
 fn sum(bytes: &[u8]) -> u64 {
     let (pairs, _) = bytes.as_chunks::<2>();
-    let all = pairs.chunks(1 << 15);
+    let all = pairs.chunks(1 << 16);
     all.map(|pairs| {
-        u64::from(
-            pairs
-                .iter()
-                .map(|&pair| u32::from(u16::from_be_bytes(pair)))
-                .sum::<u32>(),
-        )
+        let pairs = pairs.iter().map(|&pair| u32::from(u16::from_ne_bytes(pair)));
+        u64::from(pairs.sum::<u32>())
     })
     .sum()
 }
@@ -176,11 +176,11 @@ fn fold(mut sum: u64) -> [u8; 2] {
     while sum > 0xffff {
         sum = (sum & 0xffff) + (sum >> 16);
     }
-    (!(sum as u16)).to_be_bytes()
+    (!(sum as u16)).to_ne_bytes()
 }
 
-/// Writes the heads in front of bytes that are all zero. `more` are options, as long as the bytes are then.
-fn head(packet: &mut [u8], to: u16, place: u32, heard: u32, flags: u8, more: u8, is_walked: bool) {
+/// Writes the heads in front of bytes with this sum. `more` are options, as long as the bytes are then.
+fn head(packet: &mut [u8], to: u16, place: u32, heard: u32, flags: u8, more: u8, bytes: u64) {
     let length = packet.len() - KIND;
     packet[..KIND].copy_from_slice(&2_u32.to_be_bytes());
     let (ip, tcp) = packet[KIND..].split_at_mut(20);
@@ -195,9 +195,8 @@ fn head(packet: &mut [u8], to: u16, place: u32, heard: u32, flags: u8, more: u8,
     tcp[12..14].copy_from_slice(&[(20 + more) << 2, flags]);
     tcp[14..16].copy_from_slice(&WINDOW.0.to_be_bytes());
     tcp[16..20].fill(0);
-    let walked = if is_walked { tcp.len() } else { 20 + usize::from(more) };
-    let around = sum(&[PROGRAM, OTHER].concat()) + 6 + tcp.len() as u64;
-    let all = fold(around + sum(&tcp[..walked]));
+    let around = sum(&[PROGRAM, OTHER].concat()) + u64::from(u16::to_be(6)) + u64::from((tcp.len() as u16).to_be());
+    let all = fold(around + sum(&tcp[..20 + usize::from(more)]) + bytes);
     tcp[16..18].copy_from_slice(&all);
 }
 
@@ -212,15 +211,12 @@ struct Said {
     bytes: u32,
 }
 
-fn hear(packet: &[u8], is_walked: bool) -> Option<Said> {
+fn hear(packet: &[u8]) -> Option<Said> {
     let ip = packet.get(KIND..)?;
     if ip.len() < 40 || ip[0] != 0x45 || ip[9] != 6 || ip[16..20] != OTHER {
         return None;
     }
     let tcp = ip.get(20..usize::from(u16::from_be_bytes([ip[2], ip[3]])))?;
-    if is_walked {
-        std::hint::black_box(sum(tcp));
-    }
     let long = |at: usize| u32::from_be_bytes([tcp[at], tcp[at + 1], tcp[at + 2], tcp[at + 3]]);
     let size = usize::from(tcp[12] >> 4) * 4;
     let is_first = tcp[13] & 2 != 0;
@@ -246,8 +242,6 @@ pub static CALLS: AtomicU64 = AtomicU64::new(0);
 /// How many bytes came in packets, and how many go into one.
 pub static BYTES: AtomicU64 = AtomicU64::new(0);
 pub static PAYLOAD: AtomicU64 = AtomicU64::new(0);
-/// How many nanoseconds encryption took while it was measured.
-pub static SEALING: AtomicU64 = AtomicU64::new(0);
 
 /// Why something did not go out the last time.
 pub static WHY: AtomicI32 = AtomicI32::new(0);
@@ -300,6 +294,8 @@ pub struct Plan {
     /// Whether the system is told that somebody waits for this thread.
     pub is_urgent: bool,
     pub work: Work,
+    /// How many other threads do that work. Without one it is done between the calls.
+    pub helpers: usize,
 }
 
 type Seal = Box<dyn FnMut(&mut [u8])>;
@@ -328,6 +324,100 @@ fn sealing(work: Work) -> Option<Seal> {
     }
 }
 
+/// Packets, and what is known of their bytes.
+struct Load {
+    packets: Packets,
+    sums: Vec<u64>,
+    /// How many there are, and how many of them went out.
+    count: usize,
+    gone: usize,
+}
+
+impl Load {
+    fn new(packets: Packets) -> Self {
+        let sums = vec![0; packets.messages.len()];
+        Self {
+            packets,
+            sums,
+            count: 0,
+            gone: 0,
+        }
+    }
+
+    /// Does the work with the bytes of each. What goes out is encrypted first, and what came is looked at first.
+    fn work(&mut self, seal: &mut Option<Seal>, is_walked: bool, is_down: bool) {
+        for at in 0..self.count {
+            let length = if is_down {
+                self.packets.size
+            } else {
+                self.packets.lengths[at]
+            };
+            let bytes = &mut self.packets.at(at)[HEADS.min(length)..length];
+            if !is_down && is_walked {
+                self.sums[at] = std::hint::black_box(sum(bytes));
+            }
+            if let Some(seal) = seal {
+                seal(bytes);
+            }
+            if is_down && is_walked {
+                self.sums[at] = sum(bytes);
+            }
+        }
+    }
+}
+
+/// Threads that do the work with the bytes. Loads go round: to one of them, and from there back.
+struct Helpers {
+    to: Vec<Sender<Load>>,
+    from: Receiver<Load>,
+    turn: usize,
+}
+
+impl Helpers {
+    fn new(plan: Plan, loads: impl Iterator<Item = Load>) -> Self {
+        let (back, from) = channel();
+        let to: Vec<_> = (0..plan.helpers)
+            .map(|_| {
+                let (to, work) = channel::<Load>();
+                let back = back.clone();
+                spawn(move || {
+                    be_urgent(plan.is_urgent);
+                    let mut seal = sealing(plan.work);
+                    for mut load in work {
+                        load.work(&mut seal, true, plan.is_down);
+                        if back.send(load).is_err() {
+                            return;
+                        }
+                    }
+                });
+                to
+            })
+            .collect();
+        for load in loads {
+            if plan.is_down {
+                to[0].send(load).expect("a helper");
+            } else {
+                back.send(load).expect("room");
+            }
+        }
+        Self { to, from, turn: 0 }
+    }
+
+    /// Gives one away and gets another that is done.
+    fn change(&mut self, load: Load) -> Load {
+        self.turn = (self.turn + 1) % self.to.len();
+        self.to[self.turn].send(load).expect("a helper");
+        self.from.recv().expect("a helper")
+    }
+}
+
+fn be_urgent(is_urgent: bool) {
+    if is_urgent {
+        // SAFETY: it takes two numbers, and this thread has no other class.
+        unsafe { pthread_set_qos_class_self_np(0x21, 0) };
+    }
+}
+
 /// The other end of the connection.
 pub fn answer(device: c_int, plan: Plan) {
     let Plan {
@@ -335,25 +425,23 @@ pub fn answer(device: c_int, plan: Plan) {
         batch,
         acks,
         is_down,
-        is_urgent,
         work,
+        helpers,
+        ..
     } = plan;
-    if is_urgent {
-        // SAFETY: it takes two numbers, and this thread has no other class.
-        unsafe { pthread_set_qos_class_self_np(0x21, 0) };
-    }
+    be_urgent(plan.is_urgent);
     let is_walked = work != Work::Nothing;
     let mut sealing = sealing(work);
-    let mut came = Packets::new(device, KIND + mtu, batch);
+    let mut came = Load::new(Packets::new(device, KIND + mtu, batch));
     let (program, mut next, scale, largest) = loop {
         if STAGE.load(Relaxed) == 2 {
             return;
         }
         wait(device, 50);
-        let count = came.take();
+        let count = came.packets.take();
         let said = (0..count).filter_map(|at| {
-            let length = came.lengths[at];
-            hear(&came.at(at)[..length], false)
+            let length = came.packets.lengths[at];
+            hear(&came.packets.at(at)[..length])
         });
         let Some(said) = said.into_iter().find(|said| said.flags & 2 != 0) else {
             continue;
@@ -373,26 +461,41 @@ pub fn answer(device: c_int, plan: Plan) {
     let mut first = Packets::new(device, HEADS + 8, 1);
     let most = ((mtu - 40) as u16).to_be_bytes();
     first.at(0)[HEADS..].copy_from_slice(&[2, 4, most[0], most[1], 3, 3, WINDOW.1, 0]);
-    head(first.at(0), program, 0, next, 0x12, 8, false);
-    first.send(1);
+    head(first.at(0), program, 0, next, 0x12, 8, 0);
+    first.send(0, 1);
 
     let mut bare = Packets::new(device, HEADS, 1);
     let payload = largest.min(mtu - 40);
     PAYLOAD.store(payload as u64, Relaxed);
-    let mut going = Packets::new(device, HEADS + payload, batch);
+    // Loads that wait while others are worked on.
+    let more = |size| (0..2 * helpers + 1).map(move |_| Load::new(Packets::new(device, size, batch)));
+    let mut going = Load::new(Packets::new(device, HEADS + payload, batch));
+    going.count = batch;
+    going.gone = batch;
+    let mut helpers = (helpers > 0).then(|| {
+        if is_down {
+            let full = |mut load: Load| {
+                load.count = batch;
+                load
+            };
+            Helpers::new(plan, more(HEADS + payload).map(full))
+        } else {
+            Helpers::new(plan, more(KIND + mtu))
+        }
+    });
     // What is confirmed, what went out, and how much may be away.
     let (mut known, mut at, mut window, mut repeats) = (1_u32, 1_u32, 0_u32, 0);
     let (mut stage, mut since, mut quiet) = (0, 0, 0);
     while stage < 2 {
         note(&mut stage, &mut since);
-        let count = came.take();
+        let count = came.packets.take();
         CALLS.fetch_add(1, Relaxed);
         CAME.fetch_add(count as u64, Relaxed);
-        BYTES.fetch_add(came.lengths[..count].iter().sum::<usize>() as u64, Relaxed);
+        BYTES.fetch_add(came.packets.lengths[..count].iter().sum::<usize>() as u64, Relaxed);
         let mut owed = 0;
         for place in 0..count {
-            let length = came.lengths[place];
-            let Some(said) = hear(&came.at(place)[..length], is_walked && !is_down) else {
+            let length = came.packets.lengths[place];
+            let Some(said) = hear(&came.packets.at(place)[..length]) else {
                 continue;
             };
             // The system still asks for the end of connections that programs before this one left.
@@ -400,22 +503,23 @@ pub fn answer(device: c_int, plan: Plan) {
                 continue;
             }
             if said.flags & 2 != 0 {
-                first.send(1);
+                first.send(0, 1);
                 continue;
             }
             if said.bytes > 0 {
                 owed += 1;
-                if let Some(sealing) = &mut sealing {
-                    sealing(&mut came.at(place)[HEADS..length]);
-                }
                 // What is sent again may be cut in another way, and start before what is missing.
                 if next.wrapping_sub(said.place) < said.bytes {
                     next = said.place.wrapping_add(said.bytes);
+                } else {
+                    // Something is missing, and who sent it has to hear of that for each packet, or waits for long.
+                    AGAIN.fetch_add(1, Relaxed);
+                    owed = acks;
                 }
                 if owed == acks {
                     owed = 0;
-                    head(bare.at(0), program, 1, next, 0x10, 0, false);
-                    bare.send(1);
+                    head(bare.at(0), program, 1, next, 0x10, 0, 0);
+                    bare.send(0, 1);
                 }
             }
             let (more, room) = (said.heard.wrapping_sub(known), u32::from(said.window) << scale);
@@ -434,27 +538,39 @@ pub fn answer(device: c_int, plan: Plan) {
             window = room;
         }
         if owed > 0 {
-            head(bare.at(0), program, 1, next, 0x10, 0, false);
-            bare.send(1);
+            head(bare.at(0), program, 1, next, 0x10, 0, 0);
+            bare.send(0, 1);
+        }
+        // What came is worked on behind the answer, which says nothing of it.
+        if !is_down && is_walked && count > 0 {
+            came.count = count;
+            match &mut helpers {
+                Some(helpers) => came = helpers.change(came),
+                None => came.work(&mut sealing, true, false),
+            }
         }
         let away = at.wrapping_sub(known) as usize;
         let room = (window as usize).saturating_sub(away) / payload;
-        let count = room.min(batch).min(GATE - away.div_ceil(payload).min(GATE));
+        let mut count = room.min(batch).min(GATE - away.div_ceil(payload).min(GATE));
         if is_down && count > 0 {
-            if let Some(sealing) = &mut sealing {
-                let start = Instant::now();
-                for place in 0..count {
-                    sealing(&mut going.at(place)[HEADS..]);
+            if !is_walked {
+                going.gone = 0;
+            } else if going.gone == going.count {
+                match &mut helpers {
+                    Some(helpers) => going = helpers.change(going),
+                    None => going.work(&mut sealing, true, true),
                 }
-                if stage == 1 {
-                    SEALING.fetch_add(start.elapsed().as_nanos() as u64, Relaxed);
-                }
+                going.gone = 0;
             }
+            count = count.min(going.count - going.gone);
             for place in 0..count {
                 let from = at.wrapping_add((place * payload) as u32);
-                head(going.at(place), program, from, next, 0x10, 0, is_walked);
+                let here = going.gone + place;
+                let bytes = going.sums[here];
+                head(going.packets.at(here), program, from, next, 0x10, 0, bytes);
             }
-            let sent = going.send(count);
+            let sent = going.packets.send(going.gone, count);
+            going.gone += sent;
             at = at.wrapping_add((sent * payload) as u32);
             if sent == 0 {
                 wait(device, 1);
@@ -480,7 +596,7 @@ pub fn answer(device: c_int, plan: Plan) {
 /// `room` is how many bytes may wait to go out, or 0 for what the system thinks.
 pub fn carry(is_down: bool, room: c_int) -> Result<(TcpStream, JoinHandle<()>), Error> {
     let to = (std::net::Ipv4Addr::from(OTHER), PORT).into();
-    let stream = TcpStream::connect_timeout(&to, std::time::Duration::from_secs(5))?;
+    let stream = TcpStream::connect_timeout(&to, Duration::from_secs(5))?;
     if room > 0 {
         set_room(stream.as_raw_fd(), SEND_ROOM, room)?;
     }
@@ -594,13 +710,14 @@ pub extern "C" fn limits_answer(
     is_down: bool,
     is_urgent: bool,
     work: u32,
+    helpers: u32,
 ) -> c_int {
     limits_stage(2);
     let mut ends = ENDS.lock().expect("no thread broke");
     if let Some(thread) = ends.0.take() {
         let _ = thread.join();
     }
-    for number in [&BUSY, &FAILED, &AGAIN, &CAME, &CALLS, &BYTES, &PAYLOAD, &SEALING] {
+    for number in [&BUSY, &FAILED, &AGAIN, &CAME, &CALLS, &BYTES, &PAYLOAD] {
         number.store(0, Relaxed);
     }
     WHY.store(0, Relaxed);
@@ -614,6 +731,7 @@ pub extern "C" fn limits_answer(
         is_down,
         is_urgent,
         work: [Work::Nothing, Work::Sums, Work::Ring, Work::AwsLc][work.min(3) as usize],
+        helpers: helpers as usize,
     };
     ends.0 = Some(spawn(move || answer(device, plan)));
     why.unwrap_or(0)
@@ -628,7 +746,7 @@ pub extern "C" fn limits_stage(stage: u8) {
 /// One of the numbers: nanoseconds that the answering thread worked, those of the whole program, packets that came, calls
 /// for them, losses, failed calls, and the last reason for one; the bytes that came, and those that go into a packet; and of
 /// the device the size of packets, the room for what waits to be read, and how many packets may wait;
-/// what `counted` gives; and the nanoseconds of encryption.
+/// and what `counted` gives.
 #[unsafe(no_mangle)]
 pub extern "C" fn limits_number(which: u32) -> u64 {
     match which {
@@ -646,7 +764,6 @@ pub extern "C" fn limits_number(which: u32) -> u64 {
         10 => option(DEVICE.load(Relaxed), 0xffff, READ_ROOM) as u64,
         11 => option(DEVICE.load(Relaxed), 2, 16) as u64,
         12..16 => counted()[which as usize - 12],
-        16 => SEALING.load(Relaxed),
         _ => 0,
     }
 }
@@ -678,13 +795,29 @@ pub extern "C" fn limits_carry_stop() {
     }
 }
 
-/// Measures what encrypts, and writes the table as text that ends with a 0. It is cut if there is too little room.
+static TABLE: Mutex<String> = Mutex::new(String::new());
+
+/// Measures what encrypts, on a thread of its own, and some time after this has come back. So nobody waits for it then.
+#[unsafe(no_mangle)]
+pub extern "C" fn limits_ciphers(seconds: f64) {
+    spawn(move || {
+        sleep(Duration::from_secs_f64(seconds));
+        let before = counted();
+        let text = ciphers::all(&[4_000], 10);
+        let after = counted();
+        let [_, cycles, _, fast] = std::array::from_fn(|at| (after[at] - before[at]) as f64);
+        let text = format!("{text}{cycles:.0} cycles, {fast:.0} of them on fast cores\n");
+        *TABLE.lock().expect("no thread broke") = text;
+    });
+}
+
+/// Writes that table as text that ends with a 0. It is cut if there is too little room.
 ///
 /// # Safety
 /// `to` has to have room for so many bytes, and more than none.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn limits_ciphers(to: *mut c_char, room: usize) {
-    let text = ciphers::all(&[4_000, 16_000]);
+pub unsafe extern "C" fn limits_table(to: *mut c_char, room: usize) {
+    let text = TABLE.lock().expect("no thread broke");
     let count = text.len().min(room - 1);
     // SAFETY: there is room for so many and one more, as the caller says.
     unsafe {

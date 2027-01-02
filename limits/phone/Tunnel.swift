@@ -27,11 +27,12 @@ final class Tunnel: NEPacketTunnelProvider {
         let reply = { (text: String) in completionHandler?(Data(text.utf8)) ?? () }
         let words = String(decoding: message, as: UTF8.self).split(separator: " ").map(String.init)
         switch words.first {
-        case "plan" where words.count == 7:
+        case "plan" where words.count == 8:
             let numbers = words.dropFirst().compactMap { UInt32($0) }
-            guard numbers.count == 6 else { return reply("not a plan") }
+            guard numbers.count == 7 else { return reply("not a plan") }
             let why = limits_answer(
-                device, numbers[0], numbers[1], numbers[2], numbers[3] == 1, numbers[4] == 1, numbers[5])
+                device, numbers[0], numbers[1], numbers[2], numbers[3] == 1, numbers[4] == 1, numbers[5],
+                numbers[6])
             reply("ready \(why)")
         case "begin":
             before = Self.counted()
@@ -43,15 +44,18 @@ final class Tunnel: NEPacketTunnelProvider {
             // The thread notes what it did as soon as it sees that.
             DispatchQueue.global().asyncAfter(deadline: .now() + 0.2) {
                 let numbers = [limits_number(0), counted[0]] + (2...11).map { limits_number($0) } + [Self.memory()]
-                    + counted[1...] + [limits_number(16)]
+                    + counted[1...]
                 reply(numbers.map(String.init).joined(separator: " "))
             }
+        case "mtu":
+            reply("\(Int32(truncatingIfNeeded: limits_number(9)))")
         case "ciphers":
-            DispatchQueue.global(qos: .userInitiated).async {
-                var bytes = [CChar](repeating: 0, count: 8192)
-                limits_ciphers(&bytes, bytes.count)
-                reply(String(cString: bytes))
-            }
+            limits_ciphers(1)
+            reply("")
+        case "table":
+            var bytes = [CChar](repeating: 0, count: 4096)
+            limits_table(&bytes, bytes.count)
+            reply(String(cString: bytes))
         default:
             reply("what?")
         }

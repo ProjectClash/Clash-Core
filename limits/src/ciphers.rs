@@ -5,12 +5,12 @@ use std::time::{Duration, Instant};
 
 /// Both libraries have the same way to be asked.
 macro_rules! measure {
-    ($out:ident, $name:literal, $library:ident, $cipher:ident, $key:literal, $size:expr) => {{
+    ($out:ident, $name:literal, $library:ident, $cipher:ident, $key:literal, $size:expr, $time:expr) => {{
         use $library::aead::{Aad, LessSafeKey, Nonce, UnboundKey, $cipher};
         let key = LessSafeKey::new(UnboundKey::new(&$cipher, &[7; $key]).expect("a key"));
         let nonce = || Nonce::assume_unique_for_key([1; 12]);
         let mut bytes = vec![0_u8; $size];
-        let sealed = speed($size, || {
+        let sealed = speed($size, $time, || {
             let tag = key.seal_in_place_separate_tag(nonce(), Aad::empty(), &mut bytes);
             black_box(tag.expect("a tag").as_ref());
         });
@@ -19,8 +19,8 @@ macro_rules! measure {
         key.seal_in_place_append_tag(nonce(), Aad::empty(), &mut whole)
             .expect("a tag");
         let mut copy = whole.clone();
-        let copied = speed($size, || black_box(&mut copy).copy_from_slice(black_box(&whole)));
-        let opened = speed($size, || {
+        let copied = speed($size, $time, || black_box(&mut copy).copy_from_slice(black_box(&whole)));
+        let opened = speed($size, $time, || {
             copy.copy_from_slice(&whole);
             black_box(
                 key.open_in_place(nonce(), Aad::empty(), &mut copy)
@@ -38,11 +38,11 @@ macro_rules! measure {
 }
 
 /// Gigabytes a second, as the median of eleven times.
-fn speed(size: usize, mut once: impl FnMut()) -> f64 {
+fn speed(size: usize, milliseconds: u64, mut once: impl FnMut()) -> f64 {
     let mut found: Vec<f64> = (0..11)
         .map(|_| {
             let (start, mut count) = (Instant::now(), 0);
-            while start.elapsed() < Duration::from_millis(40) {
+            while start.elapsed() < Duration::from_millis(milliseconds) {
                 (0..64).for_each(|_| once());
                 count += 64;
             }
@@ -53,16 +53,16 @@ fn speed(size: usize, mut once: impl FnMut()) -> f64 {
     found[5]
 }
 
-/// Measures all of them with chunks of these lengths, and gives a table.
-pub fn all(sizes: &[usize]) -> String {
+/// Measures all of them with chunks of these lengths, eleven times for so long, and gives a table.
+pub fn all(sizes: &[usize], milliseconds: u64) -> String {
     let mut out = "library    cipher              bytes | sealed, GB/s | opened, GB/s\n".to_owned();
     for &size in sizes {
-        measure!(out, "ring", ring, AES_128_GCM, 16, size);
-        measure!(out, "aws-lc-rs", aws_lc_rs, AES_128_GCM, 16, size);
-        measure!(out, "ring", ring, AES_256_GCM, 32, size);
-        measure!(out, "aws-lc-rs", aws_lc_rs, AES_256_GCM, 32, size);
-        measure!(out, "ring", ring, CHACHA20_POLY1305, 32, size);
-        measure!(out, "aws-lc-rs", aws_lc_rs, CHACHA20_POLY1305, 32, size);
+        measure!(out, "ring", ring, AES_128_GCM, 16, size, milliseconds);
+        measure!(out, "aws-lc-rs", aws_lc_rs, AES_128_GCM, 16, size, milliseconds);
+        measure!(out, "ring", ring, AES_256_GCM, 32, size, milliseconds);
+        measure!(out, "aws-lc-rs", aws_lc_rs, AES_256_GCM, 32, size, milliseconds);
+        measure!(out, "ring", ring, CHACHA20_POLY1305, 32, size, milliseconds);
+        measure!(out, "aws-lc-rs", aws_lc_rs, CHACHA20_POLY1305, 32, size, milliseconds);
     }
     out
 }

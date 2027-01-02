@@ -5,7 +5,7 @@
 //!
 //! Of the bytes, nothing is done with them (`bare`), or the sum of each packet is added up as well (`walked`), or each
 //! packet is encrypted with AES-128-GCM before that, too (`sealed`), which takes as long as to decrypt it,
-//! or that with another library (`quick`).
+//! or that with another library (`quick`), or by other threads (`helped1`, `helped2`).
 //!
 //! `sudo limits [SIZES [PACKETS IN A CALL [SECONDS [ROUNDS]]]]` measures them in turn, such as `sudo limits 1500,4064 1,32
 //! 3 5`, and `limits ciphers` only what encrypts. Only for macOS. Nothing else should run.
@@ -60,8 +60,12 @@ fn one(words: &[String]) {
         "bare" => Work::Nothing,
         "walked" => Work::Sums,
         "sealed" => Work::Ring,
-        _ => Work::AwsLc,
+        "quick" => Work::AwsLc,
+        _ => Work::Ring,
     };
+    let helpers = words[3]
+        .strip_prefix("helped")
+        .map_or(0, |count| count.parse().unwrap());
     let plan = Plan {
         mtu,
         batch,
@@ -69,6 +73,7 @@ fn one(words: &[String]) {
         is_down,
         is_urgent: false,
         work,
+        helpers,
     };
     let seconds: f64 = words[4].parse().unwrap();
     let (device, name) = open();
@@ -124,7 +129,7 @@ fn look_at_memory() {
 fn main() {
     let words: Vec<String> = std::env::args().skip(1).collect();
     if words.first().is_some_and(|word| word == "ciphers") {
-        return print!("{}", ciphers::all(&[1_400, 4_000, 16_000, 32_000, 65_000]));
+        return print!("{}", ciphers::all(&[1_400, 4_000, 16_000, 32_000, 65_000], 40));
     }
     if words.len() == 5 {
         return one(&words);
@@ -142,7 +147,7 @@ fn main() {
             for batch in &batches {
                 all.push([size, batch, way, "bare", &seconds]);
             }
-            for work in ["walked", "sealed", "quick"] {
+            for work in ["walked", "sealed", "helped1", "helped2"] {
                 all.push([size, &batches[batches.len() - 1], way, work, &seconds]);
             }
         }
