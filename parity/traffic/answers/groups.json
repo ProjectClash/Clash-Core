@@ -1,0 +1,510 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "cases": {
+    "fallback/disable-udp": {
+      "read": [
+        "\u0000\u0000\u0000\u0001$packets:re: x"
+      ],
+      "web": [
+        "#1 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ]
+    },
+    "fallback/first-works": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "#2 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "fallback/in-select": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "#2 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "fallback/no-page": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>"
+      ]
+    },
+    "fallback/nobody-works": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "fallback/of-groups": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "#2 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "fallback/packets": {
+      "read": [
+        "\u0000\u0000\u0000\u0001$packets:re: x"
+      ],
+      "web": [
+        "#1 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ]
+    },
+    "fallback/scheme": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>"
+      ]
+    },
+    "fallback/status": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "#2 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "fallback/status-wrong": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>"
+      ],
+      "web": [
+        "#1 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ]
+    },
+    "fallback/works": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "#2 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "load-balance/consistent-hashing-works": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>",
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>",
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "#2 GET / HTTP/1.1 | host: $web | user-agent: test <>",
+        "#3 GET / HTTP/1.1 | host: $web | user-agent: test <>",
+        "#4 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "load-balance/disable-udp": {
+      "read": [
+        "\u0000\u0000\u0000\u0001$packets:re: x"
+      ],
+      "web": [
+        "#1 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ]
+    },
+    "load-balance/of-groups": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>",
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>",
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>",
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>",
+        "#2 GET / HTTP/1.1 | host: $web | user-agent: test <>",
+        "#3 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "load-balance/packets": {
+      "read": [
+        "\u0000\u0000\u0000\u0001$packets:re: x"
+      ],
+      "web": [
+        "#1 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ]
+    },
+    "load-balance/round-robin-works": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>",
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>",
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "#2 GET / HTTP/1.1 | host: $web | user-agent: test <>",
+        "#3 GET / HTTP/1.1 | host: $web | user-agent: test <>",
+        "#4 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "load-balance/sticky-sessions": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>",
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>",
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "#2 GET / HTTP/1.1 | host: $web | user-agent: test <>",
+        "#3 GET / HTTP/1.1 | host: $web | user-agent: test <>",
+        "#4 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "load-balance/turns": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>",
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>",
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>",
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>",
+        "#2 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "load-balance/turns-of-packets": {
+      "read": [
+        "<waits>"
+      ]
+    },
+    "members/all": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "#2 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "members/exclude-filter": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "members/exclude-type": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "members/filter": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "members/nobody": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>"
+      ]
+    },
+    "members/nobody-usual": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "names/disable-udp": {
+      "read": [
+        "code 2 qr rd ? which.example. 1"
+      ]
+    },
+    "names/picked": {
+      "read": [
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000201"
+      ],
+      "names": [
+        "names/udp: A which.example."
+      ]
+    },
+    "names/picked-tcp": {
+      "read": [
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000201"
+      ],
+      "names": [
+        "names/tcp: A which.example."
+      ]
+    },
+    "names/refused": {
+      "read": [
+        "code 2 qr rd ? which.example. 1"
+      ]
+    },
+    "names/refused-tcp": {
+      "read": [
+        "code 2 qr rd ? which.example. 1"
+      ]
+    },
+    "names/works": {
+      "read": [
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000201"
+      ],
+      "web": [
+        "#1 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ],
+      "names": [
+        "names/udp: A which.example."
+      ]
+    },
+    "names/works-tcp": {
+      "read": [
+        "code 0 qr aa rd ra ? which.example. 1 = which.example. 1 1 60 c0000201"
+      ],
+      "web": [
+        "#1 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ],
+      "names": [
+        "names/tcp: A which.example."
+      ]
+    },
+    "rules/packets": {
+      "read": [
+        "\u0000\u0000\u0000\u0001$packets:re: x"
+      ],
+      "web": [
+        "#1 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ]
+    },
+    "rules/pass": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "rules/pass-works": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "#2 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "select/first": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>"
+      ]
+    },
+    "select/global": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "select/is-not-tested": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>"
+      ]
+    },
+    "select/named-default": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "select/packets": {
+      "read": [
+        "\u0000\u0000\u0000\u0001$packets:re: x"
+      ]
+    },
+    "select/picked": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "select/picked-case": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>"
+      ]
+    },
+    "select/picked-group": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "select/picked-nobody": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "url-test/disable-udp": {
+      "read": [
+        "\u0000\u0000\u0000\u0001$packets:re: x"
+      ],
+      "web": [
+        "#1 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ]
+    },
+    "url-test/first-works": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "#2 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "url-test/in-select": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "#2 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "url-test/no-page": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>"
+      ]
+    },
+    "url-test/nobody-works": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "url-test/of-groups": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "#2 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "url-test/packets": {
+      "read": [
+        "\u0000\u0000\u0000\u0001$packets:re: x"
+      ],
+      "web": [
+        "#1 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ]
+    },
+    "url-test/scheme": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>"
+      ]
+    },
+    "url-test/status": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "#2 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "url-test/status-wrong": {
+      "read": [
+        "HTTP/1.1 502 Bad Gateway | connection: close | content-length: 0",
+        "<ends>"
+      ],
+      "web": [
+        "#1 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>"
+      ]
+    },
+    "url-test/unified-delay": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "#1 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "#2 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    },
+    "url-test/works": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 5",
+        "hello<ends>"
+      ],
+      "web": [
+        "#1 HEAD /empty HTTP/1.1 | host: $web | user-agent: Go-http-client/1.1 <>",
+        "#2 GET / HTTP/1.1 | host: $web | user-agent: test <>"
+      ]
+    }
+  }
+}
