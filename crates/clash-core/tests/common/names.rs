@@ -425,9 +425,9 @@ pub async fn both() -> io::Result<(UdpSocket, TcpListener)> {
     }
 }
 
-/// Starts the servers. Gives their names and ports.
+/// Starts the servers, and one of VLESS beside them, which notes what it is asked for as they do. Gives their names and ports.
 pub async fn serve(notes: &Notes) -> io::Result<Vec<(&'static str, u16)>> {
-    let mut ports = Vec::new();
+    let mut ports = vec![("vless", super::vless::serve(notes).await?)];
     for (name, number) in [("names", 1), ("others", 2)] {
         let (packets, listener) = both().await?;
         ports.push((name, listener.local_addr()?.port()));

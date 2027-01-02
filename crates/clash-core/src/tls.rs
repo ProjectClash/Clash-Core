@@ -32,7 +32,6 @@ pub(crate) static CRYPTO: LazyLock<Arc<CryptoProvider>> =
 ///
 /// # Panics
 /// Panics if the system has none, as nothing that is secret could be made then.
-#[allow(dead_code, reason = "the protocols of proxies will need it")]
 pub fn random(out: &mut [u8]) {
     CRYPTO
         .secure_random

@@ -3,13 +3,16 @@ package main
 import (
 	"bufio"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -20,11 +23,16 @@ import (
 	"github.com/metacubex/mihomo/config"
 	C "github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/hub/executor"
+	mihomolog "github.com/metacubex/mihomo/log"
+	"github.com/metacubex/mihomo/tunnel/statistic"
 )
 
 // TrafficCases is one file of what clients say to the core.
 type TrafficCases struct {
 	Cases map[string]TrafficCase `json:"cases"`
+	// Tells is whether the answers say what the core has on its list once the script is over, and why it did not get to a
+	// target.
+	Tells bool `json:"tells,omitempty"`
 }
 
 // TrafficCase is a profile and a client's script. Each character of a script stands for one byte. $MIXED, $HTTP, $SOCKS
@@ -45,8 +53,15 @@ type TrafficAnswers struct {
 type TrafficAnswer struct {
 	Read []string `json:"read"`
 	Web  []string `json:"web,omitempty"`
-	// What the servers of DNS were asked, in the order of the alphabet.
+	// What the servers of DNS and the one of VLESS were asked, in the order of the alphabet.
 	Names []string `json:"names,omitempty"`
+	Told
+}
+
+// Told is what a core says itself, in the order of the alphabet.
+type Told struct {
+	Connections []string `json:"connections,omitempty"`
+	Errors      []string `json:"errors,omitempty"`
 }
 
 const patience = 7 * time.Second
@@ -64,7 +79,7 @@ func answerTraffic(cases *TrafficCases, reference string) (*TrafficAnswers, erro
 		wait.Go(func() {
 			room <- struct{}{}
 			defer func() { <-room }()
-			answer, err := answerScript(held)
+			answer, err := answerScript(held, cases.Tells)
 			mutex.Lock()
 			defer mutex.Unlock()
 			if err != nil {
@@ -90,13 +105,64 @@ func serveProfile(home string) error {
 	if err != nil {
 		return err
 	}
+	errors := watchErrors()
 	executor.ApplyConfig(parsed, true)
 	fmt.Println("ready")
-	_, err = io.Copy(io.Discard, input)
-	return err
+	for {
+		// Whoever asks sends a line.
+		if _, err := input.ReadString('\n'); err != nil {
+			return nil
+		}
+		text, err := json.Marshal(Told{Connections: listConnections(), Errors: errors()})
+		if err != nil {
+			return err
+		}
+		fmt.Printf("%s%s\n", toldMark, text)
+	}
 }
 
-func answerScript(held TrafficCase) (answer TrafficAnswer, err error) {
+const toldMark = "told "
+
+// watchErrors notes why targets are not reached from now on. Each is given once, as how often it is tried depends on time.
+func watchErrors() func() []string {
+	lines := mihomolog.Subscribe()
+	var mutex sync.Mutex
+	known := map[string]bool{}
+	go func() {
+		for line := range lines {
+			if _, what, found := strings.Cut(line.Payload, "] dial "); found {
+				mutex.Lock()
+				known[what] = true
+				mutex.Unlock()
+			}
+		}
+	}()
+	return func() []string {
+		mutex.Lock()
+		defer mutex.Unlock()
+		return slices.Sorted(maps.Keys(known))
+	}
+}
+
+func listConnections() []string {
+	list := statistic.DefaultManager.Snapshot()
+	up, down := int64(0), int64(0)
+	lines := []string{}
+	for _, one := range list.Connections {
+		to := one.Metadata
+		address := ""
+		if to.DstIP.IsValid() {
+			address = to.DstIP.String()
+		}
+		lines = append(lines, fmt.Sprintf("%s %s %s/%s:%d by %s rule %s(%s) up %d down %d", to.Type, to.NetWork, to.Host, address, to.DstPort,
+			strings.Join(one.Chain, " < "), one.Rule, one.RulePayload, one.UploadTotal.Load(), one.DownloadTotal.Load()))
+	}
+	up, down = list.UploadTotal, list.DownloadTotal
+	slices.Sort(lines)
+	return append(lines, fmt.Sprintf("total up %d down %d", up, down))
+}
+
+func answerScript(held TrafficCase, tells bool) (answer TrafficAnswer, err error) {
 	world, err := newWorld()
 	if err != nil {
 		return answer, err
@@ -142,11 +208,41 @@ func answerScript(held TrafficCase) (answer TrafficAnswer, err error) {
 			break
 		}
 	}
-	go func() { _, _ = io.Copy(io.Discard, lines) }()
+	told := make(chan string, 1)
+	go func() {
+		for {
+			line, err := lines.ReadString('\n')
+			if text, found := strings.CutPrefix(line, toldMark); found {
+				told <- text
+			}
+			if err != nil {
+				close(told)
+				return
+			}
+		}
+	}()
 	if strings.Contains(held.Profile, "$DNS") {
 		waitForNames(world.fill("$DNS"))
 	}
-	answer.Read, err = world.play(held.Script)
+	answer.Read, err = world.play(held.Script, func() error {
+		if !tells {
+			return nil
+		}
+		time.Sleep(settling)
+		if _, err := io.WriteString(input, "\n"); err != nil {
+			return err
+		}
+		if err := json.Unmarshal([]byte(<-told), &answer.Told); err != nil {
+			return err
+		}
+		for _, lines := range [][]string{answer.Connections, answer.Errors} {
+			for index, line := range lines {
+				lines[index] = world.hide(isSource.ReplaceAllString(line, "$1$$client -->"))
+			}
+			slices.Sort(lines)
+		}
+		return nil
+	})
 	time.Sleep(settling)
 	world.mutex.Lock()
 	defer world.mutex.Unlock()
@@ -218,6 +314,9 @@ func newWorld() (*world, error) {
 		}
 	}()
 	if err := world.serveNames(); err != nil {
+		return nil, err
+	}
+	if err := world.serveVless(); err != nil {
 		return nil, err
 	}
 	for _, name := range []string{"nobody", "MIXED", "HTTP", "SOCKS", "OTHER", "DNS"} {
@@ -426,8 +525,153 @@ func (world *world) web(conn net.Conn) {
 	}
 }
 
-// play does what a script says. It gives what was read.
-func (world *world) play(script [][]string) ([]string, error) {
+// isSource finds where a client is in an error.
+var isSource = regexp.MustCompile(`(^|[ )])127\.0\.0\.1:\d+ -->`)
+
+// serveVless makes a server of VLESS with nothing around it. Whatever a target is called, it is on this machine. That others
+// understand what is said there is compared elsewhere; here it is about what goes to which server, and when.
+func (world *world) serveVless() error {
+	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		return err
+	}
+	world.listeners = append(world.listeners, listener)
+	world.name("vless", listener.Addr().(*net.TCPAddr).Port)
+	go func() {
+		for {
+			conn, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				defer conn.Close()
+				_ = world.vless(conn, bufio.NewReader(conn))
+			}()
+		}
+	}()
+	return nil
+}
+
+func (world *world) noteLookup(line string) {
+	world.mutex.Lock()
+	defer world.mutex.Unlock()
+	world.lookups = append(world.lookups, line)
+}
+
+// vlessTarget reads a port and the address or name behind it.
+func vlessTarget(reader io.Reader) (name string, port uint16, err error) {
+	head := make([]byte, 3)
+	if _, err = io.ReadFull(reader, head); err != nil {
+		return
+	}
+	length := map[byte]int{1: 4, 3: 16}[head[2]]
+	if head[2] == 2 {
+		count := make([]byte, 1)
+		if _, err = io.ReadFull(reader, count); err != nil {
+			return
+		}
+		length = int(count[0])
+	}
+	address := make([]byte, length)
+	if _, err = io.ReadFull(reader, address); err != nil {
+		return
+	}
+	name = string(address)
+	if head[2] != 2 {
+		name = net.IP(address).String()
+	}
+	return name, binary.BigEndian.Uint16(head), nil
+}
+
+func (world *world) vless(conn net.Conn, reader *bufio.Reader) error {
+	// The version, the user, how many additions there are, and what is asked for.
+	head := make([]byte, 19)
+	if _, err := io.ReadFull(reader, head); err != nil {
+		return err
+	}
+	if head[18] == 1 {
+		name, port, err := vlessTarget(reader)
+		if err != nil {
+			return err
+		}
+		world.noteLookup("vless/tcp " + name)
+		target, err := net.Dial("tcp4", fmt.Sprintf("127.0.0.1:%d", port))
+		if err != nil {
+			return err
+		}
+		defer target.Close()
+		if _, err := conn.Write([]byte{0, 0}); err != nil {
+			return err
+		}
+		go func() {
+			_, _ = io.Copy(target, reader)
+			_ = target.(*net.TCPConn).CloseWrite()
+		}()
+		_, err = io.Copy(conn, target)
+		return err
+	}
+	// Packets, each in a frame.
+	if _, err := conn.Write([]byte{0, 0}); err != nil {
+		return err
+	}
+	socket, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		return err
+	}
+	defer socket.Close()
+	go func() {
+		room := make([]byte, 65535)
+		for {
+			count, from, err := socket.ReadFromUDP(room)
+			if err != nil {
+				return
+			}
+			frame := binary.BigEndian.AppendUint16([]byte{0, 12, 0, 0, 2, 1, 2}, uint16(from.Port))
+			frame = binary.BigEndian.AppendUint16(append(frame, 1, 127, 0, 0, 1), uint16(count))
+			if _, err := conn.Write(append(frame, room[:count]...)); err != nil {
+				return
+			}
+		}
+	}()
+	for {
+		start := make([]byte, 7)
+		if _, err := io.ReadFull(reader, start); err != nil {
+			return err
+		}
+		name, port, err := vlessTarget(reader)
+		if err != nil {
+			return err
+		}
+		held := 7
+		if strings.Contains(name, ":") {
+			held = 19
+		}
+		// The first one has the number of the client behind its target, if that is known.
+		more := make([]byte, int(binary.BigEndian.Uint16(start))-5-held)
+		if _, err := io.ReadFull(reader, more); err != nil {
+			return err
+		}
+		length := make([]byte, 2)
+		if _, err := io.ReadFull(reader, length); err != nil {
+			return err
+		}
+		packet := make([]byte, binary.BigEndian.Uint16(length))
+		if _, err := io.ReadFull(reader, packet); err != nil {
+			return err
+		}
+		if start[4] == 1 {
+			line := "vless/udp " + name
+			if len(more) > 0 {
+				line += " numbered"
+			}
+			world.noteLookup(line)
+		}
+		_, _ = socket.WriteToUDP(packet, &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: int(port)})
+	}
+}
+
+// play does what a script says, and calls `over` while the client is still there. It gives what was read.
+func (world *world) play(script [][]string, over func() error) ([]string, error) {
 	var conn net.Conn
 	var reader *bufio.Reader
 	var packets net.PacketConn
@@ -518,5 +762,5 @@ func (world *world) play(script [][]string) ([]string, error) {
 			return read, err
 		}
 	}
-	return read, nil
+	return read, over()
 }

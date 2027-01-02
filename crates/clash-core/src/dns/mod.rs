@@ -465,7 +465,6 @@ pub enum Whose {
     /// One that rules ask for, or a client.
     Any,
     /// The server of a proxy.
-    #[allow(dead_code, reason = "no proxy is spoken to yet")]
     Proxy,
     /// A target that is connected to directly.
     Direct,

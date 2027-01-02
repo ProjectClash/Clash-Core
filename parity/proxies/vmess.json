@@ -1,0 +1,131 @@
+{
+  "servers": {
+    "tcp/auto": {
+      "listener": "type: vmess, users: [{uuid: made up}]",
+      "proxy": "type: vmess, udp: true, uuid: made up, alterId: 0, cipher: auto",
+      "wrong": [
+        "type: vmess, udp: true, uuid: another, alterId: 0, cipher: auto"
+      ],
+      "packets": 8000,
+      "loses-empty": true,
+      "is-checked": true
+    },
+    "tcp/aes-128-gcm": {
+      "listener": "type: vmess, users: [{uuid: made up}]",
+      "proxy": "type: vmess, udp: true, uuid: made up, alterId: 0, cipher: aes-128-gcm",
+      "wrong": [
+        "type: vmess, udp: true, uuid: another, alterId: 0, cipher: aes-128-gcm"
+      ],
+      "packets": 8000,
+      "loses-empty": true,
+      "is-checked": true
+    },
+    "tcp/chacha20-poly1305": {
+      "listener": "type: vmess, users: [{uuid: made up}]",
+      "proxy": "type: vmess, udp: true, uuid: made up, alterId: 0, cipher: chacha20-poly1305",
+      "wrong": [
+        "type: vmess, udp: true, uuid: another, alterId: 0, cipher: chacha20-poly1305"
+      ],
+      "packets": 8000,
+      "loses-empty": true,
+      "is-checked": true
+    },
+    "tcp/none": {
+      "listener": "type: vmess, users: [{uuid: made up}]",
+      "proxy": "type: vmess, udp: true, uuid: made up, alterId: 0, cipher: none",
+      "wrong": [
+        "type: vmess, udp: true, uuid: another, alterId: 0, cipher: none"
+      ],
+      "packets": 8000,
+      "loses-empty": true,
+      "is-checked": false
+    },
+    "tcp/zero": {
+      "listener": "type: vmess, users: [{uuid: made up}]",
+      "proxy": "type: vmess, udp: true, uuid: made up, alterId: 0, cipher: zero",
+      "wrong": [
+        "type: vmess, udp: true, uuid: another, alterId: 0, cipher: zero"
+      ],
+      "packets": 8000,
+      "loses-empty": true,
+      "is-checked": false
+    },
+    "tcp/padding": {
+      "listener": "type: vmess, users: [{uuid: made up}]",
+      "proxy": "type: vmess, udp: true, uuid: made up, alterId: 0, cipher: auto, global-padding: true, authenticated-length: true",
+      "wrong": [
+        "type: vmess, udp: true, uuid: another, alterId: 0, cipher: auto, global-padding: true, authenticated-length: true"
+      ],
+      "packets": 8000,
+      "loses-empty": true,
+      "is-checked": true
+    },
+    "tcp/xudp": {
+      "listener": "type: vmess, users: [{uuid: made up}]",
+      "proxy": "type: vmess, udp: true, uuid: made up, alterId: 0, cipher: auto, packet-encoding: xudp",
+      "wrong": [
+        "type: vmess, udp: true, uuid: another, alterId: 0, cipher: auto, packet-encoding: xudp"
+      ],
+      "packets": 8000,
+      "loses-empty": true,
+      "is-checked": true
+    },
+    "tcp/packetaddr": {
+      "listener": "type: vmess, users: [{uuid: made up}]",
+      "proxy": "type: vmess, udp: true, uuid: made up, alterId: 0, cipher: auto, packet-encoding: packetaddr",
+      "wrong": [
+        "type: vmess, udp: true, uuid: another, alterId: 0, cipher: auto, packet-encoding: packetaddr"
+      ],
+      "packets": 8000,
+      "loses-empty": true,
+      "is-checked": true
+    },
+    "tls": {
+      "listener": "type: vmess, users: [{uuid: made up}], certificate: $certificate, private-key: $key",
+      "proxy": "type: vmess, udp: true, uuid: made up, alterId: 0, cipher: none, tls: true, servername: server.example, fingerprint: $fingerprint",
+      "wrong": [
+        "type: vmess, udp: true, uuid: another, alterId: 0, cipher: none, tls: true, servername: server.example, fingerprint: $fingerprint",
+        "type: vmess, udp: true, uuid: made up, alterId: 0, cipher: none, tls: true, servername: server.example",
+        "type: vmess, udp: true, uuid: made up, alterId: 0, cipher: none"
+      ],
+      "packets": 8000,
+      "loses-empty": true,
+      "is-checked": true
+    },
+    "ws": {
+      "listener": "type: vmess, users: [{uuid: made up}], ws-path: /ws",
+      "proxy": "type: vmess, udp: true, uuid: made up, alterId: 0, cipher: auto, network: ws, ws-opts: {path: /ws}",
+      "wrong": [
+        "type: vmess, udp: true, uuid: another, alterId: 0, cipher: auto, network: ws, ws-opts: {path: /ws}"
+      ],
+      "packets": 8000,
+      "loses-empty": true,
+      "is-checked": false
+    },
+    "ws/tls": {
+      "listener": "type: vmess, users: [{uuid: made up}], certificate: $certificate, private-key: $key, ws-path: /ws",
+      "proxy": "type: vmess, udp: true, uuid: made up, alterId: 0, cipher: auto, tls: true, servername: server.example, fingerprint: $fingerprint, network: ws, ws-opts: {path: /ws}",
+      "wrong": [
+        "type: vmess, udp: true, uuid: made up, alterId: 0, cipher: auto, tls: true, servername: server.example, network: ws, ws-opts: {path: /ws}"
+      ],
+      "packets": 8000,
+      "loses-empty": true,
+      "is-checked": true
+    },
+    "grpc": {
+      "listener": "type: vmess, users: [{uuid: made up}], certificate: $certificate, private-key: $key, grpc-service-name: made-up",
+      "proxy": "type: vmess, udp: true, uuid: made up, alterId: 0, cipher: auto, tls: true, servername: server.example, fingerprint: $fingerprint, network: grpc, grpc-opts: {grpc-service-name: made-up}",
+      "wrong": [
+        "type: vmess, udp: true, uuid: another, alterId: 0, cipher: auto, tls: true, servername: server.example, fingerprint: $fingerprint, network: grpc, grpc-opts: {grpc-service-name: made-up}"
+      ],
+      "packets": 8000,
+      "loses-empty": true,
+      "is-checked": true
+    }
+  },
+  "refused": {
+    "type: vmess, udp: true, uuid: made up, alterId: 0, cipher: aes-129-gcm": "vmess: unsupported security type: aes-129-gcm",
+    "type: vmess, udp: true, uuid: made up, alterId: 0, cipher: auto, shadow-tls-opts: {version: 3, password: x}": "ShadowTLS requires TLS",
+    "type: vmess, udp: true, uuid: made up, alterId: 0, cipher: auto, tls: true, shadow-tls-opts: {version: 3, password: x}, jls-opts: {username: a, password: b}": "security modes are mutually exclusive: ShadowTLS, JLS"
+  }
+}

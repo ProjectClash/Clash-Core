@@ -18,7 +18,7 @@ use crate::config::raw::{FindProcessMode, Mode};
 use crate::config::{Config, HostValue, IpVersion, Outbound, Proxy, ProxyKind};
 use crate::dns::{self, Names, Resolver, Whose};
 use crate::log::Log;
-use crate::outbound::{self, Failure};
+use crate::outbound::{self, Failure, Until};
 use crate::packets::{BoxPackets, Connected, Packets};
 use crate::ports::Port;
 use crate::process;
@@ -148,14 +148,19 @@ impl Connections {
         open.values().cloned().collect()
     }
 
-    fn add(self: &Arc<Self>, session: Session, route: &Route, way: &Way) -> Guard {
+    fn add(
+        self: &Arc<Self>,
+        session: Session,
+        rule: Option<(RuleType, String)>,
+        way: &Way,
+    ) -> Guard {
         let open = Arc::new(Open {
             id: self.next.fetch_add(1, Ordering::Relaxed),
             session,
             chain: (way.chain.iter())
                 .map(|one| one.name().to_owned())
                 .collect(),
-            rule: route.rule.clone(),
+            rule,
             start: SystemTime::now(),
             traffic: Arc::default(),
             closed: Notify::new(),
@@ -165,6 +170,7 @@ impl Connections {
         Guard {
             all: Arc::clone(self),
             open,
+            is_within: false,
         }
     }
 }
@@ -174,27 +180,35 @@ pub struct Guard {
     all: Arc<Connections>,
     /// The connection.
     pub open: Arc<Open>,
+    /// Whether it leads to the server of a proxy. Its bytes are those of another connection, which has them in the total.
+    is_within: bool,
 }
 
 impl Guard {
+    /// What the bytes of the connection are counted in.
+    fn counters(&self) -> impl Iterator<Item = &Arc<Traffic>> {
+        let total = (!self.is_within).then_some(&self.all.total);
+        std::iter::once(&self.open.traffic).chain(total)
+    }
+
     /// Counts what goes through a stream to the target.
     fn count(&self, stream: BoxStream) -> BoxStream {
         Box::new(Counted {
             inner: stream,
-            counters: vec![Arc::clone(&self.open.traffic), Arc::clone(&self.all.total)],
+            counters: self.counters().cloned().collect(),
         })
     }
 
     /// Counts what went to the target.
     pub fn count_up(&self, count: usize) {
-        for traffic in [&self.open.traffic, &self.all.total] {
+        for traffic in self.counters() {
             traffic.up.fetch_add(count as u64, Ordering::Relaxed);
         }
     }
 
     /// Counts what came back.
     pub fn count_down(&self, count: usize) {
-        for traffic in [&self.open.traffic, &self.all.total] {
+        for traffic in self.counters() {
             traffic.down.fetch_add(count as u64, Ordering::Relaxed);
         }
     }
@@ -441,13 +455,15 @@ impl Tunnel {
         self: &Arc<Self>,
         station: &Arc<Station>,
         session: &Session,
-        end: Instant,
+        until: impl Into<Until<'_>>,
     ) -> Result<(BoxStream, Way), Failure> {
+        let until = until.into();
         let chain = self
             .stations
             .chain(station, Some(&session.connection), true);
         let proxy = self.last_of(&chain)?;
-        let opened = timeout_at(end, outbound::connect(self, proxy, session)).await;
+        let opened = outbound::connect(self, proxy, session, until);
+        let opened = timeout_at(until.end, opened).await;
         self.opened(chain.stations, Network::Tcp, opened)
     }
 
@@ -457,10 +473,12 @@ impl Tunnel {
         chain: Chain,
         session: &Session,
         to: IpAddr,
-        end: Instant,
+        until: impl Into<Until<'_>>,
     ) -> Result<(BoxPackets, Way), Failure> {
+        let until = until.into();
         let proxy = self.last_of(&chain)?;
-        let opened = timeout_at(end, outbound::packets(self, proxy, session, to)).await;
+        let opened = outbound::packets(self, proxy, session, to, until);
+        let opened = timeout_at(until.end, opened).await;
         self.opened(chain.stations, Network::Udp, opened)
     }
 
@@ -520,7 +538,7 @@ impl Tunnel {
         }
         let (stream, way) = self.dial(&route, &to).await?;
         self.tell(&session, &route, &way.chain);
-        let guard = self.connections.add(session, &route, &way);
+        let guard = self.add(session, &route, &way);
         let stream = guard.count(stream);
         Some((guard, stream))
     }
@@ -595,7 +613,7 @@ impl Tunnel {
         let opened = self.connect(&route.station, &to).await;
         let (stream, way) = opened.inspect_err(|why| self.tell_failure(&session, &route, why))?;
         self.tell(&session, &route, &way.chain);
-        let guard = self.connections.add(session, &route, &way);
+        let guard = self.add(session, &route, &way);
         Ok(Box::new(Holding(guard.count(stream), guard)))
     }
 
@@ -629,8 +647,52 @@ impl Tunnel {
         let opened = self.open_packets(chain, &session, ip, end).await;
         let (packets, way) = opened.inspect_err(|why| self.tell_failure(&session, &route, why))?;
         self.tell(&session, &route, &way.chain);
-        let guard = self.connections.add(session, &route, &way);
+        let guard = self.add(session, &route, &way);
         Ok((Box::new(Tracked { packets, guard }), to))
+    }
+
+    /// Finds what `dialer-proxy` names.
+    fn dialer(&self, name: &str) -> Result<&Arc<Station>, Failure> {
+        let station = self.stations.get(name);
+        station.ok_or_else(|| format!("proxyName[{name}] not found").into())
+    }
+
+    /// Puts what leads to the server of a proxy on the list, as a connection of its own.
+    fn add_within(&self, session: Session, way: &Way) -> Guard {
+        let mut guard = self.connections.add(session, None, way);
+        guard.is_within = true;
+        guard
+    }
+
+    /// Connects to the server of a proxy by what its `dialer-proxy` names.
+    pub(crate) async fn connect_by(
+        self: &Arc<Self>,
+        name: &str,
+        host: &str,
+        port: u16,
+        until: Until<'_>,
+    ) -> Result<BoxStream, Failure> {
+        let (station, session) = (self.dialer(name)?, Session::inner(host, port));
+        let (stream, way) = self.connect_until(station, &session, until).await?;
+        let guard = self.add_within(session, &way);
+        Ok(Box::new(Holding(guard.count(stream), guard)))
+    }
+
+    /// Opens a way for packets to the server of a proxy by what its `dialer-proxy` names.
+    pub(crate) async fn packets_by(
+        self: &Arc<Self>,
+        name: &str,
+        to: SocketAddr,
+        until: Until<'_>,
+    ) -> Result<BoxPackets, Failure> {
+        let station = self.dialer(name)?;
+        let mut session = Session::inner("", to.port());
+        session.connection.network = Network::Udp;
+        session.connection.dst_ip = Some(to.ip());
+        let chain = (self.stations).chain(station, Some(&session.connection), true);
+        let (packets, way) = self.open_packets(chain, &session, to.ip(), until).await?;
+        let guard = self.add_within(session, &way);
+        Ok(Box::new(Tracked { packets, guard }))
     }
 
     async fn dial(self: &Arc<Self>, route: &Route, session: &Session) -> Option<(BoxStream, Way)> {
@@ -714,7 +776,7 @@ impl Tunnel {
 
     /// Puts a connection on the list.
     pub(crate) fn add(&self, session: Session, route: &Route, way: &Way) -> Guard {
-        self.connections.add(session, route, way)
+        self.connections.add(session, route.rule.clone(), way)
     }
 
     /// Tells why a connection did not come about.

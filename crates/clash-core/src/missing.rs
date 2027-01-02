@@ -68,10 +68,8 @@ fn parts_on(config: &Config, knows_process: bool) -> Vec<String> {
     };
     let proxies: BTreeSet<_> = (config.outbounds.by_name.values())
         .filter_map(|outbound| match &**outbound {
-            Outbound::Proxy(proxy) if !outbound::is_spoken(proxy) => {
-                Some(format!("proxies of type {}", proxy.kind.name()))
-            }
-            _ => None,
+            Outbound::Proxy(proxy) => outbound::lacked(proxy),
+            Outbound::Group(_) => None,
         })
         .collect();
     let is_hasty = |outbound: &Arc<Outbound>| match &**outbound {

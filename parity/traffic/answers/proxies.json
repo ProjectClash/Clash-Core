@@ -1,0 +1,857 @@
+{
+  "reference": "github.com/metacubex/mihomo v1.19.36",
+  "cases": {
+    "dialer/direct": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello"
+      ],
+      "names": [
+        "vless/tcp 127.0.0.1"
+      ],
+      "connections": [
+        "HTTPS tcp /$echo by s rule Match() up 5 down 5",
+        "Inner tcp /$vless by DIRECT rule () up 31 down 7",
+        "total up 5 down 5"
+      ]
+    },
+    "dialer/group": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello"
+      ],
+      "names": [
+        "vless/tcp 127.0.0.1",
+        "vless/tcp 127.0.0.1"
+      ],
+      "connections": [
+        "HTTPS tcp /$echo by s rule Match() up 5 down 5",
+        "Inner tcp /$vless by t < g rule () up 31 down 7",
+        "total up 5 down 5"
+      ]
+    },
+    "dialer/name": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello"
+      ],
+      "names": [
+        "others/udp: A moved.example.",
+        "others/udp: AAAA moved.example.",
+        "vless/tcp 127.0.0.1",
+        "vless/tcp local.example"
+      ],
+      "connections": [
+        "HTTPS tcp /$echo by s rule Match() up 5 down 5",
+        "Inner tcp local.example/:%vless by t rule () up 31 down 7",
+        "total up 5 down 5"
+      ]
+    },
+    "dialer/name-by-direct": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello"
+      ],
+      "names": [
+        "names/udp: A local.example.",
+        "names/udp: AAAA local.example.",
+        "vless/tcp 127.0.0.1"
+      ],
+      "connections": [
+        "HTTPS tcp /$echo by s rule Match() up 5 down 5",
+        "Inner tcp local.example/:%vless by DIRECT rule () up 31 down 7",
+        "total up 5 down 5"
+      ]
+    },
+    "dialer/packets": {
+      "read": [
+        "\u0000\u0000\u0000\u0001$packets:re: hello"
+      ],
+      "names": [
+        "vless/tcp 127.0.0.1",
+        "vless/udp 127.0.0.1 numbered"
+      ],
+      "connections": [
+        "Inner tcp /$vless by t rule () up 48 down 27",
+        "Socks5 udp /$packets by s rule Match() up 5 down 9",
+        "total up 5 down 9"
+      ]
+    },
+    "dialer/packets-of-none": {
+      "read": [
+        "\u0000\u0000\u0000\u0001$packets:re: hello"
+      ],
+      "names": [
+        "vless/tcp 127.0.0.1",
+        "vless/udp 127.0.0.1 numbered"
+      ],
+      "connections": [
+        "Inner tcp /$vless by t rule () up 48 down 27",
+        "Socks5 udp /$packets by s rule Match() up 5 down 9",
+        "total up 5 down 9"
+      ]
+    },
+    "dialer/proxy": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello"
+      ],
+      "names": [
+        "vless/tcp 127.0.0.1",
+        "vless/tcp far.example"
+      ],
+      "connections": [
+        "HTTPS tcp far.example/:%echo by s rule Match() up 5 down 5",
+        "Inner tcp /$vless by t rule () up 39 down 7",
+        "total up 5 down 5"
+      ]
+    },
+    "dialer/three": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello"
+      ],
+      "names": [
+        "vless/tcp 127.0.0.1",
+        "vless/tcp 127.0.0.1",
+        "vless/tcp 127.0.0.1"
+      ],
+      "connections": [
+        "HTTPS tcp /$echo by s rule Match() up 5 down 5",
+        "Inner tcp /$vless by t rule () up 31 down 7",
+        "Inner tcp /$vless by u rule () up 57 down 9",
+        "total up 5 down 5"
+      ]
+    },
+    "dns/by-rules": {
+      "read": [
+        "code 0 qr aa rd ra ? local.example. 1 = local.example. 1 1 60 7f000001"
+      ],
+      "names": [
+        "names/tcp: A local.example.",
+        "vless/tcp 127.0.0.1"
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ]
+    },
+    "dns/not-taken": {
+      "read": [
+        "code 2 qr rd ? local.example. 1"
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ]
+    },
+    "dns/tcp": {
+      "read": [
+        "code 0 qr aa rd ra ? local.example. 1 = local.example. 1 1 60 7f000001"
+      ],
+      "names": [
+        "names/tcp: A local.example.",
+        "vless/tcp 127.0.0.1"
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ]
+    },
+    "dns/udp": {
+      "read": [
+        "code 0 qr aa rd ra ? local.example. 1 = local.example. 1 1 60 7f000001"
+      ],
+      "names": [
+        "names/udp: A local.example.",
+        "vless/udp 127.0.0.1"
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ]
+    },
+    "fails/dialer/missing": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "<ends>"
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "g (match Match/) $client --> $echo error: $vless connect error: proxyName[nowhere] not found"
+      ]
+    },
+    "fails/dialer/missing-packets": {
+      "read": [
+        "<waits>"
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "g (match Match/) $client --> $packets error: $vless connect error: proxyName[nowhere] not found"
+      ]
+    },
+    "fails/dialer/no-port": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "<ends>"
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "s (match Match/) $client --> $echo error: 127.0.0.1:70000 connect error: dial tcp 127.0.0.1:0: connect: connection refused"
+      ]
+    },
+    "fails/dialer/reject": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "<ends>"
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "s (match Match/) $client --> $echo error: EOF"
+      ]
+    },
+    "fails/less-than-no-port": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "<ends>"
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "s (match Match/) $client --> $echo error: 127.0.0.1:-1 connect error: dial tcp: address -1: invalid port"
+      ]
+    },
+    "fails/port-0": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "<ends>"
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "s (match Match/) $client --> $echo error: 127.0.0.1:0 connect error: dial tcp 127.0.0.1:0: connect: connection refused"
+      ]
+    },
+    "fails/trojan/broken-name": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "<ends>"
+      ],
+      "names": [
+        "others/udp: A fails.example.",
+        "others/udp: A fails.example.",
+        "others/udp: AAAA fails.example.",
+        "others/udp: AAAA fails.example."
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "s (match Match/) $client --> $echo error: fails.example:%vless connect error: dns resolve failed: couldn't find ip"
+      ]
+    },
+    "fails/trojan/dialer-refused": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "<ends>"
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "s (match Match/) $client --> $echo error: $vless connect error: $nobody connect error: dial tcp $nobody: connect: connection refused"
+      ]
+    },
+    "fails/trojan/no-port": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "<ends>"
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "s (match Match/) $client --> $echo error: 127.0.0.1:70000 connect error: dial tcp: address 70000: invalid port"
+      ]
+    },
+    "fails/trojan/refused": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "<ends>"
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "s (match Match/) $client --> $echo error: $nobody connect error: dial tcp $nobody: connect: connection refused"
+      ]
+    },
+    "fails/trojan/refused-packets": {
+      "read": [
+        "<waits>"
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "s (match Match/) $client --> $packets error: $nobody connect error: dial tcp $nobody: connect: connection refused"
+      ]
+    },
+    "fails/trojan/unknown-name": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "<ends>"
+      ],
+      "names": [
+        "others/udp: A empty.example.",
+        "others/udp: AAAA empty.example."
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "s (match Match/) $client --> local.example:%echo error: empty.example:%vless connect error: dns resolve failed: couldn't find ip"
+      ]
+    },
+    "fails/vless/dialer-refused": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "<ends>"
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "s (match Match/) $client --> $echo error: $vless connect error: $nobody connect error: dial tcp $nobody: connect: connection refused"
+      ]
+    },
+    "fails/vless/no-port": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "<ends>"
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "s (match Match/) $client --> $echo error: 127.0.0.1:70000 connect error: dial tcp: address 70000: invalid port"
+      ]
+    },
+    "fails/vless/refused": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "<ends>"
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "s (match Match/) $client --> $echo error: $nobody connect error: dial tcp $nobody: connect: connection refused"
+      ]
+    },
+    "fails/vless/refused-packets": {
+      "read": [
+        "<waits>"
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "s (match Match/) $client --> $packets error: $nobody connect error: dial tcp $nobody: connect: connection refused"
+      ]
+    },
+    "fails/vmess/dialer-refused": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "<ends>"
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "s (match Match/) $client --> $echo error: $vless connect error: $nobody connect error: dial tcp $nobody: connect: connection refused"
+      ]
+    },
+    "fails/vmess/no-port": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "<ends>"
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "s (match Match/) $client --> $echo error: 127.0.0.1:70000 connect error: dial tcp: address 70000: invalid port"
+      ]
+    },
+    "fails/vmess/refused": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "<ends>"
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "s (match Match/) $client --> $echo error: $nobody connect error: dial tcp $nobody: connect: connection refused"
+      ]
+    },
+    "fails/vmess/refused-packets": {
+      "read": [
+        "<waits>"
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "s (match Match/) $client --> $packets error: $nobody connect error: dial tcp $nobody: connect: connection refused"
+      ]
+    },
+    "group/fallback": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello"
+      ],
+      "names": [
+        "vless/tcp 127.0.0.1",
+        "vless/tcp far.example"
+      ],
+      "connections": [
+        "HTTPS tcp far.example/:%echo by s < g rule Match() up 5 down 5",
+        "total up 5 down 5"
+      ]
+    },
+    "group/fallback-packets": {
+      "read": [
+        "\u0000\u0000\u0000\u0001$packets:re: hello"
+      ],
+      "names": [
+        "vless/tcp 127.0.0.1",
+        "vless/udp 127.0.0.1 numbered"
+      ],
+      "connections": [
+        "Socks5 udp /$packets by s < g rule Match() up 5 down 9",
+        "total up 5 down 9"
+      ]
+    },
+    "group/load-balance": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello"
+      ],
+      "names": [
+        "vless/tcp 127.0.0.1",
+        "vless/tcp far.example"
+      ],
+      "connections": [
+        "HTTPS tcp far.example/:%echo by s < g rule Match() up 5 down 5",
+        "total up 5 down 5"
+      ]
+    },
+    "group/load-balance-packets": {
+      "read": [
+        "\u0000\u0000\u0000\u0001$packets:re: hello"
+      ],
+      "names": [
+        "vless/tcp 127.0.0.1",
+        "vless/udp 127.0.0.1 numbered"
+      ],
+      "connections": [
+        "Socks5 udp /$packets by s < g rule Match() up 5 down 9",
+        "total up 5 down 9"
+      ]
+    },
+    "group/select": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello"
+      ],
+      "names": [
+        "vless/tcp far.example"
+      ],
+      "connections": [
+        "HTTPS tcp far.example/:%echo by s < g rule Match() up 5 down 5",
+        "total up 5 down 5"
+      ]
+    },
+    "group/select-packets": {
+      "read": [
+        "\u0000\u0000\u0000\u0001$packets:re: hello"
+      ],
+      "names": [
+        "vless/udp 127.0.0.1 numbered"
+      ],
+      "connections": [
+        "Socks5 udp /$packets by s < g rule Match() up 5 down 9",
+        "total up 5 down 9"
+      ]
+    },
+    "group/url-test": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello"
+      ],
+      "names": [
+        "vless/tcp 127.0.0.1",
+        "vless/tcp far.example"
+      ],
+      "connections": [
+        "HTTPS tcp far.example/:%echo by s < g rule Match() up 5 down 5",
+        "total up 5 down 5"
+      ]
+    },
+    "group/url-test-packets": {
+      "read": [
+        "\u0000\u0000\u0000\u0001$packets:re: hello"
+      ],
+      "names": [
+        "vless/tcp 127.0.0.1",
+        "vless/udp 127.0.0.1 numbered"
+      ],
+      "connections": [
+        "Socks5 udp /$packets by s < g rule Match() up 5 down 9",
+        "total up 5 down 9"
+      ]
+    },
+    "group/within": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello"
+      ],
+      "names": [
+        "vless/tcp 127.0.0.1"
+      ],
+      "connections": [
+        "HTTPS tcp /$echo by s < h < g rule Match() up 5 down 5",
+        "total up 5 down 5"
+      ]
+    },
+    "packets/address": {
+      "read": [
+        "\u0000\u0000\u0000\u0001$packets:re: hello"
+      ],
+      "names": [
+        "vless/udp 127.0.0.1 numbered"
+      ],
+      "connections": [
+        "Socks5 udp /$packets by s rule Match() up 5 down 9",
+        "total up 5 down 9"
+      ]
+    },
+    "packets/again": {
+      "read": [
+        "\u0000\u0000\u0000\u0001$packets:re: hello",
+        "\u0000\u0000\u0000\u0001$packets:re: hello"
+      ],
+      "names": [
+        "vless/udp 127.0.0.1 numbered"
+      ],
+      "connections": [
+        "Socks5 udp /$packets by s rule Match() up 10 down 18",
+        "total up 10 down 18"
+      ]
+    },
+    "packets/name": {
+      "read": [
+        "\u0000\u0000\u0000\u0001$packets:re: hello"
+      ],
+      "names": [
+        "names/udp: A local.example.",
+        "names/udp: AAAA local.example.",
+        "vless/udp 127.0.0.1 numbered"
+      ],
+      "connections": [
+        "Socks5 udp local.example/$packets by s rule Match() up 5 down 9",
+        "total up 5 down 9"
+      ]
+    },
+    "packets/not-taken": {
+      "read": [
+        "\u0000\u0000\u0000\u0001$packets:re: hello"
+      ],
+      "connections": [
+        "Socks5 udp /$packets by DIRECT rule () up 5 down 9",
+        "total up 5 down 9"
+      ]
+    },
+    "packets/not-taken-by-next": {
+      "read": [
+        "<waits>"
+      ],
+      "connections": [
+        "total up 5 down 0"
+      ]
+    },
+    "packets/unknown-name": {
+      "read": [
+        "<waits>"
+      ],
+      "names": [
+        "names/udp: A fails.example.",
+        "names/udp: A fails.example.",
+        "names/udp: AAAA fails.example.",
+        "names/udp: AAAA fails.example."
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "s (match Match/) $client --> fails.example:%packets error: can't resolve ip: couldn't find ip"
+      ]
+    },
+    "server/in-hosts": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello"
+      ],
+      "names": [
+        "vless/tcp 127.0.0.1"
+      ],
+      "connections": [
+        "HTTPS tcp /$echo by s rule Match() up 5 down 5",
+        "total up 5 down 5"
+      ]
+    },
+    "server/name": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello"
+      ],
+      "names": [
+        "others/udp: A local.example.",
+        "others/udp: AAAA local.example.",
+        "vless/tcp 127.0.0.1"
+      ],
+      "connections": [
+        "HTTPS tcp /$echo by s rule Match() up 5 down 5",
+        "total up 5 down 5"
+      ]
+    },
+    "server/name-both": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello"
+      ],
+      "names": [
+        "others/udp: A local.example.",
+        "others/udp: AAAA local.example.",
+        "vless/tcp 127.0.0.1"
+      ],
+      "connections": [
+        "HTTPS tcp /$echo by s rule Match() up 5 down 5",
+        "total up 5 down 5"
+      ]
+    },
+    "server/name-v4": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello"
+      ],
+      "names": [
+        "others/udp: A local.example.",
+        "vless/tcp 127.0.0.1"
+      ],
+      "connections": [
+        "HTTPS tcp /$echo by s rule Match() up 5 down 5",
+        "total up 5 down 5"
+      ]
+    },
+    "server/name-v6-alone": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "<ends>"
+      ],
+      "connections": [
+        "total up 0 down 0"
+      ],
+      "errors": [
+        "s (match Match/) $client --> $echo error: six.example:%vless connect error: dns resolve failed: ipv6 disabled"
+      ]
+    },
+    "server/name-without-own": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello"
+      ],
+      "names": [
+        "names/udp: A local.example.",
+        "names/udp: AAAA local.example.",
+        "vless/tcp 127.0.0.1"
+      ],
+      "connections": [
+        "HTTPS tcp /$echo by s rule Match() up 5 down 5",
+        "total up 5 down 5"
+      ]
+    },
+    "server/packets": {
+      "read": [
+        "\u0000\u0000\u0000\u0001$packets:re: hello"
+      ],
+      "names": [
+        "others/udp: A local.example.",
+        "others/udp: AAAA local.example.",
+        "vless/udp 127.0.0.1 numbered"
+      ],
+      "connections": [
+        "Socks5 udp /$packets by s rule Match() up 5 down 9",
+        "total up 5 down 9"
+      ]
+    },
+    "through/address": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello"
+      ],
+      "names": [
+        "vless/tcp 127.0.0.1"
+      ],
+      "connections": [
+        "HTTPS tcp /$echo by s rule Match() up 5 down 5",
+        "total up 5 down 5"
+      ]
+    },
+    "through/alias": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello"
+      ],
+      "names": [
+        "vless/tcp far.example"
+      ],
+      "connections": [
+        "HTTPS tcp far.example/:%echo by s rule Match() up 5 down 5",
+        "total up 5 down 5"
+      ]
+    },
+    "through/asked-by-rule": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello"
+      ],
+      "names": [
+        "names/udp: A local.example.",
+        "names/udp: AAAA local.example.",
+        "vless/tcp local.example"
+      ],
+      "connections": [
+        "HTTPS tcp local.example/$echo by s rule IPCIDR(127.0.0.0/8) up 5 down 5",
+        "total up 5 down 5"
+      ]
+    },
+    "through/fake": {
+      "read": [
+        "code 0 qr aa rd ra ? far.example. 1 = far.example. 1 1 1 c6120004",
+        "\u0005\u0000",
+        "\u0005\u0000\u0000\u0001$MIXED:",
+        "hello"
+      ],
+      "names": [
+        "vless/tcp far.example"
+      ],
+      "connections": [
+        "Socks5 tcp far.example/:%echo by s rule Match() up 5 down 5",
+        "total up 5 down 5"
+      ]
+    },
+    "through/global": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello"
+      ],
+      "names": [
+        "vless/tcp 127.0.0.1"
+      ],
+      "connections": [
+        "HTTPS tcp /$echo by s < GLOBAL rule () up 5 down 5",
+        "total up 5 down 5"
+      ]
+    },
+    "through/hosts": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello"
+      ],
+      "names": [
+        "vless/tcp 127.0.0.1"
+      ],
+      "connections": [
+        "HTTPS tcp near.example/$echo by s rule Match() up 5 down 5",
+        "total up 5 down 5"
+      ]
+    },
+    "through/name": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello"
+      ],
+      "names": [
+        "vless/tcp far.example"
+      ],
+      "connections": [
+        "HTTPS tcp far.example/:%echo by s rule Match() up 5 down 5",
+        "total up 5 down 5"
+      ]
+    },
+    "through/nobody": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "<ends>"
+      ],
+      "names": [
+        "vless/tcp 127.0.0.1"
+      ],
+      "connections": [
+        "HTTPS tcp /$nobody by s rule Match() up 5 down 0",
+        "total up 5 down 0"
+      ]
+    },
+    "through/not-asked": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello"
+      ],
+      "names": [
+        "vless/tcp local.example"
+      ],
+      "connections": [
+        "HTTPS tcp local.example/:%echo by s rule Match() up 5 down 5",
+        "total up 5 down 5"
+      ]
+    },
+    "through/page": {
+      "read": [
+        "HTTP/1.1 200 OK | connection: close | content-length: 4",
+        "last<ends>"
+      ],
+      "web": [
+        "#1 GET /last HTTP/1.1 | host: far.example:%web | user-agent: test <>"
+      ],
+      "names": [
+        "vless/tcp far.example"
+      ],
+      "connections": [
+        "total up 65 down 61"
+      ]
+    },
+    "through/two": {
+      "read": [
+        "HTTP/1.1 200 Connection established",
+        "hello",
+        "and more"
+      ],
+      "names": [
+        "vless/tcp 127.0.0.1"
+      ],
+      "connections": [
+        "HTTPS tcp /$echo by s rule Match() up 13 down 13",
+        "total up 13 down 13"
+      ]
+    }
+  }
+}

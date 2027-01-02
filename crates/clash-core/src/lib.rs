@@ -26,7 +26,7 @@ mod process;
 mod providers;
 #[allow(
     dead_code,
-    reason = "`outbound` leads here with the first protocol that is spoken"
+    reason = "nobody asks for the address of a server and a way for packets to it before #92"
 )]
 mod proxies;
 pub mod rules;

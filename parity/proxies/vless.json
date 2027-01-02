@@ -1,0 +1,117 @@
+{
+  "servers": {
+    "tcp": {
+      "listener": "type: vless, users: [{uuid: made up}], allow-insecure: true",
+      "proxy": "type: vless, udp: true, uuid: made up",
+      "wrong": [
+        "type: vless, udp: true, uuid: another"
+      ],
+      "packets": 16200,
+      "loses-empty": true,
+      "is-checked": false
+    },
+    "tcp/uuid": {
+      "listener": "type: vless, users: [{uuid: other}, {uuid: 5f0c6a52-0000-4000-8000-00000000c0de}], allow-insecure: true",
+      "proxy": "type: vless, udp: true, uuid: 5f0c6a52-0000-4000-8000-00000000c0de",
+      "wrong": [
+        "type: vless, udp: true, uuid: made up"
+      ],
+      "packets": 16200,
+      "loses-empty": true,
+      "is-checked": false
+    },
+    "tcp/packetaddr": {
+      "listener": "type: vless, users: [{uuid: made up}], allow-insecure: true",
+      "proxy": "type: vless, udp: true, uuid: made up, packet-encoding: packetaddr",
+      "wrong": [
+        "type: vless, udp: true, uuid: another, packet-encoding: packetaddr"
+      ],
+      "packets": 16200,
+      "loses-empty": false,
+      "is-checked": false
+    },
+    "tls": {
+      "listener": "type: vless, users: [{uuid: made up}], certificate: $certificate, private-key: $key",
+      "proxy": "type: vless, udp: true, uuid: made up, tls: true, servername: server.example, fingerprint: $fingerprint",
+      "wrong": [
+        "type: vless, udp: true, uuid: another, tls: true, servername: server.example, fingerprint: $fingerprint",
+        "type: vless, udp: true, uuid: made up, tls: true, servername: server.example",
+        "type: vless, udp: true, uuid: made up, tls: true, servername: server.example, fingerprint: 0000000000000000000000000000000000000000000000000000000000000000",
+        "type: vless, udp: true, uuid: made up, tls: true, skip-cert-verify: true, name-cert-verify: other.example",
+        "type: vless, udp: true, uuid: made up"
+      ],
+      "packets": 16200,
+      "loses-empty": true,
+      "is-checked": true
+    },
+    "tls/any-certificate": {
+      "listener": "type: vless, users: [{uuid: made up}], certificate: $certificate, private-key: $key",
+      "proxy": "type: vless, udp: true, uuid: made up, tls: true, skip-cert-verify: true",
+      "wrong": [],
+      "packets": 16200,
+      "loses-empty": true,
+      "is-checked": true
+    },
+    "ws": {
+      "listener": "type: vless, users: [{uuid: made up}], allow-insecure: true, ws-path: /ws",
+      "proxy": "type: vless, udp: true, uuid: made up, network: ws, ws-opts: {path: /ws}",
+      "wrong": [
+        "type: vless, udp: true, uuid: another, network: ws, ws-opts: {path: /ws}",
+        "type: vless, udp: true, uuid: made up, network: ws, ws-opts: {path: /other}",
+        "type: vless, udp: true, uuid: made up"
+      ],
+      "packets": 16200,
+      "loses-empty": true,
+      "is-checked": false
+    },
+    "ws/upgrade": {
+      "listener": "type: vless, users: [{uuid: made up}], allow-insecure: true, ws-path: /ws",
+      "proxy": "type: vless, udp: true, uuid: made up, network: ws, ws-opts: {path: /ws, v2ray-http-upgrade: true}",
+      "wrong": [
+        "type: vless, udp: true, uuid: another, network: ws, ws-opts: {path: /ws, v2ray-http-upgrade: true}"
+      ],
+      "packets": 16200,
+      "loses-empty": true,
+      "is-checked": false
+    },
+    "ws/tls": {
+      "listener": "type: vless, users: [{uuid: made up}], certificate: $certificate, private-key: $key, ws-path: /ws",
+      "proxy": "type: vless, udp: true, uuid: made up, tls: true, servername: server.example, fingerprint: $fingerprint, network: ws, ws-opts: {path: /ws}",
+      "wrong": [
+        "type: vless, udp: true, uuid: made up, tls: true, servername: server.example, network: ws, ws-opts: {path: /ws}"
+      ],
+      "packets": 16200,
+      "loses-empty": true,
+      "is-checked": true
+    },
+    "grpc": {
+      "listener": "type: vless, users: [{uuid: made up}], certificate: $certificate, private-key: $key, grpc-service-name: made-up",
+      "proxy": "type: vless, udp: true, uuid: made up, tls: true, servername: server.example, fingerprint: $fingerprint, network: grpc, grpc-opts: {grpc-service-name: made-up}",
+      "wrong": [
+        "type: vless, udp: true, uuid: another, tls: true, servername: server.example, fingerprint: $fingerprint, network: grpc, grpc-opts: {grpc-service-name: made-up}",
+        "type: vless, udp: true, uuid: made up, tls: true, servername: server.example, network: grpc, grpc-opts: {grpc-service-name: made-up}"
+      ],
+      "packets": 16200,
+      "loses-empty": true,
+      "is-checked": true
+    },
+    "tls/own-certificate": {
+      "listener": "type: vless, users: [{uuid: made up}], certificate: $certificate, private-key: $key, client-auth-type: require-any",
+      "proxy": "type: vless, udp: true, uuid: made up, tls: true, servername: server.example, fingerprint: $fingerprint, certificate: own.pem, private-key: own.key",
+      "wrong": [
+        "type: vless, udp: true, uuid: made up, tls: true, servername: server.example, fingerprint: $fingerprint",
+        "type: vless, udp: true, uuid: made up, tls: true, servername: server.example, fingerprint: $fingerprint, certificate: ../own.pem, private-key: ../own.key",
+        "type: vless, udp: true, uuid: made up, tls: true, servername: server.example, fingerprint: $fingerprint, certificate: nothing.pem, private-key: own.key"
+      ],
+      "packets": 16200,
+      "loses-empty": true,
+      "is-checked": true
+    }
+  },
+  "refused": {
+    "type: vless, udp: true, uuid: made up, flow: xtls-rprx-direct": "unsupported xtls flow type: xtls-rprx-direct",
+    "type: vless, udp: true, uuid: made up, encryption: unheard-of": "invaild vless encryption value: unheard-of",
+    "type: vless, udp: true, uuid: made up, reality-opts: {public-key: short}, tls: true": "invalid REALITY public key",
+    "type: vless, udp: true, uuid: made up, shadow-tls-opts: {version: 3, password: x}": "ShadowTLS requires TLS"
+  }
+}

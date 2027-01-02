@@ -1,16 +1,24 @@
 //! The ways out.
 
 use std::collections::HashSet;
-use std::net::{IpAddr, SocketAddr};
+use std::io;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::path::PathBuf;
 use std::sync::{Arc, LazyLock, Mutex, OnceLock, PoisonError};
+use std::task::{Context, Poll, Waker};
 use std::time::Duration;
 
 use tokio::io::ReadBuf;
 use tokio::sync::mpsc;
+use tokio::time::Instant;
 
-use crate::config::{Proxy, ProxyKind};
+use crate::Error;
+use crate::config::proxy_options::SingMux;
+use crate::config::{IpVersion, Proxy, ProxyKind};
 use crate::dns::{Whose, serve};
 use crate::packets::{BoxPackets, Direct, Packets};
+use crate::proxies::address::{self, Address};
+use crate::proxies::{self, Opening, Protocol, Way};
 use crate::rules::Network;
 use crate::socket::Setup;
 use crate::stations::Station;
@@ -54,12 +62,20 @@ impl Failure {
 /// Whether packets can go out through a proxy.
 pub fn takes_udp(proxy: &Proxy) -> bool {
     use ProxyKind as K;
+    if matches!(proxy.kind, K::Pass | K::PassRule) {
+        return false;
+    }
+    // Packets share a connection then, unless that is only for streams.
+    let shares = |smux: &SingMux| smux.enabled && !smux.only_tcp;
     // Also those that this core cannot speak to yet. There it ends, as any other rule could lead around them.
-    !matches!(proxy.kind, K::Pass | K::PassRule)
+    proxies::of(&proxy.options).is_none_or(Protocol::takes_udp)
+        || proxy.smux.as_deref().is_some_and(shares)
 }
 
 /// What this core does with what goes to a proxy.
-enum Exit {
+enum Exit<'a> {
+    /// It is for the server of the proxy.
+    Server(&'a dyn Protocol),
     /// It goes straight on to its target.
     Direct,
     /// It ends here.
@@ -72,25 +88,97 @@ enum Exit {
 
 /// Finds the way out of a proxy, or says why there is none. This is the one place that knows which proxies can be spoken:
 /// whatever has no way here is refused, and no group goes around it.
-fn exit(proxy: &Proxy) -> Result<Exit, String> {
+fn exit(proxy: &Proxy) -> Result<Exit<'_>, String> {
     use ProxyKind as K;
     match proxy.kind {
         K::Direct | K::Compatible => Ok(Exit::Direct),
         K::Reject | K::PassRule | K::Pass => Ok(Exit::Nothing),
         K::RejectDrop => Ok(Exit::Drop),
         K::Dns => Ok(Exit::Dns),
-        kind => Err(format!("{} is not supported yet", kind.name())),
+        // A connection for each would get there as well, but the server may only take them together.
+        _ if proxy.smux.as_ref().is_some_and(|smux| smux.enabled) => Err(format!("smux{NOT_YET}")),
+        kind => match proxies::of(&proxy.options) {
+            Some(protocol) => Ok(Exit::Server(protocol)),
+            None => Err(format!("{}{NOT_YET}", kind.name())),
+        },
     }
 }
 
-/// Why this core cannot speak to a proxy, if it cannot.
+/// What is said of anything that this core cannot do yet.
+const NOT_YET: &str = " is not supported yet";
+
+/// Why this core cannot speak to a proxy, if it cannot. That takes a while, so that it is not for each connection.
 pub fn unspoken(proxy: &Proxy) -> Option<String> {
-    exit(proxy).err()
+    match exit(proxy) {
+        Ok(Exit::Server(protocol)) => undone(protocol),
+        Ok(_) => None,
+        Err(why) => Some(why),
+    }
 }
 
 /// Whether this core can speak to a proxy.
 pub fn is_spoken(proxy: &Proxy) -> bool {
-    exit(proxy).is_ok()
+    unspoken(proxy).is_none()
+}
+
+/// What this core lacks for a proxy, if it lacks something: its type, or one of its options.
+pub fn lacked(proxy: &Proxy) -> Option<String> {
+    let proxies = format!("proxies of type {}", proxy.kind.name());
+    let why = unspoken(proxy)?;
+    if proxies::of(&proxy.options).is_none() {
+        return Some(proxies);
+    }
+    let ends = [NOT_YET, ": not supported yet"];
+    let option = ends.iter().find_map(|end| why.strip_suffix(end));
+    Some(format!("{} of {proxies}", option.unwrap_or(&why)))
+}
+
+/// Leads nowhere.
+struct NoWay;
+
+impl Way for NoWay {
+    fn name(&self) -> String {
+        String::new()
+    }
+
+    fn stream(&self) -> Opening<'_, BoxStream> {
+        Box::pin(std::future::pending())
+    }
+
+    fn address(&self, _: Option<IpVersion>) -> Opening<'_, SocketAddr> {
+        Box::pin(std::future::pending())
+    }
+
+    fn packets(&self, _: SocketAddr) -> Opening<'_, BoxPackets> {
+        Box::pin(std::future::pending())
+    }
+
+    fn file(&self, _: &str) -> Result<PathBuf, Error> {
+        Err(Error("no file".to_owned()))
+    }
+}
+
+/// What the options of a proxy ask for that its protocol cannot do yet. Each protocol refuses that before it asks for the
+/// way to its server, so that it is known once it waits for that or says no.
+fn undone(protocol: &dyn Protocol) -> Option<String> {
+    let to = Address::Ip((Ipv4Addr::UNSPECIFIED, 0).into());
+    let mut opening = protocol.connect(&NoWay, to);
+    match opening
+        .as_mut()
+        .poll(&mut Context::from_waker(Waker::noop()))
+    {
+        Poll::Ready(Err(why)) if why.kind() == io::ErrorKind::Unsupported => Some(said(&why)),
+        _ => None,
+    }
+}
+
+/// What an error says behind the name of this core.
+fn said(why: &io::Error) -> String {
+    let text = why.to_string();
+    match text.strip_prefix("Clash Core: ") {
+        Some(bare) => bare.to_owned(),
+        None => text,
+    }
 }
 
 /// Whether what goes to such a proxy goes straight on to its target.
@@ -176,13 +264,174 @@ fn setup(tunnel: &Tunnel, proxy: &Proxy) -> Setup {
     Setup::new(&tunnel.config().profile, own)
 }
 
+/// By when something has to be open, and the way that it is a part of, if it leads to the server of a proxy.
+#[derive(Clone, Copy)]
+pub struct Until<'a> {
+    pub end: Instant,
+    above: Option<&'a ToServer<'a>>,
+}
+
+impl From<Instant> for Until<'_> {
+    fn from(end: Instant) -> Self {
+        Self { end, above: None }
+    }
+}
+
+/// The way to the server of a proxy: by ourselves, or through the proxy or group that `dialer-proxy` names. There is no other.
+pub struct ToServer<'a> {
+    tunnel: &'a Arc<Tunnel>,
+    proxy: &'a Proxy,
+    until: Until<'a>,
+    /// What went wrong on it. A protocol only hands on what that says.
+    failed: Mutex<Option<Failure>>,
+}
+
+impl<'a> ToServer<'a> {
+    /// Finds no way for a proxy whose server would be reached through the proxy itself. Groups may lead to that at any time.
+    fn new(tunnel: &'a Arc<Tunnel>, proxy: &'a Proxy, until: Until<'a>) -> Result<Self, Failure> {
+        let mut above = until.above;
+        while let Some(way) = above {
+            if std::ptr::eq(way.proxy, proxy) {
+                return Err(Failure {
+                    why: format!("dialer-proxy of {} leads back to it", proxy.name),
+                    is_final: true,
+                    lacks: None,
+                });
+            }
+            above = way.until.above;
+        }
+        Ok(Self {
+            tunnel,
+            proxy,
+            until,
+            failed: Mutex::default(),
+        })
+    }
+
+    /// What goes to the server on it has to be there as soon as what it is for.
+    fn until(&self) -> Until<'_> {
+        Until {
+            end: self.until.end,
+            above: Some(self),
+        }
+    }
+
+    fn setup(&self) -> Setup {
+        let mut setup = setup(self.tunnel, self.proxy);
+        let (host, _) = self.proxy.server();
+        // An address that only counts behind one interface says which.
+        if host.contains('%') {
+            setup.scope = crate::socket::scope(host);
+        }
+        setup
+    }
+
+    async fn open(&self) -> Result<BoxStream, Failure> {
+        let (tunnel, (host, number)) = (self.tunnel, self.proxy.server());
+        let port = u16::try_from(number);
+        if let Some(dialer) = self.proxy.dialer() {
+            // As in the reference, a port that is none is 0. Nobody is there.
+            let port = port.unwrap_or(0);
+            return (tunnel.connect_by(dialer, host, port, self.until())).await;
+        }
+        let setup = self.setup();
+        let all = (tunnel.names).find(tunnel, Whose::Proxy, host, setup.version);
+        let all = all.await.map_err(|why| why.of("dns resolve failed"))?;
+        let Ok(port) = port else {
+            return Err(format!("dial tcp: address {number}: invalid port").into());
+        };
+        Ok(Box::new(setup.dial(&all, port).await?))
+    }
+
+    async fn find(&self, version: Option<IpVersion>) -> Result<SocketAddr, Failure> {
+        let (tunnel, setup) = (self.tunnel, self.setup());
+        let (host, number) = self.proxy.server();
+        let version = version.unwrap_or(setup.version);
+        let ip = (tunnel.names).find_one(tunnel, Whose::Proxy, host, version);
+        let ip = ip.await?;
+        match u16::try_from(number) {
+            Ok(port) => Ok(setup.place(ip, port)),
+            Err(_) => Err(format!("address {number}: invalid port").into()),
+        }
+    }
+
+    async fn open_packets(&self, at: SocketAddr) -> Result<BoxPackets, Failure> {
+        if let Some(dialer) = self.proxy.dialer() {
+            return self.tunnel.packets_by(dialer, at, self.until()).await;
+        }
+        let socket = self.setup().packets(at.ip());
+        Ok(Box::new(Direct(socket.map_err(|why| why.to_string())?, ())))
+    }
+
+    /// Keeps what a failure says beside its words.
+    fn keep<T>(&self, opened: Result<T, Failure>) -> io::Result<T> {
+        opened.map_err(|failure| {
+            let why = io::Error::other(failure.why.clone());
+            *self.failed.lock().unwrap_or_else(PoisonError::into_inner) = Some(failure);
+            why
+        })
+    }
+
+    /// Why a protocol found no way to its target.
+    fn failure(self, why: &io::Error) -> Failure {
+        let failed = self.failed.into_inner();
+        let (is_final, lacks) = match failed.unwrap_or_else(PoisonError::into_inner) {
+            Some(below) => (below.is_final, below.lacks),
+            None => (why.kind() == io::ErrorKind::Unsupported, None),
+        };
+        Failure {
+            why: said(why),
+            is_final,
+            lacks,
+        }
+    }
+}
+
+impl Way for ToServer<'_> {
+    fn name(&self) -> String {
+        let (host, port) = self.proxy.server();
+        address::shown(host, port)
+    }
+
+    fn stream(&self) -> Opening<'_, BoxStream> {
+        Box::pin(async { self.keep(self.open().await) })
+    }
+
+    fn address(&self, version: Option<IpVersion>) -> Opening<'_, SocketAddr> {
+        Box::pin(async move { self.keep(self.find(version).await) })
+    }
+
+    fn packets(&self, at: SocketAddr) -> Opening<'_, BoxPackets> {
+        Box::pin(async move { self.keep(self.open_packets(at).await) })
+    }
+
+    fn file(&self, path: &str) -> Result<PathBuf, Error> {
+        self.tunnel.config().outbounds.files.find(path)
+    }
+}
+
+/// Where a connection goes, as the server of a proxy is told.
+fn target(session: &Session) -> Address<'_> {
+    let connection = &session.connection;
+    match (&*connection.host, connection.dst_ip) {
+        ("", Some(ip)) => Address::Ip(SocketAddr::new(ip.to_canonical(), connection.dst_port)),
+        (host, _) => Address::Name(host, connection.dst_port),
+    }
+}
+
 /// Opens a connection through an outbound.
 pub async fn connect(
     tunnel: &Arc<Tunnel>,
     proxy: &Proxy,
     session: &Session,
+    until: Until<'_>,
 ) -> Result<BoxStream, Failure> {
     match exit(proxy)? {
+        Exit::Server(protocol) => {
+            let way = ToServer::new(tunnel, proxy, until)?;
+            let opened = protocol.connect(&way, target(session)).await;
+            opened.map_err(|why| way.failure(&why))
+        }
         Exit::Direct => {
             Own::check(session)?;
             direct(tunnel, session, &setup(tunnel, proxy)).await
@@ -227,8 +476,18 @@ pub async fn packets(
     proxy: &Proxy,
     session: &Session,
     to: IpAddr,
+    until: Until<'_>,
 ) -> Result<BoxPackets, Failure> {
     match exit(proxy)? {
+        Exit::Server(protocol) => {
+            let way = ToServer::new(tunnel, proxy, until)?;
+            let connection = &session.connection;
+            let client = connection
+                .src_ip
+                .map(|ip| SocketAddr::new(ip, connection.src_port));
+            let opened = protocol.packets(&way, client).await;
+            opened.map_err(|why| way.failure(&why))
+        }
         Exit::Direct => {
             Own::check(session)?;
             let free = Free {

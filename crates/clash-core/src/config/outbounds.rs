@@ -1,16 +1,20 @@
 //! What a connection can go out through.
 
 use std::collections::{BTreeMap, HashMap};
+use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::fields::{self, Names};
 use super::groups::{Group, members_first};
 use super::proxy_options::{ProxyOptions, SingMux};
 use super::proxy_providers::ProxyProvider;
 use super::raw::Profile;
-use super::{Map, Surroundings, Value};
+use super::sources::Web;
+use super::{Map, Source, Surroundings, Value};
 use crate::Error;
 use crate::error::error;
+use crate::proxies::{self, Protocol};
 
 macro_rules! proxy_kinds {
     ($($(#[$meta:meta])* $kind:ident = $shown:literal $(, $name:literal)?;)+) => {
@@ -102,11 +106,27 @@ impl Proxy {
         }
     }
 
-    /// Reads one entry of `proxies`.
+    /// Reads a proxy of a provider.
     ///
     /// # Errors
-    /// Returns what does not fit.
+    /// Returns what does not fit, or what mihomo refuses.
     pub fn read(fields: &Map<Value>) -> Result<Self, Error> {
+        // Nobody says here where files may be. What is in one is looked at once a connection wants it.
+        let needs_file = AtomicBool::new(false);
+        Self::read_with(fields, |protocol| {
+            let checked = protocol.check(&|_| {
+                needs_file.store(true, Ordering::Relaxed);
+                error("a file of a provider")
+            });
+            checked.or_else(|why| needs_file.into_inner().then_some(()).ok_or(why))
+        })
+    }
+
+    /// Reads one entry of `proxies`. `check` refuses options that mihomo refuses when it reads a profile.
+    fn read_with(
+        fields: &Map<Value>,
+        check: impl FnOnce(&dyn Protocol) -> Result<(), Error>,
+    ) -> Result<Self, Error> {
         let Some(Value::Text(kind)) = fields.get("type") else {
             return error("missing type");
         };
@@ -114,6 +134,7 @@ impl Proxy {
             return error(format!("unsupport proxy type: {kind}"));
         };
         let options = ProxyOptions::read(kind, fields).map_err(Error)?;
+        proxies::of(&options).map_or(Ok(()), check)?;
         let name = options.common().map(|(name, _)| name.to_owned());
         let mut smux = None;
         if let Some(Value::Map(fields)) = fields.get("smux") {
@@ -132,6 +153,22 @@ impl Proxy {
         })
     }
 
+    /// The server it speaks to and its port, which may be any number. Those that have none there have no name for it.
+    pub(crate) fn server(&self) -> (&str, isize) {
+        macro_rules! of {
+            ($($kind:ident)+) => {
+                match &self.options {
+                    $(ProxyOptions::$kind(options) => (&options.server, options.port),)+
+                    _ => ("", 0),
+                }
+            };
+        }
+        of! {
+            AnyTls GostRelay Http Hysteria Hysteria2 Masque Mieru Naive OpenVpn ShadowQuic Shadowsocks ShadowsocksR
+            Snell Socks5 Ssh Sudoku Trojan TrustTunnel Tuic Vless Vmess
+        }
+    }
+
     /// The proxy or group its own connections go through, if the profile names one.
     #[must_use]
     pub fn dialer(&self) -> Option<&str> {
@@ -142,6 +179,34 @@ impl Proxy {
         }
         let (_, common) = self.options.common()?;
         Some(common.dialer_proxy.as_str()).filter(|name| !name.is_empty())
+    }
+}
+
+/// Where a profile may name files. That is known for as long as it is at work.
+#[derive(Debug, Default)]
+pub(crate) struct Files(Surroundings);
+
+impl Files {
+    fn of(surroundings: &Surroundings) -> Self {
+        Self(Surroundings {
+            home: surroundings.home.clone(),
+            safe_paths: surroundings.safe_paths.clone(),
+            ..Surroundings::default()
+        })
+    }
+
+    /// The path of a file that the profile names.
+    pub(crate) fn find(&self, path: &str) -> Result<PathBuf, Error> {
+        let web = Web {
+            url: String::new(),
+            proxy: String::new(),
+            header: Map::default(),
+            size_limit: 0,
+        };
+        match Source::read("file", path, web, &self.0)? {
+            Some(Source::File(path)) => Ok(path),
+            _ => error("no file"),
+        }
     }
 }
 
@@ -180,6 +245,8 @@ pub struct Outbounds {
     pub by_name: HashMap<String, Arc<Outbound>>,
     /// The providers of `proxy-providers`.
     pub providers: BTreeMap<String, ProxyProvider>,
+    /// The files that proxies name.
+    pub(crate) files: Files,
 }
 
 /// The name that is kept for the provider of all proxies.
@@ -187,7 +254,10 @@ const RESERVED: &str = "default";
 
 impl Outbounds {
     pub(super) fn read(profile: &Profile, surroundings: &Surroundings) -> Result<Self, Error> {
-        let mut all = Self::default();
+        let mut all = Self {
+            files: Files::of(surroundings),
+            ..Self::default()
+        };
         for (name, kind) in [
             ("DIRECT", ProxyKind::Direct),
             ("REJECT", ProxyKind::Reject),
@@ -201,8 +271,10 @@ impl Outbounds {
         }
         let mut names = Vec::new();
         for (at, fields) in profile.proxies.iter().enumerate() {
+            let files = &all.files;
             let proxy =
-                Proxy::read(fields).map_err(|why| Error(format!("proxy {at}: {}", why.0)))?;
+                Proxy::read_with(fields, |protocol| protocol.check(&|path| files.find(path)));
+            let proxy = proxy.map_err(|why| Error(format!("proxy {at}: {}", why.0)))?;
             let name = proxy.name.clone();
             if all.by_name.contains_key(&name) {
                 return error(format!("proxy {name} is the duplicate name"));

@@ -2,6 +2,8 @@
 
 #[allow(dead_code, reason = "only one test asks for names")]
 pub mod names;
+#[allow(dead_code, reason = "not every test goes through a proxy")]
+pub mod vless;
 
 use std::collections::BTreeMap;
 use std::fs;

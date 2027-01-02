@@ -1,0 +1,43 @@
+{
+  "servers": {
+    "tls": {
+      "listener": "type: trojan, users: [{password: made up}], certificate: $certificate, private-key: $key",
+      "proxy": "type: trojan, udp: true, password: made up, sni: server.example, fingerprint: $fingerprint",
+      "wrong": [
+        "type: trojan, udp: true, password: another, sni: server.example, fingerprint: $fingerprint",
+        "type: trojan, udp: true, password: made up, sni: server.example",
+        "type: trojan, udp: true, password: made up, sni: server.example, fingerprint: 0000000000000000000000000000000000000000000000000000000000000000",
+        "type: trojan, udp: true, password: made up, skip-cert-verify: true, name-cert-verify: other.example"
+      ],
+      "packets": 8000,
+      "loses-empty": false,
+      "is-checked": true
+    },
+    "ws": {
+      "listener": "type: trojan, users: [{password: made up}], certificate: $certificate, private-key: $key, ws-path: /ws",
+      "proxy": "type: trojan, udp: true, password: made up, sni: server.example, fingerprint: $fingerprint, network: ws, ws-opts: {path: /ws}",
+      "wrong": [
+        "type: trojan, udp: true, password: another, sni: server.example, fingerprint: $fingerprint, network: ws, ws-opts: {path: /ws}",
+        "type: trojan, udp: true, password: made up, sni: server.example, network: ws, ws-opts: {path: /ws}"
+      ],
+      "packets": 8000,
+      "loses-empty": false,
+      "is-checked": true
+    },
+    "grpc": {
+      "listener": "type: trojan, users: [{password: made up}], certificate: $certificate, private-key: $key, grpc-service-name: made-up",
+      "proxy": "type: trojan, udp: true, password: made up, sni: server.example, fingerprint: $fingerprint, network: grpc, grpc-opts: {grpc-service-name: made-up}",
+      "wrong": [
+        "type: trojan, udp: true, password: another, sni: server.example, fingerprint: $fingerprint, network: grpc, grpc-opts: {grpc-service-name: made-up}"
+      ],
+      "packets": 8000,
+      "loses-empty": false,
+      "is-checked": true
+    }
+  },
+  "refused": {
+    "type: trojan, udp: true, password: made up, ss-opts: {enabled: true}": "empty password",
+    "type: trojan, udp: true, password: made up, ss-opts: {enabled: true, method: unheard-of, password: x}": "cipher not supported",
+    "type: trojan, udp: true, password: made up, shadow-tls-opts: {version: 3, password: x}, jls-opts: {username: a, password: b}": "security modes are mutually exclusive: ShadowTLS, JLS"
+  }
+}
