@@ -29,6 +29,7 @@ mod process;
 )]
 mod proxies;
 pub mod rules;
+pub mod sniff;
 mod socket;
 pub mod stream;
 pub mod time;
