@@ -1,0 +1,65 @@
+{
+  "rounds": [
+    {
+      "id": "4c7b0c962ab89512",
+      "at": 1798886845,
+      "change": "fc278716f96f5a1cf2eb13c4eb1bc1efd448268cf898e172d3f6290349337240",
+      "base": "1debbfa6326e323f4ee26a141590eee2c1c604ee",
+      "reviewers": [
+        {
+          "name": "A",
+          "awake": true,
+          "planted": {
+            "file": "crates/clash-core/src/stations.rs",
+            "line": 1493,
+            "tests_tried": 4,
+            "tests_noticed": 4
+          },
+          "found": {
+            "title": "clash-core does not compile: the closure in the new test is written `move &&` instead of `move ||`",
+            "file": "crates/clash-core/src/stations.rs",
+            "line": 1493,
+            "why": "`small.spawn(move && drop(outermost))` is a syntax error: expected one of `async`, `|`, or `||`, found `&&`. The file has to parse before cfg(test) is looked at, so the library itself fails to build too, not only its tests, and with it every crate that depends on it. HEAD~1 builds. It should be `move || drop(outermost)`; with that the crate builds and the new test passes."
+          },
+          "tried": [
+            "Built HEAD~1 and HEAD: HEAD~1 compiles, HEAD does not (syntax error in stations.rs). Everything below was run on a scratch copy with only that line repaired to `move ||`.",
+            "Full clash-core test suite, clippy and fmt on the repaired copy: all pass.",
+            "20000 nested url-test groups, one and two members deep, each with a remembered fastest, let go on a 48 KiB stack from the outside in, inside out, shuffled, and through the tunnel alone: no overflow, everything freed, and what was below a group still held stayed whole.",
+            "8 threads with 48 KiB stacks each letting go of overlapping parts of 3000 nested groups at once, 30 rounds: no overflow, no leak.",
+            "Time: 1000x1000, 2000x1000, 2000x2000 groups x members took 38, 68, 124 ms; nesting of 5000, 10000, 20000, 40000 took 7, 14, 27, 71 ms (debug build). About linear in members.",
+            "Poisoned the memory lock of a group before letting go: still taken apart, no second panic.",
+            "Mutations: leaving out the remembered fastest, and not looping over what the inner ones held, both overflow in the new test. Arc::try_unwrap in place of Arc::into_inner goes unnoticed, as no test lets go from several threads; the code as written is right there."
+          ],
+          "failed": 0
+        },
+        {
+          "name": "B",
+          "awake": true,
+          "planted": {
+            "file": "crates/clash-core/src/stations.rs",
+            "line": 1491,
+            "tests_tried": 3,
+            "tests_noticed": 3
+          },
+          "found": {
+            "title": "The new test fails on the unchanged tree: it demands that the innermost proxy is gone while the outermost group is still held",
+            "file": "crates/clash-core/src/stations.rs",
+            "line": 1491,
+            "why": "After drop(tunnel) the test still holds `outermost` (g4999), which holds g4998 and so on down to `a`. So `a` must still be there, but the test asserts innermost.upgrade().is_none() and panics every time. CI and scripts/check.sh are red, and the part that matters, letting go of the chain on a 128 KiB stack, is never reached, so the new Drop has no working test. The check should be is_some(): what is still in use is not taken apart. As written, it demands the opposite of what was asked for. With is_some() the test passes, and it then overflows the stack if `fast` is left out of give_up or the loop is taken out."
+          },
+          "tried": [
+            "Ran the station tests on the unchanged tree: 19 pass, and the one this change adds, groups_within_groups_go_one_by_one, fails every time at its first check after drop(tunnel).",
+            "Turned that one check around (is_some) in a scratch copy: the test passes with the new Drop, so the code is right and the check is wrong.",
+            "With the check turned around, left `fast` out of give_up, and in another copy let each go from within: both overflow the small stack, so the test would notice these once it can get that far.",
+            "Let go of 2000, 4000 and 8000 layers of two groups that share all members, and 500 layers of 100, from several threads at once with 128 KiB of stack each: no overflow, all was freed, and time grew with the number of memberships (about 7, 14, 31 and 312 ms in a debug build).",
+            "Replaced Arc::into_inner by Arc::try_unwrap, which can let the last one go from within when two threads race: no test noticed, and neither did my threads, so this rests on the comment alone. Not reported, as I could not make it fail.",
+            "Replaced held.pop() by held.remove(0): no test noticed; 500 layers of 100 went from about 0.3 s to 3.6 s. The code as it is has no such cost, so this is only a note on what the tests do not watch.",
+            "Looked for other owning links between stations: the last test holds only a Weak, and providers hold lists that stations do not point back to. No test, limit or permission was removed, and there is no new dependency, unsafe block or private text."
+          ],
+          "failed": 0
+        }
+      ]
+    }
+  ],
+  "findings": []
+}

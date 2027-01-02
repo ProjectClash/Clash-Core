@@ -10,9 +10,9 @@ use crate::time::written;
 
 const INTEGER: u8 = 0x02;
 const BOOLEAN: u8 = 0x01;
-const BITS: u8 = 0x03;
+pub const BITS: u8 = 0x03;
 const OCTETS: u8 = 0x04;
-const NAME: u8 = 0x06;
+pub const NAME: u8 = 0x06;
 const SHORT_TIME: u8 = 0x17;
 const LONG_TIME: u8 = 0x18;
 pub const SEQUENCE: u8 = 0x30;
@@ -196,6 +196,56 @@ pub fn key(certificate: &[u8]) -> Option<SubjectPublicKeyInfoDer<'_>> {
     let before = fields;
     expect(&mut fields, SEQUENCE)?;
     Some(before[..before.len() - fields.len()].into())
+}
+
+/// Whether nothing of a certificate is missing or damaged, as far as Go looks at it before a server does: what is in it, how it
+/// is signed, said twice, and the signature. Go reads the names, the times and each extension as well. Here they only have to
+/// be there, as a server is who uses them.
+pub fn is_whole(certificate: &[u8]) -> bool {
+    fn read(mut certificate: &[u8]) -> Option<bool> {
+        let mut whole = expect(&mut certificate, SEQUENCE)?;
+        let mut fields = expect(&mut whole, SEQUENCE)?;
+        let version = match maybe(&mut fields, VERSION) {
+            None => 0,
+            Some(&[INTEGER, 1, version @ 0..=2]) => version,
+            Some(_) => return None,
+        };
+        let number = expect(&mut fields, INTEGER)?;
+        let signed = expect(&mut fields, SEQUENCE)?;
+        // By whom, when it is good, whose it is, and the key.
+        for _ in 0..4 {
+            expect(&mut fields, SEQUENCE)?;
+        }
+        // Numbers of both, which nobody uses.
+        maybe(&mut fields, 0x81);
+        maybe(&mut fields, 0x82);
+        let mut names = Vec::new();
+        if version == 2
+            && let Some(mut held) = maybe(&mut fields, EXTENSIONS)
+        {
+            let mut all = expect(&mut held, SEQUENCE)?;
+            while !all.is_empty() {
+                let mut one = expect(&mut all, SEQUENCE)?;
+                let name = expect(&mut one, NAME)?;
+                flag(&mut one)?;
+                expect(&mut one, OCTETS)?;
+                if name.is_empty() || names.contains(&name) {
+                    return None;
+                }
+                names.push(name);
+            }
+        }
+        let is_signed_so = expect(&mut whole, SEQUENCE)? == signed;
+        // The first byte says how many bits at the end are none.
+        let (none, signature) = expect(&mut whole, BITS)?.split_first()?;
+        let are_none = match signature.last() {
+            Some(last) => *none < 8 && last.trailing_zeros() >= u32::from(*none),
+            None => *none == 0,
+        };
+        let is_number = number.first().is_some_and(|first| *first < 0x80);
+        Some(certificate.is_empty() && is_number && is_signed_so && are_none)
+    }
+    read(certificate) == Some(true)
 }
 
 /// What a certificate is for: every name, with its kind. Gives none if it cannot be read.

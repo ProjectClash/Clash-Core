@@ -242,39 +242,63 @@ mod tests {
         }
     }
 
-    /// Who asks would be told to a server that takes it for something else, and may write it down.
+    /// All that speak over TLS, in this network.
+    fn over_tls(network: &str, certificate: &str) -> [ProxyOptions; 3] {
+        let server = || "a.test".to_owned();
+        let trojan = Trojan {
+            network: network.to_owned(),
+            server: server(),
+            skip_cert_verify: true,
+            certificate: certificate.to_owned(),
+            ..Trojan::default()
+        };
+        let vless = Vless {
+            network: network.to_owned(),
+            server: server(),
+            tls: true,
+            skip_cert_verify: true,
+            certificate: certificate.to_owned(),
+            ..Vless::default()
+        };
+        let vmess = Vmess {
+            network: network.to_owned(),
+            server: server(),
+            cipher: "auto".to_owned(),
+            tls: true,
+            skip_cert_verify: true,
+            certificate: certificate.to_owned(),
+            ..Vmess::default()
+        };
+        [
+            ProxyOptions::Trojan(Box::new(trojan)),
+            ProxyOptions::Vless(Box::new(vless)),
+            ProxyOptions::Vmess(Box::new(vmess)),
+        ]
+    }
+
+    /// One server whose certificate is no good does not take all others along, as in the reference.
+    #[tokio::test]
+    async fn our_own_certificate_is_read_for_a_connection_and_not_before() {
+        for options in over_tls("tcp", "no certificate") {
+            let protocol = of(&options).unwrap();
+            assert_eq!(protocol.check(&|_| unreachable!("no file")), Ok(()));
+            let (near, _server) = Near::new().await;
+            let opened = protocol.connect(&near, Address::Name("b.test", 80));
+            let opened = timeout(Duration::from_secs(1), opened).await.unwrap();
+            let why = opened.err().unwrap().to_string();
+            assert!(why.contains("parse certificate failed"), "{why}");
+        }
+    }
+
+    /// Who asks would be told to a server that takes it for something else, and may write it down. The reference looks at
+    /// it for `grpc`, and not for `h2`.
     #[tokio::test]
     async fn a_server_of_grpc_has_to_choose_its_protocol() {
         let key = rcgen::KeyPair::generate().unwrap();
         let own = rcgen::CertificateParams::new(vec!["a.test".to_owned()]).unwrap();
         let own = own.self_signed(&key).unwrap();
-        let grpc = || "grpc".to_owned();
-        let trojan = Trojan {
-            network: grpc(),
-            server: "a.test".to_owned(),
-            skip_cert_verify: true,
-            ..Trojan::default()
-        };
-        let vless = Vless {
-            network: grpc(),
-            server: "a.test".to_owned(),
-            tls: true,
-            skip_cert_verify: true,
-            ..Vless::default()
-        };
-        let vmess = Vmess {
-            network: grpc(),
-            server: "a.test".to_owned(),
-            cipher: "auto".to_owned(),
-            tls: true,
-            skip_cert_verify: true,
-            ..Vmess::default()
-        };
-        for options in [
-            ProxyOptions::Trojan(Box::new(trojan)),
-            ProxyOptions::Vless(Box::new(vless)),
-            ProxyOptions::Vmess(Box::new(vmess)),
-        ] {
+        let all = ["grpc", "h2"].map(|network| over_tls(network, "").map(|it| (network, it)));
+        for (network, options) in all.into_iter().flatten() {
             for chosen in ["h2", ""] {
                 let setup = ServerConfig::builder_with_provider(Arc::clone(&crate::tls::CRYPTO))
                     .with_safe_default_protocol_versions()
@@ -308,7 +332,7 @@ mod tests {
                 };
                 let (why, is_heard) = tokio::join!(client, heard);
                 // One that chose it hears more or less at once, whatever the protocol does first.
-                if !chosen.is_empty() {
+                if !chosen.is_empty() || network == "h2" {
                     assert_eq!(why, None);
                     continue;
                 }

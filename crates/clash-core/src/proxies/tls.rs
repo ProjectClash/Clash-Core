@@ -29,9 +29,7 @@ use rustls::crypto::verify_tls13_signature_with_raw_key;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, ServerName, UnixTime};
 use rustls::server::ParsedCertificate;
 use rustls::sign::{CertifiedKey, SingleCertAndKey};
-use rustls::{
-    CertificateError, ClientConfig, DigitallySignedStruct, InconsistentKeys, SignatureScheme,
-};
+use rustls::{CertificateError, ClientConfig, DigitallySignedStruct, SignatureScheme};
 use sha2::{Digest, Sha256};
 use tokio_rustls::TlsConnector;
 use webpki::{ExtendedKeyUsageValidator, KeyPurposeId, KeyPurposeIdIter, RawPublicKeyEntity};
@@ -286,14 +284,8 @@ impl ServerCertVerifier for Verifier {
 
 /// Our own certificate and its key: both the text itself, or both a path. Errors are shown and logged, so they say nothing of
 /// either, not even what was taken for a path.
-fn own(
-    options: &Options<'_>,
-    find: Find<'_>,
-) -> Result<(Vec<CertificateDer<'static>>, PrivateKeyDer<'static>), String> {
-    fn parse(
-        certificate: &str,
-        key: &str,
-    ) -> Result<(Vec<CertificateDer<'static>>, PrivateKeyDer<'static>), &'static str> {
+fn own(options: &Options<'_>, find: Find<'_>) -> Result<CertifiedKey, String> {
+    fn parse(certificate: &str, key: &str) -> Result<CertifiedKey, &'static str> {
         let (mut chain, mut others) = (Vec::new(), Vec::new());
         for (label, der) in blocks(certificate) {
             match label {
@@ -326,7 +318,7 @@ fn own(
         let (_, key) = found.swap_remove(at);
         // There are three ways to write one. The label does not say which, and one that is none of them says nothing.
         let key = PrivateKeyDer::try_from(key);
-        Ok((chain, key.map_err(|_| "tls: failed to parse private key")?))
+        fitting(chain, key.map_err(|_| NO_KEY)?)
     }
     let (certificate, key) = (options.certificate, options.private_key);
     parse(certificate, key).or_else(|as_text| {
@@ -355,16 +347,33 @@ fn plain(why: io::Error) -> io::Error {
     }
 }
 
-/// Puts our certificate and its key together. `rustls` would read all of the certificate, and refuse one of version 1.
+const NO_KEY: &str = "tls: failed to parse private key";
+
+/// Puts our certificate and its key together. `rustls` would read more of the certificate, and refuse one of version 1.
 fn fitting(
     chain: Vec<CertificateDer<'static>>,
     key: PrivateKeyDer<'static>,
-) -> Result<CertifiedKey, rustls::Error> {
-    let key = CRYPTO.key_provider.load_private_key(key)?;
-    let of_chain = chain.first().and_then(|own| issuer::key(own));
-    let of_chain = of_chain.ok_or(CertificateError::BadEncoding)?;
-    if key.public_key().is_some_and(|key| key != of_chain) {
-        return Err(InconsistentKeys::KeyMismatch.into());
+) -> Result<CertifiedKey, &'static str> {
+    // What kind it is of, all that says so, and the key itself. Go does not look at what comes behind them.
+    fn parts(key: &[u8]) -> Option<[&[u8]; 3]> {
+        let mut fields = issuer::expect(&mut &*key, issuer::SEQUENCE)?;
+        let whole = issuer::expect(&mut fields, issuer::SEQUENCE)?;
+        let kind = issuer::expect(&mut &*whole, issuer::NAME)?;
+        Some([kind, whole, issuer::expect(&mut fields, issuer::BITS)?])
+    }
+    let own = chain.first().filter(|own| issuer::is_whole(own));
+    let of_chain = own.and_then(|own| issuer::key(own));
+    let of_chain = of_chain.as_deref().and_then(parts);
+    let of_chain = of_chain.ok_or("x509: malformed certificate")?;
+    let key = (CRYPTO.key_provider.load_private_key(key)).map_err(|_| NO_KEY)?;
+    if let Some(public) = key.public_key() {
+        let public = parts(&public).ok_or(NO_KEY)?;
+        if public[0] != of_chain[0] {
+            return Err("tls: private key type does not match public key type");
+        }
+        if public != of_chain {
+            return Err("tls: private key does not match public key");
+        }
     }
     Ok(CertifiedKey::new(chain, key))
 }
@@ -377,8 +386,7 @@ impl Options<'_> {
             pin(self.fingerprint)?;
         }
         if !self.certificate.is_empty() || !self.private_key.is_empty() {
-            let (chain, key) = own(self, find).map_err(Error)?;
-            fitting(chain, key).map_err(|why| Error(why.to_string()))?;
+            own(self, find).map_err(Error)?;
         }
         Ok(())
     }
@@ -439,8 +447,7 @@ impl Options<'_> {
         let mut config = if self.certificate.is_empty() && self.private_key.is_empty() {
             builder.with_no_client_auth()
         } else {
-            let (chain, key) = own(self, find).map_err(io::Error::other)?;
-            let own = fitting(chain, key).map_err(io::Error::other)?;
+            let own = own(self, find).map_err(io::Error::other)?;
             builder.with_client_cert_resolver(Arc::new(SingleCertAndKey::from(own)))
         };
         // A session that goes on shows a server, and whoever looks on, who came before. The reference keeps none, either.
@@ -485,7 +492,7 @@ mod tests {
 
     use rcgen::{
         BasicConstraints, CertificateParams, CertifiedIssuer, CustomExtension,
-        ExtendedKeyUsagePurpose, IsCa, KeyPair, KeyUsagePurpose,
+        ExtendedKeyUsagePurpose, IsCa, KeyPair, KeyUsagePurpose, PKCS_ED25519,
     };
     use rustls::internal::msgs::codec::Codec;
     use rustls::pki_types::pem::PemObject;
@@ -1124,6 +1131,10 @@ mod tests {
         let (twice, two) = (format!("{other}{other}"), format!("{own}{other}"));
         let empty = key.lines().enumerate().filter(|(at, _)| *at != 1);
         let empty: Vec<_> = empty.map(|(_, line)| line).collect();
+        let others = KeyPair::generate().unwrap().serialize_pem();
+        let another_kind = KeyPair::generate_for(&PKCS_ED25519)
+            .unwrap()
+            .serialize_pem();
         for (certificate, private_key, why) in [
             (
                 "",
@@ -1161,17 +1172,114 @@ mod tests {
                 &key.replace("PRIVATE", "XPRIVATE"),
                 "failed to find PEM block with type ending in \"PRIVATE KEY\" in key input",
             ),
-            (&own, &empty.join("\n"), "failed to parse private key"),
+            (&own, &empty.join("\n"), "tls: failed to parse private key"),
+            (&own, &others, "tls: private key does not match public key"),
+            (
+                &own,
+                &another_kind,
+                "tls: private key type does not match public key type",
+            ),
         ] {
             let options = Options {
                 certificate,
                 private_key,
                 ..Options::default()
             };
-            let said = super::own(&options, &|_| Err(Error(String::new()))).unwrap_err();
+            let said = options.check(&|_| Err(Error(String::new())));
+            let said = said.unwrap_err().0;
             let said = said.split_once(", or path error: ").unwrap().0;
             assert!(said.ends_with(why), "{said}");
         }
+    }
+
+    /// A server would refuse it, and nobody would know why.
+    #[test]
+    fn a_damaged_certificate_of_our_own_is_refused() {
+        let key = KeyPair::generate().unwrap();
+        let mut own = CertificateParams::new(vec!["a.test".to_owned()]).unwrap();
+        own.is_ca = IsCa::ExplicitNoCa;
+        let own = own.self_signed(&key).unwrap();
+        let key = key.serialize_pem();
+        let check = |der: &[u8]| {
+            let text = crate::base64::encode(der);
+            let text = format!("-----BEGIN CERTIFICATE-----\n{text}\n-----END CERTIFICATE-----\n");
+            let options = Options {
+                certificate: &text,
+                private_key: &key,
+                ..Options::default()
+            };
+            let refused = options.check(&|_| Err(Error(String::new()))).err()?;
+            let said = refused.0.split_once(", or path error: ").unwrap().0;
+            Some(said.rsplit_once("format error:").unwrap().1.to_owned())
+        };
+        let malformed = || Some("x509: malformed certificate".to_owned());
+        let der = &**own.der();
+        assert_eq!(check(der), None);
+        let more = [der, &[0]].concat();
+        assert_eq!(check(&more), malformed());
+        // What is in it, how it is signed, and the signature.
+        let inside = reader::expect(&mut &*der, reader::SEQUENCE).unwrap();
+        let mut rest = inside;
+        let fields = reader::expect(&mut rest, reader::SEQUENCE).unwrap();
+        let (fields, algorithm) = (tagged(0x30, fields), rest);
+        let signature_at = 2 + usize::from(algorithm[1]);
+        let (algorithm, signature) = algorithm.split_at(signature_at);
+        assert_eq!(check(&tagged(0x30, inside)), None);
+        let damaged = [
+            fields.clone(),
+            [&fields, algorithm].concat(),
+            [&fields, signature].concat(),
+            [&fields, algorithm, algorithm].concat(),
+            [&*fields, &[0x30, 0], signature].concat(),
+            // So many bits are not in a byte, and there are none without one.
+            [&fields, algorithm, &[3, 2, 8, 0]].concat(),
+            [&fields, algorithm, &[3, 1, 1]].concat(),
+            [&fields, algorithm, &[3, 0]].concat(),
+        ];
+        for (at, damaged) in damaged.iter().enumerate() {
+            assert_eq!(check(&tagged(0x30, damaged)), malformed(), "{at}");
+        }
+        // Behind the key there are only the extensions, each of them once.
+        let inner = reader::expect(&mut &*fields, reader::SEQUENCE).unwrap();
+        let at = (0..inner.len()).rfind(|at| {
+            let held = reader::expect(&mut &inner[*at..], reader::EXTENSIONS);
+            held.is_some_and(|held| at + held.len() + 4 >= inner.len())
+        });
+        let (before, extensions) = inner.split_at(at.unwrap());
+        let extensions = reader::expect(&mut &*extensions, reader::EXTENSIONS).unwrap();
+        let extensions = reader::expect(&mut &*extensions, reader::SEQUENCE).unwrap();
+        let with = |extensions: &[u8]| {
+            let all = tagged(reader::EXTENSIONS, &tagged(0x30, extensions));
+            let fields = tagged(0x30, &[before, &all].concat());
+            check(&tagged(0x30, &[&fields, algorithm, signature].concat()))
+        };
+        assert_eq!(with(extensions), None);
+        assert_eq!(with(&[]), None);
+        // There are three versions, and no number is below zero. Nobody uses two more numbers, but they may be there.
+        let change = |from: usize, much: usize, to: &[u8]| {
+            let fields = [&inner[..from], to, &inner[from + much..]].concat();
+            check(&tagged(
+                0x30,
+                &[&tagged(0x30, &fields), algorithm, signature].concat(),
+            ))
+        };
+        assert_eq!(inner[..5], [0xa0, 3, 2, 1, 2]);
+        assert_eq!(change(0, 5, &[0xa0, 3, 2, 1, 1]), None);
+        assert_eq!(change(0, 5, &[0xa0, 3, 2, 1, 3]), malformed());
+        let number = 2 + usize::from(inner[6]);
+        assert_eq!(change(5, number, &[2, 1, 0x7f]), None);
+        assert_eq!(change(5, number, &[2, 1, 0x80]), malformed());
+        assert_eq!(change(5, number, &[2, 0]), malformed());
+        let numbers = [0x81, 2, 0, 1, 0x82, 2, 0, 1];
+        assert_eq!(change(before.len(), 0, &numbers), None);
+        let numbers = [&numbers[..], &[0xa3, 0]].concat();
+        assert_eq!(change(before.len(), 0, &numbers), malformed());
+        assert_eq!(with(&[extensions, extensions].concat()), malformed());
+        assert_eq!(with(&extensions[..extensions.len() - 1]), malformed());
+        assert_eq!(with(&[0x30, 0]), malformed());
+        // The name of one, and then no octets.
+        assert_eq!(with(&[0x30, 5, 6, 1, 42, 5, 0]), malformed());
+        assert_eq!(with(&[0x30, 5, 6, 1, 42, 4, 0]), None);
     }
 
     /// What is damaged beside a good one does not count, as in Go.
@@ -1248,7 +1356,10 @@ mod tests {
                 let greeted = greet(&shown, None, options).await;
                 assert_eq!(greeted.is_ok(), is_good, "{greeted:?}");
                 let why = greeted.err().unwrap_or_default();
-                assert!(is_good || why.contains("KeyMismatch"), "{why}");
+                assert!(
+                    is_good || why.contains("key does not match public key"),
+                    "{why}"
+                );
             }
         }
     }
@@ -1535,7 +1646,7 @@ mod tests {
         std::fs::write(&other, key.serialize_pem()).unwrap();
 
         let find = |path: &str| match path {
-            "certificate" | "key" => Ok(folder.join(path)),
+            "certificate" | "key" | "wrong" => Ok(folder.join(path)),
             _ => Err(Error("not there".to_owned())),
         };
         let read = |certificate: &str, private_key: &str| {
@@ -1544,17 +1655,18 @@ mod tests {
                 private_key,
                 ..Options::default()
             };
-            own(&options, &find).map(|(chain, _)| chain)
+            own(&options, &find).map(|own| own.cert)
         };
         let found = read("certificate", "key");
         // A profile is refused for it, and not only a connection.
         let wrong = CertificateParams::new(Vec::new()).unwrap();
         let wrong = (wrong.self_signed(&KeyPair::generate().unwrap()).unwrap()).pem();
+        std::fs::write(folder.join("wrong"), wrong).unwrap();
         let checked = [
             ("certificate", "key"),
             ("certificate", "other"),
             ("", "key"),
-            (&*wrong, "key"),
+            ("wrong", "key"),
         ]
         .map(|(certificate, private_key)| {
             let options = Options {
@@ -1562,14 +1674,21 @@ mod tests {
                 private_key,
                 ..Options::default()
             };
-            options.check(&find).is_ok()
+            let refused = options.check(&find).err();
+            refused.map(|why| why.0.split_once("or path error: ").unwrap().1.to_owned())
         });
         // They are there, but are not to be read.
         let (one, other) = (one.to_str().unwrap(), other.to_str().unwrap());
         let refused = [read(one, "key"), read("certificate", other)];
         std::fs::remove_dir_all(&folder).unwrap();
         assert_eq!(found, Ok(vec![certificate.der().clone()]));
-        assert_eq!(checked, [true, false, false, false]);
+        let whys = [
+            None,
+            Some("no file that may be read"),
+            Some("no file that may be read"),
+            Some("tls: private key does not match public key"),
+        ];
+        assert_eq!(checked.each_ref().map(Option::as_deref), whys);
         for refused in refused {
             let why = refused.unwrap_err();
             assert!(

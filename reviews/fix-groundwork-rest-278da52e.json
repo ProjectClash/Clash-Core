@@ -1,0 +1,205 @@
+{
+  "rounds": [
+    {
+      "id": "a2ac9825ae2f9104",
+      "at": 1798895614,
+      "change": "f901fb192f18c0a7e0d19f84e13d4d488d59605c8183dd8363457c7b8272ba0d",
+      "base": "1debbfa6326e323f4ee26a141590eee2c1c604ee",
+      "reviewers": [
+        {
+          "name": "A",
+          "awake": true,
+          "planted": {
+            "file": "crates/clash-core/src/proxies/mod.rs",
+            "line": 262,
+            "tests_tried": 4,
+            "tests_noticed": 4
+          },
+          "found": {
+            "title": "The new gRPC test fails: its VLESS case verifies a self-signed certificate, so the refusal by ALPN is never reached",
+            "file": "crates/clash-core/src/proxies/mod.rs",
+            "line": 262,
+            "why": "The VLESS options have `skip_cert_verify: false`, while the server shows a certificate that it signed itself; Trojan and VMess beside it have `true`. VLESS is refused for the certificate, the filter for `ALPN` leaves `None`, and the assertion on the wording fails on every run. So the test suite is red, and nothing shows that VLESS refuses a gRPC server that did not choose h2. It should be `true`."
+          },
+          "tried": [
+            "Ran all unit tests of `proxies`: 315 pass, and `a_server_of_grpc_has_to_choose_its_protocol` fails every time; with `skip-cert-verify` on for its VLESS case it passes.",
+            "Gave the new `check` our own certificate whole, cut off behind its key, with bytes behind its end, and with the key of another, and gave the same files to the key pair loader of mihomo v1.19.36: it refuses the last three, `check` takes two of them and words the last one differently.",
+            "Took the comparison of certificate and key out of `check`: no test notices.",
+            "Made the number of a client for one link-local address on two links: it is the same. The reference hashes the address with its zone, so there the two differ.",
+            "Compared frames of XUDP in VLESS and VMess with sing-vmess: place and length of the number, only in the first frame, none for port 0 or an unknown client. No difference; putting it into every frame of VMess is noticed.",
+            "Took the need for `h2` out of Trojan, VLESS and VMess one by one, and let a server that chose nothing pass: the gRPC test notices each, once its VLESS case is mended.",
+            "Made VLESS and VMess demand the protocol for network `h2` too, which the reference does not: no test notices.",
+            "Broke the follower of frames in two ways, so that it loses its place in a head that is cut: the new test with the narrow socket notices both.",
+            "Undid what the other new tests are for: letters of a star, the space in front of `PRIVATE KEY`, files that are not UTF-8, the first of two keys, IPv4 limits against IPv6, port 0, IPv4 inside IPv6. Each is noticed.",
+            "Looked for an earlier look at our own certificate in Trojan, VLESS and VMess of the reference: there is none before a connection, as the change says."
+          ],
+          "failed": 0
+        },
+        {
+          "name": "B",
+          "awake": true,
+          "planted": {
+            "file": "crates/clash-core/src/proxies/mod.rs",
+            "line": 303,
+            "tests_tried": 4,
+            "tests_noticed": 4
+          },
+          "found": {
+            "title": "The new test for gRPC over TLS fails on the change as it is: a greeting that the client broke off counts as 'heard'",
+            "file": "crates/clash-core/src/proxies/mod.rs",
+            "line": 303,
+            "why": "For a server that chose no protocol, the client refuses right after its handshake and leaves, as it should. The server's `accept` then ends with BrokenPipe, and the `else` branch returns `true`, which means that the server heard something. `assert!(!is_heard)` panics for the first protocol (Trojan). It failed in the full run and in 30 of 30 runs alone, so `cargo test` and `scripts/check.sh` are red. VLESS and VMess are never reached, so nothing guards their `needed`. The branch has to return `false`: with that the test passes, and it notices when `needed` is taken out of any one of the three protocols."
+          },
+          "tried": [
+            "Ran `cargo test -p clash-core` on the untouched change: 424 passed, 1 failed, `a_server_of_grpc_has_to_choose_its_protocol`. Alone it failed 30 of 30 times; printing what `accept` returned showed BrokenPipe and the branch that says `true`.",
+            "For the edits below that one word was mended first, so that a test that is red anyway hides nothing; the tests were those of `proxies::`.",
+            "Broke the follower of gRPC frames in three ways (forget the known part of a head, follow bytes that were not taken, write each part of a head at its start): the new test with the narrow socket notices each.",
+            "Took `needed` out of Trojan, VLESS and VMess one at a time: noticed each time once the test above is mended. Demanding `h2` for the network `h2` as well: not noticed.",
+            "Sent the number of the client in every frame of VLESS and of VMess, and dropped it in VMess: noticed. Fixed its seed, or sent the plain address and port: not noticed.",
+            "Took the comparison of certificate and key out of `tls::Options::check`: not noticed. Files read strictly as UTF-8, the last of two keys instead of the first, and a label that ends in PRIVATE KEY without a space: noticed.",
+            "Had Trojan check its own certificate when a profile is read, then all three protocols: not noticed.",
+            "Compared the blocks of `pem.rs` with Go 1.27.5 on 2.4 million damaged texts: 118 differ, all with a colon in the line of a beginning or an end, as the new comment says.",
+            "Compared the refusal of ALPN, when our own certificate is read, and when the number of a client is sent with the source of the reference: they agree, but for the zone of IPv6.",
+            "Looked for new dependencies, `unsafe`, ignored errors and switched-off tests in the diff: none. `check` and `packets` have no caller outside of the protocols and tests yet.",
+            "Ran each proof on this copy and on one with the defects mended and tests added: each fires here and is quiet there."
+          ],
+          "failed": 0
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "1A1",
+      "round": "a2ac9825ae2f9104",
+      "title": "Two clients with the same link-local address on different links get the same number",
+      "file": "crates/clash-core/src/proxies/user.rs",
+      "line": 62,
+      "why": "`client` hashes only IP and port and drops the scope of an IPv6 address. `fe80::1%1` port 5000 and `fe80::1%2` port 5000 are two clients, and get one number. mihomo hashes `SourceAddress()`, whose text has the zone, so they differ there. A server of XUDP finds a session by this number, so it can take the second client for the first and move that one's session to it: packets may go to the wrong one. The scope has to be part of what is hashed.",
+      "proof": "#!/usr/bin/env bash\nset -u\nexport CARGO_NET_OFFLINE=true\ndir=crates/clash-core/src/proxies\n[ -d \"$dir\" ] || exit 3\nkept=$(mktemp -d) || exit 3\ncp \"$dir/user.rs\" \"$kept/user.rs\" || exit 3\ntrap 'cp \"$kept/user.rs\" \"$dir/user.rs\"; rm -rf \"$kept\"' EXIT\ncat >> \"$dir/user.rs\" <<'R'\n\n#[cfg(test)]\nmod proof_of_zones {\n    use std::net::{SocketAddr, SocketAddrV6};\n\n    #[test]\n    fn two_links_are_two_clients() {\n        let at = |zone| {\n            let ip = \"fe80::1\".parse().unwrap();\n            super::client(Some(SocketAddr::V6(SocketAddrV6::new(ip, 5000, 0, zone))))\n        };\n        assert!(at(1).is_some());\n        assert_eq!(at(1), at(1));\n        assert_ne!(at(1), at(2));\n    }\n}\nR\nname=proof_of_zones\nout=$(cargo test -p clash-core --offline --lib \"$name\" 2>&1)\necho \"$out\" | tail -n 25\nif grep -qE 'test result: FAILED\\. [0-9]+ passed; [1-9]' <<<\"$out\"; then exit 10; fi\nif grep -qE 'test result: ok\\. [1-9]' <<<\"$out\"; then exit 0; fi\nexit 3\n",
+      "status": "proven",
+      "answer": "Right, and mended: the link is part of what is hashed, in user.rs. The test a_client_keeps_its_number has the same address on two links.",
+      "answered_for": "f901fb192f18c0a7e0d19f84e13d4d488d59605c8183dd8363457c7b8272ba0d"
+    },
+    {
+      "id": "1A2",
+      "round": "a2ac9825ae2f9104",
+      "title": "`check` takes a certificate of our own that is damaged, which mihomo refuses",
+      "file": "crates/clash-core/src/proxies/tls.rs",
+      "line": 381,
+      "why": "`check` says that it refuses a certificate that cannot be read, but behind the PEM only the fields up to the public key are read. A certificate that is cut off behind its key, without extensions or signature, and one with bytes behind its end both give `Ok(())`. The key pair loader of mihomo refuses them (`x509: malformed algorithm identifier`, `x509: trailing data`). The profile passes, and the damaged certificate is sent to the server.",
+      "proof": "#!/usr/bin/env bash\nset -u\nexport CARGO_NET_OFFLINE=true\ndir=crates/clash-core/src/proxies\n[ -d \"$dir\" ] || exit 3\nkept=$(mktemp -d) || exit 3\ncp \"$dir/tls.rs\" \"$kept/tls.rs\" || exit 3\ntrap 'cp \"$kept/tls.rs\" \"$dir/tls.rs\"; rm -rf \"$kept\"' EXIT\ncat >> \"$dir/tls.rs\" <<'R'\n\n#[cfg(test)]\nmod proof_of_check {\n    use super::{Options, issuer};\n\n    fn pem(der: &[u8]) -> String {\n        let text = crate::base64::encode(der);\n        format!(\"-----BEGIN CERTIFICATE-----\\n{text}\\n-----END CERTIFICATE-----\\n\")\n    }\n\n    fn check(certificate: &str, private_key: &str) -> Result<(), String> {\n        let options = Options {\n            certificate,\n            private_key,\n            ..Options::default()\n        };\n        options\n            .check(&|_| Err(crate::Error(\"no file\".to_owned())))\n            .map_err(|why| why.0)\n    }\n\n    #[test]\n    fn a_damaged_certificate_is_refused() {\n        let key = rcgen::KeyPair::generate().unwrap();\n        let params = rcgen::CertificateParams::new(Vec::new()).unwrap();\n        let whole = params.self_signed(&key).unwrap().der().to_vec();\n        let key = key.serialize_pem();\n        assert_eq!(check(&pem(&whole), &key), Ok(()));\n        // All that is behind the key is gone, the signature too.\n        let (_, held) = issuer::take(&mut &whole[..]).unwrap();\n        let (_, mut fields) = issuer::take(&mut &held[..]).unwrap();\n        let all = fields;\n        let public = issuer::key(&whole).unwrap().to_vec();\n        while !fields.starts_with(&public) {\n            issuer::take(&mut fields).unwrap();\n        }\n        let left = &all[..all.len() - fields.len() + public.len()];\n        let wrap = |held: &[u8]| {\n            let length = (held.len() as u16).to_be_bytes();\n            [&[0x30, 0x82, length[0], length[1]], held].concat()\n        };\n        let cut = wrap(&wrap(left));\n        // Something is behind the end.\n        let long = [&whole[..], b\"junk\"].concat();\n        for bad in [cut, long] {\n            assert!(check(&pem(&bad), &key).is_err());\n        }\n    }\n}\nR\nname=proof_of_check\nout=$(cargo test -p clash-core --offline --lib \"$name\" 2>&1)\necho \"$out\" | tail -n 25\nif grep -qE 'test result: FAILED\\. [0-9]+ passed; [1-9]' <<<\"$out\"; then exit 10; fi\nif grep -qE 'test result: ok\\. [1-9]' <<<\"$out\"; then exit 0; fi\nexit 3\n",
+      "status": "proven",
+      "answer": "Right, and mended: issuer::is_whole looks at the whole of it, and the test a_damaged_certificate_of_our_own_is_refused holds it. Compared with the loader of Go on 300,000 damaged certificates: none is refused here that Go takes. Go also refuses names, times and values of extensions that it cannot read; those only have to be there here, as a server is who uses them.",
+      "answered_for": "f901fb192f18c0a7e0d19f84e13d4d488d59605c8183dd8363457c7b8272ba0d"
+    },
+    {
+      "id": "1A3",
+      "round": "a2ac9825ae2f9104",
+      "title": "A key that does not belong to the certificate is refused in the words of rustls, not in those of mihomo",
+      "file": "crates/clash-core/src/proxies/tls.rs",
+      "line": 381,
+      "why": "With a good certificate and the key of another one, both as text, `check` says `keys may not be consistent: KeyMismatch`. mihomo says `parse certificate failed, maybe format error:tls: private key does not match public key, or path error: ...`, like for everything else that is wrong with the two. Nothing in the message here says that it is about `certificate` and `private-key`.",
+      "proof": "#!/usr/bin/env bash\nset -u\nexport CARGO_NET_OFFLINE=true\ndir=crates/clash-core/src/proxies\n[ -d \"$dir\" ] || exit 3\nkept=$(mktemp -d) || exit 3\ncp \"$dir/tls.rs\" \"$kept/tls.rs\" || exit 3\ntrap 'cp \"$kept/tls.rs\" \"$dir/tls.rs\"; rm -rf \"$kept\"' EXIT\ncat >> \"$dir/tls.rs\" <<'R'\n\n#[cfg(test)]\nmod proof_of_check {\n    use super::Options;\n\n    fn pem(der: &[u8]) -> String {\n        let text = crate::base64::encode(der);\n        format!(\"-----BEGIN CERTIFICATE-----\\n{text}\\n-----END CERTIFICATE-----\\n\")\n    }\n\n    fn check(certificate: &str, private_key: &str) -> Result<(), String> {\n        let options = Options {\n            certificate,\n            private_key,\n            ..Options::default()\n        };\n        options\n            .check(&|_| Err(crate::Error(\"no file\".to_owned())))\n            .map_err(|why| why.0)\n    }\n\n    #[test]\n    fn a_wrong_key_is_told_of_as_by_the_reference() {\n        let key = rcgen::KeyPair::generate().unwrap();\n        let params = rcgen::CertificateParams::new(Vec::new()).unwrap();\n        let own = params.self_signed(&key).unwrap().der().to_vec();\n        assert_eq!(check(&pem(&own), &key.serialize_pem()), Ok(()));\n        let other = rcgen::KeyPair::generate().unwrap().serialize_pem();\n        let why = check(&pem(&own), &other).unwrap_err();\n        let wanted = \"parse certificate failed, maybe format error:tls: private key does not match public key\";\n        assert!(why.contains(wanted), \"{why}\");\n    }\n}\nR\nname=proof_of_check\nout=$(cargo test -p clash-core --offline --lib \"$name\" 2>&1)\necho \"$out\" | tail -n 25\nif grep -qE 'test result: FAILED\\. [0-9]+ passed; [1-9]' <<<\"$out\"; then exit 10; fi\nif grep -qE 'test result: ok\\. [1-9]' <<<\"$out\"; then exit 0; fi\nexit 3\n",
+      "status": "proven",
+      "answer": "Right, and mended: the pair is put together where it is read, so that it is refused in the words of mihomo, as text and as files.",
+      "answered_for": "f901fb192f18c0a7e0d19f84e13d4d488d59605c8183dd8363457c7b8272ba0d"
+    },
+    {
+      "id": "1A4",
+      "round": "a2ac9825ae2f9104",
+      "title": "No test notices if `check` no longer compares our certificate with its key",
+      "file": "crates/clash-core/src/proxies/tls.rs",
+      "line": 1557,
+      "why": "The case for a wrong key gives the certificate as text and the key as a path. That mix is always refused, as the text is then looked for as a file, so `check` ends before it compares anything. The case is refused for the wrong reason, and with the call of `fitting` taken out of `check` all tests of the module still pass. It needs both as text, or both as files.",
+      "proof": "#!/usr/bin/env bash\nset -u\nexport CARGO_NET_OFFLINE=true\ndir=crates/clash-core/src/proxies\n[ -d \"$dir\" ] || exit 3\nkept=$(mktemp -d) || exit 3\ncp \"$dir/tls.rs\" \"$kept/tls.rs\" || exit 3\ntrap 'cp \"$kept/tls.rs\" \"$dir/tls.rs\"; rm -rf \"$kept\"' EXIT\n# Without the comparison of the certificate with its key, a test of this module has to fail.\npython3 - \"$dir/tls.rs\" <<'P' || exit 3\nimport re, sys\npath = sys.argv[1]\ntext = open(path).read()\nstart = text.index(\"pub fn check(&self\")\nend = text.index(\"\\n    }\\n\", start)\nbody, count = re.subn(r\"fitting\\((\\w+), (\\w+)\\)[^;]*;\", r\"let _ = (\\1, \\2);\", text[start:end])\nif count != 1:\n    sys.exit(1)\nopen(path, \"w\").write(text[:start] + body + text[end:])\nP\nout=$(cargo test -p clash-core --offline --lib proxies::tls 2>&1)\necho \"$out\" | tail -n 25\nif grep -qE 'test result: ok\\. [1-9]' <<<\"$out\"; then exit 10; fi\nif grep -qE 'test result: FAILED\\. [0-9]+ passed; [1-9]' <<<\"$out\"; then exit 0; fi\nexit 3\n",
+      "status": "proven",
+      "answer": "Right, and mended: what_is_wrong_with_our_certificate_is_said has the key of another, and one of another kind, and the test of files has a wrong pair.",
+      "answered_for": "f901fb192f18c0a7e0d19f84e13d4d488d59605c8183dd8363457c7b8272ba0d"
+    },
+    {
+      "id": "1A5",
+      "round": "a2ac9825ae2f9104",
+      "title": "No test notices if VLESS or VMess demand ALPN for network `h2`, which the reference does not",
+      "file": "crates/clash-core/src/proxies/vmess/mod.rs",
+      "line": 256,
+      "why": "mihomo looks at the chosen protocol only for gRPC; with `h2` it goes on with a server that chose none. The code does the same and says so in a comment, but if both protocols demand it for `h2` as well, which would cut off such servers, no further test fails.",
+      "proof": "#!/usr/bin/env bash\nset -u\nexport CARGO_NET_OFFLINE=true\ndir=crates/clash-core/src/proxies\n[ -d \"$dir\" ] || exit 3\nkept=$(mktemp -d) || exit 3\ncp \"$dir/vless/options.rs\" \"$kept/vless.rs\" && cp \"$dir/vmess/mod.rs\" \"$kept/vmess.rs\" || exit 3\ntrap 'cp \"$kept/vless.rs\" \"$dir/vless/options.rs\"; cp \"$kept/vmess.rs\" \"$dir/vmess/mod.rs\"; rm -rf \"$kept\"' EXIT\n# If `h2` needs its protocol as well, which it does not in the reference, a test has to fail.\npython3 - \"$dir/vless/options.rs\" \"$dir/vmess/mod.rs\" <<'P' || exit 3\nimport re, sys\nfor path in sys.argv[1:]:\n    text = open(path).read()\n    text, count = re.subn(r'if (\\w+)\\.network == \"grpc\" \\{\\s*\"h2\"',\n                          r'if matches!(&*\\1.network, \"grpc\" | \"h2\") { \"h2\"', text)\n    if count != 1:\n        sys.exit(1)\n    open(path, \"w\").write(text)\nP\nout=$(cargo test -p clash-core --offline --lib proxies:: 2>&1)\necho \"$out\" | tail -n 25\nif grep -qE '^test proxies::tests::a_server_of_grpc.* FAILED' <<<\"$out\" && grep -qE 'FAILED\\. [0-9]+ passed; 1 failed' <<<\"$out\"; then exit 10; fi\nif grep -qE 'test result: ok\\. [1-9]' <<<\"$out\"; then exit 10; fi\nif grep -qE 'test result: FAILED\\. [0-9]+ passed; [1-9]' <<<\"$out\"; then exit 0; fi\nexit 3\n",
+      "status": "unproven",
+      "answer": "Right, and mended: a_server_of_grpc_has_to_choose_its_protocol now has h2 as well, for all three protocols.",
+      "answered_for": "f901fb192f18c0a7e0d19f84e13d4d488d59605c8183dd8363457c7b8272ba0d"
+    },
+    {
+      "id": "1B1",
+      "round": "a2ac9825ae2f9104",
+      "title": "The new test for gRPC over TLS fails on the change as it is: a greeting that the client broke off counts as 'heard'",
+      "file": "crates/clash-core/src/proxies/mod.rs",
+      "line": 303,
+      "why": "For a server that chose no protocol, the client refuses right after its handshake and leaves, as it should. The server's `accept` then ends with BrokenPipe, and the `else` branch returns `true`, which means that the server heard something. `assert!(!is_heard)` panics for the first protocol (Trojan). It failed in the full run and in 30 of 30 runs alone, so `cargo test` and `scripts/check.sh` are red. VLESS and VMess are never reached, so nothing guards their `needed`. The branch has to return `false`: with that the test passes, and it notices when `needed` is taken out of any one of the three protocols.",
+      "proof": "#!/usr/bin/env bash\n# Exit 10: the defect is there. Exit 0: it is not. Anything else: this script is broken.\nset -uo pipefail\nwork=$(mktemp -d) || exit 2\ntrap 'rm -rf \"$work\"' EXIT\ntar --exclude=./target --exclude=./.git -cf - . | tar -xf - -C \"$work\" || exit 2\ncd \"$work\" || exit 2\n# A directory of its own, as Cargo may take what was built from another copy for this one.\nexport CARGO_TARGET_DIR=\"$work/target\" CARGO_NET_OFFLINE=true\nname=proxies::tests::a_server_of_grpc_has_to_choose_its_protocol\nfor _ in 1 2 3; do\n  cargo test -p clash-core --lib \"$name\" -- --exact >log 2>&1\n  grep -q '^test result: ' log || { tail -n 30 log >&2; exit 2; }\n  if grep -q \"^test $name .*FAILED\" log; then grep -A2 panicked log; exit 10; fi\ndone\nexit 0\n",
+      "status": "unproven",
+      "answer": "This is the defect that the script planted for this reviewer: in the change itself the branch returns false, and the test passes.",
+      "answered_for": "f901fb192f18c0a7e0d19f84e13d4d488d59605c8183dd8363457c7b8272ba0d"
+    },
+    {
+      "id": "1B2",
+      "round": "a2ac9825ae2f9104",
+      "title": "No test notices if `tls::Options::check` stops comparing our own certificate with its key",
+      "file": "crates/clash-core/src/proxies/tls.rs",
+      "line": 1557,
+      "why": "`check` now promises to refuse a certificate that 'has another key'. The row `(&*wrong, \"key\")` seems to hold that, but it pairs the text of a certificate with the path of a key. Reading both as text fails on the key, reading both as paths fails because `find` knows no such path, and so `own` refuses it before `fitting` is asked. The other rows fail in `own` as well. With the call of `fitting` taken out of `check` (line 381) all tests of `proxies::` that passed before still pass, and a profile with a mismatched pair would be told of only when connecting, which is what this change was to end. Both have to be text, or both paths that are found.",
+      "proof": "#!/usr/bin/env bash\n# Exit 10: the defect is there. Exit 0: it is not. Anything else: this script is broken.\nset -uo pipefail\nwork=$(mktemp -d) || exit 2\ntrap 'rm -rf \"$work\"' EXIT\ntar --exclude=./target --exclude=./.git -cf - . | tar -xf - -C \"$work\" || exit 2\ncd \"$work\" || exit 2\n# A directory of its own, as Cargo may take what was built from another copy for this one.\nexport CARGO_TARGET_DIR=\"$work/target\" CARGO_NET_OFFLINE=true\n# Names of the tests that fail. Returns 1 if nothing could be run.\nfailing() {\n  cargo test -p clash-core --lib proxies:: >\"$1.log\" 2>&1\n  grep -q '^test result: ' \"$1.log\" || { tail -n 30 \"$1.log\" >&2; return 1; }\n  sed -n 's/^test \\(.*\\) \\.\\.\\. FAILED$/\\1/p' \"$1.log\" | sort >\"$1\"\n}\nfailing before || exit 2\npython3 - <<'EOF' || exit 2\nimport re\nR = \"crates/clash-core/src/proxies/\"\ndef change(name, old, new):\n    text = open(R + name).read()\n    text, count = re.subn(old, lambda m: m.expand(new), text, count=1, flags=re.S)\n    assert count == 1, name\n    open(R + name, \"w\").write(text)\n# The profile is no longer refused for a key that belongs to another certificate.\nchange(\"tls.rs\", r\"(pub fn check\\(&self.*?)fitting\\(chain, key\\)\\.map_err\\([^;]*\\)\\?;\", r\"\\1let _ = (chain, key);\")\nEOF\nfailing after || exit 2\nif [ -n \"$(comm -13 before after)\" ]; then echo \"a test notices:\"; comm -13 before after; exit 0; fi\necho \"no test notices\"; exit 10\n",
+      "status": "unproven",
+      "answer": "The same as 1A4, and mended there.",
+      "answered_for": "f901fb192f18c0a7e0d19f84e13d4d488d59605c8183dd8363457c7b8272ba0d"
+    },
+    {
+      "id": "1B3",
+      "round": "a2ac9825ae2f9104",
+      "title": "No test holds that the number of a client is secret: with a fixed hash, or the plain address in it, all tests pass",
+      "file": "crates/clash-core/src/proxies/user.rs",
+      "line": 59,
+      "why": "The comment promises a number that is another one at each start and from which nobody can tell where the client is. It is sent to the server of the proxy in the first frame of XUDP. `a_client_keeps_its_number` checks only that it is stable and differs between clients, and the tests of VLESS and VMess take the expected number from `user::client` itself. Replacing `RandomState` by the unkeyed `DefaultHasher` (every address and port can then be tried out by whoever gets the number) goes unnoticed. So does returning two zero bytes, the four bytes of the IPv4 address and the port as they are. The code is right today; the one property that is about privacy has no test. Comparing with the unkeyed hash, or with the number from a second process, would hold it.",
+      "proof": "#!/usr/bin/env bash\n# Exit 10: the defect is there. Exit 0: it is not. Anything else: this script is broken.\nset -uo pipefail\nwork=$(mktemp -d) || exit 2\ntrap 'rm -rf \"$work\"' EXIT\ntar --exclude=./target --exclude=./.git -cf - . | tar -xf - -C \"$work\" || exit 2\ncd \"$work\" || exit 2\n# A directory of its own, as Cargo may take what was built from another copy for this one.\nexport CARGO_TARGET_DIR=\"$work/target\" CARGO_NET_OFFLINE=true\n# Names of the tests that fail. Returns 1 if nothing could be run.\nfailing() {\n  cargo test -p clash-core --lib proxies:: >\"$1.log\" 2>&1\n  grep -q '^test result: ' \"$1.log\" || { tail -n 30 \"$1.log\" >&2; return 1; }\n  sed -n 's/^test \\(.*\\) \\.\\.\\. FAILED$/\\1/p' \"$1.log\" | sort >\"$1\"\n}\nfailing before || exit 2\npython3 - <<'EOF' || exit 2\nimport re\nR = \"crates/clash-core/src/proxies/\"\ndef change(name, old, new):\n    text = open(R + name).read()\n    text, count = re.subn(old, lambda m: m.expand(new), text, count=1, flags=re.S)\n    assert count == 1, name\n    open(R + name, \"w\").write(text)\n# The same hash in every run and every copy of the program, without a secret.\nchange(\"user.rs\", r\"use std::collections::hash_map::RandomState;\", r\"\"\"struct RandomState;\nimpl RandomState {\n    fn new() -> Self {\n        Self\n    }\n}\nimpl BuildHasher for RandomState {\n    type Hasher = std::hash::DefaultHasher;\n    fn build_hasher(&self) -> Self::Hasher {\n        std::hash::DefaultHasher::new()\n    }\n}\"\"\")\nEOF\nfailing after || exit 2\nif [ -n \"$(comm -13 before after)\" ]; then echo \"a test notices:\"; comm -13 before after; exit 0; fi\necho \"no test notices\"; exit 10\n",
+      "status": "unproven",
+      "answer": "Right, and mended: nobody_can_tell_who_has_a_number gives the same client two secrets and asks for two numbers.",
+      "answered_for": "f901fb192f18c0a7e0d19f84e13d4d488d59605c8183dd8363457c7b8272ba0d"
+    },
+    {
+      "id": "1B4",
+      "round": "a2ac9825ae2f9104",
+      "title": "Two clients with the same link-local address on two links get one number",
+      "file": "crates/clash-core/src/proxies/user.rs",
+      "line": 62,
+      "why": "`at.ip()` drops the scope of an IPv6 address, so [fe80::1%1]:5000 and [fe80::1%2]:5000 get the same number, by which a server takes the second for the first one on a new connection. The reference hashes `SrcIP.String()`, and the address from `net.UDPAddr.AddrPort()` keeps its zone, so it tells them apart. It takes the same link-local address and port on two links, which is rare. The test of `client` has no address with a scope.",
+      "proof": "#!/usr/bin/env bash\n# Exit 10: the defect is there. Exit 0: it is not. Anything else: this script is broken.\nset -uo pipefail\nwork=$(mktemp -d) || exit 2\ntrap 'rm -rf \"$work\"' EXIT\ntar --exclude=./target --exclude=./.git -cf - . | tar -xf - -C \"$work\" || exit 2\ncd \"$work\" || exit 2\n# A directory of its own, as Cargo may take what was built from another copy for this one.\nexport CARGO_TARGET_DIR=\"$work/target\" CARGO_NET_OFFLINE=true\ncat >>crates/clash-core/src/proxies/user.rs <<'EOF' || exit 2\n\n#[cfg(test)]\nmod proof_of_zones {\n    #[test]\n    fn two_links_are_two_clients() {\n        use std::net::{SocketAddr, SocketAddrV6};\n        let near = \"fe80::1\".parse().unwrap();\n        let at = |link| super::client(Some(SocketAddr::V6(SocketAddrV6::new(near, 5000, 0, link))));\n        assert!(at(1).is_some());\n        assert_eq!(at(1), at(1));\n        assert!(at(1) != at(2), \"SAME NUMBER\");\n    }\n}\nEOF\ncargo test -p clash-core --lib proof_of_zones >log 2>&1\ngrep -q '^test result: ok. 1 passed' log && exit 0\ngrep -q 'SAME NUMBER' log && { echo \"two clients have one number\"; exit 10; }\ntail -n 30 log >&2\nexit 2\n",
+      "status": "unproven",
+      "answer": "Right, and mended: the link is part of what is hashed, in user.rs. The test a_client_keeps_its_number has the same address on two links.",
+      "answered_for": "f901fb192f18c0a7e0d19f84e13d4d488d59605c8183dd8363457c7b8272ba0d"
+    },
+    {
+      "id": "1B5",
+      "round": "a2ac9825ae2f9104",
+      "title": "No test holds that Trojan, VLESS and VMess leave our own certificate alone when a profile is read",
+      "file": "crates/clash-core/src/proxies/trojan/mod.rs",
+      "line": 268,
+      "why": "All three say that our own certificate is looked at only when a connection needs it, as in the reference, and throw `find` away. The `unreachable!(\"no file\")` in their tests seems to guard that, but none of the options that these tests check has a certificate or a key, so it could never fire. With `tls::Options::check(find)` called for the certificate in all three, every test still passes, while a profile with one bad certificate would be refused where mihomo takes it. The same is at vless/mod.rs:61 and vmess/mod.rs:402.",
+      "proof": "#!/usr/bin/env bash\n# Exit 10: the defect is there. Exit 0: it is not. Anything else: this script is broken.\nset -uo pipefail\nwork=$(mktemp -d) || exit 2\ntrap 'rm -rf \"$work\"' EXIT\ntar --exclude=./target --exclude=./.git -cf - . | tar -xf - -C \"$work\" || exit 2\ncd \"$work\" || exit 2\n# A directory of its own, as Cargo may take what was built from another copy for this one.\nexport CARGO_TARGET_DIR=\"$work/target\" CARGO_NET_OFFLINE=true\n# Names of the tests that fail. Returns 1 if nothing could be run.\nfailing() {\n  cargo test -p clash-core --lib proxies:: >\"$1.log\" 2>&1\n  grep -q '^test result: ' \"$1.log\" || { tail -n 30 \"$1.log\" >&2; return 1; }\n  sed -n 's/^test \\(.*\\) \\.\\.\\. FAILED$/\\1/p' \"$1.log\" | sort >\"$1\"\n}\nfailing before || exit 2\npython3 - <<'EOF' || exit 2\nimport re\nR = \"crates/clash-core/src/proxies/\"\ndef change(name, old, new):\n    text = open(R + name).read()\n    text, count = re.subn(old, lambda m: m.expand(new), text, count=1, flags=re.S)\n    assert count == 1, name\n    open(R + name, \"w\").write(text)\n# A profile with a bad certificate of our own is refused as a whole, which the reference does not do.\nfor name in (\"trojan\", \"vless\", \"vmess\"):\n    change(name + \"/mod.rs\", r\"fn check\\(&self, \\w+: tls::Find<'_>\\) -> Result<\\(\\), Error> \\{\", r\"\"\"fn check(&self, find: tls::Find<'_>) -> Result<(), Error> {\n        let own = tls::Options {\n            certificate: &self.certificate,\n            private_key: &self.private_key,\n            ..tls::Options::default()\n        };\n        own.check(find)?;\"\"\")\nEOF\nfailing after || exit 2\nif [ -n \"$(comm -13 before after)\" ]; then echo \"a test notices:\"; comm -13 before after; exit 0; fi\necho \"no test notices\"; exit 10\n",
+      "status": "unproven",
+      "answer": "Right, and mended: our_own_certificate_is_read_for_a_connection_and_not_before gives the three protocols one that is no good.",
+      "answered_for": "f901fb192f18c0a7e0d19f84e13d4d488d59605c8183dd8363457c7b8272ba0d"
+    },
+    {
+      "id": "1B6",
+      "round": "a2ac9825ae2f9104",
+      "title": "No test holds that `h2` goes on with a server that chose no protocol",
+      "file": "crates/clash-core/src/proxies/vmess/mod.rs",
+      "line": 256,
+      "why": "The comment says that the reference does not look at the protocol for `h2`, and only `grpc` sets `needed`. If `h2` demanded it too, in VMess and VLESS (vless/options.rs:202), no test would notice, and servers of `h2` that do not answer with ALPN, which work with mihomo, would be refused. The new test goes through `grpc` only.",
+      "proof": "#!/usr/bin/env bash\n# Exit 10: the defect is there. Exit 0: it is not. Anything else: this script is broken.\nset -uo pipefail\nwork=$(mktemp -d) || exit 2\ntrap 'rm -rf \"$work\"' EXIT\ntar --exclude=./target --exclude=./.git -cf - . | tar -xf - -C \"$work\" || exit 2\ncd \"$work\" || exit 2\n# A directory of its own, as Cargo may take what was built from another copy for this one.\nexport CARGO_TARGET_DIR=\"$work/target\" CARGO_NET_OFFLINE=true\n# Names of the tests that fail. Returns 1 if nothing could be run.\nfailing() {\n  cargo test -p clash-core --lib proxies:: >\"$1.log\" 2>&1\n  grep -q '^test result: ' \"$1.log\" || { tail -n 30 \"$1.log\" >&2; return 1; }\n  sed -n 's/^test \\(.*\\) \\.\\.\\. FAILED$/\\1/p' \"$1.log\" | sort >\"$1\"\n}\nfailing before || exit 2\npython3 - <<'EOF' || exit 2\nimport re\nR = \"crates/clash-core/src/proxies/\"\ndef change(name, old, new):\n    text = open(R + name).read()\n    text, count = re.subn(old, lambda m: m.expand(new), text, count=1, flags=re.S)\n    assert count == 1, name\n    open(R + name, \"w\").write(text)\n# A server of `h2` that chose no protocol is refused as well, which the reference does not do.\nchange(\"vmess/mod.rs\", r'let needed = if options\\.network == \"grpc\"', r'let needed = if [\"grpc\", \"h2\"].contains(&&*options.network)')\nchange(\"vless/options.rs\", r'let needed = if self\\.network == \"grpc\"', r'let needed = if [\"grpc\", \"h2\"].contains(&&*self.network)')\nEOF\nfailing after || exit 2\nif [ -n \"$(comm -13 before after)\" ]; then echo \"a test notices:\"; comm -13 before after; exit 0; fi\necho \"no test notices\"; exit 10\n",
+      "status": "proven",
+      "answer": "The same as 1A5, and mended there.",
+      "answered_for": "f901fb192f18c0a7e0d19f84e13d4d488d59605c8183dd8363457c7b8272ba0d"
+    }
+  ]
+}

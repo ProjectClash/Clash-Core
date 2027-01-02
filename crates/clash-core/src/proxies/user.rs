@@ -56,17 +56,25 @@ pub type Client = [u8; 8];
 /// Makes the number of a client, if it is known where that is. It is another one each time the core starts, and nobody can
 /// tell from it where the client is.
 pub fn client(at: Option<SocketAddr>) -> Option<Client> {
-    static SEED: LazyLock<RandomState> = LazyLock::new(RandomState::new);
-    let at = at.filter(|at| at.port() != 0)?;
-    Some(
-        SEED.hash_one((at.ip().to_canonical(), at.port()))
-            .to_be_bytes(),
-    )
+    static SECRET: LazyLock<RandomState> = LazyLock::new(RandomState::new);
+    Some(numbered(&SECRET, at.filter(|at| at.port() != 0)?))
+}
+
+/// An address of one link may be there on another as well, where it is somebody else.
+fn numbered(secret: &RandomState, at: SocketAddr) -> Client {
+    let link = match at {
+        SocketAddr::V6(at) => at.scope_id(),
+        SocketAddr::V4(_) => 0,
+    };
+    let who = (at.ip().to_canonical(), at.port(), link);
+    secret.hash_one(who).to_be_bytes()
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{client, id, read};
+    use std::collections::hash_map::RandomState;
+
+    use super::{client, id, numbered, read};
 
     #[test]
     fn a_client_keeps_its_number() {
@@ -78,8 +86,21 @@ mod tests {
         for other in ["192.0.2.1:5001", "192.0.2.2:5000", "[2001:db8::1]:5000"] {
             assert_ne!(number(other), first, "{other}");
         }
+        // Two links may have the same address on them.
+        let on_a_link = |link: u32| number(&format!("[fe80::1%{link}]:5000"));
+        assert_eq!(on_a_link(1), on_a_link(1));
+        assert_ne!(on_a_link(1), on_a_link(2));
         // Nobody knows who that is.
         assert_eq!((number("192.0.2.1:0"), client(None)), (None, None));
+    }
+
+    /// Who knows how it is made could try out all addresses, if it did not depend on a secret.
+    #[test]
+    fn nobody_can_tell_who_has_a_number() {
+        let at = "192.0.2.1:5000".parse().unwrap();
+        let [one, other] = [RandomState::new(), RandomState::new()];
+        assert_eq!(numbered(&one, at), numbered(&one, at));
+        assert_ne!(numbered(&one, at), numbered(&other, at));
     }
 
     /// What `UUIDMap` of mihomo v1.19.36 makes of them.

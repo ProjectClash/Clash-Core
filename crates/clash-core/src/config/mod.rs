@@ -26,6 +26,7 @@ pub(crate) mod tests;
 mod value;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::mem::take;
 use std::net::{IpAddr, Ipv4Addr};
 use std::sync::Arc;
 
@@ -51,7 +52,8 @@ use crate::rules::{Fields, Lists, Rule, RuleList, RuleType};
 /// What the core works with.
 #[derive(Debug)]
 pub struct Config {
-    /// The fields as they are written. Whatever has no form of its own below is found here.
+    /// The fields as they are written, for whatever has no form of its own below. What has one is empty here: each field goes
+    /// once its own form is made.
     pub profile: raw::Profile,
     /// What a connection can go out through.
     pub outbounds: Outbounds,
@@ -95,36 +97,46 @@ impl Config {
         let mut warn = |why| warnings.push(why);
         surroundings.check_ui(&profile.external_ui, &profile.external_ui_name)?;
         let outbounds = Outbounds::read(&profile, surroundings)?;
+        drop((
+            take(&mut profile.proxies),
+            take(&mut profile.proxy_groups),
+            take(&mut profile.proxy_providers),
+        ));
 
-        let listeners = listeners(&profile.listeners)?;
+        let listeners = listeners(&take(&mut profile.listeners))?;
 
         let geo = surroundings.geo.with_settings(geo::Settings {
             uses_lists: profile.geodata_mode,
-            sites_url: profile.geox_url.geosite.clone(),
-            addresses_url: profile.geox_url.geoip.clone(),
-            countries_url: profile.geox_url.mmdb.clone(),
-            asn_url: profile.geox_url.asn.clone(),
-            user_agent: profile.global_ua.clone(),
+            sites_url: take(&mut profile.geox_url.geosite),
+            addresses_url: take(&mut profile.geox_url.geoip),
+            countries_url: take(&mut profile.geox_url.mmdb),
+            asn_url: take(&mut profile.geox_url.asn),
+            user_agent: take(&mut profile.global_ua),
         });
         let mut rule_providers = BTreeMap::new();
-        for (name, map) in profile.rule_providers.iter() {
+        one_by_one(take(&mut profile.rule_providers), |name, map, _| {
             let provider = RuleProvider::read(name, map, (surroundings, &geo), &mut warn)?;
             rule_providers.insert(name.to_owned(), provider);
-        }
+            Ok(())
+        })?;
         let prepared = Prepared {
             geo: &geo,
             rule_providers: &rule_providers,
         };
-        let sub_rules = sub_rules(&profile.sub_rules, &outbounds, &prepared)?;
-        let is_list = |name: &str| profile.sub_rules.get(name).is_some();
-        let rules = rules(&profile.rules, "rules", is_list, &outbounds, &prepared)?;
-        let hosts = Hosts::read(&profile.hosts, surroundings, &mut warn)?;
+        let sub_rules = sub_rules(take(&mut profile.sub_rules), &outbounds, &prepared)?;
+        let is_list = |name: &str| sub_rules.contains_key(name);
+        let lines = take(&mut profile.rules);
+        let rules = rules(&lines, "rules", is_list, &outbounds, &prepared)?;
+        drop(lines);
+        let rules = RuleList::new(rules);
+        let hosts = Hosts::read(&take(&mut profile.hosts), surroundings, &mut warn)?;
 
         let ipv6 = profile.ipv6 && surroundings.has_ipv6();
         if !ipv6 {
             profile.tun.inet6_address.clear();
         }
         let dns = Dns::read(&profile.dns, ipv6, &prepared)?;
+        empty_dns(&mut profile.dns);
         let tun_address = dns
             .fake_ip_range
             .map_or(IpAddr::V4(Ipv4Addr::new(198, 18, 0, 1)), |range| {
@@ -137,18 +149,19 @@ impl Config {
             }
         }
         let sniffer = Sniffer::read(&profile.sniffer, &prepared)?;
+        empty_sniffer(&mut profile.sniffer);
 
         let rule_sets = (rule_providers.iter())
             .map(|(name, set)| (name.clone(), Arc::clone(&set.rules)))
             .collect();
-        let users = (profile.authentication.iter())
+        let users = (take(&mut profile.authentication).iter())
             .filter_map(|user| user.split_once(':'))
             .map(|(name, password)| (name.to_owned(), password.to_owned()))
             .collect();
         Ok(Self {
             profile,
             outbounds,
-            rules: RuleList::new(rules),
+            rules,
             listeners,
             lists: Lists {
                 sub_rules,
@@ -164,6 +177,63 @@ impl Config {
             warnings,
         })
     }
+}
+
+/// Makes something of each value of a map, and lets go of the value before the next one. Meanwhile all names stay.
+fn one_by_one<T: Default>(
+    mut all: Map<T>,
+    mut make: impl FnMut(&str, &T, &Map<T>) -> Result<(), Error>,
+) -> Result<Map<T>, Error> {
+    let names: Vec<_> = all.iter().map(|(name, _)| name.to_owned()).collect();
+    for name in names {
+        if let Some(value) = all.get(&name) {
+            make(&name, value, &all)?;
+            all.insert(&name, T::default());
+        }
+    }
+    Ok(all)
+}
+
+/// Empties the fields of `dns` that [`Dns`] has a form of.
+fn empty_dns(dns: &mut raw::Dns) {
+    let filter = &mut dns.fallback_filter;
+    for list in [
+        &mut dns.nameserver,
+        &mut dns.fallback,
+        &mut filter.ipcidr,
+        &mut filter.domain,
+        &mut filter.geosite,
+        &mut dns.fake_ip_filter,
+        &mut dns.default_nameserver,
+        &mut dns.proxy_server_nameserver,
+        &mut dns.direct_nameserver,
+    ] {
+        *list = Vec::new();
+    }
+    for text in [
+        &mut filter.geoip_code,
+        &mut dns.fake_ip_range,
+        &mut dns.fake_ip_range6,
+    ] {
+        *text = String::new();
+    }
+    dns.nameserver_policy = raw::Ordered::default();
+    dns.proxy_server_nameserver_policy = raw::Ordered::default();
+}
+
+/// Empties the fields of `sniffer` that [`Sniffer`] has a form of.
+fn empty_sniffer(sniffer: &mut raw::Sniffer) {
+    for list in [
+        &mut sniffer.sniffing,
+        &mut sniffer.force_domain,
+        &mut sniffer.skip_src_address,
+        &mut sniffer.skip_dst_address,
+        &mut sniffer.skip_domain,
+        &mut sniffer.port_whitelist,
+    ] {
+        *list = Vec::new();
+    }
+    sniffer.sniff = Map::default();
 }
 
 fn listeners(all: &[Map<Value>]) -> Result<Vec<Listener>, Error> {
@@ -214,12 +284,12 @@ fn rules(
 }
 
 fn sub_rules(
-    all: &Map<Vec<String>>,
+    all: Map<Vec<String>>,
     outbounds: &Outbounds,
     prepared: &Prepared<'_>,
 ) -> Result<HashMap<String, RuleList>, Error> {
     let mut lists = HashMap::with_capacity(all.len());
-    for (name, lines) in all.iter() {
+    let names = one_by_one(all, |name, lines, all| {
         if name.is_empty() {
             return error("sub-rule name is empty");
         }
@@ -227,8 +297,9 @@ fn sub_rules(
         let is_list = |name: &str| all.get(name).is_some();
         let rules = rules(lines, &place, is_list, outbounds, prepared)?;
         lists.insert(name.to_owned(), RuleList::new(rules));
-    }
-    refuse_circles(all, &lists)?;
+        Ok(())
+    })?;
+    refuse_circles(&names, &lists)?;
     Ok(lists)
 }
 

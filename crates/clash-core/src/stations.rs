@@ -321,6 +321,27 @@ impl Station {
             .max(1);
         Ok((delay, answer.status))
     }
+
+    /// Takes from it what it holds of others.
+    fn give_up(&mut self) -> Vec<Arc<Self>> {
+        let mut held = self.members.take().map_or_else(Vec::new, |all| all.known);
+        let memory = self.memory.get_mut();
+        held.extend(memory.unwrap_or_else(PoisonError::into_inner).fast.take());
+        held
+    }
+}
+
+/// Groups hold groups, however deep. If each let go of the next from within, that would take more stack the deeper they are.
+impl Drop for Station {
+    fn drop(&mut self) {
+        let mut held = self.give_up();
+        while let Some(one) = held.pop() {
+            // Whoever holds it last takes it apart, also if others let go at the same time.
+            if let Some(mut last) = Arc::into_inner(one) {
+                held.append(&mut last.give_up());
+            }
+        }
+    }
 }
 
 /// All proxies and groups of a profile, at work.
@@ -1504,6 +1525,28 @@ proxy-groups:
         note(&find(&tunnel, "a"), 0);
         lock(&find(&tunnel, "a").health).all.is_alive = false;
         assert_eq!(way(&tunnel, "g4999"), "lacks far");
+    }
+
+    /// If letting go of one let go of the next from within, each would need more stack.
+    #[test]
+    fn groups_within_groups_go_one_by_one() {
+        let mut groups = "{name: g0, type: url-test, proxies: [a]}".to_owned();
+        for at in 1..5000 {
+            let below = at - 1;
+            groups += &format!(", {{name: g{at}, type: url-test, proxies: [g{below}]}}");
+        }
+        let tunnel = work(&format!(
+            "proxies: [{{name: a, type: direct}}]\nproxy-groups: [{groups}]"
+        ));
+        // Each remembers the fastest, which is held once more by that.
+        assert!(way(&tunnel, "g4999").starts_with("a g0 "));
+        let (outermost, innermost) = (find(&tunnel, "g4999"), Arc::downgrade(&find(&tunnel, "a")));
+        drop(tunnel);
+        assert!(innermost.upgrade().is_some());
+        let small = std::thread::Builder::new().stack_size(128 << 10);
+        let gone = small.spawn(move || drop(outermost)).unwrap();
+        gone.join().unwrap();
+        assert!(innermost.upgrade().is_none());
     }
 
     /// A page that says `204` to everyone, and notes what it is asked.
