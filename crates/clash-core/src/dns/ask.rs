@@ -623,9 +623,196 @@ fn tell_subnet(question: &mut Message, (ip, bits): (IpAddr, u8), always: bool) {
 }
 
 #[cfg(test)]
+fn is_heard_at(listen: &str, address: &str) -> bool {
+    listen == address
+}
+
+#[cfg(test)]
 mod tests {
-    use super::{Message, Piece, tell_subnet};
+    use std::net::IpAddr;
+    use std::sync::{Arc, Mutex, PoisonError};
+
+    use tokio::net::UdpSocket;
+
+    use super::{Message, Piece, Record, is_heard_at, tell_subnet};
+    use crate::config::raw::Profile;
+    use crate::config::{Config, IpVersion, Surroundings};
+    use crate::dns::Whose;
     use crate::dns::message::A;
+    use crate::dns::system::{Pretended, hand_over_in};
+    use crate::tunnel::Hub;
+
+    type Asked = Arc<Mutex<Vec<String>>>;
+
+    /// A server that answers every question with one address. Gives its port, and the names that it was asked for.
+    async fn server(ip: [u8; 4]) -> (u16, Asked) {
+        let socket = UdpSocket::bind(("127.0.0.1", 0)).await.unwrap();
+        let (port, asked) = (socket.local_addr().unwrap().port(), Asked::default());
+        let notes = Arc::clone(&asked);
+        tokio::spawn(async move {
+            let mut room = [0; 4096];
+            loop {
+                let (length, from) = socket.recv_from(&mut room).await.unwrap();
+                let question = Message::read(&room[..length]).unwrap();
+                notes.lock().unwrap().push(question.host().to_owned());
+                let mut answer = Message::nothing_for(&question);
+                let name = &question.questions[0].name;
+                answer.answers.push(Record::address(name, ip.into(), 60));
+                let answer = answer.write().unwrap();
+                socket.send_to(&answer, from).await.unwrap();
+            }
+        });
+        (port, asked)
+    }
+
+    fn hub(text: &str) -> Hub {
+        let text = format!("ipv6: false\ndns: {{enable: true, use-system-hosts: false, {text}}}");
+        let profile = Profile::read(text.as_bytes()).unwrap();
+        Hub::new(Config::new(profile, &Surroundings::default()).unwrap()).unwrap()
+    }
+
+    async fn find(hub: &Hub, whose: Whose, name: &str) -> Result<Vec<IpAddr>, String> {
+        let tunnel = hub.now();
+        let found = tunnel.names.find(&tunnel, whose, name, IpVersion::Dual);
+        found.await.map_err(|why| why.why)
+    }
+
+    fn asked(asked: &Asked) -> Vec<String> {
+        std::mem::take(&mut *asked.lock().unwrap_or_else(PoisonError::into_inner))
+    }
+
+    #[tokio::test]
+    async fn a_system_without_servers_gives_way() {
+        let pretended = Pretended::start(false);
+        let (port, usual) = server([192, 0, 2, 1]).await;
+        let (spare, last) = server([192, 0, 2, 2]).await;
+        let found = Ok(vec![IpAddr::from([192, 0, 2, 1])]);
+        let all = format!(
+            "nameserver: ['127.0.0.1:{port}'], default-nameserver: ['127.0.0.1:{spare}'], nameserver-policy: {{'+.near.example': system}}, direct-nameserver: ['dhcp://en0']"
+        );
+        let hub = hub(&all);
+        // The names of the policy and of direct connections have the system alone.
+        assert_eq!(find(&hub, Whose::Any, "a.near.example").await, found);
+        assert_eq!(find(&hub, Whose::Direct, "b.example").await, found);
+        assert_eq!(asked(&usual), ["a.near.example", "b.example"]);
+        assert!(asked(&last).is_empty());
+        // Once its servers are known it is asked itself. Nothing listens there.
+        hand_over_in(&pretended, "pdp_ip0", "127.0.0.9");
+        assert!(find(&hub, Whose::Any, "c.near.example").await.is_err());
+        assert!(asked(&usual).is_empty());
+    }
+
+    #[tokio::test]
+    async fn the_last_to_be_asked_are_those_that_find_servers() {
+        let _pretended = Pretended::start(false);
+        let (port, last) = server([192, 0, 2, 2]).await;
+        let hub = hub(&format!(
+            "nameserver: [system], default-nameserver: [system, '127.0.0.1:{port}']"
+        ));
+        let found = Ok(vec![IpAddr::from([192, 0, 2, 2])]);
+        assert_eq!(find(&hub, Whose::Any, "a.example").await, found);
+        assert_eq!(asked(&last), ["a.example"]);
+    }
+
+    #[tokio::test]
+    async fn a_server_beside_the_system_is_asked_once() {
+        let _pretended = Pretended::start(false);
+        let (port, usual) = server([192, 0, 2, 1]).await;
+        let (own, policy) = server([192, 0, 2, 3]).await;
+        let hub = hub(&format!(
+            "nameserver: [system, '127.0.0.1:{port}'], nameserver-policy: {{'+.near.example': [system, '127.0.0.1:{own}']}}"
+        ));
+        assert!(find(&hub, Whose::Any, "a.example").await.is_ok());
+        // A second question would be there by now.
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        assert_eq!(asked(&usual), ["a.example"]);
+        assert!(asked(&policy).is_empty());
+    }
+
+    /// The server of names is found by its name, which the system alone is asked for, which gives way to that server.
+    #[tokio::test]
+    async fn to_give_way_does_not_go_round() {
+        let _pretended = Pretended::start(false);
+        let hub = hub("nameserver: ['udp://names.example'], default-nameserver: [system]");
+        let found = find(&hub, Whose::Any, "a.example");
+        let found = tokio::time::timeout(std::time::Duration::from_secs(2), found).await;
+        let why = found.expect("an end").unwrap_err();
+        assert!(why.contains("nobody knows the servers"), "{why}");
+    }
+
+    #[tokio::test]
+    async fn names_of_nearby_reach_no_server() {
+        let _pretended = Pretended::start(false);
+        let (port, usual) = server([192, 0, 2, 1]).await;
+        let hub = hub(&format!("nameserver: ['127.0.0.1:{port}']"));
+        let found = find(&hub, Whose::Any, "No-Such-Thing.local").await;
+        assert!(found.is_err(), "{found:?}");
+        assert!(asked(&usual).is_empty());
+        assert!(find(&hub, Whose::Any, "local.example").await.is_ok());
+        assert_eq!(asked(&usual), ["local.example"]);
+    }
+
+    #[cfg(not(target_vendor = "apple"))]
+    #[tokio::test]
+    async fn other_systems_ask_servers_for_all_names() {
+        let (port, usual) = server([192, 0, 2, 1]).await;
+        let hub = hub(&format!(
+            "nameserver: ['127.0.0.1:{port}'], direct-nameserver: ['dhcp://en0']"
+        ));
+        assert!(find(&hub, Whose::Any, "thing.local").await.is_ok());
+        assert_eq!(asked(&usual), ["thing.local"]);
+        let why = find(&hub, Whose::Direct, "a.example").await.unwrap_err();
+        assert!(why.contains("DNS by DHCP is not supported yet"), "{why}");
+    }
+
+    #[tokio::test]
+    async fn a_phone_has_nobody_beside_the_core() {
+        let _pretended = Pretended::start(true);
+        let (port, own) = server([192, 0, 2, 1]).await;
+        let (other, absent) = server([192, 0, 2, 2]).await;
+        let hub = hub(&format!(
+            "listen: ':{port}', nameserver: ['127.0.0.1:{other}', '127.0.0.1:{port}'], nameserver-policy: {{'+.near.example': 'tcp://localhost:{other}', '+.far.example': '127.0.0.1:{other}#GLOBAL'}}"
+        ));
+        let mut log = hub.now().log.listen();
+        let mut told = || -> Vec<String> {
+            let lines = std::iter::from_fn(|| log.try_recv().ok());
+            let lines = lines.map(|line| line.text);
+            lines.filter(|text| text.contains("left out")).collect()
+        };
+        // The core hears itself.
+        for name in ["a.example", "b.example"] {
+            assert!(find(&hub, Whose::Any, name).await.is_ok());
+        }
+        assert_eq!(asked(&own), ["a.example", "b.example"]);
+        assert!(asked(&absent).is_empty());
+        let line =
+            "[DNS] udp://127.0.0.1:OTHER is left out: nothing else can listen on this device";
+        assert_eq!(told(), [line.replace("OTHER", &other.to_string())]);
+        let why = find(&hub, Whose::Any, "a.near.example").await.unwrap_err();
+        assert!(why.contains("nobody can listen there"), "{why}");
+        // Behind a proxy it is another machine.
+        let _ = find(&hub, Whose::Any, "a.far.example").await;
+        assert_eq!(told().len(), 1);
+        assert_eq!(asked(&absent), ["a.far.example"]);
+    }
+
+    #[test]
+    fn the_core_is_heard_where_it_listens() {
+        for (listen, address, is_heard) in [
+            (":53", "127.0.0.1:53", true),
+            ("0.0.0.0:53", "localhost:53", true),
+            ("[::]:53", "[::1]:53", true),
+            ("127.0.0.1:53", "127.0.0.1:53", true),
+            ("localhost:53", "127.0.0.1:53", true),
+            ("127.0.0.1:53", "127.0.0.2:53", false),
+            ("192.0.2.1:53", "127.0.0.1:53", false),
+            (":53", "127.0.0.1:54", false),
+            ("", "127.0.0.1:53", false),
+            (":0", "127.0.0.1:0", false),
+        ] {
+            assert_eq!(is_heard_at(listen, address), is_heard, "{listen} {address}");
+        }
+    }
 
     #[test]
     fn a_question_tells_its_network() {
