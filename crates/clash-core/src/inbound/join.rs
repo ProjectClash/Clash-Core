@@ -3,11 +3,11 @@
 use std::future::poll_fn;
 use std::io::{self, ErrorKind};
 use std::mem::MaybeUninit;
-use std::pin::Pin;
+use std::pin::{Pin, pin};
 use std::task::{Context, Poll, ready};
 use std::time::Duration;
 
-use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt, ReadBuf};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf};
 use tokio::task::yield_now;
 use tokio::time::timeout;
 
@@ -19,8 +19,10 @@ const STANDSTILL: Duration = Duration::from_secs(10);
 const FAREWELL: Duration = Duration::from_secs(5);
 /// How much is read at once. It lies on the stack, and only for as long as it is passed on.
 pub const ROOM: usize = 64 * 1024;
-/// How much is read on while the receiver is slow, with what it did not take yet.
+/// How much is read before the receiver has taken all of it, if it was less at first.
 const AHEAD: usize = 16 * 1024;
+/// Memory for bytes that wait is changed for less once they fill only one part of so many.
+const SPARE: usize = 8;
 /// How many times a direction reads and writes before others get their turn.
 const TURN: u64 = 32;
 
@@ -34,13 +36,108 @@ enum Reading {
     Broken,
 }
 
-/// One direction of a connection.
-struct Way {
-    /// What was read and the receiver did not take yet. It takes no memory while there is nothing.
-    held: Vec<u8>,
+/// Where bytes can be read to.
+trait Room {
+    fn remaining(&self) -> usize;
+    /// Gives how many bytes came: 0 at the end.
+    fn poll_fill(
+        &mut self,
+        cx: &mut Context<'_>,
+        from: &mut (impl AsyncRead + Unpin),
+    ) -> Poll<io::Result<usize>>;
+}
+
+impl Room for ReadBuf<'_> {
+    fn remaining(&self) -> usize {
+        ReadBuf::remaining(self)
+    }
+
+    fn poll_fill(
+        &mut self,
+        cx: &mut Context<'_>,
+        from: &mut (impl AsyncRead + Unpin),
+    ) -> Poll<io::Result<usize>> {
+        let before = self.filled().len();
+        ready!(Pin::new(from).poll_read(cx, self))?;
+        Poll::Ready(Ok(self.filled().len() - before))
+    }
+}
+
+/// Only the memory that it has already.
+impl Room for Vec<u8> {
+    fn remaining(&self) -> usize {
+        self.capacity() - self.len()
+    }
+
+    fn poll_fill(
+        &mut self,
+        cx: &mut Context<'_>,
+        from: &mut (impl AsyncRead + Unpin),
+    ) -> Poll<io::Result<usize>> {
+        pin!(from.read_buf(self)).poll(cx)
+    }
+}
+
+/// What was read and the receiver did not take yet.
+struct Waiting {
+    bytes: Vec<u8>,
     /// How much of it was written since.
     written: usize,
+    /// How much the receiver took since it last had everything.
+    passed: usize,
+}
+
+impl Waiting {
+    fn left(&self) -> usize {
+        self.bytes.len() - self.written
+    }
+
+    /// Takes bytes in behind what is left of earlier.
+    fn add(&mut self, bytes: &[u8]) {
+        if self.bytes.capacity() - self.bytes.len() < bytes.len() {
+            // Twice as much each time, or many small pieces would be moved again and again.
+            self.resize((self.left() + bytes.len()).max(2 * self.left()));
+        }
+        self.bytes.extend_from_slice(bytes);
+    }
+
+    /// Moves what is left to memory for so many bytes.
+    fn resize(&mut self, capacity: usize) {
+        let mut bytes = Vec::with_capacity(capacity);
+        bytes.extend_from_slice(&self.bytes[self.written..]);
+        (self.bytes, self.written) = (bytes, 0);
+    }
+
+    /// Notes what the receiver took. Memory that what is left does not need any more goes.
+    fn take(&mut self, count: usize) {
+        self.written += count;
+        self.passed += count;
+        if 0 < self.left() && self.left() < self.bytes.capacity() / SPARE {
+            self.resize(self.left());
+        }
+    }
+
+    /// Gives empty memory for `size` bytes, once nothing is left.
+    fn empty(&mut self, size: usize) -> &mut Vec<u8> {
+        self.bytes.clear();
+        (self.written, self.passed) = (0, 0);
+        if self.bytes.capacity() < size {
+            self.bytes = Vec::with_capacity(size);
+        }
+        &mut self.bytes
+    }
+}
+
+/// One direction of a connection.
+struct Way {
+    /// There is none while the receiver takes everything at once. An idle connection holds only the room for a pointer.
+    waiting: Option<Box<Waiting>>,
+    /// How much may be read at once.
+    size: u32,
     reading: Reading,
+    /// Whether nothing more can be passed on: the sender is done or gone and the receiver has it all, or the receiver
+    /// takes no more.
+    is_over: bool,
     is_flushed: bool,
     /// Whether the receiver takes no more.
     is_refused: bool,
@@ -49,72 +146,69 @@ struct Way {
 }
 
 impl Way {
-    fn new() -> Self {
+    fn new(size: usize) -> Self {
         Self {
-            held: Vec::new(),
-            written: 0,
+            waiting: None,
+            size: size.min(ROOM) as u32,
             reading: Reading::Open,
+            is_over: false,
             is_flushed: true,
             is_refused: false,
             moves: 0,
         }
     }
 
-    /// Passes on what there is, with at most `size` bytes on their way. Ready once nothing more can be: the sender is done
-    /// or gone and the receiver has it all, or the receiver takes no more. Is not to be called after that.
+    /// Passes on what there is, and is ready once it is over.
     fn poll_pass(
         &mut self,
         cx: &mut Context<'_>,
         from: &mut (impl AsyncRead + Unpin),
         to: &mut (impl AsyncWrite + Unpin),
-        size: usize,
     ) -> Poll<()> {
-        let passed = ready!(self.poll_all(cx, from, to, size));
-        self.is_refused = passed.is_err();
-        self.held = Vec::new();
+        if !self.is_over {
+            let passed = ready!(self.poll_all(cx, from, to));
+            self.is_refused = passed.is_err();
+            self.is_over = true;
+            self.waiting = None;
+        }
         Poll::Ready(())
     }
 
     /// Fails if the receiver does.
-    #[inline(never)] // The room of both directions would be there at once.
     fn poll_all(
         &mut self,
         cx: &mut Context<'_>,
         from: &mut (impl AsyncRead + Unpin),
         to: &mut (impl AsyncWrite + Unpin),
-        size: usize,
     ) -> Poll<io::Result<()>> {
-        let mut room = [const { MaybeUninit::uninit() }; ROOM];
-        let mut room = ReadBuf::uninit(&mut room[..size]);
-        let end = self.moves + TURN;
+        let (size, end) = (self.size as usize, self.moves + TURN);
         while self.moves < end {
-            if !self.held.is_empty() {
-                let held = std::mem::take(&mut self.held);
-                let count = self.write(cx, to, &held[self.written..]);
-                self.held = held;
-                self.written += count?;
-                let left = self.held.len() - self.written;
-                if left > 0 {
+            let is_all = if let Some(mut waiting) = self.waiting.take() {
+                let count = self.write(cx, to, &waiting.bytes[waiting.written..])?;
+                waiting.take(count);
+                let left = waiting.left();
+                let is_all = if left == 0 {
+                    // What comes next may have to wait as well, and is read to where it can stay.
+                    self.fill(cx, from, waiting.empty(size), end)
+                } else {
                     // A sender that is gone shows only here.
-                    let most = size.min(AHEAD);
+                    let most = size.min(AHEAD).saturating_sub(waiting.passed);
                     if left < most {
-                        let mut room = room.take(most - left);
-                        self.fill(cx, from, &mut room, end);
-                        self.hold(room.filled());
+                        self.read_ahead(cx, from, &mut waiting, most - left, end);
                     }
-                    if self.moves < end {
-                        return Poll::Pending;
-                    }
-                    continue;
+                    false
+                };
+                if waiting.left() > 0 {
+                    self.waiting = Some(waiting);
                 }
-                (self.held, self.written) = (Vec::new(), 0);
-            }
-            room.clear();
-            let is_all = self.fill(cx, from, &mut room, end);
-            let bytes = room.filled();
-            let count = self.write(cx, to, bytes)?;
-            self.hold(&bytes[count..]);
-            if count < bytes.len() || !is_all {
+                if left > 0 && self.moves < end {
+                    return Poll::Pending;
+                }
+                is_all
+            } else {
+                self.pass(cx, from, to, end)?
+            };
+            if !is_all || self.waiting.is_some() {
                 continue;
             }
             if !self.is_flushed {
@@ -132,14 +226,44 @@ impl Way {
         Poll::Pending
     }
 
-    /// Keeps what the receiver did not take, behind what is left of earlier.
-    fn hold(&mut self, bytes: &[u8]) {
-        if !bytes.is_empty() {
-            self.held.drain(..self.written);
-            self.written = 0;
-            self.held.reserve_exact(bytes.len());
-            self.held.extend_from_slice(bytes);
+    /// Reads and writes, and keeps only what the receiver does not take. Tells what [`fill`](Self::fill) does.
+    #[inline(never)] // The room is there for no longer than this.
+    fn pass(
+        &mut self,
+        cx: &mut Context<'_>,
+        from: &mut (impl AsyncRead + Unpin),
+        to: &mut (impl AsyncWrite + Unpin),
+        end: u64,
+    ) -> io::Result<bool> {
+        let mut room = [const { MaybeUninit::uninit() }; ROOM];
+        let mut room = ReadBuf::uninit(&mut room[..self.size as usize]);
+        let is_all = self.fill(cx, from, &mut room, end);
+        let bytes = room.filled();
+        let count = self.write(cx, to, bytes)?;
+        if count < bytes.len() {
+            self.waiting = Some(Box::new(Waiting {
+                bytes: bytes[count..].to_vec(),
+                written: 0,
+                passed: count,
+            }));
         }
+        Ok(is_all)
+    }
+
+    /// Reads at most `most` bytes more though the receiver takes none.
+    #[inline(never)] // As above.
+    fn read_ahead(
+        &mut self,
+        cx: &mut Context<'_>,
+        from: &mut (impl AsyncRead + Unpin),
+        waiting: &mut Waiting,
+        most: usize,
+        end: u64,
+    ) {
+        let mut room = [const { MaybeUninit::uninit() }; AHEAD];
+        let mut room = ReadBuf::uninit(&mut room[..most]);
+        self.fill(cx, from, &mut room, end);
+        waiting.add(room.filled());
     }
 
     /// Writes until the receiver takes no more for now. Gives how much it took.
@@ -170,19 +294,16 @@ impl Way {
         &mut self,
         cx: &mut Context<'_>,
         from: &mut (impl AsyncRead + Unpin),
-        room: &mut ReadBuf<'_>,
+        room: &mut impl Room,
         end: u64,
     ) -> bool {
         while self.reading == Reading::Open {
             if room.remaining() == 0 || self.moves >= end {
                 return false;
             }
-            let before = room.filled().len();
-            match Pin::new(&mut *from).poll_read(cx, room) {
-                Poll::Ready(Ok(())) if room.filled().len() == before => {
-                    self.reading = Reading::Ended;
-                }
-                Poll::Ready(Ok(())) => self.moves += 1,
+            match room.poll_fill(cx, from) {
+                Poll::Ready(Ok(0)) => self.reading = Reading::Ended,
+                Poll::Ready(Ok(_)) => self.moves += 1,
                 Poll::Ready(Err(why)) if why.kind() == ErrorKind::Interrupted => {}
                 Poll::Ready(Err(_)) => self.reading = Reading::Broken,
                 Poll::Pending => return true,
@@ -197,13 +318,12 @@ impl Way {
         &mut self,
         from: &mut (impl AsyncRead + Unpin),
         to: &mut impl Stream,
-        size: usize,
         mut is_wasted: bool,
     ) {
         loop {
             let before = self.moves;
             let step = poll_fn(|cx| {
-                if self.poll_pass(cx, from, to, size).is_ready() {
+                if self.poll_pass(cx, from, to).is_ready() {
                     return Poll::Ready(true);
                 }
                 if is_wasted {
@@ -245,50 +365,69 @@ fn poll_waste(cx: &mut Context<'_>, from: &mut (impl AsyncRead + Unpin)) -> Poll
     Poll::Pending
 }
 
+/// A connection while it is passed on. Everything is in one place, as a future would have room for each part again and
+/// again.
+struct Joint<'a, C, T> {
+    client: &'a mut C,
+    target: T,
+    up: Way,
+    down: Way,
+}
+
+impl<C: Stream, T: Stream> Joint<'_, C, T> {
+    /// Ready once both directions are over or one end is gone. Tells whether that is the client, and the target.
+    fn poll(&mut self, cx: &mut Context<'_>) -> Poll<(bool, bool)> {
+        let (up, down) = (&mut self.up, &mut self.down);
+        let (client, target) = (&mut *self.client, &mut self.target);
+        let _ = up.poll_pass(cx, client, target);
+        let _ = down.poll_pass(cx, target, client);
+        let is_client_gone = up.reading == Reading::Broken || down.is_refused;
+        let is_target_gone = down.reading == Reading::Broken || up.is_refused;
+        if up.is_over && down.is_over || is_client_gone || is_target_gone {
+            Poll::Ready((is_client_gone, is_target_gone))
+        } else {
+            Poll::Pending
+        }
+    }
+}
+
 /// Passes bytes both ways until both ends are done. If one end breaks, the other one still gets what was sent to it. Each
 /// direction reads and holds at most `size` bytes, or [`ROOM`], and holds only what its receiver did not take yet.
-///
-/// An `async fn` would keep room for `target` twice.
 pub fn join(
     client: &mut impl Stream,
-    mut target: impl Stream,
+    target: impl Stream,
     size: usize,
 ) -> impl Future<Output = ()> {
-    let size = size.min(ROOM);
+    let mut joint = Joint {
+        client,
+        target,
+        up: Way::new(size),
+        down: Way::new(size),
+    };
     async move {
-        let (mut up, mut down) = (Way::new(), Way::new());
-        let (mut is_up_over, mut is_down_over) = (false, false);
-        let (is_client_gone, is_target_gone) = poll_fn(|cx| {
-            is_up_over = is_up_over || up.poll_pass(cx, client, &mut target, size).is_ready();
-            is_down_over = is_down_over || down.poll_pass(cx, &mut target, client, size).is_ready();
-            let is_client_gone = up.reading == Reading::Broken || down.is_refused;
-            let is_target_gone = down.reading == Reading::Broken || up.is_refused;
-            if is_up_over && is_down_over || is_client_gone || is_target_gone {
-                Poll::Ready((is_client_gone, is_target_gone))
-            } else {
-                Poll::Pending
-            }
-        })
-        .await;
+        let (is_client_gone, is_target_gone) = poll_fn(|cx| joint.poll(cx)).await;
         if is_client_gone {
             // What else the target says is for nobody.
-            if !is_target_gone && !is_up_over {
+            if !is_target_gone && !joint.up.is_over {
                 // In a box, as are those below: a connection would keep the room for it from the start.
-                Box::pin(up.finish(client, &mut target, size, false)).await;
+                let (client, target) = (&mut *joint.client, &mut joint.target);
+                Box::pin(joint.up.finish(client, target, false)).await;
             }
             return;
         }
         if !is_target_gone {
             return;
         }
-        if !is_down_over {
+        if !joint.down.is_over {
             // A client may not listen before it has sent all.
-            Box::pin(down.finish(&mut target, client, size, true)).await;
+            let (client, target) = (&mut *joint.client, &mut joint.target);
+            Box::pin(joint.down.finish(target, client, true)).await;
         }
-        drop(target);
+        drop(joint.target);
         // Nothing is lost where nothing was said.
-        if down.moves > 0 && !down.is_refused {
+        if joint.down.moves > 0 && !joint.down.is_refused {
             // The system would take the answer back if something came that nobody reads.
+            let client = joint.client;
             let farewell = async {
                 client.shutdown().await?;
                 poll_fn(|cx| poll_waste(cx, client)).await
@@ -300,7 +439,7 @@ pub fn join(
 
 #[cfg(test)]
 mod tests {
-    use super::{FAREWELL, ROOM, STANDSTILL, TURN, join};
+    use super::{FAREWELL, ROOM, STANDSTILL, Way, join};
     use std::io::{self, ErrorKind};
     use std::pin::Pin;
     use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
@@ -789,11 +928,252 @@ mod tests {
         // And neither direction waits for the other.
         for count in [up, down] {
             let count = count.load(Relaxed);
+            // Each of them gives [`SIZE`] bytes.
+            let reads = count / SIZE;
             assert!(
-                count > 0 && count <= (TURNS + 1) * TURN as usize * ROOM,
-                "{count}"
+                0 < reads && reads <= (TURNS + 1) * 32,
+                "{reads} reads in {TURNS} turns"
             );
         }
+    }
+
+    /// What it took to pass bytes on.
+    #[derive(Debug, Default)]
+    struct Cost {
+        reads: AtomicUsize,
+        /// Bytes that were somewhere else when they were offered before.
+        moved: AtomicUsize,
+    }
+
+    /// Gives `each` bytes at a time until `left` are gone, and then ends.
+    struct Source {
+        left: usize,
+        each: usize,
+        cost: Arc<Cost>,
+    }
+
+    impl AsyncRead for Source {
+        fn poll_read(
+            mut self: Pin<&mut Self>,
+            _: &mut Context<'_>,
+            buf: &mut ReadBuf<'_>,
+        ) -> Poll<io::Result<()>> {
+            let count = self.each.min(self.left).min(buf.remaining());
+            buf.put_slice(&bytes(count));
+            self.left -= count;
+            self.cost.reads.fetch_add(1, Relaxed);
+            Poll::Ready(Ok(()))
+        }
+    }
+
+    /// Takes so many bytes each time, and none each second time. It says nothing.
+    struct Slow {
+        takes: usize,
+        is_ready: bool,
+        /// Where the bytes are that it was offered and did not take.
+        offered: Option<(usize, usize)>,
+        taken: Arc<AtomicUsize>,
+        cost: Arc<Cost>,
+    }
+
+    impl AsyncRead for Slow {
+        fn poll_read(
+            self: Pin<&mut Self>,
+            _: &mut Context<'_>,
+            _: &mut ReadBuf<'_>,
+        ) -> Poll<io::Result<()>> {
+            Poll::Ready(Ok(()))
+        }
+    }
+
+    impl AsyncWrite for Slow {
+        fn poll_write(
+            mut self: Pin<&mut Self>,
+            cx: &mut Context<'_>,
+            buf: &[u8],
+        ) -> Poll<io::Result<usize>> {
+            let at = buf.as_ptr().addr();
+            if let Some((before, left)) = self.offered.take()
+                && before != at
+            {
+                self.cost.moved.fetch_add(left, Relaxed);
+            }
+            self.is_ready = !self.is_ready;
+            let count = if self.is_ready {
+                self.takes.min(buf.len())
+            } else {
+                0
+            };
+            if count < buf.len() {
+                self.offered = Some((at + count, buf.len() - count));
+            }
+            self.taken.fetch_add(count, Relaxed);
+            if self.is_ready {
+                return Poll::Ready(Ok(count));
+            }
+            cx.waker().wake_by_ref();
+            Poll::Pending
+        }
+
+        fn poll_flush(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<io::Result<()>> {
+            Poll::Ready(Ok(()))
+        }
+
+        fn poll_shutdown(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<io::Result<()>> {
+            Poll::Ready(Ok(()))
+        }
+    }
+
+    /// What it costs to pass so many bytes on, read and taken so many at a time.
+    async fn cost(all: usize, each: usize, takes: usize) -> (usize, usize) {
+        let (cost, taken) = (Arc::<Cost>::default(), Arc::<AtomicUsize>::default());
+        let source = Source {
+            left: all,
+            each,
+            cost: Arc::clone(&cost),
+        };
+        let mut client = tokio::io::join(source, tokio::io::sink());
+        let target = Slow {
+            takes,
+            is_ready: false,
+            offered: None,
+            taken: Arc::clone(&taken),
+            cost: Arc::clone(&cost),
+        };
+        join(&mut client, target, ROOM).await;
+        assert_eq!(taken.load(Relaxed), all);
+        (cost.reads.load(Relaxed), cost.moved.load(Relaxed))
+    }
+
+    /// With a buffer of 16 KB that is written out before it is filled again, it is one read for each 16 KB.
+    #[tokio::test(start_paused = true)]
+    async fn a_receiver_that_takes_little_does_not_cost_more() {
+        const ALL: usize = 1 << 20;
+        for takes in [64, 1000, 1460, 4096, 10_000, 16_384, 50_000, 65_536] {
+            let (reads, moved) = cost(ALL, usize::MAX, takes).await;
+            assert!(
+                reads <= ALL / 16_384 + 1,
+                "{reads} reads, {takes} at a time"
+            );
+            // Once out of the room on the stack. After that only what is left of memory that was mostly given back.
+            let most = 65_536 + ALL / 7;
+            assert!(moved <= most, "{moved} bytes moved, {takes} at a time");
+        }
+    }
+
+    /// What comes in small pieces while the receiver is slow is gathered, and not moved for each of them.
+    #[tokio::test(start_paused = true)]
+    async fn small_pieces_that_wait_are_not_moved_again_and_again() {
+        const ALL: usize = 1 << 18;
+        for takes in [1, 16, 1000] {
+            let (reads, moved) = cost(ALL, 16, takes).await;
+            assert!(reads <= ALL / 16 + 1, "{reads} reads, {takes} at a time");
+            assert!(moved <= 3 * ALL, "{moved} bytes moved, {takes} at a time");
+        }
+    }
+
+    /// Memory goes with the bytes that were in it, also if the receiver takes none of the rest for long.
+    #[tokio::test]
+    async fn a_direction_holds_memory_only_for_what_is_left() {
+        let mut source = Source {
+            left: 2 * ROOM,
+            each: usize::MAX,
+            cost: Arc::default(),
+        };
+        let (mut near, mut far) = duplex(1000);
+        let mut way = Way::new(ROOM);
+        let mut cx = Context::from_waker(std::task::Waker::noop());
+        let (mut passed, mut seen) = (0, 0);
+        while !way.is_over {
+            // Or what tokio lets a task do before others get their turn would be used up.
+            tokio::task::yield_now().await;
+            let _ = way.poll_pass(&mut cx, &mut source, &mut near);
+            let (waits, holds) = (way.waiting.as_ref())
+                .map_or((0, 0), |waiting| (waiting.left(), waiting.bytes.capacity()));
+            assert!(holds <= 8 * waits + 8, "{holds} bytes for {waits}");
+            seen = seen.max(holds);
+            passed += far.read(&mut [0; 1000]).await.unwrap();
+        }
+        assert!(passed == 2 * ROOM && seen > 0, "{passed} {seen}");
+    }
+
+    /// It shows only when more is read than the receiver has taken.
+    #[tokio::test(start_paused = true)]
+    async fn a_sender_that_goes_while_its_bytes_wait_is_noticed() {
+        let (client, mut user) = end(100, false, true);
+        let (target, _server) = end(1, false, false);
+        let goes = async {
+            user.write_all(b"hello").await.unwrap();
+            sleep(LONG / 2).await;
+            drop(user);
+        };
+        let (time, ()) = tokio::join!(time(client, target), goes);
+        assert_eq!(time, LONG / 2 + STANDSTILL);
+    }
+
+    /// Has very much ready to be read, and listens only after that.
+    struct Talker {
+        reads: usize,
+        listens: Option<std::task::Waker>,
+        heard: Arc<Mutex<Vec<u8>>>,
+    }
+
+    impl AsyncRead for Talker {
+        fn poll_read(
+            mut self: Pin<&mut Self>,
+            _: &mut Context<'_>,
+            buf: &mut ReadBuf<'_>,
+        ) -> Poll<io::Result<()>> {
+            if self.reads == 0 {
+                return Poll::Pending;
+            }
+            self.reads -= 1;
+            buf.put_slice(b"more");
+            if self.reads == 0
+                && let Some(waker) = self.listens.take()
+            {
+                waker.wake();
+            }
+            Poll::Ready(Ok(()))
+        }
+    }
+
+    impl AsyncWrite for Talker {
+        fn poll_write(
+            mut self: Pin<&mut Self>,
+            cx: &mut Context<'_>,
+            buf: &[u8],
+        ) -> Poll<io::Result<usize>> {
+            if self.reads > 0 {
+                self.listens = Some(cx.waker().clone());
+                return Poll::Pending;
+            }
+            self.heard.lock().unwrap().extend(buf);
+            Poll::Ready(Ok(buf.len()))
+        }
+
+        fn poll_flush(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<io::Result<()>> {
+            Poll::Ready(Ok(()))
+        }
+
+        fn poll_shutdown(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<io::Result<()>> {
+            Poll::Ready(Ok(()))
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_client_with_much_to_say_still_gets_the_answer() {
+        let heard = Arc::<Mutex<Vec<u8>>>::default();
+        let mut client = Talker {
+            reads: 1000,
+            listens: None,
+            heard: Arc::clone(&heard),
+        };
+        let (target, mut server) = end(100, true, false);
+        server.write_all(b"answer").await.unwrap();
+        drop(server);
+        join(&mut client, target, SIZE).await;
+        assert_eq!(*heard.lock().unwrap(), b"answer");
     }
 
     /// As a stream of TLS does, one may gather what is written to it.
