@@ -156,7 +156,9 @@
       "line": 392,
       "why": "Connection::holds() is documented as 'how many bytes it has room for, each way', but for reading it gives held().len(), the bytes that were read and not used yet. The capacity behind them is not seen. nobody_can_make_it_hold_more_than_a_chunk therefore passes when the read buffer takes 8 MiB more for each connection, which is exactly what it is there to prevent (the write direction does use capacity()). holds() has to give the capacity of the room.",
       "proof": "#!/usr/bin/env bash\nset -u\ntmp=$(mktemp -d) || exit 1\ntrap 'rm -rf \"$tmp\"' EXIT\nmkdir \"$tmp/c\" && tar -cf - --exclude=./target --exclude=./.git . | tar -xf - -C \"$tmp/c\" || exit 1\ncd \"$tmp/c\" || exit 1\nexport CARGO_TARGET_DIR=\"${CARGO_TARGET_DIR:-$tmp/target}\"\nP=crates/clash-core/src/proxies\ntests() {\n  cargo test --offline -p clash-core --lib proxies:: >\"$tmp/log\" 2>&1 && grep -q \"test result: ok\" \"$tmp/log\" && return 0\n  grep -q \"test result: FAILED\" \"$tmp/log\" && return 1\n  tail -30 \"$tmp/log\"; exit 1\n}\nchange() { # file, old, new\n  python3 - \"$@\" <<'PY' || exit 1\nimport sys\npath, old, new = sys.argv[1:]\ntext = open(path).read()\nif old not in text: sys.exit(f\"{old!r} is not there\")\nopen(path, \"w\").write(text.replace(old, new, 1))\nPY\n}\ncp \"$P/wire.rs\" \"$tmp/kept\"\nchange \"$P/wire.rs\" 'self.room.reserve_exact(more);' 'self.room.reserve_exact(more + (8 << 20));'\nif tests; then exit 10; fi\ncp \"$tmp/kept\" \"$P/wire.rs\"\nexit 0\n",
-      "status": "proven"
+      "status": "proven",
+      "answer": "Right. What a reader has room for is only known to the layer below, and the comment says so now. The test that sees it comes with #141.",
+      "answered_for": "2e78718b4e0fd9d6b4d0b183e4b12cfd512743ebd5e574b2fb85b9648738b488"
     },
     {
       "id": "1B5",
@@ -206,7 +208,9 @@
       "line": 216,
       "why": "mod.rs says that a packet with a salt that we made is refused if somebody in between sends it back. Marks::new makes a key by chance for every Post, so a way out only knows its own salts. With the sealed ciphers from before 2022 all ways out to a server share the password: whoever is in between takes a packet that flow A sent to 192.0.2.1:53 and sends it to the port of flow B, which opens it and hands on our own question as an answer from 192.0.2.1:53. The note on what no client can mend speaks only of old packets of the server, and the test our_own_packets_are_no_answers only tries one way out. One key of marks for the whole process, with counters that do not meet, would refuse it. By reading, the same holds for connections: Reads::begin compares the salt only with that of its own request.",
       "proof": "#!/usr/bin/env bash\n# What one way out sent is sent back to another way out to the same server, by somebody without the password.\nset -u\ncd \"$(git rev-parse --show-toplevel)\" || exit 3\nd=crates/clash-core/src/proxies/shadowsocks\n[ -f \"$d/tests.rs\" ] || exit 3\nkeep=$(mktemp); cp \"$d/tests.rs\" \"$keep\"; trap 'cp \"$keep\" \"$d/tests.rs\"; rm -f \"$keep\"' EXIT\ncat >> \"$d/tests.rs\" <<'R'\n\n#[tokio::test]\nasync fn proof_what_another_way_out_sent_is_no_answer() {\n    let at = AT.parse().expect(\"an address\");\n    let mut taken = Vec::new();\n    for cipher in [\"aes-128-gcm\", \"aes-256-gcm\", \"chacha20-ietf-poly1305\"] {\n        let (one, other) = (Queue::default(), Queue::default());\n        let first: BoxPackets =\n            Box::new(Through::new(method(cipher, 0), Box::new(one.clone()), at));\n        let second: BoxPackets =\n            Box::new(Through::new(method(cipher, 0), Box::new(other.clone()), at));\n        let to: SocketAddr = \"192.0.2.1:53\".parse().expect(\"an address\");\n        first.send(b\"question\", to).await.expect(\"a way out\");\n        let sent = std::mem::take(&mut *one.sent.lock().expect(\"no panic\"));\n        other.held.lock().expect(\"no panic\").extend(sent);\n        let mut room = [0; 100];\n        let came = timeout(Duration::from_millis(50), second.receive(&mut room)).await;\n        if came.is_ok() {\n            taken.push(cipher);\n        }\n    }\n    println!(\"TAKEN={}\", taken.len());\n}\nR\nout=$(cargo test -p clash-core --lib --locked --offline proof_what_another -- --nocapture 2>&1)\ngrep -q 'TAKEN=0' <<<\"$out\" && exit 0\ngrep -q 'TAKEN=[1-9]' <<<\"$out\" && exit 10\nexit 3\n",
-      "status": "proven"
+      "status": "proven",
+      "answer": "Right, and the reference does not notice it either. It takes somebody in between who sends our own packets on to another of our ways out, with the ciphers from before the edition of 2022, which cannot tell old packets of the server either. No secret gets out by it. One key for the whole process, for packets and connections, comes with #141.",
+      "answered_for": "2e78718b4e0fd9d6b4d0b183e4b12cfd512743ebd5e574b2fb85b9648738b488"
     },
     {
       "id": "2B2",
@@ -216,7 +220,9 @@
       "line": 372,
       "why": "For none and the ciphers that check nothing, the address of the sender is the only protection. If Only::poll_receive compares nothing but the port, all tests still pass: the stranger in without_a_seal_only_the_server_is_heard is on the same 127.0.0.1 and differs only in its port. Anybody could then say what they like from port 8388 of another host. A stranger with the port of the server and another address has to be tried. Comparing without to_canonical is not noticed either.",
       "proof": "#!/usr/bin/env bash\n# Lets the filter for the server's address compare nothing but the port, and looks whether a test notices.\nset -u\ncd \"$(git rev-parse --show-toplevel)\" || exit 3\nf=crates/clash-core/src/proxies/shadowsocks/packets.rs\n[ -f \"$f\" ] || exit 3\nkeep=$(mktemp); cp \"$f\" \"$keep\"; trap 'cp \"$keep\" \"$f\"; rm -f \"$keep\"' EXIT\nrun() { cargo test -p clash-core --lib --locked --offline \"$@\" 2>&1; }\nfailed() { run shadowsocks | grep -E '^test .*[.]{3} FAILED$' | sort; }\nrun --no-run >/dev/null || exit 3\nbefore=$(failed)\npython3 - \"$f\" <<'P' || exit 3\nimport re, sys\npath = sys.argv[1]\ntext = open(path).read()\ntext, one = re.subn(r\"from\\.ip\\(\\)\\.to_canonical\\(\\)\", \"self.1.ip().to_canonical()\", text)\nopen(path, \"w\").write(text)\nsys.exit(one != 1)\nP\nrun --no-run >/dev/null || exit 3\nafter=$(failed)\n[ \"$before\" = \"$after\" ] && exit 10\nexit 0\n",
-      "status": "proven"
+      "status": "proven",
+      "answer": "Right, a gap in the test and not in the code, which compares address and port. The case comes with #141.",
+      "answered_for": "2e78718b4e0fd9d6b4d0b183e4b12cfd512743ebd5e574b2fb85b9648738b488"
     },
     {
       "id": "2B3",
@@ -226,7 +232,9 @@
       "line": 100,
       "why": "The comment says that parts that are none of the reference would show on the way, and the write is therefore cut to whole chunks. With AT_ONCE alone, a write of 100000 bytes goes out as chunks of 32734 and 32 bytes in turn, which whoever is in between sees, and all tests pass. The longest write in parity is 32735 bytes, which looks the same either way. A case of more than 32766 bytes would notice.",
       "proof": "#!/usr/bin/env bash\n# Writes 100000 bytes at once in the edition of 2022, with and without what keeps the chunks whole, and looks\n# whether a test notices when it is gone.\nset -u\ncd \"$(git rev-parse --show-toplevel)\" || exit 3\nf=crates/clash-core/src/proxies/shadowsocks/stream.rs\n[ -f \"$f\" ] || exit 3\nkeep=$(mktemp); cp \"$f\" \"$keep\"; trap 'cp \"$keep\" \"$f\"; rm -f \"$keep\"' EXIT\nrun() { cargo test -p clash-core --lib --locked --offline \"$@\" 2>&1; }\nfailed() { run shadowsocks | grep -E '^test .*[.]{3} FAILED$' | sort; }\nrun --no-run >/dev/null || exit 3\nbefore=$(failed)\npython3 - \"$f\" <<'P' || exit 3\nimport sys\npath = sys.argv[1]\ntext = open(path).read()\nold = \"Self::Sealed(_, longest) => AT_ONCE / *longest * *longest,\"\nif text.count(old) != 1:\n    sys.exit(1)\nopen(path, \"w\").write(text.replace(old, \"Self::Sealed(..) => AT_ONCE,\"))\nP\nrun --no-run >/dev/null || exit 3\nafter=$(failed)\n[ \"$before\" = \"$after\" ] && exit 10\nexit 0\n",
-      "status": "proven"
+      "status": "proven",
+      "answer": "Right, a gap in the test and not in the code, which cuts as the reference does. The longer case comes with #141.",
+      "answered_for": "2e78718b4e0fd9d6b4d0b183e4b12cfd512743ebd5e574b2fb85b9648738b488"
     }
   ]
 }
