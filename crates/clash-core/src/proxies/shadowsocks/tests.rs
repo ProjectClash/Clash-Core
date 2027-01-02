@@ -11,7 +11,6 @@ use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll};
 use std::time::Duration;
 
-use chacha20::cipher::{KeyIvInit, StreamCipherSeek};
 use serde::Deserialize;
 use tokio::io::{
     AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, DuplexStream, ReadBuf, duplex,
@@ -767,12 +766,7 @@ async fn nobody_can_make_it_hold_more_than_a_chunk() {
         // The other end takes a little and then nothing.
         let (mut ours, _theirs) = opened(&method, 1000).await;
         let much = pattern(1 << 20);
-        let write = async {
-            loop {
-                ours.write(&much).await.expect("a wire");
-            }
-        };
-        let stuck = timeout(Duration::from_millis(20), write).await;
+        let stuck = timeout(Duration::from_millis(20), ours.write_all(&much)).await;
         assert!(stuck.is_err());
         let (_, held) = ours.holds();
         assert!(held <= 33_000, "{held}");
@@ -1164,16 +1158,6 @@ fn a_target_is_told_as_what_it_is() {
         assert_eq!(target(Address::Name(name, 80)), expected, "{name}");
     }
     assert_eq!(target(ip("192.0.2.1:80")), ip("192.0.2.1:80"));
-}
-
-/// To begin with the keystream again would give away what was encrypted with it.
-#[test]
-fn a_keystream_is_not_used_twice() {
-    let mut inner = chacha20::ChaCha20::new(&[1; 32].into(), &[2; 12].into());
-    inner.seek((64_u64 << 32) - 64 - 100);
-    let mut turning = Turning::ChaCha20(inner);
-    assert!(turning.turn(&mut [0; 90]).is_some());
-    assert!(turning.turn(&mut [0; 90]).is_none());
 }
 
 #[test]

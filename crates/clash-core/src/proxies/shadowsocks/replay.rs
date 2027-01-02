@@ -125,10 +125,7 @@ impl<K> Sessions<K> {
         }
         let Some(key) = key else { return Ok(()) };
         if self.now.is_some() {
-            if self
-                .heard
-                .is_some_and(|heard| now.saturating_sub(heard) <= STAY)
-            {
+            if self.heard.is_some_and(|heard| now.abs_diff(heard) <= STAY) {
                 return Err(Refused::TooManySessions);
             }
             self.before = self.now.take();
@@ -228,5 +225,15 @@ mod tests {
         assert_eq!(sessions.note(3, 0, 1110, Some(())), refused);
         sessions.note(3, 0, 1111, Some(())).unwrap();
         assert_eq!(sessions.key(1, 0), Ok(None));
+    }
+
+    #[test]
+    fn a_clock_that_is_set_back_keeps_nobody_out() {
+        let mut sessions = Sessions::default();
+        sessions.note(1, 0, 1_000_000, Some(())).unwrap();
+        sessions.note(2, 0, 1_000_000, Some(())).unwrap();
+        let refused = Err(Refused::TooManySessions);
+        assert_eq!(sessions.note(3, 0, 999_950, Some(())), refused);
+        sessions.note(3, 0, 1000, Some(())).unwrap();
     }
 }

@@ -43,6 +43,10 @@ struct Session {
     how: How,
 }
 
+#[allow(
+    clippy::large_enum_variant,
+    reason = "there is one for a way out, and most are AES"
+)]
 enum How {
     /// The head is AES by itself, and each session has a key.
     Aes {

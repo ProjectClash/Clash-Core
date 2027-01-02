@@ -68,8 +68,12 @@ impl Counting {
         let nonce = self.next();
         let start = out.len();
         out.extend(bytes);
-        let tag = self.cipher.seal(&nonce, &mut out[start..]);
-        out.extend(tag.ok_or_else(|| broken("the chunk is too long"))?);
+        let Some(tag) = self.cipher.seal(&nonce, &mut out[start..]) else {
+            // It must not go as it is.
+            out.truncate(start);
+            return Err(broken("the chunk is too long"));
+        };
+        out.extend(tag);
         Ok(())
     }
 
@@ -91,9 +95,7 @@ enum Writes {
     Turned(Turning),
 }
 
-fn used_up() -> io::Error {
-    broken("too much for one connection with this cipher")
-}
+const USED_UP: &str = "too much for one connection with this cipher";
 
 impl Writes {
     /// Encrypts some of the bytes behind what is there. Gives how many.
@@ -117,7 +119,11 @@ impl Writes {
                 let start = out.len();
                 out.reserve_exact(count);
                 out.extend(bytes);
-                turning.turn(&mut out[start..]).ok_or_else(used_up)?;
+                if turning.turn(&mut out[start..]).is_none() {
+                    // It must not go as it is.
+                    out.truncate(start);
+                    return Err(broken(USED_UP));
+                }
             }
         }
         Ok(count)
@@ -320,7 +326,7 @@ impl Connection {
                         return Poll::Ready(Ok(false));
                     }
                     let held = wire.held();
-                    turning.turn(held).ok_or_else(used_up)?;
+                    turning.turn(held).ok_or_else(|| broken(USED_UP))?;
                     self.open = held.len();
                 }
                 Reads::Broken => return Poll::Ready(Err(broken("the connection is broken"))),
@@ -390,5 +396,28 @@ impl Connection {
         let is_nowhere = held.is_empty() && held.as_ptr().addr() < 16;
         let read = if is_nowhere { 0 } else { held.len().max(1) };
         (read, self.wire.out.capacity())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use chacha20::cipher::{KeyIvInit, StreamCipherSeek};
+
+    use super::{Turning, Writes};
+
+    /// To begin with the keystream again would give away what was encrypted with it, and so would it to go on without one.
+    #[test]
+    fn a_keystream_is_not_used_twice_and_nothing_goes_without_one() {
+        let mut inner = chacha20::ChaCha20::new(&[1; 32].into(), &[2; 12].into());
+        inner.seek((64_u64 << 32) - 64 - 100);
+        let mut writes = Writes::Turned(Turning::ChaCha20(inner));
+        let mut out = Vec::new();
+        assert_eq!(writes.write(&[7; 90], &mut out).expect("a keystream"), 90);
+        let sealed = out.clone();
+        for _ in 0..2 {
+            let why = writes.write(&[7; 90], &mut out).expect_err("none is left");
+            assert!(why.to_string().contains("too much for one connection"));
+            assert_eq!(out, sealed);
+        }
     }
 }
