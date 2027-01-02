@@ -1,0 +1,875 @@
+//! Web sockets, and the upgrade of HTTP that v2ray made of them: the same greeting, but no frames after it.
+//!
+//! What differs from the reference, on purpose:
+//! - A close with the code 1000 or 1001, or without one, is the end of the stream. There it is an error, as is every other
+//!   code here.
+//! - When all is over the connection just ends. The reference sends a `close` of its own then, though never when only one
+//!   direction is done: a server stops with what it says once it hears one.
+//! - Frames that no server may send are refused, where the reference guesses what they mean: kinds that there are none of,
+//!   pieces that go on with nothing, bits that were not agreed on, and a `ping`, `pong` or `close` that is too long or
+//!   in pieces.
+//! - Of several pings that wait for an answer only the last one gets it, so that a server cannot fill the memory with them.
+//! - An `early-data-header-name` that cannot be a header is refused. The reference leaves it out, and what it holds.
+//! - A `Host` with letters beyond ASCII is refused as not supported yet. The reference writes it as punycode, which takes
+//!   tables that are not here.
+//! - A server has to answer within [`LONGEST`] bytes. Headers about its body are not looked at, as there is none.
+
+use std::future::poll_fn;
+use std::io;
+use std::pin::Pin;
+use std::sync::Arc;
+use std::task::{Context, Poll, Wake, Waker, ready};
+
+use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
+
+use crate::base64;
+use crate::config::proxy_options::Ws;
+use crate::proxies::wire::{Wire, broken, cut_short};
+use crate::rules::text::quote;
+use crate::stream::BoxStream;
+use crate::tls::random;
+use crate::url::{Query, Url};
+
+/// How much goes into one frame.
+const MOST: usize = 16 << 10;
+
+/// How long the answer of a server may be.
+const LONGEST: usize = 16 << 10;
+
+/// The kinds of frames that mean something by themselves.
+const BINARY: u8 = 2;
+const CLOSE: u8 = 8;
+const PING: u8 = 9;
+const PONG: u8 = 10;
+
+/// Wraps a stream. `host` is the server as the profile has it, or the name that TLS asked for.
+///
+/// With early data nothing is sent before the first bytes are written, as they go with the request.
+///
+/// # Errors
+/// Returns what the server said instead of yes.
+pub async fn open(stream: BoxStream, host: &str, options: &Ws) -> io::Result<BoxStream> {
+    let request = Request::new(host, options)?;
+    let waits = request.early > 0;
+    let mut socket = Socket::new(stream, request);
+    if !waits {
+        socket.ask().await?;
+    }
+    Ok(Box::new(socket))
+}
+
+/// What a server is asked.
+struct Request {
+    host: String,
+    /// Without what has to be escaped being so. It may be no text.
+    path: Vec<u8>,
+    query: String,
+    /// By their names as Go writes them, and sorted by these.
+    headers: Vec<(String, String)>,
+    /// How many of the first bytes go with it.
+    early: usize,
+    /// The header that they go in. Without one they are the end of the path.
+    early_name: String,
+    /// Whether there are no frames after it.
+    is_upgrade: bool,
+    /// Whether the first bytes do not wait for the answer.
+    is_fast: bool,
+}
+
+/// Writes the name of a header as Go does, if it is one.
+fn canonical(name: &str) -> Option<String> {
+    let is_letter = |byte: u8| byte.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&byte);
+    if name.is_empty() || !name.bytes().all(is_letter) {
+        return None;
+    }
+    let mut starts = true;
+    let letter = |c: char| {
+        let c = if starts {
+            c.to_ascii_uppercase()
+        } else {
+            c.to_ascii_lowercase()
+        };
+        starts = c == '-';
+        c
+    };
+    Some(name.chars().map(letter).collect())
+}
+
+/// A host as Go writes it into a request: without a zone, and empty if it is none.
+fn clean(host: &str) -> io::Result<String> {
+    if !host.is_ascii() {
+        let why = "a host with letters beyond ASCII is not supported yet";
+        return Err(io::Error::new(io::ErrorKind::Unsupported, why));
+    }
+    let is_letter =
+        |byte: u8| byte.is_ascii_alphanumeric() || b"!$%&'()*+,-.:;=[]_~".contains(&byte);
+    if !host.bytes().all(is_letter) {
+        return Ok(String::new());
+    }
+    let zone = || {
+        let end = host.starts_with('[').then(|| host.rfind(']'))??;
+        Some((host[..end].rfind('%')?, end))
+    };
+    Ok(match zone() {
+        Some((start, end)) => format!("{}{}", &host[..start], &host[end..]),
+        None => host.to_owned(),
+    })
+}
+
+/// Gives the bytes that a part of a URL stands for. They may be no text.
+fn unescape(part: &str) -> Option<Vec<u8>> {
+    let (mut out, mut bytes) = (Vec::with_capacity(part.len()), part.bytes());
+    while let Some(byte) = bytes.next() {
+        let mut digit = || char::from(bytes.next()?).to_digit(16);
+        out.push(match byte {
+            b'%' => (digit()? * 16 + digit()?) as u8,
+            byte => byte,
+        });
+    }
+    Some(out)
+}
+
+/// Takes `ed` out of a query, and writes the rest anew as Go does: by name, and without what is wrong in it.
+fn without_ed(query: &str) -> String {
+    let fields = query
+        .split('&')
+        .filter(|field| !field.is_empty() && !field.contains(';'));
+    let read = |part: &str| unescape(&part.replace('+', " "));
+    let mut fields: Vec<_> = fields
+        .filter_map(|field| {
+            let (name, value) = field.split_once('=').unwrap_or((field, ""));
+            Some((read(name)?, read(value)?))
+        })
+        .filter(|(name, _)| name != b"ed")
+        .collect();
+    fields.sort_by(|(one, _), (other, _)| one.cmp(other));
+    let write = |part: &[u8]| {
+        let is_kept = |byte: u8| byte.is_ascii_alphanumeric() || b"-_.~".contains(&byte);
+        escape(part, is_kept).replace("%20", "+")
+    };
+    let fields = fields
+        .iter()
+        .map(|(name, value)| format!("{}={}", write(name), write(value)));
+    fields.collect::<Vec<_>>().join("&")
+}
+
+/// What the path of a URL says that could be read, byte for byte: what is escaped in it may be no text.
+fn path_of(url: &Url, text: &str) -> Vec<u8> {
+    let text = text.split(['#', '?']).next().unwrap_or_default();
+    let rest = match &*url.scheme {
+        "" => text,
+        scheme => &text[scheme.len() + 1..],
+    };
+    let has_host = !url.scheme.is_empty() || !rest.starts_with("///");
+    let path = match rest.strip_prefix("//") {
+        Some(rest) if has_host => &rest[rest.find('/').unwrap_or(rest.len())..],
+        // What stands right behind a scheme is no path.
+        _ if url.opaque.is_empty() => rest,
+        _ => "",
+    };
+    // It could be read, so that nothing in it is wrong.
+    let mut out = unescape(path).unwrap_or_default();
+    if out.first() != Some(&b'/') {
+        out.insert(0, b'/');
+    }
+    out
+}
+
+/// Whether a byte stands in the path of a request as it is, as in Go.
+fn is_of_path(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || b"-_.~$&+,/:;=@".contains(&byte)
+}
+
+fn escape(bytes: &[u8], is_kept: impl Fn(u8) -> bool) -> String {
+    let write = |&byte: &u8| match byte {
+        byte if is_kept(byte) => char::from(byte).to_string(),
+        byte => format!("%{byte:02X}"),
+    };
+    bytes.iter().map(write).collect()
+}
+
+/// Puts a header in the place of all that have its name.
+fn set(headers: &mut Vec<(String, String)>, name: &str, value: &str) {
+    headers.retain(|(other, _)| other != name);
+    let at = headers.partition_point(|(other, _)| other.as_str() < name);
+    headers.insert(at, (name.to_owned(), value.to_owned()));
+}
+
+impl Request {
+    fn new(host: &str, options: &Ws) -> io::Result<Self> {
+        let url = Url::parse(&options.path)
+            .map_err(|why| broken(format!("parse url {} error: {why}", options.path)))?;
+        let (mut early, mut early_name) = (
+            options.max_early_data,
+            options.early_data_header_name.as_str(),
+        );
+        let path = path_of(&url, &options.path);
+        let mut query = url.query;
+        if let Ok(most) = Query::parse(&query).0.get("ed").parse() {
+            (early, early_name) = (most, "Sec-WebSocket-Protocol");
+            query = without_ed(&query);
+        }
+        let early = usize::try_from(early).unwrap_or(0);
+
+        let mut headers = Vec::new();
+        for (name, value) in options.headers.iter() {
+            if let Some(name) = canonical(name) {
+                headers.push((name, value.clone()));
+            }
+        }
+        headers.sort_by(|(one, _), (other, _)| one.cmp(other));
+        let own = headers.iter().find(|(name, _)| name == "Host");
+        let host = match own {
+            Some((_, own)) if !own.is_empty() => clean(own)?,
+            _ => clean(host)?,
+        };
+        // Go writes these by itself, if at all.
+        let is_own =
+            |name: &str| ["Host", "Content-Length", "Transfer-Encoding", "Trailer"].contains(&name);
+        headers.retain(|(name, _)| !is_own(name));
+        set(&mut headers, "Connection", "Upgrade");
+        set(&mut headers, "Upgrade", "websocket");
+        if !options.v2ray_http_upgrade {
+            let mut key = [0; 16];
+            random(&mut key);
+            set(&mut headers, "Sec-Websocket-Version", "13");
+            set(&mut headers, "Sec-Websocket-Key", &base64::encode(&key));
+        }
+
+        let early_name = match canonical(early_name) {
+            _ if early == 0 || early_name.is_empty() => String::new(),
+            Some(name) if !is_own(&name) => name,
+            _ => {
+                let name = quote(early_name);
+                return Err(broken(format!(
+                    "early-data-header-name {name} is no header for data"
+                )));
+            }
+        };
+        Ok(Self {
+            host,
+            path,
+            query,
+            headers,
+            early,
+            early_name,
+            is_upgrade: options.v2ray_http_upgrade,
+            is_fast: options.v2ray_http_upgrade && options.v2ray_http_upgrade_fast_open,
+        })
+    }
+
+    /// Writes it, with the first bytes if they go with it.
+    fn write(mut self, first: &[u8]) -> Vec<u8> {
+        if self.early > 0 {
+            let first = base64::encode_for_url(first);
+            if self.early_name.is_empty() {
+                self.path.extend(first.as_bytes());
+            } else {
+                set(&mut self.headers, &self.early_name, &first);
+            }
+        }
+        // The reference forgets how the path was written, so that it is escaped anew.
+        let mut text = format!("GET {}", escape(&self.path, is_of_path));
+        if !self.query.is_empty() {
+            text.push('?');
+            text.push_str(&self.query);
+        }
+        text.push_str(&format!(" HTTP/1.1\r\nHost: {}\r\n", self.host));
+        let mut add = |name: &str, value: &str| {
+            let value = value.replace(['\r', '\n'], " ");
+            let value = value.trim_matches([' ', '\t']);
+            text.push_str(&format!("{name}: {value}\r\n"));
+        };
+        let is_agent = |name: &str| name == "User-Agent";
+        let agent = self.headers.iter().find(|(name, _)| is_agent(name));
+        let agent = agent.map_or("Go-http-client/1.1", |(_, value)| value);
+        if !agent.is_empty() {
+            add("User-Agent", agent);
+        }
+        for (name, value) in self.headers.iter().filter(|(name, _)| !is_agent(name)) {
+            add(name, value);
+        }
+        text.push_str("\r\n");
+        text.into_bytes()
+    }
+}
+
+/// Where the answer of a server ends, once all of it is there.
+fn end_of(answer: &[u8]) -> Option<usize> {
+    let mut start = 0;
+    for line in answer.split_inclusive(|byte| *byte == b'\n') {
+        start += line.len();
+        if matches!(line, b"\n" | b"\r\n") {
+            return Some(start);
+        }
+    }
+    None
+}
+
+/// Reads the first line of an answer. Gives the code, and that with what is said about it.
+fn status(first: &str) -> io::Result<(&str, &str)> {
+    let Some((version, status)) = first.split_once(' ') else {
+        let why = format!("malformed HTTP response {}", quote(first));
+        return Err(broken(why));
+    };
+    let status = status.trim_start_matches(' ');
+    let code = status.split(' ').next().unwrap_or_default();
+    if code.len() != 3 || !code.bytes().all(|byte| byte.is_ascii_digit()) {
+        let why = format!("malformed HTTP status code {}", quote(code));
+        return Err(broken(why));
+    }
+    let number = version.strip_prefix("HTTP/").map(str::as_bytes);
+    if !matches!(number, Some([b'0'..=b'9', b'.', b'0'..=b'9'])) {
+        let why = format!("malformed HTTP version {}", quote(version));
+        return Err(broken(why));
+    }
+    Ok((code, status))
+}
+
+/// Reads headers as Go does. One may go on in the next lines, which start with a space then.
+fn headers<'a>(lines: impl Iterator<Item = &'a str>) -> io::Result<Vec<(String, String)>> {
+    let mut all: Vec<String> = Vec::new();
+    for line in lines {
+        let trimmed = line.trim_matches([' ', '\t']);
+        if !line.starts_with([' ', '\t']) {
+            if !line.contains(':') {
+                let why = format!("malformed MIME header: missing colon: {}", quote(line));
+                return Err(broken(why));
+            }
+            all.push(trimmed.to_owned());
+        } else if let Some(last) = all.last_mut() {
+            last.push(' ');
+            last.push_str(trimmed);
+        } else {
+            let why = format!("malformed MIME header initial line: {}", quote(line));
+            return Err(broken(why));
+        }
+    }
+    let read = |line: String| {
+        let (name, value) = line.split_once(':').unwrap_or_default();
+        // A space is let through, and makes it a name that nobody looks for.
+        let is_name = canonical(&name.replace(' ', "-")).is_some();
+        let is_value = !(value.chars()).any(|c| c.is_ascii_control() && c != '\t');
+        if !is_name || !is_value {
+            let why = format!("malformed MIME header line: {}", quote(&line));
+            return Err(broken(why));
+        }
+        let value = value.trim_matches([' ', '\t']);
+        Ok((name.to_owned(), value.to_owned()))
+    };
+    all.into_iter().map(read).collect()
+}
+
+/// Looks whether the answer of a server is a yes.
+fn check(answer: &[u8]) -> io::Result<()> {
+    let text = String::from_utf8_lossy(answer);
+    let mut lines = text.lines();
+    let first = lines.next().unwrap_or_default();
+    let (code, status) = status(first)?;
+    let headers = headers(lines.take_while(|line| !line.is_empty()))?;
+    let all = |name| {
+        let named = headers
+            .iter()
+            .filter(move |(it, _)| it.eq_ignore_ascii_case(name));
+        named.map(|(_, value)| value.as_str())
+    };
+    // The first one counts.
+    let is = |name, wanted| (all(name).next()).is_some_and(|it| it.eq_ignore_ascii_case(wanted));
+    // Go leaves out all of these then, but not for a version this old.
+    let is_end = |one: &str| one.trim().eq_ignore_ascii_case("close");
+    let is_old = first.starts_with("HTTP/1.0") || first.starts_with("HTTP/0");
+    let ends = !is_old && all("connection").flat_map(|one| one.split(',')).any(is_end);
+    if code != "101" || ends || !is("connection", "upgrade") || !is("upgrade", "websocket") {
+        return Err(broken(format!("unexpected status: {status}")));
+    }
+    // `Sec-WebSocket-Accept` says nothing about who answers. The reference looks at it only when it is debugged.
+    Ok(())
+}
+
+/// Hides bytes, or shows them again. `at` is how many of the frame came before.
+fn mask_with(mask: [u8; 4], at: usize, bytes: &mut [u8]) {
+    let mask: [u8; 4] = std::array::from_fn(|place| mask[(at + place) % 4]);
+    for part in bytes.chunks_mut(4) {
+        for (byte, mask) in part.iter_mut().zip(mask) {
+            *byte ^= mask;
+        }
+    }
+}
+
+/// Writes a frame that is whole.
+fn frame(out: &mut Vec<u8>, kind: u8, held: &[u8], mask: [u8; 4]) {
+    out.reserve_exact(14 + held.len());
+    out.push(0x80 | kind);
+    match held.len() {
+        length @ 0..=125 => out.push(0x80 | length as u8),
+        length @ 126..=0xffff => {
+            out.push(0x80 | 126);
+            out.extend((length as u16).to_be_bytes());
+        }
+        length => {
+            out.push(0x80 | 127);
+            out.extend((length as u64).to_be_bytes());
+        }
+    }
+    out.extend(mask);
+    let start = out.len();
+    out.extend_from_slice(held);
+    mask_with(mask, 0, &mut out[start..]);
+}
+
+/// Writes a frame with a mask that nobody knows before.
+fn push(out: &mut Vec<u8>, kind: u8, held: &[u8]) {
+    let mut mask = [0; 4];
+    random(&mut mask);
+    frame(out, kind, held, mask);
+}
+
+/// Who uses a socket. Both can at the same time, from tasks of their own.
+#[derive(Clone, Copy)]
+enum Side {
+    Reader,
+    Writer,
+}
+
+/// Wakes the reader and the writer.
+struct Both(Waker, Waker);
+
+impl Wake for Both {
+    fn wake(self: Arc<Self>) {
+        self.0.wake_by_ref();
+        self.1.wake_by_ref();
+    }
+}
+
+/// How far a socket is.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum State {
+    /// Nothing is sent before the first bytes are known.
+    Waits,
+    /// The server was asked and has not answered.
+    Asked,
+    Open,
+    /// It was over before anything was asked.
+    Never,
+}
+
+struct Socket {
+    wire: Wire,
+    state: State,
+    /// What has to be asked yet.
+    request: Option<Request>,
+    is_upgrade: bool,
+    is_fast: bool,
+    /// Who waits for something that the other side may bring about, or that it waits for as well.
+    waiting: [Option<Waker>; 2],
+    /// How much of a frame has to come yet, what hides it, and how much of it came.
+    left: u64,
+    mask: [u8; 4],
+    came: usize,
+    /// Whether more pieces of a message have to come.
+    is_piece: bool,
+    /// The last ping that was not answered.
+    pong: Option<Vec<u8>>,
+    /// Whether the reader left something to be sent.
+    owes: bool,
+    /// Whether the server said that it is over.
+    is_over: bool,
+    /// Whether nothing of ours may follow any more.
+    is_closed: bool,
+}
+
+impl Socket {
+    fn new(stream: BoxStream, request: Request) -> Self {
+        Self {
+            wire: Wire::new(stream),
+            state: State::Waits,
+            is_upgrade: request.is_upgrade,
+            is_fast: request.is_fast,
+            request: Some(request),
+            waiting: [None, None],
+            left: 0,
+            mask: [0; 4],
+            came: 0,
+            is_piece: false,
+            pong: None,
+            owes: false,
+            is_over: false,
+            is_closed: false,
+        }
+    }
+
+    /// Asks the server, and waits for its answer if that is wanted.
+    async fn ask(&mut self) -> io::Result<()> {
+        self.start(&[]);
+        poll_fn(|cx| {
+            if self.is_fast {
+                self.wire.poll_flush(cx)
+            } else {
+                self.poll_answer(cx, Side::Writer)
+            }
+        })
+        .await
+    }
+
+    /// Writes the request.
+    fn start(&mut self, first: &[u8]) {
+        if let Some(request) = self.request.take() {
+            self.wire.out = request.write(first);
+            self.state = State::Asked;
+        }
+    }
+
+    /// Notes who waits. Gives what wakes whoever does, as a stream remembers only the last one who asked.
+    fn wait(&mut self, side: Side, cx: &Context<'_>) -> Waker {
+        let own = cx.waker();
+        let other = &self.waiting[1 - side as usize];
+        let all = match other {
+            Some(other) if !other.will_wake(own) => {
+                Waker::from(Arc::new(Both(own.clone(), other.clone())))
+            }
+            _ => own.clone(),
+        };
+        self.waiting[side as usize] = Some(own.clone());
+        all
+    }
+
+    /// Notes that a side waits no more.
+    fn go_on(&mut self, side: Side) {
+        self.waiting[side as usize] = None;
+    }
+
+    /// Lets everyone look again.
+    fn wake(&mut self) {
+        for waker in self.waiting.iter_mut().filter_map(Option::take) {
+            waker.wake();
+        }
+    }
+
+    /// Waits until the server said yes.
+    fn poll_answer(&mut self, cx: &mut Context<'_>, side: Side) -> Poll<io::Result<()>> {
+        let waker = self.wait(side, cx);
+        let answer = ready!(self.poll_yes(&mut Context::from_waker(&waker)));
+        if answer.is_ok() {
+            self.state = State::Open;
+        }
+        self.go_on(side);
+        self.wake();
+        Poll::Ready(answer)
+    }
+
+    fn poll_yes(&mut self, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        // Who says no may read no more, so that the answer does not wait for what has to be sent.
+        let sent = self.wire.poll_flush(cx);
+        loop {
+            let held = self.wire.held();
+            if let Some(end) = end_of(held) {
+                check(&held[..end])?;
+                self.wire.skip(end);
+                // Nobody may write anything for long.
+                self.owes = sent.is_pending();
+                return Poll::Ready(Ok(()));
+            }
+            let length = held.len();
+            if length >= LONGEST {
+                let why = "the server answers with too long a header";
+                return Poll::Ready(Err(broken(why)));
+            }
+            if let Some(end) = held.iter().position(|byte| *byte == b'\n') {
+                // Something else may say no more than that, and wait.
+                let first = held[..end].strip_suffix(b"\r").unwrap_or(&held[..end]);
+                status(&String::from_utf8_lossy(first))?;
+            }
+            match self.wire.poll_fill(cx, length + 1) {
+                Poll::Ready(Ok(true)) => {}
+                Poll::Ready(Ok(false)) => return Poll::Ready(Err(cut_short())),
+                Poll::Ready(Err(why)) => return Poll::Ready(Err(why)),
+                Poll::Pending => {
+                    if let Poll::Ready(Err(why)) = sent {
+                        return Poll::Ready(Err(why));
+                    }
+                    return Poll::Pending;
+                }
+            }
+        }
+    }
+
+    /// Sends what the reader has to say: that it heard a ping, or that it is over.
+    fn poll_owed(&mut self, cx: &mut Context<'_>, side: Side) -> Poll<io::Result<()>> {
+        if self.pong.is_none() && !self.owes {
+            return Poll::Ready(Ok(()));
+        }
+        let waker = self.wait(side, cx);
+        let cx = &mut Context::from_waker(&waker);
+        ready!(self.wire.poll_send(cx))?;
+        if let Some(held) = self.pong.take() {
+            push(&mut self.wire.out, PONG, &held);
+            self.owes = true;
+        }
+        ready!(self.wire.poll_flush(cx))?;
+        self.owes = false;
+        self.go_on(side);
+        Poll::Ready(Ok(()))
+    }
+
+    /// Takes what is held of a frame.
+    fn take(&mut self, room: &mut ReadBuf<'_>) {
+        let held = self.wire.held();
+        let most = held.len().min(room.remaining());
+        let count = usize::try_from(self.left).map_or(most, |left| left.min(most));
+        let held = &mut held[..count];
+        mask_with(self.mask, self.came, held);
+        room.put_slice(held);
+        self.wire.skip(count);
+        self.left -= count as u64;
+        self.came = (self.came + count) % 4;
+    }
+
+    /// Reads up to the next frame with something in it. Gives whether there is one.
+    fn poll_frame(&mut self, cx: &mut Context<'_>) -> Poll<io::Result<bool>> {
+        while self.left == 0 {
+            if self.is_over {
+                // Who is asked for more gives back its memory, and the other direction may go on for long.
+                loop {
+                    let held = self.wire.held().len();
+                    self.wire.skip(held);
+                    if !matches!(self.wire.poll_fill(cx, 1), Poll::Ready(Ok(true))) {
+                        break;
+                    }
+                }
+            }
+            if self.is_over || !ready!(self.wire.poll_fill(cx, 2))? {
+                let end = if self.is_piece {
+                    Err(cut_short())
+                } else {
+                    Ok(false)
+                };
+                return Poll::Ready(end);
+            }
+            let held = self.wire.held();
+            let (first, second) = (held[0], held[1]);
+            let (kind, is_last, is_masked) = (first & 0x0f, first & 0x80 != 0, second & 0x80 != 0);
+            let more = match second & 0x7f {
+                126 => 2,
+                127 => 8,
+                _ => 0,
+            };
+            let head = 2 + more + if is_masked { 4 } else { 0 };
+            ready!(self.wire.poll_fill(cx, head))?;
+            let held = self.wire.held();
+            let length = match more {
+                0 => u64::from(second & 0x7f),
+                _ => (held[2..2 + more].iter()).fold(0, |all, byte| all << 8 | u64::from(*byte)),
+            };
+            let mut mask = [0; 4];
+            if is_masked {
+                mask.copy_from_slice(&held[head - 4..head]);
+            }
+            if first & 0x70 != 0 {
+                return Poll::Ready(Err(broken("websocket error: bits that were not agreed on")));
+            }
+            if length >> 63 != 0 {
+                return Poll::Ready(Err(broken("websocket error: a length that there is not")));
+            }
+            match kind {
+                0 if !self.is_piece => {
+                    let why = "websocket error: a piece that goes on with nothing";
+                    return Poll::Ready(Err(broken(why)));
+                }
+                // A piece of any kind goes on where the last one ended, as in the reference.
+                0..=2 => {
+                    self.wire.skip(head);
+                    (self.left, self.mask, self.came) = (length, mask, 0);
+                    self.is_piece = !is_last;
+                }
+                CLOSE | PING | PONG if is_last && length <= 125 => {
+                    let whole = head + length as usize;
+                    ready!(self.wire.poll_fill(cx, whole))?;
+                    let held = &mut self.wire.held()[head..whole];
+                    mask_with(mask, 0, held);
+                    let held = held.to_vec();
+                    self.wire.skip(whole);
+                    let mut heard = Ok(());
+                    match kind {
+                        // Nothing may come after the end.
+                        PING if !self.is_closed => self.pong = Some(held),
+                        CLOSE => heard = self.close(&held),
+                        _ => {}
+                    }
+                    // What becomes of it shows when something is written.
+                    let _ = self.poll_owed(cx, Side::Reader);
+                    heard?;
+                }
+                CLOSE | PING | PONG => {
+                    let why = "websocket error: a control frame that is too long or in pieces";
+                    return Poll::Ready(Err(broken(why)));
+                }
+                _ => {
+                    let why = format!("websocket error: no frame is of kind {kind}");
+                    return Poll::Ready(Err(broken(why)));
+                }
+            }
+        }
+        Poll::Ready(Ok(true))
+    }
+
+    /// Hears that it is over, and says so as well if that was not done.
+    fn close(&mut self, held: &[u8]) -> io::Result<()> {
+        self.is_over = true;
+        self.pong = None;
+        let code = held.first_chunk().map(|code| u16::from_be_bytes(*code));
+        // The others mean nothing, or something that no frame may say.
+        let is_known = |code| matches!(code, 1000..=1003 | 1007..=1011 | 3000..);
+        let is_right = held.is_empty()
+            || code.is_some_and(is_known) && std::str::from_utf8(&held[2..]).is_ok();
+        if !self.is_closed {
+            self.is_closed = true;
+            self.owes = true;
+            let answer = match code {
+                Some(code) if is_right => &code.to_be_bytes()[..],
+                _ if is_right => &[],
+                _ => &1002_u16.to_be_bytes(),
+            };
+            push(&mut self.wire.out, CLOSE, answer);
+        }
+        match code {
+            _ if !is_right => Err(broken("websocket error: closed without a code that is one")),
+            None | Some(1000 | 1001) => Ok(()),
+            Some(code) => {
+                let why = String::from_utf8_lossy(&held[2..]);
+                Err(broken(format!("ws closed: {code} {why}")))
+            }
+        }
+    }
+}
+
+impl AsyncRead for Socket {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        room: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        let socket = &mut *self;
+        match socket.state {
+            State::Waits => {
+                socket.wait(Side::Reader, cx);
+                return Poll::Pending;
+            }
+            State::Asked => ready!(socket.poll_answer(cx, Side::Reader))?,
+            State::Open => {}
+            // Whatever comes is no answer to us.
+            State::Never => return Poll::Ready(Ok(())),
+        }
+        if room.remaining() == 0 {
+            return Poll::Ready(Ok(()));
+        }
+        // What becomes of it shows when something is written.
+        let _ = socket.poll_owed(cx, Side::Reader);
+        if socket.is_upgrade {
+            if ready!(socket.wire.poll_fill(cx, 1))? {
+                let held = socket.wire.held();
+                let count = held.len().min(room.remaining());
+                room.put_slice(&held[..count]);
+                socket.wire.skip(count);
+            }
+            return Poll::Ready(Ok(()));
+        }
+        if ready!(socket.poll_frame(cx))? {
+            if !ready!(socket.wire.poll_fill(cx, 1))? {
+                return Poll::Ready(Err(cut_short()));
+            }
+            socket.take(room);
+        }
+        Poll::Ready(Ok(()))
+    }
+}
+
+impl AsyncWrite for Socket {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        let socket = &mut *self;
+        if socket.is_closed {
+            return Poll::Ready(Err(io::ErrorKind::BrokenPipe.into()));
+        }
+        if buf.is_empty() {
+            return Poll::Ready(Ok(0));
+        }
+        if let Some(request) = &socket.request {
+            let count = buf.len().min(request.early);
+            socket.start(&buf[..count]);
+            socket.wake();
+            return match socket.poll_send(cx) {
+                Poll::Ready(Err(why)) => Poll::Ready(Err(why)),
+                _ => Poll::Ready(Ok(count)),
+            };
+        }
+        if socket.state == State::Asked && !socket.is_fast {
+            ready!(socket.poll_answer(cx, Side::Writer))?;
+        }
+        ready!(socket.poll_send(cx))?;
+        let count = buf.len().min(MOST);
+        if socket.is_upgrade {
+            socket.wire.out.extend_from_slice(&buf[..count]);
+        } else {
+            if let Some(held) = socket.pong.take() {
+                push(&mut socket.wire.out, PONG, &held);
+            }
+            push(&mut socket.wire.out, BINARY, &buf[..count]);
+        }
+        match socket.poll_send(cx) {
+            Poll::Ready(Err(why)) => Poll::Ready(Err(why)),
+            _ => Poll::Ready(Ok(count)),
+        }
+    }
+
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        let socket = &mut *self;
+        if socket.state == State::Waits {
+            return Poll::Ready(Ok(()));
+        }
+        ready!(socket.poll_owed(cx, Side::Writer))?;
+        let waker = socket.wait(Side::Writer, cx);
+        let sent = ready!(socket.wire.poll_flush(&mut Context::from_waker(&waker)));
+        socket.go_on(Side::Writer);
+        Poll::Ready(sent)
+    }
+
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        let socket = &mut *self;
+        if socket.state == State::Waits {
+            // Nobody asks any more.
+            socket.request = None;
+            socket.state = State::Never;
+            socket.is_closed = true;
+            socket.wake();
+        }
+        if socket.state == State::Asked && !socket.is_fast {
+            ready!(socket.poll_answer(cx, Side::Writer))?;
+        }
+        // No frame says so: a server that hears a `close` stops with its answer.
+        socket.is_closed = true;
+        socket.pong = None;
+        let waker = socket.wait(Side::Writer, cx);
+        let sent = ready!(socket.wire.poll_shutdown(&mut Context::from_waker(&waker)));
+        socket.go_on(Side::Writer);
+        Poll::Ready(sent)
+    }
+}
+
+impl Socket {
+    /// Sends for the writer what is there.
+    fn poll_send(&mut self, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        if self.wire.out.is_empty() {
+            return Poll::Ready(Ok(()));
+        }
+        let waker = self.wait(Side::Writer, cx);
+        let sent = ready!(self.wire.poll_send(&mut Context::from_waker(&waker)));
+        self.go_on(Side::Writer);
+        Poll::Ready(sent)
+    }
+}
+
+#[cfg(test)]
+mod tests;

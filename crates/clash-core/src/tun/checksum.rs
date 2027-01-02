@@ -10,19 +10,19 @@ impl Sum {
     /// Adds bytes. Each call starts at an even place, so only the last one may get an odd number of them.
     #[must_use]
     pub fn with(mut self, bytes: &[u8]) -> Self {
-        // Four bytes at a time give the same sum, as what does not fit in two is added once more in the end.
-        let (words, rest) = bytes.as_chunks::<4>();
-        for word in words {
-            self.0 += u64::from(u32::from_be_bytes(*word));
-        }
-        let (pairs, last) = rest.as_chunks::<2>();
-        for pair in pairs {
-            self.0 += u64::from(u16::from_be_bytes(*pair));
+        // Two bytes may be the wrong way round in all of them if they are so in the sum, too. This is the longest part of
+        // writing a packet, and processors add many such pairs at once if nothing has to be turned.
+        let (pairs, last) = bytes.as_chunks::<2>();
+        // So many fit in the sum, whatever they are.
+        for pairs in pairs.chunks(1 << 16) {
+            let pairs = pairs
+                .iter()
+                .map(|pair| u32::from(u16::from_ne_bytes(*pair)));
+            self.0 += u64::from(u16::from_be(fold(pairs.sum::<u32>().into())));
         }
         if let [last] = last {
             self.0 += u64::from(*last) << 8;
         }
-        // There is room for four billion words, and no packet has that many.
         self
     }
 
@@ -51,12 +51,16 @@ impl Sum {
     /// The sum as it is written into a packet. Of a packet that holds its own sum it is 0.
     #[must_use]
     pub fn finish(self) -> u16 {
-        let mut sum = self.0;
-        while sum > 0xffff {
-            sum = (sum & 0xffff) + (sum >> 16);
-        }
-        !(sum as u16)
+        !fold(self.0)
     }
+}
+
+/// What does not fit in two bytes is added once more.
+fn fold(mut sum: u64) -> u16 {
+    while sum > 0xffff {
+        sum = (sum & 0xffff) + (sum >> 16);
+    }
+    sum as u16
 }
 
 #[cfg(test)]
@@ -92,5 +96,13 @@ mod tests {
             (sum & 0xffff) + (sum >> 16)
         });
         assert_eq!(u32::from(whole), !slow & 0xffff);
+    }
+
+    #[test]
+    fn many_bytes_do_not_run_over() {
+        // Each pair adds nothing in the end. Only the last one tells whether something was lost.
+        let mut bytes = vec![0xff; 1 << 20];
+        bytes.extend([0x12, 0x34]);
+        assert_eq!(Sum::default().with(&bytes).finish(), !0x1234);
     }
 }

@@ -446,6 +446,21 @@ fn nothing_is_said_without_news() {
     }
 }
 
+/// Whoever reads may have little room, and wants each byte once.
+#[test]
+fn bytes_are_read_in_pieces() {
+    let mut hand = Hand::open(LIMITS, 65535);
+    let bytes: Vec<u8> = (0..6000).map(|at| (at % 251) as u8).collect();
+    bytes.chunks(1000).for_each(|part| hand.say("A", part));
+    let (mut all, mut buffer) = (Vec::<u8>::new(), [0; 700]);
+    while let Read::Bytes(count) = hand.connection.read(&mut buffer) {
+        // As much as fits, however it lies inside.
+        assert_eq!(count, buffer.len().min(bytes.len() - all.len()));
+        all.extend(&buffer[..count]);
+    }
+    assert!(all == bytes);
+}
+
 /// Where a stream ends is said once.
 #[test]
 fn the_end_does_not_move() {
