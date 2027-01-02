@@ -171,11 +171,15 @@ pub fn place(part: &[u8], whole: &Range<*const u8>) -> Range<usize> {
 #[cfg(test)]
 mod tests {
     use std::future::poll_fn;
+    use std::io;
     use std::net::Ipv4Addr;
-    use std::task::Poll;
+    use std::pin::Pin;
+    use std::task::{Context, Poll};
     use std::time::Duration;
 
-    use tokio::io::{AsyncReadExt, AsyncWriteExt, BufWriter, ReadBuf, duplex};
+    use tokio::io::{
+        AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufWriter, ReadBuf, duplex,
+    };
     use tokio::net::UdpSocket;
     use tokio::time::timeout;
 
@@ -227,6 +231,47 @@ mod tests {
         assert!(!poll_fn(|cx| wire.poll_fill(cx, 1)).await.unwrap());
         // The other direction may go on for long.
         assert_eq!(wire.room.capacity(), 0);
+    }
+
+    /// Takes nothing, and has only an error to read.
+    struct Broken;
+
+    impl AsyncRead for Broken {
+        fn poll_read(
+            self: Pin<&mut Self>,
+            _: &mut Context<'_>,
+            _: &mut ReadBuf<'_>,
+        ) -> Poll<io::Result<()>> {
+            Poll::Ready(Err(io::ErrorKind::ConnectionReset.into()))
+        }
+    }
+
+    impl AsyncWrite for Broken {
+        fn poll_write(
+            self: Pin<&mut Self>,
+            _: &mut Context<'_>,
+            _: &[u8],
+        ) -> Poll<io::Result<usize>> {
+            Poll::Ready(Ok(0))
+        }
+
+        fn poll_flush(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<io::Result<()>> {
+            Poll::Ready(Ok(()))
+        }
+
+        fn poll_shutdown(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<io::Result<()>> {
+            Poll::Ready(Ok(()))
+        }
+    }
+
+    #[tokio::test]
+    async fn a_stream_that_is_broken_is_no_end_and_no_endless_loop() {
+        let mut wire = Wire::new(Box::new(Broken));
+        let why = poll_fn(|cx| wire.poll_fill(cx, 1)).await.unwrap_err();
+        assert_eq!(why.kind(), io::ErrorKind::ConnectionReset);
+        wire.out.push(1);
+        let why = poll_fn(|cx| wire.poll_send(cx)).await.unwrap_err();
+        assert_eq!(why.kind(), io::ErrorKind::WriteZero);
     }
 
     #[tokio::test]
@@ -294,7 +339,12 @@ mod tests {
             Some((from, place(held, &whole)))
         };
         // Someone has room for all there can be, or for four bytes.
-        for (length, expected) in [(1 << 16, b"=inside".as_slice()), (1 + 4, b"=insi")] {
+        // The third has room for what it holds, but not for all of it as it comes.
+        for (length, expected) in [
+            (1 << 16, b"=inside".as_slice()),
+            (1 + 4, b"=insi"),
+            (1 + 6, b"=inside"),
+        ] {
             server.send_to(b"from someone else", at).await.unwrap();
             server.send_to(b"##inside$", at).await.unwrap();
             let mut room = vec![0; length];
