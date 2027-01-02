@@ -334,6 +334,10 @@ fn answer(device: c_int, mtu: usize, batch: usize, is_down: bool, is_walked: boo
         for place in 0..count {
             let length = came.lengths[place];
             let Some(said) = hear(&came.at(place)[..length], is_walked && !is_down) else { continue };
+            // The system still asks for the end of connections that programs before this one left.
+            if said.from != program {
+                continue;
+            }
             if said.flags & 2 != 0 {
                 first.send(1);
                 continue;
