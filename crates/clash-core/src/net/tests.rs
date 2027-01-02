@@ -128,6 +128,24 @@ fn a_connection_from_between_two_networks_ends_if_its_way_is_gone() {
     assert!(line.check().is_err());
 }
 
+/// The interface may come back while a connection is being opened. It is looked at once it is open.
+#[test]
+fn a_connection_that_is_open_late_ends_if_its_way_is_gone() {
+    for holds in [true, false] {
+        let outside = outside();
+        outside.change(Some(way("one0")));
+        outside.change(None);
+        let (_, line) = outside.open("");
+        outside.change(Some(way("one0")));
+        assert!(line.check().is_ok());
+        line.ask_later(move || holds);
+        assert_eq!(line.check().is_ok(), holds);
+        assert_eq!(outside.count(), usize::from(holds));
+        outside.change(Some(way("two0")));
+        assert!(line.check().is_err());
+    }
+}
+
 #[test]
 fn nothing_is_held_for_a_connection_that_is_over() {
     let outside = outside();

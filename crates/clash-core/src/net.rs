@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::task::{Context, Waker};
 
@@ -274,10 +274,13 @@ pub struct Outside {
     /// The addresses of the tunnel that this core serves. What starts there goes back into it.
     own: Box<[IpAddr]>,
     pub system: Arc<dyn System>,
-    /// Whether an interface is in use. Looked at for each packet.
-    has_way: AtomicBool,
+    /// Which kinds of addresses the interface in use leads to: [`V4`] and [`V6`]. Looked at for each packet.
+    kinds: AtomicU8,
     now: Mutex<Now>,
 }
+
+const V4: u8 = 1;
+const V6: u8 = 2;
 
 #[derive(Debug, Default)]
 struct Now {
@@ -338,7 +341,7 @@ impl Outside {
             is_extension,
             own: own.iter().map(IpAddr::to_canonical).collect(),
             system,
-            has_way: AtomicBool::new(false),
+            kinds: AtomicU8::new(0),
             now: Mutex::default(),
         }
     }
@@ -350,7 +353,10 @@ impl Outside {
     pub fn change(&self, way: Option<Way>) -> bool {
         let way = way.filter(|way| !way.interface.is_empty());
         let mut now = lock(&self.now);
-        self.has_way.store(way.is_some(), Ordering::Release);
+        let kinds = way.as_ref().map_or(0, |way| {
+            (u8::from(way.has_v4) * V4) | (u8::from(way.has_v6) * V6)
+        });
+        self.kinds.store(kinds, Ordering::Release);
         now.way = way;
         let Some(way) = &now.way else { return false };
         let is_same = now.last.as_deref() == Some(&*way.interface);
@@ -363,12 +369,18 @@ impl Outside {
         now.lines.retain(|_, line| {
             let stays = match (&line.over, &old) {
                 (Some(own), Some(old)) => own != old,
-                (None, Some(_)) => line.end.holds(),
-                (_, None) => true,
+                (Some(_), None) => true,
+                // Only the system knows, whichever interface it is now.
+                (None, _) => match line.end.holds() {
+                    Some(holds) => {
+                        line.over = Some(Arc::clone(&new));
+                        holds
+                    }
+                    // It is still being opened.
+                    None => old.is_none(),
+                },
             };
-            if stays {
-                line.over.get_or_insert_with(|| Arc::clone(&new));
-            } else {
+            if !stays {
                 over.push(Arc::clone(&line.end));
             }
             stays
@@ -385,9 +397,10 @@ impl Outside {
         lock(&self.now).way.clone()
     }
 
-    /// Whether an interface is in use.
-    pub fn has_way(&self) -> bool {
-        self.has_way.load(Ordering::Acquire)
+    /// Whether an interface is in use that leads to addresses of this kind.
+    pub fn leads_to(&self, ip: IpAddr) -> bool {
+        let kind = if ip.to_canonical().is_ipv4() { V4 } else { V6 };
+        self.kinds.load(Ordering::Acquire) & kind != 0
     }
 
     /// Whether this core serves a tunnel that it knows the addresses of.
@@ -463,9 +476,24 @@ impl Line {
     }
 
     /// Says how to find out whether the connection would take the same way again. That is asked if nobody knew its interface
-    /// when it was opened. Without this it ends with the first change.
+    /// when it was opened. Without this it ends with the next interface that is another one.
     pub fn ask_later(&self, holds: impl Fn() -> bool + Send + 'static) {
         *lock(&self.end.holds) = Some(Box::new(holds));
+        // An interface may have come while the connection was being opened.
+        let mut now = lock(&self.outside.now);
+        let now = &mut *now;
+        let (Some(_), Some(last), Some(entry)) =
+            (&now.way, &now.last, now.lines.get_mut(&self.number))
+        else {
+            return;
+        };
+        if entry.over.is_none() {
+            entry.over = Some(Arc::clone(last));
+            if entry.end.holds() == Some(false) {
+                now.lines.remove(&self.number);
+                self.end.end();
+            }
+        }
     }
 }
 
@@ -477,8 +505,9 @@ impl Drop for Line {
 }
 
 impl End {
-    fn holds(&self) -> bool {
-        lock(&self.holds).as_ref().is_some_and(|holds| holds())
+    /// None if nobody said yet how to find out.
+    fn holds(&self) -> Option<bool> {
+        lock(&self.holds).as_ref().map(|holds| holds())
     }
 
     fn end(&self) {

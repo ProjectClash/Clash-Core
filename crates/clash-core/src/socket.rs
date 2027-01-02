@@ -262,25 +262,39 @@ impl Setup {
 
     /// Fails if the way to a target starts at the own tunnel. With no other way out, the system may lead there, and what goes
     /// there comes back to this core for ever.
-    fn guard(&self, to: SocketAddr) -> io::Result<()> {
+    fn guard(&self, to: SocketAddr, kind: Type, is_apple: bool) -> io::Result<()> {
         let Some(outside) = self.outside.as_ref().filter(|outside| outside.has_tunnel()) else {
             return Ok(());
         };
         if to.ip().to_canonical().is_loopback() {
             return Ok(());
         }
-        if outside.is_own(outside.system.route(self, to)?) {
+        let from = if kind == Type::DGRAM || self.is_bound(to.ip(), kind, is_apple) {
+            outside.system.route(self, to)
+        } else {
+            // The route is asked for with a socket for packets, which would be bound where the connection is not.
+            let unbound = Self {
+                interface: String::new(),
+                ..self.clone()
+            };
+            outside.system.route(&unbound, to)
+        };
+        if outside.is_own(from?) {
             return Err(INTO_TUNNEL.into());
         }
         Ok(())
     }
 
     /// Has to be asked before each packet on a socket of [`packets`](Self::packets), as the network may have changed since
-    /// that was opened. Costs nothing while an interface is in use: only without one the system may lead into the own tunnel.
+    /// that was opened. Costs next to nothing while an interface is in use that leads to this kind of address: only without one
+    /// the system may lead into the own tunnel.
     #[allow(dead_code, reason = "`outbound` asks it before it sends a packet")]
     pub fn check(&self, to: SocketAddr) -> io::Result<()> {
         match &self.outside {
-            Some(outside) if !outside.has_way() => self.guard(to),
+            Some(outside) if !outside.leads_to(to.ip()) => {
+                self.refuse(to.ip())?;
+                self.guard(to, Type::DGRAM, IS_APPLE)
+            }
             _ => Ok(()),
         }
     }
@@ -332,22 +346,27 @@ impl Setup {
     async fn connect_outside(
         &self,
         outside: &Arc<Outside>,
-        mut to: SocketAddr,
+        to: SocketAddr,
     ) -> io::Result<(TcpStream, Line)> {
         let (way, line) = outside.open(&self.interface);
         self.refuse_by(way.as_ref(), to.ip())?;
-        let ip = self.reach_by(way.as_ref(), to.ip()).await?;
-        if ip != to.ip() {
-            to = SocketAddr::new(ip, to.port());
-        }
-        self.guard(to)?;
         let over = poll_fn(|cx| match line.wait(Side::Read, cx) {
             Ok(()) => Poll::Pending,
             Err(why) => Poll::Ready(why),
         });
-        let stream = tokio::select! {
+        // All that may take a while ends with the network.
+        let opening = async {
+            let ip = self.reach_by(way.as_ref(), to.ip()).await?;
+            let to = match ip == to.ip() {
+                true => to,
+                false => SocketAddr::new(ip, to.port()),
+            };
+            self.guard(to, Type::STREAM, IS_APPLE)?;
+            io::Result::Ok((self.connect_plainly(to).await?, to))
+        };
+        let (stream, to) = tokio::select! {
             why = over => return Err(why),
-            stream = self.connect_plainly(to) => stream?,
+            opened = opening => opened?,
         };
         let from = stream.local_addr()?.ip().to_canonical();
         // The route may have become another one right after the system was asked.
@@ -375,7 +394,7 @@ impl Setup {
     pub fn packets(&self, to: IpAddr) -> io::Result<UdpSocket> {
         self.refuse(to)?;
         // Any port will do to find the route.
-        self.guard(self.place(to, 9))?;
+        self.guard(self.place(to, 9), Type::DGRAM, IS_APPLE)?;
         let socket = self.socket(to, Type::DGRAM)?;
         if IS_APPLE && to.is_ipv6() {
             // One for both kinds of address may get a port that a socket of IPv4 has, as Apple's systems look for a free one
