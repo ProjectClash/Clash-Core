@@ -64,17 +64,12 @@ impl Counting {
     }
 
     /// Writes bytes sealed behind what is there.
-    fn seal(&mut self, bytes: &[u8], out: &mut Vec<u8>) -> io::Result<()> {
+    fn seal(&mut self, bytes: &[u8], out: &mut Vec<u8>) {
         let nonce = self.next();
         let start = out.len();
         out.extend(bytes);
-        let Some(tag) = self.cipher.seal(&nonce, &mut out[start..]) else {
-            // It must not go as it is.
-            out.truncate(start);
-            return Err(broken("the chunk is too long"));
-        };
+        let tag = self.cipher.seal(&nonce, &mut out[start..]);
         out.extend(tag);
-        Ok(())
     }
 
     /// Opens bytes where they are. The tag is behind them.
@@ -111,8 +106,8 @@ impl Writes {
                 let chunks = count.div_ceil(*longest);
                 out.reserve_exact(count + chunks * (LENGTH + TAG));
                 for chunk in bytes.chunks(*longest) {
-                    cipher.seal(&(chunk.len() as u16).to_be_bytes(), out)?;
-                    cipher.seal(chunk, out)?;
+                    cipher.seal(&(chunk.len() as u16).to_be_bytes(), out);
+                    cipher.seal(chunk, out);
                 }
             }
             Self::Turned(turning) => {
@@ -166,8 +161,8 @@ pub fn request(
             address.extend(padding.to_be_bytes());
             address.resize(address.len() + usize::from(padding), 0);
             let mut cipher = Counting::new(Sealing::new(seal, &key.of_session(&salt)));
-            cipher.seal(&header::request(clock(), address.len() as u16), &mut out)?;
-            cipher.seal(&address, &mut out)?;
+            cipher.seal(&header::request(clock(), address.len() as u16), &mut out);
+            cipher.seal(&address, &mut out);
             Writes::Sealed(cipher, LONGEST_2022)
         }
         (Kind::Unchecked(flow), Some(key)) => {

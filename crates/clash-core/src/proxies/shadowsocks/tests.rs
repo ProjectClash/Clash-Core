@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use serde::Deserialize;
 use tokio::io::{
-    AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, DuplexStream, ReadBuf, duplex,
+    AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufWriter, DuplexStream, ReadBuf, duplex,
 };
 use tokio::time::timeout;
 
@@ -629,7 +629,7 @@ impl Server {
         let start = self.out.len();
         self.out.extend(bytes);
         let tag = self.cipher.seal(&nonce, &mut self.out[start..]);
-        self.out.extend(tag.expect("a tag"));
+        self.out.extend(tag);
     }
 
     /// The first chunk of the edition of 2022, for a request with this salt, and the second one.
@@ -990,14 +990,14 @@ fn packet_from_server(method: &Method, ours: u64, theirs: u64, number: u64) -> V
     if let Some(cipher) = long(method) {
         let nonce = [3; NONCE];
         body.splice(..0, head);
-        let tag = cipher.seal(&nonce, &mut body).expect("a tag");
+        let tag = cipher.seal(&nonce, &mut body);
         return [&nonce[..], &body, &tag].concat();
     }
     let mut nonce = [0; NONCE];
     nonce[..12].copy_from_slice(&head[4..]);
     let tag = sealing(method, &head[..8]).seal(&nonce, &mut body);
     Block::new(&method.keys[0]).encrypt(&mut head);
-    [&head[..], &body, &tag.expect("a tag")].concat()
+    [&head[..], &body, &tag].concat()
 }
 
 /// Somebody who sends us what was for another session of ours must not use up those that the server may have.
@@ -1143,6 +1143,30 @@ async fn packets_go_out_with_chance_of_their_own() {
     }
 }
 
+/// The key of a session and the numbers in it make the nonce: two of the same session would have the same ones.
+#[tokio::test]
+async fn sessions_are_others_each_time() {
+    for (cipher, keys) in ciphers().filter(|(_, keys)| *keys > 0) {
+        let method = method(cipher, keys);
+        let mut sessions = Vec::new();
+        for _ in 0..3 {
+            let queue = Queue::default();
+            let at = AT.parse().expect("an address");
+            let through = Through::new(method.clone(), Box::new(queue.clone()), at);
+            let through: BoxPackets = Box::new(through);
+            through.send(b"a", at).await.expect("a way out");
+            through.send(b"b", at).await.expect("a way out");
+            let sent = queue.sent.lock().expect("no panic").clone();
+            let [first, second] = [0, 1].map(|at: usize| packet_chance(&method, &sent[at]).0);
+            assert_eq!(first, second, "{cipher}");
+            sessions.push(first);
+        }
+        sessions.sort_unstable();
+        sessions.dedup();
+        assert_eq!(sessions.len(), 3, "{cipher}");
+    }
+}
+
 #[test]
 fn a_target_is_told_as_what_it_is() {
     let ip = |text: &str| Address::Ip(text.parse().expect("an address"));
@@ -1167,7 +1191,7 @@ fn a_long_nonce_is_used_as_a_whole() {
         let cipher = Sealing::new(seal, &key);
         let sealed = |nonce: [u8; NONCE]| {
             let mut bytes = [0; 40];
-            let tag = cipher.seal(&nonce, &mut bytes).expect("a tag");
+            let tag = cipher.seal(&nonce, &mut bytes);
             (bytes, tag)
         };
         for at in 0..NONCE {
@@ -1175,6 +1199,51 @@ fn a_long_nonce_is_used_as_a_whole() {
             nonce[at] = 2;
             assert_ne!(sealed(nonce).0, sealed([1; NONCE]).0, "{at}");
         }
+    }
+}
+
+/// Two requests with the same salt would have the same key and the same nonces, and show what is in both.
+#[tokio::test]
+async fn requests_have_chance_of_their_own() {
+    for (cipher, keys) in ciphers().filter(|(cipher, _)| *cipher != "none") {
+        let salt = method(cipher, keys).salt;
+        let (options, mut salts, mut lengths) = (options(cipher, keys), Vec::new(), Vec::new());
+        for _ in 0..20 {
+            let (near, mut server) = Near::new().await;
+            let to = Address::Name("example.com", 443);
+            let _stream = options.connect(&near, to).await.expect("a server");
+            let mut request = vec![0; 2000];
+            let count = server.stream.read(&mut request).await.expect("a request");
+            // No part of it is left out.
+            salts.extend((0..salt).step_by(4).map(|at| request[at..at + 4].to_vec()));
+            lengths.push(count);
+        }
+        let count = salts.len();
+        salts.sort_unstable();
+        salts.dedup();
+        assert!(salts.len() + 1 >= count, "{cipher}");
+        // How long the padding is.
+        lengths.sort_unstable();
+        lengths.dedup();
+        assert_eq!(lengths.len() > 10, keys > 0, "{cipher}");
+    }
+}
+
+/// The target may have to speak first.
+#[tokio::test]
+async fn a_request_is_not_held_back() {
+    for method in kinds() {
+        let (ours, mut theirs) = duplex(1 << 16);
+        // It keeps what it gets until it is told to send it, as TLS does.
+        let ours = Box::new(BufWriter::new(ours));
+        let address = written(Address::Name("example.com", 443));
+        let stream = begin(&method, ours, address, other_chance(&method), || NOW).await;
+        let mut stream = stream.expect("a stream");
+        let mut room = vec![0; 2000];
+        assert!(soon(theirs.read(&mut room)).await.expect("a request") > method.salt);
+        stream.write_all(b"hello").await.expect("a wire");
+        stream.flush().await.expect("a wire");
+        assert!(soon(theirs.read(&mut room)).await.expect("more") >= 5);
     }
 }
 

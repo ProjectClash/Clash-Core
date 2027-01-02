@@ -65,15 +65,18 @@ fn quick(kind: &'static Algorithm, key: &[u8]) -> Sealing {
     Sealing::Quick(LessSafeKey::new(key))
 }
 
-/// The first bytes of a nonce.
-fn front<const N: usize>(nonce: &[u8]) -> [u8; N] {
-    std::array::from_fn(|at| nonce[at])
+/// None of these ciphers takes more than 64 GiB at once.
+const SHORT: &str = "no chunk and no packet is that long";
+
+/// The first bytes.
+fn front<const N: usize>(bytes: &[u8]) -> [u8; N] {
+    std::array::from_fn(|at| bytes[at])
 }
 
-fn seal_plain(cipher: &impl AeadInOut, nonce: &[u8; NONCE], bytes: &mut [u8]) -> Option<Tag> {
+fn seal_plain(cipher: &impl AeadInOut, nonce: &[u8; NONCE], bytes: &mut [u8]) -> Tag {
     let nonce = Array::from_fn(|at| nonce[at]);
     let tag = cipher.encrypt_inout_detached(&nonce, b"", bytes.into());
-    tag.ok()?.as_slice().try_into().ok()
+    front(&tag.expect(SHORT))
 }
 
 fn open_plain(cipher: &impl AeadInOut, nonce: &[u8; NONCE], sealed: &mut [u8]) -> Option<()> {
@@ -112,13 +115,13 @@ impl Sealing {
         }
     }
 
-    /// Encrypts bytes where they are, and gives what shows that nobody changed them. `None` if there are too many bytes.
-    pub fn seal(&self, nonce: &[u8; NONCE], bytes: &mut [u8]) -> Option<Tag> {
+    /// Encrypts bytes where they are, and gives what shows that nobody changed them.
+    pub fn seal(&self, nonce: &[u8; NONCE], bytes: &mut [u8]) -> Tag {
         match self {
             Self::Quick(key) => {
                 let nonce = ring::aead::Nonce::assume_unique_for_key(front(nonce));
                 let tag = key.seal_in_place_separate_tag(nonce, Aad::empty(), bytes);
-                tag.ok()?.as_ref().try_into().ok()
+                front(tag.expect(SHORT).as_ref())
             }
             Self::Aes192(cipher) => seal_plain(cipher, nonce, bytes),
             Self::ChaCha8(cipher) => seal_plain(cipher, nonce, bytes),

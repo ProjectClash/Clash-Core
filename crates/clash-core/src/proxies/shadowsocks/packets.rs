@@ -146,7 +146,7 @@ impl Session {
         header::write_packet(out, chance.now, chance.padding, to).map_err(broken)?;
         out.extend(packet);
         let tag = own.seal(&nonce, &mut out[sealed..]);
-        out.extend(tag.ok_or_else(|| broken("the packet is too long"))?);
+        out.extend(tag);
         if let How::Aes { first, .. } = &self.how {
             first.encrypt(&mut head);
             out[..HEAD].copy_from_slice(&head);
@@ -264,7 +264,7 @@ impl Post {
             (Kind::Sealed(seal), Some(key)) => {
                 let cipher = Sealing::new(seal, &key.behind_salt(salt));
                 let tag = cipher.seal(&[0; NONCE], bytes);
-                out.extend(tag.ok_or_else(|| broken("the packet is too long"))?);
+                out.extend(tag);
             }
             (Kind::Unchecked(flow), Some(key)) => {
                 let turned = Turning::new(flow, key, salt, true).turn(bytes);
