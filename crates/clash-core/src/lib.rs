@@ -36,6 +36,7 @@ mod stations;
 pub mod stream;
 pub mod time;
 mod tls;
+pub mod tun;
 pub mod tunnel;
 mod udp;
 mod url;
