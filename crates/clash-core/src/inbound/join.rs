@@ -503,4 +503,6 @@ pub fn join(
 }
 
 #[cfg(test)]
+// Named, so that it is also found where a test takes this file in by its path.
+#[path = "join/tests.rs"]
 mod tests;
