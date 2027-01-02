@@ -1,0 +1,73 @@
+import NetworkExtension
+
+/// The tunnel. It reads and writes the device itself, and does what the app asks for.
+final class Tunnel: NEPacketTunnelProvider {
+    private var device: Int32 = -1
+    private var worked: UInt64 = 0
+
+    override func startTunnel(options: [String: NSObject]?, completionHandler: @escaping (Error?) -> Void) {
+        open(mtu: 4064, then: completionHandler)
+    }
+
+    /// Only addresses that are kept for examples go through it, so nothing else on the phone notices.
+    private func open(mtu: Int, then: @escaping (Error?) -> Void) {
+        let settings = NEPacketTunnelNetworkSettings(tunnelRemoteAddress: "127.0.0.1")
+        let addresses = NEIPv4Settings(addresses: ["192.0.2.1"], subnetMasks: ["255.255.255.0"])
+        addresses.includedRoutes = [NEIPv4Route(destinationAddress: "192.0.2.0", subnetMask: "255.255.255.0")]
+        settings.ipv4Settings = addresses
+        settings.mtu = NSNumber(value: mtu)
+        setTunnelNetworkSettings(settings) { error in
+            self.device = limits_device()
+            let isMissing = error == nil && self.device < 0
+            then(isMissing ? NEVPNError(.configurationInvalid) : error)
+        }
+    }
+
+    override func handleAppMessage(_ message: Data, completionHandler: ((Data?) -> Void)?) {
+        let reply = { (text: String) in completionHandler?(Data(text.utf8)) ?? () }
+        let words = String(decoding: message, as: UTF8.self).split(separator: " ").map(String.init)
+        switch words.first {
+        case "plan" where words.count == 5:
+            guard let mtu = UInt32(words[1]), let batch = UInt32(words[2]), let work = UInt32(words[4]) else {
+                return reply("not a plan")
+            }
+            open(mtu: Int(mtu)) { error in
+                if let error { return reply("\(error)") }
+                let why = limits_answer(self.device, mtu, batch, words[3] == "down", work)
+                reply("ready \(why)")
+            }
+        case "begin":
+            worked = limits_number(1)
+            limits_stage(1)
+            reply("")
+        case "end":
+            limits_stage(2)
+            let worked = limits_number(1) - worked
+            // The thread notes what it did as soon as it sees that.
+            DispatchQueue.global().asyncAfter(deadline: .now() + 0.2) {
+                let numbers = [limits_number(0), worked] + (2...6).map { limits_number($0) } + [Self.memory()]
+                reply(numbers.map(String.init).joined(separator: " "))
+            }
+        case "ciphers":
+            DispatchQueue.global(qos: .userInitiated).async {
+                var bytes = [CChar](repeating: 0, count: 8192)
+                limits_ciphers(&bytes, bytes.count)
+                reply(String(cString: bytes))
+            }
+        default:
+            reply("what?")
+        }
+    }
+
+    /// How much memory counts towards what an extension may have.
+    private static func memory() -> UInt64 {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+        let result = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+            }
+        }
+        return result == KERN_SUCCESS ? info.phys_footprint : 0
+    }
+}

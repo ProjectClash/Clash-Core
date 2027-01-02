@@ -1,1 +1,3 @@
 /target
+/phone/build
+/phone/*.xcodeproj

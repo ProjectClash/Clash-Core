@@ -1,0 +1,58 @@
+# `LIMITS_ID=com.example.limits LIMITS_TEAM=... LIMITS_LIBRARY=... xcodegen` makes the project. The library is the one that
+# cargo builds for `aarch64-apple-ios`. Who signs it stays out of the repository.
+name: Limits
+options:
+  deploymentTarget:
+    iOS: "18.0"
+settings:
+  base:
+    DEVELOPMENT_TEAM: ${LIMITS_TEAM}
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "5.0"
+    SWIFT_OBJC_BRIDGING_HEADER: limits.h
+    LIBRARY_SEARCH_PATHS: ${LIMITS_LIBRARY}
+    OTHER_LDFLAGS: -llimits
+    TARGETED_DEVICE_FAMILY: "1,2"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Limits:
+    type: application
+    platform: iOS
+    sources: [App.swift]
+    dependencies:
+      - target: Tunnel
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ${LIMITS_ID}
+    info:
+      path: build/App.plist
+      properties:
+        CFBundleDisplayName: Limits
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+    entitlements:
+      path: build/App.entitlements
+      properties:
+        com.apple.developer.networking.networkextension: [packet-tunnel-provider]
+  Tunnel:
+    type: app-extension
+    platform: iOS
+    sources: [Tunnel.swift]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ${LIMITS_ID}.tunnel
+    info:
+      path: build/Tunnel.plist
+      properties:
+        CFBundleDisplayName: Limits
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.networkextension.packet-tunnel
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).Tunnel
+    entitlements:
+      path: build/Tunnel.entitlements
+      properties:
+        com.apple.developer.networking.networkextension: [packet-tunnel-provider]

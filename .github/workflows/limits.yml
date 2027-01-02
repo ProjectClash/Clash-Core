@@ -28,6 +28,11 @@ jobs:
           cargo build --release --locked --manifest-path limits/Cargo.toml --lib --target aarch64-apple-ios
         env:
           IPHONEOS_DEPLOYMENT_TARGET: "18.0"
+      - run: |
+          for part in App Tunnel; do
+            xcrun -sdk iphoneos swiftc -typecheck -parse-as-library -swift-version 5 -target arm64-apple-ios18.0 \
+              -import-objc-header limits/phone/limits.h "limits/phone/$part.swift"
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: limits-ios
