@@ -13,6 +13,7 @@ use super::header::{Request, put_target, take_target};
 use super::stream::{Connection, Core};
 use crate::packets::Packets;
 use crate::proxies::address::Address;
+use crate::proxies::user::Client;
 use crate::proxies::wire::{Wire, broken, cut_short};
 
 /// Who is asked for if each packet has its target in front.
@@ -300,13 +301,16 @@ pub struct Framed {
     wire: Wire,
     /// The first target. It is who sent a packet if the frame does not say so.
     first: Option<SocketAddr>,
+    /// By what the server knows the client again.
+    client: Option<Client>,
 }
 
 impl Packed<Framed> {
-    pub fn frames(connection: Connection) -> Self {
+    pub fn frames(connection: Connection, client: Option<Client>) -> Self {
         Self::over(Framed {
             wire: Wire::new(Box::new(connection)),
             first: None,
+            client,
         })
     }
 }
@@ -358,6 +362,9 @@ impl Packing for Framed {
         let start = out.len();
         out.extend([0, 0, 0, 0, kind, HAS_BYTES, PACKETS]);
         put_target(&Address::Ip(to), out)?;
+        if kind == NEW {
+            out.extend(self.client.into_iter().flatten());
+        }
         let head = (out.len() - start - 2) as u16;
         out[start..start + 2].copy_from_slice(&head.to_be_bytes());
         out.extend(length.to_be_bytes());

@@ -15,6 +15,7 @@ mod tests;
 
 use std::fmt::Write;
 use std::io;
+use std::net::SocketAddr;
 
 use sha2::{Digest, Sha224};
 use tokio::io::AsyncWriteExt;
@@ -218,9 +219,11 @@ async fn open(options: &Trojan, way: &dyn Way) -> io::Result<BoxStream> {
         _ => &["h2", "http/1.1"],
     };
     offer(protocols).map_err(|why| failed(way, why))?;
+    let needed = if options.network == "grpc" { "h2" } else { "" };
     let greeting = tls::Options {
         name,
         protocols,
+        needed,
         skip_cert_verify: options.skip_cert_verify,
         name_cert_verify: &options.name_cert_verify,
         fingerprint: &options.fingerprint,
@@ -261,7 +264,8 @@ impl Protocol for Trojan {
         self.udp
     }
 
-    fn check(&self) -> Result<(), Error> {
+    /// Our own certificate is looked at only when a connection needs it, as in the reference.
+    fn check(&self, _: tls::Find<'_>) -> Result<(), Error> {
         let modes = modes(self);
         let used: Vec<_> = (modes.iter().filter(|(_, _, is_used)| *is_used))
             .map(|(_, name, _)| *name)
@@ -290,7 +294,7 @@ impl Protocol for Trojan {
         })
     }
 
-    fn packets<'a>(&'a self, way: &'a dyn Way) -> Opening<'a, BoxPackets> {
+    fn packets<'a>(&'a self, way: &'a dyn Way, _: Option<SocketAddr>) -> Opening<'a, BoxPackets> {
         Box::pin(async move {
             let stream = open(self, way).await?;
             Ok(Box::new(packets::Packed::new(stream, &self.password)) as BoxPackets)
