@@ -25,25 +25,39 @@ struct MadeUp {
     asked: AtomicUsize,
     /// What it makes of an address of IPv4.
     translated: IpAddr,
+    /// How long that takes.
+    takes: Duration,
+    /// The interface that it was asked for last.
+    interface: Mutex<String>,
 }
 
 impl System for MadeUp {
-    fn route(&self, _: &Setup, _: SocketAddr) -> io::Result<IpAddr> {
+    fn route(&self, setup: &Setup, _: SocketAddr) -> io::Result<IpAddr> {
+        setup
+            .interface
+            .clone_into(&mut self.interface.lock().unwrap());
         self.asked.fetch_add(1, Ordering::Relaxed);
         let from = *self.from.lock().unwrap();
         from.ok_or_else(|| io::ErrorKind::NetworkUnreachable.into())
     }
 
     fn translate(&self, _: Ipv4Addr) -> io::Result<IpAddr> {
+        std::thread::sleep(self.takes);
         Ok(self.translated)
     }
 }
 
 fn made_up(from: Option<&str>, translated: IpAddr) -> Arc<MadeUp> {
+    slow(from, translated, Duration::ZERO)
+}
+
+fn slow(from: Option<&str>, translated: IpAddr, takes: Duration) -> Arc<MadeUp> {
     Arc::new(MadeUp {
         from: Mutex::new(from.map(ip)),
         asked: AtomicUsize::new(0),
         translated,
+        takes,
+        interface: Mutex::default(),
     })
 }
 
@@ -139,6 +153,49 @@ fn each_packet_is_held_back_while_there_is_no_interface() {
     assert!(Setup::default().check(far).is_ok());
 }
 
+/// The interface may stay and still lose one kind of address. Then the only way for that kind may be the own tunnel.
+#[test]
+fn packets_are_held_back_if_the_network_lost_their_kind() {
+    for (own, far, private, has_v4) in [
+        (OWN[1], "[2001:db8::1]:53", "[fd00::1]:53", true),
+        (OWN[0], "192.0.2.1:53", "10.0.0.1:53", false),
+    ] {
+        let system = made_up(Some(own), ip("192.0.2.1"));
+        let outside = outside(&system);
+        let setup = inside(&outside);
+        outside.change(way("one0", true, true));
+        assert!(setup.check(far.parse().unwrap()).is_ok());
+        outside.change(way("one0", has_v4, !has_v4));
+        for to in [far, private] {
+            let why = setup.check(to.parse().unwrap()).expect_err(to);
+            assert!(failure(&why).is_final, "{to}");
+        }
+        // Another tunnel may lead there, and is not asked about what the network has.
+        *system.from.lock().unwrap() = Some(ip("192.0.2.7"));
+        assert!(setup.check(private.parse().unwrap()).is_ok());
+    }
+}
+
+/// The route is that of the connection, which is bound to an interface or not.
+#[tokio::test]
+async fn the_route_is_asked_for_as_the_connection_will_go() {
+    for (to, kind, is_apple, asked) in [
+        ("192.0.2.1:80", Type::STREAM, true, "one0"),
+        ("169.254.0.1:80", Type::STREAM, true, ""),
+        ("169.254.0.1:80", Type::STREAM, false, "one0"),
+        ("169.254.0.1:80", Type::DGRAM, true, "one0"),
+    ] {
+        let system = made_up(Some("192.0.2.7"), ip("192.0.2.1"));
+        let setup = Setup {
+            interface: "one0".to_owned(),
+            ..inside(&outside(&system))
+        };
+        let to = to.parse().unwrap();
+        assert!(setup.guard(to, kind, is_apple).is_ok());
+        assert_eq!(*system.interface.lock().unwrap(), asked, "{to}");
+    }
+}
+
 /// The route may be another one by the time the connection is opened.
 #[tokio::test]
 async fn a_connection_that_starts_at_the_tunnel_is_let_go() {
@@ -216,7 +273,13 @@ async fn a_connection_from_between_two_networks_stays_if_it_is_over_the_next() {
     let near = own_address();
     let server = TcpListener::bind((near, 0)).await.unwrap();
     let port = server.local_addr().unwrap().port();
-    for (route, stays) in [(near, true), (ip("192.0.2.7"), false)] {
+    // The same goes if it is the one from before that is back.
+    for (route, stays, next) in [
+        (near, true, "two0"),
+        (ip("192.0.2.7"), false, "two0"),
+        (near, true, "one0"),
+        (ip("192.0.2.7"), false, "one0"),
+    ] {
         let system = made_up(Some("192.0.2.7"), near);
         let outside = outside(&system);
         outside.change(way("one0", true, true));
@@ -224,8 +287,9 @@ async fn a_connection_from_between_two_networks_stays_if_it_is_over_the_next() {
         let stream = inside(&outside).dial(&[near], port).await;
         let mut stream = stream.expect("a connection");
         *system.from.lock().unwrap() = Some(route);
-        assert!(outside.change(way("two0", true, true)));
-        assert_eq!(stream.write_all(b"more").await.is_ok(), stays, "{route}");
+        assert_eq!(outside.change(way(next, true, true)), next == "two0");
+        let is_open = stream.write_all(b"more").await.is_ok();
+        assert_eq!(is_open, stays, "{route} {next}");
     }
 }
 
@@ -307,6 +371,23 @@ async fn a_connection_that_is_being_opened_ends_as_well() {
     outside.change(way("two0", true, true));
     let why = timeout(SOON, opening).await.expect("an end").unwrap();
     assert!(!why.expect_err("no connection").is_final);
+}
+
+/// The system may take long to make an address, and the network may be gone by then.
+#[tokio::test]
+async fn nobody_waits_for_an_address_of_a_network_that_is_gone() {
+    let far = ip("192.0.2.1");
+    let system = slow(Some("192.0.2.7"), far, SOON);
+    let outside = outside(&system);
+    outside.change(way("one0", false, true));
+    let setup = inside(&outside);
+    let opening = tokio::spawn(async move { setup.dial(&[far], 80).await.map(drop) });
+    while outside.count() == 0 {
+        tokio::task::yield_now().await;
+    }
+    outside.change(way("two0", true, true));
+    let opened = timeout(SOON / 2, opening).await.expect("an end").unwrap();
+    assert!(!opened.expect_err("no connection").is_final);
 }
 
 #[tokio::test]
