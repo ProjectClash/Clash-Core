@@ -632,6 +632,30 @@ mod tests {
         assert_eq!(time(client, target).await, STANDSTILL);
     }
 
+    /// What is left then is only between the core and the client.
+    #[tokio::test(start_paused = true)]
+    async fn a_target_that_is_gone_is_let_go_before_the_farewell() {
+        for takes_nothing in [true, false] {
+            let (client, mut user) = end(SIZE, false, false);
+            let (target, mut server) = end(SIZE, takes_nothing, !takes_nothing);
+            user.write_all(b"question").await.unwrap();
+            server.write_all(b"answer").await.unwrap();
+            server.shutdown().await.unwrap();
+            let start = Instant::now();
+            let sees = async {
+                rest(server).await;
+                start.elapsed()
+            };
+            // The user stays, and says nothing more.
+            let (time, seen) = tokio::join!(time(client, target), sees);
+            assert_eq!(seen, Duration::ZERO, "{takes_nothing}");
+            assert_eq!(time, FAREWELL, "{takes_nothing}");
+            let mut read = [0; 6];
+            user.read_exact(&mut read).await.unwrap();
+            assert_eq!(&read, b"answer", "{takes_nothing}");
+        }
+    }
+
     #[tokio::test(start_paused = true)]
     async fn a_client_that_never_stops_sending_has_to_go() {
         let (client, mut user) = end(SIZE, false, false);
