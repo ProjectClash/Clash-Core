@@ -1,0 +1,15 @@
+[package]
+name = "limits"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+# The one that the core encrypts with.
+ring = "=0.17.14"
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+
+[workspace]

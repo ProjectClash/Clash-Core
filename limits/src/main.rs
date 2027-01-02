@@ -3,8 +3,11 @@
 //! A program sends to itself through the device. The other end of its connection is here, and is as little of TCP as can
 //! be: it keeps no bytes, and looks at no more than it has to. So whatever a real one does comes on top of this.
 //!
-//! `rustc --edition 2024 -O limits/tunnel.rs && sudo ./tunnel` measures all there is, and `tunnel MTU BATCH down|up
-//! walked|bare SECONDS` one of them. Only for macOS. Nothing else should run.
+//! Of the bytes, nothing is done with them (`bare`), or the sum of each packet is added up as well (`walked`), or each
+//! packet is encrypted with AES-128-GCM before that, too (`sealed`), which takes as long as to decrypt it.
+//!
+//! `sudo limits [SIZES [PACKETS IN A CALL [SECONDS [ROUNDS]]]]` measures them in turn, such as `sudo limits 1500,4064 1,32
+//! 3 5`. Only for macOS. Nothing else should run.
 
 use std::ffi::{c_char, c_int, c_ulong, c_void};
 use std::io::{Error, Read, Write};
@@ -14,6 +17,8 @@ use std::ptr::null_mut;
 use std::sync::atomic::{AtomicU8, AtomicU64, Ordering::Relaxed};
 use std::thread::{sleep, spawn};
 use std::time::Duration;
+
+use ring::aead::{AES_128_GCM, Aad, LessSafeKey, Nonce, UnboundKey};
 
 const PROGRAM: [u8; 4] = [192, 0, 2, 1];
 const OTHER: [u8; 4] = [192, 0, 2, 2];
@@ -128,7 +133,10 @@ impl Packets {
         let mut bytes = vec![0; size * count];
         let start = bytes.as_mut_ptr();
         let mut parts: Vec<_> = (0..count)
-            .map(|at| Part { at: start.wrapping_add(at * size), length: size })
+            .map(|at| Part {
+                at: start.wrapping_add(at * size),
+                length: size,
+            })
             .collect();
         let first = parts.as_mut_ptr();
         let messages = (0..count).map(|at| Message {
@@ -141,7 +149,14 @@ impl Packets {
             flags: 0,
             length: 0,
         });
-        Self { device, size, messages: messages.collect(), lengths: vec![0; count], bytes, _parts: parts }
+        Self {
+            device,
+            size,
+            messages: messages.collect(),
+            lengths: vec![0; count],
+            bytes,
+            _parts: parts,
+        }
     }
 
     fn at(&mut self, at: usize) -> &mut [u8] {
@@ -194,7 +209,15 @@ impl Packets {
 fn sum(bytes: &[u8]) -> u64 {
     let (pairs, _) = bytes.as_chunks::<2>();
     let all = pairs.chunks(1 << 15);
-    all.map(|pairs| u64::from(pairs.iter().map(|&pair| u32::from(u16::from_be_bytes(pair))).sum::<u32>())).sum()
+    all.map(|pairs| {
+        u64::from(
+            pairs
+                .iter()
+                .map(|&pair| u32::from(u16::from_be_bytes(pair)))
+                .sum::<u32>(),
+        )
+    })
+    .sum()
 }
 
 fn fold(mut sum: u64) -> [u8; 2] {
@@ -285,13 +308,43 @@ fn note(stage: &mut u8, since: &mut u64) {
 }
 
 fn wait(device: c_int, milliseconds: c_int) -> bool {
-    let mut waiting = Waiting { device, wanted: 1, came: 0 };
+    let mut waiting = Waiting {
+        device,
+        wanted: 1,
+        came: 0,
+    };
     // SAFETY: there is one, as is said.
     unsafe { poll(&raw mut waiting, 1, milliseconds) > 0 }
 }
 
+struct Sealing {
+    key: LessSafeKey,
+    count: u64,
+}
+
+impl Sealing {
+    fn new() -> Self {
+        let key = UnboundKey::new(&AES_128_GCM, &[7; 16]).expect("a key");
+        Self {
+            key: LessSafeKey::new(key),
+            count: 0,
+        }
+    }
+
+    fn seal(&mut self, bytes: &mut [u8]) {
+        self.count += 1;
+        let mut nonce = [0; 12];
+        nonce[..8].copy_from_slice(&self.count.to_le_bytes());
+        let nonce = Nonce::assume_unique_for_key(nonce);
+        let tag = self.key.seal_in_place_separate_tag(nonce, Aad::empty(), bytes);
+        std::hint::black_box(tag.expect("a tag").as_ref());
+    }
+}
+
 /// The other end of the connection.
-fn answer(device: c_int, mtu: usize, batch: usize, is_down: bool, is_walked: bool) {
+fn answer(device: c_int, mtu: usize, batch: usize, is_down: bool, work: &str) {
+    let is_walked = work != "bare";
+    let mut sealing = (work == "sealed").then(Sealing::new);
     let mut came = Packets::new(device, KIND + mtu, batch);
     let (program, mut next, scale, largest) = loop {
         wait(device, -1);
@@ -300,7 +353,9 @@ fn answer(device: c_int, mtu: usize, batch: usize, is_down: bool, is_walked: boo
             let length = came.lengths[at];
             hear(&came.at(at)[..length], false)
         });
-        let Some(said) = said.into_iter().find(|said| said.flags & 2 != 0) else { continue };
+        let Some(said) = said.into_iter().find(|said| said.flags & 2 != 0) else {
+            continue;
+        };
         let (mut scale, mut largest, mut rest) = (0, 536, &said.options[..]);
         while let [kind, more @ ..] = rest {
             let size = if *kind < 2 { 1 } else { usize::from(more[0]) };
@@ -333,7 +388,9 @@ fn answer(device: c_int, mtu: usize, batch: usize, is_down: bool, is_walked: boo
         let mut is_owed = false;
         for place in 0..count {
             let length = came.lengths[place];
-            let Some(said) = hear(&came.at(place)[..length], is_walked && !is_down) else { continue };
+            let Some(said) = hear(&came.at(place)[..length], is_walked && !is_down) else {
+                continue;
+            };
             // The system still asks for the end of connections that programs before this one left.
             if said.from != program {
                 continue;
@@ -344,6 +401,9 @@ fn answer(device: c_int, mtu: usize, batch: usize, is_down: bool, is_walked: boo
             }
             if said.bytes > 0 {
                 is_owed = true;
+                if let Some(sealing) = &mut sealing {
+                    sealing.seal(&mut came.at(place)[HEADS..length]);
+                }
                 // What is sent again may be cut in another way, and start before what is missing.
                 if next.wrapping_sub(said.place) < said.bytes {
                     next = said.place.wrapping_add(said.bytes);
@@ -374,6 +434,9 @@ fn answer(device: c_int, mtu: usize, batch: usize, is_down: bool, is_walked: boo
         if is_down && count > 0 {
             for place in 0..count {
                 let from = at.wrapping_add((place * payload) as u32);
+                if let Some(sealing) = &mut sealing {
+                    sealing.seal(&mut going.at(place)[HEADS..]);
+                }
                 head(going.at(place), program, from, next, 0x10, 0, is_walked);
             }
             let sent = going.send(count);
@@ -385,7 +448,9 @@ fn answer(device: c_int, mtu: usize, batch: usize, is_down: bool, is_walked: boo
             // Nothing for so long is a loss.
             quiet += 1;
             if quiet % 8 == 1 && STAGE.load(Relaxed) == 1 {
-                eprintln!("quiet {quiet}: confirmed {known}, sent {at}, window {window}, heard {next}, {repeats} times the same");
+                eprintln!(
+                    "quiet {quiet}: confirmed {known}, sent {at}, window {window}, heard {next}, {repeats} times the same"
+                );
             }
             if at != known {
                 AGAIN.fetch_add(1, Relaxed);
@@ -400,7 +465,11 @@ fn carry(is_down: bool) {
     let mut stream = TcpStream::connect((std::net::Ipv4Addr::from(OTHER), PORT)).expect("a connection");
     let mut bytes = vec![0; 1 << 20];
     loop {
-        let count = if is_down { stream.read(&mut bytes) } else { stream.write(&bytes) };
+        let count = if is_down {
+            stream.read(&mut bytes)
+        } else {
+            stream.write(&bytes)
+        };
         match count {
             Ok(count) if count > 0 => CARRIED.fetch_add(count as u64, Relaxed),
             _ => return,
@@ -410,14 +479,16 @@ fn carry(is_down: bool) {
 
 fn one(words: &[String]) {
     let (mtu, batch): (usize, usize) = (words[0].parse().unwrap(), words[1].parse().unwrap());
-    let (is_down, is_walked) = (words[2] == "down", words[3] == "walked");
+    let (is_down, work) = (words[2] == "down", words[3].clone());
     let seconds: f64 = words[4].parse().unwrap();
     let (device, name) = open();
     let text = |ip: [u8; 4]| std::net::Ipv4Addr::from(ip).to_string();
     let size = mtu.to_string();
-    let set = Command::new("/sbin/ifconfig").args([&name, &text(PROGRAM), &text(OTHER), "mtu", &size, "up"]).status();
+    let set = Command::new("/sbin/ifconfig")
+        .args([&name, &text(PROGRAM), &text(OTHER), "mtu", &size, "up"])
+        .status();
     assert!(set.expect("ifconfig").success(), "the device does not take {mtu}");
-    spawn(move || answer(device, mtu, batch, is_down, is_walked));
+    spawn(move || answer(device, mtu, batch, is_down, &work));
     spawn(move || carry(is_down));
     sleep(Duration::from_secs(1));
     // SAFETY: it takes a number and gives one.
@@ -445,8 +516,15 @@ fn one(words: &[String]) {
 fn look_at_memory() {
     let out = Command::new("/usr/sbin/netstat").arg("-m").output().expect("netstat");
     let text = String::from_utf8_lossy(&out.stdout).into_owned();
-    let line = text.lines().find(|line| line.contains("allocated to network")).unwrap_or_default();
-    let taken: u64 = line.split_whitespace().next().and_then(|word| word.parse().ok()).unwrap_or(u64::MAX);
+    let line = text
+        .lines()
+        .find(|line| line.contains("allocated to network"))
+        .unwrap_or_default();
+    let taken: u64 = line
+        .split_whitespace()
+        .next()
+        .and_then(|word| word.parse().ok())
+        .unwrap_or(u64::MAX);
     if taken > 600_000 {
         println!("stopped: {line}");
         std::process::exit(1);
@@ -471,7 +549,9 @@ fn main() {
             for batch in &batches {
                 all.push([size, batch, way, "bare", &seconds]);
             }
-            all.push([size, &batches[batches.len() - 1], way, "walked", &seconds]);
+            for work in ["walked", "sealed"] {
+                all.push([size, &batches[batches.len() - 1], way, work, &seconds]);
+            }
         }
     }
     let program = std::env::current_exe().expect("a place");
@@ -482,14 +562,25 @@ fn main() {
             let out = Command::new(&program).args(words).output().expect("itself");
             let text = String::from_utf8_lossy(&out.stdout).into_owned();
             let said = String::from_utf8_lossy(&out.stderr).into_owned();
-            println!("{} | {} {}", words.join(" "), text.trim(), said.trim().replace('\n', "; "));
+            println!(
+                "{} | {} {}",
+                words.join(" "),
+                text.trim(),
+                said.trim().replace('\n', "; ")
+            );
             look_at_memory();
             if out.status.success() {
-                found.push(text.split_whitespace().map(|word| word.parse::<f64>().unwrap()).collect::<Vec<_>>());
+                found.push(
+                    text.split_whitespace()
+                        .map(|word| word.parse::<f64>().unwrap())
+                        .collect::<Vec<_>>(),
+                );
             }
         }
     }
-    println!("way mtu batch sum | Gbit/s (least-most) | s/GB of this end | cores in all | packets a read | again | no room");
+    println!(
+        "way mtu batch sum | Gbit/s (least-most) | s/GB of this end | cores in all | packets a read | again | no room"
+    );
     for (words, mut found) in all.iter().zip(found) {
         found.sort_by(|one, other| one[0].total_cmp(&other[0]));
         let [mtu, batch, way, sum, _] = words;
@@ -497,7 +588,9 @@ fn main() {
             println!("{way} {mtu} {batch} {sum} | nothing");
             continue;
         };
-        let [speed, cost, cores, each, again, failed] = usual[..] else { continue };
+        let [speed, cost, cores, each, again, failed] = usual[..] else {
+            continue;
+        };
         println!(
             "{way:4} {mtu:5} {batch:2} {sum:6} | {speed:6.2} ({:.2}-{:.2}) | {cost:.3} | {cores:.2} | {each:.1} | {again} | {failed}",
             least[0], most[0],
