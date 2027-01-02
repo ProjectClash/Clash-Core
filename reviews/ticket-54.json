@@ -1,0 +1,107 @@
+{
+  "rounds": [
+    {
+      "id": "cf4bbc969a5f7dbb",
+      "at": 1798864969,
+      "change": "16346c6339a35c29ad6bc7be74a690ac3f143f0b01b968ef069e6bdcf3b4dbb3",
+      "base": "7866750614bf057d392fae9231af2c7f5b8eb0cb",
+      "reviewers": [
+        {
+          "name": "A",
+          "awake": true,
+          "planted": {
+            "file": "crates/clash-core/src/proxies/transport/grpc.rs",
+            "line": 254,
+            "tests_tried": 4,
+            "tests_noticed": 4
+          },
+          "found": {
+            "title": "gRPC takes every successful read for a server that hung up, so ending our side fails on a healthy connection",
+            "file": "crates/clash-core/src/proxies/transport/grpc.rs",
+            "line": 254,
+            "why": "Heard::poll_read sets queue.is_cut if `read.is_ok() || nothing was read`. It should be `read.is_err()`: only an error or the end of the stream is a cut. As it is, the first bytes from the server, even its settings, set is_cut for good. When h2 then sends the end of our side and drops that part, Part::drop sets is_end_lost, and poll_shutdown gives BrokenPipe 'the stream ended before everything was sent' although the server is there and got all of it. Every half-close on gRPC before the server is done is reported as a failure, so a client that ends its request and waits for the answer may be torn down. Four tests of the crate fail because of it."
+          },
+          "tried": [
+            "Ran the unit tests of clash-core on the change as it is: 365 pass and 4 fail, all in gRPC (one_way_can_end_before_the_other, the_end_is_sent_before_the_stream_goes, the_request_is_that_of_the_reference, who_writes_nothing_sends_nothing); with is_err in place of is_ok in Heard::poll_read all 289 tests under proxies pass, and 25 repeated runs of the transport and VLESS tests were stable",
+            "Replayed gRPC servers that reset the stream with and without hanging up, before and after the change: shutdown was Ok in all cases before, and is an error now when the server also hung up before its answer ended",
+            "16,000 connections on four threads with servers that hang up as soon as they have our end, in small and large pipes, with the is_ok line corrected: none was told wrongly that its end was lost",
+            "Gave gRPC 24 hosts with zones, brackets, ports, users and odd characters: a zone is taken, in brackets, and what cannot be written is refused with the host in the message",
+            "Compared read_ip of VMess with the source of the reference (ParseSocksaddrHostPort and netip.ParseAddr): brackets, empty zones, several percent signs and zones behind IPv4 agree",
+            "Compared the web socket field that goes on in an empty line with textproto of Go: the space stays there as well, and undoing the change fails a test",
+            "Read the new sniffer cases against the HTTP and TLS sniffers of the reference: no answer differs",
+            "Broke the new places one by one: the check for a user, is_done, is_cut, the trimming of web sockets and the zones of VMess are each noticed by a test; the order of the biased join in gRPC is not, as all tests pass with it turned around or without it, but no wrong result was found from that either"
+          ],
+          "failed": 0
+        },
+        {
+          "name": "B",
+          "awake": true,
+          "planted": {
+            "file": "crates/clash-core/src/proxies/transport/grpc.rs",
+            "line": 466,
+            "tests_tried": 4,
+            "tests_noticed": 4
+          },
+          "found": {
+            "title": "gRPC shutdown says that the end was sent though the server hung up before it, and the test for that fails",
+            "file": "crates/clash-core/src/proxies/transport/grpc.rs",
+            "line": 466,
+            "why": "The client writes and flushes, the server closes the connection without an answer, and the client shuts down. h2 drops the waiting end when it reads the end of the stream: is_cut is set then, but is_over is not yet, as the connection is dropped later. With `is_over && is_cut` the loss is not noted, and a later flush clears is_end_held, so that shutdown returns Ok. It should be BrokenPipe. The change's own test an_end_that_comes_after_the_server_left_is_not_said_to_be_sent fails for this each time, so the test run is red. With `is_over || is_cut` all gRPC tests pass."
+          },
+          "tried": [
+            "Ran the library tests: a new test, an_end_that_comes_after_the_server_left_is_not_said_to_be_sent, fails every time (200 of 200 alone, and in each of 13 larger runs); all others pass.",
+            "Changed the && behind is_end_lost in grpc.rs to || in a scratch copy: all gRPC tests pass then.",
+            "Broke about 120 places in gRPC, HTTP/2, HTTP, web sockets, VLESS, VMess and the sniffer, one at a time: nearly all are noticed. Survivors that change behaviour are reported; most of the others make no difference that could be shown.",
+            "The order of the two futures in the biased join of grpc.rs, and the part of is_cut for a read that fails, can be taken away without a test that fails; a probe with a read that fails showed the same result either way.",
+            "Left out the step in VMess that turns a mapped IPv6 sender in front of a packet into IPv4: no test notices. It is older than the change.",
+            "Hosts for gRPC with a zone, brackets, a port and a user in front, and VMess targets with brackets and zones: each part of the code that was broken is noticed.",
+            "Looked for removed or loosened tests, checks, limits and permissions, new dependencies, unsafe blocks, and private text: none found. The count of sniffer cases went from 96 to 113, as 17 were added."
+          ],
+          "failed": 0
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "1A1",
+      "round": "cf4bbc969a5f7dbb",
+      "title": "Shutdown of a gRPC stream that the server reset is now an error if the server also hung up, where before nothing was lost",
+      "file": "crates/clash-core/src/proxies/transport/grpc.rs",
+      "line": 466,
+      "why": "The server answers 200, sends RST_STREAM and closes the connection; all that was written had gone out. In poll_shutdown send_data fails, as the stream is closed, and the comment there says that there is nothing to end and nothing is lost by that. But the Part that is dropped in this moment sets is_end_lost, as is_cut or is_over is set, and the change took out the line that set is_end_lost back to false. So shutdown gives BrokenPipe 'the stream ended before everything was sent'. If the server resets the stream and leaves the connection open, the same shutdown is Ok, so the result depends on when the connection goes. Before the change both were Ok, and the task says that nothing else changes. An end that was refused because the server reset the stream should not count as lost.",
+      "proof": "#!/usr/bin/env bash\n# 10: a server that refused the stream and then hung up makes the end of ours an error; 0: it does not.\nset -u\nW=$(mktemp -d) || exit 3\ntrap 'rm -rf \"$W\"' EXIT\nmkdir \"$W/code\" && tar cf - --exclude=./target --exclude=./.git . | tar xf - -C \"$W/code\" || exit 3\ncd \"$W/code\" || exit 3\ncat >> crates/clash-core/src/proxies/transport/grpc/tests.rs <<'E'\n\n#[tokio::test]\nasync fn proof_shutdown_after_a_refusal() {\n    // Settings, that ours are known, the status 200, and then RST_STREAM with REFUSED_STREAM.\n    let reset = \"00000004000000000000000004010000000000000101040000000188000004030000000001\\\n                 00000007\";\n    let mut said = Vec::new();\n    for hangs_up in [false, true] {\n        let (near, mut far) = duplex(1 << 16);\n        let mut stream = open(boxed(near), \"example.com\", &Grpc::default()).await.unwrap();\n        stream.write_all(b\"abcde\").await.unwrap();\n        stream.flush().await.unwrap();\n        far.write_all(&bytes(reset)).await.unwrap();\n        let far = if hangs_up { drop(far); None } else { Some(far) };\n        // Whoever reads hears that the server took the stream away.\n        stream.read_u8().await.unwrap_err();\n        sleep(Duration::from_millis(50)).await;\n        said.push(stream.shutdown().await.is_ok());\n        drop(far);\n    }\n    println!(\"PROOF-SAID {said:?}\");\n}\nE\nexport CARGO_TARGET_DIR=\"${CARGO_TARGET_DIR:-$W/target}\"\nout=$(cargo test --offline -p clash-core --lib proof_shutdown_after_a_refusal -- --nocapture 2>&1)\ncase \"$out\" in\n  *\"PROOF-SAID [true, true]\"*) exit 0 ;;\n  *\"PROOF-SAID [\"*) echo \"$out\" | grep PROOF-SAID; exit 10 ;;\n  *) echo \"$out\" | tail -30; exit 3 ;;\nesac\n",
+      "status": "proven"
+    },
+    {
+      "id": "1B1",
+      "round": "cf4bbc969a5f7dbb",
+      "title": "No test notices if VMess forgets the padding when it reckons whether a packet with a target in front fits",
+      "file": "crates/clash-core/src/proxies/vmess/stream.rs",
+      "line": 62,
+      "why": "The change documents that a packet which has no room beside padding is dropped. The test for the longest packets has no case with global-padding. If the 63 bytes are left out of room(), the whole suite passes as before, but sending a packet of 65,507 bytes with aes-128-gcm, packet-addr and global-padding then fails at random with `the chunk is too long` instead of dropping the packet. A test that sends some of these with padding notices it.",
+      "proof": "#!/usr/bin/env bash\n# Breaks one place in a copy, and looks whether any test of the crate notices.\nset -u\ntop=$PWD; dir=$(mktemp -d); trap 'rm -rf \"$dir\"' EXIT\nexport CARGO_TARGET_DIR=\"${CARGO_TARGET_DIR:-$top/target}\"\nmkdir \"$dir/c\" && cp -r Cargo.toml Cargo.lock crates \"$dir/c/\" || exit 1\n[ -d parity ] && cp -r parity \"$dir/c/\"\n[ -f rust-toolchain.toml ] && cp rust-toolchain.toml \"$dir/c/\"\ncd \"$dir/c\" || exit 1\nrun() { cargo test --offline --locked -p clash-core --lib 2>&1; }\nnames() { grep -E '^test .* FAILED$' | sort; }\n# What fails without the change below does not count.\nbefore=$(run); grep -q 'test result' <<<\"$before\" || exit 1\npython3 - <<'P' || exit 1\nimport re, sys\npath = \"crates/clash-core/src/proxies/vmess/stream.rs\"\ntext = open(path).read()\ntext, count = re.subn(r\"\"\"(is_sealed && )self\\.shape\\.pads( \\{\\s*63)\"\"\", r\"\"\"\\1false\\2\"\"\", text)\nopen(path, \"w\").write(text)\nsys.exit(count != 1)\nP\nafter=$(run); grep -q 'test result' <<<\"$after\" || { echo \"$after\" | tail -20; exit 1; }\nnew=$(comm -13 <(names <<<\"$before\") <(names <<<\"$after\"))\n[ -z \"$new\" ] && exit 10\necho \"$new\"; exit 0\n",
+      "status": "proven"
+    },
+    {
+      "id": "1B2",
+      "round": "cf4bbc969a5f7dbb",
+      "title": "No test notices if VMess without a seal cuts a long packet in two",
+      "file": "crates/clash-core/src/proxies/vmess/packets.rs",
+      "line": 258,
+      "why": "With cipher none or zero and no packet encoding, each chunk is a packet to the server, so that one of more than 15,000 bytes has to stay whole. If `|| self.security == Security::None` is taken away, the suite passes as before, but a packet of 20,000 bytes goes out as two. The change extends the test of packets without a target to udp/none, but its packets are too short to show this.",
+      "proof": "#!/usr/bin/env bash\n# Breaks one place in a copy, and looks whether any test of the crate notices.\nset -u\ntop=$PWD; dir=$(mktemp -d); trap 'rm -rf \"$dir\"' EXIT\nexport CARGO_TARGET_DIR=\"${CARGO_TARGET_DIR:-$top/target}\"\nmkdir \"$dir/c\" && cp -r Cargo.toml Cargo.lock crates \"$dir/c/\" || exit 1\n[ -d parity ] && cp -r parity \"$dir/c/\"\n[ -f rust-toolchain.toml ] && cp rust-toolchain.toml \"$dir/c/\"\ncd \"$dir/c\" || exit 1\nrun() { cargo test --offline --locked -p clash-core --lib 2>&1; }\nnames() { grep -E '^test .* FAILED$' | sort; }\n# What fails without the change below does not count.\nbefore=$(run); grep -q 'test result' <<<\"$before\" || exit 1\npython3 - <<'P' || exit 1\nimport re, sys\npath = \"crates/clash-core/src/proxies/vmess/packets.rs\"\ntext = open(path).read()\ntext, count = re.subn(r\"\"\"self\\.has_targets \\|\\| self\\.security == Security::None( \\{)\"\"\", r\"\"\"self.has_targets\\1\"\"\", text)\nopen(path, \"w\").write(text)\nsys.exit(count != 1)\nP\nafter=$(run); grep -q 'test result' <<<\"$after\" || { echo \"$after\" | tail -20; exit 1; }\nnew=$(comm -13 <(names <<<\"$before\") <(names <<<\"$after\"))\n[ -z \"$new\" ] && exit 10\necho \"$new\"; exit 0\n",
+      "status": "proven"
+    },
+    {
+      "id": "1B3",
+      "round": "cf4bbc969a5f7dbb",
+      "title": "No test notices if REALITY keys are read with the wrong letters of Base64",
+      "file": "crates/clash-core/src/proxies/vless/options.rs",
+      "line": 294,
+      "why": "The new test of the limits only uses keys made of the letter A, which both alphabets have. If Letters::Url becomes Letters::Standard here, the suite passes as before, but valid public keys with - or _ in them, which are common, are refused as `invalid REALITY public key`. The same test does check the letters for ech-opts.",
+      "proof": "#!/usr/bin/env bash\n# Breaks one place in a copy, and looks whether any test of the crate notices.\nset -u\ntop=$PWD; dir=$(mktemp -d); trap 'rm -rf \"$dir\"' EXIT\nexport CARGO_TARGET_DIR=\"${CARGO_TARGET_DIR:-$top/target}\"\nmkdir \"$dir/c\" && cp -r Cargo.toml Cargo.lock crates \"$dir/c/\" || exit 1\n[ -d parity ] && cp -r parity \"$dir/c/\"\n[ -f rust-toolchain.toml ] && cp rust-toolchain.toml \"$dir/c/\"\ncd \"$dir/c\" || exit 1\nrun() { cargo test --offline --locked -p clash-core --lib 2>&1; }\nnames() { grep -E '^test .* FAILED$' | sort; }\n# What fails without the change below does not count.\nbefore=$(run); grep -q 'test result' <<<\"$before\" || exit 1\npython3 - <<'P' || exit 1\nimport re, sys\npath = \"crates/clash-core/src/proxies/vless/options.rs\"\ntext = open(path).read()\ntext, count = re.subn(r\"\"\"(key\\.as_bytes\\(\\), Letters::)Url(, false\\);\\s*if !key)\"\"\", r\"\"\"\\1Standard\\2\"\"\", text)\nopen(path, \"w\").write(text)\nsys.exit(count != 1)\nP\nafter=$(run); grep -q 'test result' <<<\"$after\" || { echo \"$after\" | tail -20; exit 1; }\nnew=$(comm -13 <(names <<<\"$before\") <(names <<<\"$after\"))\n[ -z \"$new\" ] && exit 10\necho \"$new\"; exit 0\n",
+      "status": "proven"
+    }
+  ]
+}
