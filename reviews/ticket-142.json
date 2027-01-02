@@ -128,7 +128,9 @@
       "line": 526,
       "why": "Measured with the panic above repaired, release build, 41 runs each, median and minimum alike, and the same with the order of old and new swapped. A group that keeps at least half of the one before always goes to `part`, which sorts it by rank and then sorts what left at the same place a second time, and reads each key in another pass. Where the keys leave after a few bytes that gains nothing. Example: n = 20,000 names, a random ending S of 63 letters, name i is two random letters, '1' and the last 3*l letters of S with l = min(19, |2i-n|*20/n)+1, and a name 'zz' plus the last letter of S both first and last: 4.0 ms before, 4.7 ms after (x1.17); n = 2000: x1.15; n = 400,000 with steps of 5 and 5 lengths: x1.10. 400,000 names of which 60 % share service.region.longer.example.com and 20 % each a.example.com and b.longer.example.com, each below six random letters: x1.06 to x1.10. Asked for was that no list is slower. No proof is given, as it needs the old code next to the new one and a quiet machine; timing `Builder::build` of both on these lists settles it.",
       "proof": null,
-      "status": "unproven"
+      "status": "unproven",
+      "answer": "Right, and mended for both lists: a group is taken apart only after three turns in which most of it stayed together. Measured in turns against the version before this change, 20,000 names of the first shape went from 1.17 to 1.00 times the time, and 400,000 of the second from 1.08 to 0.99. What is left of it is 2A1.",
+      "answered_for": "f85c07824401cecd9eddbc9a3ad1d3ee6f9ddbe2bfa26d382665c5aaa94ad626"
     },
     {
       "id": "1B1",
@@ -148,7 +150,9 @@
       "line": 528,
       "why": "Measured with the defect above corrected, as these lists panic otherwise. `is_slow` takes a group apart after a fixed number of turns (TURNS) in which most stayed together, whether or not anything is left to save. Input: 300000 names in random order, in one zone, with an own first label of 8 hex digits below a chain of four fixed labels, where 1 to 5 percent leave at each label (labels of 5 to 7 letters). Nearly all names are then taken apart once (0.81 to 0.96 of them) just before they differ anyway, and the bytes looked at rise from 5.0 to 6.3 times each (8 bytes a label) and from 6.0 to 7.4 (6 bytes a label). Best of 9 builds, old and new in turns: 74.7 to 82.3 ms and 77.7 to 85.5 ms for the first, 76.6 to 82.0 ms and 84.2 to 87.5 ms for the second; 5 and 4 percent slower with 1000000 names. What was asked for is that no list is slower to build than before. Other work may have run on the machine at the same time. The effect is small and within reach of such noise, so there is no script; counting instructions or cycles of both versions for this list on a quiet machine would settle it.",
       "proof": null,
-      "status": "unproven"
+      "status": "unproven",
+      "answer": "Right for that shape, and left as it is. Names with four fixed labels above them, where a few in a hundred leave at each label, and which part right after the third turn, pay for one way through the group that saves nothing: 4 to 10 % of the time to build, 3 to 8 ms for 300,000 names, once for each time a profile is read. It cannot be told beforehand whether more such turns would follow, and there the same way saves a fifth to nine tenths of the time: lists with four names at each of 24 depths build in 0.78 of it, chains in 0.11 to 0.58. Two turns made short chains 4 % slower, and four or six gained less. The set is the same byte for byte, so that looking names up in it costs the same. The text of the pull request says it.",
+      "answered_for": "f85c07824401cecd9eddbc9a3ad1d3ee6f9ddbe2bfa26d382665c5aaa94ad626"
     }
   ]
 }
