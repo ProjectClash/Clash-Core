@@ -58,6 +58,10 @@ server has. The same goes for an upgrade to `wss:`. A port in `Host` that is no 
 it for a part of the name and goes to port 80. A request that does not say what program it comes from is not given the
 name of a library, as the reference does. `lan-allowed-ips` and `lan-disallowed-ips` count for packets here as well.
 
+A group whose members would come from the file of a provider has none, as this core does not read these files yet. What
+goes through it is refused, also if `default-selected` names a proxy that may be in such a file. The reference sends it
+through `empty-fallback`, which is a direct way if the profile names none, or through the first member, until it has the file.
+
 Three things of `override-expr` are not taken over either. An assignment such as `.servers[] = .` gives every place the
 value from before it, not what has become of it halfway through. An operator without a value, as in
 `. | .name += select(false)`, is an error, never a value that is none. And one statement may only do so much work, as one
@@ -69,6 +73,8 @@ pattern may only take so much memory.
 - DNS over IPv6 and made-up addresses of IPv6: the reference goes by whether the machine it runs on has such an address.
 - Timing: how long a dead server is tried, and how the bytes of one answer are cut into pieces.
 - The text of the log.
+- Which member `load-balance` gives to whom where it goes by a hash, as the reference picks another key each time it starts.
+- When members are tested again: after `interval`, and after failures. `groups.rs` in `crates/clash-core/tests/` holds that.
 - What is fetched while the core runs: the files of providers, and newer data files.
 - Rule sets of type `file` and `http` in a profile at work. This core does not read their files yet, and the log says so. What
   `rules/` compares is the sets themselves.
