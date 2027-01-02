@@ -4,11 +4,11 @@ use std::io;
 use std::pin::pin;
 use std::time::Duration;
 
-use tokio::io::{AsyncRead, AsyncWriteExt, copy_bidirectional};
+use tokio::io::{AsyncRead, AsyncWriteExt};
 use tokio::net::TcpStream;
 use tokio::time::timeout;
 
-use super::{Client, relay};
+use super::{Client, join::join, relay};
 use crate::base64::{Letters, decode, encode};
 use crate::http1::{Body, Head, copy_body};
 use crate::net::split_host_port;
@@ -112,10 +112,16 @@ pub async fn serve(client: &Client, mut stream: Peekable<TcpStream>) -> io::Resu
             }
             return Ok(());
         }
-        let target = match split_host_port(&host) {
-            Ok((name, port)) => (name.to_owned(), port.parse().unwrap_or(0)),
-            Err(_) => (host.trim_matches(['[', ']']).to_owned(), 80),
+        let (name, port) = match split_host_port(&host) {
+            // The reference does without a port in an upgrade as well, but not with an empty one.
+            Ok((name, "")) if !is_upgrade => (name, Some(80)),
+            Ok((name, port)) => (name, number(port)),
+            Err(_) => (host.trim_matches(['[', ']']), Some(80)),
         };
+        if is_upgrade && port.is_none() {
+            return Ok(());
+        }
+        let target = (name.to_owned(), port.unwrap_or_default());
 
         let body = request.request_body()?;
         let closes = request.closes(&version);
@@ -150,7 +156,7 @@ pub async fn serve(client: &Client, mut stream: Peekable<TcpStream>) -> io::Resu
         } else {
             url.scheme == "http"
         };
-        let may_go = is_plain && request.has_plain_names();
+        let may_go = is_plain && port.is_some() && request.has_plain_names();
         let mut kept = server
             .take_if(|_| may_go)
             .filter(|server| server.address == target && server.user == user);
@@ -248,6 +254,12 @@ pub async fn serve(client: &Client, mut stream: Peekable<TcpStream>) -> io::Resu
     }
 }
 
+/// Reads a port, which is digits alone.
+fn number(port: &str) -> Option<u16> {
+    let is_number = port.bytes().all(|byte| byte.is_ascii_digit());
+    port.parse().ok().filter(|_| is_number)
+}
+
 enum Broken {
     Client(io::Error),
     Server,
@@ -265,6 +277,8 @@ fn is_of_client(why: &io::Error) -> bool {
 const REPEATABLE: [&str; 4] = ["GET", "HEAD", "OPTIONS", "TRACE"];
 /// How long a server may take to say that it wants the body.
 const WANTS_BODY: Duration = Duration::from_secs(1);
+/// How much of a connection that was upgraded is held on its way through, for each direction.
+const UPGRADED: usize = 8 * 1024;
 /// How much a client may send ahead before it is not listened to.
 const AHEAD: usize = 1 << 16;
 
@@ -370,7 +384,7 @@ async fn upgrade(
         return copy_body(&mut server.stream, &mut client, body).await;
     }
     tokio::select! {
-        _ = copy_bidirectional(&mut client, &mut server.stream) => {}
+        () = join(&mut client, server.stream, UPGRADED) => {}
         () = server.guard.open.closed() => {}
     }
     Ok(())
