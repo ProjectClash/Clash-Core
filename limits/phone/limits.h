@@ -8,7 +8,7 @@ int limits_answer(int device, uint32_t mtu, uint32_t batch, uint32_t acks, bool 
                   uint32_t helpers, uint8_t scale);
 void limits_stage(uint8_t stage);
 uint64_t limits_number(uint32_t which);
-int limits_carry(bool is_down, int room);
+int limits_carry(bool is_down, int room, uint32_t connections);
 uint64_t limits_carried(void);
 void limits_carry_stop(void);
 void limits_ciphers(double seconds);

@@ -6,6 +6,7 @@
 //! Of the bytes, nothing is done with them (`bare`), or the sum of each packet is added up as well (`walked`), or each
 //! packet is encrypted with AES-128-GCM before that, too (`sealed`), which takes as long as to decrypt it,
 //! or that with another library (`quick`), or by other threads (`helped1`, `helped2`).
+//! `helped1x8` is that with eight connections at once.
 //!
 //! `sudo limits [SIZES [PACKETS IN A CALL [SECONDS [ROUNDS]]]]` measures them in turn, such as `sudo limits 1500,4064 1,32
 //! 3 5`, and `limits ciphers` only what encrypts. Only for macOS. Nothing else should run.
@@ -56,16 +57,17 @@ fn open() -> (c_int, String) {
 fn one(words: &[String]) {
     let (mtu, batch): (usize, usize) = (words[0].parse().unwrap(), words[1].parse().unwrap());
     let is_down = words[2] == "down";
-    let work = match &*words[3] {
+    // Behind an x is how many connections there are.
+    let (name, connections) = words[3].split_once('x').unwrap_or((&words[3], "1"));
+    let connections: usize = connections.parse().unwrap();
+    let work = match name {
         "bare" => Work::Nothing,
         "walked" => Work::Sums,
         "sealed" => Work::Ring,
         "quick" => Work::AwsLc,
         _ => Work::Ring,
     };
-    let helpers = words[3]
-        .strip_prefix("helped")
-        .map_or(0, |count| count.parse().unwrap());
+    let helpers = name.strip_prefix("helped").map_or(0, |count| count.parse().unwrap());
     let plan = Plan {
         mtu,
         batch,
@@ -74,7 +76,7 @@ fn one(words: &[String]) {
         is_urgent: false,
         work,
         helpers,
-        scale: 4,
+        scale: scale(connections),
     };
     let seconds: f64 = words[4].parse().unwrap();
     let (device, name) = open();
@@ -85,7 +87,9 @@ fn one(words: &[String]) {
         .status();
     assert!(set.expect("ifconfig").success(), "the device does not take {mtu}");
     spawn(move || answer(device, plan));
-    let _ends = carry(is_down, 0).expect("a connection");
+    let _ends: Vec<_> = (0..connections)
+        .map(|_| carry(is_down, 0).expect("a connection"))
+        .collect();
     sleep(Duration::from_secs(1));
     // SAFETY: it takes a number and gives one.
     let all = || unsafe { clock_gettime_nsec_np(WHOLE_PROGRAM) };
@@ -148,7 +152,7 @@ fn main() {
             for batch in &batches {
                 all.push([size, batch, way, "bare", &seconds]);
             }
-            for work in ["walked", "sealed", "helped1", "helped2"] {
+            for work in ["sealed", "helped1", "helped2", "helped1x8"] {
                 all.push([size, &batches[batches.len() - 1], way, work, &seconds]);
             }
         }
@@ -191,7 +195,7 @@ fn main() {
             continue;
         };
         println!(
-            "{way:4} {mtu:5} {batch:2} {sum:6} | {speed:6.2} ({:.2}-{:.2}) | {cost:.3} | {cores:.2} | {each:.1} | {again} | {failed}",
+            "{way:4} {mtu:5} {batch:2} {sum:9} | {speed:6.2} ({:.2}-{:.2}) | {cost:.3} | {cores:.2} | {each:.1} | {again} | {failed}",
             least[0], most[0],
         );
     }

@@ -47,6 +47,9 @@ final class Tunnel: NEPacketTunnelProvider {
                     + counted[1...]
                 reply(numbers.map(String.init).joined(separator: " "))
             }
+        case "sample":
+            let numbers = Self.counted() + [limits_number(4), limits_number(5), Self.memory()]
+            reply(numbers.map(String.init).joined(separator: " "))
         case "mtu":
             reply("\(Int32(truncatingIfNeeded: limits_number(9)))")
         case "ciphers":
