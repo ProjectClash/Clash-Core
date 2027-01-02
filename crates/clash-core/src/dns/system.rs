@@ -347,7 +347,8 @@ mod network {
     impl Place {
         /// Whether an address is on the same link by its bits.
         fn holds(&self, ip: IpAddr) -> bool {
-            self.ip.is_ipv4() == ip.is_ipv4()
+            self.bits > 0
+                && self.ip.is_ipv4() == ip.is_ipv4()
                 && network_of(self.ip, self.bits) == network_of(ip, self.bits)
         }
 
@@ -360,11 +361,21 @@ mod network {
         }
     }
 
+    /// A server.
+    #[derive(Debug)]
+    struct Server {
+        ip: IpAddr,
+        /// The address with the interface that it only counts behind, if it does.
+        text: String,
+        /// The interface that our own sockets took to it when it was told.
+        way: Option<String>,
+    }
+
     /// Servers, and the network that they belong to.
     #[derive(Debug)]
     struct Known {
-        servers: Vec<(IpAddr, String)>,
-        /// The interface that leads to them.
+        servers: Vec<Server>,
+        /// The interface that leads to the network.
         interface: String,
         /// The marks of its addresses.
         marks: Vec<IpAddr>,
@@ -373,7 +384,7 @@ mod network {
     }
 
     impl Known {
-        fn new(servers: Vec<(IpAddr, String)>, interface: String, places: &[Place]) -> Self {
+        fn new(servers: Vec<Server>, interface: String, places: &[Place]) -> Self {
             Self {
                 servers,
                 marks: marks_of(&interface, places),
@@ -383,7 +394,7 @@ mod network {
         }
 
         fn texts(&self) -> Vec<String> {
-            self.servers.iter().map(|(_, text)| text.clone()).collect()
+            self.servers.iter().map(|one| one.text.clone()).collect()
         }
 
         /// Whether the network is still the one in use.
@@ -460,9 +471,21 @@ mod network {
             .is_some_and(|at| is_tunnel(&at.interface))
     }
 
-    fn shown(ip: IpAddr, zone: Option<&str>) -> (IpAddr, String) {
-        let text = zone.map_or_else(|| ip.to_string(), |zone| format!("{ip}%{zone}"));
-        (ip, text)
+    /// Whether an interface may be a tunnel that names go through. A link to a Mac that debugs a phone looks like one, and only has
+    /// an address for that link.
+    fn may_take_names(at: &Place) -> bool {
+        let is_for_link = matches!(at.ip, IpAddr::V6(ip) if ip.is_unique_local());
+        is_tunnel(&at.interface) && leads_out(at.ip) && !is_for_link
+    }
+
+    /// Whether a server is on the same link as this machine, or on it. No tunnel needs to be asked for the way.
+    fn is_next_to_us(ip: IpAddr, places: &[Place]) -> bool {
+        let mut near = places.iter().filter(|at| !is_tunnel(&at.interface));
+        ip.is_loopback() || is_link_local(ip) || near.any(|at| at.holds(ip))
+    }
+
+    fn shown(ip: IpAddr, zone: Option<&str>) -> String {
+        zone.map_or_else(|| ip.to_string(), |zone| format!("{ip}%{zone}"))
     }
 
     /// Knows the servers of the network in use.
@@ -519,35 +542,41 @@ mod network {
                 |tunnel| (self.tunnels.as_ref()).is_none_or(|known| known.contains(tunnel));
             if tunnels.iter().all(is_known) {
                 self.tunnels = Some(tunnels);
-                self.read = self.read(&places);
-                if let Some(read) = &self.read {
+                let is_behind = places.iter().any(may_take_names);
+                self.read = self.read(&places, is_behind);
+                if let (Some(read), false) = (&self.read, is_behind) {
                     self.now = read.texts();
                     self.handed = None;
                     return;
                 }
-                self.settle(&places, false);
+                self.settle(&places);
                 // The network may be about to come up, so that the next question looks again.
-                self.is_stale = self.now.is_empty();
+                self.is_stale = self.now.is_empty() && !is_behind;
                 return;
             }
-            let mut is_elsewhere = false;
-            if let Some(read) = &self.read {
-                // Our own sockets may say which way they take, though the addresses do not tell.
-                let (servers, interface) = (read.servers.clone(), read.interface.clone());
-                is_elsewhere = servers.iter().any(|(ip, _)| {
-                    let other = self.interface_to(*ip, &places);
-                    other.is_some_and(|other| other != interface && !is_tunnel(&other))
-                });
-            }
-            self.settle(&places, is_elsewhere);
+            self.settle(&places);
         }
 
-        /// Takes the servers that belong to the network in use.
-        fn settle(&mut self, places: &[Place], is_elsewhere: bool) {
-            let read = self.read.as_mut().filter(|_| !is_elsewhere);
-            let mut known = self.handed.iter_mut().chain(read);
-            let known = known.find_map(|known| known.is_in_use(places).then(|| known.texts()));
+        /// Takes the servers that belong to the network in use. The app knows better than what was read.
+        fn settle(&mut self, places: &[Place]) {
+            let (mut handed, mut read) = (self.handed.take(), self.read.take());
+            let mut known = handed.iter_mut().chain(&mut read);
+            let known = known.find_map(|known| {
+                let holds = known.is_in_use(places) && !self.is_elsewhere(known, places);
+                holds.then(|| known.texts())
+            });
             self.now = known.unwrap_or_default();
+            (self.handed, self.read) = (handed, read);
+        }
+
+        /// Whether our own sockets take another way to a server than they did. They may tell though the addresses do not: Wi-Fi can
+        /// keep its address while the system goes over to cellular.
+        fn is_elsewhere(&mut self, known: &Known, places: &[Place]) -> bool {
+            known.servers.iter().any(|one| {
+                let Some(way) = &one.way else { return false };
+                let now = self.interface_to(one.ip, places);
+                now.is_some_and(|now| now != *way && !is_tunnel(&now))
+            })
         }
 
         fn interface_to(&mut self, to: IpAddr, places: &[Place]) -> Option<String> {
@@ -559,9 +588,10 @@ mod network {
             Some(at.interface.clone())
         }
 
-        /// Asks the system. Leaves out what belongs to a tunnel or is reached through one.
-        fn read(&mut self, places: &[Place]) -> Option<Known> {
-            let mut servers: Vec<(IpAddr, String)> = Vec::new();
+        /// Asks the system. Leaves out what belongs to a tunnel or is reached through one. With a tunnel up the system may tell
+        /// the servers of that, of which there is no telling where they are. Then only those next to us are believed.
+        fn read(&mut self, places: &[Place], is_behind: bool) -> Option<Known> {
+            let mut servers: Vec<Server> = Vec::new();
             let mut interfaces = Vec::new();
             for Address { ip, zone } in self.eyes.servers() {
                 let ip = ip.to_canonical();
@@ -570,6 +600,7 @@ mod network {
                     || ip.is_multicast()
                     || ip.is_loopback() && super::is_alone()
                     || is_of_tunnel(ip, places)
+                    || is_behind && !is_next_to_us(ip, places)
                 {
                     continue;
                 }
@@ -591,9 +622,10 @@ mod network {
                     continue;
                 }
                 let zone = ip.is_ipv6() && is_link_local(ip);
-                let one = shown(ip, zone.then_some(&interface));
-                if !servers.contains(&one) {
-                    servers.push(one);
+                let text = shown(ip, zone.then_some(&interface));
+                if !servers.iter().any(|one| one.text == text) {
+                    let way = Some(interface.clone());
+                    servers.push(Server { ip, text, way });
                 }
                 interfaces.push((ip.is_loopback(), interface));
             }
@@ -615,7 +647,7 @@ mod network {
         /// Takes the servers of the interface in use from the app.
         pub fn hand_over(&mut self, interface: &str, all: &[String]) {
             let places = self.eyes.places();
-            let mut servers = Vec::new();
+            let mut servers: Vec<Server> = Vec::new();
             for address in all.iter().filter_map(|text| crate::net::address(text).ok()) {
                 let ip = address.ip.to_canonical();
                 if ip.is_unspecified()
@@ -628,9 +660,11 @@ mod network {
                 }
                 let zone = (ip.is_ipv6() && is_link_local(ip))
                     .then(|| address.zone.as_deref().unwrap_or(interface));
-                let one = shown(ip, zone);
-                if !servers.contains(&one) {
-                    servers.push(one);
+                let text = shown(ip, zone);
+                if !servers.iter().any(|one| one.text == text) {
+                    let way = self.interface_to(ip, &places);
+                    let way = way.filter(|way| !is_tunnel(way));
+                    servers.push(Server { ip, text, way });
                 }
             }
             self.handed =

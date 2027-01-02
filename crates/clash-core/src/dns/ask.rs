@@ -356,7 +356,7 @@ impl Connector {
                     });
                     first_of(asked).await
                 }
-                Way::Code(_) => Ok(question.clone()),
+                Way::Code(_) => self.fixed(question).ok_or_else(String::new),
                 Way::Missing(what) => Err(format!("{what} is not supported yet")),
             }
         };
@@ -370,14 +370,21 @@ impl Connector {
     /// The other servers of the profile, which are asked while nobody knows those of the network in use.
     fn others(&self, tunnel: &Tunnel) -> Vec<Arc<Server>> {
         let names = &tunnel.names;
+        let can_answer = |one: &Arc<Server>| {
+            let other = &one.connector;
+            let is_able = !matches!(other.way, Way::System { .. } | Way::Missing(_));
+            is_able && !other.is_left_out(tunnel)
+        };
         // Where others stand beside it they are asked already.
         let (mut stands, mut is_alone, mut is_for_proxies) = (false, false, false);
         for resolver in [&names.usual, &names.proxies, &names.direct, &names.finder] {
             for group in resolver.iter().flat_map(|resolver| resolver.groups()) {
                 if group.iter().any(|one| std::ptr::eq(&*one.connector, self)) {
                     stands = true;
-                    is_alone |= group.iter().all(|one| one.connector.is_of_system());
-                    is_for_proxies |= std::ptr::eq(resolver, &names.proxies);
+                    is_alone |= !group.iter().any(can_answer);
+                    // Without servers of their own the names of proxies are found as any other.
+                    is_for_proxies |= std::ptr::eq(resolver, &names.proxies)
+                        || names.proxies.is_none() && std::ptr::eq(resolver, &names.usual);
                 }
             }
         }
@@ -395,10 +402,11 @@ impl Connector {
             let other = &one.connector;
             let is_direct = other.server.proxy.is_empty();
             let has_address = other.host().is_some_and(|host| own_ip(host).is_some());
-            !other.is_of_system()
-                && !other.is_left_out(tunnel)
-                && (self.finder.is_some() || is_direct && has_address)
-                && (is_direct || !is_for_proxies)
+            // One with a fixed answer is not asked at all.
+            matches!(other.way, Way::Code(_))
+                || can_answer(one)
+                    && (self.finder.is_some() || is_direct && has_address)
+                    && (is_direct || !is_for_proxies)
         };
         for group in groups.into_iter().flatten() {
             let mut others = group.clone();
@@ -408,10 +416,6 @@ impl Connector {
             }
         }
         Vec::new()
-    }
-
-    fn is_of_system(&self) -> bool {
-        matches!(self.way, Way::System { .. })
     }
 
     async fn stream(&self, tunnel: &Arc<Tunnel>, address: &str) -> Result<BoxStream, String> {
