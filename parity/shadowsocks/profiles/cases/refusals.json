@@ -1,0 +1,1044 @@
+{
+ "cases": {
+  "ciphers/none": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "none",
+   "password": "made up"
+  },
+  "no-password/none": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "none",
+   "password": ""
+  },
+  "ciphers/aes-128-gcm": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-128-gcm",
+   "password": "made up"
+  },
+  "no-password/aes-128-gcm": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-128-gcm",
+   "password": ""
+  },
+  "ciphers/aes-192-gcm": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-192-gcm",
+   "password": "made up"
+  },
+  "no-password/aes-192-gcm": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-192-gcm",
+   "password": ""
+  },
+  "ciphers/aes-256-gcm": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-256-gcm",
+   "password": "made up"
+  },
+  "no-password/aes-256-gcm": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-256-gcm",
+   "password": ""
+  },
+  "ciphers/chacha20-ietf-poly1305": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "chacha20-ietf-poly1305",
+   "password": "made up"
+  },
+  "no-password/chacha20-ietf-poly1305": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "chacha20-ietf-poly1305",
+   "password": ""
+  },
+  "ciphers/xchacha20-ietf-poly1305": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "xchacha20-ietf-poly1305",
+   "password": "made up"
+  },
+  "no-password/xchacha20-ietf-poly1305": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "xchacha20-ietf-poly1305",
+   "password": ""
+  },
+  "ciphers/chacha8-ietf-poly1305": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "chacha8-ietf-poly1305",
+   "password": "made up"
+  },
+  "no-password/chacha8-ietf-poly1305": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "chacha8-ietf-poly1305",
+   "password": ""
+  },
+  "ciphers/xchacha8-ietf-poly1305": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "xchacha8-ietf-poly1305",
+   "password": "made up"
+  },
+  "no-password/xchacha8-ietf-poly1305": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "xchacha8-ietf-poly1305",
+   "password": ""
+  },
+  "ciphers/rabbit128-poly1305": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "rabbit128-poly1305",
+   "password": "made up"
+  },
+  "no-password/rabbit128-poly1305": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "rabbit128-poly1305",
+   "password": ""
+  },
+  "ciphers/aes-128-ccm": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-128-ccm",
+   "password": "made up"
+  },
+  "no-password/aes-128-ccm": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-128-ccm",
+   "password": ""
+  },
+  "ciphers/aes-192-ccm": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-192-ccm",
+   "password": "made up"
+  },
+  "no-password/aes-192-ccm": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-192-ccm",
+   "password": ""
+  },
+  "ciphers/aes-256-ccm": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-256-ccm",
+   "password": "made up"
+  },
+  "no-password/aes-256-ccm": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-256-ccm",
+   "password": ""
+  },
+  "ciphers/aes-128-gcm-siv": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-128-gcm-siv",
+   "password": "made up"
+  },
+  "no-password/aes-128-gcm-siv": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-128-gcm-siv",
+   "password": ""
+  },
+  "ciphers/aes-256-gcm-siv": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-256-gcm-siv",
+   "password": "made up"
+  },
+  "no-password/aes-256-gcm-siv": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-256-gcm-siv",
+   "password": ""
+  },
+  "ciphers/aegis-128l": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aegis-128l",
+   "password": "made up"
+  },
+  "no-password/aegis-128l": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aegis-128l",
+   "password": ""
+  },
+  "ciphers/aegis-256": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aegis-256",
+   "password": "made up"
+  },
+  "no-password/aegis-256": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aegis-256",
+   "password": ""
+  },
+  "ciphers/aez-384": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aez-384",
+   "password": "made up"
+  },
+  "no-password/aez-384": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aez-384",
+   "password": ""
+  },
+  "ciphers/deoxys-ii-256-128": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "deoxys-ii-256-128",
+   "password": "made up"
+  },
+  "no-password/deoxys-ii-256-128": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "deoxys-ii-256-128",
+   "password": ""
+  },
+  "ciphers/lea-128-gcm": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "lea-128-gcm",
+   "password": "made up"
+  },
+  "no-password/lea-128-gcm": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "lea-128-gcm",
+   "password": ""
+  },
+  "ciphers/lea-192-gcm": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "lea-192-gcm",
+   "password": "made up"
+  },
+  "no-password/lea-192-gcm": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "lea-192-gcm",
+   "password": ""
+  },
+  "ciphers/lea-256-gcm": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "lea-256-gcm",
+   "password": "made up"
+  },
+  "no-password/lea-256-gcm": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "lea-256-gcm",
+   "password": ""
+  },
+  "ciphers/ascon128": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "ascon128",
+   "password": "made up"
+  },
+  "no-password/ascon128": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "ascon128",
+   "password": ""
+  },
+  "ciphers/ascon128a": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "ascon128a",
+   "password": "made up"
+  },
+  "no-password/ascon128a": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "ascon128a",
+   "password": ""
+  },
+  "ciphers/aes-128-ctr": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-128-ctr",
+   "password": "made up"
+  },
+  "no-password/aes-128-ctr": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-128-ctr",
+   "password": ""
+  },
+  "ciphers/aes-192-ctr": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-192-ctr",
+   "password": "made up"
+  },
+  "no-password/aes-192-ctr": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-192-ctr",
+   "password": ""
+  },
+  "ciphers/aes-256-ctr": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-256-ctr",
+   "password": "made up"
+  },
+  "no-password/aes-256-ctr": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-256-ctr",
+   "password": ""
+  },
+  "ciphers/aes-128-cfb": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-128-cfb",
+   "password": "made up"
+  },
+  "no-password/aes-128-cfb": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-128-cfb",
+   "password": ""
+  },
+  "ciphers/aes-192-cfb": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-192-cfb",
+   "password": "made up"
+  },
+  "no-password/aes-192-cfb": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-192-cfb",
+   "password": ""
+  },
+  "ciphers/aes-256-cfb": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-256-cfb",
+   "password": "made up"
+  },
+  "no-password/aes-256-cfb": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-256-cfb",
+   "password": ""
+  },
+  "ciphers/rc4-md5": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "rc4-md5",
+   "password": "made up"
+  },
+  "no-password/rc4-md5": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "rc4-md5",
+   "password": ""
+  },
+  "ciphers/chacha20-ietf": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "chacha20-ietf",
+   "password": "made up"
+  },
+  "no-password/chacha20-ietf": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "chacha20-ietf",
+   "password": ""
+  },
+  "ciphers/xchacha20": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "xchacha20",
+   "password": "made up"
+  },
+  "no-password/xchacha20": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "xchacha20",
+   "password": ""
+  },
+  "ciphers/chacha20": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "chacha20",
+   "password": "made up"
+  },
+  "no-password/chacha20": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "chacha20",
+   "password": ""
+  },
+  "ciphers/2022-blake3-aes-128-gcm": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-aes-128-gcm",
+   "password": "AAAAAAAAAAAAAAAAAAAAAA=="
+  },
+  "no-password/2022-blake3-aes-128-gcm": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-aes-128-gcm",
+   "password": ""
+  },
+  "two-keys/2022-blake3-aes-128-gcm": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-aes-128-gcm",
+   "password": "AAAAAAAAAAAAAAAAAAAAAA==:AQEBAQEBAQEBAQEBAQEBAQ=="
+  },
+  "short-key/2022-blake3-aes-128-gcm": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-aes-128-gcm",
+   "password": "AAAAAAAAAAAAAAAAAAAA"
+  },
+  "long-key/2022-blake3-aes-128-gcm": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-aes-128-gcm",
+   "password": "AAAAAAAAAAAAAAAAAAAAAAA="
+  },
+  "second-key-short/2022-blake3-aes-128-gcm": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-aes-128-gcm",
+   "password": "AAAAAAAAAAAAAAAAAAAAAA==:AAAAAAAAAAAAAAAAAAAA"
+  },
+  "ciphers/2022-blake3-aes-256-gcm": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-aes-256-gcm",
+   "password": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+  },
+  "no-password/2022-blake3-aes-256-gcm": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-aes-256-gcm",
+   "password": ""
+  },
+  "two-keys/2022-blake3-aes-256-gcm": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-aes-256-gcm",
+   "password": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=:AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+  },
+  "short-key/2022-blake3-aes-256-gcm": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-aes-256-gcm",
+   "password": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+  },
+  "long-key/2022-blake3-aes-256-gcm": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-aes-256-gcm",
+   "password": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+  },
+  "second-key-short/2022-blake3-aes-256-gcm": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-aes-256-gcm",
+   "password": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+  },
+  "ciphers/2022-blake3-chacha20-poly1305": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-chacha20-poly1305",
+   "password": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+  },
+  "no-password/2022-blake3-chacha20-poly1305": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-chacha20-poly1305",
+   "password": ""
+  },
+  "two-keys/2022-blake3-chacha20-poly1305": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-chacha20-poly1305",
+   "password": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=:AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+  },
+  "short-key/2022-blake3-chacha20-poly1305": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-chacha20-poly1305",
+   "password": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+  },
+  "long-key/2022-blake3-chacha20-poly1305": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-chacha20-poly1305",
+   "password": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+  },
+  "second-key-short/2022-blake3-chacha20-poly1305": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-chacha20-poly1305",
+   "password": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+  },
+  "ciphers/2022-blake3-chacha8-poly1305": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-chacha8-poly1305",
+   "password": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+  },
+  "no-password/2022-blake3-chacha8-poly1305": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-chacha8-poly1305",
+   "password": ""
+  },
+  "two-keys/2022-blake3-chacha8-poly1305": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-chacha8-poly1305",
+   "password": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=:AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+  },
+  "short-key/2022-blake3-chacha8-poly1305": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-chacha8-poly1305",
+   "password": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+  },
+  "long-key/2022-blake3-chacha8-poly1305": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-chacha8-poly1305",
+   "password": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+  },
+  "second-key-short/2022-blake3-chacha8-poly1305": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-chacha8-poly1305",
+   "password": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+  },
+  "ciphers/2022-blake3-aes-128-ccm": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-aes-128-ccm",
+   "password": "AAAAAAAAAAAAAAAAAAAAAA=="
+  },
+  "no-password/2022-blake3-aes-128-ccm": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-aes-128-ccm",
+   "password": ""
+  },
+  "two-keys/2022-blake3-aes-128-ccm": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-aes-128-ccm",
+   "password": "AAAAAAAAAAAAAAAAAAAAAA==:AQEBAQEBAQEBAQEBAQEBAQ=="
+  },
+  "short-key/2022-blake3-aes-128-ccm": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-aes-128-ccm",
+   "password": "AAAAAAAAAAAAAAAAAAAA"
+  },
+  "long-key/2022-blake3-aes-128-ccm": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-aes-128-ccm",
+   "password": "AAAAAAAAAAAAAAAAAAAAAAA="
+  },
+  "second-key-short/2022-blake3-aes-128-ccm": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-aes-128-ccm",
+   "password": "AAAAAAAAAAAAAAAAAAAAAA==:AAAAAAAAAAAAAAAAAAAA"
+  },
+  "ciphers/2022-blake3-aes-256-ccm": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-aes-256-ccm",
+   "password": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+  },
+  "no-password/2022-blake3-aes-256-ccm": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-aes-256-ccm",
+   "password": ""
+  },
+  "two-keys/2022-blake3-aes-256-ccm": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-aes-256-ccm",
+   "password": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=:AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+  },
+  "short-key/2022-blake3-aes-256-ccm": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-aes-256-ccm",
+   "password": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+  },
+  "long-key/2022-blake3-aes-256-ccm": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-aes-256-ccm",
+   "password": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+  },
+  "second-key-short/2022-blake3-aes-256-ccm": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-aes-256-ccm",
+   "password": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+  },
+  "no-cipher/upper-case": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "AES-128-GCM",
+   "password": "made up"
+  },
+  "no-cipher/empty": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "",
+   "password": "made up"
+  },
+  "no-cipher/dummy": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "dummy",
+   "password": "made up"
+  },
+  "no-cipher/aead": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "AEAD_AES_128_GCM",
+   "password": "made up"
+  },
+  "no-cipher/space": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": " aes-128-gcm",
+   "password": "made up"
+  },
+  "no-cipher/plain": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "plain",
+   "password": "made up"
+  },
+  "no-cipher/auto": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "auto",
+   "password": "made up"
+  },
+  "no-cipher/2022-upper": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-BLAKE3-AES-128-GCM",
+   "password": "made up"
+  },
+  "no-cipher/2022-aes-192": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-aes-192-gcm",
+   "password": "made up"
+  },
+  "no-cipher/with-percent": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "%d",
+   "password": "made up"
+  },
+  "keys/text": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-aes-128-gcm",
+   "password": "!"
+  },
+  "keys/colon": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-aes-128-gcm",
+   "password": ":"
+  },
+  "keys/colon-behind": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-aes-128-gcm",
+   "password": "AAAAAAAAAAAAAAAAAAAAAA==:"
+  },
+  "keys/colon-in-front": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-aes-128-gcm",
+   "password": ":AAAAAAAAAAAAAAAAAAAAAA=="
+  },
+  "keys/three": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-aes-128-gcm",
+   "password": "AAAAAAAAAAAAAAAAAAAAAA==:AAAAAAAAAAAAAAAAAAAAAA==:AAAAAAAAAAAAAAAAAAAAAA=="
+  },
+  "keys/no-padding": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-aes-128-gcm",
+   "password": "AAAAAAAAAAAAAAAAAAAAAA"
+  },
+  "keys/too-much-padding": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-aes-128-gcm",
+   "password": "AAAAAAAAAAAAAAAAAAAAAA==="
+  },
+  "keys/url": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-aes-128-gcm",
+   "password": "-_-_-_-_-_-_-_-_-_-_-_=="
+  },
+  "keys/line-break": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-aes-128-gcm",
+   "password": "AAAAA\nAAAAAAAAAAAAAAAAA=="
+  },
+  "keys/carriage-return": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-aes-128-gcm",
+   "password": "AAAAAAAAAAAAAAAAAAAAAA==\r\n"
+  },
+  "keys/space": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-aes-128-gcm",
+   "password": "AAAAAAAAAAAAAAAAAAAAAA== "
+  },
+  "keys/made-up": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-aes-128-gcm",
+   "password": "made up"
+  },
+  "keys/bits-left-over": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-aes-128-gcm",
+   "password": "AAAAAAAAAAAAAAAAAAAAAB=="
+  },
+  "keys/broken-second": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-aes-128-gcm",
+   "password": "AAAAAAAAAAAAAAAAAAAAAA==:!"
+  },
+  "keys/cut": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-aes-128-gcm",
+   "password": "AAAAAAAAAAAAAAAAAAAA"
+  },
+  "keys/wrong-before-users": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "2022-blake3-chacha20-poly1305",
+   "password": "!:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+  },
+  "udp-over-tcp/version -1": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-128-gcm",
+   "password": "made up",
+   "udp-over-tcp-version": -1
+  },
+  "udp-over-tcp/used, version -1": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-128-gcm",
+   "password": "made up",
+   "udp-over-tcp": true,
+   "udp-over-tcp-version": -1
+  },
+  "udp-over-tcp/version 0": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-128-gcm",
+   "password": "made up",
+   "udp-over-tcp-version": 0
+  },
+  "udp-over-tcp/used, version 0": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-128-gcm",
+   "password": "made up",
+   "udp-over-tcp": true,
+   "udp-over-tcp-version": 0
+  },
+  "udp-over-tcp/version 1": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-128-gcm",
+   "password": "made up",
+   "udp-over-tcp-version": 1
+  },
+  "udp-over-tcp/used, version 1": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-128-gcm",
+   "password": "made up",
+   "udp-over-tcp": true,
+   "udp-over-tcp-version": 1
+  },
+  "udp-over-tcp/version 2": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-128-gcm",
+   "password": "made up",
+   "udp-over-tcp-version": 2
+  },
+  "udp-over-tcp/used, version 2": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-128-gcm",
+   "password": "made up",
+   "udp-over-tcp": true,
+   "udp-over-tcp-version": 2
+  },
+  "udp-over-tcp/version 3": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-128-gcm",
+   "password": "made up",
+   "udp-over-tcp-version": 3
+  },
+  "udp-over-tcp/used, version 3": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-128-gcm",
+   "password": "made up",
+   "udp-over-tcp": true,
+   "udp-over-tcp-version": 3
+  },
+  "names/ipv6": {
+   "server": "2001:db8::1",
+   "port": 8388,
+   "cipher": "x",
+   "password": "made up"
+  },
+  "names/port": {
+   "server": "example.com",
+   "port": -1,
+   "cipher": "x",
+   "password": "made up"
+  },
+  "names/empty": {
+   "server": "",
+   "port": 8388,
+   "cipher": "x",
+   "password": "made up"
+  },
+  "order/cipher before version": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "x",
+   "password": "made up",
+   "udp-over-tcp-version": 3
+  },
+  "plugins/obfs {\"mode\": \"tls\"}": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-128-gcm",
+   "password": "made up",
+   "plugin": "obfs",
+   "plugin-opts": {
+    "mode": "tls"
+   }
+  },
+  "plugins/obfs {}": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-128-gcm",
+   "password": "made up",
+   "plugin": "obfs",
+   "plugin-opts": {}
+  },
+  "plugins/obfs {\"mode\": \"x\"}": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-128-gcm",
+   "password": "made up",
+   "plugin": "obfs",
+   "plugin-opts": {
+    "mode": "x"
+   }
+  },
+  "plugins/v2ray-plugin {\"mode\": \"websocket\"}": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-128-gcm",
+   "password": "made up",
+   "plugin": "v2ray-plugin",
+   "plugin-opts": {
+    "mode": "websocket"
+   }
+  },
+  "plugins/v2ray-plugin {\"mode\": \"quic\"}": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-128-gcm",
+   "password": "made up",
+   "plugin": "v2ray-plugin",
+   "plugin-opts": {
+    "mode": "quic"
+   }
+  },
+  "plugins/gost-plugin {\"mode\": \"websocket\"}": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-128-gcm",
+   "password": "made up",
+   "plugin": "gost-plugin",
+   "plugin-opts": {
+    "mode": "websocket"
+   }
+  },
+  "plugins/gost-plugin {}": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-128-gcm",
+   "password": "made up",
+   "plugin": "gost-plugin",
+   "plugin-opts": {}
+  },
+  "plugins/shadow-tls {\"host\": \"example.com\"}": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-128-gcm",
+   "password": "made up",
+   "plugin": "shadow-tls",
+   "plugin-opts": {
+    "host": "example.com"
+   }
+  },
+  "plugins/shadow-tls {}": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-128-gcm",
+   "password": "made up",
+   "plugin": "shadow-tls",
+   "plugin-opts": {}
+  },
+  "plugins/restls {\"host\": \"example.com\", \"password\": \"a\", \"version-hint\": \"tls13\"}": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-128-gcm",
+   "password": "made up",
+   "plugin": "restls",
+   "plugin-opts": {
+    "host": "example.com",
+    "password": "a",
+    "version-hint": "tls13"
+   }
+  },
+  "plugins/restls {\"host\": \"example.com\", \"password\": \"a\", \"version-hint\": \"x\"}": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-128-gcm",
+   "password": "made up",
+   "plugin": "restls",
+   "plugin-opts": {
+    "host": "example.com",
+    "password": "a",
+    "version-hint": "x"
+   }
+  },
+  "plugins/jls {\"host\": \"example.com\", \"username\": \"a\", \"password\": \"b\"}": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-128-gcm",
+   "password": "made up",
+   "plugin": "jls",
+   "plugin-opts": {
+    "host": "example.com",
+    "username": "a",
+    "password": "b"
+   }
+  },
+  "plugins/jls {}": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-128-gcm",
+   "password": "made up",
+   "plugin": "jls",
+   "plugin-opts": {}
+  },
+  "plugins/kcptun {}": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-128-gcm",
+   "password": "made up",
+   "plugin": "kcptun",
+   "plugin-opts": {}
+  },
+  "plugins/unknown {}": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-128-gcm",
+   "password": "made up",
+   "plugin": "unknown",
+   "plugin-opts": {}
+  },
+  "plugins/OBFS {}": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-128-gcm",
+   "password": "made up",
+   "plugin": "OBFS",
+   "plugin-opts": {}
+  },
+  "plugins/order, version": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-128-gcm",
+   "password": "made up",
+   "plugin": "obfs",
+   "plugin-opts": {
+    "mode": "tls"
+   },
+   "udp-over-tcp-version": 3
+  },
+  "plugins/options without one": {
+   "server": "example.com",
+   "port": 8388,
+   "cipher": "aes-128-gcm",
+   "password": "made up",
+   "plugin-opts": {
+    "mode": "x"
+   }
+  }
+ }
+}
