@@ -1,0 +1,921 @@
+{
+ "cases": {
+  "select/first": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: select, proxies: [no, out]}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "select/picked": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: select, proxies: [no, out], default-selected: out}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "select/picked-group": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: select, proxies: [no, h], default-selected: h}, {name: h, type: select, proxies: [no, out], default-selected: out}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "select/picked-nobody": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: select, proxies: [out, no], default-selected: nobody}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "select/picked-case": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: select, proxies: [no, out], default-selected: OUT}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "select/is-not-tested": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: select, proxies: [no, out], url: 'http://$web/empty'}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "select/global": {
+   "profile": "mixed-port: $MIXED\nmode: global\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: GLOBAL, type: select, proxies: [no, out], default-selected: out}]\nrules: [\"MATCH,REJECT\"]\n",
+   "script": [
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "select/named-default": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: default, type: select, proxies: [no, out], default-selected: out}]\nrules: [\"MATCH,default\"]\n",
+   "script": [
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "select/packets": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: select, proxies: [no, out], default-selected: out}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["packet", "$MIXED", "\u0000\u0000\u0000\u0001$packets:x"],
+    ["answer"]
+   ]
+  },
+  "url-test/works": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: url-test, proxies: [no, out], url: 'http://$web/empty'}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "url-test/first-works": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: url-test, proxies: [out, no], url: 'http://$web/empty'}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "url-test/packets": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: url-test, proxies: [no, out], url: 'http://$web/empty'}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"],
+    ["packet", "$MIXED", "\u0000\u0000\u0000\u0001$packets:x"],
+    ["answer"]
+   ]
+  },
+  "url-test/status": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: url-test, proxies: [no, out], url: 'http://$web/empty', expected-status: '200-299'}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "url-test/status-wrong": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: url-test, proxies: [no, out], url: 'http://$web/empty', expected-status: 204}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "url-test/nobody-works": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: url-test, proxies: [out, no], url: 'http://$nobody/'}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "url-test/no-page": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: url-test, proxies: [no, out], url: ' '}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "url-test/scheme": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: url-test, proxies: [no, out], url: 'ftp://$web/'}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "url-test/disable-udp": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: url-test, proxies: [no, out], url: 'http://$web/empty', disable-udp: true}]\nrules: [\"MATCH,g\", \"MATCH,no\"]\n",
+   "script": [
+    ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"],
+    ["packet", "$MIXED", "\u0000\u0000\u0000\u0001$packets:x"],
+    ["answer"]
+   ]
+  },
+  "url-test/of-groups": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: url-test, proxies: [h, i], url: 'http://$web/empty'}, {name: h, type: select, proxies: [no]}, {name: i, type: select, proxies: [out]}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "url-test/in-select": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: select, proxies: [h]}, {name: h, type: url-test, proxies: [no, out], url: 'http://$web/empty'}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "fallback/works": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: fallback, proxies: [no, out], url: 'http://$web/empty'}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "fallback/first-works": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: fallback, proxies: [out, no], url: 'http://$web/empty'}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "fallback/packets": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: fallback, proxies: [no, out], url: 'http://$web/empty'}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"],
+    ["packet", "$MIXED", "\u0000\u0000\u0000\u0001$packets:x"],
+    ["answer"]
+   ]
+  },
+  "fallback/status": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: fallback, proxies: [no, out], url: 'http://$web/empty', expected-status: '200-299'}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "fallback/status-wrong": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: fallback, proxies: [no, out], url: 'http://$web/empty', expected-status: 204}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "fallback/nobody-works": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: fallback, proxies: [out, no], url: 'http://$nobody/'}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "fallback/no-page": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: fallback, proxies: [no, out], url: ' '}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "fallback/scheme": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: fallback, proxies: [no, out], url: 'ftp://$web/'}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "fallback/disable-udp": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: fallback, proxies: [no, out], url: 'http://$web/empty', disable-udp: true}]\nrules: [\"MATCH,g\", \"MATCH,no\"]\n",
+   "script": [
+    ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"],
+    ["packet", "$MIXED", "\u0000\u0000\u0000\u0001$packets:x"],
+    ["answer"]
+   ]
+  },
+  "fallback/of-groups": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: fallback, proxies: [h, i], url: 'http://$web/empty'}, {name: h, type: select, proxies: [no]}, {name: i, type: select, proxies: [out]}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "fallback/in-select": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: select, proxies: [h]}, {name: h, type: fallback, proxies: [no, out], url: 'http://$web/empty'}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "url-test/unified-delay": {
+   "profile": "mixed-port: $MIXED\nunified-delay: true\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: url-test, proxies: [no, out], url: 'http://$web/empty'}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "load-balance/sticky-sessions": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: load-balance, proxies: [out, no], url: 'http://$web/empty', strategy: sticky-sessions}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "load-balance/round-robin-works": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: load-balance, proxies: [no, out], url: 'http://$web/empty', strategy: round-robin}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "load-balance/consistent-hashing-works": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: load-balance, proxies: [no, out], url: 'http://$web/empty', strategy: consistent-hashing}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "load-balance/turns": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: load-balance, proxies: [no, out], url: ' ', strategy: round-robin}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "load-balance/turns-of-packets": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: load-balance, proxies: [no, out], url: ' ', strategy: round-robin}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["packet", "$MIXED", "\u0000\u0000\u0000\u0001$packets:x"],
+    ["answer"]
+   ]
+  },
+  "load-balance/packets": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: load-balance, proxies: [no, out], url: 'http://$web/empty'}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"],
+    ["packet", "$MIXED", "\u0000\u0000\u0000\u0001$packets:x"],
+    ["answer"]
+   ]
+  },
+  "load-balance/disable-udp": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: load-balance, proxies: [no, out], url: 'http://$web/empty', disable-udp: true}]\nrules: [\"MATCH,g\", \"MATCH,no\"]\n",
+   "script": [
+    ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"],
+    ["packet", "$MIXED", "\u0000\u0000\u0000\u0001$packets:x"],
+    ["answer"]
+   ]
+  },
+  "load-balance/of-groups": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: load-balance, proxies: [h, out], url: ' ', strategy: round-robin}, {name: h, type: load-balance, proxies: [no, out], url: ' ', strategy: round-robin}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "rules/pass": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: select, proxies: [no, PASS], default-selected: PASS}]\nrules: [\"MATCH,g\", \"MATCH,out\"]\n",
+   "script": [
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "rules/pass-works": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: fallback, proxies: [PASS, out], url: 'http://$web/empty'}]\nrules: [\"MATCH,g\", \"MATCH,no\"]\n",
+   "script": [
+    ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "rules/packets": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: url-test, proxies: [no, out], url: 'http://$web/empty', disable-udp: true}]\nrules: [\"NETWORK,udp,g\", \"MATCH,no\"]\n",
+   "script": [
+    ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"],
+    ["packet", "$MIXED", "\u0000\u0000\u0000\u0001$packets:x"],
+    ["answer"]
+   ]
+  },
+  "members/all": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: fallback, include-all-proxies: true, url: 'http://$web/empty'}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "members/filter": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: select, include-all-proxies: true, filter: ^o}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "members/exclude-filter": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: select, proxies: [no, out], exclude-filter: ^n}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "members/exclude-type": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: select, proxies: [no, out], exclude-type: Reject}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "members/nobody": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: select, proxies: [out], exclude-filter: o, empty-fallback: no}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "members/nobody-usual": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: select, proxies: [no, out], exclude-filter: o}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "names/picked": {
+   "profile": "mixed-port: $MIXED\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  nameserver: [\"$names#g\"]\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: select, proxies: [no, out], default-selected: out}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["ask", "$DNS", "which.example.", "A"]
+   ]
+  },
+  "names/works": {
+   "profile": "mixed-port: $MIXED\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  nameserver: [\"$names#g\"]\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: fallback, proxies: [no, out], url: 'http://$web/empty'}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"],
+    ["ask", "$DNS", "which.example.", "A"]
+   ]
+  },
+  "names/picked-tcp": {
+   "profile": "mixed-port: $MIXED\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  nameserver: [\"tcp://$names#g\"]\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: select, proxies: [no, out], default-selected: out}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["ask", "$DNS", "which.example.", "A"]
+   ]
+  },
+  "names/works-tcp": {
+   "profile": "mixed-port: $MIXED\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  nameserver: [\"tcp://$names#g\"]\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: fallback, proxies: [no, out], url: 'http://$web/empty'}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"], ["pause"],
+    ["ask", "$DNS", "which.example.", "A"]
+   ]
+  },
+  "names/refused-tcp": {
+   "profile": "mixed-port: $MIXED\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  nameserver: [\"tcp://$names#g\"]\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: select, proxies: [no, out]}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["ask", "$DNS", "which.example.", "A"]
+   ]
+  },
+  "names/refused": {
+   "profile": "mixed-port: $MIXED\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  nameserver: [\"$names#g\"]\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: select, proxies: [no, out]}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["ask", "$DNS", "which.example.", "A"]
+   ]
+  },
+  "names/disable-udp": {
+   "profile": "mixed-port: $MIXED\ndns:\n  enable: true\n  listen: 127.0.0.1:$DNS\n  use-system-hosts: false\n  nameserver: [\"$names#g\"]\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: select, proxies: [out], disable-udp: true}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["ask", "$DNS", "which.example.", "A"]
+   ]
+  },
+  "url-test/login": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: url-test, proxies: [no, out], url: 'http://me@$web/empty'}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "fallback/before-others": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}, {name: far, type: ssh, server: 127.0.0.1, port: %nobody, username: a}]\nproxy-groups: [{name: g, type: fallback, proxies: [out, far], url: 'http://$web/empty'}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "fallback/before-groups": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}, {name: far, type: ssh, server: 127.0.0.1, port: %nobody, username: a}]\nproxy-groups: [{name: g, type: fallback, proxies: [h, far], url: 'http://$web/empty'}, {name: h, type: select, proxies: [out, far]}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "select/before-others": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}, {name: far, type: ssh, server: 127.0.0.1, port: %nobody, username: a}]\nproxy-groups: [{name: g, type: select, proxies: [out, far]}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "providers/url-test": {
+   "profile": "mixed-port: $MIXED\nproxy-providers: {own: {type: inline, payload: [{name: no, type: reject}, {name: out, type: direct}]}}\nproxy-groups: [{name: g, type: url-test, use: [own], url: 'http://$web/empty', interval: 300}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "providers/fallback": {
+   "profile": "mixed-port: $MIXED\nproxy-providers: {own: {type: inline, payload: [{name: no, type: reject}, {name: out, type: direct}]}}\nproxy-groups: [{name: g, type: fallback, use: [own], url: 'http://$web/empty', interval: 300}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "providers/load-balance": {
+   "profile": "mixed-port: $MIXED\nproxy-providers: {own: {type: inline, payload: [{name: no, type: reject}, {name: out, type: direct}]}}\nproxy-groups: [{name: g, type: load-balance, use: [own], url: 'http://$web/empty', interval: 300}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "providers/select": {
+   "profile": "mixed-port: $MIXED\nproxy-providers: {own: {type: inline, payload: [{name: no, type: reject}, {name: out, type: direct}]}}\nproxy-groups: [{name: g, type: select, use: [own], default-selected: out, url: 'http://$web/empty', interval: 300}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "providers/never-tested": {
+   "profile": "mixed-port: $MIXED\nproxy-providers: {own: {type: inline, payload: [{name: no, type: reject}, {name: out, type: direct}]}}\nproxy-groups: [{name: g, type: fallback, use: [own], url: 'http://$web/empty'}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "providers/status": {
+   "profile": "mixed-port: $MIXED\nproxy-providers: {own: {type: inline, payload: [{name: no, type: reject}, {name: out, type: direct}]}}\nproxy-groups: [{name: g, type: fallback, use: [own], url: 'http://$web/empty', interval: 300, expected-status: 204}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "providers/own-page": {
+   "profile": "mixed-port: $MIXED\nproxy-providers: {own: {type: inline, payload: [{name: no, type: reject}, {name: out, type: direct}], health-check: {enable: true, url: 'http://$web/empty'}}}\nproxy-groups: [{name: g, type: fallback, use: [own]}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "providers/own-page-off": {
+   "profile": "mixed-port: $MIXED\nproxy-providers: {own: {type: inline, payload: [{name: no, type: reject}, {name: out, type: direct}], health-check: {enable: false, url: 'http://$web/empty', interval: 300}}}\nproxy-groups: [{name: g, type: fallback, use: [own]}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "providers/own-status": {
+   "profile": "mixed-port: $MIXED\nproxy-providers: {own: {type: inline, payload: [{name: no, type: reject}, {name: out, type: direct}], health-check: {enable: true, url: 'http://$web/empty', expected-status: 204}}}\nproxy-groups: [{name: g, type: fallback, use: [own], url: 'http://$web/empty', expected-status: 200}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "providers/both-pages": {
+   "profile": "mixed-port: $MIXED\nproxy-providers: {own: {type: inline, payload: [{name: no, type: reject}, {name: out, type: direct}], health-check: {enable: true, url: 'http://$web/nothing'}}}\nproxy-groups: [{name: g, type: fallback, use: [own], url: 'http://$web/nothing', expected-status: 300}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "providers/filter": {
+   "profile": "mixed-port: $MIXED\nproxy-providers: {own: {type: inline, payload: [{name: one, type: direct}, {name: two, type: direct}]}}\nproxy-groups: [{name: g, type: fallback, use: [own], url: 'http://$web/empty', interval: 300, filter: ^t}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "providers/beside-proxies": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}]\nproxy-providers: {own: {type: inline, payload: [{name: out, type: direct}]}}\nproxy-groups: [{name: g, type: fallback, proxies: [no], use: [own], url: 'http://$web/empty'}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "fallback/login": {
+   "profile": "mixed-port: $MIXED\nproxies: [{name: no, type: reject}, {name: out, type: direct}]\nproxy-groups: [{name: g, type: fallback, proxies: [no, out], url: 'http://me:$secret@$web/empty'}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "providers/page-of-both": {
+   "profile": "mixed-port: $MIXED\nproxy-providers: {own: {type: inline, payload: [{name: no, type: reject}, {name: out, type: direct}], health-check: {enable: true, url: 'http://$web/empty'}}}\nproxy-groups: [{name: g, type: fallback, use: [own], url: 'http://$web/empty', interval: 300}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "providers/disabled-page": {
+   "profile": "mixed-port: $MIXED\nproxy-providers: {own: {type: inline, payload: [{name: no, type: reject}, {name: out, type: direct}], health-check: {enable: false, url: 'http://$web/empty'}}}\nproxy-groups: [{name: g, type: fallback, use: [own], interval: 300}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  },
+  "providers/filter-of-tests": {
+   "profile": "mixed-port: $MIXED\nproxy-providers: {own: {type: inline, payload: [{name: no, type: reject}, {name: out, type: direct}]}}\nproxy-groups: [{name: g, type: url-test, use: [own], url: 'http://$web/empty', interval: 300, filter: 'no`x'}]\nrules: [\"MATCH,g\"]\n",
+   "script": [
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["pause"],
+    ["open", "$MIXED"],
+    ["send", "GET http://$web/ HTTP/1.1\r\nHost: $web\r\nUser-Agent: test\r\n\r\n"],
+    ["head"],
+    ["rest"]
+   ]
+  }
+ }
+}

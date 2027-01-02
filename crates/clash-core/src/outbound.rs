@@ -8,11 +8,12 @@ use std::time::Duration;
 use tokio::io::ReadBuf;
 use tokio::sync::mpsc;
 
-use crate::config::{Config, Group, Outbound, Proxy, ProxyKind, Source};
+use crate::config::{Proxy, ProxyKind};
 use crate::dns::{Whose, serve};
 use crate::packets::{BoxPackets, Direct, Packets};
 use crate::rules::Network;
 use crate::socket::Setup;
+use crate::stations::Station;
 use crate::stream::{BoxStream, Holding, Nothing, Silent};
 use crate::tunnel::{Latest, Session, Tunnel};
 
@@ -20,11 +21,14 @@ use crate::tunnel::{Latest, Session, Tunnel};
 const DROP_TIME: Duration = Duration::from_secs(60);
 
 /// Why there is no way to a target.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Failure {
     pub why: String,
     /// Whether trying again is of no use.
     pub is_final: bool,
+    /// What this core cannot use yet, if that is why: a proxy, or a group with the file of a provider. Then this says nothing
+    /// about whether the way works.
+    pub lacks: Option<Arc<Station>>,
 }
 
 impl<T: Into<String>> From<T> for Failure {
@@ -32,6 +36,7 @@ impl<T: Into<String>> From<T> for Failure {
         Self {
             why: why.into(),
             is_final: false,
+            lacks: None,
         }
     }
 }
@@ -46,34 +51,46 @@ impl Failure {
     }
 }
 
-/// The member of a group that is in use. There is none if it would come from a provider whose file is not read yet: what
-/// stands in for no member at all goes out directly.
-pub fn selected<'a>(config: &'a Config, group: &'a Group) -> Option<&'a Outbound> {
-    let first = config.outbounds.members(group).into_iter().next()?;
-    let stands_in =
-        first.name() == group.empty_fallback && !group.proxies.contains(&group.empty_fallback);
-    let providers = &config.outbounds.providers;
-    let mut own = group
-        .providers
-        .iter()
-        .filter_map(|name| providers.get(name));
-    let waits = own.any(|one| one.source != Source::Inline && one.proxies.is_empty());
-    (!(stands_in && waits)).then_some(first)
+/// Whether packets can go out through a proxy.
+pub fn takes_udp(proxy: &Proxy) -> bool {
+    use ProxyKind as K;
+    // Also those that this core cannot speak to yet. There it ends, as any other rule could lead around them.
+    !matches!(proxy.kind, K::Pass | K::PassRule)
 }
 
-/// Whether packets can go out this way. A group may forbid it, and else its member in use decides.
-pub fn takes_udp(config: &Config, outbound: &Outbound) -> bool {
+/// What this core does with what goes to a proxy.
+enum Exit {
+    /// It goes straight on to its target.
+    Direct,
+    /// It ends here.
+    Nothing,
+    /// It ends here, and nobody is told.
+    Drop,
+    /// It is answered here, as questions of DNS.
+    Dns,
+}
+
+/// Finds the way out of a proxy, or says why there is none. This is the one place that knows which proxies can be spoken:
+/// whatever has no way here is refused, and no group goes around it.
+fn exit(proxy: &Proxy) -> Result<Exit, String> {
     use ProxyKind as K;
-    match outbound {
-        Outbound::Proxy(proxy) => {
-            // Also those that this core cannot speak to yet. There it ends, as any other rule could lead around them.
-            !matches!(proxy.kind, K::Pass | K::PassRule)
-        }
-        Outbound::Group(group) => {
-            !group.disable_udp
-                && selected(config, group).is_none_or(|member| takes_udp(config, member))
-        }
+    match proxy.kind {
+        K::Direct | K::Compatible => Ok(Exit::Direct),
+        K::Reject | K::PassRule | K::Pass => Ok(Exit::Nothing),
+        K::RejectDrop => Ok(Exit::Drop),
+        K::Dns => Ok(Exit::Dns),
+        kind => Err(format!("{} is not supported yet", kind.name())),
     }
+}
+
+/// Why this core cannot speak to a proxy, if it cannot.
+pub fn unspoken(proxy: &Proxy) -> Option<String> {
+    exit(proxy).err()
+}
+
+/// Whether this core can speak to a proxy.
+pub fn is_spoken(proxy: &Proxy) -> bool {
+    exit(proxy).is_ok()
 }
 
 /// Whether what goes to such a proxy goes straight on to its target.
@@ -141,6 +158,7 @@ impl Own {
             return Err(Failure {
                 why: format!("reject loopback connection to: {}", session.target()),
                 is_final: true,
+                lacks: None,
             });
         }
         Ok(())
@@ -158,49 +176,27 @@ fn setup(tunnel: &Tunnel, proxy: &Proxy) -> Setup {
     Setup::new(&tunnel.config().profile, own)
 }
 
-/// What is wrong with a group that nothing can go through.
-pub fn no_member(group: &Outbound) -> Failure {
-    Failure {
-        why: format!(
-            "{} has no member, as its providers are not supported yet",
-            group.name()
-        ),
-        is_final: true,
-    }
-}
-
-fn not_yet(kind: ProxyKind) -> Failure {
-    Failure {
-        why: format!("{} is not supported yet", kind.name()),
-        is_final: true,
-    }
-}
-
 /// Opens a connection through an outbound.
 pub async fn connect(
     tunnel: &Arc<Tunnel>,
-    outbound: &Outbound,
+    proxy: &Proxy,
     session: &Session,
 ) -> Result<BoxStream, Failure> {
-    let Outbound::Proxy(proxy) = outbound else {
-        return Err(no_member(outbound));
-    };
-    match proxy.kind {
-        ProxyKind::Direct | ProxyKind::Compatible => {
+    match exit(proxy)? {
+        Exit::Direct => {
             Own::check(session)?;
             direct(tunnel, session, &setup(tunnel, proxy)).await
         }
-        ProxyKind::Reject | ProxyKind::PassRule | ProxyKind::Pass => Ok(Box::new(Nothing)),
-        ProxyKind::RejectDrop => {
+        Exit::Nothing => Ok(Box::new(Nothing)),
+        Exit::Drop => {
             // A client that is kept waiting does not ask again at once.
             Ok(Box::new(Silent(Box::pin(tokio::time::sleep(DROP_TIME)))))
         }
-        ProxyKind::Dns => {
+        Exit::Dns => {
             let (near, far) = tokio::io::duplex(1 << 14);
             tokio::spawn(serve::answer_stream(tunnel.latest.clone(), far, None));
             Ok(Box::new(near))
         }
-        kind => Err(not_yet(kind)),
     }
 }
 
@@ -228,15 +224,12 @@ async fn direct(
 /// Opens a way out for packets. The first of them goes to `to`.
 pub async fn packets(
     tunnel: &Arc<Tunnel>,
-    outbound: &Outbound,
+    proxy: &Proxy,
     session: &Session,
     to: IpAddr,
 ) -> Result<BoxPackets, Failure> {
-    let Outbound::Proxy(proxy) = outbound else {
-        return Err(no_member(outbound));
-    };
-    match proxy.kind {
-        ProxyKind::Direct | ProxyKind::Compatible => {
+    match exit(proxy)? {
+        Exit::Direct => {
             Own::check(session)?;
             let free = Free {
                 setup: setup(tunnel, proxy),
@@ -248,11 +241,8 @@ pub async fn packets(
             free.socket(to).map_err(|why| why.to_string())?;
             Ok(Box::new(free))
         }
-        ProxyKind::Reject | ProxyKind::RejectDrop | ProxyKind::PassRule | ProxyKind::Pass => {
-            Ok(Box::new(Nowhere))
-        }
-        ProxyKind::Dns => Ok(Box::new(ToDns::new(tunnel))),
-        kind => Err(not_yet(kind)),
+        Exit::Nothing | Exit::Drop => Ok(Box::new(Nowhere)),
+        Exit::Dns => Ok(Box::new(ToDns::new(tunnel))),
     }
 }
 

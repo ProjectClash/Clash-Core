@@ -193,7 +193,7 @@ fn parts(config: &Config, cases: &Cases) -> Value {
     };
     let (mut proxies, mut groups) = (Map::new(), Map::new());
     for (name, outbound) in &config.outbounds.by_name {
-        match outbound {
+        match &**outbound {
             Outbound::Proxy(_) => {
                 proxies.insert(name.clone(), outbound.type_name().into());
             }
