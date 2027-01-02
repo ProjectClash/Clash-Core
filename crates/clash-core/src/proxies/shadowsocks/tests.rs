@@ -1247,6 +1247,31 @@ async fn a_request_is_not_held_back() {
     }
 }
 
+/// The target may answer only once it heard all.
+#[tokio::test]
+async fn whoever_is_done_can_still_hear() {
+    for method in kinds() {
+        let (mut ours, mut theirs) = opened(&method, 1 << 16).await;
+        ours.write_all(b"all").await.expect("a wire");
+        ours.shutdown().await.expect("a wire");
+        let mut said = Vec::new();
+        let end = soon(theirs.read_to_end(&mut said)).await;
+        end.expect("the end");
+        assert!(said.len() >= 3);
+        let salt = other_chance(&method).salt;
+        let answer = if is_sealed(&method) {
+            Server::answer(&method, &salt, &[b"heard"])
+        } else {
+            vec![5; method.salt + 5]
+        };
+        theirs.write_all(&answer).await.expect("a wire");
+        drop(theirs);
+        let mut heard = Vec::new();
+        let end = soon(ours.read_to_end(&mut heard)).await;
+        assert_eq!(end.expect("the end"), 5);
+    }
+}
+
 /// Says that there is no way, or gives one that is broken.
 struct Lost(bool);
 
