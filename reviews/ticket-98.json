@@ -1,0 +1,124 @@
+{
+  "rounds": [
+    {
+      "id": "80d28158734c2dbd",
+      "at": 1798895967,
+      "change": "5be6e45fa7c2a352fe2ab9682d425a6f100e0e55522374b5d919cb2d04354b65",
+      "base": "bc455ec60f3e1696a14e807dc7cfac1f9c1faa11",
+      "reviewers": [
+        {
+          "name": "A",
+          "awake": true,
+          "planted": {
+            "file": "crates/clash-core/src/rules/index.rs",
+            "line": 143,
+            "tests_tried": 4,
+            "tests_noticed": 4
+          },
+          "found": {
+            "title": "The end of a search asks for an address when no rule matches, and takes a rule on addresses for a match when it should ask",
+            "file": "crates/clash-core/src/rules/index.rs",
+            "line": 143,
+            "why": "The condition is `end == ask && ask >= self.rules.len()`, but it has to be `ask < self.rules.len()`. With IP-CIDR,192.0.2.0/24,A before MATCH,B and an address not looked up yet, find() returns rule 0, so any name is sent to A without being resolved or compared: traffic goes another way than asked. And if nothing matches, it returns Err(Address) instead of Ok(None), even when the address was already looked up, so a caller that looks up and asks again never gets its answer. Trying each rule in order gives Err(Address) and Ok(None)."
+          },
+          "tried": [
+            "Ran the tests of the rules as they are: 5 of 19 fail, all because a search without a match answers Err(Address). Flipping the comparison at the end of `search` made the whole workspace pass.",
+            "With that one comparison mended, ran the random comparison with one-by-one matching with three other seeds and 4000 rounds each (overlapping, double, empty and non-ASCII keywords, passing over): no difference.",
+            "Edited the mended copy in nine places. Seven were noticed. `number > end` in `compare` changes no result; raising the lower edge in `may_be_in` (first + 1 < end, so a lone first keyword right before a better rule is skipped) was noticed by no test.",
+            "Timed 0 to 22 keywords on names of 4, 30 and about 200 bytes before and after: the same up to 5 keywords; from 6 on faster on short names, but 2 to 4 times slower on long ones.",
+            "Timed 20000 keywords: distinct 170 us to 0.07 us, common start 420 us to 0.6 us, one keyword 20000 times and a name that nearly has it still about 109 us.",
+            "Ran the memory test before and after: the large profile holds about 3 kB more and stays within its limits."
+          ],
+          "failed": 0
+        },
+        {
+          "name": "B",
+          "awake": true,
+          "planted": {
+            "file": "crates/clash-core/src/rules/index.rs",
+            "line": 843,
+            "tests_tried": 4,
+            "tests_noticed": 3
+          },
+          "found": {
+            "title": "The limit on the head of the keyword tables can never fail, as it is joined with a condition that always holds",
+            "file": "crates/clash-core/src/rules/index.rs",
+            "line": 843,
+            "why": "The list holds keywords alone, so once there are tables `listed` is always 0 and `listed == 0 || head <= 72` is true whatever the head is. It has to be `&&`. With 512 bytes added to Keywords every test still passes, although each profile, rule set and sub-rule list with more than 5 keywords pays them."
+          },
+          "tried": [
+            "Compared RuleList::find with a plain first-match loop on 120,000 random searches (6 to 5000 keywords of 1 to 23 bytes, mixed with wildcard rules, upper case names, any start number): no difference.",
+            "Made 20 edits to index.rs and ran the tests of the rules for each: wrong order, start number, address request, empty keyword, final comparison and early stop were noticed; the filter, CROWD, gram sizes, tag, HANDFUL below 5 and the size of the head were not.",
+            "Timed release builds of HEAD~1 and HEAD with 0 to 20,000 keywords and five names, three times for the small ones: large lists are far faster; 0 to 5 keywords are about equal within noise; 6 to 10 are often slower, up to four times.",
+            "Ran rules_memory as it is and with HANDFUL at 0, 1 and 3: it passes each time, so it does not guard small lists.",
+            "Attacked the filter with names made of one repeated letter and 7 keywords starting with 8 of that letter: 138 ns before, about 1400 ns now, as each place in the name leads to a search of all of it; the result is right.",
+            "Read the removed lines: no test, check, lint, limit or permission was taken out; no new dependency, unsafe block, ignored error or private text was found."
+          ],
+          "failed": 0
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "1A1",
+      "round": "80d28158734c2dbd",
+      "title": "With six or more, but still few, keywords a long name takes longer than trying each of them did",
+      "file": "crates/clash-core/src/rules/index.rs",
+      "line": 31,
+      "why": "HANDFUL is a fixed 5 and does not look at the name. The pass costs a hash and a look for every byte and size, while comparing a few keywords one by one is a fast substring search. With 6 to 22 keywords and a name of about 200 bytes a search took 455 to 1832 ns, where it took 206 to 459 ns before the change; six keywords in one list are slower than the same six in two lists of three. Asked was that a profile with few keywords is not slower. Names of up to about 30 bytes are about even or faster.",
+      "proof": "#!/usr/bin/env bash\nset -u\nd=crates/clash-core/examples; n=proof_2; mkdir -p $d\ntrap 'rm -f $d/$n.rs; rmdir $d 2>/dev/null' EXIT\ncat > $d/$n.rs <<'RS'\n//! Proof.\nuse clash_core::geo::Geo;\nuse clash_core::rules::{Connection, Lists, Looked, Need, Rule, RuleList};\nfn list(lines: &[String]) -> RuleList {\n    RuleList::new(lines.iter().map(|l| Rule::parse(l, &Geo::default()).unwrap()).collect())\n}\nfn to(host: &str) -> Connection {\n    Connection { host: host.to_owned(), ..Connection::default() }\n}\n/// The best time of many for one call, in nanoseconds.\nfn time(mut call: impl FnMut()) -> f64 {\n    (0..60).map(|_| {\n        let start = std::time::Instant::now();\n        for _ in 0..50 { call(); }\n        start.elapsed().as_nanos() as f64 / 50.0\n    }).fold(f64::MAX, f64::min)\n}\nfn main() {\n    let _ = Need::Address;\n    let (lists, looked) = (Lists::default(), Looked { address: true, process: true });\n    let words = [\"google\", \"facebook\", \"twitter\", \"youtube\", \"netflix\", \"telegram\"];\n    let lines: Vec<String> = words.iter().map(|w| format!(\"DOMAIN-KEYWORD,{w},A\")).collect();\n    let with_match = |lines: &[String]| list(&[lines, &[\"MATCH,B\".to_owned()]].concat());\n    // The same six rules in one list, and as two lists of three, which are few enough to be tried one by one.\n    let (six, a, b) = (with_match(&lines), with_match(&lines[..3]), with_match(&lines[3..]));\n    let host = format!(\"{}.example.com\", \"abcdefghij-klmnop.qrstuvw\".repeat(8));\n    let host = to(&host);\n    let find = |l: &RuleList| assert!(std::hint::black_box(l.find(0, std::hint::black_box(&host), looked, &lists)).unwrap().is_some());\n    let one = time(|| find(&six));\n    let two = time(|| { find(&a); find(&b) });\n    println!(\"one list of six: {one:.0} ns, two of three: {two:.0} ns\");\n    std::process::exit(if one > 1.1 * two { 10 } else { 0 });\n}\nRS\ncargo build --offline -q --release -p clash-core --example $n || exit 2\ncargo run --offline -q --release -p clash-core --example $n\nc=$?\ncase $c in 0|10) exit $c;; *) exit 2;; esac\n",
+      "status": "proven"
+    },
+    {
+      "id": "1A2",
+      "round": "80d28158734c2dbd",
+      "title": "Rules with the same keyword are compared one by one when a name has its gram but not the keyword",
+      "file": "crates/clash-core/src/rules/index.rs",
+      "line": 429,
+      "why": "`compare` goes through all words with the same tag and compares the same payload again for each, stopping only at a match. With 20000 rules on `google-ads` and the name www.google-adz.example.com a search takes about 109 us against 0.2 us with 20 such rules, so the work still grows with the number of rules, where one pass whatever their number was asked for. It was as slow before the change. Once a keyword was found not to be in the name, the others like it can be skipped.",
+      "proof": "#!/usr/bin/env bash\nset -u\nd=crates/clash-core/examples; n=proof_3; mkdir -p $d\ntrap 'rm -f $d/$n.rs; rmdir $d 2>/dev/null' EXIT\ncat > $d/$n.rs <<'RS'\n//! Proof.\nuse clash_core::geo::Geo;\nuse clash_core::rules::{Connection, Lists, Looked, Need, Rule, RuleList};\nfn list(lines: &[String]) -> RuleList {\n    RuleList::new(lines.iter().map(|l| Rule::parse(l, &Geo::default()).unwrap()).collect())\n}\nfn to(host: &str) -> Connection {\n    Connection { host: host.to_owned(), ..Connection::default() }\n}\n/// The best time of many for one call, in nanoseconds.\nfn time(mut call: impl FnMut()) -> f64 {\n    (0..60).map(|_| {\n        let start = std::time::Instant::now();\n        for _ in 0..50 { call(); }\n        start.elapsed().as_nanos() as f64 / 50.0\n    }).fold(f64::MAX, f64::min)\n}\nfn main() {\n    let _ = Need::Address;\n    let (lists, looked) = (Lists::default(), Looked { address: true, process: true });\n    let took = |count: usize| {\n        let mut lines = vec![\"DOMAIN-KEYWORD,google-ads,A\".to_owned(); count];\n        lines.push(\"MATCH,B\".to_owned());\n        let rules = list(&lines);\n        let host = to(\"www.google-adz.example.com\");\n        time(|| assert!(std::hint::black_box(rules.find(0, std::hint::black_box(&host), looked, &lists)).unwrap().is_some()))\n    };\n    let (few, many) = (took(20), took(20_000));\n    println!(\"20 rules: {few:.0} ns, 20000 rules: {many:.0} ns\");\n    std::process::exit(if many > 30.0 * few { 10 } else { 0 });\n}\nRS\ncargo build --offline -q --release -p clash-core --example $n || exit 2\ncargo run --offline -q --release -p clash-core --example $n\nc=$?\ncase $c in 0|10) exit $c;; *) exit 2;; esac\n",
+      "status": "proven"
+    },
+    {
+      "id": "1B1",
+      "round": "80d28158734c2dbd",
+      "title": "A profile with 6 to 10 keywords is up to four times slower than trying them in order",
+      "file": "crates/clash-core/src/rules/index.rs",
+      "line": 31,
+      "why": "Ten ordinary keywords (google, facebook, youtube, twitter, ads, adservice, track, cdn, x1, apple) and the name edge-chat.facebook-cdn.example.net, which the second rule matches. In release builds HEAD~1 took about 50 ns for the search and HEAD about 220 ns; with the first 6 of them it is about 48 against 142 ns. A name of 75 letters that matches none took about 180 ns before and 370 ns now with ten. The whole name is gone through, once per gram size, even when the first or second keyword matches, and short keywords add sizes. The limit of 5 is chosen by memory only. What was asked for is that a profile with few keywords is not slower. No test measures a small list against trying in order: the tests count tries for 100 and 100,000 keywords only.",
+      "proof": "#!/usr/bin/env bash\n# 10: the defect is there, 0: it is not, anything else: the proof did not run.\nwork=$(mktemp -d) || exit 3\ntrap 'rm -rf \"$work\"' EXIT\ntar --exclude=./target --exclude=./.git -cf - . | tar -xf - -C \"$work\" || exit 3\nexport CARGO_TARGET_DIR=\"${CARGO_TARGET_DIR:-$work/target}\"\ncd \"$work\" || exit 3\nfind crates -name '*.rs' -exec touch {} +\ncat > crates/clash-core/tests/few_keywords_proof.rs <<'RS'\nuse clash_core::geo::Geo;\nuse clash_core::rules::{Connection, Lists, Looked, Rule, RuleList};\nuse std::{hint::black_box, time::Instant};\nfn best(mut step: impl FnMut()) -> f64 {\n    (0..60).map(|_| { let t = Instant::now(); for _ in 0..20_000 { step(); } t.elapsed().as_secs_f64() / 20_000.0 * 1e9 })\n        .fold(f64::MAX, f64::min)\n}\n#[test]\nfn few() {\n    let words = [\"google\", \"facebook\", \"youtube\", \"twitter\", \"ads\", \"adservice\", \"track\", \"cdn\", \"x1\", \"apple\"];\n    let rules = words.iter().map(|w| Rule::parse(&format!(\"DOMAIN-KEYWORD,{w},A\"), &Geo::default()).unwrap());\n    let (list, lists) = (RuleList::new(rules.collect()), Lists::default());\n    let connection = Connection { host: \"edge-chat.facebook-cdn.example.net\".to_owned(), ..Connection::default() };\n    let looked = Looked { address: true, process: true };\n    let search = best(|| assert_eq!(black_box(list.find(0, black_box(&connection), looked, &lists)).unwrap().unwrap().0, 1));\n    let in_order = best(|| {\n        let found = list.rules().iter().position(|r| r.apply(black_box(&connection), looked, &lists).unwrap().is_some());\n        assert_eq!(black_box(found), Some(1));\n    });\n    println!(\"search {search:.0} ns, each in order {in_order:.0} ns\");\n    println!(\"VERDICT {}\", if search > 1.5 * in_order { \"slower\" } else { \"fine\" });\n}\nRS\nexport CARGO_PROFILE_RELEASE_LTO=off\ncargo test --offline --locked --release -p clash-core --test few_keywords_proof -- --nocapture > out 2>&1\ngrep -E '^search|VERDICT' out\ngrep -q 'VERDICT slower' out && exit 10\ngrep -q 'VERDICT fine' out && exit 0\ntail -20 out >&2; exit 3\n",
+      "status": "proven"
+    },
+    {
+      "id": "1B2",
+      "round": "80d28158734c2dbd",
+      "title": "No test holds a handful of keywords to taking nothing more: HANDFUL can be 0 and all tests pass",
+      "file": "crates/clash-core/src/rules/index.rs",
+      "line": 835,
+      "why": "The comment says 'A handful takes its numbers alone', and the task that a profile with few keywords holds no more. The assertion for that stands only in the branch where no tables were built. If tables are built for 1 or 5 keywords, the test goes on to the generous limit 8 * count + 16, which leaves out the head of the tables, and passes. With HANDFUL set to 0, 1, 3 or 4 all tests of the rules pass, and with 0, 1 and 3 rules_memory was run and passes too. It should assert that up to 5 keywords there are no tables.",
+      "proof": "#!/usr/bin/env bash\n# 10: the defect is there, 0: it is not, anything else: the proof did not run.\nwork=$(mktemp -d) || exit 3\ntrap 'rm -rf \"$work\"' EXIT\ntar --exclude=./target --exclude=./.git -cf - . | tar -xf - -C \"$work\" || exit 3\nexport CARGO_TARGET_DIR=\"${CARGO_TARGET_DIR:-$work/target}\"\ncd \"$work\" || exit 3\nfind crates -name '*.rs' -exec touch {} +\nrun() { cargo test --offline --locked -p clash-core --lib rules:: > out 2>&1; grep -q '^test result: ok' out && return 0; grep -q '^test result: FAILED' out && return 1; tail -20 out >&2; exit 3; }\nrun || exit 4\npython3 - <<'PY' || exit 5\nimport re\np = \"crates/clash-core/src/rules/index.rs\"\ns = open(p).read()\ns, n = re.subn(r\"(const HANDFUL: usize = )\\d+;\", r\"\\g<1>0;\", s)\nassert n == 1\nopen(p, \"w\").write(s)\nPY\nif run; then echo \"broken on purpose, and no test noticed\"; exit 10; fi\necho \"a test noticed\"; exit 0\n",
+      "status": "proven"
+    },
+    {
+      "id": "1B3",
+      "round": "80d28158734c2dbd",
+      "title": "The filter that the pass depends on can be taken out without a test noticing",
+      "file": "crates/clash-core/src/rules/index.rs",
+      "line": 682,
+      "why": "The test promises 'a few looks for each of its bytes', but the counter is not raised for the search among the words of a place in compare(), and the limit of 8 tries per byte is far above the one that is needed. With the filter always true, compare() runs for every byte; the search for a name that matches nothing got about 2.5 to 6 times slower here (1000 keywords: 89 to 460 ns, 20,000 keywords and a long name: 187 to 1084 ns), and all tests pass. Equally unnoticed: CROWD at 600 instead of 6, gram sizes chosen one too small or always the smallest, and tag() always 0. Counting the looks in compare() and a tight limit would notice.",
+      "proof": "#!/usr/bin/env bash\n# 10: the defect is there, 0: it is not, anything else: the proof did not run.\nwork=$(mktemp -d) || exit 3\ntrap 'rm -rf \"$work\"' EXIT\ntar --exclude=./target --exclude=./.git -cf - . | tar -xf - -C \"$work\" || exit 3\nexport CARGO_TARGET_DIR=\"${CARGO_TARGET_DIR:-$work/target}\"\ncd \"$work\" || exit 3\nfind crates -name '*.rs' -exec touch {} +\nrun() { cargo test --offline --locked -p clash-core --lib rules:: > out 2>&1; grep -q '^test result: ok' out && return 0; grep -q '^test result: FAILED' out && return 1; tail -20 out >&2; exit 3; }\nrun || exit 4\npython3 - <<'PY' || exit 5\nimport re\np = \"crates/clash-core/src/rules/index.rs\"\ns = open(p).read()\na = \"if (grams & 1 << first_bit(hash) != 0) & (grams & 1 << second_bit(hash) != 0) {\"\nassert s.count(a) == 1\ns = s.replace(a, \"if grams | 1 != 0 {\")\nopen(p, \"w\").write(s)\nPY\nif run; then echo \"broken on purpose, and no test noticed\"; exit 10; fi\necho \"a test noticed\"; exit 0\n",
+      "status": "proven"
+    },
+    {
+      "id": "1B4",
+      "round": "80d28158734c2dbd",
+      "title": "Place and filter bits do not depend on all bytes of a gram, as the comment on gram_hash claims",
+      "file": "crates/clash-core/src/rules/index.rs",
+      "line": 486,
+      "why": "A product's bit n depends only on the bits up to n of the gram. place() takes the bits from 40 up, and the filter bits are 28 to 39, so with up to 256 places the first two bytes of an 8-byte gram count for nothing in either. 676 grams 'aa-login' to 'zz-login' all get one place and the same two filter bits, where the comment says that the upper bits depend on all bytes 'so they say where it belongs'. Keywords of 8 bytes with a common end all crowd in one place, and every name with such an end passes the filter. The result stays right and the words are searched by halves, so the cost is small; the claim is wrong and no test looks at how grams spread. Taking the place from the topmost bits would do what the comment says.",
+      "proof": "#!/usr/bin/env bash\n# 10: the defect is there, 0: it is not, anything else: the proof did not run.\nwork=$(mktemp -d) || exit 3\ntrap 'rm -rf \"$work\"' EXIT\ntar --exclude=./target --exclude=./.git -cf - . | tar -xf - -C \"$work\" || exit 3\nexport CARGO_TARGET_DIR=\"${CARGO_TARGET_DIR:-$work/target}\"\ncd \"$work\" || exit 3\nfind crates -name '*.rs' -exec touch {} +\ngrep -q 'fn gram_hash' crates/clash-core/src/rules/index.rs && grep -q 'fn place' crates/clash-core/src/rules/index.rs || { echo \"another way of placing grams\"; exit 0; }\ncat >> crates/clash-core/src/rules/index.rs <<'RS'\n#[cfg(test)]\nmod proof_of_hash {\n    #[test]\n    fn grams_that_differ_at_their_start_are_told_apart() {\n        let mut seen = std::collections::HashSet::new();\n        for n in 0..676_u64 {\n            let start = [b'a' + (n % 26) as u8, b'a' + (n / 26) as u8];\n            let gram = u64::from_be_bytes([start[0], start[1], b'-', b'l', b'o', b'g', b'i', b'n']);\n            let hash = super::gram_hash(gram, 8);\n            seen.insert((super::place(hash, 128), super::first_bit(hash), super::second_bit(hash)));\n        }\n        println!(\"DISTINCT {}\", seen.len());\n        assert!(seen.len() > 32, \"{}\", seen.len());\n    }\n}\nRS\ncargo test --offline --locked -p clash-core --lib proof_of_hash > out 2>&1\ngrep DISTINCT out\ngrep -q '^test result: ok. 1 passed' out && exit 0\ngrep -q '^test result: FAILED' out && exit 10\ntail -20 out >&2; exit 3\n",
+      "status": "proven"
+    }
+  ]
+}
