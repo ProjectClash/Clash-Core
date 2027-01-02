@@ -551,7 +551,7 @@ mod network {
         }
 
         fn interface_to(&mut self, to: IpAddr, places: &[Place]) -> Option<String> {
-            if is_link_local(to) {
+            if to.is_ipv6() && is_link_local(to) {
                 return None;
             }
             let own = self.eyes.own_address(to)?;
@@ -1338,6 +1338,9 @@ mod tests {
         let (seen, mut network) = on_wifi();
         seen.change(|world| world.servers = vec!["fe80::1", "fe80::1%en1", "fe80::1%utun0"]);
         assert_eq!(network.servers(), ["fe80::1%en0", "fe80::1%en1"]);
+        // One of IPv4 names none, as the routes know it.
+        seen.change(|world| world.servers = vec!["169.254.1.53"]);
+        assert_eq!(network.servers(), ["169.254.1.53"]);
         // It may be the only thing that a network has.
         seen.change(|world| {
             world.places = vec![place("en0", "fe80::9", 64)];
