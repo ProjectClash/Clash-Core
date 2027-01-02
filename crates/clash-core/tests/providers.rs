@@ -837,7 +837,7 @@ async fn what_is_still_read_for_an_earlier_profile_is_dropped() {
     let server = Server::of(&[("/large", &large)]);
     let profile = format!(
         "rule-providers:\n{}",
-        rules("large", server.port, "/large", "")
+        rules("large", server.port, "/large", ", path: large.txt")
     );
     let core = Running::start(&profile, &home).await;
     let is_read = || home.all().iter().any(|name| name.ends_with(".building"));
