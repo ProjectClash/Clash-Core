@@ -202,7 +202,8 @@ impl RuleList {
             let is_next =
                 |probes: &[Probe]| probes.first().is_some_and(|&[at, _]| (at as usize) < other);
             if is_next(probes) && first > 0 {
-                let (tried, found) = first_in(&self.rules, &probes[..first], name, other);
+                let (tried, found) =
+                    first_in(&self.rules, &probes[..first], name, other, sets.is_none());
                 if found {
                     return Ok(Some(self.found(probes[tried])));
                 }
@@ -457,18 +458,47 @@ fn tried_first(probes: usize, length: usize) -> usize {
     }
 }
 
-/// Tries probes in their order, up to the rule numbered `end`. Returns how many did not match, and the rule that did.
-fn first_in(rules: &[Rule], probes: &[Probe], name: &str, end: usize) -> (usize, bool) {
-    let plainly = |number: usize, _| name.contains(&*rules[number].payload);
-    match name.len() {
-        // Making a copy would cost more than it spares.
-        0..=7 if probes.len() == 1 => first(probes, end, plainly),
+/// Tries probes in their order, up to the rule numbered `end`. Returns how many did not match, and whether the next did.
+///
+/// Of a `handful` the first keyword is compared as it is, as making the name ready takes longer than finding it there.
+fn first_in(
+    rules: &[Rule],
+    mut probes: &[Probe],
+    name: &str,
+    end: usize,
+    handful: bool,
+) -> (usize, bool) {
+    if let (true, [only, others @ ..]) = (handful, probes) {
+        let (tried, found) = plainly(rules, std::slice::from_ref(only), name, end);
+        let is_next = others.first().is_some_and(|&[at, _]| (at as usize) < end);
+        if found || !is_next {
+            return (tried, found);
+        }
+        probes = others;
+    }
+    let (tried, found) = match name.len() {
         0..=16 => first_in_up_to::<16, 32>(rules, probes, name, end),
         17..=32 => first_in_up_to::<32, 64>(rules, probes, name, end),
         33..=64 => first_in_up_to::<64, 128>(rules, probes, name, end),
         65..=224 => first_in_longer::<32>(rules, probes, name, end),
         _ => first_in_longer::<64>(rules, probes, name, end),
+    };
+    (usize::from(handful) + tried, found)
+}
+
+/// See [`first_in`]. Compares each keyword with the whole name.
+fn plainly(rules: &[Rule], probes: &[Probe], name: &str, end: usize) -> (usize, bool) {
+    for (tried, &[number, _]) in probes.iter().enumerate() {
+        let number = number as usize;
+        if number >= end {
+            return (tried, false);
+        }
+        count();
+        if name.contains(&*rules[number].payload) {
+            return (tried, true);
+        }
     }
+    (probes.len(), false)
 }
 
 /// See [`first_in`]. For names of up to `N` bytes, which is half of `TWICE`.
@@ -489,13 +519,13 @@ fn first_in_up_to<const N: usize, const TWICE: usize>(
         16..=32 => copy_ends::<16>(bytes, &mut padded),
         _ => copy_ends::<32>(bytes, &mut padded),
     }
-    first(probes, end, |number, [one, other, x, y]| {
+    first(rules, probes, name, end, |[one, other, x, y]| {
         // A byte that stands further back belongs to a keyword that is longer than the name.
         let part = |at: u8| padded[usize::from(at) % N..].first_chunk::<N>();
         let (Some(ones), Some(others)) = (part(one), part(other)) else {
             return false;
         };
-        both(ones, others, x, y) && is_at(rules, number, name, 0, [ones, others], [x, y])
+        both(ones, others, x, y)
     })
 }
 
@@ -508,10 +538,10 @@ fn first_in_longer<const N: usize>(
     end: usize,
 ) -> (usize, bool) {
     let bytes = name.as_bytes();
-    first(probes, end, |number, [one, other, x, y]| {
+    first(rules, probes, name, end, |[one, other, x, y]| {
         let (one, other) = (usize::from(one), usize::from(other));
         let Some(last) = bytes.len().checked_sub(other + N) else {
-            return name.contains(&*rules[number].payload);
+            return true;
         };
         // As many steps for each probe, so that a processor foretells their end. The last ones overlap.
         (0..bytes.len()).step_by(N).any(|from| {
@@ -520,21 +550,30 @@ fn first_in_longer<const N: usize>(
             let (Some(ones), Some(others)) = (part(from + one), part(from + other)) else {
                 return false;
             };
-            both(ones, others, x, y) && is_at(rules, number, name, from, [ones, others], [x, y])
+            both(ones, others, x, y)
         })
     })
 }
 
+/// See [`first_in`]. `may_be_in` tells whether both bytes of a probe stand somewhere as far apart as in its keyword.
 #[inline(always)]
-fn first(probes: &[Probe], end: usize, is_in: impl Fn(usize, [u8; 4]) -> bool) -> (usize, bool) {
+fn first(
+    rules: &[Rule],
+    probes: &[Probe],
+    name: &str,
+    end: usize,
+    may_be_in: impl Fn([u8; 4]) -> bool,
+) -> (usize, bool) {
     for (tried, &[number, bytes]) in probes.iter().enumerate() {
-        let number = number as usize;
-        if number >= end {
+        if number as usize >= end {
             return (tried, false);
         }
         count();
-        if is_in(number, bytes.to_le_bytes()) {
-            return (tried, true);
+        if may_be_in(bytes.to_le_bytes()) {
+            // If it is not, the name has more in common with the keywords than most, and looking twice at the others would
+            // be for nothing, too.
+            let (more, found) = plainly(rules, &probes[tried..], name, end);
+            return (tried + more, found);
         }
     }
     (probes.len(), false)
@@ -556,38 +595,6 @@ fn copy_ends<const N: usize>(name: &[u8], to: &mut [u8]) {
 fn both<const N: usize>(ones: &[u8; N], others: &[u8; N], x: u8, y: u8) -> bool {
     let places = ones.iter().zip(others);
     places.fold(false, |any, (&one, &other)| any | (one == x) & (other == y))
-}
-
-/// Whether the keyword of a rule stands in the name where the two parts have `x` and `y`, the first place being `from`.
-#[inline(never)]
-fn is_at<const N: usize>(
-    rules: &[Rule],
-    number: usize,
-    name: &str,
-    from: usize,
-    [ones, others]: [&[u8; N]; 2],
-    [x, y]: [u8; 2],
-) -> bool {
-    count();
-    let keyword = rules[number].payload.as_bytes();
-    let ((ones, _), (others, _)) = (ones.as_chunks::<16>(), others.as_chunks::<16>());
-    for (from, (ones, others)) in (from..).step_by(16).zip(ones.iter().zip(others)) {
-        // A bit for each place.
-        let places = ones.iter().zip(others).enumerate();
-        let mut places = places.fold(0_u16, |places, (at, (&one, &other))| {
-            places | u16::from((one == x) & (other == y)) << at
-        });
-        while places != 0 {
-            let rest = name
-                .as_bytes()
-                .get(from + places.trailing_zeros() as usize..);
-            if rest.is_some_and(|rest| rest.starts_with(keyword)) {
-                return true;
-            }
-            places &= places - 1;
-        }
-    }
-    false
 }
 
 /// Which three bytes in a row a name has, from every second of its bytes on, by a hash.
