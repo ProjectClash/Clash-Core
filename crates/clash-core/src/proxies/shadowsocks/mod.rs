@@ -12,15 +12,16 @@
 //!
 //! What differs from the reference, on purpose:
 //!
-//! - An answer that begins with the salt of our own request is refused. That is our request, sent back by somebody in
-//!   between, and it would open.
+//! - What we sent ourselves is refused if somebody in between sends it back, though it would open: an answer that begins with
+//!   the salt of our own request, and a packet with a salt that we made.
+//! - With `none` and the ciphers that check nothing, packets that do not come from the address of the server are dropped.
 //! - A packet of the edition of 2022 that is meant for another session of ours does not count as one of its server.
 //! - A connection ends once the keystream of its cipher is used up, and does not begin with it again.
 //! - Packets that come from a name are dropped. The reference hands the name on, for which there is no place here.
 //!
 //! What no client can mend: before the edition of 2022 nothing says when something was sent or what it answers. Whoever is in
-//! between can send an old answer or packet again. The ciphers that are older still, and `none`, do not notice either if it
-//! was changed.
+//! between can send an old answer or packet of the server again. The ciphers that are older still, and `none`, do not notice
+//! either if something was changed, or if a packet of ours comes back.
 
 mod cipher;
 mod header;

@@ -236,4 +236,18 @@ mod tests {
         assert_eq!(sessions.note(3, 0, 999_950, Some(())), refused);
         sessions.note(3, 0, 1000, Some(())).unwrap();
     }
+
+    /// Else the packets of one that was given up could come again before they are too old.
+    #[test]
+    fn the_minute_begins_again_with_each_change() {
+        let mut sessions = Sessions::default();
+        sessions.note(1, 0, 1000, Some(())).unwrap();
+        sessions.note(2, 0, 1000, Some(())).unwrap();
+        sessions.note(3, 0, 1061, Some(())).unwrap();
+        let refused = Err(Refused::TooManySessions);
+        for now in [1062, 1070, 1121] {
+            assert_eq!(sessions.note(4, 0, now, Some(())), refused);
+        }
+        sessions.note(4, 0, 1122, Some(())).unwrap();
+    }
 }

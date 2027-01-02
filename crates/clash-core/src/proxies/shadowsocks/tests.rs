@@ -977,12 +977,12 @@ fn a_broken_packet_is_an_error() {
 }
 
 /// A packet of the edition of 2022 as a server writes it, for a session of ours.
-fn packet_from_server(method: &Method, ours: u64, theirs: u64, number: u64) -> Vec<u8> {
+fn packet_from_server(method: &Method, now: u64, ours: u64, theirs: u64, number: u64) -> Vec<u8> {
     let mut head = [0; 16];
     head[..8].copy_from_slice(&theirs.to_be_bytes());
     head[8..].copy_from_slice(&number.to_be_bytes());
     let mut body = vec![1];
-    body.extend(NOW.to_be_bytes());
+    body.extend(now.to_be_bytes());
     body.extend(ours.to_be_bytes());
     body.extend([0, 0]);
     body.extend(written(to("192.0.2.1:53")));
@@ -1007,7 +1007,7 @@ fn a_packet_for_another_session_changes_nothing() {
         let method = method(cipher, 1);
         let post = Post::new(method.clone(), 7);
         let read = |ours, theirs, number| {
-            let mut packet = packet_from_server(&method, ours, theirs, number);
+            let mut packet = packet_from_server(&method, NOW, ours, theirs, number);
             let read = post.read(&mut packet, NOW);
             read.map(|(_, held)| held.to_vec())
                 .map_err(|why| why.to_string())
@@ -1115,11 +1115,18 @@ async fn packets_go_out_with_chance_of_their_own() {
             }
         }
         let sent = queue.sent.lock().expect("no panic").clone();
-        let front = if method.salt < 16 { method.salt } else { 16 };
-        let mut fronts: Vec<_> = sent.iter().map(|packet| &packet[..front]).collect();
-        fronts.sort_unstable();
-        fronts.dedup();
-        assert_eq!(fronts.len(), 80, "{cipher}");
+        // No part of what is made by chance is left out.
+        let front = if is_2022(&method) {
+            long(&method).map_or(16, |_| NONCE)
+        } else {
+            method.salt
+        };
+        let parts = sent.iter().flat_map(|packet| packet[..front].chunks(4));
+        let mut parts: Vec<_> = parts.collect();
+        let count = parts.len();
+        parts.sort_unstable();
+        parts.dedup();
+        assert!(parts.len() + 1 >= count, "{cipher}");
         let lengths = |part: &[Vec<u8>]| {
             let mut all: Vec<_> = part.iter().map(Vec::len).collect();
             all.sort_unstable();
@@ -1143,13 +1150,174 @@ async fn packets_go_out_with_chance_of_their_own() {
     }
 }
 
+/// The clock of the system, in seconds.
+fn clock() -> u64 {
+    let since = std::time::UNIX_EPOCH.elapsed();
+    since.expect("a clock that is right").as_secs()
+}
+
+fn is_about_now(said: &[u8]) -> bool {
+    clock().abs_diff(u64::from_be_bytes(said.try_into().expect("8 bytes"))) < 20
+}
+
+/// Everywhere else the time is made up.
+#[tokio::test]
+async fn the_time_is_that_of_the_system() {
+    for (cipher, keys) in ciphers().filter(|(_, keys)| *keys > 0) {
+        let (options, method) = (options(cipher, keys), method(cipher, keys));
+        let (near, mut server) = Near::new().await;
+        let to = Address::Name("example.com", 443);
+        let mut stream = options.connect(&near, to).await.expect("a server");
+        let mut request = vec![0; 2000];
+        let count = server.stream.read(&mut request).await;
+        assert!(count.expect("a request") > method.salt + header::REQUEST + TAG);
+        let (salt, rest) = request.split_at_mut(method.salt);
+        let first = &mut rest[..header::REQUEST + TAG];
+        let opened = sealing(&method, salt).open(&[0; NONCE], first);
+        opened.expect("a header");
+        assert!(is_about_now(&first[1..9]), "{cipher}");
+        let mut answer = Server::new(&method);
+        let length = 2_u16.to_be_bytes();
+        answer.seal(&[&[1], &clock().to_be_bytes()[..], salt, &length].concat());
+        answer.seal(b"ok");
+        server.stream.write_all(&answer.out).await.expect("a wire");
+        let mut heard = [0; 2];
+        soon(stream.read_exact(&mut heard))
+            .await
+            .expect("an answer");
+        assert_eq!(&heard, b"ok");
+
+        let queue = Queue::default();
+        let at = AT.parse().expect("an address");
+        let through = Through::new(method.clone(), Box::new(queue.clone()), at);
+        let through: BoxPackets = Box::new(through);
+        through.send(b"a", at).await.expect("a way out");
+        let sent = queue.sent.lock().expect("no panic").remove(0);
+        let (session, _) = packet_chance(&method, &sent);
+        let (front, heads) = if let Some(cipher) = long(&method) {
+            let mut opened = sent[NONCE..].to_vec();
+            let nonce = sent[..NONCE].try_into().expect("a nonce");
+            cipher.open(&nonce, &mut opened).expect("a packet");
+            (opened, 16)
+        } else {
+            let mut head: [u8; 16] = sent[..16].try_into().expect("16 bytes");
+            Block::new(&method.keys[0]).decrypt(&mut head);
+            let mut nonce = [0; NONCE];
+            nonce[..12].copy_from_slice(&head[4..]);
+            let mut opened = sent[16..].to_vec();
+            let is_open = sealing(&method, &head[..8]).open(&nonce, &mut opened);
+            is_open.expect("a packet");
+            (opened, 0)
+        };
+        assert!(is_about_now(&front[heads + 1..heads + 9]), "{cipher}");
+        let come = packet_from_server(&method, clock(), session, 1, 0);
+        queue.held.lock().expect("no panic").push_back(come);
+        let mut room = [0; 100];
+        let (count, _) = soon(through.receive(&mut room)).await.expect("a packet");
+        assert_eq!(room[..count], [0; 8]);
+    }
+}
+
+/// There is no room for padding from 900 bytes on.
+#[tokio::test]
+async fn long_packets_go_to_the_port_of_dns_as_they_are() {
+    for (cipher, keys) in ciphers().filter(|(_, keys)| *keys > 0) {
+        let method = method(cipher, keys);
+        let queue = Queue::default();
+        let at = AT.parse().expect("an address");
+        let through = Through::new(method, Box::new(queue.clone()), at);
+        let through: BoxPackets = Box::new(through);
+        for (length, padding) in [(899, 1), (900, 0), (901, 0), (1400, 0)] {
+            let held = pattern(length);
+            for port in [53, 54] {
+                let to = SocketAddr::from(([192, 0, 2, 1], port));
+                through.send(&held, to).await.expect("a way out");
+            }
+            let mut sent = queue.sent.lock().expect("no panic");
+            assert_eq!(sent[0].len(), sent[1].len() + padding, "{cipher} {length}");
+            sent.clear();
+        }
+    }
+}
+
+/// Without the key somebody in between can still send back what we sent, and it would open.
+#[tokio::test]
+async fn our_own_packets_are_no_answers() {
+    for (cipher, keys) in ciphers() {
+        let method = method(cipher, keys);
+        if !is_sealed(&method) {
+            continue;
+        }
+        let queue = Queue::default();
+        let at = AT.parse().expect("an address");
+        let through = Through::new(method, Box::new(queue.clone()), at);
+        let through: BoxPackets = Box::new(through);
+        for count in 1..50 {
+            through.send(&pattern(count), at).await.expect("a way out");
+        }
+        let sent = std::mem::take(&mut *queue.sent.lock().expect("no panic"));
+        queue.held.lock().expect("no panic").extend(sent);
+        let mut room = [0; 100];
+        let came = timeout(Duration::from_millis(20), through.receive(&mut room)).await;
+        assert!(came.is_err(), "{cipher}");
+        assert!(queue.held.lock().expect("no panic").is_empty());
+    }
+}
+
+/// Where nothing shows who sealed a packet, anybody who finds our port could say what they like.
+#[tokio::test]
+async fn without_a_seal_only_the_server_is_heard() {
+    for (cipher, keys) in ciphers() {
+        let method = method(cipher, keys);
+        let options = options(cipher, keys);
+        let (near, server) = Near::new().await;
+        let packets = options.packets(&near, None).await.expect("a way out");
+        let to = "192.0.2.1:53".parse().expect("an address");
+        packets.send(b"a", to).await.expect("a way out");
+        let mut sent = [0; 2000];
+        let (count, ours) = server.packets.recv_from(&mut sent).await.expect("a packet");
+        let from_server = |held: &[u8]| {
+            if is_2022(&method) {
+                let (session, _) = packet_chance(&method, &sent[..count]);
+                return packet_from_server(&method, clock(), session, 1, held.len() as u64);
+            }
+            let chance = packets::Chance {
+                front: [3; 32],
+                now: NOW,
+                padding: 0,
+            };
+            let post = Post::new(method.clone(), 0);
+            post.write(&chance, held, Address::Ip(to))
+                .expect("a packet")
+        };
+        let stranger = tokio::net::UdpSocket::bind("127.0.0.1:0").await;
+        let stranger = stranger.expect("a port");
+        let sent = stranger.send_to(&from_server(b"who"), ours).await;
+        sent.expect("a way");
+        let mut room = [0; 100];
+        let came = timeout(Duration::from_millis(50), packets.receive(&mut room)).await;
+        // A seal says enough: a server may have several addresses.
+        assert_eq!(came.is_ok(), is_sealed(&method), "{cipher}");
+        if !is_sealed(&method) {
+            // Nothing of it is left in front of the next one.
+            let sent = stranger.send_to(&from_server(b"who"), ours).await;
+            sent.expect("a way");
+        }
+        let sent = server.packets.send_to(&from_server(b"right"), ours).await;
+        sent.expect("a way");
+        let (count, from) = soon(packets.receive(&mut room)).await.expect("a packet");
+        assert_eq!(from, to);
+        assert!(is_2022(&method) || &room[..count] == b"right", "{cipher}");
+    }
+}
+
 /// The key of a session and the numbers in it make the nonce: two of the same session would have the same ones.
 #[tokio::test]
 async fn sessions_are_others_each_time() {
     for (cipher, keys) in ciphers().filter(|(_, keys)| *keys > 0) {
         let method = method(cipher, keys);
         let mut sessions = Vec::new();
-        for _ in 0..3 {
+        for _ in 0..40 {
             let queue = Queue::default();
             let at = AT.parse().expect("an address");
             let through = Through::new(method.clone(), Box::new(queue.clone()), at);
@@ -1161,9 +1329,36 @@ async fn sessions_are_others_each_time() {
             assert_eq!(first, second, "{cipher}");
             sessions.push(first);
         }
-        sessions.sort_unstable();
-        sessions.dedup();
-        assert_eq!(sessions.len(), 3, "{cipher}");
+        // No byte of them is left out.
+        for at in 0..8 {
+            let first = sessions[0].to_be_bytes()[at];
+            let is_other = |session: &u64| session.to_be_bytes()[at] != first;
+            assert!(sessions.iter().any(is_other), "{cipher} {at}");
+        }
+    }
+}
+
+/// A salt that comes twice makes the same key, and there is no other nonce.
+#[tokio::test]
+async fn no_way_out_has_the_salts_of_another() {
+    for (cipher, keys) in ciphers().filter(|(cipher, keys)| *keys == 0 && *cipher != "none") {
+        let method = method(cipher, keys);
+        let mut salts = Vec::new();
+        for _ in 0..20 {
+            let queue = Queue::default();
+            let at = AT.parse().expect("an address");
+            let through = Through::new(method.clone(), Box::new(queue.clone()), at);
+            let through: BoxPackets = Box::new(through);
+            for _ in 0..5 {
+                through.send(b"a", at).await.expect("a way out");
+            }
+            let sent = queue.sent.lock().expect("no panic").clone();
+            let front = method.salt.min(16);
+            salts.extend(sent.iter().map(|packet| packet[..front].to_vec()));
+        }
+        salts.sort_unstable();
+        salts.dedup();
+        assert_eq!(salts.len(), 100, "{cipher}");
     }
 }
 

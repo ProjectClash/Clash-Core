@@ -4,7 +4,7 @@ use std::io;
 use std::net::SocketAddr;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, PoisonError};
-use std::task::{Context, Poll};
+use std::task::{Context, Poll, ready};
 
 use tokio::io::ReadBuf;
 
@@ -204,17 +204,57 @@ impl Session {
     }
 }
 
+/// Makes the salts of our packets so that they can be told from others, as whoever sends one back to us has no need of the
+/// password. The first block of each is a number, encrypted with a key that nobody else has: to others it looks like chance,
+/// and none comes twice. Nothing has to be remembered for it.
+struct Marks {
+    key: Block,
+    next: AtomicU64,
+}
+
+impl Marks {
+    fn new() -> Self {
+        let mut key = [0; 16];
+        random(&mut key);
+        Self {
+            key: Block::new(&Key::new(&key).expect("it is short")),
+            next: AtomicU64::new(0),
+        }
+    }
+
+    fn put(&self, block: &mut [u8; 16]) {
+        *block = u128::from(self.next.fetch_add(1, Ordering::Relaxed)).to_be_bytes();
+        self.key.encrypt(block);
+    }
+
+    /// Whether one of ours is in front of a salt. One in 2^64 of others is taken for it.
+    fn are_in(&self, salt: &[u8]) -> bool {
+        salt.first_chunk().is_some_and(|block| {
+            let mut block = *block;
+            self.key.decrypt(&mut block);
+            u128::from_be_bytes(block) >> 64 == 0
+        })
+    }
+}
+
 /// Writes and reads packets.
 pub struct Post {
     method: Method,
     /// There is one in the edition of 2022.
     session: Option<Session>,
+    /// There are some if packets are sealed and have no session, which tells them apart as well.
+    marks: Option<Marks>,
 }
 
 impl Post {
     pub fn new(method: Method, id: u64) -> Self {
         let session = Session::new(&method, id);
-        Self { method, session }
+        let marks = matches!(method.kind, Kind::Sealed(_)).then(Marks::new);
+        Self {
+            method,
+            session,
+            marks,
+        }
     }
 
     /// How many bytes by chance stand in front of a packet.
@@ -230,6 +270,9 @@ impl Post {
         let mut front = [0; SALT];
         if self.front() > 0 {
             random(&mut front[..self.front()]);
+        }
+        if let (Some(marks), Some(block)) = (&self.marks, front.first_chunk_mut()) {
+            marks.put(block);
         }
         let room = header::LONGEST_PADDING.saturating_sub(packet.len());
         let is_padded = self.session.is_some() && to.port() == DNS && room > 0;
@@ -282,6 +325,9 @@ impl Post {
         }
         let split = packet.split_at_mut_checked(self.method.salt);
         let (salt, bytes) = split.ok_or_else(too_short)?;
+        if self.marks.as_ref().is_some_and(|marks| marks.are_in(salt)) {
+            return Err(broken("the packet is our own"));
+        }
         let mut opened = match (self.method.kind, self.method.keys.last()) {
             (Kind::Sealed(seal), Some(key)) => {
                 let end = bytes.len().checked_sub(TAG).ok_or_else(too_short)?;
@@ -302,7 +348,39 @@ impl Post {
     }
 }
 
-/// A way out for packets through a server. What is no packet of the server, or came before, is dropped.
+/// Hears only one address.
+struct Only(BoxPackets, SocketAddr);
+
+impl Packets for Only {
+    fn poll_send(
+        &self,
+        cx: &mut Context<'_>,
+        packet: &[u8],
+        to: SocketAddr,
+    ) -> Poll<io::Result<()>> {
+        self.0.poll_send(cx, packet, to)
+    }
+
+    fn poll_receive(
+        &self,
+        cx: &mut Context<'_>,
+        room: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<SocketAddr>> {
+        let start = room.filled().len();
+        loop {
+            let from = ready!(self.0.poll_receive(cx, room))?;
+            if (from.ip().to_canonical(), from.port())
+                == (self.1.ip().to_canonical(), self.1.port())
+            {
+                return Poll::Ready(Ok(from));
+            }
+            room.set_filled(start);
+        }
+    }
+}
+
+/// A way out for packets through a server. What the server did not seal is dropped, and so is what came before in the edition
+/// of 2022. If nothing is sealed, all that can be told is which address it comes from.
 pub struct Through {
     post: Post,
     inner: BoxPackets,
@@ -314,6 +392,11 @@ impl Through {
     pub fn new(method: Method, inner: BoxPackets, server: SocketAddr) -> Self {
         let mut id = [0; 8];
         random(&mut id);
+        // A seal says more than an address, and a server may have several of these.
+        let inner = match method.kind {
+            Kind::Sealed(_) | Kind::Sealed2022(_) => inner,
+            _ => Box::new(Only(inner, server)),
+        };
         Self {
             post: Post::new(method, u64::from_be_bytes(id)),
             inner,

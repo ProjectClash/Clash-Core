@@ -385,7 +385,8 @@ impl AsyncWrite for Connection {
 
 #[cfg(test)]
 impl Connection {
-    /// How many bytes it has room for, each way. Room that there is none of is nowhere.
+    /// How many bytes it holds that were read, and for how many it has room that are to be written. How much room there is for
+    /// the former only [`Wire`] knows; if there is none at all it is nowhere, and if there is some it is at least one.
     pub fn holds(&mut self) -> (usize, usize) {
         let held = self.wire.held();
         let is_nowhere = held.is_empty() && held.as_ptr().addr() < 16;
@@ -398,14 +399,41 @@ impl Connection {
 mod tests {
     use chacha20::cipher::{KeyIvInit, StreamCipherSeek};
 
-    use super::{Turning, Writes};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt, duplex};
+
+    use super::{Connection, Reads, Turning, Wire, Writes};
+
+    /// One that has so much left to give.
+    fn almost_used_up(left: u64) -> Turning {
+        let mut inner = chacha20::ChaCha20::new(&[1; 32].into(), &[2; 12].into());
+        inner.seek((64_u64 << 32) - 64 - left);
+        Turning::ChaCha20(inner)
+    }
+
+    #[tokio::test]
+    async fn nothing_is_heard_without_a_keystream() {
+        let (ours, mut theirs) = duplex(1000);
+        let mut connection = Connection {
+            wire: Wire::new(Box::new(ours)),
+            writes: Writes::Turned(almost_used_up(0)),
+            reads: Reads::Turned(almost_used_up(100)),
+            open: 0,
+            behind: 0,
+        };
+        theirs.write_all(&[7; 90]).await.expect("a wire");
+        let mut room = [0; 200];
+        let count = connection.read(&mut room).await.expect("a keystream");
+        assert_eq!(count, 90);
+        theirs.write_all(&[7; 90]).await.expect("a wire");
+        let why = connection.read(&mut room).await.expect_err("none is left");
+        assert!(why.to_string().contains("too much for one connection"));
+        assert!(connection.read(&mut room).await.is_err());
+    }
 
     /// To begin with the keystream again would give away what was encrypted with it, and so would it to go on without one.
     #[test]
     fn a_keystream_is_not_used_twice_and_nothing_goes_without_one() {
-        let mut inner = chacha20::ChaCha20::new(&[1; 32].into(), &[2; 12].into());
-        inner.seek((64_u64 << 32) - 64 - 100);
-        let mut writes = Writes::Turned(Turning::ChaCha20(inner));
+        let mut writes = Writes::Turned(almost_used_up(100));
         let mut out = Vec::new();
         assert_eq!(writes.write(&[7; 90], &mut out).expect("a keystream"), 90);
         let sealed = out.clone();
