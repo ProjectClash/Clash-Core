@@ -908,13 +908,13 @@ mod tests {
         let (port, own) = server([192, 0, 2, 1]).await;
         let (other, absent) = server([192, 0, 2, 2]).await;
         let hub = hub(&format!(
-            "listen: '127.0.0.1:{port}', nameserver: ['127.0.0.1:{other}'], default-nameserver: ['127.0.0.1:{port}'], nameserver-policy: {{'+.near.example': system, '+.web.example': 'https://127.0.0.1:{port}/dns-query'}}"
+            "listen: '127.0.0.1:{port}', nameserver: ['127.0.0.1:{other}'], default-nameserver: ['127.0.0.1:{port}'], nameserver-policy: {{'+.near.example': system, '+.safe.example': 'tls://127.0.0.1:{port}'}}"
         ));
         assert!(find(&hub, Whose::Any, "a.near.example").await.is_ok());
         assert_eq!(asked(&own), ["a.near.example"]);
         assert!(asked(&absent).is_empty());
         // The core does not speak this there.
-        let why = find(&hub, Whose::Any, "a.web.example").await.unwrap_err();
+        let why = find(&hub, Whose::Any, "a.safe.example").await.unwrap_err();
         assert!(why.contains("nobody can listen there"), "{why}");
     }
 
