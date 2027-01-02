@@ -21,7 +21,7 @@ TICKET = {
 GH = """#!/bin/sh
 case "$1 $2" in
 "issue view") cat "$HELD/ticket.json" ;;
-"pr create") for word; do printf '%s\\n' "$word"; done >"$HELD/draft.txt" ;;
+"pr create") [ ! -e "$HELD/no-draft" ] || exit 1; for word; do printf '%s\\n' "$word"; done >"$HELD/draft.txt" ;;
 *) exit 9 ;;
 esac
 """
@@ -66,6 +66,16 @@ class Take(unittest.TestCase):
     def ticket(self, **other):
         (self.held / "ticket.json").write_text(json.dumps(TICKET | other))
 
+    def main_moves(self, **files):
+        """Somebody else brings a commit into main, which this clone does not know of yet."""
+        other = self.held / "other"
+        subprocess.run(["git", "clone", "-q", self.held / "remote", other], env=self.env, check=True)
+        for name, text in files.items():
+            (other / name.replace("_", ".")).write_text(text)
+        who = ["-c", "user.name=The Clash Authors", "-c", "user.email=TokenPLS@users.noreply.github.com"]
+        subprocess.run(["git", *who, "commit", "-q", "-a", "-m", "Go on"], cwd=other, env=self.env, check=True)
+        subprocess.run(["git", "push", "-q", "origin", "main"], cwd=other, env=self.env, check=True)
+
     def taken(self):
         return self.git("ls-remote", "origin", "refs/heads/ticket/*").stdout.split()[1::2]
 
@@ -74,7 +84,7 @@ class Take(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(self.taken(), ["refs/heads/ticket/7"])
         self.assertEqual(self.git("branch", "--show-current").stdout, "ticket/7\n")
-        self.assertEqual(self.git("log", "-1", "--format=%B").stdout.strip(), f"Take ticket 7\n\n{WORDS}")
+        self.assertEqual(self.git("log", "-1", "--format=%B").stdout.strip(), f"Take ticket 7\n\n{WORDS}\n\n{self.claim()}")
         self.assertEqual(self.git("diff", "--name-only", "origin/main").stdout, "")
         draft = (self.held / "draft.txt").read_text()
         for wanted in ("--draft", "--base\nmain\n", "--head\nticket/7\n", "Closes #7", "**Files**: `a.rs`,\n`b.rs`\n\n", WORDS):
@@ -82,6 +92,11 @@ class Take(unittest.TestCase):
         self.assertNotIn("**Done when**", draft)
         for wanted in (WORDS, TICKET["body"]):
             self.assertIn(wanted, done.stdout)
+
+    def claim(self):
+        last = self.git("log", "-1", "--format=%B").stdout.strip().splitlines()[-1]
+        self.assertRegex(last, r"^Claim: [0-9a-f]{16}$")
+        return last
 
     def test_another_base(self):
         self.git("switch", "-q", "-c", "below")
@@ -96,7 +111,9 @@ class Take(unittest.TestCase):
         for other in ({"labels": [{"name": "waiting"}]}, {"state": "CLOSED"}):
             self.ticket(**other)
             self.assertNotEqual(self.take("7").returncode, 0, other)
-        self.assertNotEqual(self.take("seven").returncode, 0)
+        self.ticket()
+        for number in ("seven", "07", "0", "7x", ""):
+            self.assertEqual(self.take(number).returncode, 2, number)
         self.assertNotEqual(self.take().returncode, 0)
         self.assertEqual(self.taken(), [])
         self.assertFalse((self.held / "draft.txt").exists())
@@ -114,14 +131,69 @@ class Take(unittest.TestCase):
         self.assertEqual(self.git("branch", "--show-current").stdout, "main\n")
         self.assertFalse((self.held / "draft.txt").exists())
 
-    def test_nothing_stays_if_somebody_was_faster(self):
+    def test_only_one_of_two_in_the_same_second_gets_it(self):
+        self.env |= {"GIT_AUTHOR_DATE": "@1800000000 +0000", "GIT_COMMITTER_DATE": "@1800000000 +0000"}
+        self.assertEqual(self.take("7").returncode, 0)
+        first = self.git("ls-remote", "origin").stdout
+        self.git("switch", "-q", "main")
+        self.git("branch", "-q", "-D", "ticket/7")
+        self.git("update-ref", "-d", "refs/remotes/origin/ticket/7")
+        self.assertIn("#7 is taken", self.take("7").stderr)
+        self.assertEqual(self.git("ls-remote", "origin").stdout, first)
+
+    def test_a_branch_without_commits_is_taken_as_well(self):
+        self.git("--git-dir", str(self.held / "remote"), "branch", "ticket/7", "main")
+        before = self.git("ls-remote", "origin").stdout
+        self.assertIn("#7 is taken", self.take("7").stderr)
+        self.assertEqual(self.git("ls-remote", "origin").stdout, before)
+
+    def test_unfinished_work_is_left_alone(self):
+        for is_staged in (False, True):
+            (self.root / "AGENTS.md").write_text(AGENTS + "More.\n")
+            if is_staged:
+                self.git("add", "AGENTS.md")
+            before = self.git("status", "--porcelain").stdout
+            done = self.take("7")
+            self.assertNotEqual(done.returncode, 0)
+            self.assertIn("commit", done.stderr)
+            self.assertEqual(self.git("status", "--porcelain").stdout, before)
+        self.assertEqual(self.taken(), [])
+
+    def test_a_branch_of_that_name_here_is_left_alone(self):
+        self.git("branch", "ticket/7")
+        self.assertNotEqual(self.take("7").returncode, 0)
+        self.assertEqual(self.taken(), [])
+
+    def test_a_ticket_without_its_draft_is_given_back(self):
+        (self.held / "no-draft").touch()
+        self.assertNotEqual(self.take("7").returncode, 0)
+        self.assertEqual(self.taken(), [])
+        self.assertEqual(self.git("branch", "--show-current").stdout, "main\n")
+        (self.held / "no-draft").unlink()
+        self.assertEqual(self.take("7").returncode, 0)
+
+    def test_a_ticket_written_in_a_browser(self):
+        self.ticket(body=TICKET["body"].replace("\n", "\r\n"))
+        self.assertEqual(self.take("7").returncode, 0)
+        draft = (self.held / "draft.txt").read_bytes()
+        self.assertIn(b"`b.rs`\n\n", draft)
+        self.assertNotIn(b"Done when", draft)
+
+    def test_it_begins_with_what_main_is_now(self):
+        self.main_moves(AGENTS_md=AGENTS.replace("fast.", "faster."))
+        done = self.take("7")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.git("log", "-1", "--format=%s", "HEAD~").stdout, "Go on\n")
+        self.assertIn("Go on until it is faster.", self.git("log", "-1", "--format=%B").stdout)
+
+    def test_nothing_stays_if_the_push_is_refused(self):
         hook = self.held / "remote/hooks/update"
         hook.write_text("#!/bin/sh\nexit 1\n")
         hook.chmod(0o755)
         self.git("switch", "-q", "--detach")
         done = self.take("7")
         self.assertNotEqual(done.returncode, 0)
-        self.assertIn("faster", done.stderr)
+        self.assertIn("could not be pushed", done.stderr)
         self.assertEqual(self.git("branch", "--format=%(refname:short)", "--list", "ticket/*").stdout, "")
         self.assertEqual(self.git("rev-parse", "HEAD").stdout, self.git("rev-parse", "main").stdout)
         self.assertFalse((self.held / "draft.txt").exists())
@@ -140,6 +212,14 @@ class Take(unittest.TestCase):
         self.assertNotEqual(done.returncode, 0)
         self.assertIn("scripts/take.sh", done.stderr)
         self.assertEqual(self.taken(), [])
+
+    def test_the_words_of_the_ticket_below_do_not_count(self):
+        self.assertEqual(self.take("7").returncode, 0)
+        self.git("switch", "-q", "-c", "ticket/8")
+        self.git("commit", "-q", "--allow-empty", "-m", "Take ticket 8")
+        self.assertNotEqual(self.git("push", "-q", "origin", "ticket/8", check=False).returncode, 0)
+        self.assertEqual(self.taken(), ["refs/heads/ticket/7"])
+        self.git("push", "-q", "origin", "HEAD:refs/heads/ticket/7-tests")
 
     def test_other_pushes_go_on(self):
         self.git("switch", "-q", "-c", "feat/other")

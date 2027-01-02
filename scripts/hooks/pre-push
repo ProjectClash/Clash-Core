@@ -10,6 +10,9 @@ while read -r _ local_sha remote_ref remote_sha; do
     python3 scripts/leak_gate.py --own --require-words --range "$local_sha" --not "--remotes=$remote" </dev/null
     gitleaks git --no-banner --redact --log-opts="$local_sha --not --remotes=$remote" </dev/null
     case "$remote_ref:$remote_sha" in
-    refs/heads/ticket/*:"$zero") scripts/take.sh --check "$local_sha" </dev/null ;;
+    refs/heads/ticket/[0-9]*:"$zero")
+        number=${remote_ref#refs/heads/ticket/}
+        scripts/take.sh --check "$local_sha" "${number%%[!0-9]*}" </dev/null
+        ;;
     esac
 done
