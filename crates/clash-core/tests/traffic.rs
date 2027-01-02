@@ -778,7 +778,11 @@ async fn servers_end_with_their_world() {
         let is_there = TcpStream::connect((Ipv4Addr::LOCALHOST, port)).await;
         assert!(is_there.is_ok(), "{port}");
     }
-    drop(place);
+    // The claims stay, or another world might have one of the ports by now and count these connections.
+    let Place {
+        _servers, _claims, ..
+    } = place;
+    drop(_servers);
     for (name, port) in servers.into_iter().zip(ports) {
         let ends = async {
             while TcpStream::connect((Ipv4Addr::LOCALHOST, port))
