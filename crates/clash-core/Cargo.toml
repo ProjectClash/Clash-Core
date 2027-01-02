@@ -6,7 +6,12 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-publish.workspace = true
+readme = "../../README.md"
+keywords = ["clash", "mihomo", "proxy", "tunnel", "dns"]
+categories = ["network-programming"]
+# The tests compare with what lies in `parity/`, which is not in the package.
+include = ["/src", "/LICENSE"]
+publish = ["crates-io"]
 
 [lints]
 workspace = true
