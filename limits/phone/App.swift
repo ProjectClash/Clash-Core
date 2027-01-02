@@ -55,15 +55,12 @@ struct Plan: CustomStringConvertible {
     /// One thing after the other is changed, to see what it is that helps.
     static let all = [
         Plan(isDown: true),
+        Plan(isDown: true, work: 1),
         Plan(isDown: true, work: 2),
-        Plan(isDown: true, work: 3),
-        Plan(isDown: true, isUrgent: true, work: 3),
+        Plan(isDown: true, isUrgent: true, work: 2),
         Plan(isDown: false),
-        Plan(isDown: false, acks: 8),
-        Plan(isDown: false, acks: 2),
-        Plan(isDown: false, acks: 8, isUrgent: true),
-        Plan(isDown: false, acks: 8, room: 4 << 20),
-        Plan(isDown: false, acks: 8, isUrgent: true, work: 3, room: 4 << 20),
+        Plan(isDown: false, isUrgent: true, room: 4 << 20),
+        Plan(isDown: false, work: 2),
     ]
 }
 
@@ -91,9 +88,9 @@ final class Runner {
         do {
             say("iOS \(UIDevice.current.systemVersion), \(ProcessInfo.processInfo.activeProcessorCount) cores")
             say("way mtu batch acks urgent work room | Gbit/s | s/GB | cores | a read | a packet | again | failed why | "
-                + "mtu room waiting | MB | warm")
+                + "mtu room waiting | MB | speed, fast cores, cycles/byte | s/GB of AES | warm")
             for round in 1...2 {
-                for mtu in [1500, 4064, 9000, 16000] {
+                for mtu in [4064, 16000] {
                     state = "waits for the tunnel"
                     let session = try await connect(mtu: mtu)
                     for plan in Plan.all {
@@ -136,7 +133,7 @@ final class Runner {
         try await Task.sleep(for: .seconds(3))
         let (carried, took) = (limits_carried() - before, ContinuousClock.now - clock)
         let numbers = try await ask(session, "end").split(separator: " ").compactMap { Double($0) }
-        guard numbers.count == 13 else { throw Failure("no numbers") }
+        guard numbers.count == 18 else { throw Failure("no numbers") }
         let seconds = Double(took.components.seconds) + Double(took.components.attoseconds) / 1e18
         let gigabytes = Double(carried) / 1e9
         let warm = ["cool", "fair", "serious", "critical"][ProcessInfo.processInfo.thermalState.rawValue]
@@ -147,6 +144,10 @@ final class Runner {
             String(format: "%.0f | %.0f | %.0f %.0f", size, numbers[4], numbers[5], numbers[6]),
             String(format: "%.0f %.0f %.0f", numbers[9], numbers[10], numbers[11]),
             String(format: "%.1f", numbers[12] / 1e6),
+            // Cycles in a second of work, the part of them on fast cores, and how many it takes for a byte.
+            String(format: "%.2f GHz %.0f%% %.2f", numbers[14] / max(numbers[1], 1), numbers[16] / max(numbers[14], 1) * 100,
+                   numbers[14] / max(Double(carried), 1)),
+            String(format: "%.3f", numbers[17] / 1e9 / gigabytes),
         ]
         return (["\(mtu) \(plan)"] + shown + [warm]).joined(separator: " | ")
     }

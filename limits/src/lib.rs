@@ -10,6 +10,7 @@ use std::ptr::null_mut;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicI32, AtomicU8, AtomicU64, Ordering::Relaxed};
 use std::thread::{JoinHandle, spawn};
+use std::time::Instant;
 
 pub const PROGRAM: [u8; 4] = [192, 0, 2, 1];
 pub const OTHER: [u8; 4] = [192, 0, 2, 2];
@@ -58,6 +59,7 @@ unsafe extern "C" {
     pub fn getsockopt(device: c_int, level: c_int, name: c_int, to: *mut c_void, length: *mut u32) -> c_int;
     pub fn setsockopt(device: c_int, level: c_int, name: c_int, from: *const c_void, length: u32) -> c_int;
     fn pthread_set_qos_class_self_np(class: u32, less: c_int) -> c_int;
+    fn proc_pid_rusage(process: c_int, kind: c_int, to: *mut u64) -> c_int;
     fn poll(waiting: *mut Waiting, count: u32, milliseconds: c_int) -> c_int;
     fn read(device: c_int, to: *mut c_void, length: usize) -> isize;
     fn write(device: c_int, from: *const c_void, length: usize) -> isize;
@@ -244,6 +246,8 @@ pub static CALLS: AtomicU64 = AtomicU64::new(0);
 /// How many bytes came in packets, and how many go into one.
 pub static BYTES: AtomicU64 = AtomicU64::new(0);
 pub static PAYLOAD: AtomicU64 = AtomicU64::new(0);
+/// How many nanoseconds encryption took while it was measured.
+pub static SEALING: AtomicU64 = AtomicU64::new(0);
 
 /// Why something did not go out the last time.
 pub static WHY: AtomicI32 = AtomicI32::new(0);
@@ -437,11 +441,17 @@ pub fn answer(device: c_int, plan: Plan) {
         let room = (window as usize).saturating_sub(away) / payload;
         let count = room.min(batch).min(GATE - away.div_ceil(payload).min(GATE));
         if is_down && count > 0 {
-            for place in 0..count {
-                let from = at.wrapping_add((place * payload) as u32);
-                if let Some(sealing) = &mut sealing {
+            if let Some(sealing) = &mut sealing {
+                let start = Instant::now();
+                for place in 0..count {
                     sealing(&mut going.at(place)[HEADS..]);
                 }
+                if stage == 1 {
+                    SEALING.fetch_add(start.elapsed().as_nanos() as u64, Relaxed);
+                }
+            }
+            for place in 0..count {
+                let from = at.wrapping_add((place * payload) as u32);
                 head(going.at(place), program, from, next, 0x10, 0, is_walked);
             }
             let sent = going.send(count);
@@ -524,6 +534,18 @@ pub fn prepare(device: c_int) -> Result<(), Error> {
     set_room(device, READ_ROOM, 4 << 20)
 }
 
+/// What the processor counted for this program: instructions and cycles, and those of them on its fast cores.
+pub fn counted() -> [u64; 4] {
+    let mut all = [0_u64; 128];
+    // SAFETY: what it writes of this kind is less than half as long as the room. The process is this one.
+    let is_read = unsafe { proc_pid_rusage(std::process::id() as c_int, 6, all.as_mut_ptr()) } == 0;
+    if is_read {
+        [all[31], all[32], all[40], all[41]]
+    } else {
+        [0; 4]
+    }
+}
+
 /// The size of packets that the system goes by, which need not be the one that was asked for. -1 if it does not say.
 pub fn mtu(device: c_int) -> c_int {
     let (mut asked, mut length) = (([0_u8; 16], [0 as c_int; 4]), 16_u32);
@@ -578,7 +600,7 @@ pub extern "C" fn limits_answer(
     if let Some(thread) = ends.0.take() {
         let _ = thread.join();
     }
-    for number in [&BUSY, &FAILED, &AGAIN, &CAME, &CALLS, &BYTES, &PAYLOAD] {
+    for number in [&BUSY, &FAILED, &AGAIN, &CAME, &CALLS, &BYTES, &PAYLOAD, &SEALING] {
         number.store(0, Relaxed);
     }
     WHY.store(0, Relaxed);
@@ -605,7 +627,8 @@ pub extern "C" fn limits_stage(stage: u8) {
 
 /// One of the numbers: nanoseconds that the answering thread worked, those of the whole program, packets that came, calls
 /// for them, losses, failed calls, and the last reason for one; the bytes that came, and those that go into a packet; and of
-/// the device the size of packets, the room for what waits to be read, and how many packets may wait.
+/// the device the size of packets, the room for what waits to be read, and how many packets may wait;
+/// what `counted` gives; and the nanoseconds of encryption.
 #[unsafe(no_mangle)]
 pub extern "C" fn limits_number(which: u32) -> u64 {
     match which {
@@ -621,7 +644,10 @@ pub extern "C" fn limits_number(which: u32) -> u64 {
         8 => PAYLOAD.load(Relaxed),
         9 => mtu(DEVICE.load(Relaxed)) as u64,
         10 => option(DEVICE.load(Relaxed), 0xffff, READ_ROOM) as u64,
-        _ => option(DEVICE.load(Relaxed), 2, 16) as u64,
+        11 => option(DEVICE.load(Relaxed), 2, 16) as u64,
+        12..16 => counted()[which as usize - 12],
+        16 => SEALING.load(Relaxed),
+        _ => 0,
     }
 }
 

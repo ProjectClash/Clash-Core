@@ -3,7 +3,7 @@ import NetworkExtension
 /// The tunnel. It reads and writes the device itself, and does what the app asks for.
 final class Tunnel: NEPacketTunnelProvider {
     private var device: Int32 = -1
-    private var worked: UInt64 = 0
+    private var before: [UInt64] = []
 
     override func startTunnel(options: [String: NSObject]?, completionHandler: @escaping (Error?) -> Void) {
         open(mtu: options?["mtu"] as? Int ?? 1500, then: completionHandler)
@@ -34,15 +34,16 @@ final class Tunnel: NEPacketTunnelProvider {
                 device, numbers[0], numbers[1], numbers[2], numbers[3] == 1, numbers[4] == 1, numbers[5])
             reply("ready \(why)")
         case "begin":
-            worked = limits_number(1)
+            before = Self.counted()
             limits_stage(1)
             reply("")
         case "end":
             limits_stage(2)
-            let worked = limits_number(1) - worked
+            let counted = zip(Self.counted(), before).map { $0 &- $1 }
             // The thread notes what it did as soon as it sees that.
             DispatchQueue.global().asyncAfter(deadline: .now() + 0.2) {
-                let numbers = [limits_number(0), worked] + (2...11).map { limits_number($0) } + [Self.memory()]
+                let numbers = [limits_number(0), counted[0]] + (2...11).map { limits_number($0) } + [Self.memory()]
+                    + counted[1...] + [limits_number(16)]
                 reply(numbers.map(String.init).joined(separator: " "))
             }
         case "ciphers":
@@ -55,6 +56,9 @@ final class Tunnel: NEPacketTunnelProvider {
             reply("what?")
         }
     }
+
+    /// Nanoseconds of work, and what the processor counted.
+    private static func counted() -> [UInt64] { ([1] + Array(12...15)).map { limits_number($0) } }
 
     /// How much memory counts towards what an extension may have.
     private static func memory() -> UInt64 {
