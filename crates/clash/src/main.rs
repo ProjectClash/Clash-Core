@@ -284,3 +284,132 @@ fn first_start(home: &Path, file: &Path) -> Result<(), String> {
     }
     Ok(())
 }
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use std::io::{BufRead, BufReader, Write};
+    use std::net::{TcpListener, TcpStream};
+    use std::path::PathBuf;
+    use std::process::Command;
+    use std::sync::mpsc::{Receiver, channel};
+    use std::time::{Duration, Instant};
+    use std::{env, fs, process, thread};
+
+    use super::{Flags, run};
+
+    /// How long the text of a profile is. The allocators of Linux get what is as large as this from the system by itself, and
+    /// give it back at once when it goes.
+    const LONG: usize = 36 << 20;
+    /// All else that the program takes for a profile that says next to nothing is far below this.
+    const LIMIT: usize = LONG / 2;
+    const PATIENCE: Duration = Duration::from_secs(60);
+
+    /// A folder of its own, which is gone at the end.
+    struct Folder(PathBuf);
+
+    impl Drop for Folder {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    /// How much memory of this process is in use, in bytes.
+    fn in_use() -> usize {
+        let status = fs::read_to_string("/proc/self/status").unwrap();
+        let line = status.lines().find_map(|line| line.strip_prefix("VmRSS:"));
+        let number = line.unwrap().trim().strip_suffix(" kB").unwrap();
+        number.parse::<usize>().unwrap() * 1024
+    }
+
+    /// Starts the program within this process. It ends with the test.
+    fn start(words: Vec<String>) {
+        let flags = Flags::read(words, |_| None).unwrap();
+        thread::spawn(move || run(&flags));
+    }
+
+    fn free_port() -> u16 {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        listener.local_addr().unwrap().port()
+    }
+
+    fn wait_until(what: &str, is_so: impl Fn() -> bool) {
+        let end = Instant::now() + PATIENCE;
+        while !is_so() {
+            assert!(Instant::now() < end, "{what}");
+            thread::sleep(Duration::from_millis(10));
+        }
+    }
+
+    /// A server that has no file for anybody. It tells how much memory was in use each time it was asked for one.
+    fn web() -> (u16, Receiver<usize>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let (sender, asked) = channel();
+        thread::spawn(move || {
+            for stream in listener.incoming() {
+                let mut stream = BufReader::new(stream.unwrap());
+                let mut head = String::new();
+                while !head.ends_with("\r\n\r\n") && stream.read_line(&mut head).unwrap() > 0 {}
+                sender.send(in_use()).unwrap();
+                let answer = b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n";
+                stream.get_mut().write_all(answer).unwrap();
+            }
+        });
+        (port, asked)
+    }
+
+    /// It is one test, as both would count what the other one holds.
+    #[test]
+    fn the_text_of_a_profile_goes_once_it_is_read() {
+        let home = Folder(env::temp_dir().join(format!("clash-text-{}", process::id())));
+        fs::create_dir_all(&home.0).unwrap();
+        let write = |profile: &str| {
+            let text = format!("{profile}\n#{}\n", "x".repeat(LONG));
+            fs::write(home.0.join("config.yaml"), text).unwrap();
+        };
+        let read_again = || {
+            let asked = Command::new("kill")
+                .args(["-HUP", &process::id().to_string()])
+                .status();
+            assert!(asked.unwrap().success());
+        };
+        let before = in_use();
+        let is_gone = |when: &str, now: usize| {
+            let more = now.saturating_sub(before);
+            assert!(more < LIMIT, "{when}: {more} bytes more, {LIMIT} at most");
+        };
+        let words = || vec!["-d".to_owned(), home.0.to_str().unwrap().to_owned()];
+        let serves = |port| {
+            let connects = || TcpStream::connect(("127.0.0.1", port)).is_ok();
+            wait_until("the port does not open", connects);
+        };
+        // While something is made of the fields the core may wait for a file from the web, for a long time.
+        let (web, asked) = web();
+        let waits = format!(
+            "geox-url: {{geosite: 'http://127.0.0.1:{web}/'}}\nrules: ['GEOSITE,a,DIRECT']"
+        );
+
+        let port = free_port();
+        write(&format!("mixed-port: {port}"));
+        start(words());
+        serves(port);
+        is_gone("at work", in_use());
+
+        write(&waits);
+        read_again();
+        let now = asked.recv_timeout(PATIENCE).unwrap();
+        is_gone("while it waits for a file", now);
+
+        let port = free_port();
+        write(&format!("mixed-port: {port}"));
+        read_again();
+        serves(port);
+        is_gone("read again", in_use());
+
+        // `mode: direct`, a new line, `#x`, and then `xxx` again and again.
+        let text = format!("bW9kZTogZGlyZWN0CiN4{}", "eHh4".repeat(LONG / 3));
+        start([words(), vec!["-config".to_owned(), text]].concat());
+        let limit = before + LIMIT;
+        wait_until("what came as a word stays", || in_use() < limit);
+    }
+}
