@@ -1768,4 +1768,35 @@ proxies:
         let gone = tokio::time::timeout(Duration::from_secs(5), gone).await;
         assert!(gone.expect("it goes on").is_err());
     }
+
+    /// The reference can show a server a key on P-521, and this core cannot. One that is none is of no use to either.
+    #[test]
+    fn a_key_of_our_own_that_is_of_no_use_here_is_known_early() {
+        // The numbers of elliptic keys and of the curve, and a made-up secret of 66 bytes.
+        let start = [
+            0x30, 0x60, 2, 1, 0, 0x30, 0x10, 6, 7, 0x2a, 0x86, 0x48, 0xce, 0x3d, 2, 1, 6, 5, 0x2b,
+            0x81, 4, 0, 0x23, 4, 0x49, 0x30, 0x47, 2, 1, 1, 4, 0x42,
+        ];
+        let secret = [&start[..], &[1; 66]].concat();
+        let kind = "PRIVATE ".to_owned() + "KEY";
+        let pem = |label: &str, bytes: &[u8]| {
+            let text = crate::base64::encode(bytes);
+            format!("-----BEGIN {label}-----\\n{text}\\n-----END {label}-----\\n")
+        };
+        let usual = rcgen::KeyPair::generate().unwrap();
+        let params = rcgen::CertificateParams::new(vec!["client.example".to_owned()]).unwrap();
+        let certificate = params.self_signed(&usual).unwrap();
+        let certificate = pem("CERTIFICATE", certificate.der());
+        for (key, is_lacked) in [
+            (pem(&kind, &secret), true),
+            (pem(&kind, &usual.serialize_der()), false),
+            (pem(&kind, b"none"), false),
+        ] {
+            let tunnel = at_work(&format!(
+                "proxies: [{{name: a, type: trojan, server: a, port: 1, password: a, certificate: \"{certificate}\", private-key: \"{key}\"}}]"
+            ));
+            let why = unspoken(proxy(&tunnel, "a"), &tunnel.config().outbounds);
+            assert_eq!(why.is_some(), is_lacked, "{why:?}");
+        }
+    }
 }
