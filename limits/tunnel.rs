@@ -20,6 +20,9 @@ const OTHER: [u8; 4] = [192, 0, 2, 2];
 const PORT: u16 = 5201;
 /// In front of each packet: the kind of address.
 const KIND: usize = 4;
+/// How many packets may be on their way at most. They lie in memory of the kernel, and if that runs out the machine stands
+/// still.
+const GATE: usize = 256;
 const HEADS: usize = KIND + 20 + 20;
 /// How much the program may send before it hears from us, as its window is written, and the bits that are left out.
 const WINDOW: (u16, u8) = (u16::MAX, 7);
@@ -98,6 +101,11 @@ fn open() -> (c_int, String) {
             if setsockopt(device, 0xffff, option, (&raw const room).cast(), 4) != 0 {
                 eprintln!("no more room for {option:x}: {}", Error::last_os_error());
             }
+        }
+        // How many packets may wait to be read. It is one if nothing is said, and then there is never more to take.
+        let waiting: c_int = GATE as c_int;
+        if setsockopt(device, 2, 16, (&raw const waiting).cast(), 4) != 0 {
+            eprintln!("no more packets may wait: {}", Error::last_os_error());
         }
         fcntl(device, 4, 4 as c_int);
         let name = std::ffi::CStr::from_ptr(name.as_ptr().cast::<c_char>());
@@ -316,7 +324,7 @@ fn answer(device: c_int, mtu: usize, batch: usize, is_down: bool, is_walked: boo
     let mut going = Packets::new(device, HEADS + payload, batch);
     // What is confirmed, what went out, and how much may be away.
     let (mut known, mut at, mut window, mut repeats) = (1_u32, 1_u32, 0_u32, 0);
-    let (mut stage, mut since) = (0, 0);
+    let (mut stage, mut since, mut quiet) = (0, 0, 0);
     while stage < 2 {
         note(&mut stage, &mut since);
         let count = came.take();
@@ -332,8 +340,9 @@ fn answer(device: c_int, mtu: usize, batch: usize, is_down: bool, is_walked: boo
             }
             if said.bytes > 0 {
                 is_owed = true;
-                if said.place == next {
-                    next = next.wrapping_add(said.bytes);
+                // What is sent again may be cut in another way, and start before what is missing.
+                if next.wrapping_sub(said.place) < said.bytes {
+                    next = said.place.wrapping_add(said.bytes);
                 }
             }
             let (more, room) = (said.heard.wrapping_sub(known), u32::from(said.window) << scale);
@@ -355,8 +364,9 @@ fn answer(device: c_int, mtu: usize, batch: usize, is_down: bool, is_walked: boo
             head(bare.at(0), program, 1, next, 0x10, 0, false);
             bare.send(1);
         }
-        let room = window.saturating_sub(at.wrapping_sub(known)) as usize / payload;
-        let count = room.min(batch);
+        let away = at.wrapping_sub(known) as usize;
+        let room = (window as usize).saturating_sub(away) / payload;
+        let count = room.min(batch).min(GATE - away.div_ceil(payload).min(GATE));
         if is_down && count > 0 {
             for place in 0..count {
                 let from = at.wrapping_add((place * payload) as u32);
@@ -367,13 +377,15 @@ fn answer(device: c_int, mtu: usize, batch: usize, is_down: bool, is_walked: boo
             if sent == 0 {
                 wait(device, 1);
             }
-        } else if count == 0 || !is_down {
-            if came.lengths.is_empty() || !wait(device, 50) {
-                // Nothing for so long is a loss.
-                if at != known {
-                    AGAIN.fetch_add(1, Relaxed);
-                    at = known;
-                }
+        } else if !wait(device, 50) {
+            // Nothing for so long is a loss.
+            quiet += 1;
+            if quiet % 8 == 1 && STAGE.load(Relaxed) == 1 {
+                eprintln!("quiet {quiet}: confirmed {known}, sent {at}, window {window}, heard {next}, {repeats} times the same");
+            }
+            if at != known {
+                AGAIN.fetch_add(1, Relaxed);
+                at = known;
             }
         }
     }
@@ -425,32 +437,51 @@ fn one(words: &[String]) {
     );
 }
 
+/// Stops everything if the kernel has little memory left for packets, before the whole machine stands still.
+fn look_at_memory() {
+    let out = Command::new("/usr/sbin/netstat").arg("-m").output().expect("netstat");
+    let text = String::from_utf8_lossy(&out.stdout).into_owned();
+    let line = text.lines().find(|line| line.contains("allocated to network")).unwrap_or_default();
+    let taken: u64 = line.split_whitespace().next().and_then(|word| word.parse().ok()).unwrap_or(u64::MAX);
+    if taken > 600_000 {
+        println!("stopped: {line}");
+        std::process::exit(1);
+    }
+}
+
 fn main() {
     let words: Vec<String> = std::env::args().skip(1).collect();
     if words.len() == 5 {
         return one(&words);
     }
+    // Without words all there is, and with words the sizes, the packets in a call, the seconds and the rounds.
+    let list = |at: usize, usual: &str| -> Vec<String> {
+        let text = words.get(at).map_or(usual, |text| text);
+        text.split(',').map(str::to_owned).collect()
+    };
+    let (sizes, batches) = (list(0, "1500,4064,8192,16000,32000,65535"), list(1, "1,8,32,64"));
+    let (seconds, rounds) = (list(2, "3").concat(), list(3, "5").concat());
     let mut all = Vec::new();
     for way in ["down", "up"] {
-        for mtu in ["1500", "4064", "16000", "65535"] {
-            for batch in ["1", "8", "32", "64"] {
-                all.push([mtu, batch, way, "bare", "2"]);
+        for size in &sizes {
+            for batch in &batches {
+                all.push([size, batch, way, "bare", &seconds]);
             }
-            all.push([mtu, "32", way, "walked", "2"]);
+            all.push([size, &batches[batches.len() - 1], way, "walked", &seconds]);
         }
     }
     let program = std::env::current_exe().expect("a place");
     let mut found = vec![Vec::new(); all.len()];
     // One after the other, and not one three times, so that a slow minute does not hit one alone.
-    for _ in 0..3 {
+    for _ in 0..rounds.parse().expect("a number of rounds") {
         for (words, found) in all.iter().zip(&mut found) {
             let out = Command::new(&program).args(words).output().expect("itself");
             let text = String::from_utf8_lossy(&out.stdout).into_owned();
+            let said = String::from_utf8_lossy(&out.stderr).into_owned();
+            println!("{} | {} {}", words.join(" "), text.trim(), said.trim().replace('\n', "; "));
+            look_at_memory();
             if out.status.success() {
                 found.push(text.split_whitespace().map(|word| word.parse::<f64>().unwrap()).collect::<Vec<_>>());
-            } else {
-                let why = String::from_utf8_lossy(&out.stderr).into_owned();
-                println!("{words:?}: {}", why.lines().nth(1).unwrap_or(&why));
             }
         }
     }

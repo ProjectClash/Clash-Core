@@ -24,4 +24,4 @@ jobs:
           persist-credentials: false
       - run: rustc --edition 2024 -O -o "$RUNNER_TEMP/tunnel" limits/tunnel.rs
       - run: sysctl machdep.cpu.brand_string hw.ncpu hw.memsize kern.osproductversion kern.ipc.maxsockbuf
-      - run: sudo "$RUNNER_TEMP/tunnel"
+      - run: sudo "$RUNNER_TEMP/tunnel" 1500,4064,16000 1,32 1 3
