@@ -1638,11 +1638,8 @@ async fn a_dropped_core_lets_its_clients_go() {
 /// A profile with long lists takes much room, and a connection may stay open for days.
 #[tokio::test]
 async fn nobody_keeps_an_old_profile() {
-    let echo = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
-        .await
-        .expect("a port");
+    let (packets, echo) = common::names::both().await.expect("a port");
     let target = echo.local_addr().expect("an address");
-    let packets = UdpSocket::bind(target).await.expect("a socket");
     let (core, address, profile) = start_making_up().await;
     let old = std::sync::Arc::downgrade(&core.hub.now());
     // One that says nothing yet, one that is connected, one that asks for names over a stream, and the same with packets.
@@ -1727,11 +1724,8 @@ async fn an_upgrade_that_is_refused_is_answered() {
 /// Someone may end a connection that neither side would end.
 #[tokio::test]
 async fn a_connection_can_be_ended_from_outside() {
-    let echo = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
-        .await
-        .expect("a port");
+    let (packets, echo) = common::names::both().await.expect("a port");
     let target = echo.local_addr().expect("an address");
-    let packets = UdpSocket::bind(target).await.expect("a socket");
     let (core, address) = start("").await;
     let mut client = connect(address, &target.to_string()).await;
     let (mut server, _) = echo.accept().await.expect("the core");
