@@ -25,6 +25,9 @@ const LEVELS: usize = 256;
 /// How many bytes may be read in vain for each key of a group, to find what all share, before the group is taken apart by
 /// how much each shares with one of them.
 const SPARE: usize = 16;
+/// How many turns in a row may leave most of a group together before it is taken apart in the same way. That costs about as
+/// much as one more turn, so it has to wait until it is likely to save some.
+const TURNS: usize = 3;
 /// How many keys are fetched from memory at a time.
 const AHEAD: usize = 32;
 
@@ -501,9 +504,9 @@ impl Sorter<'_> {
             place += len + 1;
         }
         self.split(entries, stale, common, 0);
-        // The groups that the next one came out of: where each ends, and half of how many it had. Each is less than half of
-        // the one below it, so there is room for all.
-        let mut groups = [(usize::MAX, usize::MAX); usize::BITS as usize + 1];
+        // The groups that the next one came out of: where each ends, half of how many it had, and how often in a row most of
+        // it came back. Each is less than half of the one below it, so there is room for all.
+        let mut groups = [(usize::MAX, usize::MAX, 0); usize::BITS as usize + 1];
         let (mut start, mut top) = (0, 0);
         while start < entries.len() {
             let others = entries[start + 1..].iter();
@@ -515,10 +518,19 @@ impl Sorter<'_> {
             while groups[top].0 <= start {
                 top -= 1;
             }
-            // Most of a group is still one, so it is left behind in small steps.
-            let is_slow = open >= groups[top].1;
-            top += usize::from(!is_slow);
-            groups[top] = (start + open + 1, open.div_ceil(2));
+            let (_, half, mut turns) = groups[top];
+            if open >= half {
+                turns += 1;
+            } else {
+                (top, turns) = (top + 1, 0);
+            }
+            // It is left behind in small steps.
+            let is_slow = turns == TURNS;
+            groups[top] = (
+                start + open + 1,
+                open.div_ceil(2),
+                if is_slow { 0 } else { turns },
+            );
             let run = &mut entries[start..=start + open];
             let (before, depth) = (entry.shared(run[0]), entry.shared(run[1]));
             // At the most that can be said they would be back with no more known of them, so there all is compared.
