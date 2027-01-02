@@ -414,6 +414,8 @@ impl Connection {
     pub fn reset(&mut self) {
         if !self.is_over() {
             self.break_off(false);
+            // What nobody has read is gone, so that whoever reads must not take this for the end.
+            self.has_ended &= self.received.is_empty();
             self.received = Queue::new(1);
         }
     }
