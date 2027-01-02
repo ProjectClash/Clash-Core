@@ -811,17 +811,30 @@ async fn no_group_goes_around_an_option_that_is_not_spoken() {
         ("type: trojan, password: a, dialer-proxy: b", OTHER, "Ssh"),
         ("type: vless, uuid: a, dialer-proxy: h", OTHER, "Ssh"),
     ] {
-        for kind in ["fallback", "url-test", "load-balance"] {
+        let all = ["fallback", "url-test", "load-balance"];
+        for (kind, is_provided) in all.iter().flat_map(|kind| [(*kind, false), (*kind, true)]) {
             let (streams, packets) = (aim.streams, aim.packets);
             tasks.spawn(async move {
                 let gone = free_port();
+                let test = format!("url: 'http://127.0.0.1:{gone}/', interval: 300");
+                let members = format!(
+                    "{{name: way, server: 127.0.0.1, port: {gone}, udp: true, {proxy}}}, {{name: out, type: direct}}"
+                );
+                // A provider has its proxies for itself. What is on the way to their servers is not among them.
+                let (own, provider, from) = if is_provided {
+                    let provider = format!("proxy-providers: {{p: {{type: inline, payload: [{members}]}}}}");
+                    ("{name: c, type: direct}".to_owned(), provider, "use: [p]")
+                } else {
+                    (members, String::new(), "proxies: [way, out]")
+                };
+                let first = if more.is_empty() { "REJECT" } else { "b" };
                 let profile = format!(
-                    "proxies: [{{name: way, server: 127.0.0.1, port: {gone}, udp: true, {proxy}}}{more}]
+                    "proxies: [{own}{more}]
+{provider}
 proxy-groups:
-- {{name: g, type: {kind}, proxies: [way, DIRECT], url: 'http://127.0.0.1:{gone}/', interval: 300}}
-- {{name: h, type: fallback, proxies: [{}, DIRECT], url: 'http://127.0.0.1:{gone}/', interval: 300}}
-rules: ['MATCH,g']",
-                    if more.is_empty() { "REJECT" } else { "b" }
+- {{name: g, type: {kind}, {from}, {test}}}
+- {{name: h, type: fallback, proxies: [{first}, DIRECT], {test}}}
+rules: ['MATCH,g']"
                 );
                 let (core, address) = start_with(&profile).await;
                 let mut lines = core.hub.now().log.listen();
