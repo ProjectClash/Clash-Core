@@ -867,7 +867,7 @@ async fn files_that_nobody_names_are_taken_away() {
         "rules/mine.txt",
         "rules/0123456789abcdef0123456789abcdef.txt",
         "named.txt",
-        "proxies/0123456789ABCDEF0123456789abcdef",
+        "proxies/ABCDEF01234567890123456789abcdef",
     ];
     others.iter().for_each(|name| home.write(name, DOMAINS));
     let profile = |paths: &[&str]| {
@@ -1150,7 +1150,14 @@ fn kill_while_it_builds(home: &Folder, profile: &str) {
         .stdout(Stdio::null())
         .spawn()
         .unwrap();
-    let is_building = || home.all().iter().any(|name| name.ends_with(".building"));
+    // The mark is there a moment before it says something, and nothing is read before that.
+    let is_building = || {
+        let mut marks = home.all();
+        marks.retain(|name| name.ends_with(".building"));
+        marks
+            .iter()
+            .any(|name| home.read(name).is_some_and(|mark| !mark.is_empty()))
+    };
     let end = Instant::now() + Duration::from_secs(60);
     while !is_building() {
         assert!(Instant::now() < end, "nothing was made");
