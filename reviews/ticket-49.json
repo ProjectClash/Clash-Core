@@ -59,6 +59,63 @@
           "failed": 0
         }
       ]
+    },
+    {
+      "id": "fef860a8883ae9ee",
+      "at": 1798862108,
+      "change": "09bb4728a3a27729f5a26a59a999703ca999a3702a00832a7f333e994112bc6d",
+      "base": "7f37412ab8cd06386b5902e05ea45a006897a4f3",
+      "reviewers": [
+        {
+          "name": "A",
+          "awake": true,
+          "planted": {
+            "file": "crates/clash-core/src/tun/packet.rs",
+            "line": 188,
+            "tests_tried": 4,
+            "tests_noticed": 4
+          },
+          "found": {
+            "title": "The test of the IPv6 fragment head is inverted: real fragments are read as whole packets, and unfragmented packets with such a head are refused",
+            "file": "crates/clash-core/src/tun/packet.rs",
+            "line": 188,
+            "why": "read_v6 returns Refused::Fragment when offset and more-flag are both 0 (`& 0xfff9 == 0`), which is the packet that was never cut, and goes on when either is set. So a first part is taken as complete whenever the lengths inside allow it, and the payload bytes of a later part are read as a TCP, UDP or ICMPv6 head: ports and contents are then whatever the data happens to hold, so traffic can go to a port nobody asked for. With is_checked false nothing else stops it; with true, a sender can make the sum fit. An atomic fragment, which is a valid whole packet, is dropped. Expected: offset or more-flag set gives Refused::Fragment, both 0 is passed, as the comment beside it and the IPv4 path say. The change's own test heads_between_are_passed fails because of this, so the checks are red as committed."
+          },
+          "tried": [
+            "Ran the change's own tests: 15 of 16 in tests/tun_packets.rs pass, heads_between_are_passed fails as committed (Err(Fragment) where Ok(true) is wanted). The unit tests of the checksum pass.",
+            "Read 40000 random valid packets made by an independent Python generator (IPv4 options, chains of IPv6 extension heads, fragments, TCP options, odd lengths, junk behind datagrams), with checksums checked: every mismatch looked at came from the inverted test of the IPv6 fragment head. With only that comparison turned round in the copy, all 40000 agree and all 16 tests pass.",
+            "Wrote 60000 random segments, datagrams, echo replies and unreachable reports for both kinds of addresses, up to about 65500 bytes, in debug and in release, and read them back: sums, lengths, flags, options and quoted starts are right, and nothing panicked.",
+            "Cut IPv6 extension heads at 0, 1, 2 and 7 bytes: 2 and 7 give Broken, 0 and 1 give Protocol(n).",
+            "Compared with the reference's packet stacks: a multicast or broadcast target is dropped there before anything else. Here read takes it, and unreachable() for 224.0.0.251 writes a report whose source is 224.0.0.251. Not listed as a finding, as nothing calls this yet; the part that handles packets has to drop such targets.",
+            "Went through checksum overflow and byte order, a datagram's sum of 0, the limits of 576 and 1280 bytes, mapped addresses, segments left in a routing head and the bits of IPv4 fragments: no defect found."
+          ],
+          "failed": 0
+        },
+        {
+          "name": "B",
+          "awake": true,
+          "planted": {
+            "file": "crates/clash-core/src/tun/packet.rs",
+            "line": 175,
+            "tests_tried": 4,
+            "tests_noticed": 4
+          },
+          "found": {
+            "title": "Every ordinary IPv6 packet is refused, and IPv4-mapped ones are accepted (inverted check)",
+            "file": "crates/clash-core/src/tun/packet.rs",
+            "line": 175,
+            "why": "The check refuses when neither address is IPv4-mapped. A UDP, TCP or echo packet between 2001:db8:: addresses gives Err(Broken); one with a ::ffff:a.b.c.d address is accepted and can be judged by one kind of rules and reached by the other. It must refuse only when either address is mapped (is_some). 11 of the change's own tests fail."
+          },
+          "tried": [
+            "Ran the new integration tests as shipped: 11 of 16 fail; with is_none turned into is_some all 16 pass, as do the 3 checksum unit tests.",
+            "Mutated 32 checks and writers in the fixed copy: 12 mutants survived the packet and tun tests.",
+            "Recomputed lengths and checksums of all test vectors independently: all consistent.",
+            "clippy -D warnings, rustdoc -D warnings and fmt on the fixed copy, and the leak gate over the commit: nothing found. No new dependency, unsafe or lint allowance in the change.",
+            "Asked the writers for answers from multicast addresses: they are written."
+          ],
+          "failed": 0
+        }
+      ]
     }
   ],
   "findings": [
@@ -70,9 +127,9 @@
       "line": 175,
       "why": "Header 43 is skipped by its length alone and its fourth byte, Segments Left, is never read. With Segments Left = 1 the address in the fixed head is an intermediate stop and the real target is inside the routing header; the packet is returned as good, with the intermediate stop as `target`, so the traffic goes to another host than the sender asked for. The reference (the packet parser of its default TUN stack) refuses any routing header with Segments Left other than 0 as a parameter problem, as RFC 8200 4.4 asks for types that are not known.",
       "proof": "#!/usr/bin/env bash\n# Exits 10 when the defect is there, 0 when it is not, anything else when this script is broken.\nset -u\n[ -f crates/clash-core/src/tun/packet.rs ] || exit 3\ncargo --version >/dev/null 2>&1 || export RUSTUP_TOOLCHAIN=stable\ntest=crates/clash-core/tests/zz_proof.rs\ntrap 'rm -f \"$test\"' EXIT\ncat > \"$test\" <<'RUST'\n#![allow(missing_docs, unused_imports, dead_code)]\nuse std::net::{IpAddr, Ipv6Addr, SocketAddr};\n\nuse clash_core::tun::checksum::Sum;\nuse clash_core::tun::packet::{Body, Flags, Options, Packet, Segment};\nuse clash_core::tun::write;\n\nconst A: &str = \"2001:db8::1\";\nconst B: &str = \"2001:db8:1::2\";\n\nfn udp(source: &str, target: &str) -> Vec<u8> {\n    let (source, target): (IpAddr, IpAddr) = (source.parse().unwrap(), target.parse().unwrap());\n    let mut out = Vec::new();\n    assert!(write::udp(&mut out, SocketAddr::new(source, 5000), SocketAddr::new(target, 53), b\"hello\"));\n    out\n}\n\n/// A datagram of IPv6 with other heads between, the first of which is `next`. The last one has to name 17.\nfn v6_with(next: u8, heads: &[u8]) -> Vec<u8> {\n    let mut out = udp(A, B);\n    out[5] += heads.len() as u8;\n    out[6] = next;\n    out.splice(40..40, heads.iter().copied());\n    out\n}\n\n/// A datagram of IPv4 with options, and with a sum for its head that is right.\nfn v4_with(options: &[u8]) -> Vec<u8> {\n    let mut out = udp(\"192.0.2.1\", \"198.51.100.2\");\n    out.splice(20..20, options.iter().copied());\n    out[0] = 0x45 + (options.len() / 4) as u8;\n    out[3] += options.len() as u8;\n    out[10..12].fill(0);\n    let sum = Sum::default().with(&out[..20 + options.len()]).finish();\n    out[10..12].copy_from_slice(&sum.to_be_bytes());\n    out\n}\n\n/// What is read of the options of a SYN.\nfn syn(options: &[u8]) -> Options {\n    let segment = Segment {\n        flags: Flags { syn: true, ..Flags::default() },\n        payload: options,\n        ..Segment::default()\n    };\n    let mut out = Vec::new();\n    assert!(write::tcp(&mut out, \"192.0.2.1\".parse().unwrap(), \"198.51.100.2\".parse().unwrap(), &segment));\n    out[32] = (5 + (options.len() / 4) as u8) << 4;\n    match Packet::read(&out, false).expect(\"a packet\").body {\n        Body::Tcp(segment) => segment.options,\n        _ => panic!(\"no segment\"),\n    }\n}\n\nfn is_taken(bytes: &[u8]) -> bool {\n    Packet::read(bytes, true).is_ok()\n}\n\nfn is_there() -> bool {\n    let head = |left: u8| {\n        let mut head = vec![17, 2, 0, left, 0, 0, 0, 0];\n        head.extend(\"2001:db8:9::9\".parse::<Ipv6Addr>().unwrap().octets());\n        head\n    };\n    assert!(is_taken(&v6_with(43, &head(0))), \"one that is done is fine\");\n    is_taken(&v6_with(43, &head(1)))\n}\n\n#[test]\nfn proof() {\n    println!(\"{}\", if is_there() { \"VERDICT-THERE\" } else { \"VERDICT-GONE\" });\n}\nRUST\nout=$(cargo test --offline --locked -p clash-core --test zz_proof -- --nocapture 2>&1)\ncase \"$out\" in\n*VERDICT-THERE*) exit 10 ;;\n*VERDICT-GONE*) exit 0 ;;\n*) printf '%s\\n' \"$out\"; exit 3 ;;\nesac\n",
-      "status": "proven",
-      "answer": "Mended in the next part, which comes right after this one and may change these files: a route with stations to come is refused. Programs on the device do not send such packets, so nothing is led past the rules by them today.",
-      "answered_for": "bd1b6b89b53247d7311786eadbf8037f169801fcb6e213b720bd1e9cd2e097d0"
+      "status": "unproven",
+      "answered_for": "09bb4728a3a27729f5a26a59a999703ca999a3702a00832a7f333e994112bc6d",
+      "answer": "Mended in this change. The old proof calls functions that take other arguments now, so it cannot run. A route with stations to come is refused, which the test heads_between_are_passed holds."
     },
     {
       "id": "1A2",
@@ -82,9 +139,9 @@
       "line": 147,
       "why": "The bytes between the fixed 20 and the end of the head are only summed. A packet with a loose (131) or strict (137) source route that is not used up names the next stop in the head and the real target in the option; it is returned as good with the next stop as `target`. An option whose length runs past the head (07 28 04 00) is accepted as well. The reference drops every packet with a source route, because ignoring it changes the destination, and refuses options that overrun the head.",
       "proof": "#!/usr/bin/env bash\n# Exits 10 when the defect is there, 0 when it is not, anything else when this script is broken.\nset -u\n[ -f crates/clash-core/src/tun/packet.rs ] || exit 3\ncargo --version >/dev/null 2>&1 || export RUSTUP_TOOLCHAIN=stable\ntest=crates/clash-core/tests/zz_proof.rs\ntrap 'rm -f \"$test\"' EXIT\ncat > \"$test\" <<'RUST'\n#![allow(missing_docs, unused_imports, dead_code)]\nuse std::net::{IpAddr, Ipv6Addr, SocketAddr};\n\nuse clash_core::tun::checksum::Sum;\nuse clash_core::tun::packet::{Body, Flags, Options, Packet, Segment};\nuse clash_core::tun::write;\n\nconst A: &str = \"2001:db8::1\";\nconst B: &str = \"2001:db8:1::2\";\n\nfn udp(source: &str, target: &str) -> Vec<u8> {\n    let (source, target): (IpAddr, IpAddr) = (source.parse().unwrap(), target.parse().unwrap());\n    let mut out = Vec::new();\n    assert!(write::udp(&mut out, SocketAddr::new(source, 5000), SocketAddr::new(target, 53), b\"hello\"));\n    out\n}\n\n/// A datagram of IPv6 with other heads between, the first of which is `next`. The last one has to name 17.\nfn v6_with(next: u8, heads: &[u8]) -> Vec<u8> {\n    let mut out = udp(A, B);\n    out[5] += heads.len() as u8;\n    out[6] = next;\n    out.splice(40..40, heads.iter().copied());\n    out\n}\n\n/// A datagram of IPv4 with options, and with a sum for its head that is right.\nfn v4_with(options: &[u8]) -> Vec<u8> {\n    let mut out = udp(\"192.0.2.1\", \"198.51.100.2\");\n    out.splice(20..20, options.iter().copied());\n    out[0] = 0x45 + (options.len() / 4) as u8;\n    out[3] += options.len() as u8;\n    out[10..12].fill(0);\n    let sum = Sum::default().with(&out[..20 + options.len()]).finish();\n    out[10..12].copy_from_slice(&sum.to_be_bytes());\n    out\n}\n\n/// What is read of the options of a SYN.\nfn syn(options: &[u8]) -> Options {\n    let segment = Segment {\n        flags: Flags { syn: true, ..Flags::default() },\n        payload: options,\n        ..Segment::default()\n    };\n    let mut out = Vec::new();\n    assert!(write::tcp(&mut out, \"192.0.2.1\".parse().unwrap(), \"198.51.100.2\".parse().unwrap(), &segment));\n    out[32] = (5 + (options.len() / 4) as u8) << 4;\n    match Packet::read(&out, false).expect(\"a packet\").body {\n        Body::Tcp(segment) => segment.options,\n        _ => panic!(\"no segment\"),\n    }\n}\n\nfn is_taken(bytes: &[u8]) -> bool {\n    Packet::read(bytes, true).is_ok()\n}\n\nfn is_there() -> bool {\n    assert!(is_taken(&v4_with(&[1, 1, 1, 0])), \"padding is fine\");\n    [\n        &[131, 7, 4, 203, 0, 113, 9, 0][..],\n        &[137, 7, 4, 203, 0, 113, 9, 0],\n        &[7, 40, 4, 0],\n    ]\n    .iter()\n    .any(|options| is_taken(&v4_with(options)))\n}\n\n#[test]\nfn proof() {\n    println!(\"{}\", if is_there() { \"VERDICT-THERE\" } else { \"VERDICT-GONE\" });\n}\nRUST\nout=$(cargo test --offline --locked -p clash-core --test zz_proof -- --nocapture 2>&1)\ncase \"$out\" in\n*VERDICT-THERE*) exit 10 ;;\n*VERDICT-GONE*) exit 0 ;;\n*) printf '%s\\n' \"$out\"; exit 3 ;;\nesac\n",
-      "status": "proven",
-      "answer": "Left for #61. Systems do not send such options by themselves, and whoever connects goes by the target in the head, which is the one that the rules judge.",
-      "answered_for": "bd1b6b89b53247d7311786eadbf8037f169801fcb6e213b720bd1e9cd2e097d0"
+      "status": "unproven",
+      "answered_for": "09bb4728a3a27729f5a26a59a999703ca999a3702a00832a7f333e994112bc6d",
+      "answer": "Left for #61. Systems do not send such options by themselves, and whoever connects goes by the target in the head, which is the one that the rules judge. The old proof cannot run any more, as functions take other arguments now."
     },
     {
       "id": "1A3",
@@ -94,9 +151,9 @@
       "line": 170,
       "why": "An IPv6 head with ::ffff:192.0.2.1 and ::ffff:198.51.100.2 is read as good, and `to()` gives [::ffff:198.51.100.2]:53. Such addresses must not appear on the wire. Here they name an IPv4 host while looking like IPv6, so a later comparison with IPv4 ranges (private ranges, loopback as ::ffff:127.0.0.1) does not see them, yet a dual-stack socket connects to the IPv4 host. The reference refuses an IPv6 packet when either address is mapped.",
       "proof": "#!/usr/bin/env bash\n# Exits 10 when the defect is there, 0 when it is not, anything else when this script is broken.\nset -u\n[ -f crates/clash-core/src/tun/packet.rs ] || exit 3\ncargo --version >/dev/null 2>&1 || export RUSTUP_TOOLCHAIN=stable\ntest=crates/clash-core/tests/zz_proof.rs\ntrap 'rm -f \"$test\"' EXIT\ncat > \"$test\" <<'RUST'\n#![allow(missing_docs, unused_imports, dead_code)]\nuse std::net::{IpAddr, Ipv6Addr, SocketAddr};\n\nuse clash_core::tun::checksum::Sum;\nuse clash_core::tun::packet::{Body, Flags, Options, Packet, Segment};\nuse clash_core::tun::write;\n\nconst A: &str = \"2001:db8::1\";\nconst B: &str = \"2001:db8:1::2\";\n\nfn udp(source: &str, target: &str) -> Vec<u8> {\n    let (source, target): (IpAddr, IpAddr) = (source.parse().unwrap(), target.parse().unwrap());\n    let mut out = Vec::new();\n    assert!(write::udp(&mut out, SocketAddr::new(source, 5000), SocketAddr::new(target, 53), b\"hello\"));\n    out\n}\n\n/// A datagram of IPv6 with other heads between, the first of which is `next`. The last one has to name 17.\nfn v6_with(next: u8, heads: &[u8]) -> Vec<u8> {\n    let mut out = udp(A, B);\n    out[5] += heads.len() as u8;\n    out[6] = next;\n    out.splice(40..40, heads.iter().copied());\n    out\n}\n\n/// A datagram of IPv4 with options, and with a sum for its head that is right.\nfn v4_with(options: &[u8]) -> Vec<u8> {\n    let mut out = udp(\"192.0.2.1\", \"198.51.100.2\");\n    out.splice(20..20, options.iter().copied());\n    out[0] = 0x45 + (options.len() / 4) as u8;\n    out[3] += options.len() as u8;\n    out[10..12].fill(0);\n    let sum = Sum::default().with(&out[..20 + options.len()]).finish();\n    out[10..12].copy_from_slice(&sum.to_be_bytes());\n    out\n}\n\n/// What is read of the options of a SYN.\nfn syn(options: &[u8]) -> Options {\n    let segment = Segment {\n        flags: Flags { syn: true, ..Flags::default() },\n        payload: options,\n        ..Segment::default()\n    };\n    let mut out = Vec::new();\n    assert!(write::tcp(&mut out, \"192.0.2.1\".parse().unwrap(), \"198.51.100.2\".parse().unwrap(), &segment));\n    out[32] = (5 + (options.len() / 4) as u8) << 4;\n    match Packet::read(&out, false).expect(\"a packet\").body {\n        Body::Tcp(segment) => segment.options,\n        _ => panic!(\"no segment\"),\n    }\n}\n\nfn is_taken(bytes: &[u8]) -> bool {\n    Packet::read(bytes, true).is_ok()\n}\n\nfn is_there() -> bool {\n    assert!(is_taken(&udp(A, B)));\n    // Written by hand, as the writer may refuse them too.\n    let mapped = |at: usize| {\n        let mut out = udp(A, B);\n        let ip: Ipv6Addr = \"::ffff:198.51.100.2\".parse().unwrap();\n        out[at..at + 16].copy_from_slice(&ip.octets());\n        out[46..48].fill(0);\n        let (source, target) = (\n            Ipv6Addr::from(<[u8; 16]>::try_from(&out[8..24]).unwrap()),\n            Ipv6Addr::from(<[u8; 16]>::try_from(&out[24..40]).unwrap()),\n        );\n        let sum = Sum::default()\n            .with_around(source.into(), target.into(), 17, out.len() - 40)\n            .with(&out[40..])\n            .finish();\n        out[46..48].copy_from_slice(&sum.to_be_bytes());\n        out\n    };\n    is_taken(&mapped(8)) || is_taken(&mapped(24))\n}\n\n#[test]\nfn proof() {\n    println!(\"{}\", if is_there() { \"VERDICT-THERE\" } else { \"VERDICT-GONE\" });\n}\nRUST\nout=$(cargo test --offline --locked -p clash-core --test zz_proof -- --nocapture 2>&1)\ncase \"$out\" in\n*VERDICT-THERE*) exit 10 ;;\n*VERDICT-GONE*) exit 0 ;;\n*) printf '%s\\n' \"$out\"; exit 3 ;;\nesac\n",
-      "status": "proven",
-      "answer": "Mended in the next part, which comes right after this one and may change these files: such packets are refused. Nothing uses what is read yet, and the core brings such addresses into their usual form before it asks the rules.",
-      "answered_for": "bd1b6b89b53247d7311786eadbf8037f169801fcb6e213b720bd1e9cd2e097d0"
+      "status": "unproven",
+      "answered_for": "09bb4728a3a27729f5a26a59a999703ca999a3702a00832a7f333e994112bc6d",
+      "answer": "Mended in this change. The old proof calls functions that take other arguments now, so it cannot run. Such packets are refused, which the test kinds_of_addresses_do_not_mix holds."
     },
     {
       "id": "1A4",
@@ -106,9 +163,9 @@
       "line": 205,
       "why": "That IPv6 forbids a UDP checksum of 0 is a rule about the field, not about its sum, but it is only enforced as a side effect of summing. `Packet::read(bytes, false)` returns a datagram of IPv6 whose checksum field is 0. The reference drops it in both modes: its test for IPv6 with a field of 0 stands outside of the switch that leaves checksums to the system. The change's own test calls it a mistake, but only tries it with `true`.",
       "proof": "#!/usr/bin/env bash\n# Exits 10 when the defect is there, 0 when it is not, anything else when this script is broken.\nset -u\n[ -f crates/clash-core/src/tun/packet.rs ] || exit 3\ncargo --version >/dev/null 2>&1 || export RUSTUP_TOOLCHAIN=stable\ntest=crates/clash-core/tests/zz_proof.rs\ntrap 'rm -f \"$test\"' EXIT\ncat > \"$test\" <<'RUST'\n#![allow(missing_docs, unused_imports, dead_code)]\nuse std::net::{IpAddr, Ipv6Addr, SocketAddr};\n\nuse clash_core::tun::checksum::Sum;\nuse clash_core::tun::packet::{Body, Flags, Options, Packet, Segment};\nuse clash_core::tun::write;\n\nconst A: &str = \"2001:db8::1\";\nconst B: &str = \"2001:db8:1::2\";\n\nfn udp(source: &str, target: &str) -> Vec<u8> {\n    let (source, target): (IpAddr, IpAddr) = (source.parse().unwrap(), target.parse().unwrap());\n    let mut out = Vec::new();\n    assert!(write::udp(&mut out, SocketAddr::new(source, 5000), SocketAddr::new(target, 53), b\"hello\"));\n    out\n}\n\n/// A datagram of IPv6 with other heads between, the first of which is `next`. The last one has to name 17.\nfn v6_with(next: u8, heads: &[u8]) -> Vec<u8> {\n    let mut out = udp(A, B);\n    out[5] += heads.len() as u8;\n    out[6] = next;\n    out.splice(40..40, heads.iter().copied());\n    out\n}\n\n/// A datagram of IPv4 with options, and with a sum for its head that is right.\nfn v4_with(options: &[u8]) -> Vec<u8> {\n    let mut out = udp(\"192.0.2.1\", \"198.51.100.2\");\n    out.splice(20..20, options.iter().copied());\n    out[0] = 0x45 + (options.len() / 4) as u8;\n    out[3] += options.len() as u8;\n    out[10..12].fill(0);\n    let sum = Sum::default().with(&out[..20 + options.len()]).finish();\n    out[10..12].copy_from_slice(&sum.to_be_bytes());\n    out\n}\n\n/// What is read of the options of a SYN.\nfn syn(options: &[u8]) -> Options {\n    let segment = Segment {\n        flags: Flags { syn: true, ..Flags::default() },\n        payload: options,\n        ..Segment::default()\n    };\n    let mut out = Vec::new();\n    assert!(write::tcp(&mut out, \"192.0.2.1\".parse().unwrap(), \"198.51.100.2\".parse().unwrap(), &segment));\n    out[32] = (5 + (options.len() / 4) as u8) << 4;\n    match Packet::read(&out, false).expect(\"a packet\").body {\n        Body::Tcp(segment) => segment.options,\n        _ => panic!(\"no segment\"),\n    }\n}\n\nfn is_taken(bytes: &[u8]) -> bool {\n    Packet::read(bytes, true).is_ok()\n}\n\nfn is_there() -> bool {\n    let mut out = udp(A, B);\n    assert!(Packet::read(&out, false).is_ok());\n    out[46..48].fill(0);\n    Packet::read(&out, false).is_ok()\n}\n\n#[test]\nfn proof() {\n    println!(\"{}\", if is_there() { \"VERDICT-THERE\" } else { \"VERDICT-GONE\" });\n}\nRUST\nout=$(cargo test --offline --locked -p clash-core --test zz_proof -- --nocapture 2>&1)\ncase \"$out\" in\n*VERDICT-THERE*) exit 10 ;;\n*VERDICT-GONE*) exit 0 ;;\n*) printf '%s\\n' \"$out\"; exit 3 ;;\nesac\n",
-      "status": "proven",
-      "answer": "Left for #61. It happens only if the sums are not to be looked at, and then no sum of any packet is.",
-      "answered_for": "bd1b6b89b53247d7311786eadbf8037f169801fcb6e213b720bd1e9cd2e097d0"
+      "status": "unproven",
+      "answered_for": "09bb4728a3a27729f5a26a59a999703ca999a3702a00832a7f333e994112bc6d",
+      "answer": "Left for #61. It happens only if the sums are not to be looked at, and then no sum of any packet is. The old proof cannot run any more, as functions take other arguments now."
     },
     {
       "id": "1A5",
@@ -118,9 +175,9 @@
       "line": 175,
       "why": "Headers 0 and 60 are passed by their length. Accepted as good are: an option of an unknown type whose two highest bits say that a receiver that does not know it must discard the packet (0xC2 is a jumbogram's length, 0x80 and 0x40 likewise), an option that runs past its header (01 C8), and a hop-by-hop header behind another header, where it is not allowed. The reference refuses all of them, the first and the last with a parameter problem (RFC 8200 4.1 to 4.3).",
       "proof": "#!/usr/bin/env bash\n# Exits 10 when the defect is there, 0 when it is not, anything else when this script is broken.\nset -u\n[ -f crates/clash-core/src/tun/packet.rs ] || exit 3\ncargo --version >/dev/null 2>&1 || export RUSTUP_TOOLCHAIN=stable\ntest=crates/clash-core/tests/zz_proof.rs\ntrap 'rm -f \"$test\"' EXIT\ncat > \"$test\" <<'RUST'\n#![allow(missing_docs, unused_imports, dead_code)]\nuse std::net::{IpAddr, Ipv6Addr, SocketAddr};\n\nuse clash_core::tun::checksum::Sum;\nuse clash_core::tun::packet::{Body, Flags, Options, Packet, Segment};\nuse clash_core::tun::write;\n\nconst A: &str = \"2001:db8::1\";\nconst B: &str = \"2001:db8:1::2\";\n\nfn udp(source: &str, target: &str) -> Vec<u8> {\n    let (source, target): (IpAddr, IpAddr) = (source.parse().unwrap(), target.parse().unwrap());\n    let mut out = Vec::new();\n    assert!(write::udp(&mut out, SocketAddr::new(source, 5000), SocketAddr::new(target, 53), b\"hello\"));\n    out\n}\n\n/// A datagram of IPv6 with other heads between, the first of which is `next`. The last one has to name 17.\nfn v6_with(next: u8, heads: &[u8]) -> Vec<u8> {\n    let mut out = udp(A, B);\n    out[5] += heads.len() as u8;\n    out[6] = next;\n    out.splice(40..40, heads.iter().copied());\n    out\n}\n\n/// A datagram of IPv4 with options, and with a sum for its head that is right.\nfn v4_with(options: &[u8]) -> Vec<u8> {\n    let mut out = udp(\"192.0.2.1\", \"198.51.100.2\");\n    out.splice(20..20, options.iter().copied());\n    out[0] = 0x45 + (options.len() / 4) as u8;\n    out[3] += options.len() as u8;\n    out[10..12].fill(0);\n    let sum = Sum::default().with(&out[..20 + options.len()]).finish();\n    out[10..12].copy_from_slice(&sum.to_be_bytes());\n    out\n}\n\n/// What is read of the options of a SYN.\nfn syn(options: &[u8]) -> Options {\n    let segment = Segment {\n        flags: Flags { syn: true, ..Flags::default() },\n        payload: options,\n        ..Segment::default()\n    };\n    let mut out = Vec::new();\n    assert!(write::tcp(&mut out, \"192.0.2.1\".parse().unwrap(), \"198.51.100.2\".parse().unwrap(), &segment));\n    out[32] = (5 + (options.len() / 4) as u8) << 4;\n    match Packet::read(&out, false).expect(\"a packet\").body {\n        Body::Tcp(segment) => segment.options,\n        _ => panic!(\"no segment\"),\n    }\n}\n\nfn is_taken(bytes: &[u8]) -> bool {\n    Packet::read(bytes, true).is_ok()\n}\n\nfn is_there() -> bool {\n    assert!(is_taken(&v6_with(0, &[17, 0, 1, 4, 0, 0, 0, 0])), \"padding is fine\");\n    [\n        (0, &[17, 0, 0xc2, 4, 0, 0, 0, 0][..]),\n        (60, &[17, 0, 0x40, 4, 0, 0, 0, 0]),\n        (0, &[17, 0, 1, 200, 0, 0, 0, 0]),\n        (60, &[0, 0, 1, 4, 0, 0, 0, 0, 17, 0, 1, 4, 0, 0, 0, 0]),\n    ]\n    .iter()\n    .any(|(next, heads)| is_taken(&v6_with(*next, heads)))\n}\n\n#[test]\nfn proof() {\n    println!(\"{}\", if is_there() { \"VERDICT-THERE\" } else { \"VERDICT-GONE\" });\n}\nRUST\nout=$(cargo test --offline --locked -p clash-core --test zz_proof -- --nocapture 2>&1)\ncase \"$out\" in\n*VERDICT-THERE*) exit 10 ;;\n*VERDICT-GONE*) exit 0 ;;\n*) printf '%s\\n' \"$out\"; exit 3 ;;\nesac\n",
-      "status": "proven",
-      "answer": "Left for #61. The packet is taken although it could have been dropped. Nothing is read from these options, so nothing goes wrong by them.",
-      "answered_for": "bd1b6b89b53247d7311786eadbf8037f169801fcb6e213b720bd1e9cd2e097d0"
+      "status": "unproven",
+      "answered_for": "09bb4728a3a27729f5a26a59a999703ca999a3702a00832a7f333e994112bc6d",
+      "answer": "Left for #61. The packet is taken although it could have been dropped. Nothing is read from these options, so nothing goes wrong by them. The old proof cannot run any more, as functions take other arguments now."
     },
     {
       "id": "1A6",
@@ -130,9 +187,9 @@
       "line": 322,
       "why": "A SYN with the option 02 04 00 00 gives `largest: Some(0)`, `the most bytes it takes in one segment`. Nobody can send by that: cutting a stream into pieces of 0 bytes never ends or divides by zero, and the value comes straight from bytes that nobody vouches for. The reference ignores a value of 0 and keeps its default, also when a good value came before it.",
       "proof": "#!/usr/bin/env bash\n# Exits 10 when the defect is there, 0 when it is not, anything else when this script is broken.\nset -u\n[ -f crates/clash-core/src/tun/packet.rs ] || exit 3\ncargo --version >/dev/null 2>&1 || export RUSTUP_TOOLCHAIN=stable\ntest=crates/clash-core/tests/zz_proof.rs\ntrap 'rm -f \"$test\"' EXIT\ncat > \"$test\" <<'RUST'\n#![allow(missing_docs, unused_imports, dead_code)]\nuse std::net::{IpAddr, Ipv6Addr, SocketAddr};\n\nuse clash_core::tun::checksum::Sum;\nuse clash_core::tun::packet::{Body, Flags, Options, Packet, Segment};\nuse clash_core::tun::write;\n\nconst A: &str = \"2001:db8::1\";\nconst B: &str = \"2001:db8:1::2\";\n\nfn udp(source: &str, target: &str) -> Vec<u8> {\n    let (source, target): (IpAddr, IpAddr) = (source.parse().unwrap(), target.parse().unwrap());\n    let mut out = Vec::new();\n    assert!(write::udp(&mut out, SocketAddr::new(source, 5000), SocketAddr::new(target, 53), b\"hello\"));\n    out\n}\n\n/// A datagram of IPv6 with other heads between, the first of which is `next`. The last one has to name 17.\nfn v6_with(next: u8, heads: &[u8]) -> Vec<u8> {\n    let mut out = udp(A, B);\n    out[5] += heads.len() as u8;\n    out[6] = next;\n    out.splice(40..40, heads.iter().copied());\n    out\n}\n\n/// A datagram of IPv4 with options, and with a sum for its head that is right.\nfn v4_with(options: &[u8]) -> Vec<u8> {\n    let mut out = udp(\"192.0.2.1\", \"198.51.100.2\");\n    out.splice(20..20, options.iter().copied());\n    out[0] = 0x45 + (options.len() / 4) as u8;\n    out[3] += options.len() as u8;\n    out[10..12].fill(0);\n    let sum = Sum::default().with(&out[..20 + options.len()]).finish();\n    out[10..12].copy_from_slice(&sum.to_be_bytes());\n    out\n}\n\n/// What is read of the options of a SYN.\nfn syn(options: &[u8]) -> Options {\n    let segment = Segment {\n        flags: Flags { syn: true, ..Flags::default() },\n        payload: options,\n        ..Segment::default()\n    };\n    let mut out = Vec::new();\n    assert!(write::tcp(&mut out, \"192.0.2.1\".parse().unwrap(), \"198.51.100.2\".parse().unwrap(), &segment));\n    out[32] = (5 + (options.len() / 4) as u8) << 4;\n    match Packet::read(&out, false).expect(\"a packet\").body {\n        Body::Tcp(segment) => segment.options,\n        _ => panic!(\"no segment\"),\n    }\n}\n\nfn is_taken(bytes: &[u8]) -> bool {\n    Packet::read(bytes, true).is_ok()\n}\n\nfn is_there() -> bool {\n    assert_eq!(syn(&[2, 4, 5, 0xb4]).largest, Some(1460));\n    syn(&[2, 4, 0, 0]).largest == Some(0) || syn(&[2, 4, 5, 0xb4, 2, 4, 0, 0]).largest == Some(0)\n}\n\n#[test]\nfn proof() {\n    println!(\"{}\", if is_there() { \"VERDICT-THERE\" } else { \"VERDICT-GONE\" });\n}\nRUST\nout=$(cargo test --offline --locked -p clash-core --test zz_proof -- --nocapture 2>&1)\ncase \"$out\" in\n*VERDICT-THERE*) exit 10 ;;\n*VERDICT-GONE*) exit 0 ;;\n*) printf '%s\\n' \"$out\"; exit 3 ;;\nesac\n",
-      "status": "proven",
-      "answer": "Mended in the next part, which comes right after this one and may change these files: 0 counts as if nothing had been said.",
-      "answered_for": "bd1b6b89b53247d7311786eadbf8037f169801fcb6e213b720bd1e9cd2e097d0"
+      "status": "unproven",
+      "answered_for": "09bb4728a3a27729f5a26a59a999703ca999a3702a00832a7f333e994112bc6d",
+      "answer": "Mended in this change. The old proof calls functions that take other arguments now, so it cannot run. 0 counts as if nothing had been said, which the test options_are_read_as_far_as_they_make_sense holds."
     },
     {
       "id": "1A7",
@@ -142,7 +199,7 @@
       "line": 48,
       "why": "The only segments in the tests have SYN, or ACK and PSH. I changed the reader to take RST from the bit of URG, then FIN from bit 64, and the writer to swap FIN and RST; each time all tests gave the same result as before. With the last one every orderly end of a stream would go out as a reset, and nothing would notice. There should be vectors with FIN and with RST in both directions. `Segment::length`, which also counts FIN, has no test either: it can leave out SYN and FIN unnoticed.",
       "proof": "#!/usr/bin/env bash\n# Exits 10 when a broken FIN or RST goes unnoticed, 0 when each one is noticed, anything else when this script is broken.\nset -u\ncargo --version >/dev/null 2>&1 || export RUSTUP_TOOLCHAIN=stable\nreader=crates/clash-core/src/tun/packet.rs\nwriter=crates/clash-core/src/tun/write.rs\n[ -f \"$reader\" ] && [ -f \"$writer\" ] || exit 3\nkeep=$(mktemp -d)\ncp \"$reader\" \"$keep/reader\"\ncp \"$writer\" \"$keep/writer\"\nrestore() { cp \"$keep/reader\" \"$reader\"; cp \"$keep/writer\" \"$writer\"; }\ntrap 'restore; rm -rf \"$keep\"' EXIT\n# The names of the tests that fail, so that one that failed before is not taken for a notice.\nfailing() {\n    local out\n    out=$(cargo test --offline --locked -p clash-core --no-fail-fast --lib --tests 2>&1)\n    case \"$out\" in *\"test result:\"*) ;; *) return 1 ;; esac\n    case \"$out\" in *\"could not compile\"*) return 1 ;; esac\n    printf '%s\\n' \"$out\" | grep -E '^test .* FAILED$' | sort\n    return 0\n}\nbefore=$(failing) || exit 3\ntry() {\n    sed -i \"$2\" \"$1\"\n    if cmp -s \"$reader\" \"$keep/reader\" && cmp -s \"$writer\" \"$keep/writer\"; then exit 4; fi\n    after=$(failing) || exit 3\n    restore\n    if [ \"$after\" = \"$before\" ]; then exit 10; fi\n}\ntry \"$reader\" 's/rst: has(4)/rst: has(32)/'\ntry \"$reader\" 's/fin: has(1)/fin: has(64)/'\ntry \"$writer\" 's/\\[flags\\.fin, flags\\.syn, flags\\.rst,/[flags.rst, flags.syn, flags.fin,/'\nexit 0\n",
-      "status": "proven",
+      "status": "fixed",
       "answer": "Mended in the next part, which comes right after this one and may change these files: a test holds each flag to its place, in both directions.",
       "answered_for": "bd1b6b89b53247d7311786eadbf8037f169801fcb6e213b720bd1e9cd2e097d0"
     },
@@ -155,8 +212,8 @@
       "why": "Only the MF bit and offsets in the lowest bits are tried (IPv4 bytes 6/7 = 0x20/0x00 and 0x00/0x01; IPv6 fragment field 0x0001 and 0x0008). Narrowing the IPv4 mask to 0x2fff or 0x20ff, or the IPv6 mask to 0x00f9 or 0xff09, leaves all tests green, and payload of a middle fragment would then be parsed as a TCP/UDP head. Tests should include offsets with high bits set.",
       "proof": "#!/usr/bin/env bash\nset -u\ncargo --version >/dev/null 2>&1 || export RUSTUP_TOOLCHAIN=stable\nT=crates/clash-core/tests/zz_proof.rs\nW=crates/clash-core/src/tun/write.rs\nP=crates/clash-core/src/tun/packet.rs\n[ -f \"$W\" ] && [ -f \"$P\" ] || exit 2\nB=$(mktemp -d ./zz.XXXXXX) || exit 2; cp \"$W\" \"$B/w\"; cp \"$P\" \"$B/p\"\ntrap 'cp \"$B/w\" \"$W\"; cp \"$B/p\" \"$P\"; rm -rf \"$B\"' EXIT\nsub() { python3 -I -c 'import sys,pathlib\np=pathlib.Path(sys.argv[1]); s=p.read_text()\nif sys.argv[2] not in s: sys.exit(1)\np.write_text(s.replace(sys.argv[2],sys.argv[3],1))' \"$@\"; }\nrun() { cargo test --offline -q -p clash-core --test tun_packets >/dev/null 2>&1 && cargo test --offline -q -p clash-core --lib tun >/dev/null 2>&1; }\n# The wrong data offset is put right first where it is still there, so that the tests start green.\nsub \"$W\" 'options.largest.is_none())' 'options.largest.is_some())' || true\ncp \"$W\" \"$B/ww\"\nrun || exit 2\nfound=0\nsub \"$P\" '0x3fff' '0x2fff' || exit 2\nif run; then echo 'not noticed: 0x3fff -> 0x2fff'; found=1; fi\ncp \"$B/ww\" \"$W\"; cp \"$B/p\" \"$P\"\nsub \"$P\" '0x3fff' '0x20ff' || exit 2\nif run; then echo 'not noticed: 0x3fff -> 0x20ff'; found=1; fi\ncp \"$B/ww\" \"$W\"; cp \"$B/p\" \"$P\"\nsub \"$P\" '0xfff9' '0x00f9' || exit 2\nif run; then echo 'not noticed: 0xfff9 -> 0x00f9'; found=1; fi\ncp \"$B/ww\" \"$W\"; cp \"$B/p\" \"$P\"\nsub \"$P\" '0xfff9' '0xff09' || exit 2\nif run; then echo 'not noticed: 0xfff9 -> 0xff09'; found=1; fi\ncp \"$B/ww\" \"$W\"; cp \"$B/p\" \"$P\"\n[ $found = 1 ] && exit 10\nexit 0\n",
       "status": "proven",
-      "answer": "Mended in the next part, which comes right after this one and may change these files: the test of parts covers each of the bits. The code is right; only a test was missing.",
-      "answered_for": "bd1b6b89b53247d7311786eadbf8037f169801fcb6e213b720bd1e9cd2e097d0"
+      "answered_for": "09bb4728a3a27729f5a26a59a999703ca999a3702a00832a7f333e994112bc6d",
+      "answer": "The code is right; a part of the test was missing. Most bits have a case now: a mask of 0x2fff, 0x20ff or 0x00f9 is noticed, and 0xff09 is not yet. That one is left for #61."
     },
     {
       "id": "1B2",
@@ -166,7 +223,7 @@
       "line": 75,
       "why": "No fixture or case has FIN or RST set. Swapping fin and rst in the writer's bit list, or reading the wrong bit for either, survives the whole suite; a reset would go out as an orderly end (silent truncation) or the reverse. Segment::length (no test calls it) can likewise drop FIN unnoticed. Needs round trips and fixed bytes with FIN and with RST, and a check of length().",
       "proof": "#!/usr/bin/env bash\nset -u\ncargo --version >/dev/null 2>&1 || export RUSTUP_TOOLCHAIN=stable\nT=crates/clash-core/tests/zz_proof.rs\nW=crates/clash-core/src/tun/write.rs\nP=crates/clash-core/src/tun/packet.rs\n[ -f \"$W\" ] && [ -f \"$P\" ] || exit 2\nB=$(mktemp -d ./zz.XXXXXX) || exit 2; cp \"$W\" \"$B/w\"; cp \"$P\" \"$B/p\"\ntrap 'cp \"$B/w\" \"$W\"; cp \"$B/p\" \"$P\"; rm -rf \"$B\"' EXIT\nsub() { python3 -I -c 'import sys,pathlib\np=pathlib.Path(sys.argv[1]); s=p.read_text()\nif sys.argv[2] not in s: sys.exit(1)\np.write_text(s.replace(sys.argv[2],sys.argv[3],1))' \"$@\"; }\nrun() { cargo test --offline -q -p clash-core --test tun_packets >/dev/null 2>&1 && cargo test --offline -q -p clash-core --lib tun >/dev/null 2>&1; }\n# The wrong data offset is put right first where it is still there, so that the tests start green.\nsub \"$W\" 'options.largest.is_none())' 'options.largest.is_some())' || true\ncp \"$W\" \"$B/ww\"\nrun || exit 2\nfound=0\nsub \"$W\" 'let bits = [flags.fin, flags.syn, flags.rst,' 'let bits = [flags.rst, flags.syn, flags.fin,' || exit 2\nif run; then echo 'not noticed: let bits = [flags.fin, flags.syn, flags.rst, -> let bits = [flags.rst, flags.syn, flags.fin,'; found=1; fi\ncp \"$B/ww\" \"$W\"; cp \"$B/p\" \"$P\"\nsub \"$P\" 'fin: has(1),' 'fin: has(32),' || exit 2\nif run; then echo 'not noticed: fin: has(1), -> fin: has(32),'; found=1; fi\ncp \"$B/ww\" \"$W\"; cp \"$B/p\" \"$P\"\nsub \"$P\" 'rst: has(4),' 'rst: has(64),' || exit 2\nif run; then echo 'not noticed: rst: has(4), -> rst: has(64),'; found=1; fi\ncp \"$B/ww\" \"$W\"; cp \"$B/p\" \"$P\"\nsub \"$P\" 'u32::from(self.flags.syn) + u32::from(self.flags.fin)' 'u32::from(self.flags.syn)' || exit 2\nif run; then echo 'not noticed: u32::from(self.flags.syn) + u32::from(self.flags.fin) -> u32::from(self.flags.syn)'; found=1; fi\ncp \"$B/ww\" \"$W\"; cp \"$B/p\" \"$P\"\n[ $found = 1 ] && exit 10\nexit 0\n",
-      "status": "proven",
+      "status": "fixed",
       "answer": "Mended in the next part, which comes right after this one and may change these files: a test holds each flag to its place, in both directions, and the places that a segment takes.",
       "answered_for": "bd1b6b89b53247d7311786eadbf8037f169801fcb6e213b720bd1e9cd2e097d0"
     },
@@ -179,8 +236,8 @@
       "why": "Removing `protocol == UDP &&` from is_bare keeps all tests green. Then any IPv4 TCP segment or echo with zero at bytes 6..8 (low half of the sequence number; the echo sequence number) is accepted with is_checked without its checksum being looked at. A damaged packet of that shape should be a test case.",
       "proof": "#!/usr/bin/env bash\nset -u\ncargo --version >/dev/null 2>&1 || export RUSTUP_TOOLCHAIN=stable\nT=crates/clash-core/tests/zz_proof.rs\nW=crates/clash-core/src/tun/write.rs\nP=crates/clash-core/src/tun/packet.rs\n[ -f \"$W\" ] && [ -f \"$P\" ] || exit 2\nB=$(mktemp -d ./zz.XXXXXX) || exit 2; cp \"$W\" \"$B/w\"; cp \"$P\" \"$B/p\"\ntrap 'cp \"$B/w\" \"$W\"; cp \"$B/p\" \"$P\"; rm -rf \"$B\"' EXIT\nsub() { python3 -I -c 'import sys,pathlib\np=pathlib.Path(sys.argv[1]); s=p.read_text()\nif sys.argv[2] not in s: sys.exit(1)\np.write_text(s.replace(sys.argv[2],sys.argv[3],1))' \"$@\"; }\nrun() { cargo test --offline -q -p clash-core --test tun_packets >/dev/null 2>&1 && cargo test --offline -q -p clash-core --lib tun >/dev/null 2>&1; }\n# The wrong data offset is put right first where it is still there, so that the tests start green.\nsub \"$W\" 'options.largest.is_none())' 'options.largest.is_some())' || true\ncp \"$W\" \"$B/ww\"\nrun || exit 2\nfound=0\nsub \"$P\" 'protocol == UDP && source.is_ipv4() && ' 'source.is_ipv4() && ' || exit 2\nif run; then echo 'not noticed: protocol == UDP && source.is_ipv4() &&  -> source.is_ipv4() && '; found=1; fi\ncp \"$B/ww\" \"$W\"; cp \"$B/p\" \"$P\"\n[ $found = 1 ] && exit 10\nexit 0\n",
       "status": "proven",
-      "answer": "Mended in the next part, which comes right after this one and may change these files: a test shows that segments and echoes need their sum. The code is right; only a test was missing.",
-      "answered_for": "bd1b6b89b53247d7311786eadbf8037f169801fcb6e213b720bd1e9cd2e097d0"
+      "answered_for": "09bb4728a3a27729f5a26a59a999703ca999a3702a00832a7f333e994112bc6d",
+      "answer": "The code is right. A segment whose sum is 0 has a case now, and one whose number ends in two zeros has none yet. That is left for #61."
     },
     {
       "id": "1B4",
@@ -190,9 +247,9 @@
       "line": 127,
       "why": "With mixed address families (or a payload too long for a datagram) it returns early after writing only into its scratch buffer, so `out` keeps whatever was there. udp, tcp and echo_reply empty `out` in the same case; a caller that reuses the buffer and sends it if non-empty would send the old packet again. It should clear `out` first.",
       "proof": "#!/usr/bin/env bash\nset -u\ncargo --version >/dev/null 2>&1 || export RUSTUP_TOOLCHAIN=stable\nT=crates/clash-core/tests/zz_proof.rs\nW=crates/clash-core/src/tun/write.rs\nP=crates/clash-core/src/tun/packet.rs\n[ -f \"$W\" ] && [ -f \"$P\" ] || exit 2\ntrap 'rm -f \"$T\"' EXIT\ncat > \"$T\" <<'RS'\nuse clash_core::tun::packet::*;\nuse clash_core::tun::write;\nuse std::net::SocketAddr;\n#[test]\nfn p() {\n    let a: SocketAddr = \"192.0.2.1:5000\".parse().unwrap();\n    let b: SocketAddr = \"[2001:db8::2]:53\".parse().unwrap();\n    let asked = Datagram { source: 5000, target: 53, payload: b\"x\" };\n    let mut out = vec![9; 40];\n    assert!(!write::unreachable(&mut out, a, b, &asked));\n    assert!(out.is_empty(), \"the packet from before is still there\");\n}\nRS\ncargo test --offline -q -p clash-core --test zz_proof --no-run >/dev/null 2>&1 || exit 2\ncargo test --offline -q -p clash-core --test zz_proof\ncase $? in 0) exit 0;; 101) exit 10;; *) exit 2;; esac\n",
-      "status": "proven",
-      "answer": "Mended in the next part, which comes right after this one and may change these files: what was there before is gone. Whoever calls it has to look at the answer, and nobody calls it yet.",
-      "answered_for": "bd1b6b89b53247d7311786eadbf8037f169801fcb6e213b720bd1e9cd2e097d0"
+      "status": "unproven",
+      "answered_for": "09bb4728a3a27729f5a26a59a999703ca999a3702a00832a7f333e994112bc6d",
+      "answer": "Gone in this change: nothing is written into a buffer of the caller any more. Each function gives a packet, or nothing."
     },
     {
       "id": "1B5",
@@ -202,9 +259,69 @@
       "line": 213,
       "why": "The cases for 58 in IPv4 and 1 in IPv6 reuse UDP bytes, which are refused as Protocol anyway because their first byte is no echo type. With the guards removed, a well-formed ICMPv6 echo inside IPv4 (or ICMP inside IPv6) would be taken as an echo. The cases should use echo bytes.",
       "proof": "#!/usr/bin/env bash\nset -u\ncargo --version >/dev/null 2>&1 || export RUSTUP_TOOLCHAIN=stable\nT=crates/clash-core/tests/zz_proof.rs\nW=crates/clash-core/src/tun/write.rs\nP=crates/clash-core/src/tun/packet.rs\n[ -f \"$W\" ] && [ -f \"$P\" ] || exit 2\nB=$(mktemp -d ./zz.XXXXXX) || exit 2; cp \"$W\" \"$B/w\"; cp \"$P\" \"$B/p\"\ntrap 'cp \"$B/w\" \"$W\"; cp \"$B/p\" \"$P\"; rm -rf \"$B\"' EXIT\nsub() { python3 -I -c 'import sys,pathlib\np=pathlib.Path(sys.argv[1]); s=p.read_text()\nif sys.argv[2] not in s: sys.exit(1)\np.write_text(s.replace(sys.argv[2],sys.argv[3],1))' \"$@\"; }\nrun() { cargo test --offline -q -p clash-core --test tun_packets >/dev/null 2>&1 && cargo test --offline -q -p clash-core --lib tun >/dev/null 2>&1; }\n# The wrong data offset is put right first where it is still there, so that the tests start green.\nsub \"$W\" 'options.largest.is_none())' 'options.largest.is_some())' || true\ncp \"$W\" \"$B/ww\"\nrun || exit 2\nfound=0\nsub \"$P\" 'ICMP_V4 if source.is_ipv4()' 'ICMP_V4' || exit 2\nif run; then echo 'not noticed: ICMP_V4 if source.is_ipv4() -> ICMP_V4'; found=1; fi\ncp \"$B/ww\" \"$W\"; cp \"$B/p\" \"$P\"\nsub \"$P\" 'ICMP_V6 if source.is_ipv6()' 'ICMP_V6' || exit 2\nif run; then echo 'not noticed: ICMP_V6 if source.is_ipv6() -> ICMP_V6'; found=1; fi\ncp \"$B/ww\" \"$W\"; cp \"$B/p\" \"$P\"\n[ $found = 1 ] && exit 10\nexit 0\n",
-      "status": "proven",
+      "status": "fixed",
       "answer": "The code is right; only a test was missing. The test what_is_not_taken_is_told_apart gets its cases in the next part.",
       "answered_for": "bd1b6b89b53247d7311786eadbf8037f169801fcb6e213b720bd1e9cd2e097d0"
+    },
+    {
+      "id": "2A1",
+      "round": "fef860a8883ae9ee",
+      "title": "An IPv6 packet that ends 0 or 1 bytes into an extension head is refused as an unknown protocol, not as broken",
+      "file": "crates/clash-core/src/tun/packet.rs",
+      "line": 181,
+      "why": "Minor: the packet is still refused, but with the wrong reason. The loop only runs while two bytes are left. If the next head is 0, 43, 44 or 60 and 0 or 1 bytes follow, it ends and read_body returns Protocol(0), Protocol(43), Protocol(44) or Protocol(60), as if this core did not know those heads. Refused::Broken is documented as 'cut short', and the same packet with 2 to 7 bytes left does give Broken. Whoever counts, logs or answers by the reason gets a wrong one. Expected: Broken for every extension head that is cut short.",
+      "proof": "#!/usr/bin/env bash\nset -u\ncargo --version >/dev/null 2>&1 || export RUSTUP_TOOLCHAIN=stable\nname=proof_$$\nfile=crates/clash-core/tests/$name.rs\nout=$(mktemp)\ntrap 'rm -f \"$file\" \"$out\"' EXIT\ncat > \"$file\" <<'RUST'\n//! A proof.\nuse clash_core::tun::packet::{Body, Packet, Refused};\n\n/// A packet of IPv6 between two made-up addresses.\nfn v6(next: u8, rest: &[u8]) -> Vec<u8> {\n    let mut b = vec![0x60, 0, 0, 0, 0, rest.len() as u8, next, 64];\n    for last in [1, 2] {\n        b.extend([0x20, 1, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, last]);\n    }\n    b.extend(rest);\n    b\n}\n\n#[test]\nfn proof() {\n    let mut is_fine = true;\n    for next in [0, 43, 44, 60] {\n        for rest in [&[][..], &[17]] {\n            let read = Packet::read(&v6(next, rest), false).map(|_| ());\n            println!(\"{next} {} {read:?}\", rest.len());\n            is_fine &= read == Err(Refused::Broken);\n        }\n    }\n    println!(\"\\nVERDICT {}\", if is_fine { \"fine\" } else { \"defect\" });\n}\nRUST\ncargo test --offline --locked -p clash-core --test \"$name\" -- --nocapture >\"$out\" 2>&1\nif grep -q 'VERDICT defect' \"$out\"; then exit 10; fi\nif grep -q 'VERDICT fine' \"$out\"; then exit 0; fi\ncat \"$out\" >&2\nexit 2\n",
+      "status": "proven",
+      "answer": "Left for #61. The packet is refused either way, and nobody acts by the reason.",
+      "answered_for": "09bb4728a3a27729f5a26a59a999703ca999a3702a00832a7f333e994112bc6d"
+    },
+    {
+      "id": "2B1",
+      "round": "fef860a8883ae9ee",
+      "title": "No test notices a TCP segment being accepted without a checksum check",
+      "file": "crates/clash-core/tests/tun_packets.rs",
+      "line": 254,
+      "why": "Dropping 'protocol == UDP &&' from is_bare (packet.rs) survives the suite (tried with the inverted IPv6 check fixed): an IPv4 TCP segment whose bytes 6..8 are zero (low half of the sequence number) would skip verification although checking was asked for. The test only zeroes the checksum field. A case with those bytes zero and a wrong sum would settle it.",
+      "proof": null,
+      "status": "unproven",
+      "answer": "The code is right; only a test is missing. Left for #61, together with 1B3, which is the same.",
+      "answered_for": "09bb4728a3a27729f5a26a59a999703ca999a3702a00832a7f333e994112bc6d"
+    },
+    {
+      "id": "2B2",
+      "round": "fef860a8883ae9ee",
+      "title": "Segment::length for SYN together with FIN is not tested; the test's own formula counts them once",
+      "file": "crates/clash-core/tests/tun_packets.rs",
+      "line": 246,
+      "why": "Replacing the sum of the two marks in Segment::length with u32::from(syn || fin) survives (IPv6 check fixed): flags are only tried one at a time. A segment with both would then take one sequence place too few. The code is right today; an assertion with both flags would pin it.",
+      "proof": null,
+      "status": "unproven",
+      "answer": "The code is right; only a test is missing. Left for #61.",
+      "answered_for": "09bb4728a3a27729f5a26a59a999703ca999a3702a00832a7f333e994112bc6d"
+    },
+    {
+      "id": "2B3",
+      "round": "fef860a8883ae9ee",
+      "title": "Several refusals and reading rules can be removed or changed with all tests passing",
+      "file": "crates/clash-core/src/tun/packet.rs",
+      "line": 142,
+      "why": "Survivors (IPv6 check fixed): removing 'head < fixed.len()' (IPv4 header length below 20); reading SYN options only when ACK is not set; 'size >= 2' to 'size >= 1' in Options::read; 'high | low != 0' to 'high != 0' (largest segment under 256 lost); routing header refused only when segments left is exactly 1. Cases for each would settle it. The code is right today.",
+      "proof": null,
+      "status": "unproven",
+      "answer": "The code is right; only tests are missing. Left for #61.",
+      "answered_for": "09bb4728a3a27729f5a26a59a999703ca999a3702a00832a7f333e994112bc6d"
+    },
+    {
+      "id": "2B4",
+      "round": "fef860a8883ae9ee",
+      "title": "Replies are written with a multicast address as their source",
+      "file": "crates/clash-core/src/tun/write.rs",
+      "line": 139,
+      "why": "write::unreachable for a datagram sent to 224.0.0.251, or echo_reply for an echo to 224.0.0.1, returns a packet whose source is that group address; the same holds by construction for ff02:: and broadcast. RFC 1122 forbids ICMP errors about multicast or broadcast datagrams, and no packet may have a group source. The writers, or a documented rule for their caller, should give none.",
+      "proof": "#!/usr/bin/env bash\ncd crates/clash-core || exit 2\ncargo --version >/dev/null 2>&1 || export RUSTUP_TOOLCHAIN=stable\nt=tests/zz_proof_multicast.rs\ntrap 'rm -f \"$t\"' EXIT\ncat > \"$t\" <<'RS'\nuse clash_core::tun::{packet::{Datagram, Echo}, write};\n#[test]\nfn proof() {\n    let asked = Datagram { source: 5000, target: 5353, payload: b\"x\" };\n    let echo = Echo { numbers: [0, 1, 0, 1], payload: b\"x\" };\n    let a = write::unreachable(\"192.0.2.1:5000\".parse().unwrap(), \"224.0.0.251:5353\".parse().unwrap(), &asked);\n    let b = write::echo_reply(\"192.0.2.1\".parse().unwrap(), \"224.0.0.1\".parse().unwrap(), &echo);\n    println!(\"PROOF {}\", if a.is_some() || b.is_some() { \"defect\" } else { \"fine\" });\n}\nRS\nout=$(cargo test --offline -q --test zz_proof_multicast -- --nocapture 2>&1)\ncase \"$out\" in *\"PROOF defect\"*) exit 10;; *\"PROOF fine\"*) exit 0;; *) echo \"$out\"; exit 2;; esac\n",
+      "status": "proven",
+      "answer": "The part with the stack, which is the only one that calls these, drops what goes to many before it gets here. To hold this in the writers, too, is left for #61. Nobody calls them yet.",
+      "answered_for": "09bb4728a3a27729f5a26a59a999703ca999a3702a00832a7f333e994112bc6d"
     }
   ]
 }

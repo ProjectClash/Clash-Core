@@ -857,6 +857,24 @@ fn connections_break_off() {
     assert!(hand.polled().is_empty());
 }
 
+/// Whoever reads has to tell a stream that was cut off here from one that came to its end.
+#[test]
+fn a_stream_that_is_cut_off_has_no_end() {
+    for is_read in [false, true] {
+        let mut hand = Hand::open(LIMITS, 65535);
+        hand.say("FA", b"all of it");
+        if is_read {
+            assert_eq!(hand.read(), b"all of it");
+        }
+        hand.connection.reset();
+        let wanted = if is_read { Read::Ended } else { Read::Broken };
+        assert_eq!(hand.connection.read(&mut [0; 1]), wanted);
+        // The program hears of it either way, as its connection is not over yet.
+        assert!(hand.polled().iter().any(|sent| sent.segment.flags.rst));
+        assert_eq!(hand.connection.read(&mut [0; 1]), wanted);
+    }
+}
+
 /// What does not fit to this connection changes nothing, and the program hears where things are.
 #[test]
 fn strange_segments_change_nothing() {

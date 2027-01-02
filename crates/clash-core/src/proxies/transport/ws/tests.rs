@@ -2,7 +2,7 @@ use std::future::poll_fn;
 use std::io;
 use std::pin::Pin;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
 use std::task::{Context, Poll};
 use std::time::Duration;
 
@@ -492,6 +492,10 @@ async fn answers_are_taken_as_in_mihomo() {
         ),
         (
             "HTTP/1.1 101 x\r\nConnection: upgrade\r\nUpgrade: h2c\r\n\r\n".to_owned(),
+            "unexpected status: 101 x",
+        ),
+        (
+            "HTTP/1.1 101 x\r\nConnection: upgrade\r\nUpgrade: websocket\r\n \r\n\r\n".to_owned(),
             "unexpected status: 101 x",
         ),
         (
@@ -1265,6 +1269,168 @@ async fn a_quiet_connection_holds_nothing() {
         assert_eq!(socket.read(&mut [0; 8]).await.unwrap(), 0);
         // Nothing is nowhere.
         assert!(socket.wire.held().as_ptr().addr() < 16);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn frames_of_every_length_come_whole() {
+    soon(async {
+        let (client, mut server) = duplex(1 << 20);
+        let mut socket = open_socket(Box::new(client), &mut server).await;
+        for length in [125_usize, 126, 255, 256, 65_535, 65_536, 70_000] {
+            let held: Vec<u8> = (0..length).map(|at| (at % 251) as u8).collect();
+            let mut said = vec![0x82];
+            match length {
+                0..=125 => said.push(length as u8),
+                126..=65_535 => {
+                    said.push(126);
+                    said.extend((length as u16).to_be_bytes());
+                }
+                _ => {
+                    said.push(127);
+                    said.extend((length as u64).to_be_bytes());
+                }
+            }
+            said.extend(&held);
+            // What is behind it shows that it ended where it should.
+            said.extend(b"\x82\x03end");
+            server.write_all(&said).await.unwrap();
+            let mut read = vec![0; length + 3];
+            socket.read_exact(&mut read).await.unwrap();
+            assert!(read[..length] == held, "{length}");
+            assert_eq!(read[length..], *b"end");
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_ping_may_hold_something() {
+    soon(async {
+        let (mut stream, mut server) = opened(&at("/")).await;
+        for length in [0, 1, 20, 21, 125] {
+            let held = vec![7; length.into()];
+            let ping = [&[0x89, length][..], &held, b"\x82\x01x"].concat();
+            server.write_all(&ping).await.unwrap();
+            assert_eq!(stream.read_u8().await.unwrap(), b'x');
+            assert_eq!(framed(&mut server).await, (0x8a, held));
+        }
+    })
+    .await;
+}
+
+/// The stream below knows only the last one who waits. Here that is the writer, and the reader has a pong to send.
+#[tokio::test]
+async fn a_writer_is_not_forgotten_though_it_comes_last() {
+    soon(async {
+        let (client, mut server) = duplex(1000);
+        let mut socket = open_socket(Box::new(client), &mut server).await;
+        full_of(&mut socket, &[7; 1000]).await;
+        server.write_all(b"\x89\x01a").await.unwrap();
+        let (mut reader, mut writer) = tokio::io::split(socket);
+        let reading = tokio::spawn(async move { reader.read(&mut [0; 4]).await });
+        for _ in 0..10 {
+            tokio::task::yield_now().await;
+        }
+        let writing = tokio::spawn(async move { writer.write_all(b"last").await.map(|()| writer) });
+        for _ in 0..10 {
+            tokio::task::yield_now().await;
+        }
+        while framed(&mut server).await != (0x82, b"last".to_vec()) {}
+        writing.await.unwrap().unwrap();
+        reading.abort();
+    })
+    .await;
+}
+
+/// A stream that breaks when it is told to, and says so only to who sends.
+struct Refusing(DuplexStream, Arc<AtomicBool>);
+
+impl Refusing {
+    fn refuse(&self) -> io::Result<()> {
+        if self.1.load(Relaxed) {
+            return Err(io::ErrorKind::ConnectionReset.into());
+        }
+        Ok(())
+    }
+}
+
+impl AsyncRead for Refusing {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        room: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.0).poll_read(cx, room)
+    }
+}
+
+impl AsyncWrite for Refusing {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        self.refuse()?;
+        Pin::new(&mut self.0).poll_write(cx, buf)
+    }
+
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        self.refuse()?;
+        Pin::new(&mut self.0).poll_flush(cx)
+    }
+
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        self.refuse()?;
+        Pin::new(&mut self.0).poll_shutdown(cx)
+    }
+}
+
+#[tokio::test]
+async fn what_could_not_be_sent_is_told() {
+    soon(async {
+        // Nobody answers, so that nothing else ends this.
+        let (near, _server) = duplex(1 << 16);
+        let client = Box::new(Refusing(near, Arc::new(AtomicBool::new(true))));
+        let why = open(client, "a.test", &at("/")).await.err();
+        let why = why.expect("an error");
+        assert_eq!(why.kind(), io::ErrorKind::ConnectionReset);
+
+        for is_end in [false, true] {
+            let (near, mut server) = duplex(1 << 16);
+            let is_broken = Arc::new(AtomicBool::new(false));
+            let client = Box::new(Refusing(near, Arc::clone(&is_broken)));
+            let mut socket = open_socket(client, &mut server).await;
+            socket.write_all(b"hello").await.unwrap();
+            is_broken.store(true, Relaxed);
+            let end = if is_end {
+                socket.shutdown().await
+            } else {
+                socket.flush().await
+            };
+            assert_eq!(end.unwrap_err().kind(), io::ErrorKind::ConnectionReset);
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn who_writes_nothing_says_nothing() {
+    soon(async {
+        let (client, mut server) = duplex(1 << 16);
+        let options = early("/", 9, "x-early");
+        let mut stream = open(Box::new(client), "a.test", &options).await.unwrap();
+        assert_eq!(stream.write(b"").await.unwrap(), 0);
+        stream.write_all(b"hello").await.unwrap();
+        let request = heard(&mut server).await;
+        assert!(request.contains("X-Early: aGVsbG8\r\n"), "{request}");
+        server.write_all(YES).await.unwrap();
+        server.write_all(b"\x82\x01x").await.unwrap();
+        assert_eq!(stream.read_u8().await.unwrap(), b'x');
+        assert_eq!(stream.write(b"").await.unwrap(), 0);
+        stream.write_all(b"more").await.unwrap();
+        assert_eq!(framed(&mut server).await, (0x82, b"more".to_vec()));
     })
     .await;
 }
