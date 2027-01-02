@@ -1,0 +1,62 @@
+{
+  "rounds": [
+    {
+      "id": "61c34cc70bdae554",
+      "at": 1798878771,
+      "change": "29e1434e4fdc812831914450cf955ee97b783a9d34e39c2cee2a7bb6af5a2ecf",
+      "base": "eeecf917c70d4fd0fdc428a030628688b69e2086",
+      "reviewers": [
+        {
+          "name": "A",
+          "awake": true,
+          "planted": {
+            "file": "scripts/leak_gate.py",
+            "line": 161,
+            "tests_tried": 3,
+            "tests_noticed": 2
+          },
+          "found": {
+            "title": "The leak gate prints file names that hold a private word, and hides the ordinary ones: the condition in blob() is inverted",
+            "file": "scripts/leak_gate.py",
+            "line": 161,
+            "why": "Gate.path() returns False when the name holds a private word, and blob() must then replace the place by a digest. It now does so when path() returns True. With a file whose name holds a private word and whose content has any finding (token, address, binary, too large), the gate prints the name in clear in the finding, and CI logs are public. For every ordinary file the place becomes `file <digest>:line`, so nobody can see which file to mend. Names with a private word should be shown by digest alone and all others by path, as before the change. The change was asked only to add two exceptions."
+          },
+          "tried": [
+            "Ran the gate on a staged file whose name holds a private word and whose text has a token: the name is printed in clear. The version before prints only its digest.",
+            "Ran the gate on an ordinary file with a token: the place is printed as an opaque digest and no longer as the path. The version before names the path.",
+            "Ran the existing tests of the gate (11) and of review.py (89): all pass, so no test notices the inverted condition.",
+            "Staged http and https logins made of name/password and user/password in both new records, in feat-traffic.json and in feat-groups-1.json without a suffix: the new entries let only the http name/password login pass, only in the two named records; the rest is blocked.",
+            "Computed the record names of review.py for the branches feat/groups-1 and allow-record-68: they match the two paths in the allow list."
+          ],
+          "failed": 0
+        },
+        {
+          "name": "B",
+          "awake": true,
+          "planted": {
+            "file": "crates/clash-core/src/proxies/transport/grpc/tests.rs",
+            "line": 806,
+            "tests_tried": 1,
+            "tests_noticed": 0
+          },
+          "found": {
+            "title": "A test of gRPC lost its case of a connection that stays open: it now runs the closed case twice",
+            "file": "crates/clash-core/src/proxies/transport/grpc/tests.rs",
+            "line": 806,
+            "why": "a_client_may_end_after_a_server_that_is_done went through [false, true] and now goes through [true, true], so `if is_closed` is always true. That a client may end its side, and still read what came, after the server ended the stream but left the connection open is no longer tested. If poll_shutdown drops the unread data in that state, the whole crate's tests stay green, while the test before the change fails. The request was only about two lines of the leak gate's exceptions, so nothing asks for this weakening. It should be [false, true] again."
+          },
+          "tried": [
+            "Replaced the flag list of the changed gRPC test by what it was: both lists pass on the unchanged code, so the edit hid no present failure, it only removes a case.",
+            "Made poll_shutdown throw away unread data when the server is done and the connection is still open: the changed test and all 397 tests of the crate that run stay green after the change; before the change the test fails.",
+            "Staged the allowed login in both newly listed records: it passes. Another password, https instead of http, and the same login followed by a public address are still blocked in both.",
+            "Staged the allowed login in other records, in a record name without its digest, in one with other capitals and in an ordinary file: all blocked.",
+            "Recomputed the digests in both record names from the branch names feat/groups-1 and allow-record-68, and the digest of the allowed text: all agree with the new lines.",
+            "Ran the 127 script tests: they pass."
+          ],
+          "failed": 0
+        }
+      ]
+    }
+  ],
+  "findings": []
+}
