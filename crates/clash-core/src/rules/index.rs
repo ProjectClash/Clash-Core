@@ -291,7 +291,8 @@ impl Table {
 ///
 /// Of each keyword a few bytes in a row are looked for, its gram. There are as few sizes of grams as the keywords allow,
 /// so that the pass takes one look for each byte and size. Where a name has a gram, the words for it say which rules may
-/// match, and only those are compared.
+/// match, and only those are compared. In a file each of these looks would be a page at most, as would the start of the
+/// words, the words, the rule and its keyword for a gram that is there.
 #[derive(Debug)]
 struct Keywords {
     /// For each place the grams that belong there, as two bits for each one. Most of a name ends here.
